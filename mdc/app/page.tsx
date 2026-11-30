@@ -16,6 +16,8 @@ export default async function ListaDeEspera() {
       </header>
 
       <section className="mb-10">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/marca/mdc-selo-escuro.svg" alt="Selo MDC — Método Demôi de Crescimento" width={132} height={132} className="mb-6" />
         <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-latao">Lista de espera · MDC</p>
         <h1 className="text-balance text-4xl font-black leading-[1.08] sm:text-5xl">{t.titulo}</h1>
         <p className="mt-5 text-lg text-suave sm:text-xl">{t.subtitulo}</p>
