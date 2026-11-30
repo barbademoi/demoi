@@ -38,7 +38,7 @@ export default async function Vendas() {
 
       {/* 1. Título e promessa */}
       <section className="mb-16">
-        <img src="/marca/mdc-selo-escuro.svg" alt="Selo MDC — Método Demôi de Crescimento" width={132} height={132} className="mb-6" />
+        <img src="/marca/mdc-selo-metal-sem-fundo-p-fundo-escuro.svg" alt="Selo MDC — Método Demôi de Crescimento" width={150} height={150} className="mb-6" />
         <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-latao">Mentoria em grupo · MDC</p>
         <h1 className="text-balance text-4xl font-black leading-[1.08] sm:text-5xl">{t.titulo}</h1>
         <Paragrafos texto={t.promessa} className="mt-5 text-lg text-suave sm:text-xl" />
