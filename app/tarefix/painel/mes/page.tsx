@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { detalhePlacar } from '@/lib/tarefix/placarTexto'
 import { exigirDono } from '@/lib/tarefix/dono'
-import { anoMesDe, hojeSP, mesPorExtenso } from '@/lib/tarefix/datas'
+import { anoMesDe, fimDoMes, hojeSP, mesPorExtenso } from '@/lib/tarefix/datas'
 import { carregarMesDono, mesesDisponiveis } from '@/lib/tarefix/mesDono'
 import { Avatar, Titulo, Vazio } from '@/components/tarefix/ui'
 import { Termometro } from '@/components/tarefix/Termometro'
@@ -27,7 +27,7 @@ export default async function Mes({ searchParams }: { searchParams: { m?: string
     .select('*', { count: 'exact', head: true })
     .eq('status', 'pendente')
     .gte('data', `${anoMes}-01`)
-    .lte('data', `${anoMes}-31`)
+    .lte('data', fimDoMes(anoMes))
 
   return (
     <>
