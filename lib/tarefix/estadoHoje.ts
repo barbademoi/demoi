@@ -2,6 +2,7 @@ import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { agoraSP, anoMesDe, diaFechado, hojeSP, mesAnterior, minutosParaFechamento, somarDias } from '@/lib/tarefix/datas'
 import { gerarELerMes, gerarTarefasDoDia, lerDia, lerMes, placar, type Placar } from '@/lib/tarefix/tarefasDia'
 import { niveisOrdenados, situacaoBonus, type SituacaoBonus } from '@/lib/tarefix/bonus'
+import { carregarPlano, type PlanoTela } from '@/lib/tarefix/planoVendas'
 import type { Categoria, Colaborador, Empresa, ItemChecklist, TarefaDia, TomMensagens } from '@/lib/tarefix/tipos'
 
 // NÃO é 'use server': recebe o colaborador já validado e não pode virar
@@ -66,6 +67,8 @@ export type EstadoHoje = {
   tom: TomMensagens
   liberarContinuasMin: number // check das tarefas do dia todo libera X min antes do fechamento
   pessoal: PessoalTela | null
+  /** Plano de vendas do colaborador (null = sem plano). */
+  vendas: PlanoTela | null
 }
 
 const paraTela = (t: TarefaDia, urls: Record<string, string>): TarefaTela => ({
@@ -174,6 +177,7 @@ export async function montarEstado({ colaborador, empresa }: Ctx, gerar: boolean
     tom: empresa.tom_mensagens,
     liberarContinuasMin: empresa.liberar_continuas_min ?? 60,
     pessoal: await lerPessoal(colaborador, linhas, db),
+    vendas: colaborador.eh_dono ? null : await carregarPlano(colaborador.id, hoje, db),
   }
 }
 

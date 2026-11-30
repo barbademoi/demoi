@@ -9,12 +9,14 @@ import type { EstadoHoje, TarefaTela } from '@/lib/tarefix/estadoHoje'
 import { Avatar, Erro, Modal } from '@/components/tarefix/ui'
 import { Termometro } from '@/components/tarefix/Termometro'
 import { escolherMomento, preencher, sortearMensagem, variaveisDa, type Momento } from '@/lib/tarefix/mensagens'
+import { desfazerPlano, venderPlano } from './acoes'
 import { adiarTarefa, adicionarRapida, ativarPush, chavePush, desativarPush, marcarItem, moverIdeia, recarregar, verDia, desmarcarTarefa, marcarTarefa, prepararUpload, registrarExtra, salvarObservacao } from './acoes'
 import { ativarPushDono, chavePushDono, desativarPushDono } from '@/app/tarefix/painel/acoesPush'
 import { AlgumDia, BarraRapida, Checklist, EtiquetaCategoria, FiltroCategorias, MenuAdiar, ProximosDias, corDe } from './PessoalExtras'
 import { AtivarNotificacoes } from '@/components/tarefix/AtivarNotificacoes'
 import { AgendaCelular } from '@/components/tarefix/AgendaCelular'
 import { MeuMes } from './MeuMes'
+import { PlanoVendas } from './PlanoVendas'
 import { DiaAnterior } from './DiaAnterior'
 import type { DiaPassado } from '@/lib/tarefix/estadoHoje'
 import { duracao, eAgora, estaAtrasada, foraDoHorario, janela, minutosDeAtraso, prazoEfetivo } from '@/lib/tarefix/prazo'
@@ -618,6 +620,15 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
       <div className="mt-4">
         <Erro texto={erro} />
       </div>
+
+      {estado.vendas && !estado.folga && (
+        <PlanoVendas
+          plano={estado.vendas}
+          ocupada={ocupada}
+          aoVender={(id) => rodarPessoal(venderPlano(token, id), `pv-${id}`)}
+          aoDesfazer={(id) => rodarPessoal(desfazerPlano(token, id), `pv-${id}`)}
+        />
+      )}
 
       {/* Tarefas do dia todo: fixas no topo, com cor e peso próprios */}
       {visiveis.some((t) => t.continua) && (

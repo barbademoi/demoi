@@ -8,6 +8,7 @@ import type { Empresa } from '@/lib/tarefix/tipos'
 import { configPessoal, empresaPessoal } from '@/lib/tarefix/meuDia'
 import { botoesPara, passeDaTarefa } from '@/lib/tarefix/acaoPush'
 import { lerEntregas, proximaReuniao, type Mentorado } from '@/lib/tarefix/mentoria'
+import { carregarPlano, escolherLembrete, horaDoLembrete, pendentes, type ConfigPlano } from '@/lib/tarefix/planoVendas'
 
 /**
  * Rodado a cada ~5 min pelo agendador do Supabase (pg_cron → /tarefix/api/push/tick).
@@ -16,6 +17,7 @@ import { lerEntregas, proximaReuniao, type Mentorado } from '@/lib/tarefix/mento
  *  - inicio:     na hora de começar cada tarefa pendente (tolerância de 10 min)
  *  - fechamento: 30 min antes do fechamento, se houver pendentes (1x por dia)
  *  - resumo:     para o dono, até 1h depois do fechamento (1x por dia)
+ *  - plano de vendas: de hora em hora, o próximo serviço a oferecer
  */
 
 const TOLERANCIA_INICIO_MIN = 10
@@ -95,6 +97,9 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
         }
       }
     }
+
+    /* ---------------------------- plano de vendas ---------------------------- */
+    if (idsColab.length) await lembretesPlanoVendas(empresa, porColab, ref, db, res)
 
     /* --------------------------------- dono --------------------------------- */
     const donos = inscricoes.filter((i) => i.dono_id)
@@ -284,5 +289,40 @@ async function lembretesMentoria(empresa: Empresa, inscricoes: Inscricao[], ref:
         }
       }
     }
+  }
+}
+
+/* ====================================================================== */
+/* Plano de vendas: de hora em hora, o próximo serviço a oferecer          */
+/* ====================================================================== */
+
+async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, Inscricao[]>, ref: Date, db: Db, res: ResultadoTick) {
+  const agora = agoraSP(ref)
+  const hoje = agora.data
+  const { data: cfgs } = await db.from('plano_vendas_config').select('*').eq('empresa_id', empresa.id).eq('lembrete_ativo', true).in('colaborador_id', Object.keys(porColab))
+  const naHora = ((cfgs ?? []) as ConfigPlano[]).map((c) => ({ c, h: horaDoLembrete(c, hoje, agora.minutosDoDia) })).filter((x) => x.h !== null)
+  if (!naHora.length) return
+  const ids = naHora.map((x) => x.c.colaborador_id)
+  const [{ data: colabs }, { data: folgas }] = await Promise.all([
+    db.from('colaboradores').select('id, nome, token_acesso').in('id', ids).eq('ativo', true),
+    db.from('folgas').select('colaborador_id').eq('empresa_id', empresa.id).eq('data', hoje),
+  ])
+  const emFolga = new Set((folgas ?? []).map((f) => f.colaborador_id))
+  for (const { c, h } of naHora) {
+    const colab = (colabs ?? []).find((x) => x.id === c.colaborador_id)
+    if (!colab || emFolga.has(colab.id)) continue
+    const lista = pendentes(await carregarPlano(colab.id, hoje, db))
+    const item = escolherLembrete(lista, h as number)
+    if (!item) continue
+    if (!(await marcarEnviado(`pv:${colab.id}:${hoje}:${h}`, empresa.id, db))) continue
+    const falta = item.tipo === 'mes' ? ` (faltam ${item.meta - item.feitas} no mês)` : ''
+    const n = await enviar(porColab[colab.id], {
+      titulo: `💈 Ofereça: ${item.titulo}${falta}`,
+      corpo: item.dica || 'Ofereça para o próximo cliente. Vendeu? Marque no Tarefix.',
+      url: `/tarefix/c/${colab.token_acesso}`,
+      tag: `pv-${colab.id}`,
+    }, db)
+    res.enviados += n
+    res.detalhes.push(`plano de vendas ${colab.nome}: ${item.titulo} (${n})`)
   }
 }
