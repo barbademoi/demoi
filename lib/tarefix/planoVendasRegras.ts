@@ -100,3 +100,24 @@ export function escolherLembrete(lista: ItemTela[], indiceHora: number): ItemTel
   if (!lista.length) return null
   return lista[indiceHora % lista.length]
 }
+
+/** Linha do plano no painel do dono (cartão do colaborador). */
+export type ResumoVenda = { id: string; titulo: string; tipo: 'dia' | 'mes'; meta: number; feitas: number; noDia: number }
+
+/**
+ * Andamento do plano no dia exibido: metas do mês (vendidas no mês até aquele
+ * dia) e os serviços do dia que valiam naquele dia.
+ */
+export function resumoVendas(itens: ItemPlano[], registros: { item_id: string; data: string }[], dia: string): ResumoVenda[] {
+  const mes = anoMesDe(dia)
+  const doMes = registros.filter((r) => anoMesDe(r.data) === mes && r.data <= dia)
+  return itens
+    .filter((i) => valeHoje(i, dia))
+    .sort((a, b) => Number(a.tipo === 'mes') - Number(b.tipo === 'mes') || a.ordem - b.ordem || a.titulo.localeCompare(b.titulo))
+    .map((i) => {
+      const noDia = doMes.filter((r) => r.item_id === i.id && r.data === dia).length
+      return i.tipo === 'mes'
+        ? { id: i.id, titulo: i.titulo, tipo: 'mes' as const, meta: Math.max(1, i.meta_mes ?? 1), feitas: doMes.filter((r) => r.item_id === i.id).length, noDia }
+        : { id: i.id, titulo: i.titulo, tipo: 'dia' as const, meta: 1, feitas: Math.min(noDia, 1), noDia }
+    })
+}

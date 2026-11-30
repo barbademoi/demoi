@@ -1,5 +1,6 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
-import { agoraSP, dataCurta, diaFechado, hojeSP, somarDias } from '@/lib/tarefix/datas'
+import { agoraSP, anoMesDe, dataCurta, diaFechado, fimDoMes, hojeSP, somarDias } from '@/lib/tarefix/datas'
+import { resumoVendas, type ItemPlano, type ResumoVenda } from '@/lib/tarefix/planoVendasRegras'
 import { gerarTarefasDoDia, placar, type Placar } from '@/lib/tarefix/tarefasDia'
 import type { Empresa, TarefaDia } from '@/lib/tarefix/tipos'
 import { ordenarPorPrazo } from '@/lib/tarefix/prazo'
@@ -17,6 +18,8 @@ export type TarefaPainel = Pick<TarefaDia, 'id' | 'titulo' | 'descricao' | 'exig
 }
 
 export type CardColaborador = {
+  /** Andamento do plano de vendas no dia exibido (vazio = sem plano). */
+  vendas: ResumoVenda[]
   id: string
   nome: string
   foto_url: string | null
@@ -84,6 +87,13 @@ export async function carregarPainelHoje(empresa: Empresa, dataPedida?: string):
     db.from('folgas').select('colaborador_id').eq('empresa_id', empresa.id).eq('data', hoje),
     db.from('extras').select('id, colaborador_id, data, descricao, foto_path').eq('empresa_id', empresa.id).eq('status', 'pendente').order('criado_em'),
   ])
+  // plano de vendas: itens ativos + vendas do mês do dia exibido
+  const [{ data: itensPv }, { data: regsPv }] = ids.length
+    ? await Promise.all([
+        db.from('plano_vendas_itens').select('*').eq('empresa_id', empresa.id).eq('ativo', true).in('colaborador_id', ids),
+        db.from('plano_vendas_registros').select('colaborador_id, item_id, data').eq('empresa_id', empresa.id).gte('data', `${anoMesDe(hoje)}-01`).lte('data', fimDoMes(anoMesDe(hoje))),
+      ])
+    : [{ data: [] }, { data: [] }]
 
   const urls = await assinar(db, [
     ...((tarefas ?? []) as TarefaDia[]).map((t) => t.foto_path).filter((p): p is string => Boolean(p)),
@@ -108,6 +118,7 @@ export async function carregarPainelHoje(empresa: Empresa, dataPedida?: string):
         funcao: c.funcao_id ? nomeFuncao[c.funcao_id] ?? null : null,
         folga: emFolga.has(c.id),
         placar: placar(ts),
+        vendas: resumoVendas(((itensPv ?? []) as ItemPlano[]).filter((i) => i.colaborador_id === c.id), (regsPv ?? []).filter((r) => r.colaborador_id === c.id), hoje),
         tarefas: ts.map((t) => ({
           id: t.id,
           titulo: t.titulo,
