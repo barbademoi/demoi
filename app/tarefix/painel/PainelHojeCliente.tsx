@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { detalhePlacar } from '@/lib/tarefix/placarTexto'
 import { useEffect, useState } from 'react'
 import type { CardColaborador, PainelHoje, TarefaPainel } from '@/lib/tarefix/painelHoje'
@@ -148,6 +149,8 @@ export function PainelHojeCliente({ painel, destaque }: { painel: PainelHoje; de
                 ))}
               </div>
             )}
+
+            {c.vendas.length > 0 && <VendasDoCard vendas={c.vendas} colaboradorId={c.id} ehHoje={painel.ehHoje} />}
 
             {c.tarefas.length > 0 && (
               <ul className="mt-4 divide-y divide-tf-borda border-t border-tf-borda">
@@ -307,6 +310,64 @@ export function PainelHojeCliente({ painel, destaque }: { painel: PainelHoje; de
         )}
       </Modal>
       {aviso.elemento}
+    </div>
+  )
+}
+
+/** Andamento do plano de vendas dentro do cartão do colaborador. */
+function VendasDoCard({ vendas, colaboradorId, ehHoje }: { vendas: CardColaborador['vendas']; colaboradorId: string; ehHoje: boolean }) {
+  const doDia = vendas.filter((v) => v.tipo === 'dia')
+  const doMes = vendas.filter((v) => v.tipo === 'mes')
+  const vendidasNoDia = vendas.reduce((n, v) => n + v.noDia, 0)
+  return (
+    <div className="mt-4 rounded-2xl border-2 border-[#D4A017]/60 bg-[#D4A017]/10 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-extrabold">💈 Vendas</h3>
+        <span className="text-sm font-bold text-tf-suave">
+          {vendidasNoDia} {ehHoje ? 'hoje' : 'no dia'}
+        </span>
+      </div>
+      {doDia.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {doDia.map((v) => (
+            <li key={v.id} className="flex items-center gap-2 text-sm">
+              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-black text-white ${v.feitas ? 'bg-[#0E7A3B]' : 'border-2 border-tf-borda bg-tf-card'}`} aria-hidden>
+                {v.feitas ? '✓' : ''}
+              </span>
+              <span className={`flex-1 font-bold ${v.feitas ? 'text-tf-suave' : ''}`}>{v.titulo}</span>
+              <span className="text-xs text-tf-suave">{v.feitas ? 'vendido' : 'do dia'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {doMes.length > 0 && (
+        <ul className="mt-3 space-y-2.5">
+          {doMes.map((v) => {
+            const pct = Math.min(100, Math.round((v.feitas / v.meta) * 100))
+            const bateu = v.feitas >= v.meta
+            return (
+              <li key={v.id}>
+                <div className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="font-bold">
+                    {v.titulo}
+                    {v.noDia > 0 && <span className="ml-1 font-normal text-[#0E7A3B]">+{v.noDia} {ehHoje ? 'hoje' : 'no dia'}</span>}
+                  </span>
+                  <span className={`shrink-0 font-bold ${bateu ? 'text-[#0E7A3B]' : 'text-tf-suave'}`}>
+                    {v.feitas}/{v.meta}
+                    {bateu && ' 🏆'}
+                  </span>
+                </div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-tf-borda">
+                  <div className={`h-full rounded-full ${bateu ? 'bg-[#0E7A3B]' : 'bg-[#D4A017]'}`} style={{ width: `${pct}%` }} />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Link href={`/tarefix/painel/plano-vendas?c=${colaboradorId}`} className="mt-3 inline-block text-sm font-bold text-tf-marca-texto underline">
+        Ver / editar plano de vendas
+      </Link>
     </div>
   )
 }
