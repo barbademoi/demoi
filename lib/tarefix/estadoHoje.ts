@@ -1,5 +1,5 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
-import { agoraSP, anoMesDe, diaFechado, hojeSP, mesAnterior, minutosParaFechamento, somarDias } from '@/lib/tarefix/datas'
+import { agoraSP, anoMesDe, diaFechado, hojeSP, mesAnterior, minutosParaFechamento, somarDias, fimDoMes } from '@/lib/tarefix/datas'
 import { gerarELerMes, gerarTarefasDoDia, lerDia, lerMes, placar, type Placar } from '@/lib/tarefix/tarefasDia'
 import { niveisOrdenados, situacaoBonus, type SituacaoBonus } from '@/lib/tarefix/bonus'
 import { carregarPlano, type PlanoTela } from '@/lib/tarefix/planoVendas'
@@ -123,7 +123,7 @@ export async function montarEstado({ colaborador, empresa }: Ctx, gerar: boolean
   const inicioSequencia = somarDias(hoje, -60)
   const [linhas, { data: folgasMes }, { data: extras }, { data: bonusCfg }, { data: recentes }, anterior] = await Promise.all([
     lerDia(colaborador.id, hoje, db),
-    db.from('folgas').select('data').eq('colaborador_id', colaborador.id).gte('data', `${anoMes}-01`).lte('data', `${anoMes}-31`),
+    db.from('folgas').select('data').eq('colaborador_id', colaborador.id).gte('data', `${anoMes}-01`).lte('data', fimDoMes(anoMes)),
     db.from('extras').select('id, descricao, status').eq('colaborador_id', colaborador.id).eq('data', hoje).order('criado_em'),
     db.from('bonus_config').select('*').eq('empresa_id', empresa.id).maybeSingle(),
     db.from('tarefas_dia').select('data, status').eq('colaborador_id', colaborador.id).gte('data', inicioSequencia).lt('data', hoje),

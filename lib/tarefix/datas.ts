@@ -122,3 +122,10 @@ export function mesAnterior(anoMes: string): string {
   const [a, m] = anoMes.split('-').map(Number)
   return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`
 }
+
+/** Último dia do mês 'AAAA-MM' → 'AAAA-MM-DD' (28, 29, 30 ou 31). Nunca use "-31" fixo: o banco recusa 31/11. */
+export function fimDoMes(anoMes: string): string {
+  const [a, m] = anoMes.split('-').map(Number)
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate()
+  return `${anoMes}-${String(ultimo).padStart(2, '0')}`
+}

@@ -1,5 +1,5 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
-import { anoMesDe } from '@/lib/tarefix/datas'
+import { anoMesDe, fimDoMes } from '@/lib/tarefix/datas'
 import { montarPlano, valeHoje, type ConfigPlano, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
 
 export * from '@/lib/tarefix/planoVendasRegras'
@@ -29,7 +29,7 @@ export async function lerConfig(colaboradorId: string, db: Db): Promise<ConfigPl
 /** Vendas do mês (de `hoje`) do colaborador. */
 export async function lerRegistrosMes(colaboradorId: string, hoje: string, db: Db) {
   const mes = anoMesDe(hoje)
-  const { data } = await db.from('plano_vendas_registros').select('id, item_id, data, criado_em').eq('colaborador_id', colaboradorId).gte('data', `${mes}-01`).lte('data', `${mes}-31`)
+  const { data } = await db.from('plano_vendas_registros').select('id, item_id, data, criado_em').eq('colaborador_id', colaboradorId).gte('data', `${mes}-01`).lte('data', fimDoMes(mes))
   return (data ?? []) as { id: string; item_id: string; data: string; criado_em: string }[]
 }
 
