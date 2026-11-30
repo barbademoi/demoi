@@ -36,7 +36,7 @@ function Icone({ d }: { d: string }) {
 const ITENS_CELULAR = [I_HOJE, I_MEU_DIA, ITENS[3], ITENS[4], I_MAIS]
 // Sem equipe (uso pessoal): Meu dia em primeiro, sem as telas de acompanhar equipe
 const ITENS_CELULAR_SOLO = [I_MEU_DIA, ITENS[4], ITENS[3], I_MAIS]
-const DENTRO_DE_MAIS = ['/tarefix/painel/mais', '/tarefix/painel/mes', '/tarefix/painel/historico', '/tarefix/painel/funcoes', '/tarefix/painel/configuracoes', '/tarefix/painel/avisos', '/tarefix/painel/acessos', '/tarefix/painel/mentoria', '/tarefix/painel/como-usar']
+const DENTRO_DE_MAIS = ['/tarefix/painel/mais', '/tarefix/painel/mes', '/tarefix/painel/historico', '/tarefix/painel/funcoes', '/tarefix/painel/configuracoes', '/tarefix/painel/avisos', '/tarefix/painel/acessos', '/tarefix/painel/mentoria', '/tarefix/painel/como-usar', '/tarefix/painel/plano-vendas']
 
 function ativo(pathname: string, href: string) {
   if (href === I_MAIS.href) return DENTRO_DE_MAIS.some((p) => pathname.startsWith(p))

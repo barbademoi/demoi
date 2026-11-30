@@ -8,6 +8,7 @@ import { agoraSP, dataCurta, hojeSP, minutosDeHorario, minutosParaFechamento, so
 import { liberacaoContinuas } from '@/lib/tarefix/continuas'
 import { avisarDonos, chavesVapid } from '@/lib/tarefix/push'
 import { apagarInscricao, gravarInscricao, type InscricaoNavegador } from '@/lib/tarefix/pushInscricao'
+import { avisoDaVenda, desfazerVenda, registrarVenda } from '@/lib/tarefix/planoVendas'
 import { montarDiaPassado, montarEstado, type Ctx, type DiaPassado, type EstadoHoje } from '@/lib/tarefix/estadoHoje'
 
 const BUCKET = 'tarefix-provas'
@@ -304,6 +305,40 @@ export async function verDia(token: string, data: string): Promise<{ ok: true; d
 export async function recarregar(token: string): Promise<Resposta> {
   const ctx = await contexto(token)
   if ('ok' in ctx) return ctx
+  return { ok: true, estado: await montarEstado(ctx, false) }
+}
+
+/* ====================================================================== */
+/* Plano de vendas                                                         */
+/* ====================================================================== */
+
+/** Vendeu um serviço do plano (check do dia ou +1 na cota do mês). */
+export async function venderPlano(token: string, itemId: string): Promise<Resposta> {
+  const ctx = await contexto(token)
+  if ('ok' in ctx) return ctx
+  const r = await registrarVenda({ colaboradorId: ctx.colaborador.id, empresaId: ctx.empresa.id }, itemId, hojeSP())
+  if (!r.ok) return { ok: false, erro: r.erro, estado: await montarEstado(ctx, false) }
+  if (r.venda) {
+    // avisa o dono: sininho + celular
+    const msg = avisoDaVenda(ctx.colaborador.nome, r.venda)
+    await createTarefixAdmin().from('avisos').insert({
+      empresa_id: ctx.empresa.id,
+      tipo: 'geral',
+      texto: `${msg.titulo} · ${msg.corpo}`,
+      link: `/tarefix/painel/plano-vendas?c=${ctx.colaborador.id}`,
+      chave: `venda:${ctx.colaborador.id}:${Date.now()}`,
+    })
+    await avisarDonos(ctx.empresa, 'extra', { ...msg, url: `/tarefix/painel/plano-vendas?c=${ctx.colaborador.id}`, tag: `venda-${ctx.colaborador.id}-${Date.now()}` })
+  }
+  return { ok: true, estado: await montarEstado(ctx, false) }
+}
+
+/** Desfaz a última venda de hoje naquele serviço. */
+export async function desfazerPlano(token: string, itemId: string): Promise<Resposta> {
+  const ctx = await contexto(token)
+  if ('ok' in ctx) return ctx
+  const r = await desfazerVenda(ctx.colaborador.id, itemId, hojeSP())
+  if (!r.ok) return { ok: false, erro: r.erro, estado: await montarEstado(ctx, false) }
   return { ok: true, estado: await montarEstado(ctx, false) }
 }
 
