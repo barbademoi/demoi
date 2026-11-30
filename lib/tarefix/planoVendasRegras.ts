@@ -121,3 +121,33 @@ export function resumoVendas(itens: ItemPlano[], registros: { item_id: string; d
         : { id: i.id, titulo: i.titulo, tipo: 'dia' as const, meta: 1, feitas: Math.min(noDia, 1), noDia }
     })
 }
+
+/** Linha do plano no fechamento do mês (tela Mês do dono). */
+export type ResumoVendaMes = { id: string; titulo: string; tipo: 'dia' | 'mes'; meta: number; feitas: number }
+
+/**
+ * Andamento do mês: metas do mês (vendidas / meta) e serviços do dia (dias em
+ * que vendeu / dias em que valia, até `ate`). Entram os itens ativos e os que
+ * tiveram venda no mês (mesmo se pausados depois).
+ */
+export function resumoVendasMes(itens: ItemPlano[], registros: { item_id: string; data: string }[], anoMes: string, ate: string): ResumoVendaMes[] {
+  const doMes = registros.filter((r) => anoMesDe(r.data) === anoMes && r.data <= ate)
+  const [a, m] = anoMes.split('-').map(Number)
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate()
+  const dias: string[] = []
+  for (let d = 1; d <= ultimo; d++) {
+    const data = `${anoMes}-${String(d).padStart(2, '0')}`
+    if (data <= ate) dias.push(data)
+  }
+  return itens
+    .filter((i) => i.ativo || doMes.some((r) => r.item_id === i.id))
+    .sort((x, y) => Number(x.tipo === 'mes') - Number(y.tipo === 'mes') || x.ordem - y.ordem || x.titulo.localeCompare(y.titulo))
+    .map((i) => {
+      const dele = doMes.filter((r) => r.item_id === i.id)
+      if (i.tipo === 'mes') return { id: i.id, titulo: i.titulo, tipo: 'mes' as const, meta: Math.max(1, i.meta_mes ?? 1), feitas: dele.length }
+      const valia = dias.filter((d) => valeHoje({ ...i, ativo: true }, d))
+      const vendidos = new Set(dele.map((r) => r.data))
+      return { id: i.id, titulo: i.titulo, tipo: 'dia' as const, meta: valia.length, feitas: valia.filter((d) => vendidos.has(d)).length }
+    })
+    .filter((r) => r.meta > 0 || r.feitas > 0)
+}
