@@ -6,6 +6,8 @@ import { carregarMesDono, mesesDisponiveis } from '@/lib/tarefix/mesDono'
 import { Avatar, Titulo, Vazio } from '@/components/tarefix/ui'
 import { Termometro } from '@/components/tarefix/Termometro'
 import { BotaoFecharMes } from './BotaoFecharMes'
+import { VendasMes } from './VendasMes'
+import { resumoVendasMes, type ItemPlano } from '@/lib/tarefix/planoVendasRegras'
 import { Dica } from '@/components/tarefix/Dica'
 import { DICAS } from '@/components/tarefix/dicas'
 
@@ -28,6 +30,16 @@ export default async function Mes({ searchParams }: { searchParams: { m?: string
     .eq('status', 'pendente')
     .gte('data', `${anoMes}-01`)
     .lte('data', fimDoMes(anoMes))
+
+  // plano de vendas do mês (até hoje, no mês atual)
+  const hoje = hojeSP()
+  const ateVendas = fimDoMes(anoMes) < hoje ? fimDoMes(anoMes) : hoje
+  const [{ data: itensPv }, { data: regsPv }] = await Promise.all([
+    db.from('plano_vendas_itens').select('*'),
+    db.from('plano_vendas_registros').select('colaborador_id, item_id, data').gte('data', `${anoMes}-01`).lte('data', fimDoMes(anoMes)),
+  ])
+  const vendasDe = (colaboradorId: string) =>
+    resumoVendasMes(((itensPv ?? []) as ItemPlano[]).filter((i) => i.colaborador_id === colaboradorId), (regsPv ?? []).filter((r) => r.colaborador_id === colaboradorId), anoMes, ateVendas)
 
   return (
     <>
@@ -103,6 +115,10 @@ export default async function Mes({ searchParams }: { searchParams: { m?: string
                     Faltam {l.restante.tarefas} tarefa{l.restante.tarefas > 1 ? 's' : ''} em {l.restante.dias} dia{l.restante.dias > 1 ? 's' : ''}.
                   </p>
                 )}
+                {(() => {
+                  const v = vendasDe(l.colaborador_id)
+                  return v.length > 0 ? <VendasMes vendas={v} colaboradorId={l.colaborador_id} atual={resumo.atual} /> : null
+                })()}
                 {l.bonus && (
                   <p className="mt-3 text-sm font-bold">
                     {l.bonus.atingido ? `Bônus: ${l.bonus.atingido.premio}` : 'Sem bônus'}
