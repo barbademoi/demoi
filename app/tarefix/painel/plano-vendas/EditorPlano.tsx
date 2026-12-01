@@ -3,9 +3,9 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChipsDias, Erro, Interruptor, Modal, resumoDias, useAcao } from '@/components/tarefix/ui'
-import { valeHoje, type ConfigPlano, type ItemPlano } from '@/lib/tarefix/planoVendasRegras'
+import { COMISSAO_SUGERIDA, NIVEIS, RAPIDO_POR_PADRAO, categoriaDe, diasDeTrabalho, simularNivel, valeHoje, valorDe, type ConfigPlano, type ItemPlano, type NivelId } from '@/lib/tarefix/planoVendasRegras'
 import { anoMesDe } from '@/lib/tarefix/datas'
-import { excluirItemPlano, salvarItemPlano, salvarLembretePlano, type DadosItem } from './acoes'
+import { aplicarNivelPlano, excluirItemPlano, salvarItemPlano, salvarLembretePlano, type DadosItem } from './acoes'
 
 type Props = {
   colaborador: { id: string; nome: string }
@@ -15,7 +15,8 @@ type Props = {
   hoje: string
 }
 
-const novo = (): DadosItem => ({ titulo: '', dica: '', tipo: 'dia', dias_semana: [], meta_mes: 3, ativo: true })
+const novo = (): DadosItem => ({ titulo: '', dica: '', tipo: 'mes', dias_semana: [], meta_mes: 3, ativo: true, comissao: null, rapido: false })
+const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
 export function EditorPlano({ colaborador, itens, config, registros, hoje }: Props) {
   const router = useRouter()
@@ -47,13 +48,15 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
                 {n >= (i.meta_mes ?? 1) && ' 🏆'}
               </>
             )}
+            {!!valorDe(i) && ` · ≈ ${valorDe(i).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/venda`}
+            {i.rapido && ' · ⚡ rápido'}
             {!i.ativo && ' · pausado'}
           </p>
         </div>
         <button
           type="button"
           className="tf-botao2 !min-h-[40px] shrink-0 !px-3 text-sm"
-          onClick={() => setEditando({ id: i.id, titulo: i.titulo, dica: i.dica ?? '', tipo: i.tipo, dias_semana: i.dias_semana, meta_mes: i.meta_mes, ativo: i.ativo })}
+          onClick={() => setEditando({ id: i.id, titulo: i.titulo, dica: i.dica ?? '', tipo: i.tipo, dias_semana: i.dias_semana, meta_mes: i.meta_mes, ativo: i.ativo, comissao: valorDe(i) || null, rapido: Boolean(i.rapido) })}
         >
           Editar
         </button>
@@ -63,6 +66,8 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
 
   return (
     <div className="space-y-5">
+      <Simulador colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} aoAplicar={() => router.refresh()} />
+
       <section className="tf-cartao overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
           <div>
@@ -116,7 +121,22 @@ function EditorItem({ colaboradorId, inicial, aoFechar, aoSalvar }: { colaborado
       >
         <div>
           <label className="tf-rotulo" htmlFor="pv-titulo">Serviço para oferecer</label>
-          <input id="pv-titulo" className="tf-campo" autoFocus maxLength={120} value={d.titulo} onChange={(e) => setD({ ...d, titulo: e.target.value })} placeholder="Ex.: Hidratação, Sobrancelha, Combo corte + barba" />
+          <input
+            id="pv-titulo"
+            className="tf-campo"
+            autoFocus
+            maxLength={120}
+            value={d.titulo}
+            onChange={(e) => {
+              const titulo = e.target.value
+              // serviço novo: sugere a comissão e se é rápido pelo nome (dá para mudar)
+              if (!d.id) {
+                const c = categoriaDe(titulo)
+                setD({ ...d, titulo, comissao: COMISSAO_SUGERIDA[c] ?? d.comissao, rapido: c === 'outro' ? d.rapido : RAPIDO_POR_PADRAO[c] })
+              } else setD({ ...d, titulo })
+            }}
+            placeholder="Ex.: Depilação nasal, Lanbena, Hidratação"
+          />
         </div>
         <div>
           <label className="tf-rotulo" htmlFor="pv-dica">Como oferecer (opcional)</label>
@@ -156,6 +176,30 @@ function EditorItem({ colaboradorId, inicial, aoFechar, aoSalvar }: { colaborado
             </div>
           )}
         </div>
+        <div>
+          <label className="tf-rotulo" htmlFor="pv-com">Quanto vai pro bolso dele por venda (aproximado)</label>
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-tf-suave">R$</span>
+            <input
+              id="pv-com"
+              type="number"
+              min={0}
+              step="0.05"
+              inputMode="decimal"
+              className="tf-campo max-w-[140px]"
+              value={d.comissao ?? ''}
+              onChange={(e) => setD({ ...d, comissao: e.target.value ? Number(e.target.value) : null })}
+              placeholder="7,10"
+            />
+          </div>
+          <p className="mt-1 text-sm text-tf-suave">Média entre preço cheio e de assinante, vezes a comissão. Aparece para ele como “≈ R$ por venda”.</p>
+        </div>
+        <Interruptor
+          rotulo="⚡ Extra rápido (não ocupa agenda)"
+          descricao={d.rapido ? 'Entra no cálculo dos níveis (1 a cada X clientes).' : 'Meta pequena separada (ex.: selagem, limpeza de pele).'}
+          ligado={d.rapido}
+          aoMudar={(v) => setD({ ...d, rapido: v })}
+        />
         {d.id && <Interruptor rotulo="Ativo" descricao={d.ativo ? 'Aparece para ele e entra nos lembretes.' : 'Pausado: não aparece nem lembra.'} ligado={d.ativo} aoMudar={(v) => setD({ ...d, ativo: v })} />}
         <Erro texto={acao.erro} />
         <button type="submit" className="tf-botao w-full" disabled={acao.pendente}>
@@ -177,7 +221,7 @@ function EditorItem({ colaboradorId, inicial, aoFechar, aoSalvar }: { colaborado
 }
 
 function Lembrete({ colaboradorId, primeiro, inicial, temItens }: { colaboradorId: string; primeiro: string; inicial: ConfigPlano; temItens: boolean }) {
-  const [c, setC] = useState({ lembrete_ativo: inicial.lembrete_ativo, hora_inicio: inicial.hora_inicio, hora_fim: inicial.hora_fim, dias_semana: inicial.dias_semana })
+  const [c, setC] = useState({ lembrete_ativo: inicial.lembrete_ativo, hora_inicio: inicial.hora_inicio, hora_fim: inicial.hora_fim, dias_semana: inicial.dias_semana, lembrete_marketing: inicial.lembrete_marketing !== false })
   const [salvo, setSalvo] = useState(false)
   const acao = useAcao()
   return (
@@ -185,10 +229,16 @@ function Lembrete({ colaboradorId, primeiro, inicial, temItens }: { colaboradorI
       <div>
         <h2 className="text-lg font-extrabold">🔔 Lembrete de hora em hora</h2>
         <p className="text-sm text-tf-suave">
-          Toda hora, o celular de {primeiro} lembra de oferecer um serviço que ainda falta vender (vai alternando). Precisa que ele tenha ativado as notificações na tela dele.
+          Toda hora, o celular de {primeiro} lembra de oferecer um serviço que ainda falta vender, com uma frase pronta de como oferecer (vai alternando). Precisa que ele tenha ativado as notificações na tela dele.
         </p>
       </div>
       <Interruptor rotulo="Lembrete ligado" descricao={c.lembrete_ativo ? 'Lembra de hora em hora, no horário abaixo.' : 'Desligado.'} ligado={c.lembrete_ativo} aoMudar={(v) => setC({ ...c, lembrete_ativo: v })} />
+      <Interruptor
+        rotulo="📣 Marketing do dia"
+        descricao={c.lembrete_marketing ? 'Uma vez por dia (3h depois do início): foto no espelho, story, avaliação no Google…' : 'Desligado.'}
+        ligado={c.lembrete_marketing}
+        aoMudar={(v) => setC({ ...c, lembrete_marketing: v })}
+      />
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="tf-rotulo" htmlFor="pv-ini">Das</label>
@@ -212,6 +262,96 @@ function Lembrete({ colaboradorId, primeiro, inicial, temItens }: { colaboradorI
       >
         {acao.pendente ? 'Salvando…' : salvo ? 'Lembrete salvo ✓' : temItens ? 'Salvar lembrete' : 'Adicione um serviço primeiro'}
       </button>
+    </section>
+  )
+}
+
+/**
+ * Reunião individual: mostra o que ele já faz e os 4 níveis (1 extra rápido a
+ * cada 10 / 7 / 5 / 4 clientes) com as vendas por serviço e o ≈ R$ no bolso.
+ */
+function Simulador({ colaboradorId, primeiro, itens, config, hoje, aoAplicar }: { colaboradorId: string; primeiro: string; itens: ItemPlano[]; config: ConfigPlano; hoje: string; aoAplicar: () => void }) {
+  const [clientes, setClientes] = useState<number | null>(config.clientes_mes ?? null)
+  const [base, setBase] = useState<number | null>(config.base_extras_mes !== null && config.base_extras_mes !== undefined ? Number(config.base_extras_mes) : null)
+  const [aberto, setAberto] = useState<NivelId | null>(null)
+  const acao = useAcao()
+  const temRapido = itens.some((i) => i.ativo && i.tipo === 'mes' && i.rapido)
+  const mes = anoMesDe(hoje)
+  const dias = diasDeTrabalho(mes, `${mes}-01`, config.dias_semana).length
+  const sims = clientes && temRapido ? NIVEIS.map((n) => simularNivel(itens, clientes, n.id, dias, base)) : []
+  return (
+    <section className="tf-cartao space-y-4 p-4">
+      <div>
+        <h2 className="text-lg font-extrabold">🎯 Meta por nível</h2>
+        <p className="text-sm text-tf-suave">Para a reunião com {primeiro}: a meta acompanha quantos clientes ele atende. Escolham juntos o nível e as metas do mês são criadas na hora.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="tf-rotulo" htmlFor="sim-cli">Clientes por mês</label>
+          <input id="sim-cli" type="number" min={1} inputMode="numeric" className="tf-campo" value={clientes ?? ''} onChange={(e) => setClientes(e.target.value ? Number(e.target.value) : null)} placeholder="Ex.: 250" />
+        </div>
+        <div>
+          <label className="tf-rotulo" htmlFor="sim-base">Extras hoje (R$/mês)</label>
+          <input id="sim-base" type="number" min={0} inputMode="decimal" className="tf-campo" value={base ?? ''} onChange={(e) => setBase(e.target.value ? Number(e.target.value) : null)} placeholder="Ex.: 150" />
+        </div>
+      </div>
+      {!temRapido ? (
+        <p className="rounded-xl bg-tf-marca-clara p-3 text-sm">Marque pelo menos um serviço como “⚡ Extra rápido” (Editar no serviço) para calcular os níveis.</p>
+      ) : !clientes ? (
+        <p className="text-sm text-tf-suave">Informe quantos clientes ele atende por mês (avulsos + assinantes).</p>
+      ) : (
+        <ul className="space-y-2">
+          {sims.map((s) => {
+            const escolhido = config.nivel === s.nivel.id
+            return (
+              <li key={s.nivel.id} className={`rounded-2xl border-2 p-3 ${escolhido ? 'border-[#0E7A3B] bg-[#0E7A3B]/10' : 'border-tf-borda'}`}>
+                <button type="button" className="flex w-full items-start gap-3 text-left" onClick={() => setAberto(aberto === s.nivel.id ? null : s.nivel.id)} aria-expanded={aberto === s.nivel.id}>
+                  <span className="text-2xl" aria-hidden>
+                    {s.nivel.emoji}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-extrabold">
+                      {s.nivel.rotulo}
+                      {escolhido && <span className="ml-2 rounded-full bg-[#0E7A3B] px-2 py-0.5 text-[11px] font-bold text-white">escolhido</span>}
+                    </span>
+                    <span className="block text-sm text-tf-suave">
+                      {s.nivel.frase} · {s.rapidas} no mês (≈ {(Math.round(s.porDia * 10) / 10).toLocaleString('pt-BR')} por dia)
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-lg font-black text-[#0E7A3B]">≈ {real(s.valor)}</span>
+                    {s.aMais !== null && <span className="block text-xs font-bold text-tf-suave">{s.aMais >= 0 ? `+${real(s.aMais)} a mais` : `${real(s.aMais)}`}</span>}
+                  </span>
+                </button>
+                {aberto === s.nivel.id && (
+                  <div className="mt-3 border-t border-tf-borda pt-3">
+                    <ul className="space-y-1 text-sm">
+                      {s.itens.map((l) => (
+                        <li key={l.id} className="flex justify-between gap-2">
+                          <span>
+                            <b>{l.meta}</b> {l.titulo}
+                          </span>
+                          <span className="text-tf-suave">≈ {real(l.valor)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <Erro texto={acao.erro} />
+                    <button
+                      type="button"
+                      className="tf-botao mt-3 w-full"
+                      disabled={acao.pendente}
+                      onClick={() => acao.rodar(() => aplicarNivelPlano(colaboradorId, { nivel: s.nivel.id, clientes_mes: clientes, base_extras_mes: base }), aoAplicar)}
+                    >
+                      {acao.pendente ? 'Aplicando…' : escolhido ? `Reaplicar ${s.nivel.rotulo}` : `Escolher ${s.nivel.emoji} ${s.nivel.rotulo} para ${primeiro}`}
+                    </button>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {sims.length > 0 && <p className="text-xs text-tf-suave">Valores aproximados (assinantes pagam com desconto). Toque num nível para ver as metas por serviço. {dias} dias de trabalho neste mês.</p>}
     </section>
   )
 }

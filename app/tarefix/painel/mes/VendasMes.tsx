@@ -7,10 +7,14 @@ export function VendasMes({ vendas, colaboradorId, atual }: { vendas: ResumoVend
   const doDia = vendas.filter((v) => v.tipo === 'dia')
   const batidas = metas.filter((v) => v.feitas >= v.meta).length
   const total = vendas.reduce((n, v) => n + v.feitas, 0)
+  const bolso = Math.round(vendas.reduce((n, v) => n + v.valor, 0))
   return (
     <div className="mt-4 rounded-2xl border-2 border-[#D4A017]/60 bg-[#D4A017]/10 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-extrabold">💈 Vendas no mês</h3>
+        <h3 className="font-extrabold">
+          💈 Vendas no mês
+          {bolso > 0 && <span className="ml-2 text-sm font-black text-[#0E7A3B]">≈ {bolso.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })} no bolso</span>}
+        </h3>
         <span className="text-sm font-bold text-tf-suave">
           {total} venda{total === 1 ? '' : 's'}
           {metas.length > 0 && ` · ${batidas}/${metas.length} meta${metas.length > 1 ? 's' : ''} batida${batidas === 1 ? '' : 's'}`}

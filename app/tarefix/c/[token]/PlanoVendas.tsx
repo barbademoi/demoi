@@ -1,6 +1,8 @@
 'use client'
 
-import type { PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { nivelPorId, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+
+const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
 /** Plano de vendas do colaborador: o que oferecer hoje, com check e contador do mês. */
 export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: PlanoTela; ocupada: string | null; aoVender: (id: string) => void; aoDesfazer: (id: string) => void }) {
@@ -18,6 +20,7 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
           {plano.lembrete?.ativo && ` Lembrete de hora em hora, das ${plano.lembrete.inicio} às ${plano.lembrete.fim}.`}
         </p>
       </div>
+      {plano.dinheiro && <Dinheiro d={plano.dinheiro} />}
       <ul className="space-y-2 p-3">
         {plano.itens.map((i) => {
           const feito = i.feitas >= i.meta
@@ -28,6 +31,7 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
                 <div className="min-w-0 flex-1">
                   <p className={`font-extrabold leading-snug ${feito ? 'line-through decoration-2' : ''}`}>{i.titulo}</p>
                   {i.dica && !feito && <p className="mt-0.5 text-sm text-tf-suave">“{i.dica}”</p>}
+                  {!!i.valor && !feito && <p className="mt-0.5 text-xs font-bold text-[#0E7A3B]">≈ {i.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} no seu bolso por venda</p>}
                   {i.tipo === 'mes' && (
                     <div className="mt-2">
                       <div className="flex justify-between text-xs font-bold text-tf-suave">
@@ -64,5 +68,30 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
         </p>
       )}
     </section>
+  )
+}
+
+/** Quanto ele já ganhou em extras no mês (aproximado) e quanto falta para a meta. */
+function Dinheiro({ d }: { d: NonNullable<PlanoTela['dinheiro']> }) {
+  const nivel = nivelPorId(d.nivel)
+  const pct = d.meta ? Math.min(100, Math.round((d.ganho / d.meta) * 100)) : 0
+  const porDia = d.diasRestantes ? d.faltamVendas / d.diasRestantes : 0
+  return (
+    <div className="mx-3 mt-2 rounded-xl bg-tf-card p-3">
+      <p className="text-xs font-bold uppercase tracking-wide text-tf-suave">Seus extras este mês</p>
+      <p className="mt-0.5 text-2xl font-black text-[#0E7A3B]">≈ {real(d.ganho)}</p>
+      <p className="text-sm text-tf-suave">
+        de ≈ {real(d.meta)} da sua meta{nivel ? ` ${nivel.emoji} ${nivel.rotulo}` : ''}
+      </p>
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-tf-borda">
+        <div className="h-full rounded-full bg-[#0E7A3B]" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-2 text-sm font-bold">
+        {d.faltamVendas === 0
+          ? '🏆 Meta do mês batida! Tudo o que vender agora é lucro a mais.'
+          : `Faltam ${d.faltamVendas} venda${d.faltamVendas > 1 ? 's' : ''}${porDia ? `: cerca de ${porDia < 1 ? '1 a cada ' + Math.max(2, Math.round(1 / porDia)) + ' dias' : (Math.ceil(porDia * 10) / 10).toLocaleString('pt-BR') + ' por dia'}` : ''}.`}
+      </p>
+      <p className="mt-1 text-[11px] text-tf-suave">Valores aproximados (assinantes pagam com desconto).</p>
+    </div>
   )
 }
