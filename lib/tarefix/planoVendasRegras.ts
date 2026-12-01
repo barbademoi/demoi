@@ -43,6 +43,8 @@ export type ItemTela = {
   feitas: number // 'dia' = hoje; 'mes' = no mês
   hoje: number // vendas registradas hoje (para desfazer)
   valor?: number // ≈ R$ no bolso por venda (0 = sem valor)
+  /** Meta combinada (antes do reequilíbrio). `meta` é a ajustada. */
+  metaOriginal?: number
 }
 
 export type PlanoTela = {
@@ -71,22 +73,22 @@ export function montarPlano(itens: ItemPlano[], registros: { item_id: string; da
   const mes = anoMesDe(hoje)
   const doMes = registros.filter((r) => anoMesDe(r.data) === mes)
   const lista: ItemTela[] = []
-  const batidas: PlanoTela['batidasMes'] = []
+  const ajuste = reequilibrar(ativos, doMes)
   for (const i of ativos) {
     const hojeN = doMes.filter((r) => r.item_id === i.id && r.data === hoje).length
     if (i.tipo === 'dia') {
       lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'dia', meta: 1, feitas: Math.min(hojeN, 1), hoje: hojeN, valor: valorDe(i) })
     } else {
-      const meta = Math.max(1, i.meta_mes ?? 1)
+      // meta do mês nunca trava: passou da quantidade, continua vendendo (e compensa os outros)
+      const metaOriginal = Math.max(1, i.meta_mes ?? 1)
       const feitas = doMes.filter((r) => r.item_id === i.id).length
-      if (feitas >= meta) batidas.push({ id: i.id, titulo: i.titulo, meta })
-      else lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'mes', meta, feitas, hoje: hojeN, valor: valorDe(i) })
+      lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'mes', meta: ajuste[i.id] ?? metaOriginal, metaOriginal, feitas, hoje: hojeN, valor: valorDe(i) })
     }
   }
   const c = cfg ?? null
   return {
     itens: lista,
-    batidasMes: batidas,
+    batidasMes: [],
     lembrete: c ? { ativo: c.lembrete_ativo, inicio: hhmm(c.hora_inicio), fim: hhmm(c.hora_fim) } : null,
     dinheiro: dinheiroDoMes(itens, doMes, c, hoje),
   }
@@ -102,13 +104,14 @@ export function dinheiroDoMes(itens: ItemPlano[], doMes: { item_id: string; data
   let ganho = 0
   let meta = 0
   let faltam = 0
+  const ajuste = reequilibrar(itens, doMes)
   for (const i of comValor) {
     const n = doMes.filter((r) => r.item_id === i.id).length
     ganho += n * valorDe(i)
     if (!i.ativo) continue
     const alvo = i.tipo === 'mes' ? Math.max(1, i.meta_mes ?? 1) : diasMes.filter((d) => valeHoje(i, d)).length
     meta += alvo * valorDe(i)
-    faltam += Math.max(0, alvo - n)
+    faltam += Math.max(0, (i.tipo === 'mes' ? ajuste[i.id] ?? alvo : alvo) - n)
   }
   return { ganho: Math.round(ganho), meta: Math.round(meta), nivel: cfg?.nivel ?? null, faltamVendas: faltam, diasRestantes: diasDeTrabalho(mes, hoje, dias).length }
 }
@@ -116,6 +119,49 @@ export function dinheiroDoMes(itens: ItemPlano[], doMes: { item_id: string; data
 export const valorDe = (i: Pick<ItemPlano, 'comissao'>) => {
   const v = Number(i.comissao ?? 0)
   return Number.isFinite(v) && v > 0 ? v : 0
+}
+
+/**
+ * REEQUILÍBRIO das metas do mês: a meta que vale é o total em R$ combinado.
+ * O que ele vende A MAIS de um serviço (acima da quantidade) diminui as metas
+ * dos que ainda faltam, na mesma proporção, até o mínimo de 1 de cada no mês.
+ * Devolve a meta ajustada por item (só itens 'mes' ativos com valor em R$).
+ */
+export const MINIMO_POR_SERVICO = 1
+export function reequilibrar(itens: ItemPlano[], doMes: { item_id: string }[]): Record<string, number> {
+  const mes = itens.filter((i) => i.ativo && i.tipo === 'mes' && valorDe(i) > 0)
+  const feitas = (id: string) => doMes.filter((r) => r.item_id === id).length
+  const metaDe = (i: ItemPlano) => Math.max(1, i.meta_mes ?? 1)
+  const total = mes.reduce((n, i) => n + metaDe(i) * valorDe(i), 0)
+  const ganho = mes.reduce((n, i) => n + feitas(i.id) * valorDe(i), 0)
+  const faltaReais = Math.max(0, total - ganho)
+  const pendentes = mes.filter((i) => feitas(i.id) < metaDe(i))
+  const faltaOriginal = pendentes.reduce((n, i) => n + (metaDe(i) - feitas(i.id)) * valorDe(i), 0)
+  const fator = faltaOriginal > 0 ? Math.min(1, faltaReais / faltaOriginal) : 1
+  const out: Record<string, number> = {}
+  // quanto ainda falta de cada um (fracionado); arredonda para baixo e depois
+  // completa, um por vez, os de maior fração até cobrir o que falta em R$
+  const resto = pendentes.map((i) => {
+    const q = (metaDe(i) - feitas(i.id)) * fator
+    return { i, base: Math.floor(q + 1e-9), fracao: q - Math.floor(q + 1e-9) }
+  })
+  let coberto = resto.reduce((n, r) => n + r.base * valorDe(r.i), 0)
+  const candidatos = resto.filter((r) => r.fracao > 1e-9)
+  while (coberto < faltaReais - 0.01 && candidatos.length) {
+    const falta = faltaReais - coberto
+    // o que fecha a conta com a menor sobra; se nenhum fecha sozinho, o de maior fração
+    const fecha = candidatos.filter((r) => valorDe(r.i) >= falta).sort((a, b) => valorDe(a.i) - valorDe(b.i))[0]
+    const r = fecha ?? [...candidatos].sort((a, b) => b.fracao - a.fracao)[0]
+    r.base += 1
+    coberto += valorDe(r.i)
+    candidatos.splice(candidatos.indexOf(r), 1)
+  }
+  for (const i of mes) {
+    const f = feitas(i.id)
+    const r = resto.find((x) => x.i.id === i.id)
+    out[i.id] = r ? Math.max(MINIMO_POR_SERVICO, f + r.base) : metaDe(i)
+  }
+  return out
 }
 
 /** Dias de trabalho do mês a partir de `desde` (inclusive), nos dias da semana do plano (vazio = todos). */

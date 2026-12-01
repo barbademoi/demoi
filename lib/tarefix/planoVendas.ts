@@ -47,7 +47,7 @@ export async function registrarVenda(ctx: { colaboradorId: string; empresaId: st
   if (!item || !valeHoje(item as ItemPlano, hoje)) return { ok: false, erro: 'Este serviço não está no seu plano de hoje.' }
   const regs = (await lerRegistrosMes(ctx.colaboradorId, hoje, db)).filter((r) => r.item_id === itemId)
   if (item.tipo === 'dia' && regs.some((r) => r.data === hoje)) return { ok: true }
-  if (item.tipo === 'mes' && regs.length >= Math.max(1, item.meta_mes ?? 1)) return { ok: true }
+  // meta do mês não trava: pode vender acima da quantidade (compensa os outros serviços)
   const { error } = await db.from('plano_vendas_registros').insert({ empresa_id: ctx.empresaId, colaborador_id: ctx.colaboradorId, item_id: itemId, data: hoje })
   if (error) return { ok: false, erro: 'Não consegui registrar. Confira a internet.' }
   const doMes = regs.length + 1
@@ -57,7 +57,8 @@ export async function registrarVenda(ctx: { colaboradorId: string; empresaId: st
 /** Texto do aviso ao dono quando o colaborador vende (null = não avisa). */
 export function avisoDaVenda(nome: string, v: Venda): { titulo: string; corpo: string } {
   const primeiro = nome.split(' ')[0]
-  if (v.tipo === 'mes' && v.feitas >= v.meta) return { titulo: `🏆 ${primeiro} bateu a meta do mês!`, corpo: `${v.titulo}: ${v.feitas} de ${v.meta} vendidas.` }
+  if (v.tipo === 'mes' && v.feitas > v.meta) return { titulo: `🔥 ${primeiro} vendeu: ${v.titulo}`, corpo: `${v.feitas} no mês (a meta era ${v.meta}). Está compensando os outros serviços.` }
+  if (v.tipo === 'mes' && v.feitas === v.meta) return { titulo: `🏆 ${primeiro} bateu a meta de ${v.titulo}!`, corpo: `${v.feitas} de ${v.meta} vendidas no mês.` }
   if (v.tipo === 'mes') return { titulo: `💈 ${primeiro} vendeu: ${v.titulo}`, corpo: `${v.feitas} de ${v.meta} no mês.` }
   return { titulo: `💈 ${primeiro} vendeu: ${v.titulo}`, corpo: 'Serviço do plano de hoje.' }
 }
