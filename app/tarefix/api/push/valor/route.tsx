@@ -37,13 +37,12 @@ export async function GET(req: NextRequest) {
   if (!Number.isFinite(v) || v <= 0 || v > 99999) return new Response('Valor inválido.', { status: 400 })
   const dono = q.get('q') === 'dono'
   const nome = (q.get('n') ?? '').replace(/[^A-Za-zÀ-ÿ ]/g, '').trim().slice(0, 20)
-  const mes = Number(q.get('m'))
-  const temMes = Number.isFinite(mes) && mes > 0 && mes < 999999
-
   const f = await carregarFonte()
   const familia = f ? 'Jakarta' : 'sans-serif'
-  const legenda = dono ? (nome ? `${nome} realizou uma venda` : 'Venda realizada') : 'Sua comissão'
-  const rodape = dono ? `Comissão ${nome ? `do ${nome}` : 'do barbeiro'}: R$ ${real(v)}` : temMes ? `Já são ≈ R$ ${real(mes)} em extras este mês` : 'Venda registrada no Tarefix'
+  // pouco texto: só a etiqueta (e, para o dono, quem vendeu) e o valor gigante
+  const legenda = dono && nome ? `Serv. Extra · ${nome}` : 'Serv. Extra'
+  const texto = real(v)
+  const tamanho = texto.length <= 4 ? 260 : texto.length === 5 ? 230 : 180
 
   return new ImageResponse(
     (
@@ -60,7 +59,7 @@ export async function GET(req: NextRequest) {
           fontFamily: familia,
         }}
       >
-        <div style={{ display: 'flex', fontSize: 34, letterSpacing: 6, color: '#b9ffb0', textTransform: 'uppercase' }}>{legenda}</div>
+        <div style={{ display: 'flex', fontSize: 40, letterSpacing: 6, color: '#b9ffb0', textTransform: 'uppercase' }}>{legenda}</div>
         <div
           style={{
             display: 'flex',
@@ -70,10 +69,9 @@ export async function GET(req: NextRequest) {
             textShadow: '0 0 28px rgba(57,255,20,0.85), 0 0 70px rgba(57,255,20,0.45)',
           }}
         >
-          <span style={{ fontSize: 96, marginTop: 34, marginRight: 14 }}>+R$</span>
-          <span style={{ fontSize: 230, lineHeight: 1 }}>{real(v)}</span>
+          <span style={{ fontSize: Math.round(tamanho * 0.4), marginTop: Math.round(tamanho * 0.15), marginRight: 14 }}>+R$</span>
+          <span style={{ fontSize: tamanho, lineHeight: 1 }}>{texto}</span>
         </div>
-        <div style={{ display: 'flex', marginTop: 18, fontSize: 36, color: '#e9ffe4' }}>{rodape}</div>
       </div>
     ),
     {

@@ -69,29 +69,20 @@ const num = (v: number) => (Math.round(v * 100) / 100).toFixed(2)
 export type AvisoVenda = { titulo: string; corpo: string; imagem?: string }
 
 /**
- * Avisos de uma venda com foco no DINHEIRO (o "estalo" da dopamina):
- *  - dono: "💰 Rael realizou uma venda!" · sua parte e a comissão dele;
- *  - colaborador: "💰 +R$ 7,10 na sua comissão!" · quanto já fez no mês.
+ * Avisos de uma venda com foco no DINHEIRO (pouco texto, valor em destaque):
+ *  - dono: "Serv. Extra ✅ R$ 7,10" + só o nome de quem vendeu (a parte dele);
+ *  - colaborador: "Serv. Extra ✅ R$ 7,10" (a comissão dele), sem mais nada.
  * Comissão de 50%: a parte da barbearia é igual à do barbeiro.
  * Serviço sem valor em R$: volta para o aviso por quantidade.
  */
-export function avisosDaVenda(nome: string, v: Venda, ganhoMes: number | null): { dono: AvisoVenda; colaborador: AvisoVenda | null } {
+export function avisosDaVenda(nome: string, v: Venda): { dono: AvisoVenda; colaborador: AvisoVenda | null } {
   const primeiro = nome.split(' ')[0]
   const valor = v.valor ?? 0
   if (!(valor > 0)) return { dono: avisoDaVenda(nome, v), colaborador: null }
-  const meta = v.tipo === 'mes' && v.feitas === v.meta ? ` 🏆 Bateu a meta de ${v.titulo}!` : v.tipo === 'mes' && v.feitas > v.meta ? ' 🔥 Acima da meta!' : ''
-  const nomeUrl = encodeURIComponent(primeiro)
+  const titulo = `Serv. Extra ✅ ${reais(valor)}`
   return {
-    dono: {
-      titulo: `💰 ${primeiro} realizou uma venda!`,
-      corpo: `Sua parte: ${reais(valor)} · Comissão do ${primeiro}: ${reais(valor)} (${v.titulo}).${meta}`,
-      imagem: `/tarefix/api/push/valor?q=dono&v=${num(valor)}&n=${nomeUrl}`,
-    },
-    colaborador: {
-      titulo: `💰 +${reais(valor)} na sua comissão!`,
-      corpo: `Venda de ${v.titulo} registrada.${ganhoMes ? ` Já são ≈ ${reais(ganhoMes)} em extras este mês.` : ''}${meta}`,
-      imagem: `/tarefix/api/push/valor?q=colab&v=${num(valor)}${ganhoMes ? `&m=${num(ganhoMes)}` : ''}`,
-    },
+    dono: { titulo, corpo: primeiro, imagem: `/tarefix/api/push/valor?q=dono&v=${num(valor)}&n=${encodeURIComponent(primeiro)}&d=2` },
+    colaborador: { titulo, corpo: '', imagem: `/tarefix/api/push/valor?q=colab&v=${num(valor)}&d=2` },
   }
 }
 
