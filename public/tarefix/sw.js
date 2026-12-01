@@ -32,6 +32,11 @@ self.addEventListener('push', (e) => {
     opcoes.vibrate = [400, 150, 400, 150, 800]
   }
   if (botoes.length) opcoes.actions = botoes.map((b) => ({ action: b, title: ROTULOS[b] }))
+  // Venda do plano de vendas: imagem grande com o valor (Android/Chrome) e vibração curta de "caixa"
+  if (dados.imagem) {
+    opcoes.image = dados.imagem
+    opcoes.vibrate = [80, 40, 80, 40, 220]
+  }
   e.waitUntil(self.registration.showNotification(titulo, opcoes))
 })
 

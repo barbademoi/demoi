@@ -6,9 +6,9 @@ import { carregarAcesso, gravarSessao } from '@/lib/tarefix/sessaoColaborador'
 import { conferirPin, pinValido } from '@/lib/tarefix/pin'
 import { agoraSP, dataCurta, hojeSP, minutosDeHorario, minutosParaFechamento, somarDias } from '@/lib/tarefix/datas'
 import { liberacaoContinuas } from '@/lib/tarefix/continuas'
-import { avisarDonos, chavesVapid } from '@/lib/tarefix/push'
+import { avisarDonos, chavesVapid, enviar, inscricoesDoColaborador } from '@/lib/tarefix/push'
 import { apagarInscricao, gravarInscricao, type InscricaoNavegador } from '@/lib/tarefix/pushInscricao'
-import { avisoDaVenda, desfazerVenda, registrarVenda } from '@/lib/tarefix/planoVendas'
+import { avisosDaVenda, desfazerVenda, registrarVenda } from '@/lib/tarefix/planoVendas'
 import { montarDiaPassado, montarEstado, type Ctx, type DiaPassado, type EstadoHoje } from '@/lib/tarefix/estadoHoje'
 
 const BUCKET = 'tarefix-provas'
@@ -318,19 +318,24 @@ export async function venderPlano(token: string, itemId: string): Promise<Respos
   if ('ok' in ctx) return ctx
   const r = await registrarVenda({ colaboradorId: ctx.colaborador.id, empresaId: ctx.empresa.id }, itemId, hojeSP())
   if (!r.ok) return { ok: false, erro: r.erro, estado: await montarEstado(ctx, false) }
+  const estado = await montarEstado(ctx, false)
   if (r.venda) {
-    // avisa o dono: sininho + celular
-    const msg = avisoDaVenda(ctx.colaborador.nome, r.venda)
-    await createTarefixAdmin().from('avisos').insert({
-      empresa_id: ctx.empresa.id,
-      tipo: 'geral',
-      texto: `${msg.titulo} · ${msg.corpo}`,
-      link: `/tarefix/painel/plano-vendas?c=${ctx.colaborador.id}`,
-      chave: `venda:${ctx.colaborador.id}:${Date.now()}`,
-    })
-    await avisarDonos(ctx.empresa, 'extra', { ...msg, url: `/tarefix/painel/plano-vendas?c=${ctx.colaborador.id}`, tag: `venda-${ctx.colaborador.id}-${Date.now()}` })
+    // dinheiro em destaque: dono (sininho + celular) e o próprio barbeiro (celular)
+    const avisos = avisosDaVenda(ctx.colaborador.nome, r.venda, estado.vendas?.dinheiro?.ganho ?? null)
+    const link = `/tarefix/painel/plano-vendas?c=${ctx.colaborador.id}`
+    const marca = Date.now()
+    const db = createTarefixAdmin()
+    await db.from('avisos').insert({ empresa_id: ctx.empresa.id, tipo: 'geral', texto: `${avisos.dono.titulo} ${avisos.dono.corpo}`, link, chave: `venda:${ctx.colaborador.id}:${marca}` })
+    await avisarDonos(ctx.empresa, 'extra', { ...avisos.dono, url: link, tag: `venda-${ctx.colaborador.id}-${marca}` })
+    if (avisos.colaborador) {
+      try {
+        await enviar(await inscricoesDoColaborador(ctx.colaborador.id, db), { ...avisos.colaborador, url: `/tarefix/c/${ctx.colaborador.token_acesso}`, tag: `venda-eu-${marca}` }, db)
+      } catch (e) {
+        console.error('[tarefix] push da venda para o colaborador', e)
+      }
+    }
   }
-  return { ok: true, estado: await montarEstado(ctx, false) }
+  return { ok: true, estado }
 }
 
 /** Desfaz a última venda de hoje naquele serviço. */

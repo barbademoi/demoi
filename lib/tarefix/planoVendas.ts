@@ -1,6 +1,6 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { anoMesDe, fimDoMes } from '@/lib/tarefix/datas'
-import { montarPlano, valeHoje, type ConfigPlano, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { montarPlano, valeHoje, valorDe, type ConfigPlano, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
 
 export * from '@/lib/tarefix/planoVendasRegras'
 
@@ -40,7 +40,7 @@ export async function carregarPlano(colaboradorId: string, hoje: string, db: Db 
 }
 
 /** Colaborador tocou "vendi". 'dia': uma vez por dia; 'mes': até bater a cota. */
-export type Venda = { titulo: string; tipo: 'dia' | 'mes'; feitas: number; meta: number }
+export type Venda = { titulo: string; tipo: 'dia' | 'mes'; feitas: number; meta: number; valor?: number }
 
 export async function registrarVenda(ctx: { colaboradorId: string; empresaId: string }, itemId: string, hoje: string, db: Db = createTarefixAdmin()): Promise<{ ok: true; venda?: Venda } | { ok: false; erro: string }> {
   const { data: item } = await db.from('plano_vendas_itens').select('*').eq('id', itemId).eq('colaborador_id', ctx.colaboradorId).maybeSingle()
@@ -51,16 +51,48 @@ export async function registrarVenda(ctx: { colaboradorId: string; empresaId: st
   const { error } = await db.from('plano_vendas_registros').insert({ empresa_id: ctx.empresaId, colaborador_id: ctx.colaboradorId, item_id: itemId, data: hoje })
   if (error) return { ok: false, erro: 'Não consegui registrar. Confira a internet.' }
   const doMes = regs.length + 1
-  return { ok: true, venda: { titulo: item.titulo, tipo: item.tipo, feitas: item.tipo === 'mes' ? doMes : 1, meta: item.tipo === 'mes' ? Math.max(1, item.meta_mes ?? 1) : 1 } }
+  return { ok: true, venda: { titulo: item.titulo, tipo: item.tipo, feitas: item.tipo === 'mes' ? doMes : 1, meta: item.tipo === 'mes' ? Math.max(1, item.meta_mes ?? 1) : 1, valor: valorDe(item as ItemPlano) } }
 }
 
-/** Texto do aviso ao dono quando o colaborador vende (null = não avisa). */
+/** Texto do aviso ao dono quando o colaborador vende (serviço sem valor em R$). */
 export function avisoDaVenda(nome: string, v: Venda): { titulo: string; corpo: string } {
   const primeiro = nome.split(' ')[0]
   if (v.tipo === 'mes' && v.feitas > v.meta) return { titulo: `🔥 ${primeiro} vendeu: ${v.titulo}`, corpo: `${v.feitas} no mês (a meta era ${v.meta}). Está compensando os outros serviços.` }
   if (v.tipo === 'mes' && v.feitas === v.meta) return { titulo: `🏆 ${primeiro} bateu a meta de ${v.titulo}!`, corpo: `${v.feitas} de ${v.meta} vendidas no mês.` }
   if (v.tipo === 'mes') return { titulo: `💈 ${primeiro} vendeu: ${v.titulo}`, corpo: `${v.feitas} de ${v.meta} no mês.` }
   return { titulo: `💈 ${primeiro} vendeu: ${v.titulo}`, corpo: 'Serviço do plano de hoje.' }
+}
+
+const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const num = (v: number) => (Math.round(v * 100) / 100).toFixed(2)
+
+export type AvisoVenda = { titulo: string; corpo: string; imagem?: string }
+
+/**
+ * Avisos de uma venda com foco no DINHEIRO (o "estalo" da dopamina):
+ *  - dono: "💰 Rael realizou uma venda!" · sua parte e a comissão dele;
+ *  - colaborador: "💰 +R$ 7,10 na sua comissão!" · quanto já fez no mês.
+ * Comissão de 50%: a parte da barbearia é igual à do barbeiro.
+ * Serviço sem valor em R$: volta para o aviso por quantidade.
+ */
+export function avisosDaVenda(nome: string, v: Venda, ganhoMes: number | null): { dono: AvisoVenda; colaborador: AvisoVenda | null } {
+  const primeiro = nome.split(' ')[0]
+  const valor = v.valor ?? 0
+  if (!(valor > 0)) return { dono: avisoDaVenda(nome, v), colaborador: null }
+  const meta = v.tipo === 'mes' && v.feitas === v.meta ? ` 🏆 Bateu a meta de ${v.titulo}!` : v.tipo === 'mes' && v.feitas > v.meta ? ' 🔥 Acima da meta!' : ''
+  const nomeUrl = encodeURIComponent(primeiro)
+  return {
+    dono: {
+      titulo: `💰 ${primeiro} realizou uma venda!`,
+      corpo: `Sua parte: ${reais(valor)} · Comissão do ${primeiro}: ${reais(valor)} (${v.titulo}).${meta}`,
+      imagem: `/tarefix/api/push/valor?q=dono&v=${num(valor)}&n=${nomeUrl}`,
+    },
+    colaborador: {
+      titulo: `💰 +${reais(valor)} na sua comissão!`,
+      corpo: `Venda de ${v.titulo} registrada.${ganhoMes ? ` Já são ≈ ${reais(ganhoMes)} em extras este mês.` : ''}${meta}`,
+      imagem: `/tarefix/api/push/valor?q=colab&v=${num(valor)}${ganhoMes ? `&m=${num(ganhoMes)}` : ''}`,
+    },
+  }
 }
 
 /** Desfaz a última venda registrada HOJE naquele item. */
