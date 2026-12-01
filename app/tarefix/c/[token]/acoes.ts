@@ -321,11 +321,11 @@ export async function venderPlano(token: string, itemId: string): Promise<Respos
   const estado = await montarEstado(ctx, false)
   if (r.venda) {
     // dinheiro em destaque: dono (sininho + celular) e o próprio barbeiro (celular)
-    const avisos = avisosDaVenda(ctx.colaborador.nome, r.venda, estado.vendas?.dinheiro?.ganho ?? null)
+    const avisos = avisosDaVenda(ctx.colaborador.nome, r.venda)
     const link = `/tarefix/painel/plano-vendas?c=${ctx.colaborador.id}`
     const marca = Date.now()
     const db = createTarefixAdmin()
-    await db.from('avisos').insert({ empresa_id: ctx.empresa.id, tipo: 'geral', texto: `${avisos.dono.titulo} ${avisos.dono.corpo}`, link, chave: `venda:${ctx.colaborador.id}:${marca}` })
+    await db.from('avisos').insert({ empresa_id: ctx.empresa.id, tipo: 'geral', texto: [avisos.dono.titulo, avisos.dono.corpo].filter(Boolean).join(' · '), link, chave: `venda:${ctx.colaborador.id}:${marca}` })
     await avisarDonos(ctx.empresa, 'extra', { ...avisos.dono, som: 'caixa', url: link, tag: `venda-${ctx.colaborador.id}-${marca}` })
     if (avisos.colaborador) {
       try {
