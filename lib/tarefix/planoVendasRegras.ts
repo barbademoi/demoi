@@ -13,6 +13,10 @@ export type ItemPlano = {
   meta_mes: number | null
   ativo: boolean
   ordem: number
+  /** Comissão aproximada por venda (R$); null = não entra no valor em R$. */
+  comissao?: number | string | null
+  /** Extra rápido (não ocupa agenda): entra no cálculo dos níveis. */
+  rapido?: boolean
 }
 
 export type ConfigPlano = {
@@ -22,6 +26,12 @@ export type ConfigPlano = {
   hora_inicio: string // 'HH:MM' ou 'HH:MM:SS'
   hora_fim: string
   dias_semana: number[]
+  /** Clientes atendidos por mês (base da meta por nível). */
+  clientes_mes?: number | null
+  /** Média atual de extras no bolso por mês (R$), para comparar. */
+  base_extras_mes?: number | string | null
+  nivel?: NivelId | null
+  lembrete_marketing?: boolean
 }
 
 export type ItemTela = {
@@ -32,12 +42,15 @@ export type ItemTela = {
   meta: number // 'dia' = 1
   feitas: number // 'dia' = hoje; 'mes' = no mês
   hoje: number // vendas registradas hoje (para desfazer)
+  valor?: number // ≈ R$ no bolso por venda (0 = sem valor)
 }
 
 export type PlanoTela = {
   itens: ItemTela[] // o que mostrar hoje (pendentes e os do dia já vendidos)
   batidasMes: { id: string; titulo: string; meta: number }[] // cotas do mês já batidas (somem da lista)
   lembrete: { ativo: boolean; inicio: string; fim: string } | null
+  /** Valor aproximado no bolso (só se os itens tiverem comissão). */
+  dinheiro: { ganho: number; meta: number; nivel: NivelId | null; faltamVendas: number; diasRestantes: number } | null
 }
 
 export const CONFIG_PADRAO = { lembrete_ativo: true, hora_inicio: '09:00', hora_fim: '19:00', dias_semana: [1, 2, 3, 4, 5, 6] }
@@ -62,16 +75,148 @@ export function montarPlano(itens: ItemPlano[], registros: { item_id: string; da
   for (const i of ativos) {
     const hojeN = doMes.filter((r) => r.item_id === i.id && r.data === hoje).length
     if (i.tipo === 'dia') {
-      lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'dia', meta: 1, feitas: Math.min(hojeN, 1), hoje: hojeN })
+      lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'dia', meta: 1, feitas: Math.min(hojeN, 1), hoje: hojeN, valor: valorDe(i) })
     } else {
       const meta = Math.max(1, i.meta_mes ?? 1)
       const feitas = doMes.filter((r) => r.item_id === i.id).length
       if (feitas >= meta) batidas.push({ id: i.id, titulo: i.titulo, meta })
-      else lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'mes', meta, feitas, hoje: hojeN })
+      else lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'mes', meta, feitas, hoje: hojeN, valor: valorDe(i) })
     }
   }
   const c = cfg ?? null
-  return { itens: lista, batidasMes: batidas, lembrete: c ? { ativo: c.lembrete_ativo, inicio: hhmm(c.hora_inicio), fim: hhmm(c.hora_fim) } : null }
+  return {
+    itens: lista,
+    batidasMes: batidas,
+    lembrete: c ? { ativo: c.lembrete_ativo, inicio: hhmm(c.hora_inicio), fim: hhmm(c.hora_fim) } : null,
+    dinheiro: dinheiroDoMes(itens, doMes, c, hoje),
+  }
+}
+
+/** Ganho aproximado do mês e quanto vale a meta (R$), com quanto falta por dia. */
+export function dinheiroDoMes(itens: ItemPlano[], doMes: { item_id: string; data: string }[], cfg: ConfigPlano | null, hoje: string): PlanoTela['dinheiro'] {
+  const comValor = itens.filter((i) => valorDe(i) > 0)
+  if (!comValor.length) return null
+  const mes = anoMesDe(hoje)
+  const dias = cfg?.dias_semana ?? []
+  const diasMes = diasDeTrabalho(mes, `${mes}-01`, dias)
+  let ganho = 0
+  let meta = 0
+  let faltam = 0
+  for (const i of comValor) {
+    const n = doMes.filter((r) => r.item_id === i.id).length
+    ganho += n * valorDe(i)
+    if (!i.ativo) continue
+    const alvo = i.tipo === 'mes' ? Math.max(1, i.meta_mes ?? 1) : diasMes.filter((d) => valeHoje(i, d)).length
+    meta += alvo * valorDe(i)
+    faltam += Math.max(0, alvo - n)
+  }
+  return { ganho: Math.round(ganho), meta: Math.round(meta), nivel: cfg?.nivel ?? null, faltamVendas: faltam, diasRestantes: diasDeTrabalho(mes, hoje, dias).length }
+}
+
+export const valorDe = (i: Pick<ItemPlano, 'comissao'>) => {
+  const v = Number(i.comissao ?? 0)
+  return Number.isFinite(v) && v > 0 ? v : 0
+}
+
+/** Dias de trabalho do mês a partir de `desde` (inclusive), nos dias da semana do plano (vazio = todos). */
+export function diasDeTrabalho(anoMes: string, desde: string, diasSemana: number[]): string[] {
+  const [a, m] = anoMes.split('-').map(Number)
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate()
+  const out: string[] = []
+  for (let d = 1; d <= ultimo; d++) {
+    const data = `${anoMes}-${String(d).padStart(2, '0')}`
+    if (data < desde) continue
+    if (diasSemana.length && !diasSemana.includes(diaDaSemana(data))) continue
+    out.push(data)
+  }
+  return out
+}
+
+/* ---------------------------------------------------------------------- */
+/* Níveis: meta por cliente atendido (escolhido na reunião individual)     */
+/* ---------------------------------------------------------------------- */
+
+export type NivelId = 'bronze' | 'prata' | 'ouro' | 'diamante'
+
+/** taxa = parte dos clientes que compra um extra rápido; agenda = metas pequenas de selagem/limpeza. */
+export const NIVEIS: { id: NivelId; rotulo: string; emoji: string; taxa: number; frase: string; agenda: { selagem: number; limpeza: number } }[] = [
+  { id: 'bronze', rotulo: 'Bronze', emoji: '🥉', taxa: 0.1, frase: '1 extra rápido a cada 10 clientes', agenda: { selagem: 1, limpeza: 1 } },
+  { id: 'prata', rotulo: 'Prata', emoji: '🥈', taxa: 0.15, frase: '1 extra rápido a cada 7 clientes', agenda: { selagem: 2, limpeza: 1 } },
+  { id: 'ouro', rotulo: 'Ouro', emoji: '🥇', taxa: 0.2, frase: '1 extra rápido a cada 5 clientes', agenda: { selagem: 3, limpeza: 2 } },
+  { id: 'diamante', rotulo: 'Diamante', emoji: '💎', taxa: 0.25, frase: '1 extra rápido a cada 4 clientes', agenda: { selagem: 4, limpeza: 3 } },
+]
+export const nivelPorId = (id: string | null | undefined) => NIVEIS.find((n) => n.id === id) ?? null
+
+/** Tipo de serviço pelo nome (para frases, pesos e valores sugeridos). */
+export type CategoriaServico = 'depilacao' | 'lanbena' | 'lanbena_testa' | 'hidratacao' | 'selagem' | 'limpeza' | 'outro'
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export function categoriaDe(titulo: string): CategoriaServico {
+  const t = semAcento(titulo)
+  if (/depila/.test(t)) return 'depilacao'
+  if (/lanb|lamb/.test(t)) return /testa/.test(t) ? 'lanbena_testa' : 'lanbena'
+  if (/hidrat/.test(t)) return 'hidratacao'
+  if (/selag/.test(t)) return 'selagem'
+  if (/limpeza|pele/.test(t)) return 'limpeza'
+  return 'outro'
+}
+
+/**
+ * Comissão aproximada por venda: 50% da média entre o preço cheio e o de
+ * assinante (10% OFF). Lanbena: quem mais compra é assinante, então vale o
+ * preço de assinante (só nariz R$ 9 → R$ 4,50; nariz + testa R$ 16,20 → R$ 8,10).
+ */
+export const COMISSAO_SUGERIDA: Record<CategoriaServico, number | null> = {
+  depilacao: 7.1, // R$ 15
+  lanbena: 4.5, // só nariz: R$ 10 (assinante R$ 9)
+  lanbena_testa: 8.1, // nariz + testa: R$ 18 (assinante R$ 16,20)
+  hidratacao: 9.5, // R$ 20
+  selagem: 33.25, // R$ 70
+  limpeza: 22.55, // R$ 45 / R$ 50
+  outro: null,
+}
+export const RAPIDO_POR_PADRAO: Record<CategoriaServico, boolean> = { depilacao: true, lanbena: true, lanbena_testa: true, hidratacao: true, selagem: false, limpeza: false, outro: false }
+
+/** Como dividir os extras rápidos entre os serviços (depilação e lanbena vendem mais fácil). */
+const PESO_RAPIDO: Record<CategoriaServico, number> = { depilacao: 45, lanbena: 25, lanbena_testa: 10, hidratacao: 20, selagem: 0, limpeza: 0, outro: 20 }
+
+export type Simulacao = {
+  nivel: (typeof NIVEIS)[number]
+  rapidas: number
+  porDia: number
+  itens: { id: string; titulo: string; meta: number; valor: number }[]
+  valor: number // ≈ R$ no bolso no mês
+  aMais: number | null // ≈ R$ acima da média atual
+}
+
+/** Metas de cada serviço num nível, para quem atende `clientesMes` clientes. */
+export function simularNivel(itens: ItemPlano[], clientesMes: number, nivelId: NivelId, diasNoMes: number, baseMes: number | null): Simulacao {
+  const nivel = nivelPorId(nivelId)!
+  const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
+  const rapidos = ativos.filter((i) => i.rapido)
+  const rapidas = Math.max(rapidos.length ? 1 : 0, Math.round(clientesMes * nivel.taxa))
+  const pesoTotal = rapidos.reduce((n, i) => n + (PESO_RAPIDO[categoriaDe(i.titulo)] || 20), 0) || 1
+  const metas: Record<string, number> = {}
+  let distribuidas = 0
+  rapidos.forEach((i, k) => {
+    const peso = PESO_RAPIDO[categoriaDe(i.titulo)] || 20
+    const m = k === rapidos.length - 1 ? Math.max(1, rapidas - distribuidas) : Math.max(1, Math.round((rapidas * peso) / pesoTotal))
+    metas[i.id] = m
+    distribuidas += m
+  })
+  for (const i of ativos.filter((x) => !x.rapido)) {
+    const c = categoriaDe(i.titulo)
+    metas[i.id] = c === 'selagem' ? nivel.agenda.selagem : c === 'limpeza' ? nivel.agenda.limpeza : Math.max(1, i.meta_mes ?? 1)
+  }
+  const linhas = ativos.map((i) => ({ id: i.id, titulo: i.titulo, meta: metas[i.id], valor: metas[i.id] * valorDe(i) }))
+  const valor = Math.round(linhas.reduce((n, l) => n + l.valor, 0))
+  return {
+    nivel,
+    rapidas: rapidos.reduce((n, i) => n + metas[i.id], 0),
+    porDia: diasNoMes ? rapidos.reduce((n, i) => n + metas[i.id], 0) / diasNoMes : 0,
+    itens: linhas,
+    valor,
+    aMais: baseMes === null ? null : Math.round(valor - baseMes),
+  }
 }
 
 /** Pendentes = o que ainda falta oferecer/vender hoje (para o lembrete). */
@@ -123,7 +268,7 @@ export function resumoVendas(itens: ItemPlano[], registros: { item_id: string; d
 }
 
 /** Linha do plano no fechamento do mês (tela Mês do dono). */
-export type ResumoVendaMes = { id: string; titulo: string; tipo: 'dia' | 'mes'; meta: number; feitas: number }
+export type ResumoVendaMes = { id: string; titulo: string; tipo: 'dia' | 'mes'; meta: number; feitas: number; valor: number }
 
 /**
  * Andamento do mês: metas do mês (vendidas / meta) e serviços do dia (dias em
@@ -144,10 +289,20 @@ export function resumoVendasMes(itens: ItemPlano[], registros: { item_id: string
     .sort((x, y) => Number(x.tipo === 'mes') - Number(y.tipo === 'mes') || x.ordem - y.ordem || x.titulo.localeCompare(y.titulo))
     .map((i) => {
       const dele = doMes.filter((r) => r.item_id === i.id)
-      if (i.tipo === 'mes') return { id: i.id, titulo: i.titulo, tipo: 'mes' as const, meta: Math.max(1, i.meta_mes ?? 1), feitas: dele.length }
+      if (i.tipo === 'mes') return { id: i.id, titulo: i.titulo, tipo: 'mes' as const, meta: Math.max(1, i.meta_mes ?? 1), feitas: dele.length, valor: dele.length * valorDe(i) }
       const valia = dias.filter((d) => valeHoje({ ...i, ativo: true }, d))
       const vendidos = new Set(dele.map((r) => r.data))
-      return { id: i.id, titulo: i.titulo, tipo: 'dia' as const, meta: valia.length, feitas: valia.filter((d) => vendidos.has(d)).length }
+      const feitas = valia.filter((d) => vendidos.has(d)).length
+      return { id: i.id, titulo: i.titulo, tipo: 'dia' as const, meta: valia.length, feitas, valor: feitas * valorDe(i) }
     })
     .filter((r) => r.meta > 0 || r.feitas > 0)
+}
+
+/** Valor do plano com as metas atuais (ou com metas editadas na tela). */
+export function valorDoPlano(itens: ItemPlano[], metas: Record<string, number> = {}, baseMes: number | null = null, diasNoMes = 0) {
+  const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
+  const meta = (i: ItemPlano) => Math.max(0, metas[i.id] ?? i.meta_mes ?? 0)
+  const valor = Math.round(ativos.reduce((n, i) => n + meta(i) * valorDe(i), 0))
+  const rapidas = ativos.filter((i) => i.rapido).reduce((n, i) => n + meta(i), 0)
+  return { valor, aMais: baseMes === null ? null : Math.round(valor - baseMes), rapidas, porDia: diasNoMes ? rapidas / diasNoMes : 0 }
 }

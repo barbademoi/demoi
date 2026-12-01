@@ -9,6 +9,7 @@ import { configPessoal, empresaPessoal } from '@/lib/tarefix/meuDia'
 import { botoesPara, passeDaTarefa } from '@/lib/tarefix/acaoPush'
 import { lerEntregas, proximaReuniao, type Mentorado } from '@/lib/tarefix/mentoria'
 import { carregarPlano, escolherLembrete, horaDoLembrete, pendentes, type ConfigPlano } from '@/lib/tarefix/planoVendas'
+import { FRASES_MARKETING, fraseDaVez, frasesDoServico } from '@/lib/tarefix/frasesVenda'
 
 /**
  * Rodado a cada ~5 min pelo agendador do Supabase (pg_cron → /tarefix/api/push/tick).
@@ -23,6 +24,7 @@ import { carregarPlano, escolherLembrete, horaDoLembrete, pendentes, type Config
 const TOLERANCIA_INICIO_MIN = 10
 const JANELA_FECHAMENTO_MIN = 30
 const JANELA_RESUMO_MIN = 60
+const HORA_MARKETING = 3 // plano de vendas: 4ª hora da janela do lembrete
 
 type Db = ReturnType<typeof createTarefixAdmin>
 type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string; colaborador_id: string | null; dono_id: string | null; mentorado_id?: string | null }
@@ -308,18 +310,31 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
     db.from('folgas').select('colaborador_id').eq('empresa_id', empresa.id).eq('data', hoje),
   ])
   const emFolga = new Set((folgas ?? []).map((f) => f.colaborador_id))
+  const diaDoMes = Number(hoje.slice(8, 10))
   for (const { c, h } of naHora) {
     const colab = (colabs ?? []).find((x) => x.id === c.colaborador_id)
     if (!colab || emFolga.has(colab.id)) continue
+    const url = `/tarefix/c/${colab.token_acesso}`
+
+    // reforço diário de marketing: uma vez por dia, na 4ª hora da janela (ex.: 12h se começa às 9h)
+    if (c.lembrete_marketing !== false && h === HORA_MARKETING && (await marcarEnviado(`pvm:${colab.id}:${hoje}`, empresa.id, db))) {
+      const frase = fraseDaVez(FRASES_MARKETING, diaDoMes) as string
+      const n = await enviar(porColab[colab.id], { titulo: '📣 Marketing do dia', corpo: frase, url, tag: `pvm-${colab.id}` }, db)
+      res.enviados += n
+      res.detalhes.push(`marketing ${colab.nome} (${n})`)
+    }
+
     const lista = pendentes(await carregarPlano(colab.id, hoje, db))
     const item = escolherLembrete(lista, h as number)
     if (!item) continue
     if (!(await marcarEnviado(`pv:${colab.id}:${hoje}:${h}`, empresa.id, db))) continue
     const falta = item.tipo === 'mes' ? ` (faltam ${item.meta - item.feitas} no mês)` : ''
+    // frases prontas alternando (a do dono primeiro), mudando com a hora e o dia
+    const frase = fraseDaVez(frasesDoServico(item.titulo, item.dica), (h as number) + diaDoMes)
     const n = await enviar(porColab[colab.id], {
       titulo: `💈 Ofereça: ${item.titulo}${falta}`,
-      corpo: item.dica || 'Ofereça para o próximo cliente. Vendeu? Marque no Tarefix.',
-      url: `/tarefix/c/${colab.token_acesso}`,
+      corpo: frase || 'Ofereça para o próximo cliente. Vendeu? Marque no Tarefix.',
+      url,
       tag: `pv-${colab.id}`,
     }, db)
     res.enviados += n
