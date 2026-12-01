@@ -129,6 +129,8 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
 
   /* ------------------------------ Meu dia ------------------------------ */
   const pessoal = estado.pessoal
+  // Só plano de vendas (barbeiro sem tarefas): a tela é a do plano, sem placar/abas/dias de tarefas
+  const soVendas = estado.soVendas && !pessoal
   const [filtro, setFiltro] = useState<string | null>(null)
   const visiveis = filtro ? estado.tarefas.filter((t) => t.categoria_id === filtro) : estado.tarefas
   const categoriasUsadas = new Set(estado.tarefas.map((t) => t.categoria_id).filter((x): x is string => Boolean(x)))
@@ -453,7 +455,7 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
             obterChave={() => chavePush(token)}
             ativar={(s, n) => ativarPush(token, s, n)}
             desativar={(e) => desativarPush(token, e)}
-            texto="Receba um aviso na hora de começar cada tarefa e antes do fechamento, mesmo com o app fechado."
+            texto={soVendas ? 'Receba de hora em hora o que oferecer ao cliente e o aviso de cada venda, mesmo com o app fechado.' : 'Receba um aviso na hora de começar cada tarefa e antes do fechamento, mesmo com o app fechado.'}
           />
         )}
       </div>
@@ -463,6 +465,9 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
         </div>
       )}
 
+      {soVendas ? (
+        <p className="mt-4 text-sm font-bold first-letter:uppercase">{dataPorExtenso(estado.hoje)}</p>
+      ) : (
       <div className="mt-4 flex items-center justify-between gap-2 text-sm">
         <div className="flex min-w-0 items-center gap-1">
           <button
@@ -503,8 +508,10 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
           </span>
         )}
       </div>
+      )}
 
-      {/* Abas */}
+      {/* Abas (o plano de vendas não tem "Meu mês" de tarefas) */}
+      {!soVendas && (
       <div className="mt-5 flex gap-2">
       <div className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-tf-card p-1" role="tablist">
         {(
@@ -534,8 +541,9 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
           ?
         </a>
       </div>
+      )}
 
-      {aba === 'mes' ? (
+      {aba === 'mes' && !soVendas ? (
         <div className="mt-5">
           <MeuMes estado={estado} />
         </div>
@@ -555,12 +563,15 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
       <p className="mt-5 min-h-[2.5em] text-2xl font-extrabold leading-tight tracking-tight" aria-live="polite">
         {estado.folga
           ? `Hoje é folga, ${primeiroNome}. Bom descanso!`
-          : estado.tarefas.length === 0
+          : soVendas
+            ? `${saudacao()}, ${primeiroNome}! Ofereça um extra para cada cliente.`
+            : estado.tarefas.length === 0
             ? `${saudacao()}, ${primeiroNome}! Nenhuma tarefa para hoje.`
             : textoMensagem ?? `${saudacao()}, ${primeiroNome}!`}
       </p>
 
-      {/* Termômetros */}
+      {/* Termômetros (de tarefas; quem só tem plano de vendas vê o anel do mês no plano) */}
+      {!soVendas && (
       <section className="tf-cartao mt-5 space-y-5 p-5">
         <Termometro rotulo="Hoje" percentual={estado.dia?.percentual ?? null} detalhe={detalhePlacar(estado.dia, '')} grande {...DICAS.hojeEquipe} />
         <div>
@@ -587,6 +598,7 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
           </p>
         )}
       </section>
+      )}
 
       {pessoal && (
         <>

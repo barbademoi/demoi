@@ -12,7 +12,7 @@ const I_MENTORIA = { href: '/tarefix/painel/mentoria', rotulo: 'Mentoria', icone
 const I_MENTORADOS = { href: '/tarefix/painel/acessos', rotulo: 'Acessos', icone: 'M12 2l7 3v6c0 5-3.5 9-7 11-3.5-2-7-6-7-11V5l7-3zM9 12l2 2 4-4' }
 const I_AJUDA = { href: '/tarefix/painel/como-usar', rotulo: 'Como usar', icone: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01' }
 const I_MEU_DIA = { href: '/tarefix/painel/meu-dia', rotulo: 'Meu dia', icone: 'M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4L7 17M17 7l1.4-1.4M12 16a4 4 0 100-8 4 4 0 000 8z' }
-const I_VENDAS = { href: '/tarefix/painel/plano-vendas', rotulo: 'Plano de vendas', icone: 'M3 3v18h18M7 15l4-4 3 3 5-6' }
+const I_VENDAS = { href: '/tarefix/painel/vendas', rotulo: 'Plano de vendas', icone: 'M3 3v18h18M7 15l4-4 3 3 5-6' }
 const I_MAIS = { href: '/tarefix/painel/mais', rotulo: 'Mais', icone: 'M5 12h.01M12 12h.01M19 12h.01' }
 
 export const ITENS = [
@@ -37,10 +37,12 @@ function Icone({ d }: { d: string }) {
 const ITENS_CELULAR = [I_HOJE, I_MEU_DIA, ITENS[3], ITENS[4], I_MAIS]
 // Sem equipe (uso pessoal): Meu dia em primeiro, sem as telas de acompanhar equipe
 const ITENS_CELULAR_SOLO = [I_MEU_DIA, ITENS[4], ITENS[3], I_MAIS]
-const DENTRO_DE_MAIS = ['/tarefix/painel/mais', '/tarefix/painel/mes', '/tarefix/painel/historico', '/tarefix/painel/funcoes', '/tarefix/painel/configuracoes', '/tarefix/painel/avisos', '/tarefix/painel/acessos', '/tarefix/painel/mentoria', '/tarefix/painel/como-usar', '/tarefix/painel/plano-vendas']
+const DENTRO_DE_MAIS = ['/tarefix/painel/mais', '/tarefix/painel/mes', '/tarefix/painel/historico', '/tarefix/painel/funcoes', '/tarefix/painel/configuracoes', '/tarefix/painel/avisos', '/tarefix/painel/acessos', '/tarefix/painel/mentoria', '/tarefix/painel/como-usar', '/tarefix/painel/plano-vendas', '/tarefix/painel/vendas']
 
 function ativo(pathname: string, href: string) {
   if (href === I_MAIS.href) return DENTRO_DE_MAIS.some((p) => pathname.startsWith(p))
+  // módulo Plano de vendas: Hoje e Mês (/vendas) e Planos (/plano-vendas)
+  if (href === I_VENDAS.href) return pathname.startsWith(href) || pathname.startsWith('/tarefix/painel/plano-vendas')
   return href === '/tarefix/painel' ? pathname === href : pathname.startsWith(href)
 }
 

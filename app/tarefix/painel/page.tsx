@@ -5,6 +5,7 @@ import { dataPorExtenso, hojeSP, horarioCurto, somarDias } from '@/lib/tarefix/d
 import { carregarPainelHoje, DIAS_PAINEL_PARA_TRAS } from '@/lib/tarefix/painelHoje'
 import { Titulo } from '@/components/tarefix/ui'
 import { PainelHojeCliente } from './PainelHojeCliente'
+import { carregarVendasDia, temPlanoVendas } from '@/lib/tarefix/vendasPainel'
 
 export const metadata = { title: 'Hoje' }
 
@@ -32,6 +33,8 @@ export default async function PainelHoje({ searchParams }: { searchParams: { c?:
   const anterior = somarDias(dia, -1)
   const podeVoltar = anterior >= somarDias(hoje, -DIAS_PAINEL_PARA_TRAS)
   const seta = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl font-bold hover:bg-tf-marca-clara'
+  // atalho para o módulo Plano de vendas (separado das tarefas)
+  const vendas = painel && (await temPlanoVendas(empresa.id)) ? await carregarVendasDia(empresa.id, dia) : null
 
   return (
     <>
@@ -83,6 +86,23 @@ export default async function PainelHoje({ searchParams }: { searchParams: { c?:
         </section>
       )}
 
+      {vendas && vendas.barbeiros.length > 0 && (
+        <Link
+          href={ehHoje ? '/tarefix/painel/vendas' : `/tarefix/painel/vendas?d=${dia}`}
+          className="mb-5 flex items-center gap-4 rounded-2xl p-4 text-white"
+          style={{ background: 'radial-gradient(circle at 20% 30%, #12451a 0%, #0a2410 60%, #06120a 100%)' }}
+        >
+          <span className="text-2xl" aria-hidden>💈</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-black uppercase tracking-[0.18em] text-[#b9ffb0]">Plano de vendas</span>
+            <span className="block font-extrabold">
+              {vendas.total.vendas} venda{vendas.total.vendas === 1 ? '' : 's'} {ehHoje ? 'hoje' : 'no dia'} ·{' '}
+              <span style={{ color: '#39FF14' }}>{vendas.total.cheio.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+            </span>
+          </span>
+          <span className="text-xl text-white/70" aria-hidden>›</span>
+        </Link>
+      )}
       {painel && <PainelHojeCliente painel={painel} destaque={searchParams.c ?? null} />}
     </>
   )

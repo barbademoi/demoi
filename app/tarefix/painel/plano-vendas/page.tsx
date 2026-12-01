@@ -3,10 +3,10 @@ import { exigirDono } from '@/lib/tarefix/dono'
 import { hojeSP } from '@/lib/tarefix/datas'
 import { CONFIG_PADRAO, lerConfig, lerItens, lerRegistrosMes } from '@/lib/tarefix/planoVendas'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
-import { Titulo } from '@/components/tarefix/ui'
+import { CabecalhoVendas } from '../vendas/Partes'
 import { EditorPlano } from './EditorPlano'
 
-export const metadata = { title: 'Plano de vendas' }
+export const metadata = { title: 'Vendas · Planos' }
 export const dynamic = 'force-dynamic'
 
 export default async function PlanoVendasPage({ searchParams }: { searchParams: { c?: string } }) {
@@ -20,8 +20,8 @@ export default async function PlanoVendasPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <Titulo>Plano de vendas</Titulo>
-      <p className="-mt-3 mb-5 text-tf-suave">
+      <CabecalhoVendas aba="planos" />
+      <p className="-mt-1 mb-5 text-tf-suave">
         O que cada colaborador deve oferecer. Ele marca na tela dele quando vender, e o celular lembra de hora em hora.
       </p>
       {lista.length === 0 ? (

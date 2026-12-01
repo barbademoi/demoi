@@ -176,31 +176,71 @@ function Comemoracao({ valor, titulo, ganhoMes, aoFechar }: { valor: number; tit
   )
 }
 
+/** Anel de progresso (visual próprio do plano de vendas, diferente do termômetro das tarefas). */
+function Anel({ pct }: { pct: number }) {
+  const r = 46
+  const c = 2 * Math.PI * r
+  const feito = Math.max(0, Math.min(100, pct))
+  return (
+    <svg viewBox="0 0 112 112" className="h-28 w-28 shrink-0" role="img" aria-label={`${feito}% da meta do mês`}>
+      <defs>
+        <linearGradient id="tf-anel" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#39FF14" />
+          <stop offset="100%" stopColor="#0E7A3B" />
+        </linearGradient>
+      </defs>
+      <circle cx="56" cy="56" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="11" />
+      <circle
+        cx="56"
+        cy="56"
+        r={r}
+        fill="none"
+        stroke="url(#tf-anel)"
+        strokeWidth="11"
+        strokeLinecap="round"
+        strokeDasharray={`${(feito / 100) * c} ${c}`}
+        transform="rotate(-90 56 56)"
+        style={{ filter: 'drop-shadow(0 0 6px rgba(57,255,20,0.55))' }}
+      />
+      <text x="56" y="56" textAnchor="middle" fontSize="24" fontWeight="900" fill="#39FF14">
+        {feito}%
+      </text>
+      <text x="56" y="74" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="rgba(233,255,228,0.75)">
+        da meta
+      </text>
+    </svg>
+  )
+}
+
 /** Quanto ele já ganhou em extras no mês (aproximado) e quanto falta para a meta. */
 function Dinheiro({ d }: { d: NonNullable<PlanoTela['dinheiro']> }) {
   const nivel = nivelPorId(d.nivel)
   const pct = d.meta ? Math.min(100, Math.round((d.ganho / d.meta) * 100)) : 0
   const porDia = d.diasRestantes ? d.faltamVendas / d.diasRestantes : 0
+  const batida = (d.ganho >= d.meta && d.meta > 0) || d.faltamVendas === 0
   return (
-    <div className="mx-3 mt-2 rounded-xl bg-tf-card p-3">
-      <p className="text-xs font-bold uppercase tracking-wide text-tf-suave">Seus extras este mês</p>
-      <p className="mt-0.5 text-2xl font-black text-[#0E7A3B]">≈ {real(d.ganho)}</p>
-      <p className="text-sm text-tf-suave">
-        de ≈ {real(d.meta)} da sua meta{nivel ? ` ${nivel.emoji} ${nivel.rotulo}` : ''}
-      </p>
-      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-tf-borda">
-        <div className="h-full rounded-full bg-[#0E7A3B]" style={{ width: `${pct}%` }} />
+    <div className="mx-3 mt-2 rounded-2xl p-4 text-white" style={{ background: 'radial-gradient(circle at 20% 30%, #12451a 0%, #0a2410 55%, #06120a 100%)' }}>
+      <div className="flex items-center gap-4">
+        <Anel pct={pct} />
+        <div className="min-w-0">
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#b9ffb0]">Seus extras este mês</p>
+          <p className="mt-0.5 text-3xl font-black leading-tight" style={{ color: NEON, textShadow: '0 0 14px rgba(57,255,20,0.45)' }}>
+            ≈ {real(d.ganho)}
+          </p>
+          <p className="text-sm text-white/75">
+            de ≈ {real(d.meta)}
+            {nivel ? ` · ${nivel.emoji} ${nivel.rotulo}` : ''}
+          </p>
+        </div>
       </div>
-      <p className="mt-2 text-sm font-bold">
-        {d.ganho >= d.meta && d.meta > 0
+      <p className="mt-3 text-sm font-bold">
+        {batida
           ? d.faltamVendas > 0
             ? `🏆 Meta em R$ batida! Falta só o mínimo de 1 venda em ${d.faltamVendas === 1 ? '1 serviço' : `${d.faltamVendas} serviços`}.`
             : '🏆 Meta do mês batida! Tudo o que vender agora é lucro a mais.'
-          : d.faltamVendas === 0
-          ? '🏆 Meta do mês batida! Tudo o que vender agora é lucro a mais.'
           : `Faltam ${d.faltamVendas} venda${d.faltamVendas > 1 ? 's' : ''}${porDia ? `: cerca de ${porDia < 1 ? '1 a cada ' + Math.max(2, Math.round(1 / porDia)) + ' dias' : (Math.ceil(porDia * 10) / 10).toLocaleString('pt-BR') + ' por dia'}` : ''}.`}
       </p>
-      <p className="mt-1 text-[11px] text-tf-suave">Valores aproximados (assinantes pagam com desconto).</p>
+      <p className="mt-1 text-[11px] text-white/55">Valores aproximados (assinantes pagam com desconto).</p>
     </div>
   )
 }

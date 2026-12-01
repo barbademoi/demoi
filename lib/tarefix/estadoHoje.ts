@@ -69,6 +69,8 @@ export type EstadoHoje = {
   pessoal: PessoalTela | null
   /** Plano de vendas do colaborador (null = sem plano). */
   vendas: PlanoTela | null
+  /** Só plano de vendas (sem tarefas no mês): a tela vira a do plano, sem placar de tarefas. */
+  soVendas: boolean
 }
 
 const paraTela = (t: TarefaDia, urls: Record<string, string>): TarefaTela => ({
@@ -157,6 +159,8 @@ export async function montarEstado({ colaborador, empresa }: Ctx, gerar: boolean
     for (const a of assinadas ?? []) if (a.path && a.signedUrl) urls[a.path] = a.signedUrl
   }
 
+  const vendas = colaborador.eh_dono ? null : await carregarPlano(colaborador.id, hoje, db)
+
   return {
     hoje,
     fechado: diaFechado(hoje, empresa.horario_fechamento),
@@ -177,7 +181,8 @@ export async function montarEstado({ colaborador, empresa }: Ctx, gerar: boolean
     tom: empresa.tom_mensagens,
     liberarContinuasMin: empresa.liberar_continuas_min ?? 60,
     pessoal: await lerPessoal(colaborador, linhas, db),
-    vendas: colaborador.eh_dono ? null : await carregarPlano(colaborador.id, hoje, db),
+    vendas,
+    soVendas: Boolean(vendas) && linhas.length === 0 && !resumoMes.placar?.total,
   }
 }
 

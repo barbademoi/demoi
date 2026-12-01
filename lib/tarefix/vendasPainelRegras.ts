@@ -1,0 +1,164 @@
+import { anoMesDe } from '@/lib/tarefix/datas'
+import { cheioDe, dinheiroDoMes, resumoVendasMes, valorDe, type ConfigPlano, type ItemPlano, type NivelId, type ResumoVendaMes } from '@/lib/tarefix/planoVendasRegras'
+
+/**
+ * Painel do dono › PLANO DE VENDAS (separado das tarefas).
+ * Regras puras (sem banco) do "Hoje" e do "Mês" de vendas.
+ * Valores para o dono: CHEIO (comissão ÷ parte do barbeiro), porque entra no
+ * faturamento da barbearia; a comissão aparece como informação secundária.
+ */
+
+export type ColabVendas = { id: string; nome: string; foto_url: string | null }
+export type RegistroVenda = { id: string; colaborador_id: string; item_id: string; data: string; criado_em: string }
+
+export type VendaFeed = { id: string; hora: string; colaboradorId: string; colaborador: string; servico: string; cheio: number; comissao: number }
+
+export type ProgressoMes = { ganho: number; meta: number; nivel: NivelId | null; faltamVendas: number; pct: number }
+
+export type BarbeiroDia = {
+  id: string
+  nome: string
+  foto_url: string | null
+  folga: boolean
+  vendas: number
+  cheio: number
+  comissao: number
+  servicos: { titulo: string; n: number }[]
+  vendasMes: number
+  cheioMes: number
+  mes: ProgressoMes | null
+}
+
+export type VendasDia = {
+  dia: string
+  total: { vendas: number; cheio: number; comissao: number }
+  totalMes: { vendas: number; cheio: number }
+  feed: VendaFeed[]
+  barbeiros: BarbeiroDia[]
+}
+
+const soma = (xs: number[]) => Math.round(xs.reduce((n, x) => n + x, 0) * 100) / 100
+
+function progresso(itens: ItemPlano[], doMes: { item_id: string; data: string }[], cfg: ConfigPlano | null, ate: string): ProgressoMes | null {
+  const d = dinheiroDoMes(itens, doMes, cfg, ate)
+  if (!d) return null
+  return { ganho: d.ganho, meta: d.meta, nivel: d.nivel, faltamVendas: d.faltamVendas, pct: d.meta ? Math.min(100, Math.round((d.ganho / d.meta) * 100)) : 0 }
+}
+
+/** Quem entra no painel de vendas: tem item ativo no plano ou vendeu no período. */
+function quemTemPlano(colabs: ColabVendas[], itens: ItemPlano[], regs: RegistroVenda[]): ColabVendas[] {
+  const comItem = new Set(itens.filter((i) => i.ativo).map((i) => i.colaborador_id))
+  const vendeu = new Set(regs.map((r) => r.colaborador_id))
+  return colabs.filter((c) => comItem.has(c.id) || vendeu.has(c.id))
+}
+
+/**
+ * "Hoje" do plano de vendas (ou um dia anterior): total do dia, quem vendeu o
+ * quê, o andamento do mês de cada um e a lista das vendas com a hora.
+ * `regsMes` = vendas do mês do dia (o dia em si sai dele).
+ */
+export function montarVendasDia(
+  colabs: ColabVendas[],
+  itens: ItemPlano[],
+  cfgs: ConfigPlano[],
+  regsMes: RegistroVenda[],
+  folgas: string[],
+  dia: string,
+  hora: (iso: string) => string,
+): VendasDia {
+  const mes = anoMesDe(dia)
+  const ateDia = regsMes.filter((r) => anoMesDe(r.data) === mes && r.data <= dia)
+  const doDia = ateDia.filter((r) => r.data === dia)
+  const item = new Map(itens.map((i) => [i.id, i]))
+  const nome = new Map(colabs.map((c) => [c.id, c.nome]))
+  const emFolga = new Set(folgas)
+
+  const barbeiros: BarbeiroDia[] = quemTemPlano(colabs, itens, ateDia).map((c) => {
+    const meusItens = itens.filter((i) => i.colaborador_id === c.id)
+    const hoje = doDia.filter((r) => r.colaborador_id === c.id)
+    const noMes = ateDia.filter((r) => r.colaborador_id === c.id)
+    const contagem = new Map<string, number>()
+    for (const r of hoje) {
+      const t = item.get(r.item_id)?.titulo ?? 'Serviço'
+      contagem.set(t, (contagem.get(t) ?? 0) + 1)
+    }
+    const cfg = cfgs.find((x) => x.colaborador_id === c.id) ?? null
+    return {
+      id: c.id,
+      nome: c.nome,
+      foto_url: c.foto_url,
+      folga: emFolga.has(c.id),
+      vendas: hoje.length,
+      cheio: soma(hoje.map((r) => (item.get(r.item_id) ? cheioDe(item.get(r.item_id)!) : 0))),
+      comissao: soma(hoje.map((r) => (item.get(r.item_id) ? valorDe(item.get(r.item_id)!) : 0))),
+      servicos: Array.from(contagem.entries()).map(([titulo, n]) => ({ titulo, n })).sort((a, b) => b.n - a.n || a.titulo.localeCompare(b.titulo)),
+      vendasMes: noMes.length,
+      cheioMes: soma(noMes.map((r) => (item.get(r.item_id) ? cheioDe(item.get(r.item_id)!) : 0))),
+      mes: progresso(meusItens.filter((i) => i.ativo), noMes, cfg, dia),
+    }
+  })
+  barbeiros.sort((a, b) => b.cheio - a.cheio || b.vendas - a.vendas || a.nome.localeCompare(b.nome))
+
+  const feed: VendaFeed[] = [...doDia]
+    .sort((a, b) => (b.criado_em ?? '').localeCompare(a.criado_em ?? ''))
+    .map((r) => {
+      const i = item.get(r.item_id)
+      return {
+        id: r.id,
+        hora: r.criado_em ? hora(r.criado_em) : '',
+        colaboradorId: r.colaborador_id,
+        colaborador: (nome.get(r.colaborador_id) ?? '').split(' ')[0],
+        servico: i?.titulo ?? 'Serviço',
+        cheio: i ? cheioDe(i) : 0,
+        comissao: i ? valorDe(i) : 0,
+      }
+    })
+
+  return {
+    dia,
+    total: { vendas: doDia.length, cheio: soma(barbeiros.map((b) => b.cheio)), comissao: soma(barbeiros.map((b) => b.comissao)) },
+    totalMes: { vendas: ateDia.length, cheio: soma(barbeiros.map((b) => b.cheioMes)) },
+    feed,
+    barbeiros,
+  }
+}
+
+export type BarbeiroMes = {
+  id: string
+  nome: string
+  foto_url: string | null
+  vendas: number
+  cheio: number
+  comissao: number
+  mes: ProgressoMes | null
+  servicos: ResumoVendaMes[]
+}
+
+export type VendasMes = { anoMes: string; total: { vendas: number; cheio: number; comissao: number }; barbeiros: BarbeiroMes[] }
+
+/** "Mês" do plano de vendas: total e ranking por barbeiro, com cada serviço vs. a meta. */
+export function montarVendasMes(colabs: ColabVendas[], itens: ItemPlano[], cfgs: ConfigPlano[], regs: RegistroVenda[], anoMes: string, ate: string): VendasMes {
+  const doMes = regs.filter((r) => anoMesDe(r.data) === anoMes && r.data <= ate)
+  const item = new Map(itens.map((i) => [i.id, i]))
+  const barbeiros: BarbeiroMes[] = quemTemPlano(colabs, itens, doMes).map((c) => {
+    const meus = doMes.filter((r) => r.colaborador_id === c.id)
+    const meusItens = itens.filter((i) => i.colaborador_id === c.id)
+    const cfg = cfgs.find((x) => x.colaborador_id === c.id) ?? null
+    return {
+      id: c.id,
+      nome: c.nome,
+      foto_url: c.foto_url,
+      vendas: meus.length,
+      cheio: soma(meus.map((r) => (item.get(r.item_id) ? cheioDe(item.get(r.item_id)!) : 0))),
+      comissao: soma(meus.map((r) => (item.get(r.item_id) ? valorDe(item.get(r.item_id)!) : 0))),
+      mes: progresso(meusItens.filter((i) => i.ativo), meus, cfg, ate),
+      servicos: resumoVendasMes(meusItens, meus, anoMes, ate),
+    }
+  })
+  barbeiros.sort((a, b) => b.cheio - a.cheio || b.vendas - a.vendas || a.nome.localeCompare(b.nome))
+  return {
+    anoMes,
+    total: { vendas: doMes.length, cheio: soma(barbeiros.map((b) => b.cheio)), comissao: soma(barbeiros.map((b) => b.comissao)) },
+    barbeiros,
+  }
+}
