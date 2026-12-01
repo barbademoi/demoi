@@ -326,7 +326,7 @@ export async function venderPlano(token: string, itemId: string): Promise<Respos
     const marca = Date.now()
     const db = createTarefixAdmin()
     await db.from('avisos').insert({ empresa_id: ctx.empresa.id, tipo: 'geral', texto: `${avisos.dono.titulo} ${avisos.dono.corpo}`, link, chave: `venda:${ctx.colaborador.id}:${marca}` })
-    await avisarDonos(ctx.empresa, 'extra', { ...avisos.dono, url: link, tag: `venda-${ctx.colaborador.id}-${marca}` })
+    await avisarDonos(ctx.empresa, 'extra', { ...avisos.dono, som: 'caixa', url: link, tag: `venda-${ctx.colaborador.id}-${marca}` })
     if (avisos.colaborador) {
       try {
         await enviar(await inscricoesDoColaborador(ctx.colaborador.id, db), { ...avisos.colaborador, url: `/tarefix/c/${ctx.colaborador.token_acesso}`, tag: `venda-eu-${marca}` }, db)

@@ -37,7 +37,15 @@ self.addEventListener('push', (e) => {
     opcoes.image = dados.imagem
     opcoes.vibrate = [80, 40, 80, 40, 220]
   }
-  e.waitUntil(self.registration.showNotification(titulo, opcoes))
+  const mostrar = self.registration.showNotification(titulo, opcoes)
+  // Venda com o app aberto: a página toca o cha-ching (o service worker não toca som)
+  const som = dados.som
+    ? self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then((janelas) => janelas.forEach((j) => j.postMessage({ tipo: 'tarefix-som', som: dados.som })))
+        .catch(() => {})
+    : null
+  e.waitUntil(som ? Promise.all([mostrar, som]) : mostrar)
 })
 
 function abrir(url) {

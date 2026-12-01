@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { nivelPorId, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
 import { fraseDaVez, frasesDoServico } from '@/lib/tarefix/frasesVenda'
+import { ligarSom, prepararSom, somLigado, tocarCaixa } from '@/lib/tarefix/somCaixa'
 
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
@@ -10,13 +11,27 @@ const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curre
 export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: PlanoTela; ocupada: string | null; aoVender: (id: string) => Promise<boolean> | void; aoDesfazer: (id: string) => void }) {
   const faltam = plano.itens.filter((i) => i.feitas < i.meta).length
   const [festa, setFesta] = useState<{ valor: number; titulo: string; n: number } | null>(null)
+  const [som, setSom] = useState(true)
+  useEffect(() => setSom(somLigado()), [])
 
   async function vender(i: PlanoTela['itens'][number]) {
     const jaFeito = i.tipo === 'dia' && i.feitas >= i.meta
+    if (som) prepararSom() // dentro do toque: libera o áudio no celular
     const ok = await aoVender(i.id)
     if (ok === false || jaFeito) return
     if (i.valor && i.valor > 0) setFesta({ valor: i.valor, titulo: i.titulo, n: Date.now() })
+    tocarCaixa()
     void soltarConfeteVerde()
+  }
+
+  function trocarSom() {
+    const novo = !som
+    setSom(novo)
+    ligarSom(novo)
+    if (novo) {
+      prepararSom()
+      tocarCaixa()
+    }
   }
 
   return (
@@ -24,7 +39,12 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
     {festa && <Comemoracao key={festa.n} valor={festa.valor} titulo={festa.titulo} ganhoMes={plano.dinheiro?.ganho ?? null} aoFechar={() => setFesta(null)} />}
     <section className="mt-4 overflow-hidden rounded-2xl border-2 border-[#D4A017] bg-[#D4A017]/10">
       <div className="px-4 pb-1 pt-4">
-        <h2 className="text-lg font-extrabold">💈 Plano de vendas</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-extrabold">💈 Plano de vendas</h2>
+          <button type="button" onClick={trocarSom} aria-pressed={som} className="rounded-full border border-[#D4A017]/50 px-2.5 py-1 text-xs font-bold text-tf-suave">
+            {som ? '🔊 Som ligado' : '🔇 Sem som'}
+          </button>
+        </div>
         <p className="text-sm text-tf-suave">
           {plano.itens.length === 0
             ? 'Tudo vendido! 🎉'
