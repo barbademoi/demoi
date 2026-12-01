@@ -24,35 +24,50 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
       {plano.dinheiro && <Dinheiro d={plano.dinheiro} />}
       <ul className="space-y-2 p-3">
         {plano.itens.map((i) => {
+          const ehMes = i.tipo === 'mes'
           const feito = i.feitas >= i.meta
+          const original = i.metaOriginal ?? i.meta
+          const passou = ehMes && i.feitas >= original
+          const ajustada = ehMes && !passou && i.meta < original
           const ocupado = ocupada === `pv-${i.id}`
+          const frase = fraseDaVez(frasesDoServico(i.titulo, i.dica), new Date().getDate())
+          // serviço do dia: some depois do check; meta do mês: nunca trava, sempre dá para vender mais
+          const mostrarBotao = ehMes || !feito
           return (
-            <li key={i.id} className={`rounded-xl bg-tf-card p-3 ${feito ? 'opacity-70' : ''}`}>
+            <li key={i.id} className={`rounded-xl bg-tf-card p-3 ${!ehMes && feito ? 'opacity-70' : ''}`}>
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className={`font-extrabold leading-snug ${feito ? 'line-through decoration-2' : ''}`}>{i.titulo}</p>
-                  {!feito && fraseDaVez(frasesDoServico(i.titulo, i.dica), new Date().getDate()) && (
-                    <p className="mt-0.5 text-sm text-tf-suave">💬 {fraseDaVez(frasesDoServico(i.titulo, i.dica), new Date().getDate())}</p>
-                  )}
-                  {!!i.valor && !feito && <p className="mt-0.5 text-xs font-bold text-[#0E7A3B]">≈ {i.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} no seu bolso por venda</p>}
-                  {i.tipo === 'mes' && (
+                  <p className={`font-extrabold leading-snug ${!ehMes && feito ? 'line-through decoration-2' : ''}`}>
+                    {i.titulo}
+                    {passou && <span className="ml-1.5 text-[#0E7A3B]">✓</span>}
+                  </p>
+                  {!feito && frase && <p className="mt-0.5 text-sm text-tf-suave">💬 {frase}</p>}
+                  {!!i.valor && mostrarBotao && <p className="mt-0.5 text-xs font-bold text-[#0E7A3B]">≈ {i.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} no seu bolso por venda</p>}
+                  {ehMes && (
                     <div className="mt-2">
-                      <div className="flex justify-between text-xs font-bold text-tf-suave">
-                        <span>Meta do mês</span>
-                        <span>
-                          {i.feitas} de {i.meta}
+                      <div className="flex justify-between gap-2 text-xs font-bold text-tf-suave">
+                        <span>{passou ? 'Meta do serviço batida' : 'Meta do mês'}</span>
+                        <span className={passou ? 'text-[#0E7A3B]' : ''}>
+                          {i.feitas} de {passou ? original : i.meta}
+                          {passou && i.feitas > original && ` (+${i.feitas - original} a mais 🔥)`}
                         </span>
                       </div>
                       <div className="mt-1 h-2 overflow-hidden rounded-full bg-tf-borda">
-                        <div className="h-full rounded-full bg-[#D4A017]" style={{ width: `${Math.round((i.feitas / i.meta) * 100)}%` }} />
+                        <div className={`h-full rounded-full ${passou ? 'bg-[#0E7A3B]' : 'bg-[#D4A017]'}`} style={{ width: `${Math.min(100, Math.round((i.feitas / (passou ? original : i.meta)) * 100))}%` }} />
                       </div>
+                      {ajustada && (
+                        <p className="mt-1 text-xs text-tf-suave">
+                          Meta ajustada: <s>{original}</s> → <b className="text-tf-texto">{i.meta}</b>, porque você vendeu mais de outro serviço 💪
+                        </p>
+                      )}
+                      {passou && <p className="mt-1 text-xs text-tf-suave">Pode continuar vendendo: cada venda a mais diminui a meta dos outros serviços.</p>}
                     </div>
                   )}
-                  {i.tipo === 'dia' && <p className="mt-1 text-xs font-bold text-tf-suave">{feito ? 'Vendido hoje ✓' : 'Para hoje'}</p>}
+                  {!ehMes && <p className="mt-1 text-xs font-bold text-tf-suave">{feito ? 'Vendido hoje ✓' : 'Para hoje'}</p>}
                 </div>
-                {!feito && (
+                {mostrarBotao && (
                   <button type="button" disabled={ocupado} onClick={() => aoVender(i.id)} className="tf-botao shrink-0 !min-h-[44px] !bg-[#0E7A3B] !px-4 text-sm">
-                    {ocupado ? '…' : i.tipo === 'mes' ? '+1 vendi' : 'Vendi ✓'}
+                    {ocupado ? '…' : ehMes ? '+1 vendi' : 'Vendi ✓'}
                   </button>
                 )}
               </div>
@@ -90,7 +105,11 @@ function Dinheiro({ d }: { d: NonNullable<PlanoTela['dinheiro']> }) {
         <div className="h-full rounded-full bg-[#0E7A3B]" style={{ width: `${pct}%` }} />
       </div>
       <p className="mt-2 text-sm font-bold">
-        {d.faltamVendas === 0
+        {d.ganho >= d.meta && d.meta > 0
+          ? d.faltamVendas > 0
+            ? `🏆 Meta em R$ batida! Falta só o mínimo de 1 venda em ${d.faltamVendas === 1 ? '1 serviço' : `${d.faltamVendas} serviços`}.`
+            : '🏆 Meta do mês batida! Tudo o que vender agora é lucro a mais.'
+          : d.faltamVendas === 0
           ? '🏆 Meta do mês batida! Tudo o que vender agora é lucro a mais.'
           : `Faltam ${d.faltamVendas} venda${d.faltamVendas > 1 ? 's' : ''}${porDia ? `: cerca de ${porDia < 1 ? '1 a cada ' + Math.max(2, Math.round(1 / porDia)) + ' dias' : (Math.ceil(porDia * 10) / 10).toLocaleString('pt-BR') + ' por dia'}` : ''}.`}
       </p>

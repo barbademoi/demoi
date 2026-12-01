@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function PlanoVendasPage({ searchParams }: { searchParams: { c?: string } }) {
   const { db, empresa } = await exigirDono()
-  const { data: colabs } = await db.from('colaboradores').select('id, nome').eq('empresa_id', empresa.id).eq('ativo', true).eq('eh_dono', false).order('nome')
+  const { data: colabs } = await db.from('colaboradores').select('id, nome, sem_bonus').eq('empresa_id', empresa.id).eq('ativo', true).eq('eh_dono', false).order('nome')
   const lista = colabs ?? []
   const atual = lista.find((c) => c.id === searchParams.c) ?? lista[0] ?? null
   const hoje = hojeSP()

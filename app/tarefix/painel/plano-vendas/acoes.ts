@@ -114,3 +114,14 @@ export async function salvarMetasPlano(colaboradorId: string, metas: { id: strin
   revalidatePath('/tarefix/painel/plano-vendas')
   return { ok: true }
 }
+
+/** Liga/desliga o bônus das tarefas do mês para este colaborador. */
+export async function salvarSemBonus(colaboradorId: string, semBonus: boolean): Promise<Resultado> {
+  const r = await colabDaEmpresa(colaboradorId)
+  if ('ok' in r) return r
+  const { error } = await r.s.db.from('colaboradores').update({ sem_bonus: Boolean(semBonus) }).eq('id', colaboradorId).eq('eh_dono', false)
+  if (error) return { ok: false, erro: 'Não consegui salvar.' }
+  revalidatePath('/tarefix/painel/plano-vendas')
+  revalidatePath('/tarefix/painel/mes')
+  return { ok: true }
+}

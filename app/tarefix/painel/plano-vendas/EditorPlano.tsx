@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation'
 import { ChipsDias, Erro, Interruptor, Modal, resumoDias, useAcao } from '@/components/tarefix/ui'
 import { COMISSAO_SUGERIDA, NIVEIS, RAPIDO_POR_PADRAO, categoriaDe, diasDeTrabalho, nivelPorId, simularNivel, valeHoje, valorDe, valorDoPlano, type ConfigPlano, type ItemPlano, type NivelId } from '@/lib/tarefix/planoVendasRegras'
 import { anoMesDe } from '@/lib/tarefix/datas'
-import { aplicarNivelPlano, excluirItemPlano, salvarItemPlano, salvarLembretePlano, salvarMetasPlano, type DadosItem } from './acoes'
+import { aplicarNivelPlano, excluirItemPlano, salvarItemPlano, salvarLembretePlano, salvarMetasPlano, salvarSemBonus, type DadosItem } from './acoes'
 
 type Props = {
-  colaborador: { id: string; nome: string }
+  colaborador: { id: string; nome: string; sem_bonus?: boolean }
   itens: ItemPlano[]
   config: ConfigPlano
   registros: { item_id: string; data: string }[]
@@ -92,6 +92,8 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
       </button>
 
       <Lembrete colaboradorId={colaborador.id} primeiro={primeiro} inicial={config} temItens={itens.length > 0} />
+
+      <BonusTarefas colaboradorId={colaborador.id} primeiro={primeiro} semBonus={Boolean(colaborador.sem_bonus)} />
 
       {editando && (
         <EditorItem
@@ -457,6 +459,37 @@ function AjusteQuantidades({ colaboradorId, primeiro, itens, config, hoje, aoSal
           <p className="text-xs text-tf-suave">Ao salvar, o plano fica como “Personalizado”. Valores aproximados (assinantes pagam com desconto).</p>
         </>
       )}
+    </section>
+  )
+}
+
+/** O bônus das tarefas do mês (Ajustes → Bônus) vale para este colaborador? */
+function BonusTarefas({ colaboradorId, primeiro, semBonus }: { colaboradorId: string; primeiro: string; semBonus: boolean }) {
+  const [sem, setSem] = useState(semBonus)
+  const acao = useAcao()
+  return (
+    <section className="tf-cartao space-y-3 p-4">
+      <div>
+        <h2 className="text-lg font-extrabold">🎁 Bônus das tarefas</h2>
+        <p className="text-sm text-tf-suave">É o bônus por % das tarefas no mês (Ajustes → Bônus). Não tem a ver com o plano de vendas.</p>
+      </div>
+      <Interruptor
+        rotulo={`${primeiro} participa do bônus das tarefas`}
+        descricao={sem ? 'Desligado: o bônus some da tela dele e do fechamento do mês. O plano de vendas continua igual.' : 'Ligado: ele vê o bônus no termômetro do mês e entra no fechamento.'}
+        ligado={!sem}
+        aoMudar={(v) => {
+          const antes = sem
+          setSem(!v)
+          acao.rodar(
+            async () => {
+              const r = await salvarSemBonus(colaboradorId, !v)
+              if (!r.ok) setSem(antes)
+              return r
+            },
+          )
+        }}
+      />
+      <Erro texto={acao.erro} />
     </section>
   )
 }
