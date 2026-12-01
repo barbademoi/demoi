@@ -74,7 +74,7 @@ export default async function Mes({ searchParams }: { searchParams: { m?: string
               <h2 className="mb-3 text-lg font-extrabold">Bônus</h2>
               <ul className="space-y-3">
                 {[...resumo.niveis].reverse().map((n) => {
-                  const acima = resumo.linhas.filter((l) => (l.placar?.percentual ?? 0) >= n.percentual)
+                  const acima = resumo.linhas.filter((l) => l.bonus !== null && (l.placar?.percentual ?? 0) >= n.percentual)
                   return (
                     <li key={n.percentual} className="rounded-2xl border border-tf-borda p-4">
                       <div className="flex items-center justify-between font-extrabold">

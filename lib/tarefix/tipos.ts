@@ -51,6 +51,8 @@ export type Colaborador = {
   ativo: boolean
   eh_dono?: boolean // o "colaborador" do Meu dia do próprio dono
   dono_id?: string | null
+  /** Fora do bônus das tarefas (ex.: só usa o plano de vendas). */
+  sem_bonus?: boolean
   criado_em: string
 }
 

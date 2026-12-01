@@ -143,7 +143,7 @@ export async function montarEstado({ colaborador, empresa }: Ctx, gerar: boolean
   }
 
   const niveis = niveisOrdenados(bonusCfg?.niveis)
-  const bonusVisivel = Boolean(bonusCfg?.ativo && bonusCfg?.mostrar_para_colaborador && niveis.length)
+  const bonusVisivel = Boolean(bonusCfg?.ativo && bonusCfg?.mostrar_para_colaborador && niveis.length && !colaborador.sem_bonus)
   const pctMes = resumoMes.placar?.percentual ?? null
   // evolução: ritmo dos dias até hoje × resultado do mês passado (a prévia do mês ainda está enchendo)
   const ritmo = resumoMes.placarAteHoje?.percentual ?? null
