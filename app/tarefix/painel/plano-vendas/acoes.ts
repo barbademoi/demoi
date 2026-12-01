@@ -97,3 +97,20 @@ export async function aplicarNivelPlano(colaboradorId: string, d: { nivel: Nivel
   revalidatePath('/tarefix/painel/plano-vendas')
   return { ok: true }
 }
+
+/** Ajuste manual das quantidades (o plano passa a ser "personalizado"). */
+export async function salvarMetasPlano(colaboradorId: string, metas: { id: string; meta: number }[]): Promise<Resultado> {
+  const r = await colabDaEmpresa(colaboradorId)
+  if ('ok' in r) return r
+  for (const m of metas) {
+    const meta = Math.round(Number(m.meta))
+    if (!Number.isFinite(meta) || meta < 1 || meta > 999) return { ok: false, erro: 'Cada meta precisa ser de 1 a 999 (para tirar um serviço, pause ou exclua).' }
+  }
+  for (const m of metas) {
+    const { error } = await r.s.db.from('plano_vendas_itens').update({ meta_mes: Math.round(m.meta) }).eq('id', m.id).eq('colaborador_id', colaboradorId).eq('tipo', 'mes')
+    if (error) return { ok: false, erro: 'Não consegui salvar as metas.' }
+  }
+  await r.s.db.from('plano_vendas_config').update({ nivel: null }).eq('colaborador_id', colaboradorId)
+  revalidatePath('/tarefix/painel/plano-vendas')
+  return { ok: true }
+}

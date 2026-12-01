@@ -3,9 +3,9 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChipsDias, Erro, Interruptor, Modal, resumoDias, useAcao } from '@/components/tarefix/ui'
-import { COMISSAO_SUGERIDA, NIVEIS, RAPIDO_POR_PADRAO, categoriaDe, diasDeTrabalho, simularNivel, valeHoje, valorDe, type ConfigPlano, type ItemPlano, type NivelId } from '@/lib/tarefix/planoVendasRegras'
+import { COMISSAO_SUGERIDA, NIVEIS, RAPIDO_POR_PADRAO, categoriaDe, diasDeTrabalho, nivelPorId, simularNivel, valeHoje, valorDe, valorDoPlano, type ConfigPlano, type ItemPlano, type NivelId } from '@/lib/tarefix/planoVendasRegras'
 import { anoMesDe } from '@/lib/tarefix/datas'
-import { aplicarNivelPlano, excluirItemPlano, salvarItemPlano, salvarLembretePlano, type DadosItem } from './acoes'
+import { aplicarNivelPlano, excluirItemPlano, salvarItemPlano, salvarLembretePlano, salvarMetasPlano, type DadosItem } from './acoes'
 
 type Props = {
   colaborador: { id: string; nome: string }
@@ -36,7 +36,7 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
       <li key={i.id} className={`flex items-start gap-3 px-4 py-3 ${i.ativo ? '' : 'opacity-50'}`}>
         <div className="min-w-0 flex-1">
           <p className="font-bold">{i.titulo}</p>
-          {i.dica && <p className="text-sm text-tf-suave">“{i.dica}”</p>}
+          {categoriaDe(i.titulo) === 'outro' && i.dica && <p className="text-sm text-tf-suave">“{i.dica}”</p>}
           <p className="mt-1 text-sm text-tf-suave">
             {i.tipo === 'dia' ? (
               <>
@@ -67,6 +67,7 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
   return (
     <div className="space-y-5">
       <Simulador colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} aoAplicar={() => router.refresh()} />
+      <AjusteQuantidades key={itens.map((i) => `${i.id}:${i.meta_mes}`).join()} colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} aoSalvar={() => router.refresh()} />
 
       <section className="tf-cartao overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
@@ -139,9 +140,11 @@ function EditorItem({ colaboradorId, inicial, aoFechar, aoSalvar }: { colaborado
           />
         </div>
         <div>
-          <label className="tf-rotulo" htmlFor="pv-dica">Como oferecer (opcional)</label>
+          <label className="tf-rotulo" htmlFor="pv-dica">Dica de como oferecer (opcional)</label>
           <textarea id="pv-dica" className="tf-campo min-h-[72px] py-3" maxLength={240} value={d.dica} onChange={(e) => setD({ ...d, dica: e.target.value })} placeholder="Ex.: Seu cabelo está ressecado, quer fazer uma hidratação rapidinha hoje?" />
-          <p className="mt-1 text-sm text-tf-suave">Aparece no lembrete do celular.</p>
+          <p className="mt-1 text-sm text-tf-suave">
+            {categoriaDe(d.titulo) !== 'outro' ? 'Este serviço já tem frases prontas de oferta (com benefício e preço), que alternam nos lembretes. A dica aqui não é usada.' : 'Aparece para ele e no lembrete do celular.'}
+          </p>
         </div>
         <div className="space-y-3">
           <span className="tf-rotulo">Tipo</span>
@@ -352,6 +355,108 @@ function Simulador({ colaboradorId, primeiro, itens, config, hoje, aoAplicar }: 
         </ul>
       )}
       {sims.length > 0 && <p className="text-xs text-tf-suave">Valores aproximados (assinantes pagam com desconto). Toque num nível para ver as metas por serviço. {dias} dias de trabalho neste mês.</p>}
+    </section>
+  )
+}
+
+/**
+ * Plano atual + ajuste fino das quantidades (ex.: quem tem dificuldade com
+ * hidratação vende menos dela e mais depilação). O ≈ R$ recalcula na hora.
+ */
+function AjusteQuantidades({ colaboradorId, primeiro, itens, config, hoje, aoSalvar }: { colaboradorId: string; primeiro: string; itens: ItemPlano[]; config: ConfigPlano; hoje: string; aoSalvar: () => void }) {
+  const doMes = itens.filter((i) => i.ativo && i.tipo === 'mes')
+  const [metas, setMetas] = useState<Record<string, number>>(() => Object.fromEntries(doMes.map((i) => [i.id, i.meta_mes ?? 1])))
+  const [editando, setEditando] = useState(false)
+  const acao = useAcao()
+  if (!doMes.length) return null
+  const mes = anoMesDe(hoje)
+  const dias = diasDeTrabalho(mes, `${mes}-01`, config.dias_semana).length
+  const base = config.base_extras_mes !== null && config.base_extras_mes !== undefined ? Number(config.base_extras_mes) : null
+  const antes = valorDoPlano(itens, {}, base, dias)
+  const agora = valorDoPlano(itens, metas, base, dias)
+  const mudou = doMes.some((i) => metas[i.id] !== (i.meta_mes ?? 1))
+  const nivel = nivelPorId(config.nivel)
+  const mudar = (id: string, delta: number) => setMetas((m) => ({ ...m, [id]: Math.min(999, Math.max(1, (m[id] ?? 1) + delta)) }))
+  const v = editando ? agora : antes
+  return (
+    <section className="tf-cartao space-y-3 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-extrabold">📋 Plano atual de {primeiro}</h2>
+          <p className="text-sm text-tf-suave">{nivel ? `${nivel.emoji} ${nivel.rotulo}` : 'Personalizado'} · {v.rapidas} extras rápidos no mês (≈ {(Math.round(v.porDia * 10) / 10).toLocaleString('pt-BR')} por dia)</p>
+        </div>
+        <span className="shrink-0 text-right">
+          <span className="block text-xl font-black text-[#0E7A3B]">≈ {real(v.valor)}</span>
+          {v.aMais !== null && <span className="block text-xs font-bold text-tf-suave">{v.aMais >= 0 ? `+${real(v.aMais)} a mais do que hoje` : `${real(v.aMais)} do que hoje`}</span>}
+        </span>
+      </div>
+      {!editando ? (
+        <button type="button" className="tf-botao2 w-full" onClick={() => setEditando(true)}>
+          ✏️ Ajustar quantidades
+        </button>
+      ) : (
+        <>
+          <ul className="divide-y divide-tf-borda rounded-xl border border-tf-borda">
+            {doMes.map((i) => (
+              <li key={i.id} className="flex items-center gap-2 px-3 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold">{i.titulo}</span>
+                  <span className="block text-xs text-tf-suave">
+                    {valorDe(i) ? `≈ ${valorDe(i).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} cada · ≈ ${real(metas[i.id] * valorDe(i))}` : 'sem valor'}
+                  </span>
+                </span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button type="button" aria-label={`Menos ${i.titulo}`} className="flex h-9 w-9 items-center justify-center rounded-full border border-tf-borda text-lg font-black" onClick={() => mudar(i.id, -1)}>
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={999}
+                    aria-label={`Meta de ${i.titulo}`}
+                    className="h-9 w-14 rounded-lg border border-tf-borda bg-tf-card text-center font-bold"
+                    value={metas[i.id]}
+                    onChange={(e) => setMetas((m) => ({ ...m, [i.id]: Math.min(999, Math.max(1, Number(e.target.value) || 1)) }))}
+                  />
+                  <button type="button" aria-label={`Mais ${i.titulo}`} className="flex h-9 w-9 items-center justify-center rounded-full border border-tf-borda text-lg font-black" onClick={() => mudar(i.id, 1)}>
+                    +
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {mudou && (
+            <p className="rounded-xl bg-tf-marca-clara px-3 py-2 text-sm">
+              Antes: ≈ {real(antes.valor)} · Agora: <b>≈ {real(agora.valor)}</b> ({agora.valor - antes.valor >= 0 ? '+' : ''}
+              {real(agora.valor - antes.valor)})
+            </p>
+          )}
+          <Erro texto={acao.erro} />
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className="tf-botao2"
+              disabled={acao.pendente}
+              onClick={() => {
+                setMetas(Object.fromEntries(doMes.map((i) => [i.id, i.meta_mes ?? 1])))
+                setEditando(false)
+              }}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="tf-botao"
+              disabled={acao.pendente || !mudou}
+              onClick={() => acao.rodar(() => salvarMetasPlano(colaboradorId, doMes.map((i) => ({ id: i.id, meta: metas[i.id] }))), () => { setEditando(false); aoSalvar() })}
+            >
+              {acao.pendente ? 'Salvando…' : 'Salvar metas'}
+            </button>
+          </div>
+          <p className="text-xs text-tf-suave">Ao salvar, o plano fica como “Personalizado”. Valores aproximados (assinantes pagam com desconto).</p>
+        </>
+      )}
     </section>
   )
 }

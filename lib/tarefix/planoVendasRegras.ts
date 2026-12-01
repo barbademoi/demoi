@@ -148,12 +148,12 @@ export const NIVEIS: { id: NivelId; rotulo: string; emoji: string; taxa: number;
 export const nivelPorId = (id: string | null | undefined) => NIVEIS.find((n) => n.id === id) ?? null
 
 /** Tipo de serviço pelo nome (para frases, pesos e valores sugeridos). */
-export type CategoriaServico = 'depilacao' | 'lanbena' | 'hidratacao' | 'selagem' | 'limpeza' | 'outro'
+export type CategoriaServico = 'depilacao' | 'lanbena' | 'lanbena_testa' | 'hidratacao' | 'selagem' | 'limpeza' | 'outro'
 const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 export function categoriaDe(titulo: string): CategoriaServico {
   const t = semAcento(titulo)
   if (/depila/.test(t)) return 'depilacao'
-  if (/lanb|lamb/.test(t)) return 'lanbena'
+  if (/lanb|lamb/.test(t)) return /testa/.test(t) ? 'lanbena_testa' : 'lanbena'
   if (/hidrat/.test(t)) return 'hidratacao'
   if (/selag/.test(t)) return 'selagem'
   if (/limpeza|pele/.test(t)) return 'limpeza'
@@ -162,20 +162,22 @@ export function categoriaDe(titulo: string): CategoriaServico {
 
 /**
  * Comissão aproximada por venda: 50% da média entre o preço cheio e o de
- * assinante (10% OFF). Lanbena: média entre nariz (R$ 10) e nariz+testa (R$ 18).
+ * assinante (10% OFF). Lanbena: quem mais compra é assinante, então vale o
+ * preço de assinante (só nariz R$ 9 → R$ 4,50; nariz + testa R$ 16,20 → R$ 8,10).
  */
 export const COMISSAO_SUGERIDA: Record<CategoriaServico, number | null> = {
   depilacao: 7.1, // R$ 15
-  lanbena: 6.65, // R$ 10 / R$ 18
+  lanbena: 4.5, // só nariz: R$ 10 (assinante R$ 9)
+  lanbena_testa: 8.1, // nariz + testa: R$ 18 (assinante R$ 16,20)
   hidratacao: 9.5, // R$ 20
   selagem: 33.25, // R$ 70
   limpeza: 22.55, // R$ 45 / R$ 50
   outro: null,
 }
-export const RAPIDO_POR_PADRAO: Record<CategoriaServico, boolean> = { depilacao: true, lanbena: true, hidratacao: true, selagem: false, limpeza: false, outro: false }
+export const RAPIDO_POR_PADRAO: Record<CategoriaServico, boolean> = { depilacao: true, lanbena: true, lanbena_testa: true, hidratacao: true, selagem: false, limpeza: false, outro: false }
 
 /** Como dividir os extras rápidos entre os serviços (depilação e lanbena vendem mais fácil). */
-const PESO_RAPIDO: Record<CategoriaServico, number> = { depilacao: 45, lanbena: 35, hidratacao: 20, selagem: 0, limpeza: 0, outro: 20 }
+const PESO_RAPIDO: Record<CategoriaServico, number> = { depilacao: 45, lanbena: 25, lanbena_testa: 10, hidratacao: 20, selagem: 0, limpeza: 0, outro: 20 }
 
 export type Simulacao = {
   nivel: (typeof NIVEIS)[number]
@@ -294,4 +296,13 @@ export function resumoVendasMes(itens: ItemPlano[], registros: { item_id: string
       return { id: i.id, titulo: i.titulo, tipo: 'dia' as const, meta: valia.length, feitas, valor: feitas * valorDe(i) }
     })
     .filter((r) => r.meta > 0 || r.feitas > 0)
+}
+
+/** Valor do plano com as metas atuais (ou com metas editadas na tela). */
+export function valorDoPlano(itens: ItemPlano[], metas: Record<string, number> = {}, baseMes: number | null = null, diasNoMes = 0) {
+  const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
+  const meta = (i: ItemPlano) => Math.max(0, metas[i.id] ?? i.meta_mes ?? 0)
+  const valor = Math.round(ativos.reduce((n, i) => n + meta(i) * valorDe(i), 0))
+  const rapidas = ativos.filter((i) => i.rapido).reduce((n, i) => n + meta(i), 0)
+  return { valor, aMais: baseMes === null ? null : Math.round(valor - baseMes), rapidas, porDia: diasNoMes ? rapidas / diasNoMes : 0 }
 }

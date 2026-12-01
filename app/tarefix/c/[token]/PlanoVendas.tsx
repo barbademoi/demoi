@@ -1,6 +1,7 @@
 'use client'
 
 import { nivelPorId, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { fraseDaVez, frasesDoServico } from '@/lib/tarefix/frasesVenda'
 
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
@@ -30,7 +31,9 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <p className={`font-extrabold leading-snug ${feito ? 'line-through decoration-2' : ''}`}>{i.titulo}</p>
-                  {i.dica && !feito && <p className="mt-0.5 text-sm text-tf-suave">“{i.dica}”</p>}
+                  {!feito && fraseDaVez(frasesDoServico(i.titulo, i.dica), new Date().getDate()) && (
+                    <p className="mt-0.5 text-sm text-tf-suave">💬 {fraseDaVez(frasesDoServico(i.titulo, i.dica), new Date().getDate())}</p>
+                  )}
                   {!!i.valor && !feito && <p className="mt-0.5 text-xs font-bold text-[#0E7A3B]">≈ {i.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} no seu bolso por venda</p>}
                   {i.tipo === 'mes' && (
                     <div className="mt-2">
