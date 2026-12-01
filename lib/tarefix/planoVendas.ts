@@ -69,20 +69,21 @@ const num = (v: number) => (Math.round(v * 100) / 100).toFixed(2)
 export type AvisoVenda = { titulo: string; corpo: string; imagem?: string }
 
 /**
- * Avisos de uma venda com foco no DINHEIRO (pouco texto, valor em destaque):
- *  - dono: "Serv. Extra ✅ R$ 7,10" + só o nome de quem vendeu (a parte dele);
- *  - colaborador: "Serv. Extra ✅ R$ 7,10" (a comissão dele), sem mais nada.
+ * Avisos de uma venda no estilo das plataformas de venda: só o serviço e o
+ * valor (o mesmo texto para o dono e para o barbeiro; cada um vê o seu valor).
+ *   💰 Venda aprovada!
+ *   Depilação Nasal · R$ 7,10
  * Comissão de 50%: a parte da barbearia é igual à do barbeiro.
  * Serviço sem valor em R$: volta para o aviso por quantidade.
  */
 export function avisosDaVenda(nome: string, v: Venda): { dono: AvisoVenda; colaborador: AvisoVenda | null } {
-  const primeiro = nome.split(' ')[0]
   const valor = v.valor ?? 0
   if (!(valor > 0)) return { dono: avisoDaVenda(nome, v), colaborador: null }
-  const titulo = `Serv. Extra ✅ ${reais(valor)}`
+  const aviso = { titulo: '💰 Venda aprovada!', corpo: `${v.titulo} · ${reais(valor)}` }
+  const img = (q: string) => `/tarefix/api/push/valor?q=${q}&v=${num(valor)}&s=${encodeURIComponent(v.titulo.slice(0, 40))}&d=3`
   return {
-    dono: { titulo, corpo: primeiro, imagem: `/tarefix/api/push/valor?q=dono&v=${num(valor)}&n=${encodeURIComponent(primeiro)}&d=2` },
-    colaborador: { titulo, corpo: '', imagem: `/tarefix/api/push/valor?q=colab&v=${num(valor)}&d=2` },
+    dono: { ...aviso, imagem: img('dono') },
+    colaborador: { ...aviso, imagem: img('colab') },
   }
 }
 

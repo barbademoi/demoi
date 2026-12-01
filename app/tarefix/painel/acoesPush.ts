@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { donoOuErro, falha, type Resultado } from '@/lib/tarefix/dono'
-import { chavesVapid, enviar, inscricoesDosDonos, PUSH_PADRAO, type TipoPush } from '@/lib/tarefix/push'
+import { chavesVapid, enviarDetalhado, inscricoesDosDonos, PUSH_PADRAO, type TipoPush } from '@/lib/tarefix/push'
 import { apagarInscricao, gravarInscricao, type InscricaoNavegador } from '@/lib/tarefix/pushInscricao'
 
 export async function chavePushDono(): Promise<{ ok: true; chave: string } | { ok: false; erro: string }> {
@@ -36,12 +36,16 @@ export async function salvarTiposPush(tipos: Partial<Record<TipoPush, boolean>>)
   return { ok: true }
 }
 
-/** Manda uma notificação de teste para os aparelhos do dono. */
-export async function testarPushDono(): Promise<{ ok: true; enviados: number } | { ok: false; erro: string }> {
+/** Manda uma notificação de teste para os aparelhos do dono (e diz o que aconteceu em cada um). */
+export async function testarPushDono(): Promise<{ ok: true; enviados: number; total: number } | { ok: false; erro: string }> {
   const s = await donoOuErro()
   if ('ok' in s) return s
-  const inscricoes = (await inscricoesDosDonos(s.empresa.id)).filter(Boolean)
-  const enviados = await enviar(inscricoes, { titulo: 'Tarefix', corpo: 'Notificações funcionando neste aparelho.', url: '/tarefix/painel', tag: 'teste' })
-  if (!enviados) return { ok: false, erro: 'Nenhum aparelho recebeu. Ative as notificações neste aparelho primeiro.' }
-  return { ok: true, enviados }
+  const inscricoes = await inscricoesDosDonos(s.empresa.id)
+  if (!inscricoes.length) return { ok: false, erro: 'Nenhum celular está ativado para receber os seus avisos. Toque em "Ativar notificações" acima, neste celular.' }
+  const r = await enviarDetalhado(inscricoes, { titulo: 'Tarefix ✅', corpo: 'Notificações funcionando neste aparelho.', url: '/tarefix/painel', tag: 'teste' })
+  if (!r.ok) {
+    const motivo = r.falhas.map((f) => `${f.servico}: ${f.status === 404 || f.status === 410 ? 'inscrição vencida (removida)' : `erro ${f.status ?? '?'}`}`).join(' · ')
+    return { ok: false, erro: `Nenhum aparelho recebeu (${motivo}). Toque em "Desativar" e depois "Ativar" de novo neste celular.` }
+  }
+  return { ok: true, enviados: r.ok, total: inscricoes.length }
 }

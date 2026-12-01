@@ -7,7 +7,7 @@ import type { NextRequest } from 'next/server'
  * notificação (aparece grande no Android/Chrome; no iPhone a notificação
  * mostra só o texto, e a comemoração aparece dentro do app).
  *
- * Só desenha números e um nome curto vindos da URL (sem consultar banco).
+ * Só desenha o valor e o nome do serviço vindos da URL (sem consultar banco).
  */
 
 export const runtime = 'nodejs'
@@ -35,12 +35,11 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams
   const v = Number(q.get('v'))
   if (!Number.isFinite(v) || v <= 0 || v > 99999) return new Response('Valor inválido.', { status: 400 })
-  const dono = q.get('q') === 'dono'
-  const nome = (q.get('n') ?? '').replace(/[^A-Za-zÀ-ÿ ]/g, '').trim().slice(0, 20)
+  const servico = (q.get('s') ?? '').replace(/[^A-Za-zÀ-ÿ0-9 +\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
   const f = await carregarFonte()
   const familia = f ? 'Jakarta' : 'sans-serif'
-  // pouco texto: só a etiqueta (e, para o dono, quem vendeu) e o valor gigante
-  const legenda = dono && nome ? `Serv. Extra · ${nome}` : 'Serv. Extra'
+  // estilo plataforma de vendas: só o serviço em cima e o valor gigante
+  const legenda = servico || 'Venda aprovada'
   const texto = real(v)
   const tamanho = texto.length <= 4 ? 260 : texto.length === 5 ? 230 : 180
 
@@ -59,7 +58,7 @@ export async function GET(req: NextRequest) {
           fontFamily: familia,
         }}
       >
-        <div style={{ display: 'flex', fontSize: 40, letterSpacing: 6, color: '#b9ffb0', textTransform: 'uppercase' }}>{legenda}</div>
+        <div style={{ display: 'flex', fontSize: legenda.length > 22 ? 32 : 40, letterSpacing: legenda.length > 22 ? 3 : 6, color: '#b9ffb0', textTransform: 'uppercase' }}>{legenda}</div>
         <div
           style={{
             display: 'flex',

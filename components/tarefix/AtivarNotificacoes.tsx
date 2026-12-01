@@ -14,7 +14,7 @@ type Props = {
 
 type Estado = 'carregando' | 'sem-suporte' | 'ios-instalar' | 'negado' | 'desligado' | 'ligado'
 
-function chaveParaBytes(base64: string) {
+export function chaveParaBytes(base64: string) {
   const pad = '='.repeat((4 - (base64.length % 4)) % 4)
   const b = atob((base64 + pad).replace(/-/g, '+').replace(/_/g, '/'))
   return Uint8Array.from(b, (c) => c.charCodeAt(0))

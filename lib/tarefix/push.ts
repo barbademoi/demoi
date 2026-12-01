@@ -54,26 +54,52 @@ export type Mensagem = {
 type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string }
 
 /** Envia para as inscrições dadas; remove as que o navegador invalidou. */
-export async function enviar(inscricoes: Inscricao[], msg: Mensagem, db: Db = createTarefixAdmin()): Promise<number> {
-  if (inscricoes.length === 0) return 0
+export type FalhaPush = { servico: string; status: number | null; motivo: string }
+
+/** Nome curto do serviço de push (Apple, Google...) a partir do endpoint. */
+function servicoDe(endpoint: string): string {
+  try {
+    const h = new URL(endpoint).hostname
+    if (h.includes('apple')) return 'iPhone (Apple)'
+    if (h.includes('google') || h.includes('fcm')) return 'Android/Chrome (Google)'
+    if (h.includes('mozilla')) return 'Firefox'
+    if (h.includes('windows') || h.includes('microsoft')) return 'Edge/Windows'
+    return h
+  } catch {
+    return 'desconhecido'
+  }
+}
+
+/** Envia e devolve quantos foram aceitos e o motivo de cada falha (registra no log). */
+export async function enviarDetalhado(inscricoes: Inscricao[], msg: Mensagem, db: Db = createTarefixAdmin()): Promise<{ ok: number; falhas: FalhaPush[] }> {
+  if (inscricoes.length === 0) return { ok: 0, falhas: [] }
   const { publica, privada } = await chavesVapid(db)
   webpush.setVapidDetails('mailto:contato@tarefix.app', publica, privada)
   const payload = JSON.stringify({ titulo: msg.titulo, corpo: msg.corpo, url: msg.url, tag: msg.tag, forte: msg.forte, botoes: msg.botoes, passe: msg.passe, imagem: msg.imagem, som: msg.som })
   let ok = 0
   const mortas: string[] = []
+  const falhas: FalhaPush[] = []
   await Promise.all(
     inscricoes.map(async (i) => {
       try {
         await webpush.sendNotification({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, payload, { TTL: 60 * 60, urgency: 'high' })
         ok++
       } catch (e) {
-        const status = (e as { statusCode?: number }).statusCode
+        const err = e as { statusCode?: number; body?: string; message?: string }
+        const status = err.statusCode ?? null
         if (status === 404 || status === 410) mortas.push(i.id) // inscrição expirada ou removida
+        const falha = { servico: servicoDe(i.endpoint), status, motivo: String(err.body || err.message || '').slice(0, 160) }
+        falhas.push(falha)
+        console.error('[tarefix push] falhou', i.id, falha.servico, falha.status, falha.motivo)
       }
     })
   )
   if (mortas.length) await db.from('push_inscricoes').delete().in('id', mortas)
-  return ok
+  return { ok, falhas }
+}
+
+export async function enviar(inscricoes: Inscricao[], msg: Mensagem, db: Db = createTarefixAdmin()): Promise<number> {
+  return (await enviarDetalhado(inscricoes, msg, db)).ok
 }
 
 /** Marca como enviado; devolve false se a chave já existia (não enviar de novo). */
