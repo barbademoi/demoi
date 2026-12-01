@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import { ScriptTema } from '@/components/tarefix/ScriptTema'
+import { OuvirSomVenda } from '@/components/tarefix/OuvirSomVenda'
 import './tarefix.css'
 
 // O banco (Supabase) fica em us-west-2 (Oregon): as telas do Tarefix rodam na
@@ -46,6 +47,7 @@ export default function TarefixLayout({ children }: { children: React.ReactNode 
   return (
     <div className={`tarefix ${fonte.variable} antialiased`}>
       <ScriptTema />
+      <OuvirSomVenda />
       {children}
     </div>
   )
