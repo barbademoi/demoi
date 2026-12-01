@@ -6,8 +6,6 @@ import { carregarMesDono, mesesDisponiveis } from '@/lib/tarefix/mesDono'
 import { Avatar, Titulo, Vazio } from '@/components/tarefix/ui'
 import { Termometro } from '@/components/tarefix/Termometro'
 import { BotaoFecharMes } from './BotaoFecharMes'
-import { VendasMes } from './VendasMes'
-import { resumoVendasMes, type ItemPlano } from '@/lib/tarefix/planoVendasRegras'
 import { Dica } from '@/components/tarefix/Dica'
 import { DICAS } from '@/components/tarefix/dicas'
 
@@ -31,15 +29,11 @@ export default async function Mes({ searchParams }: { searchParams: { m?: string
     .gte('data', `${anoMes}-01`)
     .lte('data', fimDoMes(anoMes))
 
-  // plano de vendas do mês (até hoje, no mês atual)
-  const hoje = hojeSP()
-  const ateVendas = fimDoMes(anoMes) < hoje ? fimDoMes(anoMes) : hoje
-  const [{ data: itensPv }, { data: regsPv }] = await Promise.all([
-    db.from('plano_vendas_itens').select('*'),
-    db.from('plano_vendas_registros').select('colaborador_id, item_id, data').gte('data', `${anoMes}-01`).lte('data', fimDoMes(anoMes)),
-  ])
-  const vendasDe = (colaboradorId: string) =>
-    resumoVendasMes(((itensPv ?? []) as ItemPlano[]).filter((i) => i.colaborador_id === colaboradorId), (regsPv ?? []).filter((r) => r.colaborador_id === colaboradorId), anoMes, ateVendas)
+  // Plano de vendas fica no módulo próprio (Vendas › Mês). Aqui só tarefas:
+  // quem só tem plano de vendas (sem tarefas no mês) não aparece.
+  const { data: comPlano } = await db.from('plano_vendas_itens').select('colaborador_id')
+  const temPlano = new Set((comPlano ?? []).map((i) => i.colaborador_id))
+  const linhas = resumo.linhas.filter((l) => (l.placar?.total ?? 0) > 0 || !temPlano.has(l.colaborador_id))
 
   return (
     <>
@@ -65,7 +59,7 @@ export default async function Mes({ searchParams }: { searchParams: { m?: string
         </p>
       )}
 
-      {resumo.linhas.length === 0 ? (
+      {linhas.length === 0 ? (
         <Vazio titulo="Nada neste mês" texto="Ninguém tinha tarefas neste mês." />
       ) : (
         <div className="space-y-5">
@@ -74,7 +68,7 @@ export default async function Mes({ searchParams }: { searchParams: { m?: string
               <h2 className="mb-3 text-lg font-extrabold">Bônus</h2>
               <ul className="space-y-3">
                 {[...resumo.niveis].reverse().map((n) => {
-                  const acima = resumo.linhas.filter((l) => l.bonus !== null && (l.placar?.percentual ?? 0) >= n.percentual)
+                  const acima = linhas.filter((l) => l.bonus !== null && (l.placar?.percentual ?? 0) >= n.percentual)
                   return (
                     <li key={n.percentual} className="rounded-2xl border border-tf-borda p-4">
                       <div className="flex items-center justify-between font-extrabold">
@@ -92,7 +86,7 @@ export default async function Mes({ searchParams }: { searchParams: { m?: string
           )}
 
           <ul className="space-y-3">
-            {resumo.linhas.map((l) => (
+            {linhas.map((l) => (
               <li key={l.colaborador_id} className={`tf-cartao p-5 ${l.ativo ? '' : 'opacity-60'}`}>
                 <div className="mb-3 flex items-center gap-3">
                   <Avatar nome={l.nome} url={l.foto_url} tamanho={44} />
@@ -115,10 +109,6 @@ export default async function Mes({ searchParams }: { searchParams: { m?: string
                     Faltam {l.restante.tarefas} tarefa{l.restante.tarefas > 1 ? 's' : ''} em {l.restante.dias} dia{l.restante.dias > 1 ? 's' : ''}.
                   </p>
                 )}
-                {(() => {
-                  const v = vendasDe(l.colaborador_id)
-                  return v.length > 0 ? <VendasMes vendas={v} colaboradorId={l.colaborador_id} atual={resumo.atual} /> : null
-                })()}
                 {l.bonus && (
                   <p className="mt-3 text-sm font-bold">
                     {l.bonus.atingido ? `Bônus: ${l.bonus.atingido.premio}` : 'Sem bônus'}

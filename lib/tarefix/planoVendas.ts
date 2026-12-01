@@ -1,6 +1,6 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { anoMesDe, fimDoMes } from '@/lib/tarefix/datas'
-import { montarPlano, valeHoje, valorDe, type ConfigPlano, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { montarPlano, PARTE_DO_BARBEIRO, valeHoje, valorDe, type ConfigPlano, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
 
 export * from '@/lib/tarefix/planoVendasRegras'
 
@@ -67,9 +67,6 @@ const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curr
 const num = (v: number) => (Math.round(v * 100) / 100).toFixed(2)
 
 export type AvisoVenda = { titulo: string; corpo: string; imagem?: string }
-
-/** Parte do barbeiro no preço do serviço (comissão de 50%): valor cheio = comissão ÷ 0,5. */
-export const PARTE_DO_BARBEIRO = 0.5
 
 /**
  * Avisos de uma venda no estilo das plataformas de venda: só o serviço e o valor.

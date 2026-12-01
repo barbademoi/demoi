@@ -116,6 +116,12 @@ export function dinheiroDoMes(itens: ItemPlano[], doMes: { item_id: string; data
   return { ganho: Math.round(ganho), meta: Math.round(meta), nivel: cfg?.nivel ?? null, faltamVendas: faltam, diasRestantes: diasDeTrabalho(mes, hoje, dias).length }
 }
 
+/** Parte do barbeiro no preço do serviço (comissão de 50%): valor cheio = comissão ÷ 0,5. */
+export const PARTE_DO_BARBEIRO = 0.5
+
+/** Valor cheio (preço médio) de uma venda do item: comissão ÷ parte do barbeiro. */
+export const cheioDe = (i: Pick<ItemPlano, 'comissao'>) => Math.round((valorDe(i) / PARTE_DO_BARBEIRO) * 100) / 100
+
 export const valorDe = (i: Pick<ItemPlano, 'comissao'>) => {
   const v = Number(i.comissao ?? 0)
   return Number.isFinite(v) && v > 0 ? v : 0

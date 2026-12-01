@@ -13,7 +13,12 @@ export default async function Historico({ searchParams }: { searchParams: { c?: 
   const { db, empresa } = await exigirDono()
   const hoje = hojeSP()
   const { data: colabs } = await db.from('colaboradores').select('id, empresa_id, nome, ativo, criado_em').eq('eh_dono', false).order('ativo', { ascending: false }).order('nome')
-  const lista = colabs ?? []
+  // Histórico é de tarefas: quem só tem plano de vendas (nunca teve tarefa) não entra na lista
+  const { data: comPlano } = await db.from('plano_vendas_itens').select('colaborador_id')
+  const idsPlano = Array.from(new Set((comPlano ?? []).map((i) => i.colaborador_id)))
+  const { data: comTarefa } = idsPlano.length ? await db.from('tarefas_dia').select('colaborador_id').in('colaborador_id', idsPlano).limit(2000) : { data: [] as { colaborador_id: string }[] }
+  const soVendas = new Set(idsPlano.filter((id) => !(comTarefa ?? []).some((t) => t.colaborador_id === id)))
+  const lista = (colabs ?? []).filter((c) => !soVendas.has(c.id))
   if (lista.length === 0) return (<><Titulo>Histórico</Titulo><Vazio titulo="Ninguém cadastrado ainda" /></>)
 
   const colab = lista.find((c) => c.id === searchParams.c) ?? lista[0]
