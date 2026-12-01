@@ -68,22 +68,27 @@ const num = (v: number) => (Math.round(v * 100) / 100).toFixed(2)
 
 export type AvisoVenda = { titulo: string; corpo: string; imagem?: string }
 
+/** Parte do barbeiro no preço do serviço (comissão de 50%): valor cheio = comissão ÷ 0,5. */
+export const PARTE_DO_BARBEIRO = 0.5
+
 /**
- * Avisos de uma venda no estilo das plataformas de venda: só o serviço e o
- * valor (o mesmo texto para o dono e para o barbeiro; cada um vê o seu valor).
+ * Avisos de uma venda no estilo das plataformas de venda: só o serviço e o valor.
  *   💰 Venda aprovada!
- *   Depilação Nasal · R$ 7,10
- * Comissão de 50%: a parte da barbearia é igual à do barbeiro.
+ *   Depilação Nasal · R$ 14,20   ← dono: valor CHEIO (entra no faturamento da barbearia)
+ *   Depilação Nasal · R$ 7,10    ← barbeiro: a comissão dele
+ * O valor cheio é a média do preço (assinantes pagam com desconto), porque a
+ * comissão cadastrada já é 50% dessa média.
  * Serviço sem valor em R$: volta para o aviso por quantidade.
  */
 export function avisosDaVenda(nome: string, v: Venda): { dono: AvisoVenda; colaborador: AvisoVenda | null } {
-  const valor = v.valor ?? 0
-  if (!(valor > 0)) return { dono: avisoDaVenda(nome, v), colaborador: null }
-  const aviso = { titulo: '💰 Venda aprovada!', corpo: `${v.titulo} · ${reais(valor)}` }
-  const img = (q: string) => `/tarefix/api/push/valor?q=${q}&v=${num(valor)}&s=${encodeURIComponent(v.titulo.slice(0, 40))}&d=3`
+  const comissao = v.valor ?? 0
+  if (!(comissao > 0)) return { dono: avisoDaVenda(nome, v), colaborador: null }
+  const cheio = Math.round((comissao / PARTE_DO_BARBEIRO) * 100) / 100
+  const titulo = '💰 Venda aprovada!'
+  const img = (q: string, valor: number) => `/tarefix/api/push/valor?q=${q}&v=${num(valor)}&s=${encodeURIComponent(v.titulo.slice(0, 40))}&d=3`
   return {
-    dono: { ...aviso, imagem: img('dono') },
-    colaborador: { ...aviso, imagem: img('colab') },
+    dono: { titulo, corpo: `${v.titulo} · ${reais(cheio)}`, imagem: img('dono', cheio) },
+    colaborador: { titulo, corpo: `${v.titulo} · ${reais(comissao)}`, imagem: img('colab', comissao) },
   }
 }
 

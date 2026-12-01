@@ -1,9 +1,9 @@
-import Anthropic from '@anthropic-ai/sdk'
 import { createAdminClient } from './supabase/admin'
 import { dataLocalStr } from './utils'
 import { calcularRitmo } from './ritmo'
-import { rotuloAcumulado } from './rotuloValor'
 import type { MetaIndividual } from '@/types/database'
+import { gerarMensagemDiaria } from './mensagemLocal'
+import { baseEfetiva } from './rotuloValor'
 
 interface Params {
   barbeiro_id: string
@@ -40,9 +40,8 @@ export async function obterMensagemDiaria(params: Params): Promise<string | null
   if (cached?.mensagem) return cached.mensagem as string
 
   try {
-    const { nome, comissao, metaInd, diasRestantes, diasCorridos, diasUteisRestantes, diasUteisCorridos, diasTrabalhoMes, diasCorridosCiclo, totalDiasCiclo, posicaoRanking, totalBarbeiros } = params
+    const { nome, comissao, metaInd, diasUteisRestantes, diasUteisCorridos, diasTrabalhoMes, diasCorridosCiclo, totalDiasCiclo, posicaoRanking, totalBarbeiros } = params
 
-    const pct = (meta: number) => meta > 0 ? Math.round((comissao / meta) * 100) : 0
     const b = metaInd?.bronze_comm ?? 0
     const p = metaInd?.prata_comm  ?? 0
     const o = metaInd?.ouro_comm   ?? 0
@@ -66,62 +65,27 @@ export async function obterMensagemDiaria(params: Params): Promise<string | null
     })
     const ritmoAtual = ritmo.ritmoAtual
     const necesarioPorDiaUtil = Math.round(ritmo.necessarioPorDia)
-    const unidadeDia = ritmo.usaDiasTrabalho ? 'dia de trabalho' : 'dia útil'
 
     // Só inclui ranking se o dado é confiável
     const rankingValido = posicaoRanking >= 1 && posicaoRanking <= totalBarbeiros && totalBarbeiros >= 2
-    const rankingLine = rankingValido
-      ? `Posição no ranking da equipe: ${posicaoRanking}º de ${totalBarbeiros} barbeiros`
-      : `Total de barbeiros na equipe: ${totalBarbeiros}`
 
-    const prompt = `Você é o assistente do BarberMeta. Escreva UMA mensagem motivacional curta (máximo 2 frases) para o barbeiro abaixo.
-Tom: direto, humano, sem coach motivacional, sem exagero, sem emojis.
-REGRA CRÍTICA: use SOMENTE os dados fornecidos abaixo. Nunca invente ou infira posições, valores ou porcentagens.
-
-Nome: ${nome}
-${rotuloAcumulado(params.modoMeta, params.baseMeta)} no mês: R$ ${Math.round(comissao)}
-Meta Bronze: R$ ${Math.round(b)} (${pct(b)}% atingido)
-Meta Prata: R$ ${Math.round(p)} (${pct(p)}% atingido)
-Meta Ouro: R$ ${Math.round(o)} (${pct(o)}% atingido)
-Próxima meta a atingir: ${proximaNivel || 'todas atingidas'}${proximaNivel ? ` — faltam R$ ${Math.round(proximaMeta - comissao)}` : ''}
-Ritmo atual: R$ ${Math.round(ritmoAtual)}/${unidadeDia}
-Ritmo necessário para próxima meta: R$ ${necesarioPorDiaUtil}/${unidadeDia}
-${ritmo.usaDiasTrabalho
-  ? `Dias de trabalho no mês: ${ritmo.baseTotal} | Dias de trabalho já decorridos: ${Math.round(ritmo.baseDecorridos)} | Restantes: ${Math.round(ritmo.baseRestantes)}`
-  : `Dias úteis trabalhados no mês: ${diasUteisCorridos} | Dias úteis restantes: ${diasUteisRestantes}`}
-Dias corridos: ${diasCorridos} | Dias corridos restantes: ${diasRestantes}
-${rankingLine}
-
-Responda APENAS com a mensagem, sem aspas, sem prefixo.`
-
-    // Log de validação — visível nos logs do servidor/Vercel
-    console.log('[IA-MENSAGEM] Dados enviados para API:', {
+    // Mensagem gerada pelo próprio sistema (sem IA paga): mesmos números da tela,
+    // frases prontas que variam por barbeiro e por dia. Fica salva no banco
+    // (mensagens_ia), uma por barbeiro por dia, como antes.
+    const mensagem = gerarMensagemDiaria({
       nome,
-      comissao: Math.round(comissao),
-      pctBronze: pct(b),
-      pctPrata: pct(p),
-      pctOuro: pct(o),
-      proximaNivel,
-      ritmoAtual: Math.round(ritmoAtual),
-      necesarioPorDiaUtil,
-      diasUteisCorridos,
-      diasUteisRestantes,
-      diasCorridos,
-      diasRestantes,
-      posicaoRanking,
+      valor: comissao,
+      rotulo: baseEfetiva(params.modoMeta, params.baseMeta) === 'faturamento' ? 'faturamento' : 'comissão',
+      bronze: b,
+      prata: p,
+      ouro: o,
+      ritmoAtual,
+      necessarioPorDia: necesarioPorDiaUtil,
+      diasRestantes: ritmo.usaDiasTrabalho ? ritmo.baseRestantes : diasUteisRestantes,
+      posicao: rankingValido ? posicaoRanking : 0,
       totalBarbeiros,
-      rankingValido,
+      semente: `${params.barbeiro_id}:${hoje}`,
     })
-
-    const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
-    const msg = await anthropic.messages.create({
-      model: 'claude-haiku-4-5',
-      max_tokens: 120,
-      messages: [{ role: 'user', content: prompt }],
-    })
-
-    const mensagem = msg.content[0].type === 'text' ? msg.content[0].text.trim() : null
-    if (!mensagem) return null
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any).from('mensagens_ia').insert({

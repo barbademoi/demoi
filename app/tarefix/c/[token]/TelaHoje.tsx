@@ -813,8 +813,8 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
         </>
       )}
 
-      {/* Extras */}
-      {!estado.folga && !pessoal && (
+      {/* Extras (quem tem plano de vendas, como os barbeiros, não registra tarefa extra) */}
+      {!estado.folga && !pessoal && !estado.vendas && (
         <section className="mt-6 space-y-3">
           <button
             type="button"
