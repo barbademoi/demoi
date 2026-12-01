@@ -53,7 +53,13 @@ export function FormPush({ tipos: inicial, lista }: Props) {
         type="button"
         className="tf-botao2 w-full"
         disabled={teste.pendente}
-        onClick={() => teste.rodar(() => testarPushDono(), () => aviso.mostrar('Notificação de teste enviada'))}
+        onClick={() =>
+          teste.rodar(async () => {
+            const r = await testarPushDono()
+            if (r.ok) aviso.mostrar(r.enviados === r.total ? 'Notificação de teste enviada' : `Enviada para ${r.enviados} de ${r.total} aparelhos`)
+            return r
+          })
+        }
       >
         {teste.pendente ? 'Enviando…' : 'Enviar notificação de teste para mim'}
       </button>

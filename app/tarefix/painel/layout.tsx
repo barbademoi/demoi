@@ -5,6 +5,7 @@ import { Logo } from '@/components/tarefix/Logo'
 import { BotaoAtualizar } from '@/components/tarefix/BotaoAtualizar'
 import { ehAdmin } from '@/lib/tarefix/acessos'
 import { contarEquipe } from '@/lib/tarefix/meuDia'
+import { SincronizarPushDono } from '@/components/tarefix/SincronizarPushDono'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,6 +16,7 @@ export default async function PainelLayout({ children }: { children: React.React
   const [naoLidos, admin, equipe] = await Promise.all([contarAvisosNaoLidos(empresa.id), ehAdmin(userId), contarEquipe(empresa.id)])
   return (
     <div className="min-h-dvh lg:pl-60">
+      <SincronizarPushDono />
       <header className="flex items-center justify-between px-4 pt-5 lg:hidden">
         <Logo className="text-2xl" />
         <div className="flex min-w-0 items-center gap-2">
