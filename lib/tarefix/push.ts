@@ -45,6 +45,8 @@ export type Mensagem = {
   forte?: boolean
   botoes?: ('feito' | 'adiar')[]
   passe?: string // autoriza os botões (ver acaoPush.ts)
+  /** Imagem grande da notificação (ex.: o valor da venda em verde neon). */
+  imagem?: string
 }
 
 type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string }
@@ -54,7 +56,7 @@ export async function enviar(inscricoes: Inscricao[], msg: Mensagem, db: Db = cr
   if (inscricoes.length === 0) return 0
   const { publica, privada } = await chavesVapid(db)
   webpush.setVapidDetails('mailto:contato@tarefix.app', publica, privada)
-  const payload = JSON.stringify({ titulo: msg.titulo, corpo: msg.corpo, url: msg.url, tag: msg.tag, forte: msg.forte, botoes: msg.botoes, passe: msg.passe })
+  const payload = JSON.stringify({ titulo: msg.titulo, corpo: msg.corpo, url: msg.url, tag: msg.tag, forte: msg.forte, botoes: msg.botoes, passe: msg.passe, imagem: msg.imagem })
   let ok = 0
   const mortas: string[] = []
   await Promise.all(

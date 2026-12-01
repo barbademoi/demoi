@@ -1,14 +1,27 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import { nivelPorId, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
 import { fraseDaVez, frasesDoServico } from '@/lib/tarefix/frasesVenda'
 
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
 /** Plano de vendas do colaborador: o que oferecer hoje, com check e contador do mês. */
-export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: PlanoTela; ocupada: string | null; aoVender: (id: string) => void; aoDesfazer: (id: string) => void }) {
+export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: PlanoTela; ocupada: string | null; aoVender: (id: string) => Promise<boolean> | void; aoDesfazer: (id: string) => void }) {
   const faltam = plano.itens.filter((i) => i.feitas < i.meta).length
+  const [festa, setFesta] = useState<{ valor: number; titulo: string; n: number } | null>(null)
+
+  async function vender(i: PlanoTela['itens'][number]) {
+    const jaFeito = i.tipo === 'dia' && i.feitas >= i.meta
+    const ok = await aoVender(i.id)
+    if (ok === false || jaFeito) return
+    if (i.valor && i.valor > 0) setFesta({ valor: i.valor, titulo: i.titulo, n: Date.now() })
+    void soltarConfeteVerde()
+  }
+
   return (
+    <>
+    {festa && <Comemoracao key={festa.n} valor={festa.valor} titulo={festa.titulo} ganhoMes={plano.dinheiro?.ganho ?? null} aoFechar={() => setFesta(null)} />}
     <section className="mt-4 overflow-hidden rounded-2xl border-2 border-[#D4A017] bg-[#D4A017]/10">
       <div className="px-4 pb-1 pt-4">
         <h2 className="text-lg font-extrabold">💈 Plano de vendas</h2>
@@ -66,7 +79,7 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
                   {!ehMes && <p className="mt-1 text-xs font-bold text-tf-suave">{feito ? 'Vendido hoje ✓' : 'Para hoje'}</p>}
                 </div>
                 {mostrarBotao && (
-                  <button type="button" disabled={ocupado} onClick={() => aoVender(i.id)} className="tf-botao shrink-0 !min-h-[44px] !bg-[#0E7A3B] !px-4 text-sm">
+                  <button type="button" disabled={ocupado} onClick={() => void vender(i)} className="tf-botao shrink-0 !min-h-[44px] !bg-[#0E7A3B] !px-4 text-sm">
                     {ocupado ? '…' : ehMes ? '+1 vendi' : 'Vendi ✓'}
                   </button>
                 )}
@@ -86,6 +99,60 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
         </p>
       )}
     </section>
+    </>
+  )
+}
+
+const NEON = '#39FF14'
+const reais2 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+async function soltarConfeteVerde() {
+  if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  try {
+    navigator.vibrate?.([80, 40, 80, 40, 220])
+  } catch {
+    /* sem vibração: tudo bem */
+  }
+  const confetti = (await import('canvas-confetti')).default
+  const cores = [NEON, '#7CFF5E', '#D4A017', '#FFE066', '#FFFFFF']
+  confetti({ particleCount: 140, spread: 90, origin: { y: 0.55 }, colors: cores, disableForReducedMotion: true, zIndex: 2000 })
+  setTimeout(() => confetti({ particleCount: 90, spread: 130, startVelocity: 35, origin: { y: 0.5 }, colors: cores, disableForReducedMotion: true, zIndex: 2000 }), 280)
+}
+
+/** Tela cheia de "dinheiro entrando": o valor da comissão gigante, em verde neon. */
+function Comemoracao({ valor, titulo, ganhoMes, aoFechar }: { valor: number; titulo: string; ganhoMes: number | null; aoFechar: () => void }) {
+  const fechar = useRef(aoFechar)
+  fechar.current = aoFechar
+  useEffect(() => {
+    const t = setTimeout(() => fechar.current(), 3200)
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <div
+      role="dialog"
+      aria-label={`Venda realizada: mais ${reais2(valor)} reais de comissão`}
+      onClick={aoFechar}
+      className="fixed inset-0 z-[1000] flex cursor-pointer flex-col items-center justify-center px-4 text-center"
+      style={{ background: 'radial-gradient(circle at 50% 45%, #0f3d10 0%, #07130a 50%, #05060c 100%)', animation: 'tfFestaFundo .25s ease-out' }}
+    >
+      <style>{`
+        @keyframes tfFestaFundo { from { opacity: 0 } to { opacity: 1 } }
+        @keyframes tfFestaValor { 0% { transform: scale(.3); opacity: 0 } 60% { transform: scale(1.12); opacity: 1 } 80% { transform: scale(.97) } 100% { transform: scale(1) } }
+        @keyframes tfFestaBrilho { 0%,100% { text-shadow: 0 0 18px rgba(57,255,20,.85), 0 0 48px rgba(57,255,20,.45) } 50% { text-shadow: 0 0 30px rgba(57,255,20,1), 0 0 80px rgba(57,255,20,.65) } }
+      `}</style>
+      <p className="text-sm font-black uppercase tracking-[0.25em] text-[#b9ffb0]">💰 Venda realizada</p>
+      <div className="mt-2 flex items-start justify-center font-black leading-none" style={{ color: NEON, animation: 'tfFestaValor .55s cubic-bezier(.2,.9,.3,1.2) both, tfFestaBrilho 1.4s ease-in-out .55s infinite' }}>
+        <span className="mr-1 mt-[0.35em] text-[clamp(28px,9vw,56px)]">+R$</span>
+        <span className="text-[clamp(72px,24vw,150px)] tracking-tight">{reais2(valor)}</span>
+      </div>
+      <p className="mt-3 text-base font-bold text-[#e9ffe4]">na sua comissão · {titulo}</p>
+      {!!ganhoMes && ganhoMes > 0 && (
+        <p className="mt-4 rounded-full border border-[#39FF14]/40 bg-black/30 px-4 py-2 text-sm font-bold text-[#e9ffe4]">
+          Já são ≈ <span style={{ color: NEON }}>R$ {reais2(ganhoMes)}</span> em extras este mês
+        </p>
+      )}
+      <p className="mt-8 text-xs text-[#e9ffe4]/60">Toque para continuar</p>
+    </div>
   )
 }
 
