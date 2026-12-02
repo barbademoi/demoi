@@ -6,11 +6,12 @@ import { concederAcesso, ehAdmin, type ResultadoConcessao } from '@/lib/tarefix/
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { validadeMaisUmAno } from '@/lib/tarefix/extrafix'
 
-export async function concederAcessoAcao(d: { nome: string; email: string; empresa: string }): Promise<ResultadoConcessao> {
+export async function concederAcessoAcao(d: { nome: string; email: string; empresa: string; produto?: 'tarefix' | 'extrafix' }): Promise<ResultadoConcessao> {
   const s = await donoOuErro()
   if ('ok' in s) return s
   if (!(await ehAdmin(s.userId))) return { ok: false, erro: 'Só o administrador pode conceder acesso.' }
-  const r = await concederAcesso(s.userId, d)
+  // "Só Extrafix": a conta nasce igual à de quem compra (sem tarefas), sem vencimento
+  const r = await concederAcesso(s.userId, { nome: d.nome, email: d.email, empresa: d.empresa }, d.produto === 'extrafix' ? { tarefix: false, extrafix: true, extrafix_ate: null } : undefined)
   revalidatePath('/tarefix/painel/acessos')
   return r
 }

@@ -10,7 +10,7 @@ const dataBR = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'Am
 export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
   const [aberto, setAberto] = useState(false)
-  const [form, setForm] = useState({ nome: '', email: '', empresa: '' })
+  const [form, setForm] = useState<{ nome: string; email: string; empresa: string; produto: 'tarefix' | 'extrafix' }>({ nome: '', email: '', empresa: '', produto: 'tarefix' })
   const [resultado, setResultado] = useState<Extract<ResultadoConcessao, { ok: true }> | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [pendente, iniciar] = useTransition()
@@ -19,15 +19,16 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
   const aviso = useAviso()
   useEffect(() => setOrigem(window.location.origin), [])
 
-  const linkEntrar = `${origem}/tarefix/entrar`
+  const xf = form.produto === 'extrafix'
+  const linkEntrar = `${origem}${xf ? '/extrafix/entrar' : '/tarefix/entrar'}`
   const textoWhats = resultado
-    ? `Oi! Liberei o seu acesso ao Tarefix (checklist diário da equipe).\n\nEntre em: ${linkEntrar}\nE-mail: ${resultado.email}\n${
+    ? `Oi! Liberei o seu acesso ao ${xf ? 'Extrafix (plano de vendas de extras)' : 'Tarefix (checklist diário da equipe)'}.\n\nEntre em: ${linkEntrar}\nE-mail: ${resultado.email}\n${
         resultado.senha ? `Senha provisória: ${resultado.senha}\n\nDepois de entrar, troque a senha em Ajustes → Conta.` : 'Senha: a mesma que você já usa no BarberMeta.'
       }`
     : ''
 
   function abrir() {
-    setForm({ nome: '', email: '', empresa: '' })
+    setForm({ nome: '', email: '', empresa: '', produto: 'tarefix' })
     setResultado(null)
     setErro(null)
     setAberto(true)
@@ -128,7 +129,7 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
         {resultado ? (
           <div className="space-y-4">
             <p>
-              <b>{resultado.empresa}</b> já pode usar o Tarefix.
+              <b>{resultado.empresa}</b> já pode usar o {xf ? 'Extrafix (só o plano de vendas, sem tarefas)' : 'Tarefix'}.
             </p>
             <div className="space-y-1 rounded-2xl bg-tf-fundo p-4 text-sm">
               <p>
@@ -171,6 +172,23 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
               })
             }}
           >
+            <fieldset>
+              <legend className="tf-rotulo">O que ele vai usar</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ['tarefix', 'Tarefix', 'tarefas da equipe'],
+                    ['extrafix', 'Só Extrafix', 'igual a quem compra'],
+                  ] as const
+                ).map(([v, t, d]) => (
+                  <label key={v} className={`cursor-pointer rounded-2xl border-2 px-3 py-2.5 ${form.produto === v ? (v === 'extrafix' ? 'border-[#0E7A3B] bg-[#0E7A3B]/10' : 'border-tf-marca bg-tf-marca-clara') : 'border-tf-borda'}`}>
+                    <input type="radio" name="ac-produto" value={v} className="sr-only" checked={form.produto === v} onChange={() => setForm({ ...form, produto: v })} />
+                    <span className="block font-extrabold">{t}</span>
+                    <span className="block text-xs text-tf-suave">{d}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <div>
               <label className="tf-rotulo" htmlFor="ac-nome">Nome do mentorado</label>
               <input id="ac-nome" className="tf-campo" autoFocus value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
