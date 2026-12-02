@@ -80,3 +80,18 @@ export async function deveOfertarTarefix(): Promise<boolean> {
   const { data: dono } = await createTarefixAdmin().from('donos').select('id').eq('id', user.id).maybeSingle()
   return !dono
 }
+
+/**
+ * Popup do Extrafix (lançamento): não mostra para quem já tem o Extrafix
+ * ligado na própria empresa do Tarefix.
+ */
+export async function deveOfertarExtrafix(): Promise<boolean> {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return false
+  const db = createTarefixAdmin()
+  const { data: dono } = await db.from('donos').select('empresa_id').eq('id', user.id).maybeSingle()
+  if (!dono) return true
+  const { data: emp } = await db.from('empresas').select('extrafix').eq('id', dono.empresa_id).maybeSingle()
+  return emp?.extrafix !== true
+}

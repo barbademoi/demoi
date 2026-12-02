@@ -3,7 +3,8 @@ import { hojeSP, somarDias } from '@/lib/tarefix/datas'
 import { carregarVendasDia } from '@/lib/tarefix/vendasPainel'
 import { DIAS_PARA_TRAS, TelaHojeVendas } from './TelaHojeVendas'
 import { ExtrafixBloqueado } from './Bloqueado'
-import { extrafixLiberado, extrafixVencido } from '@/lib/tarefix/extrafix'
+import Link from 'next/link'
+import { extrafixLiberado, extrafixVencido, tarefixLiberado } from '@/lib/tarefix/extrafix'
 
 export const metadata = { title: 'EXTRAFIX · Hoje' }
 export const dynamic = 'force-dynamic'
@@ -14,5 +15,22 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
   const hoje = hojeSP()
   const d = searchParams.d
   const dia = d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < hoje && d >= somarDias(hoje, -DIAS_PARA_TRAS) ? d : hoje
-  return <TelaHojeVendas v={await carregarVendasDia(empresa.id, dia)} hoje={hoje} />
+  const tela = <TelaHojeVendas v={await carregarVendasDia(empresa.id, dia)} hoje={hoje} />
+  if (tarefixLiberado(empresa)) return tela
+  // conta só Extrafix (quem comprou): a gravação da implantação sempre à mão
+  return (
+    <>
+      <Link href="/tarefix/painel/vendas/como-montar" className="mb-4 flex items-center gap-3 rounded-2xl bg-[#0B0B0C] px-4 py-3 text-white">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#39FF14] text-[#0B0B0C]" aria-hidden>
+          ▶
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-extrabold">Como montar o seu plano</span>
+          <span className="block text-sm text-white/65">A gravação da implantação</span>
+        </span>
+        <span aria-hidden className="text-xl text-[#39FF14]">›</span>
+      </Link>
+      {tela}
+    </>
+  )
 }

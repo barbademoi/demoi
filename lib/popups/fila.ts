@@ -50,6 +50,8 @@ export const PRIORIDADE = {
   'brindoleta-oferta': 3,
   /** Lançamento do Tarefix (módulo extra). */
   'tarefix-lancamento': 3.2,
+  /** Lançamento do Extrafix (até o fechamento, 07/12): no lugar do Tarefix. */
+  'extrafix-lancamento': 3.1,
   /**
    * Convite pra ligar as notificações. Vem antes do aviso de lançamento
    * porque resolve o mesmo problema de um jeito melhor: quem liga os avisos

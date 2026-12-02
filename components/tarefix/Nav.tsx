@@ -22,6 +22,7 @@ const X_HOJE = { href: '/tarefix/painel/vendas', rotulo: 'Hoje', icone: 'M4 12l8
 const X_MES = { href: '/tarefix/painel/vendas/mes', rotulo: 'Mês', icone: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z' }
 const X_PLANOS = { href: '/tarefix/painel/plano-vendas', rotulo: 'Planos', icone: 'M3 3v18h18M7 15l4-4 3 3 5-6' }
 const X_CATALOGO = { href: '/tarefix/painel/vendas/catalogo', rotulo: 'Catálogo', icone: 'M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8zM7.5 7.5h.01' }
+const X_COMO = { href: '/tarefix/painel/vendas/como-montar', rotulo: 'Como montar', icone: 'M12 22a10 10 0 100-20 10 10 0 000 20zM10 8l6 4-6 4V8z' }
 
 export const ITENS = [
   I_HOJE,
@@ -81,7 +82,7 @@ export function Sininho({ naoLidos }: { naoLidos: number }) {
 export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extrafix = false, soExtrafix = false }: { nomeEmpresa: string; naoLidos: number; admin?: boolean; equipe?: boolean; extrafix?: boolean; soExtrafix?: boolean }) {
   const pathname = usePathname() ?? ''
   const base = equipe ? [ITENS[0], I_MEU_DIA, ...ITENS.slice(1, 5), extrafix ? I_VENDAS : I_VENDAS_BLOQUEADO, ...ITENS.slice(5)] : [I_MEU_DIA, ITENS[4], ITENS[3], ITENS[6]]
-  const itens = soExtrafix ? [X_HOJE, X_MES, X_PLANOS, X_CATALOGO, ITENS[3], ITENS[6]] : [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA]
+  const itens = soExtrafix ? [X_HOJE, X_MES, X_PLANOS, X_CATALOGO, X_COMO, ITENS[3], ITENS[6]] : [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA]
   const celular = soExtrafix ? [X_HOJE, X_PLANOS, X_CATALOGO, ITENS[3], ITENS[6]] : equipe ? ITENS_CELULAR : ITENS_CELULAR_SOLO
   return (
     <>

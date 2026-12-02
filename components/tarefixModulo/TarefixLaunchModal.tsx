@@ -7,6 +7,7 @@ import { useFilaDePopups } from '@/lib/popups/fila'
 import { deveOfertarTarefix } from '@/app/dashboard/tarefix/actions'
 import { Logo } from '@/components/tarefix/Logo'
 import TarefixApresentacao from './TarefixApresentacao'
+import { lancamentoExtrafixNoAr } from '@/lib/tarefix/extrafixPopup'
 
 /**
  * POPUP DE OFERTA DO TAREFIX (dashboard).
@@ -68,6 +69,8 @@ export default function TarefixLaunchModal() {
 
   useEffect(() => {
     if (pathname !== '/dashboard') return
+    // até o fechamento do lançamento do Extrafix (07/12), o popup é o dele
+    if (!forcar && lancamentoExtrafixNoAr()) return
     if (!forcar && (jaViuNaSessao() || adiadoAte() > Date.now())) return
     let cancel = false
     ;(async () => {

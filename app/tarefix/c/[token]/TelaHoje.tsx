@@ -2,6 +2,7 @@
 
 import { detalhePlacar } from '@/lib/tarefix/placarTexto'
 import { useEffect, useRef, useState } from 'react'
+import { LogoExtrafix } from '@/components/extrafix/Logo'
 import { createTarefixClient } from '@/lib/tarefix/supabase/client'
 import { comprimirImagem } from '@/lib/tarefix/imagem'
 import { dataPorExtenso, FUSO, somarDias } from '@/lib/tarefix/datas'
@@ -36,6 +37,8 @@ type Props = {
   linkTarefas?: string
   /** Endereço da agenda .ics (alerta do celular 15 min antes). */
   agenda?: string
+  /** conta só Extrafix: logo do Extrafix no topo */
+  extrafix?: boolean
 }
 
 const horaSP = (iso: string) =>
@@ -114,7 +117,7 @@ async function enviarFoto(token: string, arquivo: File): Promise<string> {
   return prep.caminho
 }
 
-export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, agenda }: Props) {
+export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, agenda, extrafix = false }: Props) {
   const [estado, setEstado] = useState(inicial)
   const [ocupada, setOcupada] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -417,6 +420,11 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
 
   return (
     <main className="mx-auto max-w-lg px-4 pb-16 pt-6">
+      {extrafix && (
+        <div className="mb-4">
+          <LogoExtrafix tamanho={22} sobre="claro" />
+        </div>
+      )}
       {/* Cabeçalho */}
       <header className="flex items-center gap-4">
         <Avatar nome={colaborador.nome} url={colaborador.foto_url} tamanho={56} />

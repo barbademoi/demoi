@@ -17,6 +17,7 @@ import type { BrindoletaStatus } from '@/lib/brindoleta/config'
 import PreviewPlusModal from './PreviewPlusModal'
 import BrindoletaLaunchModal from './BrindoletaLaunchModal'
 import TarefixLaunchModal from '@/components/tarefixModulo/TarefixLaunchModal'
+import ExtrafixLaunchModal from '@/components/tarefixModulo/ExtrafixLaunchModal'
 
 const COMPORTAMENTO_HREF = '/dashboard/comportamento'
 
@@ -639,6 +640,7 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
 
       <BrindoletaLaunchModal status={brindoletaStatus} />
       <TarefixLaunchModal />
+      <ExtrafixLaunchModal />
       <PreviewPlusModal open={showPreview} onClose={() => setShowPreview(false)} />
     </>
   )

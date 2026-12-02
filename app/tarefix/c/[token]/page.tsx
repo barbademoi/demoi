@@ -37,7 +37,7 @@ export default async function PaginaColaborador({ params }: { params: { token: s
   }
 
   if (acesso.estado === 'pin') {
-    return <TelaPin token={params.token} nome={acesso.colaborador.nome} fotoUrl={acesso.colaborador.foto_url} empresa={acesso.empresa.nome} />
+    return <TelaPin token={params.token} nome={acesso.colaborador.nome} fotoUrl={acesso.colaborador.foto_url} empresa={acesso.empresa.nome} extrafix={acesso.empresa.tarefix === false} />
   }
 
   const { colaborador, empresa, funcao } = acesso
@@ -50,6 +50,7 @@ export default async function PaginaColaborador({ params }: { params: { token: s
       empresa={{ nome: empresa.nome, logo_url: empresa.logo_url, fecha: horarioCurto(empresa.horario_fechamento), fechaHorario: empresa.horario_fechamento }}
       inicial={estado}
       agenda={caminhoAgenda(colaborador)}
+      extrafix={empresa.tarefix === false}
     />
   )
 }
