@@ -12,10 +12,11 @@ export async function chavePushDono(): Promise<{ ok: true; chave: string } | { o
   return { ok: true, chave: publica }
 }
 
-export async function ativarPushDono(inscricao: InscricaoNavegador, navegador: string): Promise<Resultado> {
+/** app: 'extrafix' quando o dono ativa dentro do app Extrafix da tela inicial (recebe os avisos de venda). */
+export async function ativarPushDono(inscricao: InscricaoNavegador, navegador: string, app?: string | null): Promise<Resultado> {
   const s = await donoOuErro()
   if ('ok' in s) return s
-  return gravarInscricao({ empresa_id: s.empresa.id, dono_id: s.dono.id }, inscricao, navegador)
+  return gravarInscricao({ empresa_id: s.empresa.id, dono_id: s.dono.id }, inscricao, navegador, app === 'extrafix' ? 'extrafix' : null)
 }
 
 export async function desativarPushDono(endpoint: string): Promise<Resultado> {

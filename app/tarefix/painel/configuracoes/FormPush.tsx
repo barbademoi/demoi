@@ -5,6 +5,7 @@ import { AtivarNotificacoes } from '@/components/tarefix/AtivarNotificacoes'
 import { Erro, Interruptor, useAcao, useAviso } from '@/components/tarefix/ui'
 import type { TipoPush } from '@/lib/tarefix/push'
 import { ativarPushDono, chavePushDono, desativarPushDono, salvarTiposPush, testarPushDono } from '../acoesPush'
+import { appDoAparelho } from '@/lib/tarefix/appDoAparelho'
 
 type Props = {
   tipos: Record<TipoPush, boolean>
@@ -27,7 +28,7 @@ export function FormPush({ tipos: inicial, lista }: Props) {
     <div className="space-y-5">
       <AtivarNotificacoes
         obterChave={chavePushDono}
-        ativar={ativarPushDono}
+        ativar={(s, n) => ativarPushDono(s, n, appDoAparelho())}
         desativar={desativarPushDono}
         texto="Receba no seu celular o resumo do fechamento e as extras para aprovar, mesmo com o app fechado."
       />

@@ -37,8 +37,10 @@ type Props = {
   linkTarefas?: string
   /** Endereço da agenda .ics (alerta do celular 15 min antes). */
   agenda?: string
-  /** conta só Extrafix: logo do Extrafix no topo */
-  extrafix?: boolean
+  /** marca Extrafix: logo do Extrafix no topo */
+  marcaExtrafix?: boolean
+  /** conta só Extrafix: sem tarefas, só o plano de vendas */
+  soExtrafix?: boolean
 }
 
 const horaSP = (iso: string) =>
@@ -117,7 +119,7 @@ async function enviarFoto(token: string, arquivo: File): Promise<string> {
   return prep.caminho
 }
 
-export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, agenda, extrafix = false }: Props) {
+export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, agenda, marcaExtrafix = false, soExtrafix = false }: Props) {
   const [estado, setEstado] = useState(inicial)
   const [ocupada, setOcupada] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -134,8 +136,8 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
   const pessoal = estado.pessoal
   // Só plano de vendas (barbeiro sem tarefas): a tela é a do plano, sem placar/abas/dias de tarefas
   // conta só Extrafix: nunca mostra a tela de tarefas (sem plano ainda = aviso)
-  const soVendas = (estado.soVendas || extrafix) && !pessoal
-  const semPlano = extrafix && !pessoal && !estado.vendas
+  const soVendas = (estado.soVendas || soExtrafix) && !pessoal
+  const semPlano = soExtrafix && !pessoal && !estado.vendas
   const [filtro, setFiltro] = useState<string | null>(null)
   const visiveis = filtro ? estado.tarefas.filter((t) => t.categoria_id === filtro) : estado.tarefas
   const categoriasUsadas = new Set(estado.tarefas.map((t) => t.categoria_id).filter((x): x is string => Boolean(x)))
@@ -422,7 +424,7 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
 
   return (
     <main className="mx-auto max-w-lg px-4 pb-16 pt-6">
-      {extrafix && (
+      {marcaExtrafix && (
         <div className="mb-4">
           <LogoExtrafix tamanho={22} sobre="claro" />
         </div>

@@ -23,7 +23,7 @@ export function FormEntrarExtrafix({ semAcesso }: { semAcesso: boolean }) {
       return
     }
     // navegação completa para o servidor ler os cookies novos
-    window.location.href = '/tarefix/painel/vendas'
+    window.location.href = new URLSearchParams(window.location.search).get('app') === 'extrafix' ? '/tarefix/painel/vendas?app=extrafix' : '/tarefix/painel/vendas'
   }
 
   return (

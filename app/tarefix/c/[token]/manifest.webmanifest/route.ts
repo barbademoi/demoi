@@ -9,7 +9,7 @@ export const preferredRegion = 'pdx1'
 export async function GET(_: Request, { params }: { params: { token: string } }) {
   if (!/^[a-f0-9]{32,128}$/i.test(params.token)) return new Response('Not found', { status: 404 })
   const inicio = `/tarefix/c/${params.token}`
-  // conta só Extrafix: o ícone e o nome no celular do barbeiro são do Extrafix
+  // conta só Extrafix ou barbeiro que só vende: ícone e nome do Extrafix no celular dele
   if (await marcaDoLink(params.token) === 'extrafix') return respostaManifesto(manifesto({ nome: 'Extrafix', nomeCurto: 'Extrafix', inicio, marca: 'extrafix' }))
   return respostaManifesto(manifesto({ nome: 'Tarefix — Minhas tarefas', nomeCurto: 'Tarefix', inicio }))
 }

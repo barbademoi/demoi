@@ -4,7 +4,7 @@ import { agoraSP, dataCurta, diaFechado, minutosDeHorario, minutosParaFechamento
 import { gerarTarefasDoDia, lerDia } from '@/lib/tarefix/tarefasDia'
 import { garantirResumoDiario } from '@/lib/tarefix/painelHoje'
 import { duracao, janela } from '@/lib/tarefix/prazo'
-import { enviar, marcarEnviado, tiposLigados } from '@/lib/tarefix/push'
+import { enviar, marcarEnviado, paraMarca, tiposLigados } from '@/lib/tarefix/push'
 import type { Empresa } from '@/lib/tarefix/tipos'
 import { configPessoal, empresaPessoal } from '@/lib/tarefix/meuDia'
 import { botoesPara, passeDaTarefa } from '@/lib/tarefix/acaoPush'
@@ -28,7 +28,7 @@ const JANELA_RESUMO_MIN = 60
 const HORA_MARKETING = 3 // plano de vendas: 4ª hora da janela do lembrete
 
 type Db = ReturnType<typeof createTarefixAdmin>
-type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string; colaborador_id: string | null; dono_id: string | null; mentorado_id?: string | null }
+type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string; colaborador_id: string | null; dono_id: string | null; mentorado_id?: string | null; app?: string | null }
 
 export type ResultadoTick = { empresas: number; enviados: number; detalhes: string[] }
 
@@ -42,7 +42,7 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     if (empresa.ativo === false) continue // suspensa
     res.empresas++
     const tipos = tiposLigados(empresa.push_tipos)
-    const { data: insc } = await db.from('push_inscricoes').select('id, endpoint, p256dh, auth, colaborador_id, dono_id, mentorado_id').eq('empresa_id', empresa.id)
+    const { data: insc } = await db.from('push_inscricoes').select('id, endpoint, p256dh, auth, colaborador_id, dono_id, mentorado_id, app').eq('empresa_id', empresa.id)
     const inscricoes = (insc ?? []) as Inscricao[]
     if (inscricoes.length === 0) continue
 
@@ -105,7 +105,8 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     if (idsColab.length && extrafixLiberado(empresa)) await lembretesPlanoVendas(empresa, porColab, ref, db, res)
 
     /* --------------------------------- dono --------------------------------- */
-    const donos = inscricoes.filter((i) => i.dono_id)
+    // avisos de tarefa do dono vão para o app Tarefix (os de venda vão para o Extrafix)
+    const donos = paraMarca(inscricoes.filter((i) => i.dono_id), 'tarefix')
 
     /* ------------------------------- Mentoria ------------------------------- */
     await lembretesMentoria(empresa, inscricoes, ref, db, res)
@@ -220,7 +221,7 @@ async function lembretesMentoria(empresa: Empresa, inscricoes: Inscricao[], ref:
   const agora = agoraSP(ref)
   const hoje = agora.data
   const m = agora.minutosDoDia
-  const mentor = inscricoes.filter((i) => i.dono_id)
+  const mentor = paraMarca(inscricoes.filter((i) => i.dono_id), 'tarefix')
   const dentro = (inicio: number) => m >= inicio && m < inicio + TOLERANCIA_INICIO_MIN
   const horarioComercial = m >= NOVE_DA_MANHA && m < 21 * 60
 
