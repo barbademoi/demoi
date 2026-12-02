@@ -45,7 +45,16 @@ self.addEventListener('push', (e) => {
         .then((janelas) => janelas.forEach((j) => j.postMessage({ tipo: 'tarefix-som', som: dados.som })))
         .catch(() => {})
     : null
-  e.waitUntil(som ? Promise.all([mostrar, som]) : mostrar)
+  // Confirma a entrega para o servidor (assim ele sabe se este aparelho está recebendo)
+  const confirmar = mostrar
+    .then(() => self.registration.pushManager.getSubscription())
+    .then((s) =>
+      s
+        ? fetch('/tarefix/api/push/recebido', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: s.endpoint }), keepalive: true })
+        : null
+    )
+    .catch(() => {})
+  e.waitUntil(Promise.all(som ? [mostrar, som, confirmar] : [mostrar, confirmar]))
 })
 
 function abrir(url) {

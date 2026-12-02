@@ -53,7 +53,7 @@ export type Mensagem = {
   icone?: string
 }
 
-type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string; app?: string | null }
+type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string; app?: string | null; ultimo_enviado_em?: string | null; ultimo_recebido_em?: string | null }
 
 const ICONE_DO_EXTRAFIX = '/extrafix/icone-192.png'
 
@@ -64,6 +64,28 @@ const ICONE_DO_EXTRAFIX = '/extrafix/icone-192.png'
 export function paraMarca<T extends { app?: string | null }>(inscricoes: T[], marca: 'tarefix' | 'extrafix'): T[] {
   const certas = inscricoes.filter((i) => (i.app === 'extrafix' ? 'extrafix' : 'tarefix') === marca)
   return certas.length ? certas : inscricoes
+}
+
+/**
+ * Aparelho "mudo": recebeu um aviso há mais de 2 min e não confirmou que mostrou
+ * (app apagado, travado ou sem o service worker novo).
+ */
+export function estaMudo(i: { ultimo_enviado_em?: string | null; ultimo_recebido_em?: string | null }, agora: number = Date.now()): boolean {
+  if (!i.ultimo_enviado_em) return false
+  const enviado = new Date(i.ultimo_enviado_em).getTime()
+  if (agora - enviado < 2 * 60_000) return false
+  return !i.ultimo_recebido_em || new Date(i.ultimo_recebido_em).getTime() < enviado
+}
+
+/**
+ * Para quem mandar um aviso do dono: o app da marca certa; se todos os
+ * aparelhos daquele app estão mudos, manda também para os outros (melhor
+ * chegar no app errado do que não chegar).
+ */
+export function alvosDoDono<T extends { app?: string | null; ultimo_enviado_em?: string | null; ultimo_recebido_em?: string | null }>(inscricoes: T[], marca: 'tarefix' | 'extrafix', agora: number = Date.now()): T[] {
+  const certas = paraMarca(inscricoes, marca)
+  if (certas.length < inscricoes.length && certas.every((i) => estaMudo(i, agora))) return inscricoes
+  return certas
 }
 
 /** Marca do aviso: os do Extrafix saem com o ícone dele. */
@@ -95,6 +117,7 @@ export async function enviarDetalhado(inscricoes: Inscricao[], msg: Mensagem, db
   webpush.setVapidDetails('mailto:contato@tarefix.app', publica, privada)
   const payload = JSON.stringify({ titulo: msg.titulo, corpo: msg.corpo, url: msg.url, tag: msg.tag, forte: msg.forte, botoes: msg.botoes, passe: msg.passe, imagem: msg.imagem, som: msg.som, icone: msg.icone })
   let ok = 0
+  const aceitas: string[] = []
   const mortas: string[] = []
   const falhas: FalhaPush[] = []
   await Promise.all(
@@ -102,6 +125,7 @@ export async function enviarDetalhado(inscricoes: Inscricao[], msg: Mensagem, db
       try {
         await webpush.sendNotification({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, payload, { TTL: 60 * 60, urgency: 'high' })
         ok++
+        aceitas.push(i.id)
       } catch (e) {
         const err = e as { statusCode?: number; body?: string; message?: string }
         const status = err.statusCode ?? null
@@ -113,6 +137,8 @@ export async function enviarDetalhado(inscricoes: Inscricao[], msg: Mensagem, db
     })
   )
   if (mortas.length) await db.from('push_inscricoes').delete().in('id', mortas)
+  // para a confirmação de entrega: quando este aparelho recebeu o último aviso
+  if (aceitas.length) await db.from('push_inscricoes').update({ ultimo_enviado_em: new Date().toISOString() }).in('id', aceitas)
   return { ok, falhas }
 }
 
@@ -132,7 +158,7 @@ export async function inscricoesDoColaborador(colaboradorId: string, db: Db = cr
 }
 
 export async function inscricoesDosDonos(empresaId: string, db: Db = createTarefixAdmin()) {
-  const { data } = await db.from('push_inscricoes').select('id, endpoint, p256dh, auth, app').eq('empresa_id', empresaId).not('dono_id', 'is', null)
+  const { data } = await db.from('push_inscricoes').select('id, endpoint, p256dh, auth, app, ultimo_enviado_em, ultimo_recebido_em').eq('empresa_id', empresaId).not('dono_id', 'is', null)
   return (data ?? []) as Inscricao[]
 }
 
@@ -152,7 +178,7 @@ export async function avisarDonos(empresa: { id: string; push_tipos?: unknown },
   try {
     if (!tiposLigados(empresa.push_tipos)[tipo]) return
     const db = createTarefixAdmin()
-    await enviar(paraMarca(await inscricoesDosDonos(empresa.id, db), marcaDaMensagem(msg)), msg, db)
+    await enviar(alvosDoDono(await inscricoesDosDonos(empresa.id, db), marcaDaMensagem(msg)), msg, db)
   } catch (e) {
     console.error('[tarefix push] dono', e)
   }

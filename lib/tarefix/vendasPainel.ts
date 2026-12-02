@@ -1,4 +1,5 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
+import { estaMudo } from '@/lib/tarefix/push'
 import { anoMesDe, fimDoMes, FUSO } from '@/lib/tarefix/datas'
 import type { ConfigPlano, ItemPlano } from '@/lib/tarefix/planoVendasRegras'
 import { montarVendasDia, montarVendasMes, type ColabVendas, type RegistroVenda, type VendasDia, type VendasMes } from '@/lib/tarefix/vendasPainelRegras'
@@ -16,10 +17,12 @@ async function base(empresaId: string, anoMes: string) {
     db.from('plano_vendas_itens').select('*').eq('empresa_id', empresaId),
     db.from('plano_vendas_config').select('*').eq('empresa_id', empresaId),
     db.from('plano_vendas_registros').select('id, colaborador_id, item_id, data, criado_em').eq('empresa_id', empresaId).gte('data', `${anoMes}-01`).lte('data', fimDoMes(anoMes)),
-    db.from('push_inscricoes').select('colaborador_id').eq('empresa_id', empresaId).not('colaborador_id', 'is', null),
+    db.from('push_inscricoes').select('colaborador_id, ultimo_enviado_em, ultimo_recebido_em').eq('empresa_id', empresaId).not('colaborador_id', 'is', null),
   ])
   const comAvisos = new Set((insc ?? []).map((i) => i.colaborador_id as string))
-  return { db, colabs: ((colabs ?? []) as ColabVendas[]).map((c) => ({ ...c, avisos: comAvisos.has(c.id) })), itens: (itens ?? []) as ItemPlano[], cfgs: (cfgs ?? []) as ConfigPlano[], regs: (regs ?? []) as RegistroVenda[] }
+  // mudo = todos os aparelhos dele pararam de confirmar
+  const mudos = new Set(Array.from(comAvisos).filter((id) => (insc ?? []).filter((i) => i.colaborador_id === id).every((i) => estaMudo(i))))
+  return { db, colabs: ((colabs ?? []) as ColabVendas[]).map((c) => ({ ...c, avisos: comAvisos.has(c.id), avisosMudos: mudos.has(c.id) })), itens: (itens ?? []) as ItemPlano[], cfgs: (cfgs ?? []) as ConfigPlano[], regs: (regs ?? []) as RegistroVenda[] }
 }
 
 export async function carregarVendasDia(empresaId: string, dia: string): Promise<VendasDia> {
