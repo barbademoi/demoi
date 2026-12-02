@@ -84,7 +84,10 @@ export function classificar(pathname: string): Rota {
     // Extrafix (plano de vendas do Tarefix, vendido separado): página de
     // vendas e login próprios; o painel continua em /tarefix/painel.
     pathname === '/extrafix' ||
-    pathname.startsWith('/extrafix/')
+    pathname.startsWith('/extrafix/') ||
+    // Calculadora do Extrafix (página estática com vídeo).
+    pathname === '/extra' ||
+    pathname.startsWith('/extra/')
 
   return { publica, login, onboarding: pathname.startsWith('/onboarding') }
 }
