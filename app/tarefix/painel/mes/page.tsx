@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { exigirTarefix } from '@/lib/tarefix/produtos'
 import { detalhePlacar } from '@/lib/tarefix/placarTexto'
 import { exigirDono } from '@/lib/tarefix/dono'
 import { anoMesDe, fimDoMes, hojeSP, mesPorExtenso } from '@/lib/tarefix/datas'
@@ -15,6 +16,7 @@ const FUSO_FMT = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo
 
 export default async function Mes({ searchParams }: { searchParams: { m?: string } }) {
   const { db, empresa } = await exigirDono()
+  exigirTarefix(empresa)
   const meses = mesesDisponiveis(empresa)
   const anoMes = searchParams.m && meses.includes(searchParams.m) ? searchParams.m : anoMesDe(hojeSP())
   const idx = meses.indexOf(anoMes)

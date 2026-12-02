@@ -1,4 +1,5 @@
 import { exigirDono } from '@/lib/tarefix/dono'
+import { exigirTarefix } from '@/lib/tarefix/produtos'
 import { ehAdmin } from '@/lib/tarefix/acessos'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { horarioCurto } from '@/lib/tarefix/datas'
@@ -8,6 +9,7 @@ export const metadata = { title: 'Como usar' }
 
 export default async function ComoUsar() {
   const { db, empresa, userId } = await exigirDono()
+  exigirTarefix(empresa)
   const [funcoes, colaboradores, modelos, feitas, bonus, push, admin] = await Promise.all([
     db.from('funcoes').select('*', { count: 'exact', head: true }),
     db.from('colaboradores').select('*', { count: 'exact', head: true }).eq('ativo', true).eq('eh_dono', false),

@@ -7,6 +7,8 @@ import { liberarVendaTarefix, listarVendasTarefix, recusarVendaTarefix } from '.
 const quando = (v: string | null) =>
   v ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(v)) : '—'
 const zap = (n: string) => (n.length <= 11 ? `55${n}` : n)
+const valor = (v: Venda) => ((v.valor_centavos ?? 4700) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const nomeProduto = (v: Venda) => (v.produto === 'extrafix' ? 'Extrafix' : 'Tarefix')
 
 const ROTULO: Record<Venda['status'], [string, string]> = {
   pendente: ['Aguardando conferência', 'border-amber-400/30 bg-amber-400/10 text-amber-200'],
@@ -24,7 +26,7 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
   const recarregar = async () => setVendas((await listarVendasTarefix()).vendas)
 
   function liberar(v: Venda) {
-    if (!window.confirm(`O Pix de R$ 47 de ${v.nome} foi recebido e conferido?\n\nAo confirmar, a conta ${v.email} é criada com senha provisória.`)) return
+    if (!window.confirm(`O Pix de ${valor(v)} (${nomeProduto(v)}) de ${v.nome} foi recebido e conferido?\n\nAo confirmar, o ${nomeProduto(v)} de ${v.email} é liberado${v.produto === 'extrafix' ? ' por 1 ano' : ''}.`)) return
     setErro(null)
     setOcupado(v.id)
     start(async () => {
@@ -53,7 +55,7 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
     <section className="mt-12">
       <h2 className="font-serif text-2xl text-text">Vendas pela página (Instagram)</h2>
       <p className="mt-1 text-sm text-text-muted">
-        Página de vendas: <span className="font-semibold text-text">/tarefix/comprar</span> · {pendentes === 0 ? 'nenhum Pix aguardando' : `${pendentes} aguardando conferência`}
+        Páginas de vendas: <span className="font-semibold text-text">/tarefix/comprar</span> e <span className="font-semibold text-text">/extrafix</span> · {pendentes === 0 ? 'nenhum Pix aguardando' : `${pendentes} aguardando conferência`}
       </p>
       {erro && <p className="mt-4 rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-200">{erro}</p>}
 
@@ -83,7 +85,10 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
             <article key={v.id} className="card p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-text">{v.empresa}</h3>
+                  <h3 className="text-lg font-semibold text-text">
+                    {v.empresa}
+                    <span className={`ml-2 rounded-full border px-2 py-0.5 align-middle text-xs font-bold ${v.produto === 'extrafix' ? 'border-[#39FF14]/40 bg-[#39FF14]/10 text-[#39FF14]' : 'border-violet-400/30 bg-violet-400/10 text-violet-200'}`}>{nomeProduto(v)}</span>
+                  </h3>
                   <p className="text-sm text-text-muted">
                     {v.nome} · {v.email}
                   </p>
@@ -94,7 +99,7 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
                 <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${ROTULO[v.status][1]}`}>{ROTULO[v.status][0]}</span>
               </div>
               <dl className="mt-4 grid gap-3 rounded-xl bg-surface-2 p-4 text-sm sm:grid-cols-3">
-                <div><dt className="text-xs uppercase tracking-wide text-text-muted">Valor</dt><dd className="mt-1 font-semibold text-text">R$ 47,00</dd></div>
+                <div><dt className="text-xs uppercase tracking-wide text-text-muted">Valor</dt><dd className="mt-1 font-semibold text-text">{valor(v)}{v.produto === 'extrafix' ? ' /ano' : ''}</dd></div>
                 <div><dt className="text-xs uppercase tracking-wide text-text-muted">Nome no Pix</dt><dd className="mt-1 font-semibold text-text">{v.payer_name || v.nome}</dd></div>
                 <div><dt className="text-xs uppercase tracking-wide text-text-muted">Avisou em</dt><dd className="mt-1 text-text">{quando(v.criado_em)}</dd></div>
               </dl>

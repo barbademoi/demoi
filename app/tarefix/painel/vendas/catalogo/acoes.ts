@@ -2,13 +2,13 @@
 
 import { revalidatePath } from 'next/cache'
 import { donoOuErro, type Resultado } from '@/lib/tarefix/dono'
-import { AVISO_BLOQUEADO, extrafixLiberado } from '@/lib/tarefix/extrafix'
+import { extrafixLiberado, motivoBloqueio } from '@/lib/tarefix/extrafix'
 import { camposParaPlano, validarCatalogo, type DadosCatalogo } from '@/lib/tarefix/catalogoRegras'
 
 async function donoComExtrafix() {
   const s = await donoOuErro()
   if ('ok' in s) return s
-  if (!extrafixLiberado(s.empresa)) return { ok: false as const, erro: AVISO_BLOQUEADO }
+  if (!extrafixLiberado(s.empresa)) return { ok: false as const, erro: motivoBloqueio(s.empresa) }
   return s
 }
 

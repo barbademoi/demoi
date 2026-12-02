@@ -48,7 +48,10 @@ export type ResultadoConcessao =
  * - E-mail já tem conta (ex.: BarberMeta): só liga a conta à nova empresa; a senha dele não muda.
  * - E-mail novo: cria a conta com senha provisória (devolvida para o admin repassar).
  */
-export async function concederAcesso(adminId: string, d: { nome: string; email: string; empresa: string }): Promise<ResultadoConcessao> {
+/** Produtos da empresa nova (padrão: Tarefix, sem Extrafix). */
+export type ProdutosEmpresa = { tarefix: boolean; extrafix: boolean; extrafix_ate: string | null }
+
+export async function concederAcesso(adminId: string, d: { nome: string; email: string; empresa: string }, produtos?: ProdutosEmpresa): Promise<ResultadoConcessao> {
   const nome = d.nome.trim().slice(0, 80)
   const email = d.email.trim().toLowerCase()
   const empresa = d.empresa.trim().slice(0, 80)
@@ -74,7 +77,7 @@ export async function concederAcesso(adminId: string, d: { nome: string; email: 
     userId = criado.user.id
   }
 
-  const { data: emp, error: erroEmp } = await db.from('empresas').insert({ nome: empresa, criado_por: adminId }).select('id').single()
+  const { data: emp, error: erroEmp } = await db.from('empresas').insert({ nome: empresa, criado_por: adminId, ...(produtos ?? {}) }).select('id').single()
   if (erroEmp || !emp) return { ok: false, erro: `Erro ao criar a empresa: ${erroEmp?.message}` }
   const { error: erroDono } = await db.from('donos').insert({ id: userId, empresa_id: emp.id, nome, email })
   if (erroDono) {
@@ -103,12 +106,16 @@ export type EmpresaAcesso = {
   minha: boolean
   /** EXTRAFIX (plano de vendas) liberado. */
   extrafix: boolean
+  /** Até quando o Extrafix vale (assinatura); null = sem vencimento. */
+  extrafix_ate: string | null
+  /** Usa as tarefas (false = conta só Extrafix). */
+  tarefix: boolean
 }
 
 export async function listarAcessos(adminEmpresaId: string): Promise<EmpresaAcesso[]> {
   const db = createTarefixAdmin()
   const [{ data: empresas }, { data: donos }, { data: colabs }] = await Promise.all([
-    db.from('empresas').select('id, nome, ativo, criado_em, extrafix').order('criado_em', { ascending: false }),
+    db.from('empresas').select('id, nome, ativo, criado_em, extrafix, extrafix_ate, tarefix').order('criado_em', { ascending: false }),
     db.from('donos').select('empresa_id, nome, email'),
     db.from('colaboradores').select('empresa_id').eq('ativo', true).eq('eh_dono', false),
   ])
@@ -124,5 +131,7 @@ export async function listarAcessos(adminEmpresaId: string): Promise<EmpresaAces
     colaboradores: qtd[e.id] ?? 0,
     minha: e.id === adminEmpresaId,
     extrafix: e.extrafix === true,
+    extrafix_ate: e.extrafix_ate ?? null,
+    tarefix: e.tarefix !== false,
   }))
 }

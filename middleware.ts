@@ -80,7 +80,11 @@ export function classificar(pathname: string): Rota {
     // Tarefix: app separado dentro do mesmo site. Cuida do próprio acesso
     // (dono com login próprio; colaborador por link + PIN).
     pathname === '/tarefix' ||
-    pathname.startsWith('/tarefix/')
+    pathname.startsWith('/tarefix/') ||
+    // Extrafix (plano de vendas do Tarefix, vendido separado): página de
+    // vendas e login próprios; o painel continua em /tarefix/painel.
+    pathname === '/extrafix' ||
+    pathname.startsWith('/extrafix/')
 
   return { publica, login, onboarding: pathname.startsWith('/onboarding') }
 }

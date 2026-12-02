@@ -9,7 +9,7 @@ import { liberacaoContinuas } from '@/lib/tarefix/continuas'
 import { avisarDonos, chavesVapid, enviar, inscricoesDoColaborador } from '@/lib/tarefix/push'
 import { apagarInscricao, gravarInscricao, type InscricaoNavegador } from '@/lib/tarefix/pushInscricao'
 import { avisosDaVenda, desfazerVenda, registrarVenda } from '@/lib/tarefix/planoVendas'
-import { AVISO_BLOQUEADO, extrafixLiberado } from '@/lib/tarefix/extrafix'
+import { extrafixLiberado, ICONE_EXTRAFIX, motivoBloqueio } from '@/lib/tarefix/extrafix'
 import { montarDiaPassado, montarEstado, type Ctx, type DiaPassado, type EstadoHoje } from '@/lib/tarefix/estadoHoje'
 
 const BUCKET = 'tarefix-provas'
@@ -317,7 +317,7 @@ export async function recarregar(token: string): Promise<Resposta> {
 export async function venderPlano(token: string, itemId: string): Promise<Resposta> {
   const ctx = await contexto(token)
   if ('ok' in ctx) return ctx
-  if (!extrafixLiberado(ctx.empresa)) return { ok: false, erro: AVISO_BLOQUEADO, estado: await montarEstado(ctx, false) }
+  if (!extrafixLiberado(ctx.empresa)) return { ok: false, erro: motivoBloqueio(ctx.empresa), estado: await montarEstado(ctx, false) }
   const r = await registrarVenda({ colaboradorId: ctx.colaborador.id, empresaId: ctx.empresa.id }, itemId, hojeSP())
   if (!r.ok) return { ok: false, erro: r.erro, estado: await montarEstado(ctx, false) }
   const estado = await montarEstado(ctx, false)
@@ -328,10 +328,10 @@ export async function venderPlano(token: string, itemId: string): Promise<Respos
     const marca = Date.now()
     const db = createTarefixAdmin()
     await db.from('avisos').insert({ empresa_id: ctx.empresa.id, tipo: 'geral', texto: avisos.colaborador ? `${avisos.dono.titulo} ${avisos.dono.corpo} (${ctx.colaborador.nome.split(' ')[0]})` : `${avisos.dono.titulo} ${avisos.dono.corpo}`, link, chave: `venda:${ctx.colaborador.id}:${marca}` })
-    await avisarDonos(ctx.empresa, 'extra', { ...avisos.dono, som: 'caixa', url: link, tag: `venda-${ctx.colaborador.id}-${marca}` })
+    await avisarDonos(ctx.empresa, 'extra', { ...avisos.dono, som: 'caixa', icone: ICONE_EXTRAFIX, url: link, tag: `venda-${ctx.colaborador.id}-${marca}` })
     if (avisos.colaborador) {
       try {
-        await enviar(await inscricoesDoColaborador(ctx.colaborador.id, db), { ...avisos.colaborador, url: `/tarefix/c/${ctx.colaborador.token_acesso}`, tag: `venda-eu-${marca}` }, db)
+        await enviar(await inscricoesDoColaborador(ctx.colaborador.id, db), { ...avisos.colaborador, icone: ICONE_EXTRAFIX, url: `/tarefix/c/${ctx.colaborador.token_acesso}`, tag: `venda-eu-${marca}` }, db)
       } catch (e) {
         console.error('[tarefix] push da venda para o colaborador', e)
       }
@@ -344,7 +344,7 @@ export async function venderPlano(token: string, itemId: string): Promise<Respos
 export async function desfazerPlano(token: string, itemId: string): Promise<Resposta> {
   const ctx = await contexto(token)
   if ('ok' in ctx) return ctx
-  if (!extrafixLiberado(ctx.empresa)) return { ok: false, erro: AVISO_BLOQUEADO, estado: await montarEstado(ctx, false) }
+  if (!extrafixLiberado(ctx.empresa)) return { ok: false, erro: motivoBloqueio(ctx.empresa), estado: await montarEstado(ctx, false) }
   const r = await desfazerVenda(ctx.colaborador.id, itemId, hojeSP())
   if (!r.ok) return { ok: false, erro: r.erro, estado: await montarEstado(ctx, false) }
   return { ok: true, estado: await montarEstado(ctx, false) }

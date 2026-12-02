@@ -6,6 +6,8 @@ import { BotaoAtualizar } from '@/components/tarefix/BotaoAtualizar'
 import { ehAdmin } from '@/lib/tarefix/acessos'
 import { contarEquipe } from '@/lib/tarefix/meuDia'
 import { SincronizarPushDono } from '@/components/tarefix/SincronizarPushDono'
+import { LogoExtrafix } from '@/components/extrafix/Logo'
+import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,14 +20,14 @@ export default async function PainelLayout({ children }: { children: React.React
     <div className="min-h-dvh lg:pl-60">
       <SincronizarPushDono />
       <header className="flex items-center justify-between px-4 pt-5 lg:hidden">
-        <Logo className="text-2xl" />
+        {tarefixLiberado(empresa) ? <Logo className="text-2xl" /> : <LogoExtrafix tamanho={22} sobre="claro" />}
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm text-tf-suave">{empresa.nome}</span>
           <BotaoAtualizar intervaloSeg={60} />
           <Sininho naoLidos={naoLidos} />
         </div>
       </header>
-      <Nav nomeEmpresa={empresa.nome} naoLidos={naoLidos} admin={admin} equipe={equipe > 0} extrafix={empresa.extrafix === true} />
+      <Nav nomeEmpresa={empresa.nome} naoLidos={naoLidos} admin={admin} equipe={equipe > 0} extrafix={extrafixLiberado(empresa)} soExtrafix={!tarefixLiberado(empresa)} />
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 lg:px-8 lg:pb-12 lg:pt-10">{children}</main>
     </div>
   )

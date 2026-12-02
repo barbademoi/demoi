@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { EXTRAFIX_PRECO_LABEL } from '@/lib/tarefix/extrafix'
 
 /** Cadeado (usado no menu e no aviso). */
 export function IconeCadeado({ className = 'h-6 w-6' }: { className?: string }) {
@@ -10,8 +11,8 @@ export function IconeCadeado({ className = 'h-6 w-6' }: { className?: string }) 
   )
 }
 
-/** Aviso para quem ainda não tem o EXTRAFIX liberado. */
-export function ExtrafixBloqueado() {
+/** Aviso para quem não tem o EXTRAFIX liberado (ou cuja assinatura venceu: `vencidoEm`). */
+export function ExtrafixBloqueado({ vencidoEm = null }: { vencidoEm?: string | null }) {
   return (
     <div className="mx-auto max-w-md py-4">
       <section className="rounded-3xl px-6 py-8 text-center text-white" style={{ background: 'radial-gradient(circle at 50% 20%, #12451a 0%, #0a2410 55%, #06120a 100%)' }}>
@@ -21,15 +22,20 @@ export function ExtrafixBloqueado() {
         <p className="mt-5 text-3xl font-black tracking-[0.12em]" style={{ color: '#39FF14', textShadow: '0 0 16px rgba(57,255,20,0.5)' }}>
           EXTRAFIX
         </p>
-        <span className="mt-2 inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-black uppercase tracking-[0.2em] text-[#b9ffb0]">Em breve</span>
-        <p className="mt-4 text-lg font-extrabold">Estará disponível em breve.</p>
-        <p className="mt-2 text-sm text-white/75">O plano de vendas de serviços extras da sua equipe:</p>
+        <span className="mt-2 inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-black uppercase tracking-[0.2em] text-[#b9ffb0]">{vencidoEm ? 'Assinatura vencida' : 'Em breve'}</span>
+        <p className="mt-4 text-lg font-extrabold">{vencidoEm ? `Sua assinatura venceu em ${vencidoEm.split('-').reverse().join('/')}.` : 'Estará disponível em breve.'}</p>
+        <p className="mt-2 text-sm text-white/75">{vencidoEm ? 'Seus planos e vendas estão guardados. Renove para os barbeiros voltarem a receber as metas e os lembretes:' : 'O plano de vendas de serviços extras da sua equipe:'}</p>
         <ul className="mx-auto mt-3 max-w-xs space-y-1.5 text-left text-sm text-white/85">
           <li>💈 Metas de extras para cada colaborador</li>
           <li>⏰ Lembrete de hora em hora com frase pronta para oferecer</li>
           <li>💰 Aviso no celular a cada venda, com o valor</li>
           <li>📊 Vendas do dia e do mês, com ranking</li>
         </ul>
+        {vencidoEm && (
+          <a href="/extrafix#comprar" className="mt-6 flex min-h-[52px] items-center justify-center rounded-xl bg-[#39FF14] px-5 font-bold text-[#0B0B0C]">
+            Renovar por {EXTRAFIX_PRECO_LABEL}/ano
+          </a>
+        )}
       </section>
       <Link href="/tarefix/painel" className="tf-botao2 mt-4 w-full">
         Voltar para o início

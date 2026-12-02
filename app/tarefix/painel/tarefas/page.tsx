@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { exigirTarefix } from '@/lib/tarefix/produtos'
 import { exigirDono } from '@/lib/tarefix/dono'
 import { hojeSP, somarDias } from '@/lib/tarefix/datas'
 import type { TarefaAvulsa, TarefaModelo } from '@/lib/tarefix/tipos'
@@ -13,6 +14,7 @@ export const metadata = { title: 'Tarefas' }
 
 export default async function Tarefas({ searchParams }: { searchParams: { c?: string } }) {
   const { db, empresa, dono } = await exigirDono()
+  exigirTarefix(empresa)
   const eu = await garantirEu(dono, empresa)
   const { data: colaboradores } = await db
     .from('colaboradores')

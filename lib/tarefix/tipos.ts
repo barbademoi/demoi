@@ -12,6 +12,8 @@ export type Empresa = {
   push_tipos?: Record<string, boolean> // quais notificações push estão ligadas
   ativo?: boolean // false = acesso suspenso pelo admin
   extrafix?: boolean // EXTRAFIX (plano de vendas) liberado pelo admin
+  extrafix_ate?: string | null // até quando o Extrafix vale (assinatura anual); null = sem vencimento
+  tarefix?: boolean // usa as tarefas (false = conta só Extrafix)
   pessoal?: Partial<ConfigPessoal> // lembretes do Meu dia
   criado_em: string
 }

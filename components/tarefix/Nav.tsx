@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Logo } from './Logo'
 import { BotaoAtualizar } from './BotaoAtualizar'
+import { LogoExtrafix } from '@/components/extrafix/Logo'
 
 const I_HOJE = { href: '/tarefix/painel', rotulo: 'Hoje', icone: 'M4 12l8-8 8 8M6 10v10h12V10' }
 const I_MES = { href: '/tarefix/painel/mes', rotulo: 'Mês', icone: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z' }
@@ -16,6 +17,11 @@ const I_VENDAS = { href: '/tarefix/painel/vendas', rotulo: 'EXTRAFIX', icone: 'M
 /** EXTRAFIX bloqueado (sem liberação do admin): cadeado no lugar do gráfico. */
 const I_VENDAS_BLOQUEADO = { ...I_VENDAS, icone: 'M6 11h12a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6a2 2 0 012-2zM8 11V7a4 4 0 018 0v4' }
 const I_MAIS = { href: '/tarefix/painel/mais', rotulo: 'Mais', icone: 'M5 12h.01M12 12h.01M19 12h.01' }
+// Conta só EXTRAFIX (comprou só o plano de vendas): menu só do Extrafix
+const X_HOJE = { href: '/tarefix/painel/vendas', rotulo: 'Hoje', icone: 'M4 12l8-8 8 8M6 10v10h12V10' }
+const X_MES = { href: '/tarefix/painel/vendas/mes', rotulo: 'Mês', icone: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z' }
+const X_PLANOS = { href: '/tarefix/painel/plano-vendas', rotulo: 'Planos', icone: 'M3 3v18h18M7 15l4-4 3 3 5-6' }
+const X_CATALOGO = { href: '/tarefix/painel/vendas/catalogo', rotulo: 'Catálogo', icone: 'M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8zM7.5 7.5h.01' }
 
 export const ITENS = [
   I_HOJE,
@@ -41,7 +47,8 @@ const ITENS_CELULAR = [I_HOJE, I_MEU_DIA, ITENS[3], ITENS[4], I_MAIS]
 const ITENS_CELULAR_SOLO = [I_MEU_DIA, ITENS[4], ITENS[3], I_MAIS]
 const DENTRO_DE_MAIS = ['/tarefix/painel/mais', '/tarefix/painel/mes', '/tarefix/painel/historico', '/tarefix/painel/funcoes', '/tarefix/painel/configuracoes', '/tarefix/painel/avisos', '/tarefix/painel/acessos', '/tarefix/painel/mentoria', '/tarefix/painel/como-usar', '/tarefix/painel/plano-vendas', '/tarefix/painel/vendas']
 
-function ativo(pathname: string, href: string) {
+function ativo(pathname: string, href: string, soExtrafix = false) {
+  if (soExtrafix) return href === X_HOJE.href ? pathname === href : pathname.startsWith(href)
   if (href === I_MAIS.href) return DENTRO_DE_MAIS.some((p) => pathname.startsWith(p))
   // módulo Plano de vendas: Hoje e Mês (/vendas) e Planos (/plano-vendas)
   if (href === I_VENDAS.href) return pathname.startsWith(href) || pathname.startsWith('/tarefix/painel/plano-vendas')
@@ -71,18 +78,16 @@ export function Sininho({ naoLidos }: { naoLidos: number }) {
 }
 
 /** Barra inferior no celular; coluna lateral no desktop. */
-export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extrafix = false }: { nomeEmpresa: string; naoLidos: number; admin?: boolean; equipe?: boolean; extrafix?: boolean }) {
+export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extrafix = false, soExtrafix = false }: { nomeEmpresa: string; naoLidos: number; admin?: boolean; equipe?: boolean; extrafix?: boolean; soExtrafix?: boolean }) {
   const pathname = usePathname() ?? ''
   const base = equipe ? [ITENS[0], I_MEU_DIA, ...ITENS.slice(1, 5), extrafix ? I_VENDAS : I_VENDAS_BLOQUEADO, ...ITENS.slice(5)] : [I_MEU_DIA, ITENS[4], ITENS[3], ITENS[6]]
-  const itens = [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA]
-  const celular = equipe ? ITENS_CELULAR : ITENS_CELULAR_SOLO
+  const itens = soExtrafix ? [X_HOJE, X_MES, X_PLANOS, X_CATALOGO, ITENS[3], ITENS[6]] : [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA]
+  const celular = soExtrafix ? [X_HOJE, X_PLANOS, X_CATALOGO, ITENS[3], ITENS[6]] : equipe ? ITENS_CELULAR : ITENS_CELULAR_SOLO
   return (
     <>
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-tf-borda bg-tf-card px-4 py-6 lg:flex">
         <div className="flex items-center justify-between pl-3">
-          <Link href="/tarefix/painel">
-            <Logo className="text-3xl" />
-          </Link>
+          <Link href={soExtrafix ? X_HOJE.href : '/tarefix/painel'}>{soExtrafix ? <LogoExtrafix tamanho={24} sobre="claro" /> : <Logo className="text-3xl" />}</Link>
           <div className="flex items-center">
             <BotaoAtualizar className="hidden lg:flex" />
             <Sininho naoLidos={naoLidos} />
@@ -95,7 +100,7 @@ export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extra
               key={i.href}
               href={i.href}
               className={`flex min-h-[48px] items-center gap-3 rounded-xl px-3 font-bold transition ${
-                ativo(pathname, i.href) ? 'bg-tf-marca-clara text-tf-marca-texto' : 'text-tf-suave hover:bg-tf-marca-clara/60'
+                ativo(pathname, i.href, soExtrafix) ? 'bg-tf-marca-clara text-tf-marca-texto' : 'text-tf-suave hover:bg-tf-marca-clara/60'
               }`}
             >
               <Icone d={i.icone} />
@@ -111,7 +116,7 @@ export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extra
             key={i.href}
             href={i.href}
             className={`flex min-h-[60px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${
-              ativo(pathname, i.href) ? 'text-tf-marca-texto' : 'text-tf-suave'
+              ativo(pathname, i.href, soExtrafix) ? 'text-tf-marca-texto' : 'text-tf-suave'
             }`}
           >
             <Icone d={i.icone} />

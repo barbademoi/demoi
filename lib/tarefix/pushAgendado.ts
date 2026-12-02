@@ -1,5 +1,5 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
-import { extrafixLiberado } from '@/lib/tarefix/extrafix'
+import { extrafixLiberado, ICONE_EXTRAFIX } from '@/lib/tarefix/extrafix'
 import { agoraSP, dataCurta, diaFechado, minutosDeHorario, minutosParaFechamento, somarDias } from '@/lib/tarefix/datas'
 import { gerarTarefasDoDia, lerDia } from '@/lib/tarefix/tarefasDia'
 import { garantirResumoDiario } from '@/lib/tarefix/painelHoje'
@@ -320,7 +320,7 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
     // reforço diário de marketing: uma vez por dia, na 4ª hora da janela (ex.: 12h se começa às 9h)
     if (c.lembrete_marketing !== false && h === HORA_MARKETING && (await marcarEnviado(`pvm:${colab.id}:${hoje}`, empresa.id, db))) {
       const frase = fraseDaVez(FRASES_MARKETING, diaDoMes) as string
-      const n = await enviar(porColab[colab.id], { titulo: '📣 Marketing do dia', corpo: frase, url, tag: `pvm-${colab.id}` }, db)
+      const n = await enviar(porColab[colab.id], { titulo: '📣 Marketing do dia', corpo: frase, url, tag: `pvm-${colab.id}`, icone: ICONE_EXTRAFIX }, db)
       res.enviados += n
       res.detalhes.push(`marketing ${colab.nome} (${n})`)
     }
@@ -337,6 +337,7 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
       corpo: frase || 'Ofereça para o próximo cliente. Vendeu? Marque no Tarefix.',
       url,
       tag: `pv-${colab.id}`,
+      icone: ICONE_EXTRAFIX,
     }, db)
     res.enviados += n
     res.detalhes.push(`plano de vendas ${colab.nome}: ${item.titulo} (${n})`)

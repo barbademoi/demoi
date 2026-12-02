@@ -6,17 +6,20 @@ import { horarioCurto } from '@/lib/tarefix/datas'
 import { TelaPin } from './TelaPin'
 import { TelaHoje } from './TelaHoje'
 import { caminhoAgenda } from '@/lib/tarefix/agenda'
+import { marcaDoLink } from '@/lib/tarefix/marcaDoLink'
 
 export const dynamic = 'force-dynamic'
 
-export function generateMetadata({ params }: { params: { token: string } }): Metadata {
+export async function generateMetadata({ params }: { params: { token: string } }): Promise<Metadata> {
+  const xf = (await marcaDoLink(params.token)) === 'extrafix'
   return {
-    title: 'Minhas tarefas',
+    title: xf ? 'Extrafix' : 'Minhas tarefas',
     robots: { index: false, follow: false },
     referrer: 'no-referrer', // o token não vaza em links externos
     // "Adicionar à tela inicial" abre direto neste link
     manifest: `/tarefix/c/${params.token}/manifest.webmanifest`,
-    appleWebApp: { capable: true, title: 'Tarefix', statusBarStyle: 'default' },
+    appleWebApp: { capable: true, title: xf ? 'Extrafix' : 'Tarefix', statusBarStyle: xf ? 'black' : 'default' },
+    ...(xf ? { icons: { icon: [{ url: '/extrafix/icon.svg', type: 'image/svg+xml' }], apple: '/extrafix/apple-touch-icon.png' } } : {}),
   }
 }
 
