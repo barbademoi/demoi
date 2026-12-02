@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from 'react'
 import { Logo } from '@/components/tarefix/Logo'
+import { LogoExtrafix } from '@/components/extrafix/Logo'
 import { Avatar } from '@/components/tarefix/ui'
 import { entrarComPin } from './acoes'
 
 const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫']
 
-export function TelaPin({ token, nome, fotoUrl, empresa }: { token: string; nome: string; fotoUrl: string | null; empresa: string }) {
+export function TelaPin({ token, nome, fotoUrl, empresa, extrafix = false }: { token: string; nome: string; fotoUrl: string | null; empresa: string; extrafix?: boolean }) {
   const [pin, setPin] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [pendente, iniciar] = useTransition()
@@ -36,11 +37,11 @@ export function TelaPin({ token, nome, fotoUrl, empresa }: { token: string; nome
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-6 px-6 py-10">
-      <Logo className="text-3xl" />
+      {extrafix ? <LogoExtrafix tamanho={28} sobre="claro" /> : <Logo className="text-3xl" />}
       <div className="flex flex-col items-center gap-3 text-center">
         <Avatar nome={nome} url={fotoUrl} tamanho={80} />
         <h1 className="text-2xl font-extrabold">Oi, {nome.split(' ')[0]}!</h1>
-        <p className="text-tf-suave">Digite seu PIN de 4 números para ver suas tarefas na {empresa}.</p>
+        <p className="text-tf-suave">Digite seu PIN de 4 números para ver {extrafix ? 'o seu plano de vendas' : 'suas tarefas'} na {empresa}.</p>
       </div>
 
       <div className="flex gap-4" aria-label={`${pin.length} de 4 dígitos`}>

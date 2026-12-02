@@ -1,4 +1,5 @@
-import { exigirDono } from '@/lib/tarefix/dono'
+import type { Metadata } from 'next'
+import { exigirDono, sessaoDono } from '@/lib/tarefix/dono'
 import { Nav, Sininho } from '@/components/tarefix/Nav'
 import { contarAvisosNaoLidos, garantirResumoDiario } from '@/lib/tarefix/painelHoje'
 import { Logo } from '@/components/tarefix/Logo'
@@ -10,6 +11,18 @@ import { LogoExtrafix } from '@/components/extrafix/Logo'
 import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
 
 export const dynamic = 'force-dynamic'
+
+/** Conta só Extrafix: título, ícone e "tela inicial" com o nome Extrafix. */
+export async function generateMetadata(): Promise<Metadata> {
+  const s = await sessaoDono()
+  if (typeof s === 'string' || tarefixLiberado(s.empresa)) return {}
+  return {
+    title: { default: 'Extrafix', template: '%s · Extrafix' },
+    manifest: '/extrafix/manifest.webmanifest',
+    icons: { icon: [{ url: '/extrafix/icon.svg', type: 'image/svg+xml' }], apple: '/extrafix/apple-touch-icon.png' },
+    appleWebApp: { capable: true, title: 'Extrafix', statusBarStyle: 'black' },
+  }
+}
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   const { empresa, userId } = await exigirDono()
