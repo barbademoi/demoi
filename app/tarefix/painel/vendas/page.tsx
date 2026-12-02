@@ -1,6 +1,7 @@
 import { exigirDono } from '@/lib/tarefix/dono'
 import { hojeSP, somarDias } from '@/lib/tarefix/datas'
 import { carregarVendasDia } from '@/lib/tarefix/vendasPainel'
+import { entregasDasVendas } from '@/lib/tarefix/entregas'
 import { DIAS_PARA_TRAS, TelaHojeVendas } from './TelaHojeVendas'
 import { AvisosVendaNoApp } from '@/components/extrafix/AvisosVendaNoApp'
 import { ReenviarVendas } from '@/components/extrafix/ReenviarVendas'
@@ -17,9 +18,12 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
   const hoje = hojeSP()
   const d = searchParams.d
   const dia = d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < hoje && d >= somarDias(hoje, -DIAS_PARA_TRAS) ? d : hoje
+  const v = await carregarVendasDia(empresa.id, dia)
+  // hoje: se o aviso de cada venda chegou no celular do dono (e o botão de reenviar)
+  const entregas = dia === hoje ? await entregasDasVendas(empresa.id, v.feed.map((f) => f.id), `${somarDias(hoje, -1)}T00:00:00Z`) : undefined
   const tela = (
     <>
-      <TelaHojeVendas v={await carregarVendasDia(empresa.id, dia)} hoje={hoje} />
+      <TelaHojeVendas v={v} hoje={hoje} entregas={entregas} />
       {dia === hoje && <ReenviarVendas />}
     </>
   )
