@@ -114,7 +114,12 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
                 )}
               </div>
               {i.hoje > 0 && (
-                <button type="button" disabled={ocupado} onClick={() => aoDesfazer(i.id)} className="mt-1 text-xs font-bold text-tf-suave underline">
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => window.confirm(`Desfazer a última venda de ${i.titulo} hoje?\n\nUse só se marcou por engano. O dono é avisado.`) && aoDesfazer(i.id)}
+                  className="mt-1 text-xs font-bold text-tf-suave underline"
+                >
                   Desfazer a última de hoje
                 </button>
               )}

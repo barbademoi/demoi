@@ -11,13 +11,15 @@ const fmtHora = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: '2-digi
 
 async function base(empresaId: string, anoMes: string) {
   const db = createTarefixAdmin()
-  const [{ data: colabs }, { data: itens }, { data: cfgs }, { data: regs }] = await Promise.all([
+  const [{ data: colabs }, { data: itens }, { data: cfgs }, { data: regs }, { data: insc }] = await Promise.all([
     db.from('colaboradores').select('id, nome, foto_url').eq('empresa_id', empresaId).eq('ativo', true).eq('eh_dono', false).order('nome'),
     db.from('plano_vendas_itens').select('*').eq('empresa_id', empresaId),
     db.from('plano_vendas_config').select('*').eq('empresa_id', empresaId),
     db.from('plano_vendas_registros').select('id, colaborador_id, item_id, data, criado_em').eq('empresa_id', empresaId).gte('data', `${anoMes}-01`).lte('data', fimDoMes(anoMes)),
+    db.from('push_inscricoes').select('colaborador_id').eq('empresa_id', empresaId).not('colaborador_id', 'is', null),
   ])
-  return { db, colabs: (colabs ?? []) as ColabVendas[], itens: (itens ?? []) as ItemPlano[], cfgs: (cfgs ?? []) as ConfigPlano[], regs: (regs ?? []) as RegistroVenda[] }
+  const comAvisos = new Set((insc ?? []).map((i) => i.colaborador_id as string))
+  return { db, colabs: ((colabs ?? []) as ColabVendas[]).map((c) => ({ ...c, avisos: comAvisos.has(c.id) })), itens: (itens ?? []) as ItemPlano[], cfgs: (cfgs ?? []) as ConfigPlano[], regs: (regs ?? []) as RegistroVenda[] }
 }
 
 export async function carregarVendasDia(empresaId: string, dia: string): Promise<VendasDia> {

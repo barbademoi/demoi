@@ -67,6 +67,11 @@ export function TelaHojeVendas({ v, hoje }: { v: VendasDia; hoje: string }) {
                     <p className="text-sm text-tf-suave">
                       {b.folga && b.vendas === 0 ? (ehHoje ? 'Folga hoje' : 'Folga') : b.vendas === 0 ? 'Nenhuma venda' : `${b.vendas} venda${b.vendas === 1 ? '' : 's'}`}
                     </p>
+                    {!b.avisos && (
+                      <p className="mt-0.5 text-xs font-bold text-[#B54708]" title="Ele não recebe os lembretes nem o Venda aprovada!">
+                        🔕 Notificações desligadas no celular dele
+                      </p>
+                    )}
                   </div>
                   <p className={`shrink-0 text-lg font-black ${b.cheio > 0 ? 'text-[#0E7A3B]' : 'text-tf-suave'}`}>{reais(b.cheio)}</p>
                 </div>

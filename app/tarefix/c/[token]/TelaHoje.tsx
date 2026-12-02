@@ -3,6 +3,7 @@
 import { detalhePlacar } from '@/lib/tarefix/placarTexto'
 import { useEffect, useRef, useState } from 'react'
 import { LogoExtrafix } from '@/components/extrafix/Logo'
+import { useVersaoNova } from '@/components/tarefix/useVersaoNova'
 import { createTarefixClient } from '@/lib/tarefix/supabase/client'
 import { comprimirImagem } from '@/lib/tarefix/imagem'
 import { dataPorExtenso, FUSO, somarDias } from '@/lib/tarefix/datas'
@@ -41,6 +42,8 @@ type Props = {
   marcaExtrafix?: boolean
   /** conta só Extrafix: sem tarefas, só o plano de vendas */
   soExtrafix?: boolean
+  /** versão publicada quando a tela abriu (recarrega sozinha se mudar) */
+  versao?: string
 }
 
 const horaSP = (iso: string) =>
@@ -119,10 +122,20 @@ async function enviarFoto(token: string, arquivo: File): Promise<string> {
   return prep.caminho
 }
 
-export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, agenda, marcaExtrafix = false, soExtrafix = false }: Props) {
+export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, agenda, marcaExtrafix = false, soExtrafix = false, versao }: Props) {
   const [estado, setEstado] = useState(inicial)
   const [ocupada, setOcupada] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
+  const depoisDeFalhar = useVersaoNova(versao, Boolean(ocupada), (t) => setErro(t), estado.hoje)
+  // erro aparece embaixo, por cima de tudo (quem toca num serviço lá embaixo não vê o topo)
+  useEffect(() => {
+    if (!erro) return
+    try {
+      navigator.vibrate?.(200)
+    } catch {
+      /* sem vibração */
+    }
+  }, [erro])
   const [fotoAberta, setFotoAberta] = useState<string | null>(null)
   const camera = useRef<HTMLInputElement>(null)
   const tarefaDaFoto = useRef<string | null>(null)
@@ -151,7 +164,9 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
       if (!r.ok) setErro(r.erro ?? 'Algo deu errado.')
       return r.ok
     } catch {
-      setErro('Sem conexão. Confira a internet e tente de novo.')
+      // app aberto desde antes de uma atualização: recarrega e pede para tocar de novo
+      if (await depoisDeFalhar(id.startsWith('pv-') ? 'O app foi atualizado e a venda não foi registrada. Toque de novo em "+1 vendi".' : 'O app foi atualizado. Faça de novo o que você tinha tocado.')) return false
+      setErro(id.startsWith('pv-') ? 'A venda NÃO foi registrada: sem conexão. Confira a internet e toque de novo.' : 'Sem conexão. Confira a internet e tente de novo.')
       return false
     } finally {
       setOcupada(null)
@@ -269,6 +284,7 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
       if (!r.ok) setErro(r.erro ?? 'Algo deu errado.')
     } catch {
       if (anterior) setEstado(anterior)
+      if (await depoisDeFalhar('O app foi atualizado. Faça de novo o que você tinha tocado.')) return
       setErro('Sem conexão. Confira a internet e tente de novo.')
     }
   }
@@ -643,9 +659,14 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
         </div>
       )}
 
-      <div className="mt-4">
-        <Erro texto={erro} />
-      </div>
+      {erro && (
+        <div role="alert" className="fixed inset-x-3 bottom-4 z-[60] mx-auto flex max-w-lg items-start gap-3 rounded-2xl bg-[#B42318] p-4 text-white shadow-[0_12px_40px_rgba(0,0,0,0.35)]">
+          <p className="flex-1 font-bold leading-snug">{erro}</p>
+          <button type="button" onClick={() => setErro(null)} className="shrink-0 rounded-xl bg-white/20 px-3 py-1.5 text-sm font-extrabold">
+            OK
+          </button>
+        </div>
+      )}
 
       {semPlano && !estado.folga && (
         <div className="mt-4 rounded-3xl bg-[#0B0B0C] p-6 text-center text-white">

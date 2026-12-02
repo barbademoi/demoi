@@ -8,7 +8,7 @@ import { cheioDe, dinheiroDoMes, resumoVendasMes, valorDe, type ConfigPlano, typ
  * faturamento da barbearia; a comissão aparece como informação secundária.
  */
 
-export type ColabVendas = { id: string; nome: string; foto_url: string | null }
+export type ColabVendas = { id: string; nome: string; foto_url: string | null; /** tem notificações ativas no celular */ avisos?: boolean }
 export type RegistroVenda = { id: string; colaborador_id: string; item_id: string; data: string; criado_em: string }
 
 export type VendaFeed = { id: string; hora: string; colaboradorId: string; colaborador: string; servico: string; cheio: number; comissao: number }
@@ -19,6 +19,8 @@ export type BarbeiroDia = {
   id: string
   nome: string
   foto_url: string | null
+  /** notificações ativas no celular dele (lembretes e "Venda aprovada!") */
+  avisos: boolean
   folga: boolean
   vendas: number
   cheio: number
@@ -87,6 +89,7 @@ export function montarVendasDia(
       id: c.id,
       nome: c.nome,
       foto_url: c.foto_url,
+      avisos: c.avisos !== false,
       folga: emFolga.has(c.id),
       vendas: hoje.length,
       cheio: soma(hoje.map((r) => (item.get(r.item_id) ? cheioDe(item.get(r.item_id)!) : 0))),
