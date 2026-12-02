@@ -13,7 +13,9 @@ export default async function Acessos() {
   return (
     <>
       <Titulo>Acessos de mentorados</Titulo>
-      <p className="-mt-3 mb-5 text-tf-suave">Cada mentorado ganha a própria empresa no Tarefix: vê só a equipe e os dados dele.</p>
+      <p className="-mt-3 mb-5 text-tf-suave">
+        Cada mentorado ganha a própria empresa no Tarefix: vê só a equipe e os dados dele. O <b>EXTRAFIX</b> (plano de vendas) só abre para quem você liberar aqui; para os outros aparece com cadeado e o aviso “em breve”.
+      </p>
       <GerenciarAcessos lista={lista} />
     </>
   )

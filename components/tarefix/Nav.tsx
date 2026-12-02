@@ -12,7 +12,9 @@ const I_MENTORIA = { href: '/tarefix/painel/mentoria', rotulo: 'Mentoria', icone
 const I_MENTORADOS = { href: '/tarefix/painel/acessos', rotulo: 'Acessos', icone: 'M12 2l7 3v6c0 5-3.5 9-7 11-3.5-2-7-6-7-11V5l7-3zM9 12l2 2 4-4' }
 const I_AJUDA = { href: '/tarefix/painel/como-usar', rotulo: 'Como usar', icone: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01' }
 const I_MEU_DIA = { href: '/tarefix/painel/meu-dia', rotulo: 'Meu dia', icone: 'M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4L7 17M17 7l1.4-1.4M12 16a4 4 0 100-8 4 4 0 000 8z' }
-const I_VENDAS = { href: '/tarefix/painel/vendas', rotulo: 'Plano de vendas', icone: 'M3 3v18h18M7 15l4-4 3 3 5-6' }
+const I_VENDAS = { href: '/tarefix/painel/vendas', rotulo: 'EXTRAFIX', icone: 'M3 3v18h18M7 15l4-4 3 3 5-6' }
+/** EXTRAFIX bloqueado (sem liberação do admin): cadeado no lugar do gráfico. */
+const I_VENDAS_BLOQUEADO = { ...I_VENDAS, icone: 'M6 11h12a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6a2 2 0 012-2zM8 11V7a4 4 0 018 0v4' }
 const I_MAIS = { href: '/tarefix/painel/mais', rotulo: 'Mais', icone: 'M5 12h.01M12 12h.01M19 12h.01' }
 
 export const ITENS = [
@@ -69,9 +71,9 @@ export function Sininho({ naoLidos }: { naoLidos: number }) {
 }
 
 /** Barra inferior no celular; coluna lateral no desktop. */
-export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true }: { nomeEmpresa: string; naoLidos: number; admin?: boolean; equipe?: boolean }) {
+export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extrafix = false }: { nomeEmpresa: string; naoLidos: number; admin?: boolean; equipe?: boolean; extrafix?: boolean }) {
   const pathname = usePathname() ?? ''
-  const base = equipe ? [ITENS[0], I_MEU_DIA, ...ITENS.slice(1, 5), I_VENDAS, ...ITENS.slice(5)] : [I_MEU_DIA, ITENS[4], ITENS[3], ITENS[6]]
+  const base = equipe ? [ITENS[0], I_MEU_DIA, ...ITENS.slice(1, 5), extrafix ? I_VENDAS : I_VENDAS_BLOQUEADO, ...ITENS.slice(5)] : [I_MEU_DIA, ITENS[4], ITENS[3], ITENS[6]]
   const itens = [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA]
   const celular = equipe ? ITENS_CELULAR : ITENS_CELULAR_SOLO
   return (

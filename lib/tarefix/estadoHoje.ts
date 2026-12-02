@@ -3,6 +3,7 @@ import { agoraSP, anoMesDe, diaFechado, hojeSP, mesAnterior, minutosParaFechamen
 import { gerarELerMes, gerarTarefasDoDia, lerDia, lerMes, placar, type Placar } from '@/lib/tarefix/tarefasDia'
 import { niveisOrdenados, situacaoBonus, type SituacaoBonus } from '@/lib/tarefix/bonus'
 import { carregarPlano, type PlanoTela } from '@/lib/tarefix/planoVendas'
+import { extrafixLiberado } from '@/lib/tarefix/extrafix'
 import type { Categoria, Colaborador, Empresa, ItemChecklist, TarefaDia, TomMensagens } from '@/lib/tarefix/tipos'
 
 // NÃO é 'use server': recebe o colaborador já validado e não pode virar
@@ -159,7 +160,7 @@ export async function montarEstado({ colaborador, empresa }: Ctx, gerar: boolean
     for (const a of assinadas ?? []) if (a.path && a.signedUrl) urls[a.path] = a.signedUrl
   }
 
-  const vendas = colaborador.eh_dono ? null : await carregarPlano(colaborador.id, hoje, db)
+  const vendas = colaborador.eh_dono || !extrafixLiberado(empresa) ? null : await carregarPlano(colaborador.id, hoje, db)
 
   return {
     hoje,

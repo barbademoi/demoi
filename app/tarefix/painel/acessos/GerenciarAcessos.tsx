@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react'
 import type { EmpresaAcesso, ResultadoConcessao } from '@/lib/tarefix/acessos'
 import { Erro, Interruptor, Modal, Vazio, useAcao, useAviso } from '@/components/tarefix/ui'
-import { concederAcessoAcao, definirAcessoAtivo } from './acoes'
+import { concederAcessoAcao, definirAcessoAtivo, definirExtrafix } from './acoes'
 
 const dataBR = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
 
@@ -67,6 +67,15 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
                     desde {dataBR(e.criado_em)} · {e.colaboradores} colaborador{e.colaboradores === 1 ? '' : 'es'}
                   </p>
                 </div>
+              </div>
+              <div className="mt-2 rounded-xl border border-[#0E7A3B]/30 bg-[#0E7A3B]/5 px-3">
+                <Interruptor
+                  rotulo={e.extrafix ? '💈 EXTRAFIX liberado' : '🔒 EXTRAFIX bloqueado'}
+                  descricao={e.extrafix ? 'Plano de vendas ligado para esta empresa.' : 'Ligar libera o plano de vendas (metas, lembretes e avisos de venda).'}
+                  ligado={e.extrafix}
+                  desabilitado={status.pendente}
+                  aoMudar={(v) => status.rodar(() => definirExtrafix(e.id, v), () => aviso.mostrar(v ? `EXTRAFIX liberado para ${e.nome}` : `EXTRAFIX bloqueado para ${e.nome}`))}
+                />
               </div>
               {!e.minha && (
                 <div className="mt-2">

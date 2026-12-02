@@ -25,3 +25,15 @@ export async function definirAcessoAtivo(empresaId: string, ativo: boolean): Pro
   revalidatePath('/tarefix/painel/acessos')
   return { ok: true }
 }
+
+/** Libera ou bloqueia o EXTRAFIX (plano de vendas) de uma empresa. Só o admin. */
+export async function definirExtrafix(empresaId: string, liberado: boolean): Promise<Resultado> {
+  const s = await donoOuErro()
+  if ('ok' in s) return s
+  if (!(await ehAdmin(s.userId))) return { ok: false, erro: 'Só o administrador pode liberar o EXTRAFIX.' }
+  const { error } = await createTarefixAdmin().from('empresas').update({ extrafix: liberado }).eq('id', empresaId)
+  if (error) return { ok: false, erro: error.message }
+  revalidatePath('/tarefix/painel/acessos')
+  revalidatePath('/tarefix/painel', 'layout')
+  return { ok: true }
+}

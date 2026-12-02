@@ -11,6 +11,7 @@ export type Empresa = {
   liberar_continuas_min: number // minutos antes do fechamento em que libera o check das tarefas do dia todo
   push_tipos?: Record<string, boolean> // quais notificações push estão ligadas
   ativo?: boolean // false = acesso suspenso pelo admin
+  extrafix?: boolean // EXTRAFIX (plano de vendas) liberado pelo admin
   pessoal?: Partial<ConfigPessoal> // lembretes do Meu dia
   criado_em: string
 }

@@ -6,7 +6,6 @@ import { ehAdmin } from '@/lib/tarefix/acessos'
 export const metadata = { title: 'Mais' }
 
 const LINKS = [
-  { href: '/tarefix/painel/vendas', titulo: 'Plano de vendas', texto: 'Vendas de hoje e do mês, metas de cada um e lembrete de hora em hora' },
   { href: '/tarefix/painel/mes', titulo: 'Mês da equipe', texto: 'Percentual de cada um, bônus e fechamento' },
   { href: '/tarefix/painel/historico', titulo: 'Histórico', texto: 'Como foi um dia de cada colaborador' },
   { href: '/tarefix/painel/funcoes', titulo: 'Funções', texto: 'Atendimento, Limpeza, Caixa…' },
@@ -16,14 +15,20 @@ const LINKS = [
 ]
 
 export default async function Mais() {
-  const { userId } = await exigirDono()
+  const { userId, empresa } = await exigirDono()
+  // EXTRAFIX (plano de vendas): liberado pelo admin; sem liberação aparece com cadeado e abre o aviso "em breve"
+  const extrafix = empresa.extrafix === true
+  const LINKS_COM_EXTRAFIX = [
+    { href: '/tarefix/painel/vendas', titulo: extrafix ? 'EXTRAFIX' : '🔒 EXTRAFIX', texto: extrafix ? 'Plano de vendas: vendas de hoje e do mês, metas e lembrete de hora em hora' : 'Plano de vendas da equipe · em breve' },
+    ...LINKS,
+  ]
   const links = (await ehAdmin(userId))
     ? [
         { href: '/tarefix/painel/mentoria', titulo: 'Mentoria', texto: 'Missões, prazos e reuniões dos mentorados' },
-        ...LINKS,
+        ...LINKS_COM_EXTRAFIX,
         { href: '/tarefix/painel/acessos', titulo: 'Acessos', texto: 'Conceder e suspender acessos ao Tarefix' },
       ]
-    : LINKS
+    : LINKS_COM_EXTRAFIX
   return (
     <>
       <Titulo>Mais</Titulo>

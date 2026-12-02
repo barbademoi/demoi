@@ -25,7 +25,7 @@ export default async function PainelLayout({ children }: { children: React.React
           <Sininho naoLidos={naoLidos} />
         </div>
       </header>
-      <Nav nomeEmpresa={empresa.nome} naoLidos={naoLidos} admin={admin} equipe={equipe > 0} />
+      <Nav nomeEmpresa={empresa.nome} naoLidos={naoLidos} admin={admin} equipe={equipe > 0} extrafix={empresa.extrafix === true} />
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 lg:px-8 lg:pb-12 lg:pt-10">{children}</main>
     </div>
   )

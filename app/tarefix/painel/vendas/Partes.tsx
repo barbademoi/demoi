@@ -20,8 +20,9 @@ const ABAS = [
 export function CabecalhoVendas({ aba }: { aba: (typeof ABAS)[number]['id'] }) {
   return (
     <>
-      <Titulo>💈 Plano de vendas</Titulo>
-      <nav className="-mt-2 mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-tf-card p-1" aria-label="Plano de vendas">
+      <Titulo>💈 EXTRAFIX</Titulo>
+      <p className="-mt-4 mb-4 text-sm font-bold text-tf-suave">Plano de vendas da equipe</p>
+      <nav className="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-tf-card p-1" aria-label="EXTRAFIX">
         {ABAS.map((a) => (
           <Link
             key={a.id}
