@@ -133,7 +133,9 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
   /* ------------------------------ Meu dia ------------------------------ */
   const pessoal = estado.pessoal
   // Só plano de vendas (barbeiro sem tarefas): a tela é a do plano, sem placar/abas/dias de tarefas
-  const soVendas = estado.soVendas && !pessoal
+  // conta só Extrafix: nunca mostra a tela de tarefas (sem plano ainda = aviso)
+  const soVendas = (estado.soVendas || extrafix) && !pessoal
+  const semPlano = extrafix && !pessoal && !estado.vendas
   const [filtro, setFiltro] = useState<string | null>(null)
   const visiveis = filtro ? estado.tarefas.filter((t) => t.categoria_id === filtro) : estado.tarefas
   const categoriasUsadas = new Set(estado.tarefas.map((t) => t.categoria_id).filter((x): x is string => Boolean(x)))
@@ -571,7 +573,9 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
       <p className="mt-5 min-h-[2.5em] text-2xl font-extrabold leading-tight tracking-tight" aria-live="polite">
         {estado.folga
           ? `Hoje é folga, ${primeiroNome}. Bom descanso!`
-          : soVendas
+          : semPlano
+            ? `${saudacao()}, ${primeiroNome}!`
+            : soVendas
             ? `${saudacao()}, ${primeiroNome}! Ofereça um extra para cada cliente.`
             : estado.tarefas.length === 0
             ? `${saudacao()}, ${primeiroNome}! Nenhuma tarefa para hoje.`
@@ -640,6 +644,13 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
       <div className="mt-4">
         <Erro texto={erro} />
       </div>
+
+      {semPlano && !estado.folga && (
+        <div className="mt-4 rounded-3xl bg-[#0B0B0C] p-6 text-center text-white">
+          <p className="text-lg font-extrabold">Seu plano de vendas está quase pronto</p>
+          <p className="mt-2 text-sm text-white/70">Assim que o dono montar, ele aparece aqui: o que oferecer, a frase pronta e quanto você ganha em cada venda.</p>
+        </div>
+      )}
 
       {estado.vendas && !estado.folga && (
         <PlanoVendas
