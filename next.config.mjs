@@ -12,6 +12,8 @@ const nextConfig = {
   // mostra o SQL de instalação com botão "Copiar").
   webpack(config) {
     config.module.rules.push({ test: /\.sql$/, type: 'asset/source' })
+    // Calculadora do Extrafix (/extra): o HTML publicado é servido como texto.
+    config.module.rules.push({ test: /public[\\/]extra[\\/].*\.html$/, type: 'asset/source' })
     return config
   },
   // Cache-Control headers para evitar que navegadores agressivos (Safari iOS)
