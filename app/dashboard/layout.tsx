@@ -16,5 +16,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const acesso = await verificarAssinatura()
   if (!acesso.liberado) redirect('/assinatura')
 
+  // WhatsApp obrigatório. Fica DEPOIS da assinatura porque quem está sem
+  // acesso tem outro assunto a resolver antes — mandar pro cadastro de
+  // telefone alguém que nem entra no sistema seria pedir dado por nada.
+  //
+  // A trava mora aqui, e não no middleware, por dois motivos: o middleware
+  // roda no Edge e teria de consultar o banco a cada requisição (foi o que
+  // derrubou o site em 24/11), e aqui a resposta já vem de graça na consulta
+  // que o `verificarAssinatura` faz de qualquer jeito.
+  if (acesso.whatsappPendente) redirect('/whatsapp')
+
   return <div className="bm-theme min-h-screen">{children}</div>
 }
