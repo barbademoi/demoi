@@ -53,7 +53,23 @@ export type Mensagem = {
   icone?: string
 }
 
-type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string }
+type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string; app?: string | null }
+
+const ICONE_DO_EXTRAFIX = '/extrafix/icone-192.png'
+
+/**
+ * Inscrições do dono certas para a marca do aviso: venda → app Extrafix,
+ * tarefa → app Tarefix. Se ele não tem o app daquela marca, vai para o que tiver.
+ */
+export function paraMarca<T extends { app?: string | null }>(inscricoes: T[], marca: 'tarefix' | 'extrafix'): T[] {
+  const certas = inscricoes.filter((i) => (i.app === 'extrafix' ? 'extrafix' : 'tarefix') === marca)
+  return certas.length ? certas : inscricoes
+}
+
+/** Marca do aviso: os do Extrafix saem com o ícone dele. */
+export function marcaDaMensagem(msg: { icone?: string }): 'tarefix' | 'extrafix' {
+  return msg.icone === ICONE_DO_EXTRAFIX ? 'extrafix' : 'tarefix'
+}
 
 /** Envia para as inscrições dadas; remove as que o navegador invalidou. */
 export type FalhaPush = { servico: string; status: number | null; motivo: string }
@@ -116,7 +132,7 @@ export async function inscricoesDoColaborador(colaboradorId: string, db: Db = cr
 }
 
 export async function inscricoesDosDonos(empresaId: string, db: Db = createTarefixAdmin()) {
-  const { data } = await db.from('push_inscricoes').select('id, endpoint, p256dh, auth').eq('empresa_id', empresaId).not('dono_id', 'is', null)
+  const { data } = await db.from('push_inscricoes').select('id, endpoint, p256dh, auth, app').eq('empresa_id', empresaId).not('dono_id', 'is', null)
   return (data ?? []) as Inscricao[]
 }
 
@@ -136,7 +152,7 @@ export async function avisarDonos(empresa: { id: string; push_tipos?: unknown },
   try {
     if (!tiposLigados(empresa.push_tipos)[tipo]) return
     const db = createTarefixAdmin()
-    await enviar(await inscricoesDosDonos(empresa.id, db), msg, db)
+    await enviar(paraMarca(await inscricoesDosDonos(empresa.id, db), marcaDaMensagem(msg)), msg, db)
   } catch (e) {
     console.error('[tarefix push] dono', e)
   }

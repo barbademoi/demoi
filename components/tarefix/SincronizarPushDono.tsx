@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { chaveParaBytes } from '@/components/tarefix/AtivarNotificacoes'
 import { ativarPushDono, chavePushDono } from '@/app/tarefix/painel/acoesPush'
+import { appDoAparelho } from '@/lib/tarefix/appDoAparelho'
 
 /**
  * Toda vez que o dono abre o painel com as notificações já permitidas,
@@ -14,6 +15,7 @@ import { ativarPushDono, chavePushDono } from '@/app/tarefix/painel/acoesPush'
 export function SincronizarPushDono() {
   useEffect(() => {
     let cancelado = false
+    const app = appDoAparelho() // grava o ?app=extrafix mesmo sem permissão ainda
     ;(async () => {
       try {
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return
@@ -26,7 +28,7 @@ export function SincronizarPushDono() {
           if (!k.ok || cancelado) return
           sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(k.chave) })
         }
-        if (!cancelado) await ativarPushDono(sub.toJSON(), navigator.userAgent)
+        if (!cancelado) await ativarPushDono(sub.toJSON(), navigator.userAgent, app)
       } catch {
         /* sem suporte ou sem rede: tenta na próxima abertura */
       }

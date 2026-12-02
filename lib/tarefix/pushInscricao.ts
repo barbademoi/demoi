@@ -21,7 +21,9 @@ export function validarInscricao(s: InscricaoNavegador): { endpoint: string; p25
 export async function gravarInscricao(
   dono: { empresa_id: string; dono_id?: string; colaborador_id?: string; mentorado_id?: string },
   sub: InscricaoNavegador,
-  navegador: string
+  navegador: string,
+  /** app da tela inicial de onde veio (dono): 'extrafix' ou Tarefix (null) */
+  app: 'extrafix' | null = null
 ): Promise<{ ok: true } | { ok: false; erro: string }> {
   const v = validarInscricao(sub)
   if (!v) return { ok: false, erro: 'Não consegui ativar neste aparelho.' }
@@ -37,6 +39,7 @@ export async function gravarInscricao(
         p256dh: v.p256dh,
         auth: v.auth,
         navegador: navegador.slice(0, 200),
+        app,
       },
       { onConflict: 'endpoint' }
     )
