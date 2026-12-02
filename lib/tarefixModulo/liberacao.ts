@@ -34,7 +34,7 @@ export async function suspenderTarefixDoDono(userId: string): Promise<void> {
  * Avisa o administrador do Tarefix (sininho + celular) que entrou um pedido.
  * Nunca lança erro: o pedido do cliente não pode falhar por causa do aviso.
  */
-export async function avisarAdminTarefix(texto: string): Promise<void> {
+export async function avisarAdminTarefix(texto: string, push?: { titulo: string; corpo: string; url: string; icone?: string; tag?: string }): Promise<void> {
   try {
     const db = createTarefixAdmin()
     const { data: admins } = await db.from('admins').select('user_id')
@@ -43,9 +43,9 @@ export async function avisarAdminTarefix(texto: string): Promise<void> {
     const { data: donos } = await db.from('donos').select('empresa_id').in('id', ids)
     const empresas = Array.from(new Set((donos ?? []).map((x) => x.empresa_id as string)))
     for (const empresaId of empresas) {
-      await db.from('avisos').insert({ empresa_id: empresaId, tipo: 'geral', texto, link: '/admin/tarefix', chave: `tarefix-pedido:${Date.now()}` })
+      await db.from('avisos').insert({ empresa_id: empresaId, tipo: 'geral', texto, link: push?.url ?? '/admin/tarefix', chave: `tarefix-pedido:${Date.now()}` })
       const { data: empresa } = await db.from('empresas').select('id, push_tipos').eq('id', empresaId).maybeSingle()
-      if (empresa) await avisarDonos(empresa, 'extra', { titulo: 'Novo pedido do Tarefix', corpo: `${texto} · confira o Pix`, url: '/admin/tarefix', tag: 'tarefix-pedido' })
+      if (empresa) await avisarDonos(empresa, 'extra', push ?? { titulo: 'Novo pedido do Tarefix', corpo: `${texto} · confira o Pix`, url: '/admin/tarefix', tag: 'tarefix-pedido' })
     }
   } catch (e) {
     console.error('[tarefix-modulo] aviso ao admin', e)

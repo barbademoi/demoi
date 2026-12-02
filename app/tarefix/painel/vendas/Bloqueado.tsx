@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { EXTRAFIX_PRECO_LABEL } from '@/lib/tarefix/extrafix'
 
 /** Cadeado (usado no menu e no aviso). */
 export function IconeCadeado({ className = 'h-6 w-6' }: { className?: string }) {
@@ -32,8 +31,8 @@ export function ExtrafixBloqueado({ vencidoEm = null }: { vencidoEm?: string | n
           <li>📊 Vendas do dia e do mês, com ranking</li>
         </ul>
         {vencidoEm && (
-          <a href="/extrafix#comprar" className="mt-6 flex min-h-[52px] items-center justify-center rounded-xl bg-[#39FF14] px-5 font-bold text-[#0B0B0C]">
-            Renovar por {EXTRAFIX_PRECO_LABEL}/ano
+          <a href="/extrafix/comprar#comprar" className="mt-6 flex min-h-[52px] items-center justify-center rounded-xl bg-[#39FF14] px-5 font-bold text-[#0B0B0C]">
+            Renovar o Extrafix
           </a>
         )}
       </section>

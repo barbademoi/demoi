@@ -44,8 +44,4 @@ export function motivoBloqueio(empresa: EmpresaProdutos): string {
   return extrafixVencido(empresa) ? AVISO_VENCIDO : AVISO_BLOQUEADO
 }
 
-/** Preço: R$ 97/ano no lançamento; depois R$ 147/ano. */
-export const EXTRAFIX_LANCAMENTO = true
-export const EXTRAFIX_PRECO_CENTS = EXTRAFIX_LANCAMENTO ? 9700 : 14700
-export const EXTRAFIX_PRECO_LABEL = EXTRAFIX_LANCAMENTO ? 'R$ 97' : 'R$ 147'
-export const EXTRAFIX_PRECO_DEPOIS_LABEL = 'R$ 147'
+// Preço e datas do lançamento: lib/tarefix/extrafixLancamento.ts

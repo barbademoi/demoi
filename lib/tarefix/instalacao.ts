@@ -23,9 +23,10 @@ import sql20 from '@/supabase/tarefix/020_sem_bonus.sql'
 import sql21 from '@/supabase/tarefix/021_extrafix.sql'
 import sql22 from '@/supabase/tarefix/022_extrafix_catalogo.sql'
 import sql23 from '@/supabase/tarefix/023_extrafix_produto.sql'
+import sql24 from '@/supabase/tarefix/024_extrafix_lancamento.sql'
 
 /** SQL completo de instalação, numa transação só (se der erro, nada fica pela metade). */
-export const SQL_INSTALACAO = ['begin;', sql1, sql2, sql3, sql4, sql5, sql6, sql7, sql8, sql9, sql10, sql11, sql12, sql13, sql14, sql15, sql16, sql17, sql18, sql19, sql20, sql21, sql22, sql23, 'commit;'].join('\n\n')
+export const SQL_INSTALACAO = ['begin;', sql1, sql2, sql3, sql4, sql5, sql6, sql7, sql8, sql9, sql10, sql11, sql12, sql13, sql14, sql15, sql16, sql17, sql18, sql19, sql20, sql21, sql22, sql23, sql24, 'commit;'].join('\n\n')
 
 export const VARIAVEIS = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'] as const
 
