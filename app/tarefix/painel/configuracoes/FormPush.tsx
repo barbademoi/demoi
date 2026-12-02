@@ -7,12 +7,15 @@ import type { TipoPush } from '@/lib/tarefix/push'
 import { ativarPushDono, chavePushDono, desativarPushDono, salvarTiposPush, testarPushDono } from '../acoesPush'
 import { appDoAparelho } from '@/lib/tarefix/appDoAparelho'
 
+export type AparelhoDono = { id: string; nome: string; status: string; mudo: boolean }
+
 type Props = {
   tipos: Record<TipoPush, boolean>
   lista: { tipo: TipoPush; rotulo: string; para: 'colaborador' | 'dono' }[]
+  aparelhos?: AparelhoDono[]
 }
 
-export function FormPush({ tipos: inicial, lista }: Props) {
+export function FormPush({ tipos: inicial, lista, aparelhos = [] }: Props) {
   const [tipos, setTipos] = useState(inicial)
   const salvar = useAcao()
   const teste = useAcao()
@@ -49,6 +52,20 @@ export function FormPush({ tipos: inicial, lista }: Props) {
         Cada colaborador ativa no próprio celular, pelo link dele. No iPhone é preciso adicionar o Tarefix à tela inicial primeiro.
       </p>
       <Erro texto={salvar.erro} />
+
+      {aparelhos.length > 0 && (
+        <div>
+          <p className="tf-rotulo">Seus aparelhos</p>
+          <ul className="divide-y divide-tf-borda rounded-2xl border border-tf-borda">
+            {aparelhos.map((a) => (
+              <li key={a.id} className="px-4 py-3">
+                <p className="font-bold">{a.nome}</p>
+                <p className={`text-sm ${a.mudo ? 'font-bold text-[#B54708]' : 'text-tf-suave'}`}>{a.status}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <button
         type="button"
