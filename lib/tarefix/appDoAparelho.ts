@@ -9,6 +9,8 @@ const CHAVE = 'tarefix:app'
 export function appDoAparelho(): 'extrafix' | null {
   try {
     if (new URLSearchParams(window.location.search).get('app') === 'extrafix') window.localStorage.setItem(CHAVE, 'extrafix')
+    // o app Tarefix acabou de abrir pela tela inicial (começa no painel, sem vir de outra página): não é o Extrafix
+    else if (aberturaPelaTelaInicial() && window.location.pathname.startsWith('/tarefix')) window.localStorage.removeItem(CHAVE)
     return window.localStorage.getItem(CHAVE) === 'extrafix' ? 'extrafix' : null
   } catch {
     return null
@@ -21,6 +23,11 @@ export function marcarAppExtrafix() {
   } catch {
     /* sem memória: segue */
   }
+}
+
+/** O app acabou de ser aberto pela tela inicial (e não chegou aqui por um link de dentro dele)? */
+export function aberturaPelaTelaInicial(): boolean {
+  return abertoComoApp() && !document.referrer
 }
 
 /** Aberto como app (tela inicial), e não numa aba do navegador? */
