@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { donoOuErro, type Resultado } from '@/lib/tarefix/dono'
 import { CONFIG_PADRAO, diasDeTrabalho, lerConfig, lerItens, nivelPorId, simularNivel, type NivelId } from '@/lib/tarefix/planoVendas'
 import { anoMesDe, hojeSP } from '@/lib/tarefix/datas'
+import { AVISO_BLOQUEADO, extrafixLiberado } from '@/lib/tarefix/extrafix'
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 const diasValidos = (d: unknown) => (Array.isArray(d) ? Array.from(new Set(d.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))).sort() : [])
@@ -11,6 +12,7 @@ const diasValidos = (d: unknown) => (Array.isArray(d) ? Array.from(new Set(d.map
 async function colabDaEmpresa(colaboradorId: string) {
   const s = await donoOuErro()
   if ('ok' in s) return s
+  if (!extrafixLiberado(s.empresa)) return { ok: false as const, erro: AVISO_BLOQUEADO }
   const { data: c } = await s.db.from('colaboradores').select('id, empresa_id, eh_dono').eq('id', colaboradorId).maybeSingle()
   if (!c || c.empresa_id !== s.empresa.id || c.eh_dono) return { ok: false as const, erro: 'Colaborador não encontrado.' }
   return { s, c }

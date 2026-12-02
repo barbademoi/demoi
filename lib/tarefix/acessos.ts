@@ -101,12 +101,14 @@ export type EmpresaAcesso = {
   dono: { nome: string; email: string } | null
   colaboradores: number
   minha: boolean
+  /** EXTRAFIX (plano de vendas) liberado. */
+  extrafix: boolean
 }
 
 export async function listarAcessos(adminEmpresaId: string): Promise<EmpresaAcesso[]> {
   const db = createTarefixAdmin()
   const [{ data: empresas }, { data: donos }, { data: colabs }] = await Promise.all([
-    db.from('empresas').select('id, nome, ativo, criado_em').order('criado_em', { ascending: false }),
+    db.from('empresas').select('id, nome, ativo, criado_em, extrafix').order('criado_em', { ascending: false }),
     db.from('donos').select('empresa_id, nome, email'),
     db.from('colaboradores').select('empresa_id').eq('ativo', true).eq('eh_dono', false),
   ])
@@ -121,5 +123,6 @@ export async function listarAcessos(adminEmpresaId: string): Promise<EmpresaAces
     dono: donoPor[e.id] ?? null,
     colaboradores: qtd[e.id] ?? 0,
     minha: e.id === adminEmpresaId,
+    extrafix: e.extrafix === true,
   }))
 }

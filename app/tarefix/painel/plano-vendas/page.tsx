@@ -4,13 +4,16 @@ import { hojeSP } from '@/lib/tarefix/datas'
 import { CONFIG_PADRAO, lerConfig, lerItens, lerRegistrosMes } from '@/lib/tarefix/planoVendas'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { CabecalhoVendas } from '../vendas/Partes'
+import { ExtrafixBloqueado } from '../vendas/Bloqueado'
+import { extrafixLiberado } from '@/lib/tarefix/extrafix'
 import { EditorPlano } from './EditorPlano'
 
-export const metadata = { title: 'Vendas · Planos' }
+export const metadata = { title: 'EXTRAFIX · Planos' }
 export const dynamic = 'force-dynamic'
 
 export default async function PlanoVendasPage({ searchParams }: { searchParams: { c?: string } }) {
   const { db, empresa } = await exigirDono()
+  if (!extrafixLiberado(empresa)) return <ExtrafixBloqueado />
   const { data: colabs } = await db.from('colaboradores').select('id, nome, sem_bonus').eq('empresa_id', empresa.id).eq('ativo', true).eq('eh_dono', false).order('nome')
   const lista = colabs ?? []
   const atual = lista.find((c) => c.id === searchParams.c) ?? lista[0] ?? null

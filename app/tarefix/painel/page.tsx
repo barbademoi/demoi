@@ -6,6 +6,7 @@ import { carregarPainelHoje, DIAS_PAINEL_PARA_TRAS } from '@/lib/tarefix/painelH
 import { Titulo } from '@/components/tarefix/ui'
 import { PainelHojeCliente } from './PainelHojeCliente'
 import { carregarVendasDia, temPlanoVendas } from '@/lib/tarefix/vendasPainel'
+import { extrafixLiberado } from '@/lib/tarefix/extrafix'
 
 export const metadata = { title: 'Hoje' }
 
@@ -34,7 +35,7 @@ export default async function PainelHoje({ searchParams }: { searchParams: { c?:
   const podeVoltar = anterior >= somarDias(hoje, -DIAS_PAINEL_PARA_TRAS)
   const seta = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl font-bold hover:bg-tf-marca-clara'
   // atalho para o módulo Plano de vendas (separado das tarefas)
-  const vendas = painel && (await temPlanoVendas(empresa.id)) ? await carregarVendasDia(empresa.id, dia) : null
+  const vendas = painel && extrafixLiberado(empresa) && (await temPlanoVendas(empresa.id)) ? await carregarVendasDia(empresa.id, dia) : null
 
   return (
     <>
@@ -94,7 +95,7 @@ export default async function PainelHoje({ searchParams }: { searchParams: { c?:
         >
           <span className="text-2xl" aria-hidden>💈</span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-black uppercase tracking-[0.18em] text-[#b9ffb0]">Plano de vendas</span>
+            <span className="block text-xs font-black uppercase tracking-[0.18em] text-[#b9ffb0]">EXTRAFIX · Plano de vendas</span>
             <span className="block font-extrabold">
               {vendas.total.vendas} venda{vendas.total.vendas === 1 ? '' : 's'} {ehHoje ? 'hoje' : 'no dia'} ·{' '}
               <span style={{ color: '#39FF14' }}>{vendas.total.cheio.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>

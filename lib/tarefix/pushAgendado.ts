@@ -1,4 +1,5 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
+import { extrafixLiberado } from '@/lib/tarefix/extrafix'
 import { agoraSP, dataCurta, diaFechado, minutosDeHorario, minutosParaFechamento, somarDias } from '@/lib/tarefix/datas'
 import { gerarTarefasDoDia, lerDia } from '@/lib/tarefix/tarefasDia'
 import { garantirResumoDiario } from '@/lib/tarefix/painelHoje'
@@ -101,7 +102,7 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     }
 
     /* ---------------------------- plano de vendas ---------------------------- */
-    if (idsColab.length) await lembretesPlanoVendas(empresa, porColab, ref, db, res)
+    if (idsColab.length && extrafixLiberado(empresa)) await lembretesPlanoVendas(empresa, porColab, ref, db, res)
 
     /* --------------------------------- dono --------------------------------- */
     const donos = inscricoes.filter((i) => i.dono_id)
