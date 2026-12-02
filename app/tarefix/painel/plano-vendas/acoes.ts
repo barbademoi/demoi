@@ -5,6 +5,7 @@ import { donoOuErro, type Resultado } from '@/lib/tarefix/dono'
 import { CONFIG_PADRAO, diasDeTrabalho, lerConfig, lerItens, nivelPorId, simularNivel, type NivelId } from '@/lib/tarefix/planoVendas'
 import { anoMesDe, hojeSP } from '@/lib/tarefix/datas'
 import { AVISO_BLOQUEADO, extrafixLiberado } from '@/lib/tarefix/extrafix'
+import { camposParaPlano, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 const diasValidos = (d: unknown) => (Array.isArray(d) ? Array.from(new Set(d.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))).sort() : [])
@@ -18,13 +19,20 @@ async function colabDaEmpresa(colaboradorId: string) {
   return { s, c }
 }
 
-export type DadosItem = { id?: string; titulo: string; dica: string; tipo: 'dia' | 'mes'; dias_semana: number[]; meta_mes: number | null; ativo: boolean; comissao: number | null; rapido: boolean }
+export type DadosItem = { id?: string; catalogo_id?: string | null; titulo: string; dica: string; tipo: 'dia' | 'mes'; dias_semana: number[]; meta_mes: number | null; ativo: boolean; comissao: number | null; rapido: boolean }
 
 export async function salvarItemPlano(colaboradorId: string, d: DadosItem): Promise<Resultado> {
   const r = await colabDaEmpresa(colaboradorId)
   if ('ok' in r) return r
-  const titulo = d.titulo.trim().slice(0, 120)
-  if (titulo.length < 2) return { ok: false, erro: 'Diga qual serviço ele deve oferecer.' }
+  // item do catálogo: nome, preço, comissão, rápido e frase vêm de lá
+  let doCatalogo: ReturnType<typeof camposParaPlano> | null = null
+  if (d.catalogo_id) {
+    const { data: c } = await r.s.db.from('extrafix_catalogo').select('*').eq('id', d.catalogo_id).eq('empresa_id', r.s.empresa.id).maybeSingle()
+    if (!c) return { ok: false, erro: 'Esse item não está mais no catálogo.' }
+    doCatalogo = camposParaPlano(c as ItemCatalogo)
+  }
+  const titulo = (doCatalogo?.titulo ?? d.titulo).trim().slice(0, 120)
+  if (titulo.length < 2) return { ok: false, erro: 'Escolha o serviço ou produto do catálogo.' }
   const tipo = d.tipo === 'mes' ? 'mes' : 'dia'
   const meta = tipo === 'mes' ? Math.round(Number(d.meta_mes)) : null
   if (tipo === 'mes' && (!Number.isFinite(meta) || (meta as number) < 1 || (meta as number) > 999)) return { ok: false, erro: 'Quantas vendas no mês? (1 a 999)' }
@@ -39,11 +47,32 @@ export async function salvarItemPlano(colaboradorId: string, d: DadosItem): Prom
     ativo: d.ativo !== false,
     comissao: d.comissao !== null && Number.isFinite(Number(d.comissao)) && Number(d.comissao) > 0 ? Math.min(9999, Math.round(Number(d.comissao) * 100) / 100) : null,
     rapido: Boolean(d.rapido),
+    ...(doCatalogo ? { ...doCatalogo, titulo, dica: doCatalogo.dica, catalogo_id: d.catalogo_id } : {}),
   }
   const q = r.s.db.from('plano_vendas_itens')
   const { error } = d.id ? await q.update(linha).eq('id', d.id).eq('colaborador_id', colaboradorId) : await q.insert(linha)
   if (error) return { ok: false, erro: 'Não consegui salvar.' }
   // primeiro item: cria a configuração do lembrete com o padrão
+  await r.s.db.from('plano_vendas_config').upsert({ colaborador_id: colaboradorId, empresa_id: r.s.empresa.id, ...CONFIG_PADRAO }, { onConflict: 'colaborador_id', ignoreDuplicates: true })
+  revalidatePath('/tarefix/painel/plano-vendas')
+  return { ok: true }
+}
+
+/** Plano novo: coloca todos os itens ativos do catálogo (meta do mês 1; depois o nível acerta). */
+export async function montarPlanoDoCatalogo(colaboradorId: string): Promise<Resultado> {
+  const r = await colabDaEmpresa(colaboradorId)
+  if ('ok' in r) return r
+  const [{ data: cat }, itens] = await Promise.all([
+    r.s.db.from('extrafix_catalogo').select('*').eq('empresa_id', r.s.empresa.id).eq('ativo', true).order('ordem').order('nome'),
+    lerItens(colaboradorId, r.s.db),
+  ])
+  const ja = new Set(itens.map((i) => i.catalogo_id).filter(Boolean))
+  const novos = ((cat ?? []) as ItemCatalogo[]).filter((c) => !ja.has(c.id))
+  if (!novos.length) return { ok: false, erro: 'Cadastre os serviços e produtos no Catálogo primeiro.' }
+  const { error } = await r.s.db.from('plano_vendas_itens').insert(
+    novos.map((c, k) => ({ ...camposParaPlano(c), empresa_id: r.s.empresa.id, colaborador_id: colaboradorId, catalogo_id: c.id, tipo: 'mes', dias_semana: [], meta_mes: 1, ativo: true, ordem: itens.length + k })),
+  )
+  if (error) return { ok: false, erro: 'Não consegui montar o plano.' }
   await r.s.db.from('plano_vendas_config').upsert({ colaborador_id: colaboradorId, empresa_id: r.s.empresa.id, ...CONFIG_PADRAO }, { onConflict: 'colaborador_id', ignoreDuplicates: true })
   revalidatePath('/tarefix/painel/plano-vendas')
   return { ok: true }
@@ -84,7 +113,7 @@ export async function aplicarNivelPlano(colaboradorId: string, d: { nivel: Nivel
   if (!Number.isFinite(clientes) || clientes < 1 || clientes > 5000) return { ok: false, erro: 'Quantos clientes ele atende por mês?' }
   const base = d.base_extras_mes !== null && Number.isFinite(Number(d.base_extras_mes)) && Number(d.base_extras_mes) >= 0 ? Math.round(Number(d.base_extras_mes) * 100) / 100 : null
   const [itens, cfg] = await Promise.all([lerItens(colaboradorId, r.s.db), lerConfig(colaboradorId, r.s.db)])
-  if (!itens.some((i) => i.ativo && i.tipo === 'mes' && i.rapido)) return { ok: false, erro: 'Marque pelo menos um serviço como "extra rápido".' }
+  if (!itens.some((i) => i.ativo && i.tipo === 'mes' && (i.rapido || i.natureza === 'produto'))) return { ok: false, erro: 'O plano precisa de pelo menos um serviço feito na hora ou um produto.' }
   const mes = anoMesDe(hojeSP())
   const dias = diasDeTrabalho(mes, `${mes}-01`, cfg?.dias_semana ?? CONFIG_PADRAO.dias_semana).length
   const sim = simularNivel(itens, clientes, nivel.id, dias, base)

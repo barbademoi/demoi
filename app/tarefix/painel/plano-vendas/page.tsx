@@ -7,6 +7,7 @@ import { CabecalhoVendas } from '../vendas/Partes'
 import { ExtrafixBloqueado } from '../vendas/Bloqueado'
 import { extrafixLiberado } from '@/lib/tarefix/extrafix'
 import { EditorPlano } from './EditorPlano'
+import type { ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 
 export const metadata = { title: 'EXTRAFIX · Planos' }
 export const dynamic = 'force-dynamic'
@@ -20,6 +21,7 @@ export default async function PlanoVendasPage({ searchParams }: { searchParams: 
   const hoje = hojeSP()
   const admin = createTarefixAdmin()
   const [itens, cfg, regs] = atual ? await Promise.all([lerItens(atual.id, admin), lerConfig(atual.id, admin), lerRegistrosMes(atual.id, hoje, admin)]) : [[], null, []]
+  const { data: catalogo } = await db.from('extrafix_catalogo').select('*').eq('empresa_id', empresa.id).eq('ativo', true).order('ordem').order('nome')
 
   return (
     <>
@@ -56,6 +58,7 @@ export default async function PlanoVendasPage({ searchParams }: { searchParams: 
               config={cfg ? { ...cfg, hora_inicio: cfg.hora_inicio.slice(0, 5), hora_fim: cfg.hora_fim.slice(0, 5) } : { colaborador_id: atual.id, empresa_id: empresa.id, ...CONFIG_PADRAO }}
               registros={regs.map((r) => ({ item_id: r.item_id, data: r.data }))}
               hoje={hoje}
+              catalogo={(catalogo ?? []) as ItemCatalogo[]}
             />
           )}
         </>

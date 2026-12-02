@@ -2,10 +2,12 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { ChipsDias, Erro, Interruptor, Modal, resumoDias, useAcao } from '@/components/tarefix/ui'
-import { COMISSAO_SUGERIDA, NIVEIS, RAPIDO_POR_PADRAO, categoriaDe, diasDeTrabalho, nivelPorId, simularNivel, valeHoje, valorDe, valorDoPlano, type ConfigPlano, type ItemPlano, type NivelId } from '@/lib/tarefix/planoVendasRegras'
+import { NIVEIS, diasDeTrabalho, nivelPorId, precoDe, simularNivel, valeHoje, valorDe, valorDoPlano, type ConfigPlano, type ItemPlano, type NivelId } from '@/lib/tarefix/planoVendasRegras'
+import { comissaoDoCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 import { anoMesDe } from '@/lib/tarefix/datas'
-import { aplicarNivelPlano, excluirItemPlano, salvarItemPlano, salvarLembretePlano, salvarMetasPlano, salvarSemBonus, type DadosItem } from './acoes'
+import { aplicarNivelPlano, excluirItemPlano, montarPlanoDoCatalogo, salvarItemPlano, salvarLembretePlano, salvarMetasPlano, salvarSemBonus, type DadosItem } from './acoes'
 
 type Props = {
   colaborador: { id: string; nome: string; sem_bonus?: boolean }
@@ -13,14 +15,18 @@ type Props = {
   config: ConfigPlano
   registros: { item_id: string; data: string }[]
   hoje: string
+  /** Itens ativos do catálogo da barbearia. */
+  catalogo: ItemCatalogo[]
 }
 
-const novo = (): DadosItem => ({ titulo: '', dica: '', tipo: 'mes', dias_semana: [], meta_mes: 3, ativo: true, comissao: null, rapido: false })
+const novo = (): DadosItem => ({ catalogo_id: null, titulo: '', dica: '', tipo: 'mes', dias_semana: [], meta_mes: 3, ativo: true, comissao: null, rapido: false })
+const reais2 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
-export function EditorPlano({ colaborador, itens, config, registros, hoje }: Props) {
+export function EditorPlano({ colaborador, itens, config, registros, hoje, catalogo }: Props) {
   const router = useRouter()
   const [editando, setEditando] = useState<DadosItem | null>(null)
+  const montar = useAcao()
   const primeiro = colaborador.nome.split(' ')[0]
   const mes = anoMesDe(hoje)
   const doMes = registros.filter((r) => anoMesDe(r.data) === mes)
@@ -35,8 +41,11 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
     return (
       <li key={i.id} className={`flex items-start gap-3 px-4 py-3 ${i.ativo ? '' : 'opacity-50'}`}>
         <div className="min-w-0 flex-1">
-          <p className="font-bold">{i.titulo}</p>
-          {categoriaDe(i.titulo) === 'outro' && i.dica && <p className="text-sm text-tf-suave">“{i.dica}”</p>}
+          <p className="font-bold">
+            {i.titulo}
+            {i.natureza === 'produto' && <span className="ml-2 rounded-full bg-tf-fundo px-2 py-0.5 align-middle text-xs font-bold text-tf-suave">produto</span>}
+          </p>
+          {i.dica && <p className="text-sm text-tf-suave">“{i.dica}”</p>}
           <p className="mt-1 text-sm text-tf-suave">
             {i.tipo === 'dia' ? (
               <>
@@ -48,15 +57,16 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
                 {n >= (i.meta_mes ?? 1) && ' 🏆'}
               </>
             )}
-            {!!valorDe(i) && ` · ≈ ${valorDe(i).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/venda`}
-            {i.rapido && ' · ⚡ rápido'}
+            {precoDe(i) !== null && ` · ${reais2(precoDe(i)!)}`}
+            {!!valorDe(i) && ` · barbeiro ganha ${reais2(valorDe(i))}`}
+            {i.rapido && ' · ⚡ na hora'}
             {!i.ativo && ' · pausado'}
           </p>
         </div>
         <button
           type="button"
           className="tf-botao2 !min-h-[40px] shrink-0 !px-3 text-sm"
-          onClick={() => setEditando({ id: i.id, titulo: i.titulo, dica: i.dica ?? '', tipo: i.tipo, dias_semana: i.dias_semana, meta_mes: i.meta_mes, ativo: i.ativo, comissao: valorDe(i) || null, rapido: Boolean(i.rapido) })}
+          onClick={() => setEditando({ id: i.id, catalogo_id: i.catalogo_id ?? null, titulo: i.titulo, dica: i.dica ?? '', tipo: i.tipo, dias_semana: i.dias_semana, meta_mes: i.meta_mes, ativo: i.ativo, comissao: valorDe(i) || null, rapido: Boolean(i.rapido) })}
         >
           Editar
         </button>
@@ -66,6 +76,28 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
 
   return (
     <div className="space-y-5">
+      {itens.length === 0 && (
+        <section className="tf-cartao space-y-3 p-5">
+          <h2 className="text-lg font-extrabold">Montar o plano de {primeiro}</h2>
+          {catalogo.length > 0 ? (
+            <>
+              <p className="text-sm text-tf-suave">Coloca os {catalogo.length} itens do catálogo no plano dele. Depois escolha o nível juntos e as metas se acertam sozinhas.</p>
+              <button type="button" className="tf-botao w-full !bg-[#0E7A3B]" disabled={montar.pendente} onClick={() => montar.rodar(() => montarPlanoDoCatalogo(colaborador.id), () => router.refresh())}>
+                {montar.pendente ? 'Montando…' : `Montar com o catálogo (${catalogo.length} itens)`}
+              </button>
+              <Erro texto={montar.erro} />
+            </>
+          ) : (
+            <p className="text-sm text-tf-suave">
+              Primeiro cadastre os serviços e produtos da barbearia, com preço e comissão, no{' '}
+              <Link href="/tarefix/painel/vendas/catalogo" className="font-bold text-tf-marca-texto underline">
+                Catálogo
+              </Link>
+              .
+            </p>
+          )}
+        </section>
+      )}
       <Simulador colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} aoAplicar={() => router.refresh()} />
       <AjusteQuantidades key={itens.map((i) => `${i.id}:${i.meta_mes}`).join()} colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} aoSalvar={() => router.refresh()} />
 
@@ -88,7 +120,7 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
       </section>
 
       <button type="button" className="tf-botao w-full" onClick={() => setEditando(novo())}>
-        + Adicionar serviço ao plano de {primeiro}
+        + Adicionar ao plano de {primeiro}
       </button>
 
       <Lembrete colaboradorId={colaborador.id} primeiro={primeiro} inicial={config} temItens={itens.length > 0} />
@@ -98,6 +130,7 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
       {editando && (
         <EditorItem
           colaboradorId={colaborador.id}
+          catalogo={catalogo.filter((c) => c.id === editando.catalogo_id || !itens.some((i) => i.catalogo_id === c.id))}
           inicial={editando}
           aoFechar={() => setEditando(null)}
           aoSalvar={() => {
@@ -110,11 +143,14 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje }: Pro
   )
 }
 
-function EditorItem({ colaboradorId, inicial, aoFechar, aoSalvar }: { colaboradorId: string; inicial: DadosItem; aoFechar: () => void; aoSalvar: () => void }) {
+function EditorItem({ colaboradorId, catalogo, inicial, aoFechar, aoSalvar }: { colaboradorId: string; catalogo: ItemCatalogo[]; inicial: DadosItem; aoFechar: () => void; aoSalvar: () => void }) {
   const [d, setD] = useState(inicial)
   const acao = useAcao()
+  const antigo = Boolean(d.id && !d.catalogo_id) // item de antes do catálogo
+  const cat = catalogo.find((c) => c.id === d.catalogo_id) ?? null
+  const comCat = cat ? comissaoDoCatalogo(cat) : null
   return (
-    <Modal aberto aoFechar={() => !acao.pendente && aoFechar()} titulo={d.id ? 'Editar serviço' : 'Novo serviço no plano'}>
+    <Modal aberto aoFechar={() => !acao.pendente && aoFechar()} titulo={d.id ? 'Editar item do plano' : 'Adicionar ao plano'}>
       <form
         className="space-y-5"
         onSubmit={(e) => {
@@ -123,40 +159,57 @@ function EditorItem({ colaboradorId, inicial, aoFechar, aoSalvar }: { colaborado
         }}
       >
         <div>
-          <label className="tf-rotulo" htmlFor="pv-titulo">Serviço para oferecer</label>
-          <input
-            id="pv-titulo"
-            className="tf-campo"
-            autoFocus
-            maxLength={120}
-            value={d.titulo}
-            onChange={(e) => {
-              const titulo = e.target.value
-              // serviço novo: sugere a comissão e se é rápido pelo nome (dá para mudar)
-              if (!d.id) {
-                const c = categoriaDe(titulo)
-                setD({ ...d, titulo, comissao: COMISSAO_SUGERIDA[c] ?? d.comissao, rapido: c === 'outro' ? d.rapido : RAPIDO_POR_PADRAO[c] })
-              } else setD({ ...d, titulo })
-            }}
-            placeholder="Ex.: Depilação nasal, Lanbena, Hidratação"
-          />
+          <label className="tf-rotulo" htmlFor="pv-cat">Serviço ou produto do catálogo</label>
+          {catalogo.length === 0 && !antigo ? (
+            <p className="text-sm text-tf-suave">
+              Todos os itens do catálogo já estão no plano. Para outro serviço ou produto, cadastre no{' '}
+              <Link href="/tarefix/painel/vendas/catalogo" className="font-bold text-tf-marca-texto underline">
+                Catálogo
+              </Link>
+              .
+            </p>
+          ) : (
+            <select id="pv-cat" className="tf-campo" value={d.catalogo_id ?? ''} onChange={(e) => setD({ ...d, catalogo_id: e.target.value || null })}>
+              <option value="">{antigo ? `${d.titulo} (cadastro antigo, sem catálogo)` : 'Escolha…'}</option>
+              {catalogo.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                  {c.natureza === 'produto' ? ' (produto)' : ''}
+                </option>
+              ))}
+            </select>
+          )}
+          {cat && (
+            <p className="mt-2 text-sm text-tf-suave">
+              {cat.preco !== null && `${reais2(Number(cat.preco))} para o cliente`}
+              {comCat !== null && <> · barbeiro ganha <b className="text-[#0E7A3B]">{reais2(comCat)}</b></>}
+              {cat.natureza === 'servico' && (cat.rapido ? ' · ⚡ na hora' : ' · 📅 agendar')}. Preço, comissão e frase se mudam no{' '}
+              <Link href="/tarefix/painel/vendas/catalogo" className="font-bold text-tf-marca-texto underline">
+                Catálogo
+              </Link>
+              .
+            </p>
+          )}
         </div>
-        <div>
-          <label className="tf-rotulo" htmlFor="pv-dica">Dica de como oferecer (opcional)</label>
-          <textarea id="pv-dica" className="tf-campo min-h-[72px] py-3" maxLength={240} value={d.dica} onChange={(e) => setD({ ...d, dica: e.target.value })} placeholder="Ex.: Seu cabelo está ressecado, quer fazer uma hidratação rapidinha hoje?" />
-          <p className="mt-1 text-sm text-tf-suave">
-            {categoriaDe(d.titulo) !== 'outro' ? 'Este serviço já tem frases prontas de oferta (com benefício e preço), que alternam nos lembretes. A dica aqui não é usada.' : 'Aparece para ele e no lembrete do celular.'}
-          </p>
-        </div>
+        {antigo && !d.catalogo_id && (
+          <div>
+            <label className="tf-rotulo" htmlFor="pv-com">Quanto vai pro bolso dele por venda (aproximado)</label>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-tf-suave">R$</span>
+              <input id="pv-com" type="number" min={0} step="0.05" inputMode="decimal" className="tf-campo max-w-[140px]" value={d.comissao ?? ''} onChange={(e) => setD({ ...d, comissao: e.target.value ? Number(e.target.value) : null })} />
+            </div>
+            <p className="mt-1 text-sm text-tf-suave">Dica: escolha o item no catálogo acima para usar o preço e a comissão de lá.</p>
+          </div>
+        )}
         <div className="space-y-3">
           <span className="tf-rotulo">Tipo</span>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
-                ['dia', 'Do dia', 'Vender nos dias escolhidos'],
                 ['mes', 'Meta do mês', 'Vender X no mês'],
+                ['dia', 'Do dia', 'Oferecer nos dias escolhidos'],
               ] as const
-            ).map(([v, t, s]) => (
+            ).map(([v, t, sub]) => (
               <button
                 key={v}
                 type="button"
@@ -165,7 +218,7 @@ function EditorItem({ colaboradorId, inicial, aoFechar, aoSalvar }: { colaborado
                 className={`rounded-2xl border p-3 text-left ${d.tipo === v ? 'border-tf-marca bg-tf-marca-clara' : 'border-tf-borda'}`}
               >
                 <span className="block text-sm font-extrabold">{t}</span>
-                <span className="block text-xs text-tf-suave">{s}</span>
+                <span className="block text-xs text-tf-suave">{sub}</span>
               </button>
             ))}
           </div>
@@ -181,33 +234,9 @@ function EditorItem({ colaboradorId, inicial, aoFechar, aoSalvar }: { colaborado
             </div>
           )}
         </div>
-        <div>
-          <label className="tf-rotulo" htmlFor="pv-com">Quanto vai pro bolso dele por venda (aproximado)</label>
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-tf-suave">R$</span>
-            <input
-              id="pv-com"
-              type="number"
-              min={0}
-              step="0.05"
-              inputMode="decimal"
-              className="tf-campo max-w-[140px]"
-              value={d.comissao ?? ''}
-              onChange={(e) => setD({ ...d, comissao: e.target.value ? Number(e.target.value) : null })}
-              placeholder="7,10"
-            />
-          </div>
-          <p className="mt-1 text-sm text-tf-suave">Média entre preço cheio e de assinante, vezes a comissão. Aparece para ele como “≈ R$ por venda”.</p>
-        </div>
-        <Interruptor
-          rotulo="⚡ Extra rápido (não ocupa agenda)"
-          descricao={d.rapido ? 'Entra no cálculo dos níveis (1 a cada X clientes).' : 'Meta pequena separada (ex.: selagem, limpeza de pele).'}
-          ligado={d.rapido}
-          aoMudar={(v) => setD({ ...d, rapido: v })}
-        />
         {d.id && <Interruptor rotulo="Ativo" descricao={d.ativo ? 'Aparece para ele e entra nos lembretes.' : 'Pausado: não aparece nem lembra.'} ligado={d.ativo} aoMudar={(v) => setD({ ...d, ativo: v })} />}
         <Erro texto={acao.erro} />
-        <button type="submit" className="tf-botao w-full" disabled={acao.pendente}>
+        <button type="submit" className="tf-botao w-full" disabled={acao.pendente || (!d.catalogo_id && !antigo)}>
           {acao.pendente ? 'Salvando…' : 'Salvar'}
         </button>
         {d.id && (
@@ -215,9 +244,9 @@ function EditorItem({ colaboradorId, inicial, aoFechar, aoSalvar }: { colaborado
             type="button"
             className="w-full text-sm font-bold text-tf-suave"
             disabled={acao.pendente}
-            onClick={() => confirm('Excluir este serviço do plano? As vendas registradas dele também somem.') && acao.rodar(() => excluirItemPlano(colaboradorId, d.id!), aoSalvar)}
+            onClick={() => confirm('Tirar do plano? As vendas registradas dele também somem.') && acao.rodar(() => excluirItemPlano(colaboradorId, d.id!), aoSalvar)}
           >
-            Excluir do plano
+            Tirar do plano
           </button>
         )}
       </form>

@@ -15,6 +15,12 @@ export type ItemPlano = {
   ordem: number
   /** Comissão aproximada por venda (R$); null = não entra no valor em R$. */
   comissao?: number | string | null
+  /** Preço cheio cobrado do cliente (R$), vindo do catálogo. null = usa comissão ÷ parte do barbeiro. */
+  preco?: number | string | null
+  /** Serviço ou produto (produto tem comissão própria). */
+  natureza?: 'servico' | 'produto' | null
+  /** Item do catálogo da barbearia de onde veio (nome, preço e comissão). */
+  catalogo_id?: string | null
   /** Extra rápido (não ocupa agenda): entra no cálculo dos níveis. */
   rapido?: boolean
 }
@@ -45,6 +51,9 @@ export type ItemTela = {
   valor?: number // ≈ R$ no bolso por venda (0 = sem valor)
   /** Meta combinada (antes do reequilíbrio). `meta` é a ajustada. */
   metaOriginal?: number
+  /** Preço cheio para o cliente (frases de venda dizem o preço). */
+  preco?: number | null
+  natureza?: 'servico' | 'produto'
 }
 
 export type PlanoTela = {
@@ -77,12 +86,12 @@ export function montarPlano(itens: ItemPlano[], registros: { item_id: string; da
   for (const i of ativos) {
     const hojeN = doMes.filter((r) => r.item_id === i.id && r.data === hoje).length
     if (i.tipo === 'dia') {
-      lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'dia', meta: 1, feitas: Math.min(hojeN, 1), hoje: hojeN, valor: valorDe(i) })
+      lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'dia', meta: 1, feitas: Math.min(hojeN, 1), hoje: hojeN, valor: valorDe(i), preco: precoDe(i), natureza: naturezaDe(i) })
     } else {
       // meta do mês nunca trava: passou da quantidade, continua vendendo (e compensa os outros)
       const metaOriginal = Math.max(1, i.meta_mes ?? 1)
       const feitas = doMes.filter((r) => r.item_id === i.id).length
-      lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'mes', meta: ajuste[i.id] ?? metaOriginal, metaOriginal, feitas, hoje: hojeN, valor: valorDe(i) })
+      lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'mes', meta: ajuste[i.id] ?? metaOriginal, metaOriginal, feitas, hoje: hojeN, valor: valorDe(i), preco: precoDe(i), natureza: naturezaDe(i) })
     }
   }
   const c = cfg ?? null
@@ -119,8 +128,22 @@ export function dinheiroDoMes(itens: ItemPlano[], doMes: { item_id: string; data
 /** Parte do barbeiro no preço do serviço (comissão de 50%): valor cheio = comissão ÷ 0,5. */
 export const PARTE_DO_BARBEIRO = 0.5
 
-/** Valor cheio (preço médio) de uma venda do item: comissão ÷ parte do barbeiro. */
-export const cheioDe = (i: Pick<ItemPlano, 'comissao'>) => Math.round((valorDe(i) / PARTE_DO_BARBEIRO) * 100) / 100
+/** Preço cheio do item (do catálogo); null quando não foi informado. */
+export const precoDe = (i: Pick<ItemPlano, 'preco'>): number | null => {
+  const v = Number(i.preco ?? 0)
+  return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null
+}
+export const naturezaDe = (i: Pick<ItemPlano, 'natureza'>): 'servico' | 'produto' => (i.natureza === 'produto' ? 'produto' : 'servico')
+
+/** Valor cheio de uma venda do item: o preço do catálogo; sem preço, comissão ÷ parte do barbeiro. */
+export const cheioDe = (i: Pick<ItemPlano, 'comissao' | 'preco'>) => precoDe(i) ?? Math.round((valorDe(i) / PARTE_DO_BARBEIRO) * 100) / 100
+
+/** Comissão em R$ de uma venda: % sobre o preço (se informado) ou o valor fixo. */
+export function comissaoEmReais(preco: number | null, pct: number | null, fixa: number | null): number | null {
+  if (pct !== null && pct > 0 && preco !== null && preco > 0) return Math.round(preco * pct) / 100
+  if (fixa !== null && fixa > 0) return Math.round(fixa * 100) / 100
+  return null
+}
 
 export const valorDe = (i: Pick<ItemPlano, 'comissao'>) => {
   const v = Number(i.comissao ?? 0)
@@ -190,46 +213,65 @@ export function diasDeTrabalho(anoMes: string, desde: string, diasSemana: number
 
 export type NivelId = 'bronze' | 'prata' | 'ouro' | 'diamante'
 
-/** taxa = parte dos clientes que compra um extra rápido; agenda = metas pequenas de selagem/limpeza. */
-export const NIVEIS: { id: NivelId; rotulo: string; emoji: string; taxa: number; frase: string; agenda: { selagem: number; limpeza: number } }[] = [
-  { id: 'bronze', rotulo: 'Bronze', emoji: '🥉', taxa: 0.1, frase: '1 extra rápido a cada 10 clientes', agenda: { selagem: 1, limpeza: 1 } },
-  { id: 'prata', rotulo: 'Prata', emoji: '🥈', taxa: 0.15, frase: '1 extra rápido a cada 7 clientes', agenda: { selagem: 2, limpeza: 1 } },
-  { id: 'ouro', rotulo: 'Ouro', emoji: '🥇', taxa: 0.2, frase: '1 extra rápido a cada 5 clientes', agenda: { selagem: 3, limpeza: 2 } },
-  { id: 'diamante', rotulo: 'Diamante', emoji: '💎', taxa: 0.25, frase: '1 extra rápido a cada 4 clientes', agenda: { selagem: 4, limpeza: 3 } },
+/**
+ * taxa = parte dos clientes que compra um extra rápido; taxaProduto = parte que
+ * leva um produto; agenda = metas pequenas dos serviços que precisam de horário
+ * (selagem, limpeza e os outros "não rápidos").
+ */
+export const NIVEIS: { id: NivelId; rotulo: string; emoji: string; taxa: number; taxaProduto: number; frase: string; agenda: { selagem: number; limpeza: number; outro: number } }[] = [
+  { id: 'bronze', rotulo: 'Bronze', emoji: '🥉', taxa: 0.1, taxaProduto: 0.03, frase: '1 extra rápido a cada 10 clientes', agenda: { selagem: 1, limpeza: 1, outro: 1 } },
+  { id: 'prata', rotulo: 'Prata', emoji: '🥈', taxa: 0.15, taxaProduto: 0.05, frase: '1 extra rápido a cada 7 clientes', agenda: { selagem: 2, limpeza: 1, outro: 1 } },
+  { id: 'ouro', rotulo: 'Ouro', emoji: '🥇', taxa: 0.2, taxaProduto: 0.08, frase: '1 extra rápido a cada 5 clientes', agenda: { selagem: 3, limpeza: 2, outro: 2 } },
+  { id: 'diamante', rotulo: 'Diamante', emoji: '💎', taxa: 0.25, taxaProduto: 0.1, frase: '1 extra rápido a cada 4 clientes', agenda: { selagem: 4, limpeza: 3, outro: 3 } },
 ]
 export const nivelPorId = (id: string | null | undefined) => NIVEIS.find((n) => n.id === id) ?? null
 
-/** Tipo de serviço pelo nome (para frases, pesos e valores sugeridos). */
-export type CategoriaServico = 'depilacao' | 'lanbena' | 'lanbena_testa' | 'hidratacao' | 'selagem' | 'limpeza' | 'outro'
+/** Tipo de serviço ou produto pelo nome (para frases, pesos e sugestões). */
+export type CategoriaServico = 'depilacao' | 'sobrancelha' | 'lanbena' | 'lanbena_testa' | 'hidratacao' | 'selagem' | 'limpeza' | 'barboterapia' | 'pigmentacao' | 'coloracao' | 'outro'
+export type CategoriaProduto = 'pomada' | 'oleo' | 'balm' | 'shampoo' | 'perfume' | 'produto'
+export type Categoria = CategoriaServico | CategoriaProduto
 const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-export function categoriaDe(titulo: string): CategoriaServico {
+
+export function categoriaDe(titulo: string, natureza: 'servico' | 'produto' | null = 'servico'): Categoria {
   const t = semAcento(titulo)
+  if (natureza === 'produto') {
+    if (/pomada|cera|clay|argila|gel|modelador|matte/.test(t)) return 'pomada'
+    if (/oleo/.test(t)) return 'oleo'
+    if (/balm|balsamo/.test(t)) return 'balm'
+    if (/shampoo|xampu|condicionador/.test(t)) return 'shampoo'
+    if (/perfume|colonia|pos.?barba|splash|fragrancia/.test(t)) return 'perfume'
+    return 'produto'
+  }
+  if (/sobrancelh|sombrancelh/.test(t)) return 'sobrancelha'
   if (/depila/.test(t)) return 'depilacao'
-  if (/lanb|lamb/.test(t)) return /testa/.test(t) ? 'lanbena_testa' : 'lanbena'
+  if (/lanb|lamb|mascara|cravo/.test(t)) return /testa|rosto/.test(t) ? 'lanbena_testa' : 'lanbena'
   if (/hidrat/.test(t)) return 'hidratacao'
-  if (/selag/.test(t)) return 'selagem'
+  if (/selag|progressiva|botox|alisa/.test(t)) return 'selagem'
   if (/limpeza|pele/.test(t)) return 'limpeza'
+  if (/barboterap|toalha|terapia/.test(t)) return 'barboterapia'
+  if (/pigment/.test(t)) return 'pigmentacao'
+  if (/platin|luzes|nevou|color|tint|descolor|reflexo/.test(t)) return 'coloracao'
   return 'outro'
 }
 
-/**
- * Comissão aproximada por venda: 50% da média entre o preço cheio e o de
- * assinante (10% OFF). Lanbena: quem mais compra é assinante, então vale o
- * preço de assinante (só nariz R$ 9 → R$ 4,50; nariz + testa R$ 16,20 → R$ 8,10).
- */
-export const COMISSAO_SUGERIDA: Record<CategoriaServico, number | null> = {
-  depilacao: 7.1, // R$ 15
-  lanbena: 4.5, // só nariz: R$ 10 (assinante R$ 9)
-  lanbena_testa: 8.1, // nariz + testa: R$ 18 (assinante R$ 16,20)
-  hidratacao: 9.5, // R$ 20
-  selagem: 33.25, // R$ 70
-  limpeza: 22.55, // R$ 45 / R$ 50
-  outro: null,
+/** Serviço feito na hora, sem ocupar agenda (entra no "1 extra a cada X clientes"). */
+export const RAPIDO_POR_PADRAO: Record<CategoriaServico, boolean> = {
+  depilacao: true,
+  sobrancelha: true,
+  lanbena: true,
+  lanbena_testa: true,
+  hidratacao: true,
+  barboterapia: true,
+  pigmentacao: true,
+  selagem: false,
+  limpeza: false,
+  coloracao: false,
+  outro: true,
 }
-export const RAPIDO_POR_PADRAO: Record<CategoriaServico, boolean> = { depilacao: true, lanbena: true, lanbena_testa: true, hidratacao: true, selagem: false, limpeza: false, outro: false }
 
-/** Como dividir os extras rápidos entre os serviços (depilação e lanbena vendem mais fácil). */
-const PESO_RAPIDO: Record<CategoriaServico, number> = { depilacao: 45, lanbena: 25, lanbena_testa: 10, hidratacao: 20, selagem: 0, limpeza: 0, outro: 20 }
+/** Como dividir os extras rápidos entre os serviços (os mais fáceis de vender pesam mais). */
+const PESO_RAPIDO: Partial<Record<Categoria, number>> = { depilacao: 45, sobrancelha: 35, lanbena: 25, lanbena_testa: 10, hidratacao: 20, barboterapia: 15, pigmentacao: 15 }
+const pesoRapido = (i: ItemPlano) => PESO_RAPIDO[categoriaDe(i.titulo)] ?? 20
 
 export type Simulacao = {
   nivel: (typeof NIVEIS)[number]
@@ -240,24 +282,33 @@ export type Simulacao = {
   aMais: number | null // ≈ R$ acima da média atual
 }
 
-/** Metas de cada serviço num nível, para quem atende `clientesMes` clientes. */
+/** Metas de cada serviço e produto num nível, para quem atende `clientesMes` clientes. */
 export function simularNivel(itens: ItemPlano[], clientesMes: number, nivelId: NivelId, diasNoMes: number, baseMes: number | null): Simulacao {
   const nivel = nivelPorId(nivelId)!
   const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
-  const rapidos = ativos.filter((i) => i.rapido)
+  const servicos = ativos.filter((i) => naturezaDe(i) === 'servico')
+  const produtos = ativos.filter((i) => naturezaDe(i) === 'produto')
+  const rapidos = servicos.filter((i) => i.rapido)
   const rapidas = Math.max(rapidos.length ? 1 : 0, Math.round(clientesMes * nivel.taxa))
-  const pesoTotal = rapidos.reduce((n, i) => n + (PESO_RAPIDO[categoriaDe(i.titulo)] || 20), 0) || 1
+  const pesoTotal = rapidos.reduce((n, i) => n + pesoRapido(i), 0) || 1
   const metas: Record<string, number> = {}
   let distribuidas = 0
   rapidos.forEach((i, k) => {
-    const peso = PESO_RAPIDO[categoriaDe(i.titulo)] || 20
-    const m = k === rapidos.length - 1 ? Math.max(1, rapidas - distribuidas) : Math.max(1, Math.round((rapidas * peso) / pesoTotal))
+    const m = k === rapidos.length - 1 ? Math.max(1, rapidas - distribuidas) : Math.max(1, Math.round((rapidas * pesoRapido(i)) / pesoTotal))
     metas[i.id] = m
     distribuidas += m
   })
-  for (const i of ativos.filter((x) => !x.rapido)) {
+  for (const i of servicos.filter((x) => !x.rapido)) {
     const c = categoriaDe(i.titulo)
-    metas[i.id] = c === 'selagem' ? nivel.agenda.selagem : c === 'limpeza' ? nivel.agenda.limpeza : Math.max(1, i.meta_mes ?? 1)
+    metas[i.id] = c === 'selagem' ? nivel.agenda.selagem : c === 'limpeza' ? nivel.agenda.limpeza : nivel.agenda.outro
+  }
+  // produtos: parte dos clientes leva um produto, dividido igual entre eles (mínimo 1 de cada)
+  if (produtos.length) {
+    const total = Math.max(produtos.length, Math.round(clientesMes * nivel.taxaProduto))
+    const base = Math.floor(total / produtos.length)
+    produtos.forEach((i, k) => {
+      metas[i.id] = Math.max(1, base + (k < total - base * produtos.length ? 1 : 0))
+    })
   }
   const linhas = ativos.map((i) => ({ id: i.id, titulo: i.titulo, meta: metas[i.id], valor: metas[i.id] * valorDe(i) }))
   const valor = Math.round(linhas.reduce((n, l) => n + l.valor, 0))

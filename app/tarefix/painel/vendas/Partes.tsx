@@ -14,6 +14,7 @@ const ABAS = [
   { id: 'hoje', rotulo: 'Hoje', href: '/tarefix/painel/vendas' },
   { id: 'mes', rotulo: 'Mês', href: '/tarefix/painel/vendas/mes' },
   { id: 'planos', rotulo: 'Planos', href: '/tarefix/painel/plano-vendas' },
+  { id: 'catalogo', rotulo: 'Catálogo', href: '/tarefix/painel/vendas/catalogo' },
 ] as const
 
 /** Título do módulo + abas Hoje | Mês | Planos. */
@@ -22,7 +23,7 @@ export function CabecalhoVendas({ aba }: { aba: (typeof ABAS)[number]['id'] }) {
     <>
       <Titulo>💈 EXTRAFIX</Titulo>
       <p className="-mt-4 mb-4 text-sm font-bold text-tf-suave">Plano de vendas da equipe</p>
-      <nav className="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-tf-card p-1" aria-label="EXTRAFIX">
+      <nav className="mb-5 grid grid-cols-4 gap-1 rounded-2xl bg-tf-card p-1" aria-label="EXTRAFIX">
         {ABAS.map((a) => (
           <Link
             key={a.id}

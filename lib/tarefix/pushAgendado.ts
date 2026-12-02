@@ -10,7 +10,7 @@ import { configPessoal, empresaPessoal } from '@/lib/tarefix/meuDia'
 import { botoesPara, passeDaTarefa } from '@/lib/tarefix/acaoPush'
 import { lerEntregas, proximaReuniao, type Mentorado } from '@/lib/tarefix/mentoria'
 import { carregarPlano, escolherLembrete, horaDoLembrete, pendentes, type ConfigPlano } from '@/lib/tarefix/planoVendas'
-import { FRASES_MARKETING, fraseDaVez, frasesDoServico } from '@/lib/tarefix/frasesVenda'
+import { FRASES_MARKETING, fraseDaVez, frasesDoItem } from '@/lib/tarefix/frasesVenda'
 
 /**
  * Rodado a cada ~5 min pelo agendador do Supabase (pg_cron → /tarefix/api/push/tick).
@@ -331,7 +331,7 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
     if (!(await marcarEnviado(`pv:${colab.id}:${hoje}:${h}`, empresa.id, db))) continue
     const falta = item.tipo === 'mes' ? ` (faltam ${item.meta - item.feitas} no mês)` : ''
     // frases prontas alternando (a do dono primeiro), mudando com a hora e o dia
-    const frase = fraseDaVez(frasesDoServico(item.titulo, item.dica), (h as number) + diaDoMes)
+    const frase = fraseDaVez(frasesDoItem(item), (h as number) + diaDoMes)
     const n = await enviar(porColab[colab.id], {
       titulo: `💈 Ofereça: ${item.titulo}${falta}`,
       corpo: frase || 'Ofereça para o próximo cliente. Vendeu? Marque no Tarefix.',

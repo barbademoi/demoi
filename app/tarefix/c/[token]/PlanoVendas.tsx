@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { nivelPorId, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
-import { fraseDaVez, frasesDoServico } from '@/lib/tarefix/frasesVenda'
+import { COMO_OFERECER, fraseDaVez, frasesDoItem } from '@/lib/tarefix/frasesVenda'
 import { ligarSom, prepararSom, somLigado, tocarCaixa } from '@/lib/tarefix/somCaixa'
 
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -55,6 +55,14 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
         </p>
       </div>
       {plano.dinheiro && <Dinheiro d={plano.dinheiro} />}
+      <details className="mx-3 mt-2 rounded-xl bg-tf-card px-3 py-2 text-sm">
+        <summary className="cursor-pointer select-none py-1 font-bold">💡 Como oferecer sem empurrar</summary>
+        <ol className="mt-1 list-decimal space-y-1 pb-1 pl-5 text-tf-suave">
+          {COMO_OFERECER.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ol>
+      </details>
       <ul className="space-y-2 p-3">
         {plano.itens.map((i) => {
           const ehMes = i.tipo === 'mes'
@@ -63,7 +71,7 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
           const passou = ehMes && i.feitas >= original
           const ajustada = ehMes && !passou && i.meta < original
           const ocupado = ocupada === `pv-${i.id}`
-          const frase = fraseDaVez(frasesDoServico(i.titulo, i.dica), new Date().getDate())
+          const frase = fraseDaVez(frasesDoItem(i), new Date().getDate())
           // serviço do dia: some depois do check; meta do mês: nunca trava, sempre dá para vender mais
           const mostrarBotao = ehMes || !feito
           return (
@@ -72,6 +80,7 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
                 <div className="min-w-0 flex-1">
                   <p className={`font-extrabold leading-snug ${!ehMes && feito ? 'line-through decoration-2' : ''}`}>
                     {i.titulo}
+                    {i.natureza === 'produto' && <span className="ml-2 rounded-full bg-tf-fundo px-2 py-0.5 align-middle text-xs font-bold text-tf-suave">produto</span>}
                     {passou && <span className="ml-1.5 text-[#0E7A3B]">✓</span>}
                   </p>
                   {!feito && frase && <p className="mt-0.5 text-sm text-tf-suave">💬 {frase}</p>}

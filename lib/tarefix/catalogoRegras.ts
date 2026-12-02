@@ -1,0 +1,110 @@
+import { categoriaDe, comissaoEmReais, RAPIDO_POR_PADRAO, type CategoriaServico } from '@/lib/tarefix/planoVendasRegras'
+
+/**
+ * EXTRAFIX · catálogo da barbearia: cada serviço extra e cada produto, com o
+ * preço cobrado do cliente e a comissão do barbeiro (R$ fixo ou % do preço).
+ * Os planos dos barbeiros copiam daqui o nome, o preço, a comissão, se é
+ * rápido e a frase própria (regras puras, sem banco).
+ */
+
+export type Natureza = 'servico' | 'produto'
+
+export type ItemCatalogo = {
+  id: string
+  empresa_id: string
+  nome: string
+  natureza: Natureza
+  preco: number | string | null
+  comissao_pct: number | string | null
+  comissao: number | string | null
+  rapido: boolean
+  frase: string | null
+  ativo: boolean
+  ordem: number
+}
+
+export type DadosCatalogo = {
+  id?: string
+  nome: string
+  natureza: Natureza
+  preco: number | null
+  /** 'pct' = % do preço · 'valor' = R$ fixo por venda */
+  modo: 'pct' | 'valor'
+  comissao: number | null
+  rapido: boolean
+  frase: string
+  ativo: boolean
+}
+
+const num = (v: unknown): number | null => {
+  const n = Number(v)
+  return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : n
+}
+
+/** Comissão em R$ de uma venda do item do catálogo. */
+export function comissaoDoCatalogo(c: Pick<ItemCatalogo, 'preco' | 'comissao_pct' | 'comissao'>): number | null {
+  return comissaoEmReais(num(c.preco), num(c.comissao_pct), num(c.comissao))
+}
+
+export type LinhaCatalogo = Omit<ItemCatalogo, 'id' | 'empresa_id' | 'ordem'>
+
+/** Confere o formulário e devolve a linha a gravar (ou o erro em português simples). */
+export function validarCatalogo(d: DadosCatalogo): { ok: true; linha: LinhaCatalogo } | { ok: false; erro: string } {
+  const nome = (d.nome ?? '').trim().replace(/\s+/g, ' ').slice(0, 80)
+  if (nome.length < 2) return { ok: false, erro: 'Diga o nome do serviço ou produto.' }
+  const natureza: Natureza = d.natureza === 'produto' ? 'produto' : 'servico'
+  const preco = num(d.preco)
+  if (preco === null || preco <= 0 || preco > 99999) return { ok: false, erro: 'Qual é o preço para o cliente? (em R$)' }
+  const valor = num(d.comissao)
+  if (valor === null || valor <= 0) return { ok: false, erro: 'Quanto o barbeiro ganha por venda?' }
+  const modo = d.modo === 'valor' ? 'valor' : 'pct'
+  if (modo === 'pct' && valor > 100) return { ok: false, erro: 'A comissão em % vai de 1 a 100.' }
+  if (modo === 'valor' && valor > preco) return { ok: false, erro: 'A comissão não pode ser maior que o preço.' }
+  return {
+    ok: true,
+    linha: {
+      nome,
+      natureza,
+      preco: Math.round(preco * 100) / 100,
+      comissao_pct: modo === 'pct' ? Math.round(valor * 100) / 100 : null,
+      comissao: modo === 'valor' ? Math.round(valor * 100) / 100 : null,
+      rapido: natureza === 'produto' ? true : Boolean(d.rapido),
+      frase: (d.frase ?? '').trim().slice(0, 240) || null,
+      ativo: d.ativo !== false,
+    },
+  }
+}
+
+/** O que um item do plano copia do catálogo. */
+export function camposParaPlano(c: LinhaCatalogo | ItemCatalogo) {
+  return {
+    titulo: c.nome,
+    preco: num(c.preco),
+    comissao: comissaoDoCatalogo(c),
+    natureza: c.natureza,
+    rapido: c.natureza === 'produto' ? false : c.rapido,
+    dica: c.frase,
+  }
+}
+
+/** Sugestões para começar (o dono só põe o preço). Comissão: serviços 50%, produtos 15%. */
+export const SUGESTOES_CATALOGO: { nome: string; natureza: Natureza; pct: number }[] = [
+  { nome: 'Depilação nasal', natureza: 'servico', pct: 50 },
+  { nome: 'Sobrancelha', natureza: 'servico', pct: 50 },
+  { nome: 'Máscara de cravos (nariz)', natureza: 'servico', pct: 50 },
+  { nome: 'Hidratação capilar', natureza: 'servico', pct: 50 },
+  { nome: 'Barboterapia (toalha quente)', natureza: 'servico', pct: 50 },
+  { nome: 'Pigmentação de barba', natureza: 'servico', pct: 50 },
+  { nome: 'Limpeza de pele', natureza: 'servico', pct: 50 },
+  { nome: 'Selagem', natureza: 'servico', pct: 50 },
+  { nome: 'Pomada', natureza: 'produto', pct: 15 },
+  { nome: 'Óleo para barba', natureza: 'produto', pct: 15 },
+  { nome: 'Balm para barba', natureza: 'produto', pct: 15 },
+  { nome: 'Shampoo', natureza: 'produto', pct: 15 },
+]
+
+/** Serviço feito na hora? (sugestão pelo nome; o dono pode mudar) */
+export function rapidoPeloNome(nome: string): boolean {
+  const c = categoriaDe(nome, 'servico') as CategoriaServico
+  return RAPIDO_POR_PADRAO[c] ?? true
+}
