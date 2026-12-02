@@ -3,6 +3,7 @@ import { hojeSP, somarDias } from '@/lib/tarefix/datas'
 import { carregarVendasDia } from '@/lib/tarefix/vendasPainel'
 import { DIAS_PARA_TRAS, TelaHojeVendas } from './TelaHojeVendas'
 import { AvisosVendaNoApp } from '@/components/extrafix/AvisosVendaNoApp'
+import { ReenviarVendas } from '@/components/extrafix/ReenviarVendas'
 import { ExtrafixBloqueado } from './Bloqueado'
 import Link from 'next/link'
 import { extrafixLiberado, extrafixVencido, tarefixLiberado } from '@/lib/tarefix/extrafix'
@@ -16,7 +17,12 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
   const hoje = hojeSP()
   const d = searchParams.d
   const dia = d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < hoje && d >= somarDias(hoje, -DIAS_PARA_TRAS) ? d : hoje
-  const tela = <TelaHojeVendas v={await carregarVendasDia(empresa.id, dia)} hoje={hoje} />
+  const tela = (
+    <>
+      <TelaHojeVendas v={await carregarVendasDia(empresa.id, dia)} hoje={hoje} />
+      {dia === hoje && <ReenviarVendas />}
+    </>
+  )
   // usa os dois produtos: as vendas chegam no app Extrafix, as tarefas no Tarefix
   if (tarefixLiberado(empresa))
     return (
