@@ -7,6 +7,7 @@ import { TelaPin } from './TelaPin'
 import { TelaHoje } from './TelaHoje'
 import { caminhoAgenda } from '@/lib/tarefix/agenda'
 import { marcaDoLink } from '@/lib/tarefix/marcaDoLink'
+import { versaoPublicada } from '@/lib/tarefix/versao'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,6 +53,7 @@ export default async function PaginaColaborador({ params }: { params: { token: s
       agenda={caminhoAgenda(colaborador)}
       marcaExtrafix={(await marcaDoLink(params.token)) === 'extrafix'}
       soExtrafix={empresa.tarefix === false}
+      versao={versaoPublicada()}
     />
   )
 }

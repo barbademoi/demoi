@@ -40,7 +40,7 @@ export async function carregarPlano(colaboradorId: string, hoje: string, db: Db 
 }
 
 /** Colaborador tocou "vendi". 'dia': uma vez por dia; 'mes': até bater a cota. */
-export type Venda = { titulo: string; tipo: 'dia' | 'mes'; feitas: number; meta: number; valor?: number; preco?: number | null }
+export type Venda = { titulo: string; tipo: 'dia' | 'mes'; feitas: number; meta: number; valor?: number; preco?: number | null; registroId?: string }
 
 export async function registrarVenda(ctx: { colaboradorId: string; empresaId: string }, itemId: string, hoje: string, db: Db = createTarefixAdmin()): Promise<{ ok: true; venda?: Venda } | { ok: false; erro: string }> {
   const { data: item } = await db.from('plano_vendas_itens').select('*').eq('id', itemId).eq('colaborador_id', ctx.colaboradorId).maybeSingle()
@@ -48,10 +48,10 @@ export async function registrarVenda(ctx: { colaboradorId: string; empresaId: st
   const regs = (await lerRegistrosMes(ctx.colaboradorId, hoje, db)).filter((r) => r.item_id === itemId)
   if (item.tipo === 'dia' && regs.some((r) => r.data === hoje)) return { ok: true }
   // meta do mês não trava: pode vender acima da quantidade (compensa os outros serviços)
-  const { error } = await db.from('plano_vendas_registros').insert({ empresa_id: ctx.empresaId, colaborador_id: ctx.colaboradorId, item_id: itemId, data: hoje })
+  const { data: novo, error } = await db.from('plano_vendas_registros').insert({ empresa_id: ctx.empresaId, colaborador_id: ctx.colaboradorId, item_id: itemId, data: hoje }).select('id').single()
   if (error) return { ok: false, erro: 'Não consegui registrar. Confira a internet.' }
   const doMes = regs.length + 1
-  return { ok: true, venda: { titulo: item.titulo, tipo: item.tipo, feitas: item.tipo === 'mes' ? doMes : 1, meta: item.tipo === 'mes' ? Math.max(1, item.meta_mes ?? 1) : 1, valor: valorDe(item as ItemPlano), preco: precoDe(item as ItemPlano) } }
+  return { ok: true, venda: { titulo: item.titulo, tipo: item.tipo, feitas: item.tipo === 'mes' ? doMes : 1, meta: item.tipo === 'mes' ? Math.max(1, item.meta_mes ?? 1) : 1, valor: valorDe(item as ItemPlano), preco: precoDe(item as ItemPlano), registroId: (novo as { id?: string } | null)?.id } }
 }
 
 /** Texto do aviso ao dono quando o colaborador vende (serviço sem valor em R$). */
@@ -88,11 +88,25 @@ export function avisosDaVenda(nome: string, v: Venda): { dono: AvisoVenda; colab
   }
 }
 
-/** Desfaz a última venda registrada HOJE naquele item. */
-export async function desfazerVenda(colaboradorId: string, itemId: string, hoje: string, db: Db = createTarefixAdmin()): Promise<{ ok: true } | { ok: false; erro: string }> {
+/** Desfaz a última venda registrada HOJE naquele item (devolve qual foi, para avisar o dono). */
+export async function desfazerVenda(
+  colaboradorId: string,
+  itemId: string,
+  hoje: string,
+  db: Db = createTarefixAdmin()
+): Promise<{ ok: true; desfeita?: { registroId: string; titulo: string; valor: number; preco: number | null } } | { ok: false; erro: string }> {
   const regs = (await lerRegistrosMes(colaboradorId, hoje, db)).filter((r) => r.item_id === itemId && r.data === hoje).sort((a, b) => (b.criado_em ?? '').localeCompare(a.criado_em ?? ''))
   if (!regs.length) return { ok: true }
+  const { data: item } = await db.from('plano_vendas_itens').select('*').eq('id', itemId).maybeSingle()
   const { error } = await db.from('plano_vendas_registros').delete().eq('id', regs[0].id).eq('colaborador_id', colaboradorId)
-  return error ? { ok: false, erro: 'Não consegui desfazer.' } : { ok: true }
+  if (error) return { ok: false, erro: 'Não consegui desfazer.' }
+  return { ok: true, desfeita: item ? { registroId: regs[0].id, titulo: item.titulo, valor: valorDe(item as ItemPlano), preco: precoDe(item as ItemPlano) } : undefined }
+}
+
+/** Aviso ao dono quando o barbeiro desfaz uma venda (o "Venda aprovada!" já tinha saído). */
+export function avisoDeVendaDesfeita(nome: string, d: { titulo: string; valor: number; preco: number | null }): { titulo: string; corpo: string } {
+  const cheio = d.preco && d.preco > 0 ? d.preco : d.valor > 0 ? Math.round((d.valor / PARTE_DO_BARBEIRO) * 100) / 100 : 0
+  const primeiro = nome.split(' ')[0]
+  return { titulo: '↩️ Venda desfeita', corpo: cheio > 0 ? `${d.titulo} · ${reais(cheio)} (${primeiro})` : `${d.titulo} (${primeiro})` }
 }
 
