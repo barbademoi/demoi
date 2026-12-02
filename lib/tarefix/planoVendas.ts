@@ -1,6 +1,6 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { anoMesDe, fimDoMes } from '@/lib/tarefix/datas'
-import { montarPlano, PARTE_DO_BARBEIRO, valeHoje, valorDe, type ConfigPlano, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { montarPlano, PARTE_DO_BARBEIRO, precoDe, valeHoje, valorDe, type ConfigPlano, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
 
 export * from '@/lib/tarefix/planoVendasRegras'
 
@@ -40,7 +40,7 @@ export async function carregarPlano(colaboradorId: string, hoje: string, db: Db 
 }
 
 /** Colaborador tocou "vendi". 'dia': uma vez por dia; 'mes': até bater a cota. */
-export type Venda = { titulo: string; tipo: 'dia' | 'mes'; feitas: number; meta: number; valor?: number }
+export type Venda = { titulo: string; tipo: 'dia' | 'mes'; feitas: number; meta: number; valor?: number; preco?: number | null }
 
 export async function registrarVenda(ctx: { colaboradorId: string; empresaId: string }, itemId: string, hoje: string, db: Db = createTarefixAdmin()): Promise<{ ok: true; venda?: Venda } | { ok: false; erro: string }> {
   const { data: item } = await db.from('plano_vendas_itens').select('*').eq('id', itemId).eq('colaborador_id', ctx.colaboradorId).maybeSingle()
@@ -51,7 +51,7 @@ export async function registrarVenda(ctx: { colaboradorId: string; empresaId: st
   const { error } = await db.from('plano_vendas_registros').insert({ empresa_id: ctx.empresaId, colaborador_id: ctx.colaboradorId, item_id: itemId, data: hoje })
   if (error) return { ok: false, erro: 'Não consegui registrar. Confira a internet.' }
   const doMes = regs.length + 1
-  return { ok: true, venda: { titulo: item.titulo, tipo: item.tipo, feitas: item.tipo === 'mes' ? doMes : 1, meta: item.tipo === 'mes' ? Math.max(1, item.meta_mes ?? 1) : 1, valor: valorDe(item as ItemPlano) } }
+  return { ok: true, venda: { titulo: item.titulo, tipo: item.tipo, feitas: item.tipo === 'mes' ? doMes : 1, meta: item.tipo === 'mes' ? Math.max(1, item.meta_mes ?? 1) : 1, valor: valorDe(item as ItemPlano), preco: precoDe(item as ItemPlano) } }
 }
 
 /** Texto do aviso ao dono quando o colaborador vende (serviço sem valor em R$). */
@@ -73,14 +73,13 @@ export type AvisoVenda = { titulo: string; corpo: string; imagem?: string }
  *   💰 Venda aprovada!
  *   Depilação Nasal · R$ 14,20   ← dono: valor CHEIO (entra no faturamento da barbearia)
  *   Depilação Nasal · R$ 7,10    ← barbeiro: a comissão dele
- * O valor cheio é a média do preço (assinantes pagam com desconto), porque a
- * comissão cadastrada já é 50% dessa média.
+ * O valor cheio é o preço do catálogo; item antigo, sem preço: comissão ÷ 50%.
  * Serviço sem valor em R$: volta para o aviso por quantidade.
  */
 export function avisosDaVenda(nome: string, v: Venda): { dono: AvisoVenda; colaborador: AvisoVenda | null } {
   const comissao = v.valor ?? 0
   if (!(comissao > 0)) return { dono: avisoDaVenda(nome, v), colaborador: null }
-  const cheio = Math.round((comissao / PARTE_DO_BARBEIRO) * 100) / 100
+  const cheio = v.preco && v.preco > 0 ? v.preco : Math.round((comissao / PARTE_DO_BARBEIRO) * 100) / 100
   const titulo = '💰 Venda aprovada!'
   const img = (q: string, valor: number) => `/tarefix/api/push/valor?q=${q}&v=${num(valor)}&s=${encodeURIComponent(v.titulo.slice(0, 40))}&d=3`
   return {

@@ -1,0 +1,27 @@
+import { exigirDono } from '@/lib/tarefix/dono'
+import { extrafixLiberado } from '@/lib/tarefix/extrafix'
+import type { ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
+import { CabecalhoVendas } from '../Partes'
+import { ExtrafixBloqueado } from '../Bloqueado'
+import { EditorCatalogo } from './EditorCatalogo'
+
+export const metadata = { title: 'EXTRAFIX · Catálogo' }
+export const dynamic = 'force-dynamic'
+
+export default async function Catalogo() {
+  const { db, empresa } = await exigirDono()
+  if (!extrafixLiberado(empresa)) return <ExtrafixBloqueado />
+  const [{ data: itens }, { data: usados }] = await Promise.all([
+    db.from('extrafix_catalogo').select('*').eq('empresa_id', empresa.id).order('ordem').order('nome'),
+    db.from('plano_vendas_itens').select('catalogo_id').eq('empresa_id', empresa.id).not('catalogo_id', 'is', null),
+  ])
+  const usos: Record<string, number> = {}
+  for (const u of usados ?? []) if (u.catalogo_id) usos[u.catalogo_id] = (usos[u.catalogo_id] ?? 0) + 1
+  return (
+    <>
+      <CabecalhoVendas aba="catalogo" />
+      <p className="-mt-1 mb-5 text-tf-suave">Cadastre cada serviço extra e produto com o preço e a comissão do barbeiro. Os planos e as frases de venda usam estes valores.</p>
+      <EditorCatalogo itens={(itens ?? []) as ItemCatalogo[]} usos={usos} />
+    </>
+  )
+}
