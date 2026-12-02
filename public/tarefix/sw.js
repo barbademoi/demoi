@@ -50,7 +50,7 @@ self.addEventListener('push', (e) => {
     .then(() => self.registration.pushManager.getSubscription())
     .then((s) =>
       s
-        ? fetch('/tarefix/api/push/recebido', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: s.endpoint }), keepalive: true })
+        ? fetch('/tarefix/api/push/recebido', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: s.endpoint, tag: dados.tag || null }), keepalive: true })
         : null
     )
     .catch(() => {})

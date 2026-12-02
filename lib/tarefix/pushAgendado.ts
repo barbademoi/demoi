@@ -135,6 +135,7 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
 
   // faxina: o registro de enviados só precisa dos últimos dias
   await db.from('push_enviados').delete().lt('enviado_em', `${somarDias(hoje, -3)}T00:00:00Z`)
+  await db.from('push_envios').delete().lt('enviado_em', `${somarDias(hoje, -7)}T00:00:00Z`)
   return res
 }
 

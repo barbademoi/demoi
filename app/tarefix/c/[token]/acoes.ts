@@ -329,7 +329,8 @@ export async function venderPlano(token: string, itemId: string): Promise<Respos
     const db = createTarefixAdmin()
     // chave com o id da venda: se ela for desfeita, o aviso é marcado como desfeito
     await db.from('avisos').insert({ empresa_id: ctx.empresa.id, tipo: 'geral', texto: avisos.colaborador ? `${avisos.dono.titulo} ${avisos.dono.corpo} (${ctx.colaborador.nome.split(' ')[0]})` : `${avisos.dono.titulo} ${avisos.dono.corpo}`, link, chave: r.venda.registroId ? `venda:${r.venda.registroId}` : `venda:${ctx.colaborador.id}:${marca}` })
-    await avisarDonos(ctx.empresa, 'extra', { ...avisos.dono, som: 'caixa', icone: ICONE_EXTRAFIX, url: link, tag: `venda-${ctx.colaborador.id}-${marca}` })
+    // tag com o id da venda: o painel mostra se o aviso chegou e deixa reenviar
+    await avisarDonos(ctx.empresa, 'extra', { ...avisos.dono, som: 'caixa', icone: ICONE_EXTRAFIX, url: link, tag: r.venda.registroId ? `venda-${r.venda.registroId}` : `venda-${ctx.colaborador.id}-${marca}` })
     if (avisos.colaborador) {
       try {
         await enviar(await inscricoesDoColaborador(ctx.colaborador.id, db), { ...avisos.colaborador, icone: ICONE_EXTRAFIX, url: `/tarefix/c/${ctx.colaborador.token_acesso}`, tag: `venda-eu-${marca}` }, db)

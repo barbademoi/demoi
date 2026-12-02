@@ -138,7 +138,11 @@ export async function enviarDetalhado(inscricoes: Inscricao[], msg: Mensagem, db
   )
   if (mortas.length) await db.from('push_inscricoes').delete().in('id', mortas)
   // para a confirmação de entrega: quando este aparelho recebeu o último aviso
-  if (aceitas.length) await db.from('push_inscricoes').update({ ultimo_enviado_em: new Date().toISOString() }).in('id', aceitas)
+  if (aceitas.length) {
+    await db.from('push_inscricoes').update({ ultimo_enviado_em: new Date().toISOString() }).in('id', aceitas)
+    // cada envio, para saber se aquele aviso chegou (o celular confirma pela tag)
+    if (msg.tag) await db.from('push_envios').insert(aceitas.map((id) => ({ inscricao_id: id, tag: msg.tag as string })))
+  }
   return { ok, falhas }
 }
 
