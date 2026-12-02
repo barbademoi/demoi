@@ -28,15 +28,29 @@ export async function verificarAssinatura(): Promise<
     // A coluna `whatsapp` entra nesta MESMA consulta de propósito: o layout do
     // dashboard precisa das duas respostas e não há motivo pra pagar dois
     // round trips por tela carregada.
+    //
+    // ── POR QUE A SEGUNDA TENTATIVA ─────────────────────────────────────────
+    // O PostgREST recusa a consulta INTEIRA quando uma das colunas não existe.
+    // Então, entre o deploy deste código e a hora em que a migration 064 roda,
+    // pedir `whatsapp` fazia a leitura falhar — e o `if (error)` abaixo libera
+    // por princípio, o que na prática desligava a trava de ASSINATURA pra todo
+    // mundo. Um campo novo não pode derrubar uma regra antiga: se a coluna
+    // ainda não existe, lê sem ela e segue cobrando a assinatura normalmente.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabase as any)
-      .from('usuarios')
-      .select('tipo_acesso, status_assinatura, valido_ate, whatsapp')
-      .eq('id', user.id)
-      .maybeSingle()
+    const ler = (colunas: string) => (supabase as any)
+      .from('usuarios').select(colunas).eq('id', user.id).maybeSingle()
+
+    const BASE = 'tipo_acesso, status_assinatura, valido_ate'
+    let semColuna = false
+    let { data, error } = await ler(`${BASE}, whatsapp`)
+    if (error) {
+      semColuna = true
+      ;({ data, error } = await ler(BASE))
+    }
     if (error || !data) return { ...liberado, userId: user.id }
 
-    const pendente = String((data as { whatsapp?: string | null }).whatsapp ?? '').trim() === ''
+    const pendente = !semColuna
+      && String((data as { whatsapp?: string | null }).whatsapp ?? '').trim() === ''
     return { ...avaliarAcesso(data), userId: user.id, whatsappPendente: pendente }
   } catch (err) {
     // O Next sinaliza "esta rota é dinâmica" LANÇANDO um erro com este digest.
