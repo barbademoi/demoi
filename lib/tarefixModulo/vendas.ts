@@ -2,7 +2,9 @@ import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { concederAcesso } from '@/lib/tarefix/acessos'
 import { limparWhatsapp } from '@/lib/tarefixModulo/config'
 import { avisarAdminTarefix } from '@/lib/tarefixModulo/liberacao'
-import { EXTRAFIX_PRECO_CENTS, EXTRAFIX_PRECO_LABEL, validadeMaisUmAno } from '@/lib/tarefix/extrafix'
+import { aprovarCompraExtrafix } from '@/lib/tarefix/extrafixCompra'
+import { mensagemAcessoExtrafix } from '@/lib/tarefix/extrafixCompraRegras'
+import type { Implantacao } from '@/lib/tarefix/extrafixLancamento'
 
 /**
  * Vendas avulsas do Tarefix (página /tarefix/comprar, divulgada no Instagram).
@@ -31,7 +33,8 @@ export type DadosPedido = { nome: string; email: string; whatsapp: string; empre
 
 const PRECO: Record<Produto, { cents: number; rotulo: string }> = {
   tarefix: { cents: 4700, rotulo: 'R$ 47' },
-  extrafix: { cents: EXTRAFIX_PRECO_CENTS, rotulo: `${EXTRAFIX_PRECO_LABEL}/ano` },
+  // o Extrafix é vendido em /extrafix/comprar (preço pela data do lançamento)
+  extrafix: { cents: 14700, rotulo: 'R$ 147/ano' },
 }
 
 export async function registrarPedido(d: DadosPedido, podeCadastrar: () => Promise<boolean>, produto: Produto = 'tarefix'): Promise<{ ok: true } | { ok: false; erro: string }> {
@@ -64,7 +67,7 @@ export async function listarVendas(): Promise<Venda[]> {
 }
 
 export type ResultadoLiberacao =
-  | { ok: true; email: string; senha: string | null; jaTinhaConta: boolean; nome: string; whatsapp: string; produto: Produto }
+  | { ok: true; email: string; senha: string | null; jaTinhaConta: boolean; nome: string; whatsapp: string; produto: Produto; implantacao?: Implantacao; fimDoAcesso?: string }
   | { ok: false; erro: string }
 
 /**
@@ -81,20 +84,14 @@ export async function liberarVenda(adminId: string, id: string): Promise<Resulta
   if (v.status !== 'pendente') return { ok: false, erro: 'Este pedido já foi decidido.' }
   const email = String(v.email).toLowerCase()
   const produto: Produto = v.produto === 'extrafix' ? 'extrafix' : 'tarefix'
-  let resultado: { email: string; senha: string | null; jaTinhaConta: boolean }
+  // Extrafix: a mesma aprovação do painel de Acessos (conta só Extrafix, 365 dias)
   if (produto === 'extrafix') {
-    const { data: jaDono } = await db.from('donos').select('id, empresa_id').eq('email', email).maybeSingle()
-    if (jaDono) {
-      const { data: emp } = await db.from('empresas').select('extrafix_ate').eq('id', jaDono.empresa_id).maybeSingle()
-      const { error } = await db.from('empresas').update({ extrafix: true, extrafix_ate: validadeMaisUmAno(emp?.extrafix_ate ?? null) }).eq('id', jaDono.empresa_id)
-      if (error) return { ok: false, erro: 'Não consegui ligar o Extrafix na empresa dele.' }
-      resultado = { email, senha: null, jaTinhaConta: true }
-    } else {
-      const r = await concederAcesso(adminId, { nome: v.nome, email, empresa: v.empresa }, { tarefix: false, extrafix: true, extrafix_ate: validadeMaisUmAno(null) })
-      if (!r.ok) return r
-      resultado = r
-    }
-  } else {
+    const r = await aprovarCompraExtrafix(adminId, id)
+    if (!r.ok) return r
+    return { ok: true, email: r.email, senha: r.senha, jaTinhaConta: r.jaTinhaConta, nome: r.nome, whatsapp: r.whatsapp, produto, implantacao: r.implantacao, fimDoAcesso: r.fimDoAcesso }
+  }
+  let resultado: { email: string; senha: string | null; jaTinhaConta: boolean }
+  {
     const r = await concederAcesso(adminId, { nome: v.nome, email: v.email, empresa: v.empresa })
     if (!r.ok) return r
     resultado = r
@@ -112,22 +109,10 @@ export async function recusarVenda(id: string, motivo: string): Promise<{ ok: tr
 }
 
 /** Texto pronto para mandar o acesso no WhatsApp. */
-export function mensagemAcesso(d: { nome: string; email: string; senha: string | null; site: string; produto?: Produto; jaTinhaConta?: boolean }): string {
+export function mensagemAcesso(d: { nome: string; email: string; senha: string | null; site: string; produto?: Produto; jaTinhaConta?: boolean; implantacao?: Implantacao; fimDoAcesso?: string }): string {
   const primeiro = d.nome.split(' ')[0]
   if (d.produto === 'extrafix') {
-    return [
-      `Olá, ${primeiro}! Seu Extrafix foi liberado ✅`,
-      '',
-      `Entre em: ${d.site}/extrafix/entrar`,
-      `E-mail: ${d.email}`,
-      d.senha ? `Senha provisória: ${d.senha}` : 'Senha: a mesma que você já usa (esse e-mail já tinha conta).',
-      '',
-      'Primeiros passos: 1) cadastre seus serviços e produtos no Catálogo, com preço e comissão; 2) cadastre os barbeiros em Equipe e mande o link de cada um; 3) monte o plano de cada barbeiro e escolha o nível juntos.',
-      d.senha ? 'Depois de entrar, troque a senha em Ajustes → Conta.' : '',
-      'Seu acesso vale por 1 ano. Qualquer dúvida, é só chamar aqui!',
-    ]
-      .filter((l, i, a) => !(l === '' && a[i - 1] === ''))
-      .join('\n')
+    return mensagemAcessoExtrafix({ nome: d.nome, email: d.email, senha: d.senha, site: d.site, implantacao: d.implantacao ?? '14/12', fimDoAcesso: d.fimDoAcesso ?? '' })
   }
   return [
     `Olá, ${primeiro}! Seu Tarefix foi liberado ✅`,
