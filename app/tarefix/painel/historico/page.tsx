@@ -1,4 +1,5 @@
 import { exigirDono } from '@/lib/tarefix/dono'
+import { exigirTarefix } from '@/lib/tarefix/produtos'
 import { detalhePlacar } from '@/lib/tarefix/placarTexto'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { dataPorExtenso, hojeSP, somarDias } from '@/lib/tarefix/datas'
@@ -11,6 +12,7 @@ export const metadata = { title: 'Histórico' }
 
 export default async function Historico({ searchParams }: { searchParams: { c?: string; d?: string } }) {
   const { db, empresa } = await exigirDono()
+  exigirTarefix(empresa)
   const hoje = hojeSP()
   const { data: colabs } = await db.from('colaboradores').select('id, empresa_id, nome, ativo, criado_em').eq('eh_dono', false).order('ativo', { ascending: false }).order('nome')
   // Histórico é de tarefas: quem só tem plano de vendas (nunca teve tarefa) não entra na lista

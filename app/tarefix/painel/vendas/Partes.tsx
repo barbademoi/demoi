@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Titulo } from '@/components/tarefix/ui'
+import { LogoExtrafix } from '@/components/extrafix/Logo'
 import { nivelPorId } from '@/lib/tarefix/planoVendasRegras'
 import type { ResumoVendaMes } from '@/lib/tarefix/planoVendasRegras'
 import type { ProgressoMes } from '@/lib/tarefix/vendasPainelRegras'
@@ -21,8 +21,11 @@ const ABAS = [
 export function CabecalhoVendas({ aba }: { aba: (typeof ABAS)[number]['id'] }) {
   return (
     <>
-      <Titulo>💈 EXTRAFIX</Titulo>
-      <p className="-mt-4 mb-4 text-sm font-bold text-tf-suave">Plano de vendas da equipe</p>
+      <div className="mb-4">
+        <h1 className="sr-only">EXTRAFIX</h1>
+        <LogoExtrafix tamanho={30} sobre="claro" />
+        <p className="mt-1.5 text-sm font-bold text-tf-suave">Plano de vendas da equipe</p>
+      </div>
       <nav className="mb-5 grid grid-cols-4 gap-1 rounded-2xl bg-tf-card p-1" aria-label="EXTRAFIX">
         {ABAS.map((a) => (
           <Link

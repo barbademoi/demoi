@@ -8,7 +8,8 @@ import { Erro, Rotulo, useAcao, useAviso } from '@/components/tarefix/ui'
 import { salvarEmpresa } from './acoes'
 import { DICAS } from '@/components/tarefix/dicas'
 
-export function FormEmpresa({ empresa }: { empresa: Empresa }) {
+/** `soExtrafix`: conta só Extrafix, sem os ajustes das tarefas (fechamento, dia todo, tom). */
+export function FormEmpresa({ empresa, soExtrafix = false }: { empresa: Empresa; soExtrafix?: boolean }) {
   const [nome, setNome] = useState(empresa.nome)
   const [logo, setLogo] = useState(empresa.logo_url)
   const [horario, setHorario] = useState(empresa.horario_fechamento.slice(0, 5))
@@ -78,6 +79,8 @@ export function FormEmpresa({ empresa }: { empresa: Empresa }) {
         </div>
       </div>
 
+      {!soExtrafix && (
+      <>
       <div>
         <Rotulo htmlFor="e-horario" {...DICAS.fechamento}>Horário de fechamento do dia</Rotulo>
         <input id="e-horario" type="time" className="tf-campo max-w-[180px]" value={horario} onChange={(e) => setHorario(e.target.value)} />
@@ -123,6 +126,8 @@ export function FormEmpresa({ empresa }: { empresa: Empresa }) {
           ))}
         </div>
       </div>
+      </>
+      )}
 
       <Erro texto={erro} />
       <button type="submit" className="tf-botao w-full" disabled={pendente || enviando}>

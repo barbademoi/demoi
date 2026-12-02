@@ -1,4 +1,5 @@
 import { exigirDono } from '@/lib/tarefix/dono'
+import { exigirTarefix } from '@/lib/tarefix/produtos'
 import { empresaPessoal, garantirEu } from '@/lib/tarefix/meuDia'
 import { montarEstado } from '@/lib/tarefix/estadoHoje'
 import { horarioCurto } from '@/lib/tarefix/datas'
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function MeuDia() {
   const { dono, empresa } = await exigirDono()
+  exigirTarefix(empresa)
   const eu = await garantirEu(dono, empresa)
   const emp = empresaPessoal(empresa)
   const estado = await montarEstado({ colaborador: eu, empresa: emp }, true)

@@ -49,6 +49,8 @@ export type Mensagem = {
   imagem?: string
   /** 'caixa': com o app aberto na tela, toca o cha-ching da venda. */
   som?: 'caixa'
+  /** Ícone da notificação (ex.: o do Extrafix nos avisos de venda). */
+  icone?: string
 }
 
 type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string }
@@ -75,7 +77,7 @@ export async function enviarDetalhado(inscricoes: Inscricao[], msg: Mensagem, db
   if (inscricoes.length === 0) return { ok: 0, falhas: [] }
   const { publica, privada } = await chavesVapid(db)
   webpush.setVapidDetails('mailto:contato@tarefix.app', publica, privada)
-  const payload = JSON.stringify({ titulo: msg.titulo, corpo: msg.corpo, url: msg.url, tag: msg.tag, forte: msg.forte, botoes: msg.botoes, passe: msg.passe, imagem: msg.imagem, som: msg.som })
+  const payload = JSON.stringify({ titulo: msg.titulo, corpo: msg.corpo, url: msg.url, tag: msg.tag, forte: msg.forte, botoes: msg.botoes, passe: msg.passe, imagem: msg.imagem, som: msg.som, icone: msg.icone })
   let ok = 0
   const mortas: string[] = []
   const falhas: FalhaPush[] = []

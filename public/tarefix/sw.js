@@ -19,8 +19,8 @@ self.addEventListener('push', (e) => {
   const botoes = Array.isArray(dados.botoes) && dados.passe ? dados.botoes.filter((b) => ROTULOS[b]) : []
   const opcoes = {
     body: dados.corpo || '',
-    icon: '/tarefix/icone-192.png',
-    badge: '/tarefix/icone-192.png',
+    icon: dados.icone || '/tarefix/icone-192.png',
+    badge: dados.icone || '/tarefix/icone-192.png',
     tag: dados.tag || undefined,
     renotify: Boolean(dados.tag),
     data: { url: dados.url || '/tarefix', passe: dados.passe || null },

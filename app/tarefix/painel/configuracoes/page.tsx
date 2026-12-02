@@ -17,6 +17,8 @@ export const metadata = { title: 'Ajustes' }
 
 export default async function Configuracoes() {
   const { db, empresa, dono, userId } = await exigirDono()
+  // conta só Extrafix: sem bônus das tarefas nem lembretes do Meu dia
+  const soExtrafix = empresa.tarefix === false
   const admin = await ehAdmin(userId)
   const { data: bonus } = await db.from('bonus_config').select('*').maybeSingle()
   return (
@@ -24,8 +26,10 @@ export default async function Configuracoes() {
       <Titulo>Ajustes</Titulo>
       <section className="tf-cartao p-5">
         <h2 className="mb-4 text-lg font-extrabold">Empresa</h2>
-        <FormEmpresa empresa={empresa} />
+        <FormEmpresa empresa={empresa} soExtrafix={soExtrafix} />
       </section>
+      {soExtrafix ? null : (
+      <>
       <section className="tf-cartao p-5">
         <h2 className="mb-4 text-lg font-extrabold">Bônus</h2>
         <FormBonus ativo={bonus?.ativo ?? false} mostrar={bonus?.mostrar_para_colaborador ?? true} niveis={niveisOrdenados(bonus?.niveis)} />
@@ -35,6 +39,8 @@ export default async function Configuracoes() {
         <p className="mb-4 text-sm text-tf-suave">Para as suas tarefas pessoais. Chegam no celular onde você ativou as notificações (abaixo).</p>
         <FormPessoal inicial={configPessoal(empresa)} />
       </section>
+      </>
+      )}
       <section className="tf-cartao p-5">
         <h2 className="mb-4 text-lg font-extrabold">Notificações no celular</h2>
         <FormPush tipos={tiposLigados(empresa.push_tipos)} lista={TIPOS_PUSH} />

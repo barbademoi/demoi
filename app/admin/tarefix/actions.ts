@@ -157,7 +157,7 @@ export async function liberarVendaTarefix(id: string): Promise<{ ok: true; mensa
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'www.barbermeta.com.br'
   const site = `${host.includes('localhost') ? 'http' : 'https'}://${host}`
   revalidatePath('/admin/tarefix')
-  return { ok: true, mensagem: mensagemAcesso({ nome: r.nome, email: r.email, senha: r.senha, site }), whatsapp: r.whatsapp, senha: r.senha }
+  return { ok: true, mensagem: mensagemAcesso({ nome: r.nome, email: r.email, senha: r.senha, site, produto: r.produto, jaTinhaConta: r.jaTinhaConta }), whatsapp: r.whatsapp, senha: r.senha }
 }
 
 export async function recusarVendaTarefix(id: string, motivo: string): Promise<{ ok?: true; error?: string }> {

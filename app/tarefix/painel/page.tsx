@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { exigirTarefix } from '@/lib/tarefix/produtos'
 import { redirect } from 'next/navigation'
 import { exigirDono } from '@/lib/tarefix/dono'
 import { dataPorExtenso, hojeSP, horarioCurto, somarDias } from '@/lib/tarefix/datas'
@@ -12,6 +13,7 @@ export const metadata = { title: 'Hoje' }
 
 export default async function PainelHoje({ searchParams }: { searchParams: { c?: string; d?: string } }) {
   const { db, dono, empresa } = await exigirDono()
+  exigirTarefix(empresa)
   const [funcoes, colaboradores, modelos] = await Promise.all([
     db.from('funcoes').select('*', { count: 'exact', head: true }),
     db.from('colaboradores').select('*', { count: 'exact', head: true }).eq('ativo', true).eq('eh_dono', false),

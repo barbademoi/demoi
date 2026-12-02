@@ -3,11 +3,12 @@
 import { useEffect, useState, useTransition } from 'react'
 import type { EmpresaAcesso, ResultadoConcessao } from '@/lib/tarefix/acessos'
 import { Erro, Interruptor, Modal, Vazio, useAcao, useAviso } from '@/components/tarefix/ui'
-import { concederAcessoAcao, definirAcessoAtivo, definirExtrafix } from './acoes'
+import { concederAcessoAcao, definirAcessoAtivo, definirExtrafix, definirTarefix, renovarExtrafix } from './acoes'
 
 const dataBR = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
 
 export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
   const [aberto, setAberto] = useState(false)
   const [form, setForm] = useState({ nome: '', email: '', empresa: '' })
   const [resultado, setResultado] = useState<Extract<ResultadoConcessao, { ok: true }> | null>(null)
@@ -59,6 +60,7 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
                     {e.nome}
                     {e.minha && <span className="ml-2 rounded-full bg-tf-marca-clara px-2 py-0.5 text-xs font-bold text-tf-marca-texto">sua</span>}
                     {!e.ativo && <span className="ml-2 rounded-full bg-tf-texto px-2 py-0.5 text-xs font-bold text-tf-fundo">suspensa</span>}
+                    {!e.tarefix && <span className="ml-2 rounded-full bg-[#0E7A3B] px-2 py-0.5 text-xs font-bold text-white">só Extrafix</span>}
                   </p>
                   <p className="truncate text-sm text-tf-suave">
                     {e.dono ? `${e.dono.nome} · ${e.dono.email}` : 'sem dono'}
@@ -71,12 +73,37 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
               <div className="mt-2 rounded-xl border border-[#0E7A3B]/30 bg-[#0E7A3B]/5 px-3">
                 <Interruptor
                   rotulo={e.extrafix ? '💈 EXTRAFIX liberado' : '🔒 EXTRAFIX bloqueado'}
-                  descricao={e.extrafix ? 'Plano de vendas ligado para esta empresa.' : 'Ligar libera o plano de vendas (metas, lembretes e avisos de venda).'}
+                  descricao={
+                    e.extrafix
+                      ? e.extrafix_ate
+                        ? `Assinatura ${e.extrafix_ate < hoje ? 'venceu em' : 'vale até'} ${e.extrafix_ate.split('-').reverse().join('/')}.`
+                        : 'Plano de vendas ligado para esta empresa, sem vencimento.'
+                      : 'Ligar libera o plano de vendas (metas, lembretes e avisos de venda).'
+                  }
                   ligado={e.extrafix}
                   desabilitado={status.pendente}
                   aoMudar={(v) => status.rodar(() => definirExtrafix(e.id, v), () => aviso.mostrar(v ? `EXTRAFIX liberado para ${e.nome}` : `EXTRAFIX bloqueado para ${e.nome}`))}
                 />
+                {e.extrafix && e.extrafix_ate && (
+                  <button type="button" className="mb-3 text-sm font-bold text-[#0E7A3B] underline" disabled={status.pendente} onClick={() => status.rodar(() => renovarExtrafix(e.id), () => aviso.mostrar(`EXTRAFIX de ${e.nome} renovado por mais 1 ano`))}>
+                    + 1 ano de Extrafix
+                  </button>
+                )}
               </div>
+              {(!e.tarefix || !e.minha) && (
+                <div className="mt-2">
+                  <Interruptor
+                    rotulo={e.tarefix ? '📋 Tarefix (tarefas) liberado' : '📋 Tarefix (tarefas) desligado'}
+                    descricao={e.tarefix ? 'A empresa usa as tarefas da equipe.' : 'Conta só Extrafix. Ligar mostra também as tarefas no painel.'}
+                    ligado={e.tarefix}
+                    desabilitado={status.pendente}
+                    aoMudar={(v) => {
+                      if (!v && !confirm(`Desligar as tarefas de ${e.nome}? O painel fica só com o Extrafix.`)) return
+                      status.rodar(() => definirTarefix(e.id, v), () => aviso.mostrar(v ? 'Tarefix ligado' : 'Tarefix desligado'))
+                    }}
+                  />
+                </div>
+              )}
               {!e.minha && (
                 <div className="mt-2">
                   <Interruptor

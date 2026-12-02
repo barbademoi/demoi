@@ -1,5 +1,5 @@
 import { exigirDono } from '@/lib/tarefix/dono'
-import { extrafixLiberado } from '@/lib/tarefix/extrafix'
+import { extrafixLiberado, extrafixVencido } from '@/lib/tarefix/extrafix'
 import type { ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 import { CabecalhoVendas } from '../Partes'
 import { ExtrafixBloqueado } from '../Bloqueado'
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function Catalogo() {
   const { db, empresa } = await exigirDono()
-  if (!extrafixLiberado(empresa)) return <ExtrafixBloqueado />
+  if (!extrafixLiberado(empresa)) return <ExtrafixBloqueado vencidoEm={extrafixVencido(empresa) ? empresa.extrafix_ate : null} />
   const [{ data: itens }, { data: usados }] = await Promise.all([
     db.from('extrafix_catalogo').select('*').eq('empresa_id', empresa.id).order('ordem').order('nome'),
     db.from('plano_vendas_itens').select('catalogo_id').eq('empresa_id', empresa.id).not('catalogo_id', 'is', null),
