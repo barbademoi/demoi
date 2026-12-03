@@ -14,82 +14,117 @@ type Troca = [RegExp | string, string, string]
 function trocar(html: string, trocas: Troca[], faltou: string[]): string {
   let s = html
   for (const [de, para, nome] of trocas) {
-    const antes = s
-    s = typeof de === 'string' ? s.split(de).join(para) : s.replace(de, para)
-    if (s === antes) faltou.push(nome)
+    const achou = typeof de === 'string' ? s.includes(de) : s.search(de) !== -1
+    if (!achou) faltou.push(nome)
+    else s = typeof de === 'string' ? s.split(de).join(para) : s.replace(de, para)
   }
   return s
 }
 
 const js = (v: string) => JSON.stringify(v)
 
-/** Script que liga o formulário: "Gerar o Pix" → Pix com o preço da hora; "Já paguei" e cartão → compra pendente. */
-export const SCRIPT_COMPRA = `
-  // Compra (ligado ao servidor): Pix com o preço da hora; "Já paguei" e cartão salvam a compra pendente
-  const qs = new URLSearchParams(location.search);
-  const ORIGEM = qs.get("o") || "";
-  const AGORA_TESTE = qs.get("agora") || "";
-  const form = $("form"), msg = $("f-msg"), fbtn = $("f-btn"), cartao = $("cartao");
-  const dados = (forma) => ({ barbearia: $("f-barb").value, dono: $("f-dono").value, whatsapp: $("f-zap").value, email: $("f-mail").value, barbeiros: $("f-qtd").value, origem: ORIGEM, forma: forma || "pix", site: "" });
-  const post = (url, corpo) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ agora: AGORA_TESTE }, corpo)) }).then((r) => r.json());
-  const el = (tag, props, filhos) => { const e = document.createElement(tag); Object.assign(e, props || {}); (filhos || []).forEach((f) => e.appendChild(typeof f === "string" ? document.createTextNode(f) : f)); return e; };
-  const aviso = (t, erro) => { msg.hidden = false; msg.replaceChildren(el("span", { textContent: t, style: erro ? "color:#ffb4b4;font-weight:600" : "" })); };
-  let precoVisto = null;
-  const pronto = () => {
-    form.replaceChildren(
-      el("p", { style: "font:800 28px/1.1 'Inter Tight',Inter,sans-serif;color:var(--neon);margin:6px 0 0", textContent: "Pedido recebido!" }),
-      el("p", { style: "color:var(--soft);margin:0", textContent: "Assim que eu conferir o pagamento, o seu acesso chega no WhatsApp." })
-    );
+/**
+ * Liga o formulário da página (window.enviarPedido, chamado depois que ela
+ * confere os campos): "Ir pro pagamento" → Pix com o preço da hora (servidor);
+ * "Já paguei" e "Pagar no cartão" → compra pendente e aviso no celular do admin.
+ */
+export function scriptCompra(linkCartao: string): string {
+  return `
+(function () {
+  "use strict";
+  var LINK_CARTAO = ${js(linkCartao)};
+  var AGORA_TESTE = "";
+  try { AGORA_TESTE = new URLSearchParams(location.search).get("agora") || ""; } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (tag, props, filhos) {
+    var e = document.createElement(tag);
+    Object.assign(e, props || {});
+    (filhos || []).forEach(function (f) { e.appendChild(typeof f === "string" ? document.createTextNode(f) : f); });
+    return e;
   };
-  form.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    const t0 = fbtn.textContent;
-    fbtn.disabled = true; fbtn.textContent = "Gerando o Pix…";
-    try {
-      const r = await post("/extrafix/comprar/pix", { dados: dados("pix") });
-      if (!r.ok) return aviso(r.erro || "Não deu certo. Tente de novo.", true);
-      precoVisto = r.valor;
-      msg.hidden = false;
-      const filhos = [];
-      if (r.copiaECola) {
-        if (r.qr) filhos.push(el("div", { style: "background:#fff;border-radius:16px;padding:12px;width:fit-content;margin:4px auto" }, [el("img", { src: r.qr, alt: "QR Code do Pix de " + r.rotulo, width: 208, height: 208 })]));
-        const area = el("textarea", { readOnly: true, value: r.copiaECola, rows: 3, style: "width:100%;border-radius:14px;border:1px solid var(--line);background:#0f0f11;color:var(--ink);font:500 12px/1.5 ui-monospace,monospace;padding:10px 12px;resize:none" });
-        area.addEventListener("focus", () => area.select());
-        const copiar = el("button", { type: "button", className: "btn2", textContent: "Copiar o código do Pix", style: "width:100%;background:none;cursor:pointer" });
-        copiar.addEventListener("click", async () => { try { await navigator.clipboard.writeText(r.copiaECola); copiar.textContent = "Copiado ✓ Agora cole no app do banco"; } catch (e) { area.focus(); } });
-        filhos.push(el("label", { textContent: "Pix copia e cola" }, [area]), copiar, el("p", { className: "fine", style: "margin:0", textContent: "Confira no banco: " + (r.recebedor ? r.recebedor + " · " : "") + r.rotuloCentavos }));
-      } else {
-        filhos.push(el("p", { style: "margin:0;color:var(--soft)", textContent: "O Pix está indisponível agora. Me chama no WhatsApp (35) 99824-8211 que eu te mando." }));
-      }
-      const paguei = el("button", { type: "button", className: "btn", textContent: "Já paguei", style: "margin-top:4px" });
-      paguei.addEventListener("click", async () => {
-        paguei.disabled = true; paguei.textContent = "Registrando…";
-        try {
-          const g = await post("/extrafix/comprar/registrar", { dados: dados("pix"), precoVisto });
-          if (!g.ok) { paguei.disabled = false; paguei.textContent = "Já paguei"; return aviso(g.erro || "Não deu certo. Tente de novo.", true); }
-          pronto();
-        } catch (e) { paguei.disabled = false; paguei.textContent = "Já paguei"; aviso("Sem conexão. Tente de novo.", true); }
+  var post = function (url, corpo) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ agora: AGORA_TESTE }, corpo)) }).then(function (r) { return r.json(); });
+  };
+  var paraServidor = function (d, forma) {
+    return { barbearia: d.barbearia, dono: d.dono, whatsapp: d.whatsapp, email: d.email, barbeiros: d.equipe, origem: d.origem, forma: forma, site: "" };
+  };
+  var BTN2 = "width:100%;background:none;border:0;cursor:pointer;font-family:inherit";
+
+  function pronto(painel) {
+    painel.replaceChildren(
+      el("p", { style: "font:800 28px/1.1 var(--fd);color:var(--g);margin:0", textContent: "Pedido recebido!" }),
+      el("p", { style: "color:var(--tx2);margin:0", textContent: "Assim que eu conferir o pagamento, o seu acesso chega no seu WhatsApp." })
+    );
+    painel.scrollIntoView({ block: "nearest" });
+  }
+
+  function mostrarPagamento(d, r) {
+    var form = $("form");
+    var velho = $("pagar"); if (velho) velho.remove();
+    var painel = el("div", { id: "pagar", style: "display:grid;gap:14px" });
+    var erro = el("p", { className: "err", hidden: true, style: "text-align:center" });
+    var falha = function (t) { erro.textContent = t; erro.hidden = false; };
+    var registrar = function (forma, botao, depois) {
+      var t0 = botao.textContent;
+      botao.disabled = true; botao.textContent = forma === "cartao" ? "Abrindo o cartão…" : "Registrando…"; erro.hidden = true;
+      post("/extrafix/comprar/registrar", { dados: paraServidor(d, forma), precoVisto: r.valor })
+        .then(function (g) {
+          if (!g.ok) { botao.disabled = false; botao.textContent = t0; return falha(g.erro || "Não deu certo. Tenta de novo."); }
+          depois();
+        })
+        .catch(function () { botao.disabled = false; botao.textContent = t0; falha("Sem conexão. Tenta de novo."); });
+    };
+    painel.appendChild(el("p", { style: "font:800 26px/1.15 var(--fd);letter-spacing:-.01em;margin:0", textContent: "Pague " + r.rotulo + " no Pix" }));
+    if (r.copiaECola) {
+      if (r.qr) painel.appendChild(el("div", { style: "background:#fff;border-radius:16px;padding:12px;width:fit-content;margin:0 auto" }, [el("img", { src: r.qr, alt: "QR Code do Pix de " + r.rotulo, width: 208, height: 208 })]));
+      var area = el("textarea", { readOnly: true, value: r.copiaECola, rows: 3, style: "width:100%;border-radius:12px;border:1px solid #2E2E33;background:#0E0E10;color:#fff;font:500 12px/1.5 ui-monospace,monospace;padding:10px 12px;resize:none" });
+      area.addEventListener("focus", function () { area.select(); });
+      var copiar = el("button", { type: "button", className: "btn2", textContent: "Copiar o código do Pix", style: BTN2 });
+      copiar.addEventListener("click", function () {
+        var ok = function () { copiar.textContent = "Copiado ✓ Agora cole no app do banco"; };
+        if (navigator.clipboard) navigator.clipboard.writeText(r.copiaECola).then(ok, function () { area.focus(); });
+        else area.focus();
       });
-      if (r.copiaECola) filhos.push(paguei);
-      msg.replaceChildren(...filhos);
-      msg.style.display = "grid"; msg.style.gap = "10px";
-      fbtn.hidden = true;
-    } catch (e) { aviso("Sem conexão. Tente de novo.", true); }
-    finally { fbtn.disabled = false; fbtn.textContent = t0; }
-  });
-  cartao.addEventListener("click", async (ev) => {
-    if (!cartao.getAttribute("href")) return;
-    ev.preventDefault();
-    if (!form.reportValidity()) return;
-    const t0 = cartao.textContent, destino = cartao.getAttribute("href");
-    cartao.textContent = "Abrindo o pagamento no cartão…";
-    try {
-      const g = await post("/extrafix/comprar/registrar", { dados: dados("cartao"), precoVisto });
-      if (!g.ok) { cartao.textContent = t0; return aviso(g.erro || "Não deu certo. Tente de novo.", true); }
-      location.href = destino;
-    } catch (e) { cartao.textContent = t0; aviso("Sem conexão. Tente de novo.", true); }
-  });
+      painel.appendChild(el("div", { className: "fld" }, [el("label", { textContent: "Pix copia e cola" }), area]));
+      painel.appendChild(copiar);
+      painel.appendChild(el("p", { className: "fine", style: "margin:0;text-align:center", textContent: "Confira no banco: " + (r.recebedor ? r.recebedor + " · " : "") + r.rotuloCentavos }));
+      var paguei = el("button", { type: "button", className: "btn", textContent: "Já paguei" });
+      paguei.addEventListener("click", function () { registrar("pix", paguei, function () { pronto(painel); }); });
+      painel.appendChild(paguei);
+    } else if (!LINK_CARTAO) {
+      painel.appendChild(el("p", { style: "margin:0;color:var(--tx2)", textContent: "O Pix está indisponível agora. Me chama no WhatsApp (35) 99824-8211 que eu te mando." }));
+    }
+    if (LINK_CARTAO) {
+      var cartao = el("button", { type: "button", className: r.copiaECola ? "btn2" : "btn", textContent: r.copiaECola ? "Prefiro pagar no cartão" : "Pagar " + r.rotulo + " no cartão", style: r.copiaECola ? BTN2 : "" });
+      cartao.addEventListener("click", function () { registrar("cartao", cartao, function () { location.href = LINK_CARTAO; }); });
+      painel.appendChild(cartao);
+    }
+    painel.appendChild(erro);
+    var voltar = el("button", { type: "button", textContent: "Corrigir meus dados", style: "background:none;border:0;color:var(--tx2);text-decoration:underline;cursor:pointer;font:inherit;font-size:15px;padding:6px" });
+    voltar.addEventListener("click", function () { painel.remove(); form.hidden = false; $("f-enviar").focus(); });
+    painel.appendChild(voltar);
+    form.hidden = true;
+    form.parentNode.insertBefore(painel, form.nextSibling);
+    painel.scrollIntoView({ block: "nearest" });
+  }
+
+  window.enviarPedido = function (d) {
+    var btn = $("f-enviar"), msg = $("f-msg");
+    if (btn.disabled) return;
+    var t0 = btn.textContent;
+    var aviso = function (t) { msg.textContent = t; msg.style.color = "#ff8a82"; msg.hidden = false; };
+    btn.disabled = true; btn.textContent = "Abrindo o pagamento…";
+    post("/extrafix/comprar/pix", { dados: paraServidor(d, "pix") })
+      .then(function (r) {
+        btn.disabled = false; btn.textContent = t0;
+        if (!r.ok) return aviso(r.erro || "Não deu certo. Tenta de novo.");
+        mostrarPagamento(d, r);
+      })
+      .catch(function () { btn.disabled = false; btn.textContent = t0; aviso("Sem conexão. Tenta de novo."); });
+  };
+})();
 `
+}
 
 /** A página de venda pronta para servir. */
 export function montarPaginaVenda(html: string, linkCartao: string): { html: string; faltou: string[] } {
@@ -99,15 +134,15 @@ export function montarPaginaVenda(html: string, linkCartao: string): { html: str
     html,
     [
       [/(src|poster)="(?!https?:|\/|data:)([^"]+\.(?:mp4|jpg|jpeg|png|webp))"/g, `$1="${pasta}$2"`, 'fotos e vídeos'],
-      [/const GRUPO = "[^"]*";/, `const GRUPO = ${js(LANCAMENTO.grupo)};`, 'GRUPO'],
-      [/const LINK_CARTAO = "[^"]*";/, `const LINK_CARTAO = ${js(linkCartao)};`, 'LINK_CARTAO'],
-      [/const ABERTURA = new Date\("[^"]*"\);/, `const ABERTURA = new Date(${js(LANCAMENTO.abertura)});`, 'ABERTURA'],
-      [/const FECHAMENTO = new Date\("[^"]*"\);/, `const FECHAMENTO = new Date(${js(LANCAMENTO.fechamento)});`, 'FECHAMENTO'],
-      [/const AOVIVO = new Date\("[^"]*"\);/, `const AOVIVO = new Date(${js(LANCAMENTO.limiteAoVivo)});`, 'AOVIVO'],
-      [/const preco = depois \? "[^"]*" : "[^"]*";/, `const preco = depois ? ${js(PRECO_DEPOIS)} : ${js(PRECO_LANCAMENTO)};`, 'preços (texto)'],
-      [/const PRECO_EXTRAFIX = agora >= FECHAMENTO \? \d+ : \d+;/, `const PRECO_EXTRAFIX = agora >= FECHAMENTO ? ${LANCAMENTO.precoDepoisCentavos / 100} : ${LANCAMENTO.precoLancamentoCentavos / 100};`, 'preços (número)'],
-      [/\$\("form"\)\.addEventListener\("submit", ev => \{ ev\.preventDefault\(\); \$\("f-msg"\)\.hidden = false; \}\);/, SCRIPT_COMPRA.replace(/\$/g, '$$$$'), 'formulário'],
-      ['</head>', '<link rel="icon" href="/extrafix/icon.svg" type="image/svg+xml">\n<link rel="icon" href="/extrafix/favicon-32.png" sizes="32x32" type="image/png">\n<link rel="apple-touch-icon" href="/extrafix/apple-touch-icon.png">\n</head>', 'ícone'],
+      [/ABERTURA: "[^"]*",/, `ABERTURA: ${js(LANCAMENTO.abertura)},`, 'ABERTURA'],
+      [/LIMITE_AO_VIVO: "[^"]*",/, `LIMITE_AO_VIVO: ${js(LANCAMENTO.limiteAoVivo)},`, 'LIMITE_AO_VIVO'],
+      [/FECHAMENTO: "[^"]*",/, `FECHAMENTO: ${js(LANCAMENTO.fechamento)},`, 'FECHAMENTO'],
+      [/PRECO_LANCAMENTO: \d+,/, `PRECO_LANCAMENTO: ${LANCAMENTO.precoLancamentoCentavos / 100},`, 'PRECO_LANCAMENTO'],
+      [/PRECO_DEPOIS: \d+,/, `PRECO_DEPOIS: ${LANCAMENTO.precoDepoisCentavos / 100},`, 'PRECO_DEPOIS'],
+      [/LINK_GRUPO: "[^"]*",/, `LINK_GRUPO: ${js(LANCAMENTO.grupo)},`, 'LINK_GRUPO'],
+      [/LINK_CHECKOUT: "[^"]*",[^\n]*/, `LINK_CHECKOUT: ${js(linkCartao)},`, 'LINK_CHECKOUT'],
+      [/<link rel="icon" href="data:[^"]*">/, '<link rel="icon" href="/extrafix/icon.svg" type="image/svg+xml">\n<link rel="icon" href="/extrafix/favicon-32.png" sizes="32x32" type="image/png">\n<link rel="apple-touch-icon" href="/extrafix/apple-touch-icon.png">', 'ícone'],
+      ['</body>', `<script>${scriptCompra(linkCartao)}</script>\n</body>`, 'formulário'],
     ],
     faltou
   )
