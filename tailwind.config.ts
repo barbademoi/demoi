@@ -24,8 +24,9 @@ const config: Config = {
           texto: 'rgb(var(--tf-texto) / <alpha-value>)',
           suave: 'rgb(var(--tf-suave) / <alpha-value>)',
           borda: 'rgb(var(--tf-borda) / <alpha-value>)',
-          marca: '#5B3DF5',
-          'marca-forte': '#4A2DE0',
+          // var com o roxo de reserva: a conta só Extrafix troca pelo verde (tarefix.css)
+          marca: 'rgb(var(--tf-marca, 91 61 245) / <alpha-value>)',
+          'marca-forte': 'rgb(var(--tf-marca-forte, 74 45 224) / <alpha-value>)',
           'marca-clara': 'rgb(var(--tf-marca-clara) / <alpha-value>)',
           'marca-texto': 'rgb(var(--tf-marca-texto) / <alpha-value>)',
           vermelho: '#A3121F',

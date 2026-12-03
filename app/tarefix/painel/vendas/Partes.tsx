@@ -21,11 +21,11 @@ const ABAS = [
 export function CabecalhoVendas({ aba }: { aba: (typeof ABAS)[number]['id'] }) {
   return (
     <>
-      <div className="mb-4">
-        <h1 className="sr-only">EXTRAFIX</h1>
+      <div className="xf-logo-modulo mb-4">
         <LogoExtrafix tamanho={30} sobre="claro" />
         <p className="mt-1.5 text-sm font-bold text-tf-suave">Plano de vendas da equipe</p>
       </div>
+      <h1 className="sr-only">EXTRAFIX</h1>
       <nav className="mb-5 grid grid-cols-4 gap-1 rounded-2xl bg-tf-card p-1" aria-label="EXTRAFIX">
         {ABAS.map((a) => (
           <Link

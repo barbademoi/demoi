@@ -31,7 +31,7 @@ export default async function PainelLayout({ children }: { children: React.React
   await garantirResumoDiario(empresa)
   const [naoLidos, admin, equipe] = await Promise.all([contarAvisosNaoLidos(empresa.id), ehAdmin(userId), contarEquipe(empresa.id)])
   return (
-    <div className="min-h-dvh lg:pl-60">
+    <div className="min-h-dvh lg:pl-60" data-marca={tarefixLiberado(empresa) ? undefined : 'extrafix'}>
       <SincronizarPushDono />
       {/* popup do Extrafix no painel do Tarefix (quem ainda não tem o Extrafix) */}
       {!extrafixLiberado(empresa) && <ExtrafixLaunchModal onde="tarefix" paginas={['/tarefix/painel']} ofertar={true} />}
