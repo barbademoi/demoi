@@ -61,3 +61,27 @@ export async function excluirItemCatalogo(id: string): Promise<Resultado> {
   revalidar()
   return { ok: true }
 }
+
+/**
+ * Clube de assinatura da barbearia (vale para todos os barbeiros): se tem,
+ * quanto de desconto o assinante tem nos extras e quais já vêm inclusos.
+ */
+export async function salvarClube(d: { clube: boolean; descontoPct: number; inclusos: string[] }): Promise<Resultado> {
+  const s = await donoComExtrafix()
+  if ('ok' in s) return s
+  const clube = Boolean(d.clube)
+  const desconto = clube ? Number(d.descontoPct) : 0
+  if (!Number.isFinite(desconto) || desconto < 0 || desconto > 100) return { ok: false, erro: 'O desconto vai de 0 a 100%.' }
+  const { error } = await s.db.from('empresas').update({ clube, clube_desconto_pct: Math.round(desconto * 100) / 100 }).eq('id', s.empresa.id)
+  if (error) return { ok: false, erro: 'Não consegui salvar o clube.' }
+  const inclusos = clube && Array.isArray(d.inclusos) ? d.inclusos.filter((x) => typeof x === 'string').slice(0, 200) : []
+  const cat = () => s.db.from('extrafix_catalogo')
+  const { error: e1 } = await cat().update({ incluso_clube: false }).eq('empresa_id', s.empresa.id).eq('incluso_clube', true)
+  if (e1) return { ok: false, erro: 'Não consegui salvar os inclusos.' }
+  if (inclusos.length) {
+    const { error: e2 } = await cat().update({ incluso_clube: true }).eq('empresa_id', s.empresa.id).eq('natureza', 'servico').in('id', inclusos)
+    if (e2) return { ok: false, erro: 'Não consegui salvar os inclusos.' }
+  }
+  revalidar()
+  return { ok: true }
+}

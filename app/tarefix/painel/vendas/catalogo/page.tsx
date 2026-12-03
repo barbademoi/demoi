@@ -1,9 +1,10 @@
 import { exigirDono } from '@/lib/tarefix/dono'
 import { extrafixLiberado, extrafixVencido } from '@/lib/tarefix/extrafix'
-import type { ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
+import { clubeDaEmpresa, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 import { CabecalhoVendas } from '../Partes'
 import { ExtrafixBloqueado } from '../Bloqueado'
 import { EditorCatalogo } from './EditorCatalogo'
+import { ClubeCatalogo } from './ClubeCatalogo'
 
 export const metadata = { title: 'EXTRAFIX · Catálogo' }
 export const dynamic = 'force-dynamic'
@@ -21,6 +22,7 @@ export default async function Catalogo() {
     <>
       <CabecalhoVendas aba="catalogo" />
       <p className="-mt-1 mb-5 text-tf-suave">Cadastre cada serviço extra e produto com o preço e a comissão do barbeiro. Os planos e as frases de venda usam estes valores.</p>
+      <ClubeCatalogo clube={clubeDaEmpresa(empresa)} catalogo={(itens ?? []) as ItemCatalogo[]} />
       <EditorCatalogo itens={(itens ?? []) as ItemCatalogo[]} usos={usos} />
     </>
   )

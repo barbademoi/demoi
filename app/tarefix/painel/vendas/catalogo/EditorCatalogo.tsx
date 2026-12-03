@@ -72,6 +72,7 @@ export function EditorCatalogo({ itens, usos }: { itens: ItemCatalogo[]; usos: R
                         </>
                       )}
                       {natureza === 'servico' && (c.rapido ? ' · ⚡ na hora' : ' · 📅 agendar')}
+                      {c.incluso_clube && ' · 💳 incluso no clube'}
                       {usos[c.id] ? ` · em ${usos[c.id]} plano${usos[c.id] === 1 ? '' : 's'}` : ''}
                       {!c.ativo && ' · pausado'}
                     </p>

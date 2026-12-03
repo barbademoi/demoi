@@ -2,10 +2,10 @@
 
 import { revalidatePath } from 'next/cache'
 import { donoOuErro, type Resultado } from '@/lib/tarefix/dono'
-import { CONFIG_PADRAO, diasDeTrabalho, lerConfig, lerItens, nivelPorId, simularNivel, type NivelId } from '@/lib/tarefix/planoVendas'
+import { AGENDAS, atendimentosNoMes, CONFIG_PADRAO, diasDeTrabalho, lerConfig, lerItens, nivelPorId, simularNivel, situacaoAtual, type Agenda, type NivelId } from '@/lib/tarefix/planoVendas'
 import { anoMesDe, hojeSP } from '@/lib/tarefix/datas'
 import { extrafixLiberado, motivoBloqueio } from '@/lib/tarefix/extrafix'
-import { camposParaPlano, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
+import { camposParaPlano, clubeDaEmpresa, comCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 const diasValidos = (d: unknown) => (Array.isArray(d) ? Array.from(new Set(d.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))).sort() : [])
@@ -100,30 +100,80 @@ export async function salvarLembretePlano(colaboradorId: string, d: { lembrete_a
   return { ok: true }
 }
 
+export type DadosRoteiro = {
+  nivel: NivelId
+  atend_dia: number
+  pct_assinantes: number | null
+  agenda: Agenda | null
+  /** Itens do mês: vendas do mês passado (null = não sabe), facilidade e se ele faz. */
+  itens: { id: string; base_mes: number | null; facilidade: number; faz: boolean }[]
+}
+
 /**
- * Reunião individual: escolhe o nível com o colaborador. Grava a base
- * (clientes/mês e média atual de extras) e recalcula as metas do mês.
+ * Reunião individual (roteiro): grava como ele está hoje, o que faz, onde tem
+ * facilidade e a agenda, e aplica as metas do plano escolhido.
  */
-export async function aplicarNivelPlano(colaboradorId: string, d: { nivel: NivelId; clientes_mes: number; base_extras_mes: number | null }): Promise<Resultado> {
+export async function aplicarRoteiro(colaboradorId: string, d: DadosRoteiro): Promise<Resultado> {
   const r = await colabDaEmpresa(colaboradorId)
   if ('ok' in r) return r
   const nivel = nivelPorId(d.nivel)
-  const clientes = Math.round(Number(d.clientes_mes))
   if (!nivel) return { ok: false, erro: 'Escolha um plano.' }
-  if (!Number.isFinite(clientes) || clientes < 1 || clientes > 5000) return { ok: false, erro: 'Quantos clientes ele atende por mês?' }
-  const base = d.base_extras_mes !== null && Number.isFinite(Number(d.base_extras_mes)) && Number(d.base_extras_mes) >= 0 ? Math.round(Number(d.base_extras_mes) * 100) / 100 : null
-  const [itens, cfg] = await Promise.all([lerItens(colaboradorId, r.s.db), lerConfig(colaboradorId, r.s.db)])
-  if (!itens.some((i) => i.ativo && i.tipo === 'mes' && (i.rapido || i.natureza === 'produto'))) return { ok: false, erro: 'O plano precisa de pelo menos um serviço feito na hora ou um produto.' }
+  const atendDia = Math.round(Number(d.atend_dia) * 10) / 10
+  if (!Number.isFinite(atendDia) || atendDia <= 0 || atendDia > 100) return { ok: false, erro: 'Quantos atendimentos ele faz por dia?' }
+  const clube = clubeDaEmpresa(r.s.empresa)
+  const pct = clube?.ativo && d.pct_assinantes !== null && d.pct_assinantes !== undefined ? Math.round(Number(d.pct_assinantes)) : null
+  if (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) return { ok: false, erro: 'Quantos dos atendimentos são de assinantes?' }
+  const agenda = AGENDAS.find((a) => a.id === d.agenda)?.id ?? null
+  const [doBanco, cfg, { data: cat }] = await Promise.all([
+    lerItens(colaboradorId, r.s.db),
+    lerConfig(colaboradorId, r.s.db),
+    r.s.db.from('extrafix_catalogo').select('id, incluso_clube, comissao_pct').eq('empresa_id', r.s.empresa.id),
+  ])
+  const enviados = new Map((Array.isArray(d.itens) ? d.itens : []).map((x) => [x.id, x]))
+  const base = (v: unknown) => {
+    if (v === null || v === undefined || v === '') return null
+    const n = Math.round(Number(v))
+    return Number.isFinite(n) && n >= 0 ? Math.min(9999, n) : null
+  }
+  // o que ele faz, quanto vendeu no mês passado e onde tem facilidade
+  const mudados = doBanco.map((i) => {
+    const x = enviados.get(i.id)
+    if (!x || i.tipo !== 'mes') return i
+    return { ...i, ativo: Boolean(x.faz), base_mes: base(x.base_mes), facilidade: x.facilidade === 1 ? 1 : x.facilidade === -1 ? -1 : 0 }
+  })
+  const itens = comCatalogo(mudados, (cat ?? []) as Pick<ItemCatalogo, 'id' | 'incluso_clube' | 'comissao_pct'>[])
+  if (!itens.some((i) => i.ativo && i.tipo === 'mes' && (i.rapido || i.natureza === 'produto'))) return { ok: false, erro: 'Ele precisa fazer pelo menos um extra feito na hora ou vender um produto.' }
   const mes = anoMesDe(hojeSP())
   const dias = diasDeTrabalho(mes, `${mes}-01`, cfg?.dias_semana ?? CONFIG_PADRAO.dias_semana).length
-  const sim = simularNivel(itens, clientes, nivel.id, dias, base)
-  for (const l of sim.itens) {
-    const { error } = await r.s.db.from('plano_vendas_itens').update({ meta_mes: l.meta }).eq('id', l.id).eq('colaborador_id', colaboradorId)
+  const clientes = atendimentosNoMes(atendDia, dias)
+  if (clientes < 1 || clientes > 5000) return { ok: false, erro: 'Confira os atendimentos por dia.' }
+  const ctx = { clube, pctAssinantes: pct, agenda }
+  const hoje = situacaoAtual(itens, clientes, ctx)
+  const sim = simularNivel(itens, clientes, nivel.id, dias, hoje.conhecido ? hoje.bolso : null, ctx)
+  const metas = new Map(sim.itens.map((l) => [l.id, l.meta]))
+  for (const i of mudados) {
+    if (!enviados.has(i.id) || i.tipo !== 'mes') continue
+    const { error } = await r.s.db
+      .from('plano_vendas_itens')
+      .update({ ativo: i.ativo, base_mes: i.base_mes ?? null, facilidade: i.facilidade ?? 0, ...(metas.has(i.id) ? { meta_mes: metas.get(i.id) } : {}) })
+      .eq('id', i.id)
+      .eq('colaborador_id', colaboradorId)
     if (error) return { ok: false, erro: 'Não consegui aplicar as metas.' }
   }
-  const { error } = await r.s.db
-    .from('plano_vendas_config')
-    .upsert({ ...(cfg ?? { ...CONFIG_PADRAO }), colaborador_id: colaboradorId, empresa_id: r.s.empresa.id, nivel: nivel.id, clientes_mes: clientes, base_extras_mes: base }, { onConflict: 'colaborador_id' })
+  const { error } = await r.s.db.from('plano_vendas_config').upsert(
+    {
+      ...(cfg ?? { ...CONFIG_PADRAO }),
+      colaborador_id: colaboradorId,
+      empresa_id: r.s.empresa.id,
+      nivel: nivel.id,
+      clientes_mes: clientes,
+      base_extras_mes: hoje.conhecido ? hoje.bolso : (cfg?.base_extras_mes ?? null),
+      atend_dia: atendDia,
+      pct_assinantes: pct,
+      agenda,
+    },
+    { onConflict: 'colaborador_id' },
+  )
   if (error) return { ok: false, erro: 'Não consegui salvar o plano.' }
   revalidatePath('/tarefix/painel/plano-vendas')
   return { ok: true }
