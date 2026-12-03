@@ -5,7 +5,8 @@ import { LANCAMENTO, PRECO_DEPOIS, PRECO_LANCAMENTO } from '@/lib/tarefix/extraf
  * Os HTML publicados são servidos como vieram; aqui só:
  * - as constantes do topo do script passam a ler da config do lançamento;
  * - fotos e vídeos apontam para a pasta pública deles;
- * - o formulário da página de venda fica ligado à compra (Pix e cartão).
+ * - o formulário da página de venda fica ligado à compra (checkout da
+ *   InfinitePay; Pix e cartão de reserva).
  * Regras puras (testáveis): cada troca precisa achar o texto, senão avisa.
  */
 
@@ -25,8 +26,9 @@ const js = (v: string) => JSON.stringify(v)
 
 /**
  * Liga o formulário da página (window.enviarPedido, chamado depois que ela
- * confere os campos): "Ir pro pagamento" → Pix com o preço da hora (servidor);
- * "Já paguei" e "Pagar no cartão" → compra pendente e aviso no celular do admin.
+ * confere os campos): "Ir pro pagamento" → checkout da InfinitePay com o
+ * preço da hora (Pix ou cartão). Sem checkout: Pix daqui, "Já paguei" e
+ * "Pagar no cartão" → compra pendente e aviso no celular do admin.
  */
 export function scriptCompra(linkCartao: string): string {
   return `
@@ -108,19 +110,32 @@ export function scriptCompra(linkCartao: string): string {
     painel.scrollIntoView({ block: "nearest" });
   }
 
+  var T0 = "";
+  // voltou do checkout pelo "voltar" do navegador: o botão volta ao normal
+  window.addEventListener("pageshow", function (e) {
+    var btn = $("f-enviar");
+    if (e.persisted && btn && T0) { btn.disabled = false; btn.textContent = T0; }
+  });
+
   window.enviarPedido = function (d) {
     var btn = $("f-enviar"), msg = $("f-msg");
     if (btn.disabled) return;
-    var t0 = btn.textContent;
+    var t0 = T0 = btn.textContent;
     var aviso = function (t) { msg.textContent = t; msg.style.color = "#ff8a82"; msg.hidden = false; };
-    btn.disabled = true; btn.textContent = "Abrindo o pagamento…";
-    post("/extrafix/comprar/pix", { dados: paraServidor(d, "pix") })
-      .then(function (r) {
-        btn.disabled = false; btn.textContent = t0;
-        if (!r.ok) return aviso(r.erro || "Não deu certo. Tenta de novo.");
-        mostrarPagamento(d, r);
+    var solta = function () { btn.disabled = false; btn.textContent = t0; };
+    btn.disabled = true; btn.textContent = "Abrindo o pagamento…"; msg.hidden = true;
+    // 1º checkout da InfinitePay (Pix ou cartão); sem ele, o Pix daqui
+    post("/extrafix/comprar/checkout", { dados: paraServidor(d, "pix") })
+      .then(function (c) {
+        if (c.ok && c.url) { location.href = c.url; return; }
+        if (!c.semCheckout) { solta(); return aviso(c.erro || "Não deu certo. Tenta de novo."); }
+        return post("/extrafix/comprar/pix", { dados: paraServidor(d, "pix") }).then(function (r) {
+          solta();
+          if (!r.ok) return aviso(r.erro || "Não deu certo. Tenta de novo.");
+          mostrarPagamento(d, r);
+        });
       })
-      .catch(function () { btn.disabled = false; btn.textContent = t0; aviso("Sem conexão. Tenta de novo."); });
+      .catch(function () { solta(); aviso("Sem conexão. Tenta de novo."); });
   };
 })();
 `

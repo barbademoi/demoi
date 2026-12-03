@@ -33,13 +33,23 @@ export default async function Acessos() {
     simulado: c.simulado,
     origem: c.origem,
     forma: c.forma_pagamento,
+    checkoutUrl: c.checkout_url,
+    pago: c.pago_em ? { em: c.pago_em, centavos: c.pago_centavos, metodo: c.pago_metodo, parcelas: c.pago_parcelas, comprovante: c.comprovante_url } : null,
   }))
   return (
     <>
       <Titulo>Acessos</Titulo>
       <ComprasExtrafix
         compras={tela}
-        config={{ video: cfg?.video_implantacao ?? '', pix_chave: cfg?.pix_chave ?? '', pix_nome: cfg?.pix_nome ?? '', pix_cidade: cfg?.pix_cidade ?? '', link_cartao: cfg?.link_cartao ?? '' }}
+        config={{
+          video: cfg?.video_implantacao ?? '',
+          pix_chave: cfg?.pix_chave ?? '',
+          pix_nome: cfg?.pix_nome ?? '',
+          pix_cidade: cfg?.pix_cidade ?? '',
+          link_cartao: cfg?.link_cartao ?? '',
+          infinitepay_tag: cfg?.infinitepay_tag ?? '',
+        }}
+        erroCheckout={cfg?.checkout_erro && cfg?.checkout_erro_em ? { texto: cfg.checkout_erro as string, em: cfg.checkout_erro_em as string } : null}
       />
       <h2 className="mb-2 text-xl font-extrabold">Acessos de mentorados</h2>
       <p className="mb-5 text-tf-suave">

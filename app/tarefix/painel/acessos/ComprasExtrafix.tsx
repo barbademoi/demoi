@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { Erro, Modal, useAcao, useAviso } from '@/components/tarefix/ui'
 import { dataHoraSP, fimDaGarantia, implantacaoSalva, reaisDeCentavos } from '@/lib/tarefix/extrafixLancamento'
 import { dataBR, linkWhatsapp, listaAoVivo, mensagemGravacao, textoAoVivo, whatsappsAoVivo, type CompraDaLista } from '@/lib/tarefix/extrafixCompraRegras'
-import { aprovarCompraAcao, cancelarAcessoAcao, descartarCompraAcao, salvarConfigExtrafixAcao } from './acoesExtrafix'
+import { rotuloMetodo } from '@/lib/tarefix/infinitepay'
+import { aprovarCompraAcao, cancelarAcessoAcao, descartarCompraAcao, salvarConfigExtrafixAcao, testarCheckoutAcao } from './acoesExtrafix'
 
 export type CompraTela = {
   id: string
@@ -23,10 +24,14 @@ export type CompraTela = {
   implantacao: string | null
   simulado: boolean
   origem: string | null
-  forma: 'pix' | 'cartao'
+  forma: 'pix' | 'cartao' | 'checkout'
+  /** link do checkout da InfinitePay (para mandar a quem não pagou) */
+  checkoutUrl: string | null
+  /** pagamento conferido na InfinitePay */
+  pago: { em: string; centavos: number | null; metodo: string | null; parcelas: number | null; comprovante: string | null } | null
 }
 
-type Config = { video: string; pix_chave: string; pix_nome: string; pix_cidade: string; link_cartao: string }
+type Config = { video: string; pix_chave: string; pix_nome: string; pix_cidade: string; link_cartao: string; infinitepay_tag: string }
 
 const VERDE = '#0E7A3B'
 
@@ -38,19 +43,30 @@ const zapBonito = (v: string) => {
 const hojeSP = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
 const implantacaoDe = (c: CompraTela) => implantacaoSalva(c.implantacao, new Date(c.quando))
 
+/** Como pagou: "Pix (InfinitePay)", "Cartão 3x", "Pix" (manual) ou "não pagou". */
+function formaDe(c: CompraTela): string {
+  if (c.pago) return rotuloMetodo(c.pago.metodo, c.pago.parcelas)
+  if (c.forma === 'checkout') return 'não pagou'
+  return c.forma === 'cartao' ? 'cartão' : 'Pix'
+}
+
 function Etiqueta({ children, forte }: { children: React.ReactNode; forte?: boolean }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${forte ? 'bg-tf-texto text-tf-fundo' : 'bg-tf-fundo text-tf-suave'}`}>{children}</span>
 }
 
 /** Painel de Acessos (admin): compras do Extrafix (aprovar, garantia, ao vivo, gravação e configuração). */
-export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; config: Config }) {
-  const pendentes = compras.filter((c) => c.status === 'pendente')
+export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: CompraTela[]; config: Config; erroCheckout: { texto: string; em: string } | null }) {
+  // pagas na InfinitePay primeiro (é só aprovar); depois as do Pix manual; por último quem abriu o checkout e não pagou
+  const ordem = (c: CompraTela) => (c.pago ? 0 : c.forma === 'checkout' ? 2 : 1)
+  const pendentes = compras.filter((c) => c.status === 'pendente').sort((a, b) => ordem(a) - ordem(b))
+  const pagas = pendentes.filter((c) => c.pago).length
   const aprovadas = compras.filter((c) => c.status === 'liberada')
   const lista: CompraDaLista[] = compras.map((c) => ({ dono: c.nome, barbearia: c.empresa, whatsapp: c.whatsapp, implantacao: implantacaoDe(c), status: c.status }))
   const doAoVivo = listaAoVivo(lista)
   const daGravacao = aprovadas.filter((c) => implantacaoDe(c) === 'gravacao')
   const [aprovada, setAprovada] = useState<{ mensagem: string; linkWhats: string; nome: string; senha: string | null } | null>(null)
   const [cfg, setCfg] = useState<Config>(config)
+  const [linkTeste, setLinkTeste] = useState<string | null>(null)
   const acao = useAcao()
   const aviso = useAviso()
   const hoje = hojeSP()
@@ -73,6 +89,15 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
     })
   }
 
+  function testarCheckout() {
+    setLinkTeste(null)
+    acao.rodar(async () => {
+      const r = await testarCheckoutAcao()
+      if (r.ok) setLinkTeste(r.url)
+      return r
+    })
+  }
+
   function cancelar(c: CompraTela) {
     if (!window.confirm(`Cancelar o acesso da ${c.empresa} (${c.nome}) e marcar como reembolsada?\n\nO Extrafix sai da conta dele na hora. O reembolso de ${reaisDeCentavos(c.valor_centavos)} você faz no banco.`)) return
     acao.rodar(() => cancelarAcessoAcao(c.id), () => aviso.mostrar('Acesso cancelado'))
@@ -83,8 +108,11 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
       <div className="rounded-2xl border-2 p-4 sm:p-5" style={{ borderColor: `${VERDE}66`, background: `${VERDE}0D` }}>
         <h2 className="text-xl font-extrabold">
           Compras Extrafix pendentes <span style={{ color: VERDE }}>({pendentes.length})</span>
+          {pagas > 0 && <span className="ml-2 align-middle text-base font-bold" style={{ color: VERDE }}>· {pagas} paga{pagas > 1 ? 's' : ''}</span>}
         </h2>
-        <p className="mt-1 text-sm text-tf-suave">Confira o pagamento no banco e aprove. A conta nasce só com o Extrafix, por 365 dias, e sai a mensagem pronta do WhatsApp.</p>
+        <p className="mt-1 text-sm text-tf-suave">
+          “Pago na InfinitePay” já vem conferido: é só aprovar. Pix manual: confira no banco antes. A conta nasce só com o Extrafix, por 365 dias, e sai a mensagem pronta do WhatsApp.
+        </p>
 
         {pendentes.length === 0 ? (
           <p className="mt-4 rounded-xl bg-tf-card px-4 py-3 text-sm text-tf-suave">Nenhuma compra esperando aprovação.</p>
@@ -114,7 +142,9 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
                     <p className="text-2xl font-black" style={{ color: VERDE }}>
                       {reaisDeCentavos(c.valor_centavos)}
                     </p>
-                    <p className="text-sm font-bold">{c.forma === 'cartao' ? '💳 Cartão' : 'Pix'}</p>
+                    <p className="text-sm font-bold" style={c.pago ? { color: VERDE } : c.forma === 'checkout' ? { color: '#B45309' } : undefined}>
+                      {c.pago ? `✅ Pago · ${formaDe(c)}` : c.forma === 'checkout' ? '⏳ Não pagou ainda' : c.forma === 'cartao' ? '💳 Cartão' : 'Pix'}
+                    </p>
                   </div>
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
@@ -140,10 +170,51 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
                     Pix no nome de: <b>{c.payer_name}</b>
                   </p>
                 )}
+                {c.pago && (
+                  <p className="mt-2 rounded-xl px-3 py-2 text-sm" style={{ background: `${VERDE}14` }}>
+                    Pago na InfinitePay em <b>{dataHoraSP(new Date(c.pago.em))}</b>
+                    {c.pago.centavos ? ` · ${reaisDeCentavos(c.pago.centavos)}` : ''}
+                    {c.pago.comprovante && (
+                      <>
+                        {' · '}
+                        <a className="font-bold underline" href={c.pago.comprovante} target="_blank" rel="noopener noreferrer">
+                          comprovante
+                        </a>
+                      </>
+                    )}
+                  </p>
+                )}
+                {!c.pago && c.forma === 'checkout' && (
+                  <div className="mt-2 rounded-xl bg-tf-fundo px-3 py-2 text-sm">
+                    <p className="text-tf-suave">Abriu o checkout e ainda não pagou (desistiu, ou o Pix ainda não caiu).</p>
+                    {c.checkoutUrl && (
+                      <a
+                        className="mt-1 inline-block font-bold underline"
+                        style={{ color: VERDE }}
+                        href={linkWhatsapp(c.whatsapp, `Oi, ${c.nome.split(' ')[0]}! Aqui é o Carlos, do Extrafix. Vi que você começou o pedido. Aqui o link pra finalizar (Pix ou cartão): ${c.checkoutUrl}`)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Mandar o link do pagamento no WhatsApp
+                      </a>
+                    )}
+                  </div>
+                )}
                 <div className="mt-3 flex items-center gap-3">
-                  <button type="button" className="tf-botao flex-1" style={{ background: VERDE }} disabled={acao.pendente} onClick={() => aprovar(c)}>
-                    {acao.pendente ? 'Aprovando…' : 'Aprovar'}
-                  </button>
+                  {!c.pago && c.forma === 'checkout' ? (
+                    <button
+                      type="button"
+                      className="tf-botao2 flex-1"
+                      disabled={acao.pendente}
+                      onClick={() => window.confirm(`A InfinitePay ainda não confirmou o pagamento da ${c.empresa}. Aprovar mesmo assim?`) && aprovar(c)}
+                    >
+                      Aprovar mesmo assim
+                    </button>
+                  ) : (
+                    <button type="button" className="tf-botao flex-1" style={{ background: VERDE }} disabled={acao.pendente} onClick={() => aprovar(c)}>
+                      {acao.pendente ? 'Aprovando…' : 'Aprovar'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="text-sm font-bold text-tf-suave underline"
@@ -222,7 +293,9 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
                         {c.empresa} <span className="font-normal text-tf-suave">· {c.nome}</span>
                       </p>
                       <p className="mt-1 flex flex-wrap gap-1">
-                        <Etiqueta>{reaisDeCentavos(c.valor_centavos)} · {c.forma === 'cartao' ? 'cartão' : 'Pix'}</Etiqueta>
+                        <Etiqueta>
+                          {reaisDeCentavos(c.valor_centavos)} · {formaDe(c)}
+                        </Etiqueta>
                         <Etiqueta>{implantacaoDe(c) === 'ao-vivo' ? 'ao vivo' : 'gravação'}</Etiqueta>
                         {c.origem && <Etiqueta>{c.origem}</Etiqueta>}
                         {c.simulado && <Etiqueta forte>teste</Etiqueta>}
@@ -246,7 +319,7 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
 
       {/* configuração */}
       <details className="tf-cartao p-4">
-        <summary className="cursor-pointer font-extrabold">Configuração do Extrafix (gravação, Pix e cartão)</summary>
+        <summary className="cursor-pointer font-extrabold">Configuração do Extrafix (checkout, gravação, Pix e cartão)</summary>
         <form
           className="mt-3 space-y-3"
           onSubmit={(e) => {
@@ -258,6 +331,42 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
             })
           }}
         >
+          <div className="rounded-xl border border-tf-borda p-3">
+            <label className="tf-rotulo" htmlFor="cfg-tag">
+              InfiniteTag da InfinitePay (checkout com Pix e cartão)
+            </label>
+            <input
+              id="cfg-tag"
+              className="tf-campo"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="seunome (sem o $)"
+              value={cfg.infinitepay_tag}
+              onChange={(e) => setCfg({ ...cfg, infinitepay_tag: e.target.value })}
+            />
+            <p className="mt-1 text-xs text-tf-suave">
+              Com a tag, o botão da página de compra abre o checkout da InfinitePay (Pix ou cartão em até 12x) com o valor da hora, e o pagamento cai sozinho aqui como “Pago”. Antes, no app da InfinitePay: Configurações do Checkout → <b>Habilitar checkout integrado</b>. Vazio: a página usa o Pix e o link de cartão abaixo.
+            </p>
+            {erroCheckout && (
+              <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
+                Último erro do checkout ({dataHoraSP(new Date(erroCheckout.em))}): {erroCheckout.texto}
+              </p>
+            )}
+            {config.infinitepay_tag && (
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <button type="button" className="tf-botao2" disabled={acao.pendente} onClick={testarCheckout}>
+                  Testar o checkout (R$ 1,00)
+                </button>
+                {linkTeste && (
+                  <a className="font-bold underline" style={{ color: VERDE }} href={linkTeste} target="_blank" rel="noopener noreferrer">
+                    Abrir o checkout de teste
+                  </a>
+                )}
+              </div>
+            )}
+            {linkTeste && <p className="mt-1 text-xs text-tf-suave">Pagando o R$ 1,00, o pedido “Teste do checkout” fica “Pago” aqui e o aviso chega no celular. Depois é só descartar.</p>}
+          </div>
           <div>
             <label className="tf-rotulo" htmlFor="cfg-video">
               Link da gravação da implantação
@@ -270,11 +379,11 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
               Link de pagamento no cartão
             </label>
             <input id="cfg-cartao" className="tf-campo" inputMode="url" placeholder="https://…" value={cfg.link_cartao} onChange={(e) => setCfg({ ...cfg, link_cartao: e.target.value })} />
-            <p className="mt-1 text-xs text-tf-suave">Vazio: o botão “Prefere cartão?” some da página de compra.</p>
+            <p className="mt-1 text-xs text-tf-suave">Só vale sem a InfiniteTag. Vazio: o botão “Prefere cartão?” some da página de compra.</p>
           </div>
           <div>
             <label className="tf-rotulo" htmlFor="cfg-chave">
-              Chave Pix (gera o QR com o valor certo)
+              Chave Pix de reserva (gera o QR com o valor certo, sem a InfiniteTag)
             </label>
             <input id="cfg-chave" className="tf-campo" placeholder="e-mail, CPF, CNPJ, aleatória ou +55 telefone" value={cfg.pix_chave} onChange={(e) => setCfg({ ...cfg, pix_chave: e.target.value })} />
             <p className="mt-1 text-xs text-tf-suave">Telefone: escreva com +55 ou com parênteses, ex.: (35) 99999-9999.</p>

@@ -8,6 +8,8 @@ import { aprovarCompraExtrafix, cancelarAcessoExtrafix, descartarCompraExtrafix 
 import { linkWhatsapp, mensagemAcessoExtrafix } from '@/lib/tarefix/extrafixCompraRegras'
 import { lerConfigExtrafix, salvarConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { avisarGravacaoPronta } from '@/lib/tarefix/extrafixGravacao'
+import { origemPublica, testarCheckoutExtrafix } from '@/lib/tarefix/extrafixCheckout'
+import { limparTag } from '@/lib/tarefix/infinitepay'
 
 type Erro = { ok: false; erro: string }
 
@@ -52,18 +54,29 @@ export async function cancelarAcessoAcao(id: string): Promise<{ ok: true } | Err
   return r
 }
 
-/** Link da gravação, link do cartão e chave Pix do Extrafix. Gravação nova = avisa quem comprou depois das 8h de segunda. */
-export async function salvarConfigExtrafixAcao(c: { video: string; pix_chave: string; pix_nome: string; pix_cidade: string; link_cartao: string }): Promise<{ ok: true; avisados: number } | Erro> {
+/** Link da gravação, InfiniteTag, link do cartão e chave Pix do Extrafix. Gravação nova = avisa quem comprou depois das 8h de segunda. */
+export async function salvarConfigExtrafixAcao(c: { video: string; pix_chave: string; pix_nome: string; pix_cidade: string; link_cartao: string; infinitepay_tag: string }): Promise<{ ok: true; avisados: number } | Erro> {
   const a = await soAdmin()
   if ('ok' in a) return a
   const video = c.video.trim()
   if (video && !/^https?:\/\/\S+$/i.test(video)) return { ok: false, erro: 'O link do vídeo precisa começar com https://' }
   const cartao = c.link_cartao.trim()
   if (cartao && !/^https:\/\/\S+$/i.test(cartao)) return { ok: false, erro: 'O link do cartão precisa começar com https://' }
+  const tag = c.infinitepay_tag.trim()
+  if (tag && !limparTag(tag)) return { ok: false, erro: 'A InfiniteTag é o seu nome na InfinitePay, sem o $ (ex.: barbeariademoi).' }
   const r = await salvarConfigExtrafix(c)
   if (!r.ok) return r
   const avisados = video ? await avisarGravacaoPronta() : 0
   revalidatePath('/tarefix/painel/acessos')
   revalidatePath('/tarefix/painel', 'layout')
   return { ok: true, avisados }
+}
+
+/** Cria um checkout de teste de R$ 1,00 (pedido "teste") para conferir a InfinitePay. */
+export async function testarCheckoutAcao(): Promise<{ ok: true; url: string } | Erro> {
+  const a = await soAdmin()
+  if ('ok' in a) return a
+  const r = await testarCheckoutExtrafix(origemPublica(headers().get('host')))
+  revalidatePath('/tarefix/painel/acessos')
+  return r
 }
