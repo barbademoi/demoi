@@ -25,3 +25,4 @@ insert into tarefix.extrafix_config (id) values (1) on conflict (id) do nothing;
 -- só o servidor (service role) lê e grava
 alter table tarefix.extrafix_config enable row level security;
 revoke all on tarefix.extrafix_config from anon, authenticated;
+grant all on tarefix.extrafix_config to service_role;

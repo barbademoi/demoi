@@ -18,3 +18,4 @@ create index if not exists push_envios_enviado_idx on tarefix.push_envios (envia
 -- só o servidor (service role) lê e grava
 alter table tarefix.push_envios enable row level security;
 revoke all on tarefix.push_envios from anon, authenticated;
+grant all on tarefix.push_envios to service_role;
