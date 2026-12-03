@@ -7,7 +7,7 @@ import { CabecalhoVendas } from '../vendas/Partes'
 import { ExtrafixBloqueado } from '../vendas/Bloqueado'
 import { extrafixLiberado, extrafixVencido } from '@/lib/tarefix/extrafix'
 import { EditorPlano } from './EditorPlano'
-import type { ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
+import { clubeDaEmpresa, comCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 
 export const metadata = { title: 'EXTRAFIX · Planos' }
 export const dynamic = 'force-dynamic'
@@ -54,11 +54,12 @@ export default async function PlanoVendasPage({ searchParams }: { searchParams: 
             <EditorPlano
               key={atual.id}
               colaborador={atual}
-              itens={itens}
+              itens={comCatalogo(itens, (catalogo ?? []) as ItemCatalogo[])}
               config={cfg ? { ...cfg, hora_inicio: cfg.hora_inicio.slice(0, 5), hora_fim: cfg.hora_fim.slice(0, 5) } : { colaborador_id: atual.id, empresa_id: empresa.id, ...CONFIG_PADRAO }}
               registros={regs.map((r) => ({ item_id: r.item_id, data: r.data }))}
               hoje={hoje}
               catalogo={(catalogo ?? []) as ItemCatalogo[]}
+              clube={clubeDaEmpresa(empresa)}
             />
           )}
         </>

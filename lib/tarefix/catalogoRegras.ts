@@ -1,4 +1,4 @@
-import { categoriaDe, comissaoEmReais, RAPIDO_POR_PADRAO, type CategoriaServico } from '@/lib/tarefix/planoVendasRegras'
+import { categoriaDe, comissaoEmReais, RAPIDO_POR_PADRAO, type CategoriaServico, type Clube } from '@/lib/tarefix/planoVendasRegras'
 
 /**
  * EXTRAFIX · catálogo da barbearia: cada serviço extra e cada produto, com o
@@ -21,6 +21,8 @@ export type ItemCatalogo = {
   frase: string | null
   ativo: boolean
   ordem: number
+  /** Já vem incluso na assinatura do clube (o assinante não paga). */
+  incluso_clube?: boolean
 }
 
 export type DadosCatalogo = {
@@ -107,4 +109,20 @@ export const SUGESTOES_CATALOGO: { nome: string; natureza: Natureza; pct: number
 export function rapidoPeloNome(nome: string): boolean {
   const c = categoriaDe(nome, 'servico') as CategoriaServico
   return RAPIDO_POR_PADRAO[c] ?? true
+}
+
+/** Junta ao item do plano o que só o catálogo sabe: incluso no clube e comissão em %. */
+export function comCatalogo<T extends { catalogo_id?: string | null }>(itens: T[], catalogo: Pick<ItemCatalogo, 'id' | 'incluso_clube' | 'comissao_pct'>[]): (T & { incluso_clube?: boolean; comissao_por_pct?: boolean })[] {
+  const porId = new Map(catalogo.map((c) => [c.id, c]))
+  return itens.map((i) => {
+    const c = i.catalogo_id ? porId.get(i.catalogo_id) : undefined
+    return c ? { ...i, incluso_clube: Boolean(c.incluso_clube), comissao_por_pct: num(c.comissao_pct) !== null } : i
+  })
+}
+
+/** Clube de assinatura da barbearia (null = o dono ainda não respondeu). */
+export function clubeDaEmpresa(e: { clube?: boolean | null; clube_desconto_pct?: number | string | null }): Clube | null {
+  if (e.clube === true) return { ativo: true, descontoPct: Math.min(100, Math.max(0, Number(e.clube_desconto_pct ?? 0) || 0)) }
+  if (e.clube === false) return { ativo: false, descontoPct: 0 }
+  return null
 }

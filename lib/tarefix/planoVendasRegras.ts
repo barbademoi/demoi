@@ -23,6 +23,14 @@ export type ItemPlano = {
   catalogo_id?: string | null
   /** Extra rápido (não ocupa agenda): entra no cálculo dos níveis. */
   rapido?: boolean
+  /** Reunião: quantos ele vendeu no mês passado (null = não sabe). */
+  base_mes?: number | null
+  /** Reunião: 1 = tem facilidade (meta maior), -1 = dificuldade (meta menor), 0 = normal. */
+  facilidade?: number | null
+  /** Vindo do catálogo (não é coluna do plano): já vem incluso na assinatura do clube. */
+  incluso_clube?: boolean
+  /** Vindo do catálogo: comissão em % do preço (cai junto com o desconto do assinante). */
+  comissao_por_pct?: boolean
 }
 
 export type ConfigPlano = {
@@ -38,6 +46,12 @@ export type ConfigPlano = {
   base_extras_mes?: number | string | null
   nivel?: NivelId | null
   lembrete_marketing?: boolean
+  /** Reunião: atendimentos por dia (× dias de trabalho = clientes_mes). */
+  atend_dia?: number | string | null
+  /** Reunião: % dos atendimentos que é de assinante do clube. */
+  pct_assinantes?: number | null
+  /** Reunião: quanto sobra de horário na agenda (serviços que precisam de horário). */
+  agenda?: Agenda | null
 }
 
 export type ItemTela = {
@@ -294,41 +308,146 @@ export type Simulacao = {
   nivel: (typeof NIVEIS)[number]
   rapidas: number
   porDia: number
-  itens: { id: string; titulo: string; meta: number; valor: number }[]
+  itens: { id: string; titulo: string; meta: number; valor: number; faturamento: number }[]
   valor: number // ≈ R$ no bolso no mês
   aMais: number | null // ≈ R$ acima da média atual
+  faturamento: number // ≈ R$ que entra na barbearia no mês (preço cheio)
+  faturamentoAMais: number | null // ≈ R$ acima do que a barbearia fatura hoje com ele
 }
 
-/** Metas de cada serviço e produto num nível, para quem atende `clientesMes` clientes. */
-export function simularNivel(itens: ItemPlano[], clientesMes: number, nivelId: NivelId, diasNoMes: number, baseMes: number | null): Simulacao {
+/* ---------------------------------------------------------------------- */
+/* Roteiro da reunião: como ele está hoje, o que faz (e onde tem           */
+/* facilidade), a agenda e o clube de assinatura da barbearia.             */
+/* ---------------------------------------------------------------------- */
+
+export type Agenda = 'lotada' | 'pouco' | 'bastante'
+export const AGENDAS: { id: Agenda; rotulo: string; sub: string; mult: number }[] = [
+  { id: 'lotada', rotulo: 'Lotada', sub: 'Quase não sobra horário na semana', mult: 0.5 },
+  { id: 'pouco', rotulo: 'Sobra pouco', sub: 'Alguns horários livres na semana', mult: 1 },
+  { id: 'bastante', rotulo: 'Sobra bastante', sub: 'Vários horários vazios na semana', mult: 2 },
+]
+/** Clube de assinatura da barbearia: % de desconto do assinante nos extras (0 = paga cheio). */
+export type Clube = { ativo: boolean; descontoPct: number }
+export type Contexto = { clube?: Clube | null; pctAssinantes?: number | null; agenda?: Agenda | null; baseFaturamento?: number | null }
+
+const entre01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0)
+export const facilidadeDe = (i: Pick<ItemPlano, 'facilidade'>): -1 | 0 | 1 => (i.facilidade === 1 ? 1 : i.facilidade === -1 ? -1 : 0)
+/** Facilidade muda a meta do serviço (o total do plano continua o mesmo). */
+const multFacilidade = (i: Pick<ItemPlano, 'facilidade'>) => (facilidadeDe(i) === 1 ? 1.6 : facilidadeDe(i) === -1 ? 0.5 : 1)
+/** Parte dos atendimentos que é de assinante (0 se a barbearia não tem clube). */
+const parteAssinante = (ctx: Contexto) => (ctx.clube?.ativo ? entre01(Number(ctx.pctAssinantes ?? 0) / 100) : 0)
+/** O assinante não compra o extra que já vem no clube. */
+const inclusoParaAssinante = (i: ItemPlano, ctx: Contexto) => Boolean(ctx.clube?.ativo && i.incluso_clube && naturezaDe(i) === 'servico')
+/** Quanto do preço entra, na média, numa venda: o assinante paga com desconto (o incluso só o avulso compra, cheio). */
+export function fatorPreco(i: ItemPlano, ctx: Contexto = {}): number {
+  const p = parteAssinante(ctx)
+  if (!p || inclusoParaAssinante(i, ctx)) return 1
+  return 1 - p * entre01(Number(ctx.clube?.descontoPct ?? 0) / 100)
+}
+/** ≈ R$ no bolso por venda (comissão em % cai junto com o desconto; valor fixo não muda). */
+export const bolsoPorVenda = (i: ItemPlano, ctx: Contexto = {}) => valorDe(i) * (i.comissao_por_pct === false ? 1 : fatorPreco(i, ctx))
+/** ≈ R$ que entra na barbearia por venda. */
+export const faturamentoPorVenda = (i: ItemPlano, ctx: Contexto = {}) => cheioDe(i) * fatorPreco(i, ctx)
+
+/** Atendimentos no mês: por dia × dias de trabalho. */
+export const atendimentosNoMes = (porDia: number | null | undefined, dias: number) => (porDia && porDia > 0 && dias > 0 ? Math.round(porDia * dias) : 0)
+
+export type Situacao = {
+  /** Informou pelo menos uma venda do mês passado. */
+  conhecido: boolean
+  rapidas: number
+  taxa: number | null
+  /** 1 extra rápido a cada N atendimentos (null = nenhum). */
+  aCada: number | null
+  /** Plano em que ele já está (null = abaixo do Fácil ou sem dados). */
+  nivel: (typeof NIVEIS)[number] | null
+  bolso: number
+  faturamento: number
+}
+
+/** Como ele está hoje, pelas vendas do mês passado (em branco = não sabe, conta zero). */
+export function situacaoAtual(itens: ItemPlano[], atendMes: number, ctx: Contexto = {}): Situacao {
+  const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
+  const n = (i: ItemPlano) => Math.max(0, Math.round(Number(i.base_mes ?? 0)) || 0)
+  const conhecido = ativos.some((i) => i.base_mes !== null && i.base_mes !== undefined)
+  const rapidas = ativos.filter((i) => naturezaDe(i) === 'servico' && i.rapido).reduce((s, i) => s + n(i), 0)
+  const taxa = conhecido && atendMes > 0 ? rapidas / atendMes : null
+  const nivel = taxa === null ? null : ([...NIVEIS].reverse().find((nv) => taxa >= nv.taxa - 1e-9) ?? null)
+  return {
+    conhecido,
+    rapidas,
+    taxa,
+    aCada: conhecido && rapidas > 0 && atendMes > 0 ? Math.max(1, Math.round(atendMes / rapidas)) : null,
+    nivel,
+    bolso: Math.round(ativos.reduce((s, i) => s + n(i) * bolsoPorVenda(i, ctx), 0)),
+    faturamento: Math.round(ativos.reduce((s, i) => s + n(i) * faturamentoPorVenda(i, ctx), 0)),
+  }
+}
+
+/** Plano indicado: o primeiro acima do que ele já faz (sem dados: começa pelo Fácil). */
+export function planoIndicado(s: Pick<Situacao, 'taxa'> | null): NivelId {
+  if (!s || s.taxa === null) return 'facil'
+  return (NIVEIS.find((n) => n.taxa > (s.taxa as number) + 1e-9) ?? NIVEIS[NIVEIS.length - 1]).id
+}
+
+/** Divide `total` pelos pesos (maiores restos ganham o que sobra), mínimo 1 de cada. */
+function dividir(total: number, pesos: { id: string; peso: number }[]): Record<string, number> {
+  const soma = pesos.reduce((n, p) => n + p.peso, 0) || 1
+  const partes = pesos.map((p, k) => {
+    const q = (total * p.peso) / soma
+    return { id: p.id, k, base: Math.floor(q + 1e-9), fracao: q - Math.floor(q + 1e-9) }
+  })
+  let falta = total - partes.reduce((n, x) => n + x.base, 0)
+  for (const x of [...partes].sort((a, b) => b.fracao - a.fracao || a.k - b.k)) {
+    if (falta <= 0) break
+    x.base += 1
+    falta -= 1
+  }
+  return Object.fromEntries(partes.map((x) => [x.id, Math.max(1, x.base)]))
+}
+
+/**
+ * Metas de cada serviço e produto num nível, para quem atende `clientesMes` clientes.
+ * Contexto (reunião): facilidade por serviço, agenda e clube de assinatura.
+ */
+export function simularNivel(itens: ItemPlano[], clientesMes: number, nivelId: NivelId, diasNoMes: number, baseMes: number | null, ctx: Contexto = {}): Simulacao {
   const nivel = nivelPorId(nivelId)!
   const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
   const servicos = ativos.filter((i) => naturezaDe(i) === 'servico')
   const produtos = ativos.filter((i) => naturezaDe(i) === 'produto')
   const rapidos = servicos.filter((i) => i.rapido)
-  const rapidas = Math.max(rapidos.length ? 1 : 0, Math.round(clientesMes * nivel.taxa))
-  const pesoTotal = rapidos.reduce((n, i) => n + pesoRapido(i), 0) || 1
+  const p = parteAssinante(ctx)
+  // o incluso no clube só se vende para o avulso
+  const alcance = (i: ItemPlano) => (inclusoParaAssinante(i, ctx) ? 1 - p : 1)
+  const peso = (i: ItemPlano) => pesoRapido(i) * multFacilidade(i) * alcance(i)
+  const pesoBruto = rapidos.reduce((n, i) => n + pesoRapido(i) * multFacilidade(i), 0)
+  const pesoTotal = rapidos.reduce((n, i) => n + peso(i), 0)
+  const base = pesoBruto > 0 ? (clientesMes * pesoTotal) / pesoBruto : clientesMes
+  const rapidas = Math.max(rapidos.length ? 1 : 0, Math.round(base * nivel.taxa))
+  const divisor = pesoTotal || 1
   const metas: Record<string, number> = {}
   let distribuidas = 0
   rapidos.forEach((i, k) => {
-    const m = k === rapidos.length - 1 ? Math.max(1, rapidas - distribuidas) : Math.max(1, Math.round((rapidas * pesoRapido(i)) / pesoTotal))
+    const m = k === rapidos.length - 1 ? Math.max(1, rapidas - distribuidas) : Math.max(1, Math.round((rapidas * peso(i)) / divisor))
     metas[i.id] = m
     distribuidas += m
   })
+  // serviços que precisam de horário: pelo plano, pela agenda e pela facilidade dele
+  const multAgenda = AGENDAS.find((a) => a.id === ctx.agenda)?.mult ?? 1
   for (const i of servicos.filter((x) => !x.rapido)) {
     const c = categoriaDe(i.titulo)
-    metas[i.id] = c === 'selagem' ? nivel.agenda.selagem : c === 'limpeza' ? nivel.agenda.limpeza : nivel.agenda.outro
+    const b = c === 'selagem' ? nivel.agenda.selagem : c === 'limpeza' ? nivel.agenda.limpeza : nivel.agenda.outro
+    metas[i.id] = Math.max(1, Math.round(b * multAgenda * multFacilidade(i) * alcance(i)))
   }
-  // produtos: parte dos clientes leva um produto, dividido igual entre eles (mínimo 1 de cada)
+  // produtos: parte dos clientes leva um produto, dividido entre eles pela facilidade (mínimo 1 de cada)
   if (produtos.length) {
     const total = Math.max(produtos.length, Math.round(clientesMes * nivel.taxaProduto))
-    const base = Math.floor(total / produtos.length)
-    produtos.forEach((i, k) => {
-      metas[i.id] = Math.max(1, base + (k < total - base * produtos.length ? 1 : 0))
-    })
+    Object.assign(metas, dividir(total, produtos.map((i) => ({ id: i.id, peso: multFacilidade(i) }))))
   }
-  const linhas = ativos.map((i) => ({ id: i.id, titulo: i.titulo, meta: metas[i.id], valor: metas[i.id] * valorDe(i) }))
+  const linhas = ativos.map((i) => ({ id: i.id, titulo: i.titulo, meta: metas[i.id], valor: metas[i.id] * bolsoPorVenda(i, ctx), faturamento: metas[i.id] * faturamentoPorVenda(i, ctx) }))
   const valor = Math.round(linhas.reduce((n, l) => n + l.valor, 0))
+  const faturamento = Math.round(linhas.reduce((n, l) => n + l.faturamento, 0))
+  const baseFat = ctx.baseFaturamento
   return {
     nivel,
     rapidas: rapidos.reduce((n, i) => n + metas[i.id], 0),
@@ -336,6 +455,8 @@ export function simularNivel(itens: ItemPlano[], clientesMes: number, nivelId: N
     itens: linhas,
     valor,
     aMais: baseMes === null ? null : Math.round(valor - baseMes),
+    faturamento,
+    faturamentoAMais: baseFat === null || baseFat === undefined ? null : Math.round(faturamento - baseFat),
   }
 }
 
@@ -419,10 +540,11 @@ export function resumoVendasMes(itens: ItemPlano[], registros: { item_id: string
 }
 
 /** Valor do plano com as metas atuais (ou com metas editadas na tela). */
-export function valorDoPlano(itens: ItemPlano[], metas: Record<string, number> = {}, baseMes: number | null = null, diasNoMes = 0) {
+export function valorDoPlano(itens: ItemPlano[], metas: Record<string, number> = {}, baseMes: number | null = null, diasNoMes = 0, ctx: Contexto = {}) {
   const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
   const meta = (i: ItemPlano) => Math.max(0, metas[i.id] ?? i.meta_mes ?? 0)
-  const valor = Math.round(ativos.reduce((n, i) => n + meta(i) * valorDe(i), 0))
+  const valor = Math.round(ativos.reduce((n, i) => n + meta(i) * bolsoPorVenda(i, ctx), 0))
+  const faturamento = Math.round(ativos.reduce((n, i) => n + meta(i) * faturamentoPorVenda(i, ctx), 0))
   const rapidas = ativos.filter((i) => i.rapido).reduce((n, i) => n + meta(i), 0)
-  return { valor, aMais: baseMes === null ? null : Math.round(valor - baseMes), rapidas, porDia: diasNoMes ? rapidas / diasNoMes : 0 }
+  return { valor, aMais: baseMes === null ? null : Math.round(valor - baseMes), rapidas, porDia: diasNoMes ? rapidas / diasNoMes : 0, faturamento }
 }

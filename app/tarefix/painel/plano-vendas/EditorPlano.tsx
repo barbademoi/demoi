@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ChipsDias, Erro, Interruptor, Modal, resumoDias, useAcao } from '@/components/tarefix/ui'
-import { NIVEIS, diasDeTrabalho, nivelEquivalente, nivelPorId, precoDe, simularNivel, valeHoje, valorDe, valorDoPlano, type ConfigPlano, type ItemPlano, type NivelId } from '@/lib/tarefix/planoVendasRegras'
+import { diasDeTrabalho, nivelEquivalente, nivelPorId, precoDe, valeHoje, valorDe, valorDoPlano, type Clube, type ConfigPlano, type Contexto, type ItemPlano } from '@/lib/tarefix/planoVendasRegras'
 import { comissaoDoCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
+import { Roteiro } from './Roteiro'
 import { anoMesDe } from '@/lib/tarefix/datas'
-import { aplicarNivelPlano, excluirItemPlano, montarPlanoDoCatalogo, salvarItemPlano, salvarLembretePlano, salvarMetasPlano, salvarSemBonus, type DadosItem } from './acoes'
+import { excluirItemPlano, montarPlanoDoCatalogo, salvarItemPlano, salvarLembretePlano, salvarMetasPlano, salvarSemBonus, type DadosItem } from './acoes'
 
 type Props = {
   colaborador: { id: string; nome: string; sem_bonus?: boolean }
@@ -17,13 +18,15 @@ type Props = {
   hoje: string
   /** Itens ativos do catálogo da barbearia. */
   catalogo: ItemCatalogo[]
+  /** Clube de assinatura da barbearia (null = ainda não respondeu). */
+  clube: Clube | null
 }
 
 const novo = (): DadosItem => ({ catalogo_id: null, titulo: '', dica: '', tipo: 'mes', dias_semana: [], meta_mes: 3, ativo: true, comissao: null, rapido: false })
 const reais2 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
-export function EditorPlano({ colaborador, itens, config, registros, hoje, catalogo }: Props) {
+export function EditorPlano({ colaborador, itens, config, registros, hoje, catalogo, clube }: Props) {
   const router = useRouter()
   const [editando, setEditando] = useState<DadosItem | null>(null)
   const montar = useAcao()
@@ -98,8 +101,8 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje, catal
           )}
         </section>
       )}
-      <Simulador colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} aoAplicar={() => router.refresh()} />
-      <AjusteQuantidades key={itens.map((i) => `${i.id}:${i.meta_mes}`).join()} colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} aoSalvar={() => router.refresh()} />
+      <Roteiro key={itens.map((i) => i.id).join()} colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} clube={clube} catalogo={catalogo} aoAplicar={() => router.refresh()} />
+      <AjusteQuantidades key={itens.map((i) => `${i.id}:${i.meta_mes}:${i.ativo}`).join()} colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} ctx={{ clube, pctAssinantes: config.pct_assinantes ?? null }} aoSalvar={() => router.refresh()} />
 
       <section className="tf-cartao overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
@@ -301,103 +304,10 @@ function Lembrete({ colaboradorId, primeiro, inicial, temItens }: { colaboradorI
 }
 
 /**
- * Reunião individual: mostra o que ele já faz e os 4 níveis (1 extra rápido a
- * cada 10 / 7 / 5 / 4 clientes) com as vendas por serviço e o ≈ R$ no bolso.
- */
-function Simulador({ colaboradorId, primeiro, itens, config, hoje, aoAplicar }: { colaboradorId: string; primeiro: string; itens: ItemPlano[]; config: ConfigPlano; hoje: string; aoAplicar: () => void }) {
-  const [clientes, setClientes] = useState<number | null>(config.clientes_mes ?? null)
-  const [base, setBase] = useState<number | null>(config.base_extras_mes !== null && config.base_extras_mes !== undefined ? Number(config.base_extras_mes) : null)
-  const [aberto, setAberto] = useState<NivelId | null>(null)
-  const acao = useAcao()
-  const temRapido = itens.some((i) => i.ativo && i.tipo === 'mes' && i.rapido)
-  const mes = anoMesDe(hoje)
-  const dias = diasDeTrabalho(mes, `${mes}-01`, config.dias_semana).length
-  const sims = clientes && temRapido ? NIVEIS.map((n) => simularNivel(itens, clientes, n.id, dias, base)) : []
-  // plano personalizado: qual dos quatro ele mais parece (com os clientes digitados)
-  const atual = config.nivel ? null : nivelEquivalente(itens, clientes)
-  return (
-    <section className="tf-cartao space-y-4 p-4">
-      <div>
-        <h2 className="text-lg font-extrabold">🎯 Escolha o plano</h2>
-        <p className="text-sm text-tf-suave">Para a reunião com {primeiro}: a meta acompanha quantos clientes ele atende. Escolham juntos o plano, do Fácil ao Intenso, e as metas do mês são criadas na hora.</p>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="tf-rotulo" htmlFor="sim-cli">Clientes por mês</label>
-          <input id="sim-cli" type="number" min={1} inputMode="numeric" className="tf-campo" value={clientes ?? ''} onChange={(e) => setClientes(e.target.value ? Number(e.target.value) : null)} placeholder="Ex.: 250" />
-        </div>
-        <div>
-          <label className="tf-rotulo" htmlFor="sim-base">Extras hoje (R$/mês)</label>
-          <input id="sim-base" type="number" min={0} inputMode="decimal" className="tf-campo" value={base ?? ''} onChange={(e) => setBase(e.target.value ? Number(e.target.value) : null)} placeholder="Ex.: 150" />
-        </div>
-      </div>
-      {!temRapido ? (
-        <p className="rounded-xl bg-tf-marca-clara p-3 text-sm">Marque pelo menos um serviço como “⚡ Extra rápido” (Editar no serviço) para calcular os planos.</p>
-      ) : !clientes ? (
-        <p className="text-sm text-tf-suave">Informe quantos clientes ele atende por mês (avulsos + assinantes).</p>
-      ) : (
-        <ul className="space-y-2">
-          {sims.map((s) => {
-            const escolhido = config.nivel === s.nivel.id
-            return (
-              <li key={s.nivel.id} className={`rounded-2xl border-2 p-3 ${escolhido ? 'border-[#0E7A3B] bg-[#0E7A3B]/10' : 'border-tf-borda'}`}>
-                <button type="button" className="flex w-full items-start gap-3 text-left" onClick={() => setAberto(aberto === s.nivel.id ? null : s.nivel.id)} aria-expanded={aberto === s.nivel.id}>
-                  <span className="text-2xl" aria-hidden>
-                    {s.nivel.emoji}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-extrabold">
-                      {s.nivel.rotulo}
-                      {escolhido && <span className="ml-2 rounded-full bg-[#0E7A3B] px-2 py-0.5 text-[11px] font-bold text-white">escolhido</span>}
-                      {!escolhido && !config.nivel && atual?.id === s.nivel.id && <span className="ml-2 rounded-full border border-[#0E7A3B] px-2 py-0.5 text-[11px] font-bold text-[#0E7A3B]">parecido com o plano atual</span>}
-                    </span>
-                    <span className="block text-sm text-tf-suave">
-                      {s.nivel.frase} · {s.rapidas} no mês (≈ {(Math.round(s.porDia * 10) / 10).toLocaleString('pt-BR')} por dia)
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-lg font-black text-[#0E7A3B]">≈ {real(s.valor)}</span>
-                    {s.aMais !== null && <span className="block text-xs font-bold text-tf-suave">{s.aMais >= 0 ? `+${real(s.aMais)} a mais` : `${real(s.aMais)}`}</span>}
-                  </span>
-                </button>
-                {aberto === s.nivel.id && (
-                  <div className="mt-3 border-t border-tf-borda pt-3">
-                    <ul className="space-y-1 text-sm">
-                      {s.itens.map((l) => (
-                        <li key={l.id} className="flex justify-between gap-2">
-                          <span>
-                            <b>{l.meta}</b> {l.titulo}
-                          </span>
-                          <span className="text-tf-suave">≈ {real(l.valor)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <Erro texto={acao.erro} />
-                    <button
-                      type="button"
-                      className="tf-botao mt-3 w-full"
-                      disabled={acao.pendente}
-                      onClick={() => acao.rodar(() => aplicarNivelPlano(colaboradorId, { nivel: s.nivel.id, clientes_mes: clientes, base_extras_mes: base }), aoAplicar)}
-                    >
-                      {acao.pendente ? 'Aplicando…' : escolhido ? `Reaplicar o plano ${s.nivel.rotulo}` : `Escolher o plano ${s.nivel.emoji} ${s.nivel.rotulo} para ${primeiro}`}
-                    </button>
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {sims.length > 0 && <p className="text-xs text-tf-suave">Valores aproximados (assinantes pagam com desconto). Toque num plano para ver as metas por serviço. {dias} dias de trabalho neste mês.</p>}
-    </section>
-  )
-}
-
-/**
  * Plano atual + ajuste fino das quantidades (ex.: quem tem dificuldade com
  * hidratação vende menos dela e mais depilação). O ≈ R$ recalcula na hora.
  */
-function AjusteQuantidades({ colaboradorId, primeiro, itens, config, hoje, aoSalvar }: { colaboradorId: string; primeiro: string; itens: ItemPlano[]; config: ConfigPlano; hoje: string; aoSalvar: () => void }) {
+function AjusteQuantidades({ colaboradorId, primeiro, itens, config, hoje, ctx, aoSalvar }: { colaboradorId: string; primeiro: string; itens: ItemPlano[]; config: ConfigPlano; hoje: string; ctx: Contexto; aoSalvar: () => void }) {
   const doMes = itens.filter((i) => i.ativo && i.tipo === 'mes')
   const [metas, setMetas] = useState<Record<string, number>>(() => Object.fromEntries(doMes.map((i) => [i.id, i.meta_mes ?? 1])))
   const [editando, setEditando] = useState(false)
@@ -406,8 +316,8 @@ function AjusteQuantidades({ colaboradorId, primeiro, itens, config, hoje, aoSal
   const mes = anoMesDe(hoje)
   const dias = diasDeTrabalho(mes, `${mes}-01`, config.dias_semana).length
   const base = config.base_extras_mes !== null && config.base_extras_mes !== undefined ? Number(config.base_extras_mes) : null
-  const antes = valorDoPlano(itens, {}, base, dias)
-  const agora = valorDoPlano(itens, metas, base, dias)
+  const antes = valorDoPlano(itens, {}, base, dias, ctx)
+  const agora = valorDoPlano(itens, metas, base, dias, ctx)
   const mudou = doMes.some((i) => metas[i.id] !== (i.meta_mes ?? 1))
   const nivel = nivelPorId(config.nivel)
   // metas feitas à mão: o plano que mais se parece, para ter um nome
@@ -424,6 +334,7 @@ function AjusteQuantidades({ colaboradorId, primeiro, itens, config, hoje, aoSal
         <span className="shrink-0 text-right">
           <span className="block text-xl font-black text-[#0E7A3B]">≈ {real(v.valor)}</span>
           {v.aMais !== null && <span className="block text-xs font-bold text-tf-suave">{v.aMais >= 0 ? `+${real(v.aMais)} a mais do que hoje` : `${real(v.aMais)} do que hoje`}</span>}
+          {v.faturamento > 0 && <span className="block text-xs font-bold text-tf-suave">💈 barbearia ≈ {real(v.faturamento)}</span>}
         </span>
       </div>
       {!editando ? (
