@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useNomeDoApp } from './useNomeDoApp'
 
 type Resp = { ok: true } | { ok: false; erro: string }
 type Props = {
@@ -29,6 +30,7 @@ async function registrar() {
  * iPhone: só funciona com o Tarefix instalado na tela inicial (iOS 16.4+).
  */
 export function AtivarNotificacoes({ obterChave, ativar, desativar, estilo = 'cartao', texto }: Props) {
+  const nomeApp = useNomeDoApp()
   const [estado, setEstado] = useState<Estado>('carregando')
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -131,7 +133,7 @@ export function AtivarNotificacoes({ obterChave, ativar, desativar, estilo = 'ca
       <p className="font-bold">Avisos no celular</p>
       {estado === 'ios-instalar' ? (
         <p className="text-sm text-tf-suave">
-          No iPhone, primeiro adicione o Tarefix à tela inicial (Compartilhar → <b>Adicionar à Tela de Início</b>) e abra por lá. Aí o botão de ativar aparece.
+          No iPhone, primeiro adicione o {nomeApp} à tela inicial (Compartilhar → <b>Adicionar à Tela de Início</b>) e abra por lá. Aí o botão de ativar aparece.
         </p>
       ) : estado === 'negado' ? (
         <p className="text-sm text-tf-suave">As notificações estão bloqueadas neste aparelho. Libere nas configurações do navegador (ou do app) para o site e volte aqui.</p>

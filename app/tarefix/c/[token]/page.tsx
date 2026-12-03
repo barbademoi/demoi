@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: { token: string } }
     // "Adicionar à tela inicial" abre direto neste link
     manifest: `/tarefix/c/${params.token}/manifest.webmanifest`,
     appleWebApp: { capable: true, title: xf ? 'Extrafix' : 'Tarefix', statusBarStyle: xf ? 'black' : 'default' },
-    ...(xf ? { icons: { icon: [{ url: '/extrafix/icon.svg', type: 'image/svg+xml' }], apple: '/extrafix/apple-touch-icon.png' } } : {}),
+    ...(xf ? { icons: { icon: [{ url: '/extrafix/icon.svg', type: 'image/svg+xml' }, { url: '/extrafix/favicon-32.png', sizes: '32x32', type: 'image/png' }], apple: '/extrafix/apple-touch-icon.png' } } : {}),
   }
 }
 

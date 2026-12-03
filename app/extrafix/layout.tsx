@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: { default: 'Extrafix · plano de vendas de extras pra barbearia', template: '%s · Extrafix' },
   description: 'Seus barbeiros vendendo serviços extras e produtos todo dia: meta por nível, lembrete com frase pronta e aviso de cada venda no seu celular.',
   manifest: '/extrafix/manifest.webmanifest',
-  icons: { icon: [{ url: '/extrafix/icon.svg', type: 'image/svg+xml' }], apple: '/extrafix/apple-touch-icon.png' },
+  icons: { icon: [{ url: '/extrafix/icon.svg', type: 'image/svg+xml' }, { url: '/extrafix/favicon-32.png', sizes: '32x32', type: 'image/png' }], apple: '/extrafix/apple-touch-icon.png' },
   appleWebApp: { capable: true, title: 'Extrafix', statusBarStyle: 'black' },
 }
 

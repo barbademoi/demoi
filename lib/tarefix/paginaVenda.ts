@@ -107,7 +107,7 @@ export function montarPaginaVenda(html: string, linkCartao: string): { html: str
       [/const preco = depois \? "[^"]*" : "[^"]*";/, `const preco = depois ? ${js(PRECO_DEPOIS)} : ${js(PRECO_LANCAMENTO)};`, 'preços (texto)'],
       [/const PRECO_EXTRAFIX = agora >= FECHAMENTO \? \d+ : \d+;/, `const PRECO_EXTRAFIX = agora >= FECHAMENTO ? ${LANCAMENTO.precoDepoisCentavos / 100} : ${LANCAMENTO.precoLancamentoCentavos / 100};`, 'preços (número)'],
       [/\$\("form"\)\.addEventListener\("submit", ev => \{ ev\.preventDefault\(\); \$\("f-msg"\)\.hidden = false; \}\);/, SCRIPT_COMPRA.replace(/\$/g, '$$$$'), 'formulário'],
-      ['</head>', '<link rel="icon" href="/extrafix/icon.svg" type="image/svg+xml">\n<link rel="apple-touch-icon" href="/extrafix/apple-touch-icon.png">\n</head>', 'ícone'],
+      ['</head>', '<link rel="icon" href="/extrafix/icon.svg" type="image/svg+xml">\n<link rel="icon" href="/extrafix/favicon-32.png" sizes="32x32" type="image/png">\n<link rel="apple-touch-icon" href="/extrafix/apple-touch-icon.png">\n</head>', 'ícone'],
     ],
     faltou
   )

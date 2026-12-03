@@ -18,6 +18,7 @@ import PreviewPlusModal from './PreviewPlusModal'
 import BrindoletaLaunchModal from './BrindoletaLaunchModal'
 import TarefixLaunchModal from '@/components/tarefixModulo/TarefixLaunchModal'
 import ExtrafixLaunchModal from '@/components/tarefixModulo/ExtrafixLaunchModal'
+import { deveOfertarExtrafix } from '@/app/dashboard/tarefix/actions'
 
 const COMPORTAMENTO_HREF = '/dashboard/comportamento'
 
@@ -659,7 +660,7 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
 
       <BrindoletaLaunchModal status={brindoletaStatus} />
       <TarefixLaunchModal />
-      <ExtrafixLaunchModal />
+      <ExtrafixLaunchModal onde="barbermeta" ofertar={deveOfertarExtrafix} />
       <PreviewPlusModal open={showPreview} onClose={() => setShowPreview(false)} />
     </>
   )
