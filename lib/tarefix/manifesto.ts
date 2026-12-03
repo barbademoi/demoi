@@ -2,7 +2,7 @@
  * Manifesto PWA (o colaborador "instala" o próprio link na tela do celular).
  * marca 'extrafix' = nome, cores e ícone do Extrafix (contas só Extrafix).
  */
-export function manifesto({ nome, nomeCurto, inicio, marca = 'tarefix' }: { nome: string; nomeCurto: string; inicio: string; marca?: 'tarefix' | 'extrafix' }) {
+export function manifesto({ nome, nomeCurto, inicio, marca = 'tarefix', abrirCom = '' }: { nome: string; nomeCurto: string; inicio: string; marca?: 'tarefix' | 'extrafix'; abrirCom?: string }) {
   const xf = marca === 'extrafix'
   const pasta = xf ? '/extrafix' : '/tarefix'
   return {
@@ -10,7 +10,7 @@ export function manifesto({ nome, nomeCurto, inicio, marca = 'tarefix' }: { nome
     short_name: nomeCurto,
     description: xf ? 'Plano de vendas de serviços extras pra barbearia.' : 'Checklist diário de tarefas da equipe.',
     lang: 'pt-BR',
-    start_url: inicio,
+    start_url: inicio + abrirCom,
     scope: xf && inicio.startsWith('/extrafix') ? '/' : inicio,
     id: inicio,
     display: 'standalone',

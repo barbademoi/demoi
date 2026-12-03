@@ -1,5 +1,7 @@
 'use server'
 
+import { ICONE_EXTRAFIX, tarefixLiberado } from '@/lib/tarefix/extrafix'
+
 import { revalidatePath } from 'next/cache'
 import { donoOuErro, falha, type Resultado } from '@/lib/tarefix/dono'
 import { chavesVapid, enviarDetalhado, inscricoesDosDonos, PUSH_PADRAO, type TipoPush } from '@/lib/tarefix/push'
@@ -43,7 +45,8 @@ export async function testarPushDono(): Promise<{ ok: true; enviados: number; to
   if ('ok' in s) return s
   const inscricoes = await inscricoesDosDonos(s.empresa.id)
   if (!inscricoes.length) return { ok: false, erro: 'Nenhum celular está ativado para receber os seus avisos. Toque em "Ativar notificações" acima, neste celular.' }
-  const r = await enviarDetalhado(inscricoes, { titulo: 'Tarefix ✅', corpo: 'Notificações funcionando neste aparelho.', url: '/tarefix/painel', tag: 'teste' })
+  const xf = !tarefixLiberado(s.empresa)
+  const r = await enviarDetalhado(inscricoes, { titulo: xf ? 'Extrafix ✅' : 'Tarefix ✅', corpo: 'Notificações funcionando neste aparelho.', url: '/tarefix/painel', tag: 'teste', ...(xf ? { icone: ICONE_EXTRAFIX } : {}) })
   if (!r.ok) {
     const motivo = r.falhas.map((f) => `${f.servico}: ${f.status === 404 || f.status === 410 ? 'inscrição vencida (removida)' : `erro ${f.status ?? '?'}`}`).join(' · ')
     return { ok: false, erro: `Nenhum aparelho recebeu (${motivo}). Toque em "Desativar" e depois "Ativar" de novo neste celular.` }

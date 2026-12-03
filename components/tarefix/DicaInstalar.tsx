@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useNomeDoApp } from './useNomeDoApp'
 
 type EventoInstalar = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 const CHAVE = 'tarefix-dica-instalar'
@@ -11,6 +12,7 @@ const CHAVE = 'tarefix-dica-instalar'
  * Some se já estiver instalado ou se a pessoa dispensar.
  */
 export function DicaInstalar() {
+  const nomeApp = useNomeDoApp()
   const [modo, setModo] = useState<'android' | 'ios' | null>(null)
   const [evento, setEvento] = useState<EventoInstalar | null>(null)
 
@@ -46,7 +48,7 @@ export function DicaInstalar() {
   return (
     <div className="tf-cartao mt-4 flex items-start gap-3 p-4">
       <div className="min-w-0 flex-1 text-sm">
-        <p className="font-bold">Deixe o Tarefix na tela inicial</p>
+        <p className="font-bold">Deixe o {nomeApp} na tela inicial</p>
         {modo === 'ios' ? (
           <p className="mt-0.5 text-tf-suave">
             Toque em <b>Compartilhar</b> (o quadrado com a seta) e depois em <b>Adicionar à Tela de Início</b>.

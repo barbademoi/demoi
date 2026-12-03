@@ -9,6 +9,7 @@ import { contarEquipe } from '@/lib/tarefix/meuDia'
 import { SincronizarPushDono } from '@/components/tarefix/SincronizarPushDono'
 import { LogoExtrafix } from '@/components/extrafix/Logo'
 import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
+import ExtrafixLaunchModal from '@/components/tarefixModulo/ExtrafixLaunchModal'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: 'Extrafix', template: '%s · Extrafix' },
     manifest: '/extrafix/manifest.webmanifest',
-    icons: { icon: [{ url: '/extrafix/icon.svg', type: 'image/svg+xml' }], apple: '/extrafix/apple-touch-icon.png' },
+    icons: { icon: [{ url: '/extrafix/icon.svg', type: 'image/svg+xml' }, { url: '/extrafix/favicon-32.png', sizes: '32x32', type: 'image/png' }], apple: '/extrafix/apple-touch-icon.png' },
     appleWebApp: { capable: true, title: 'Extrafix', statusBarStyle: 'black' },
   }
 }
@@ -32,6 +33,8 @@ export default async function PainelLayout({ children }: { children: React.React
   return (
     <div className="min-h-dvh lg:pl-60">
       <SincronizarPushDono />
+      {/* popup do Extrafix no painel do Tarefix (quem ainda não tem o Extrafix) */}
+      {!extrafixLiberado(empresa) && <ExtrafixLaunchModal onde="tarefix" paginas={['/tarefix/painel']} ofertar={true} />}
       <header className="flex items-center justify-between px-4 pt-5 lg:hidden">
         {tarefixLiberado(empresa) ? <Logo className="text-2xl" /> : <LogoExtrafix tamanho={22} sobre="claro" />}
         <div className="flex min-w-0 items-center gap-2">

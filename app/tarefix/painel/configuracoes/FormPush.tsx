@@ -49,7 +49,7 @@ export function FormPush({ tipos: inicial, lista, aparelhos = [] }: Props) {
         </div>
       ))}
       <p className="text-sm text-tf-suave">
-        Cada colaborador ativa no próprio celular, pelo link dele. No iPhone é preciso adicionar o Tarefix à tela inicial primeiro.
+        Cada colaborador ativa no próprio celular, pelo link dele. No iPhone é preciso adicionar o app à tela inicial primeiro.
       </p>
       <Erro texto={salvar.erro} />
 

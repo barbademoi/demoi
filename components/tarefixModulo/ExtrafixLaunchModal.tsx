@@ -3,36 +3,32 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useFilaDePopups } from '@/lib/popups/fila'
-import { deveOfertarExtrafix } from '@/app/dashboard/tarefix/actions'
 import { IconeExtrafix } from '@/components/extrafix/Logo'
-import { podeMostrarPopupExtrafix, type EstadoPopup } from '@/lib/tarefix/extrafixPopup'
+import { lerAgora, momentoDoLancamento } from '@/lib/tarefix/extrafixLancamento'
+import { podeMostrarPopupExtrafix, textoDoPopup, type EstadoPopup, type OndePopup } from '@/lib/tarefix/extrafixPopup'
 
 /**
- * POPUP DO LANÇAMENTO DO EXTRAFIX (dashboard do BarberMeta).
- *
- * O mesmo popup que vende o Tarefix, com o ícone e o texto do Extrafix.
- * "Fazer a conta" abre a calculadora (/extra?o=popup) em nova aba.
- * Frequência: no máximo 1 vez por dia e 3 vezes no total; para de vez depois
- * do primeiro clique. Some sozinho depois do fechamento (07/12, 23h59).
- * Enquanto ele existe, o popup do Tarefix espera. `?popup=extrafix` força.
+ * POPUP DO EXTRAFIX nos painéis do dono (BarberMeta e Tarefix).
+ * - No máximo 1 vez por dia, com botão de fechar; quem clicou não vê mais na fase.
+ * - Não aparece pra quem já tem o Extrafix (`ofertar` decide).
+ * - Texto pela fase do lançamento; `?agora=` simula a hora, `?popup=extrafix` força.
+ * - "Ver o Extrafix" abre /extrafix/comprar?o=popup-barbermeta (ou popup-tarefix).
  * Mede popup_visto e popup_clicou na tabela da calculadora (calc_eventos).
  */
-const CHAVE = 'barbermeta:extrafix-popup'
-
-type Estado = EstadoPopup
+const CHAVE = 'barbermeta:extrafix-popup-v2'
 
 const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
 
-function ler(): Estado {
+function ler(): EstadoPopup {
   try {
-    const e = JSON.parse(window.localStorage.getItem(CHAVE) ?? '{}') as Partial<Estado>
-    return { vezes: Number(e.vezes) || 0, dia: String(e.dia ?? ''), clicou: e.clicou === true }
+    const e = JSON.parse(window.localStorage.getItem(CHAVE) ?? '{}') as Partial<EstadoPopup>
+    return { dia: String(e.dia ?? ''), clicouEm: String(e.clicouEm ?? '') }
   } catch {
-    return { vezes: 0, dia: '', clicou: false }
+    return { dia: '', clicouEm: '' }
   }
 }
 
-function gravar(e: Estado) {
+function gravar(e: EstadoPopup) {
   try {
     window.localStorage.setItem(CHAVE, JSON.stringify(e))
   } catch {
@@ -40,7 +36,7 @@ function gravar(e: Estado) {
   }
 }
 
-function medir(evento: 'popup_visto' | 'popup_clicou') {
+function medir(evento: 'popup_visto' | 'popup_clicou', origem: string) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const chave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!url || !chave) return
@@ -48,7 +44,7 @@ function medir(evento: 'popup_visto' | 'popup_clicou') {
     fetch(`${url}/rest/v1/calc_eventos`, {
       method: 'POST',
       headers: { apikey: chave, Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ evento, origem: 'popup' }),
+      body: JSON.stringify({ evento, origem }),
       keepalive: true,
     }).catch(() => {})
   } catch {
@@ -56,24 +52,28 @@ function medir(evento: 'popup_visto' | 'popup_clicou') {
   }
 }
 
-export default function ExtrafixLaunchModal() {
+export default function ExtrafixLaunchModal({ onde = 'barbermeta', paginas = ['/dashboard'], ofertar }: { onde?: OndePopup; paginas?: string[]; ofertar: boolean | (() => Promise<boolean>) }) {
   const pathname = usePathname()
   const [forcar, setForcar] = useState(false)
+  const [agora, setAgora] = useState<Date | null>(null)
   const [quer, setQuer] = useState(false)
   const [aberto, setAberto] = useState(false)
   const fecharRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
-    setForcar(new URLSearchParams(window.location.search).get('popup') === 'extrafix')
+    const qs = new URLSearchParams(window.location.search)
+    setForcar(qs.get('popup') === 'extrafix')
+    setAgora(lerAgora(qs.get('agora')) ?? new Date())
   }, [pathname])
 
   useEffect(() => {
-    if (pathname !== '/dashboard') return
-    if (!forcar && !podeMostrarPopupExtrafix(ler(), hojeSP(), Date.now())) return
+    if (!agora || !paginas.includes(pathname)) return
+    if (!forcar && !podeMostrarPopupExtrafix(ler(), hojeSP(), agora)) return
     let cancel = false
     ;(async () => {
       try {
-        if ((forcar || (await deveOfertarExtrafix())) && !cancel) setQuer(true)
+        const pode = forcar || (typeof ofertar === 'function' ? await ofertar() : ofertar)
+        if (pode && !cancel) setQuer(true)
       } catch {
         /* sem popup se não deu para conferir */
       }
@@ -81,7 +81,8 @@ export default function ExtrafixLaunchModal() {
     return () => {
       cancel = true
     }
-  }, [pathname, forcar])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, forcar, agora])
 
   const { minhaVez, abrir, fechar: liberarFila } = useFilaDePopups('extrafix-lancamento', quer)
 
@@ -89,10 +90,9 @@ export default function ExtrafixLaunchModal() {
     if (!minhaVez || aberto) return
     const t = window.setTimeout(() => {
       if (!forcar) {
-        const e = ler()
-        gravar({ ...e, vezes: e.vezes + 1, dia: hojeSP() })
+        gravar({ ...ler(), dia: hojeSP() })
+        medir('popup_visto', `popup-${onde}`)
       }
-      if (!forcar) medir('popup_visto')
       setAberto(true)
       abrir()
     }, 900)
@@ -120,15 +120,20 @@ export default function ExtrafixLaunchModal() {
     liberarFila()
   }
 
+  if (!aberto || !agora) return null
+  const momento = momentoDoLancamento(agora)
+  const t = textoDoPopup(momento, onde)
+  // o ?agora= de teste segue para a página de compra
+  const qsAgora = new URLSearchParams(window.location.search).get('agora')
+  const href = qsAgora && !t.novaAba ? `${t.href}&agora=${encodeURIComponent(qsAgora)}` : t.href
+
   function clicou() {
     if (!forcar) {
-      gravar({ ...ler(), clicou: true })
-      medir('popup_clicou')
+      gravar({ ...ler(), clicouEm: momento })
+      medir('popup_clicou', `popup-${onde}`)
     }
     sair()
   }
-
-  if (!aberto) return null
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="popup-extrafix-titulo" onClick={sair}>
@@ -154,20 +159,19 @@ export default function ExtrafixLaunchModal() {
             </span>
           </div>
           <h2 id="popup-extrafix-titulo" className="mt-5 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-white sm:text-[26px]">
-            Seu time vende extra todo dia ou só quando lembra?
+            {t.titulo.replace(/R\$ /g, 'R$\u00a0')}
           </h2>
-          <p className="mt-3 text-[15px] leading-relaxed text-white/75">Faz a conta em 30 segundos e vê quanto a sua barbearia deixa na mesa.</p>
+          <p className="mt-3 text-[15px] leading-relaxed text-white/75">{t.texto.replace(/R\$ /g, 'R$\u00a0')}</p>
         </div>
 
         <div className="border-t border-white/10 px-6 pb-[calc(16px+env(safe-area-inset-bottom))] pt-4 sm:px-7">
           <a
-            href="/extra?o=popup"
-            target="_blank"
-            rel="noopener"
+            href={href}
+            {...(t.novaAba ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
             onClick={clicou}
             className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-[#39FF14] px-4 text-base font-extrabold text-[#0B0B0C] shadow-[0_12px_30px_rgba(57,255,20,.25)] transition hover:brightness-105 active:scale-[.99]"
           >
-            Fazer a conta
+            {t.botao}
           </a>
           <button type="button" onClick={sair} className="mt-2 min-h-[44px] w-full text-sm font-bold text-white/50 transition hover:text-white/80">
             Agora não

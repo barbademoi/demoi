@@ -46,8 +46,8 @@ export type Resultado = { ok: true } | { ok: false; erro: string }
 export async function donoOuErro(): Promise<SessaoDono | { ok: false; erro: string }> {
   const s = await sessaoDono()
   if (s === 'sem-login') return { ok: false, erro: 'Sua sessão expirou. Entre de novo.' }
-  if (s === 'sem-acesso') return { ok: false, erro: 'Sem acesso ao Tarefix.' }
-  if (s === 'suspenso') return { ok: false, erro: 'Seu acesso ao Tarefix está suspenso.' }
+  if (s === 'sem-acesso') return { ok: false, erro: 'Sem acesso.' }
+  if (s === 'suspenso') return { ok: false, erro: 'Seu acesso está suspenso.' }
   return s
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Erro, Modal, useAcao, useAviso } from '@/components/tarefix/ui'
 import { gerarNovoLink, trocarPin } from '../acoes'
 
-export function AcessoColaborador({ id, nome, token, ativo }: { id: string; nome: string; token: string; ativo: boolean }) {
+export function AcessoColaborador({ id, nome, token, ativo, marca = 'tarefix' }: { id: string; nome: string; token: string; ativo: boolean; marca?: 'tarefix' | 'extrafix' }) {
   const [origem, setOrigem] = useState('')
   const [pinAberto, setPinAberto] = useState(false)
   const [pin, setPin] = useState('')
@@ -14,7 +14,7 @@ export function AcessoColaborador({ id, nome, token, ativo }: { id: string; nome
   useEffect(() => setOrigem(window.location.origin), [])
   const link = `${origem}/tarefix/c/${token}`
   const primeiroNome = nome.split(' ')[0]
-  const textoWhats = `Oi, ${primeiroNome}! Este é o seu link do Tarefix, onde ficam as suas tarefas do dia:\n${link}\n\nO PIN eu te passo pessoalmente. Dica: abra o link e adicione à tela inicial do celular.`
+  const textoWhats = `Oi, ${primeiroNome}! ${marca === 'extrafix' ? 'Este é o seu link do Extrafix, onde ficam os extras pra oferecer e as suas vendas' : 'Este é o seu link do Tarefix, onde ficam as suas tarefas do dia'}:\n${link}\n\nO PIN eu te passo pessoalmente. Dica: abra o link e adicione à tela inicial do celular.`
 
   async function copiar() {
     try {

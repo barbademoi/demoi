@@ -10,6 +10,7 @@ import { estaMudo, TIPOS_PUSH, tiposLigados } from '@/lib/tarefix/push'
 import { niveisOrdenados } from '@/lib/tarefix/bonus'
 import { ehAdmin } from '@/lib/tarefix/acessos'
 import Link from 'next/link'
+import { tarefixLiberado } from '@/lib/tarefix/extrafix'
 import { TrocarSenha } from './TrocarSenha'
 import { FormPessoal } from './FormPessoal'
 import { configPessoal } from '@/lib/tarefix/meuDia'
@@ -19,7 +20,7 @@ export const metadata = { title: 'Ajustes' }
 const quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 /** Os celulares do dono e se cada um está confirmando os avisos. */
-async function aparelhosDoDono(empresaId: string, donoId: string): Promise<AparelhoDono[]> {
+async function aparelhosDoDono(empresaId: string, donoId: string, soExtrafix = false): Promise<AparelhoDono[]> {
   const { data } = await createTarefixAdmin().from('push_inscricoes').select('id, endpoint, app, ultimo_enviado_em, ultimo_recebido_em').eq('empresa_id', empresaId).eq('dono_id', donoId)
   return (data ?? []).map((i) => {
     const tipo = String(i.endpoint).includes('apple') ? 'iPhone' : /fcm|google/.test(String(i.endpoint)) ? 'Android/Chrome' : 'Navegador'
@@ -31,7 +32,7 @@ async function aparelhosDoDono(empresaId: string, donoId: string): Promise<Apare
         : i.ultimo_enviado_em
           ? 'Aguardando a primeira confirmação (abra este app uma vez).'
           : 'Ainda não recebeu nenhum aviso.'
-    return { id: i.id, nome: `${tipo} · app ${i.app === 'extrafix' ? 'Extrafix' : 'Tarefix'}`, status, mudo }
+    return { id: i.id, nome: `${tipo} · app ${i.app === 'extrafix' || soExtrafix ? 'Extrafix' : 'Tarefix'}`, status, mudo }
   })
 }
 
@@ -63,7 +64,7 @@ export default async function Configuracoes() {
       )}
       <section className="tf-cartao p-5">
         <h2 className="mb-4 text-lg font-extrabold">Notificações no celular</h2>
-        <FormPush tipos={tiposLigados(empresa.push_tipos)} lista={TIPOS_PUSH} aparelhos={await aparelhosDoDono(empresa.id, dono.id)} />
+        <FormPush tipos={tiposLigados(empresa.push_tipos)} lista={TIPOS_PUSH} aparelhos={await aparelhosDoDono(empresa.id, dono.id, !tarefixLiberado(empresa))} />
       </section>
       <section className="tf-cartao space-y-3 p-5">
         <h2 className="text-lg font-extrabold">Aparência</h2>

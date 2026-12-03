@@ -5,6 +5,7 @@ import { hojeSP } from '@/lib/tarefix/datas'
 import { Avatar } from '@/components/tarefix/ui'
 import { DadosColaborador } from './DadosColaborador'
 import { AcessoColaborador } from './AcessoColaborador'
+import { marcaDoColaborador } from '@/lib/tarefix/marcaDoLink'
 import { CalendarioFolgas } from './CalendarioFolgas'
 import { StatusColaborador } from './StatusColaborador'
 import { Dica } from '@/components/tarefix/Dica'
@@ -57,7 +58,7 @@ export default async function Colaborador({ params, searchParams }: { params: { 
             Bloqueado por 5 minutos após PINs errados. Trocar o PIN desbloqueia na hora.
           </p>
         )}
-        <AcessoColaborador id={c.id} nome={c.nome} token={c.token_acesso} ativo={c.ativo} />
+        <AcessoColaborador id={c.id} nome={c.nome} token={c.token_acesso} ativo={c.ativo} marca={await marcaDoColaborador(c, empresa)} />
       </section>
 
       <section className="tf-cartao space-y-4 p-5">

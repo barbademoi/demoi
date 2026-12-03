@@ -356,7 +356,7 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
     const frase = fraseDaVez(frasesDoItem(item), (h as number) + diaDoMes)
     const n = await enviar(porColab[colab.id], {
       titulo: `💈 Ofereça: ${item.titulo}${falta}`,
-      corpo: frase || 'Ofereça para o próximo cliente. Vendeu? Marque no Tarefix.',
+      corpo: frase || 'Ofereça para o próximo cliente. Vendeu? Marque no Extrafix.',
       url,
       tag: `pv-${colab.id}`,
       icone: ICONE_EXTRAFIX,

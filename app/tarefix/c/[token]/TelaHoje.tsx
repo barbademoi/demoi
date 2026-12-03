@@ -15,6 +15,7 @@ import { desfazerPlano, venderPlano } from './acoes'
 import { adiarTarefa, adicionarRapida, ativarPush, chavePush, desativarPush, marcarItem, moverIdeia, recarregar, verDia, desmarcarTarefa, marcarTarefa, prepararUpload, registrarExtra, salvarObservacao } from './acoes'
 import { ativarPushDono, chavePushDono, desativarPushDono } from '@/app/tarefix/painel/acoesPush'
 import { AlgumDia, BarraRapida, Checklist, EtiquetaCategoria, FiltroCategorias, MenuAdiar, ProximosDias, corDe } from './PessoalExtras'
+import { AvisoReinstalar } from '@/components/extrafix/AvisoReinstalar'
 import { AtivarNotificacoes } from '@/components/tarefix/AtivarNotificacoes'
 import { AgendaCelular } from '@/components/tarefix/AgendaCelular'
 import { MeuMes } from './MeuMes'
@@ -445,6 +446,7 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
           <LogoExtrafix tamanho={22} sobre="claro" />
         </div>
       )}
+      {marcaExtrafix && <AvisoReinstalar />}
       {/* Cabeçalho */}
       <header className="flex items-center gap-4">
         <Avatar nome={colaborador.nome} url={colaborador.foto_url} tamanho={56} />
