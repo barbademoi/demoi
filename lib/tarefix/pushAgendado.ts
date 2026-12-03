@@ -5,6 +5,7 @@ import { gerarTarefasDoDia, lerDia } from '@/lib/tarefix/tarefasDia'
 import { garantirResumoDiario } from '@/lib/tarefix/painelHoje'
 import { duracao, janela } from '@/lib/tarefix/prazo'
 import { alvosDoDono, enviar, marcarEnviado, tiposLigados } from '@/lib/tarefix/push'
+import { enviarFechamentoVendas, HORA_FECHAMENTO_VENDAS } from '@/lib/tarefix/fechamentoVendas'
 import type { Empresa } from '@/lib/tarefix/tipos'
 import { configPessoal, empresaPessoal } from '@/lib/tarefix/meuDia'
 import { botoesPara, passeDaTarefa } from '@/lib/tarefix/acaoPush'
@@ -103,6 +104,15 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
 
     /* ---------------------------- plano de vendas ---------------------------- */
     if (idsColab.length && extrafixLiberado(empresa)) await lembretesPlanoVendas(empresa, porColab, ref, db, res)
+
+    /* ------------------- fechamento do Extrafix (20h, dono) ------------------- */
+    if (agora.minutosDoDia >= HORA_FECHAMENTO_VENDAS && agora.minutosDoDia < HORA_FECHAMENTO_VENDAS + TOLERANCIA_INICIO_MIN && extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id)) {
+      const f = await enviarFechamentoVendas(empresa, { ref }, db)
+      if (f.enviado) {
+        res.enviados += 2 * (f.aparelhos ?? 1)
+        res.detalhes.push(`fechamento do Extrafix ${empresa.nome}`)
+      }
+    }
 
     /* --------------------------------- dono --------------------------------- */
     // avisos de tarefa do dono vão para o app Tarefix (os de venda vão para o Extrafix)
