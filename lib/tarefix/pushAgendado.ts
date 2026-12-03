@@ -390,7 +390,7 @@ async function garantirVendasPendentes(empresaId: string, donos: Inscricao[], re
     const { data: r } = await db.from('plano_vendas_registros').select('id, item_id, colaborador_id').eq('id', id).maybeSingle()
     if (!r) continue // desfeita
     const msg = await avisoDaVendaParaDono(r, db)
-    if (msg) n += await enviar(donos, msg, db)
+    if (msg) n += await enviar(alvosDoDono(donos, 'extrafix'), msg, db) // venda: só o app Extrafix
   }
   return n
 }

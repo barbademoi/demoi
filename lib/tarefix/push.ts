@@ -79,14 +79,12 @@ export function estaMudo(i: { ultimo_enviado_em?: string | null; ultimo_recebido
 }
 
 /**
- * Para quem mandar um aviso do dono: o app da marca certa; se todos os
- * aparelhos daquele app estão mudos, manda também para os outros (melhor
- * chegar no app errado do que não chegar).
+ * Para quem mandar um aviso do dono: só o app da marca certa (venda → Extrafix,
+ * tarefa → Tarefix). Sem misturar: se ele não tem o app daquela marca, vai
+ * para o que tiver.
  */
-export function alvosDoDono<T extends { app?: string | null; ultimo_enviado_em?: string | null; ultimo_recebido_em?: string | null }>(inscricoes: T[], marca: 'tarefix' | 'extrafix', agora: number = Date.now()): T[] {
-  const certas = paraMarca(inscricoes, marca)
-  if (certas.length < inscricoes.length && certas.every((i) => estaMudo(i, agora))) return inscricoes
-  return certas
+export function alvosDoDono<T extends { app?: string | null }>(inscricoes: T[], marca: 'tarefix' | 'extrafix'): T[] {
+  return paraMarca(inscricoes, marca)
 }
 
 /** Marca do aviso: os do Extrafix saem com o ícone dele. */
@@ -203,20 +201,14 @@ export async function algumConfirmou(ids: string[], tag: string, db: Db = create
 }
 
 /**
- * O iPhone às vezes não entrega uma notificação (economia de bateria, sem
- * rede naquele instante). Sem confirmação em 12 s, manda de novo para o mesmo
- * app (mesma tag: se o primeiro aparecer, o segundo só substitui); em 30 s,
- * manda também para os outros aparelhos do dono.
+ * O iPhone às vezes segura uma notificação. Sem confirmação em 30 s, manda de
+ * novo para o MESMO app (nunca para o app da outra marca). Se o primeiro
+ * aparecer junto, o próprio celular apaga o anterior (mesma tag).
  */
-export async function garantirEntregaAoDono(todas: Inscricao[], alvos: Inscricao[], msg: Mensagem, db: Db = createTarefixAdmin(), espera = { primeira: 12_000, segunda: 18_000 }) {
+export async function garantirEntregaAoDono(todas: Inscricao[], alvos: Inscricao[], msg: Mensagem, db: Db = createTarefixAdmin(), espera = { primeira: 30_000 }) {
   const tag = msg.tag as string
-  const ids = todas.map((i) => i.id)
   await pausa(espera.primeira)
-  if (await algumConfirmou(ids, tag, db)) return 'chegou'
+  if (await algumConfirmou(alvos.map((i) => i.id), tag, db)) return 'chegou'
   await enviar(alvos, msg, db)
-  await pausa(espera.segunda)
-  if (await algumConfirmou(ids, tag, db)) return 'chegou na segunda'
-  const outros = todas.filter((i) => !alvos.some((a) => a.id === i.id))
-  if (outros.length) await enviar(outros, msg, db)
-  return outros.length ? 'mandado para os outros aparelhos' : 'sem outros aparelhos'
+  return 'mandado de novo'
 }
