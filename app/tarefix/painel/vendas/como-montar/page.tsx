@@ -17,8 +17,10 @@ export default async function ComoMontar() {
   return (
     <>
       <div className="mb-5">
-        <LogoExtrafix tamanho={26} sobre="claro" />
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight lg:text-3xl">Como montar o seu plano</h1>
+        <div className="xf-logo-modulo mb-3">
+          <LogoExtrafix tamanho={26} sobre="claro" />
+        </div>
+        <h1 className=" text-2xl font-extrabold tracking-tight lg:text-3xl">Como montar o seu plano</h1>
         <p className="mt-1 text-tf-suave">A gravação da implantação: do catálogo ao plano de cada barbeiro.</p>
       </div>
 

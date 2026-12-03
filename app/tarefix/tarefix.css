@@ -39,6 +39,28 @@ html[data-tf-tema='dark'] .tarefix {
   color-scheme: dark;
 }
 
+/* Conta só Extrafix: a cor da marca é o verde do Extrafix (no lugar do roxo) */
+.tarefix [data-marca='extrafix'] {
+  --tf-marca: 14 122 59;        /* #0E7A3B */
+  --tf-marca-forte: 11 99 48;
+  --tf-marca-clara: 223 243 230;
+  --tf-marca-texto: 14 122 59;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-tf-tema='light']) .tarefix [data-marca='extrafix'] {
+    --tf-marca-clara: 22 52 34;
+    --tf-marca-texto: 74 222 128; /* verde claro: contraste no escuro */
+  }
+}
+html[data-tf-tema='dark'] .tarefix [data-marca='extrafix'] {
+  --tf-marca-clara: 22 52 34;
+  --tf-marca-texto: 74 222 128;
+}
+/* a logo do Extrafix já está no topo (celular) e no menu (computador): não repete na página */
+.tarefix [data-marca='extrafix'] .xf-logo-modulo {
+  display: none;
+}
+
 .tarefix {
   min-height: 100dvh;
   background: rgb(var(--tf-fundo));
