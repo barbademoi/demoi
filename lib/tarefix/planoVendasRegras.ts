@@ -122,7 +122,9 @@ export function dinheiroDoMes(itens: ItemPlano[], doMes: { item_id: string; data
     meta += alvo * valorDe(i)
     faltam += Math.max(0, (i.tipo === 'mes' ? ajuste[i.id] ?? alvo : alvo) - n)
   }
-  return { ganho: Math.round(ganho), meta: Math.round(meta), nivel: cfg?.nivel ?? null, faltamVendas: faltam, diasRestantes: diasDeTrabalho(mes, hoje, dias).length }
+  // sem plano escolhido (personalizado): o nome do plano mais parecido
+  const nivel = cfg?.nivel ? nivelPorId(cfg.nivel)?.id ?? null : nivelEquivalente(itens, cfg?.clientes_mes)?.id ?? null
+  return { ganho: Math.round(ganho), meta: Math.round(meta), nivel, faltamVendas: faltam, diasRestantes: diasDeTrabalho(mes, hoje, dias).length }
 }
 
 /** Parte do barbeiro no preço do serviço (comissão de 50%): valor cheio = comissão ÷ 0,5. */
@@ -208,10 +210,11 @@ export function diasDeTrabalho(anoMes: string, desde: string, diasSemana: number
 }
 
 /* ---------------------------------------------------------------------- */
-/* Níveis: meta por cliente atendido (escolhido na reunião individual)     */
+/* Planos de dificuldade: meta por cliente atendido (escolhido na reunião  */
+/* individual). Sem ranking nem medalha: o ranking com prêmio é do BarberMeta. */
 /* ---------------------------------------------------------------------- */
 
-export type NivelId = 'bronze' | 'prata' | 'ouro' | 'diamante'
+export type NivelId = 'facil' | 'moderado' | 'desafiador' | 'intenso'
 
 /**
  * taxa = parte dos clientes que compra um extra rápido; taxaProduto = parte que
@@ -219,12 +222,26 @@ export type NivelId = 'bronze' | 'prata' | 'ouro' | 'diamante'
  * (selagem, limpeza e os outros "não rápidos").
  */
 export const NIVEIS: { id: NivelId; rotulo: string; emoji: string; taxa: number; taxaProduto: number; frase: string; agenda: { selagem: number; limpeza: number; outro: number } }[] = [
-  { id: 'bronze', rotulo: 'Bronze', emoji: '🥉', taxa: 0.1, taxaProduto: 0.03, frase: '1 extra rápido a cada 10 clientes', agenda: { selagem: 1, limpeza: 1, outro: 1 } },
-  { id: 'prata', rotulo: 'Prata', emoji: '🥈', taxa: 0.15, taxaProduto: 0.05, frase: '1 extra rápido a cada 7 clientes', agenda: { selagem: 2, limpeza: 1, outro: 1 } },
-  { id: 'ouro', rotulo: 'Ouro', emoji: '🥇', taxa: 0.2, taxaProduto: 0.08, frase: '1 extra rápido a cada 5 clientes', agenda: { selagem: 3, limpeza: 2, outro: 2 } },
-  { id: 'diamante', rotulo: 'Diamante', emoji: '💎', taxa: 0.25, taxaProduto: 0.1, frase: '1 extra rápido a cada 4 clientes', agenda: { selagem: 4, limpeza: 3, outro: 3 } },
+  { id: 'facil', rotulo: 'Fácil', emoji: '🟢', taxa: 0.1, taxaProduto: 0.03, frase: '1 extra rápido a cada 10 clientes', agenda: { selagem: 1, limpeza: 1, outro: 1 } },
+  { id: 'moderado', rotulo: 'Moderado', emoji: '🟡', taxa: 0.15, taxaProduto: 0.05, frase: '1 extra rápido a cada 7 clientes', agenda: { selagem: 2, limpeza: 1, outro: 1 } },
+  { id: 'desafiador', rotulo: 'Desafiador', emoji: '🟠', taxa: 0.2, taxaProduto: 0.08, frase: '1 extra rápido a cada 5 clientes', agenda: { selagem: 3, limpeza: 2, outro: 2 } },
+  { id: 'intenso', rotulo: 'Intenso', emoji: '🔴', taxa: 0.25, taxaProduto: 0.1, frase: '1 extra rápido a cada 4 clientes', agenda: { selagem: 4, limpeza: 3, outro: 3 } },
 ]
-export const nivelPorId = (id: string | null | undefined) => NIVEIS.find((n) => n.id === id) ?? null
+/**
+ * Plano personalizado (metas feitas à mão): qual dos quatro ele mais parece,
+ * pela proporção de extras rápidos por cliente no mês.
+ */
+export function nivelEquivalente(itens: ItemPlano[], clientesMes: number | null | undefined): (typeof NIVEIS)[number] | null {
+  if (!clientesMes || clientesMes <= 0) return null
+  const { rapidas } = valorDoPlano(itens)
+  if (!rapidas) return null
+  const taxa = rapidas / clientesMes
+  return NIVEIS.reduce((perto, n) => (Math.abs(n.taxa - taxa) < Math.abs(perto.taxa - taxa) ? n : perto))
+}
+
+/** Nomes antigos (bronze, prata, ouro, diamante) continuam valendo. */
+const NOME_ANTIGO: Record<string, NivelId> = { bronze: 'facil', prata: 'moderado', ouro: 'desafiador', diamante: 'intenso' }
+export const nivelPorId = (id: string | null | undefined) => NIVEIS.find((n) => n.id === (id && NOME_ANTIGO[id] ? NOME_ANTIGO[id] : id)) ?? null
 
 /** Tipo de serviço ou produto pelo nome (para frases, pesos e sugestões). */
 export type CategoriaServico = 'depilacao' | 'sobrancelha' | 'lanbena' | 'lanbena_testa' | 'hidratacao' | 'selagem' | 'limpeza' | 'barboterapia' | 'pigmentacao' | 'coloracao' | 'outro'

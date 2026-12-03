@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ChipsDias, Erro, Interruptor, Modal, resumoDias, useAcao } from '@/components/tarefix/ui'
-import { NIVEIS, diasDeTrabalho, nivelPorId, precoDe, simularNivel, valeHoje, valorDe, valorDoPlano, type ConfigPlano, type ItemPlano, type NivelId } from '@/lib/tarefix/planoVendasRegras'
+import { NIVEIS, diasDeTrabalho, nivelEquivalente, nivelPorId, precoDe, simularNivel, valeHoje, valorDe, valorDoPlano, type ConfigPlano, type ItemPlano, type NivelId } from '@/lib/tarefix/planoVendasRegras'
 import { comissaoDoCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 import { anoMesDe } from '@/lib/tarefix/datas'
 import { aplicarNivelPlano, excluirItemPlano, montarPlanoDoCatalogo, salvarItemPlano, salvarLembretePlano, salvarMetasPlano, salvarSemBonus, type DadosItem } from './acoes'
@@ -81,7 +81,7 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje, catal
           <h2 className="text-lg font-extrabold">Montar o plano de {primeiro}</h2>
           {catalogo.length > 0 ? (
             <>
-              <p className="text-sm text-tf-suave">Coloca os {catalogo.length} itens do catálogo no plano dele. Depois escolha o nível juntos e as metas se acertam sozinhas.</p>
+              <p className="text-sm text-tf-suave">Coloca os {catalogo.length} itens do catálogo no plano dele. Depois escolham juntos o plano (Fácil, Moderado, Desafiador ou Intenso) e as metas se acertam sozinhas.</p>
               <button type="button" className="tf-botao w-full !bg-[#0E7A3B]" disabled={montar.pendente} onClick={() => montar.rodar(() => montarPlanoDoCatalogo(colaborador.id), () => router.refresh())}>
                 {montar.pendente ? 'Montando…' : `Montar com o catálogo (${catalogo.length} itens)`}
               </button>
@@ -313,11 +313,13 @@ function Simulador({ colaboradorId, primeiro, itens, config, hoje, aoAplicar }: 
   const mes = anoMesDe(hoje)
   const dias = diasDeTrabalho(mes, `${mes}-01`, config.dias_semana).length
   const sims = clientes && temRapido ? NIVEIS.map((n) => simularNivel(itens, clientes, n.id, dias, base)) : []
+  // plano personalizado: qual dos quatro ele mais parece (com os clientes digitados)
+  const atual = config.nivel ? null : nivelEquivalente(itens, clientes)
   return (
     <section className="tf-cartao space-y-4 p-4">
       <div>
-        <h2 className="text-lg font-extrabold">🎯 Meta por nível</h2>
-        <p className="text-sm text-tf-suave">Para a reunião com {primeiro}: a meta acompanha quantos clientes ele atende. Escolham juntos o nível e as metas do mês são criadas na hora.</p>
+        <h2 className="text-lg font-extrabold">🎯 Escolha o plano</h2>
+        <p className="text-sm text-tf-suave">Para a reunião com {primeiro}: a meta acompanha quantos clientes ele atende. Escolham juntos o plano, do Fácil ao Intenso, e as metas do mês são criadas na hora.</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -330,7 +332,7 @@ function Simulador({ colaboradorId, primeiro, itens, config, hoje, aoAplicar }: 
         </div>
       </div>
       {!temRapido ? (
-        <p className="rounded-xl bg-tf-marca-clara p-3 text-sm">Marque pelo menos um serviço como “⚡ Extra rápido” (Editar no serviço) para calcular os níveis.</p>
+        <p className="rounded-xl bg-tf-marca-clara p-3 text-sm">Marque pelo menos um serviço como “⚡ Extra rápido” (Editar no serviço) para calcular os planos.</p>
       ) : !clientes ? (
         <p className="text-sm text-tf-suave">Informe quantos clientes ele atende por mês (avulsos + assinantes).</p>
       ) : (
@@ -347,6 +349,7 @@ function Simulador({ colaboradorId, primeiro, itens, config, hoje, aoAplicar }: 
                     <span className="block font-extrabold">
                       {s.nivel.rotulo}
                       {escolhido && <span className="ml-2 rounded-full bg-[#0E7A3B] px-2 py-0.5 text-[11px] font-bold text-white">escolhido</span>}
+                      {!escolhido && !config.nivel && atual?.id === s.nivel.id && <span className="ml-2 rounded-full border border-[#0E7A3B] px-2 py-0.5 text-[11px] font-bold text-[#0E7A3B]">parecido com o plano atual</span>}
                     </span>
                     <span className="block text-sm text-tf-suave">
                       {s.nivel.frase} · {s.rapidas} no mês (≈ {(Math.round(s.porDia * 10) / 10).toLocaleString('pt-BR')} por dia)
@@ -376,7 +379,7 @@ function Simulador({ colaboradorId, primeiro, itens, config, hoje, aoAplicar }: 
                       disabled={acao.pendente}
                       onClick={() => acao.rodar(() => aplicarNivelPlano(colaboradorId, { nivel: s.nivel.id, clientes_mes: clientes, base_extras_mes: base }), aoAplicar)}
                     >
-                      {acao.pendente ? 'Aplicando…' : escolhido ? `Reaplicar ${s.nivel.rotulo}` : `Escolher ${s.nivel.emoji} ${s.nivel.rotulo} para ${primeiro}`}
+                      {acao.pendente ? 'Aplicando…' : escolhido ? `Reaplicar o plano ${s.nivel.rotulo}` : `Escolher o plano ${s.nivel.emoji} ${s.nivel.rotulo} para ${primeiro}`}
                     </button>
                   </div>
                 )}
@@ -385,7 +388,7 @@ function Simulador({ colaboradorId, primeiro, itens, config, hoje, aoAplicar }: 
           })}
         </ul>
       )}
-      {sims.length > 0 && <p className="text-xs text-tf-suave">Valores aproximados (assinantes pagam com desconto). Toque num nível para ver as metas por serviço. {dias} dias de trabalho neste mês.</p>}
+      {sims.length > 0 && <p className="text-xs text-tf-suave">Valores aproximados (assinantes pagam com desconto). Toque num plano para ver as metas por serviço. {dias} dias de trabalho neste mês.</p>}
     </section>
   )
 }
@@ -407,6 +410,8 @@ function AjusteQuantidades({ colaboradorId, primeiro, itens, config, hoje, aoSal
   const agora = valorDoPlano(itens, metas, base, dias)
   const mudou = doMes.some((i) => metas[i.id] !== (i.meta_mes ?? 1))
   const nivel = nivelPorId(config.nivel)
+  // metas feitas à mão: o plano que mais se parece, para ter um nome
+  const equivalente = nivel ? null : nivelEquivalente(itens, config.clientes_mes)
   const mudar = (id: string, delta: number) => setMetas((m) => ({ ...m, [id]: Math.min(999, Math.max(1, (m[id] ?? 1) + delta)) }))
   const v = editando ? agora : antes
   return (
@@ -414,7 +419,7 @@ function AjusteQuantidades({ colaboradorId, primeiro, itens, config, hoje, aoSal
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold">📋 Plano atual de {primeiro}</h2>
-          <p className="text-sm text-tf-suave">{nivel ? `${nivel.emoji} ${nivel.rotulo}` : 'Personalizado'} · {v.rapidas} extras rápidos no mês (≈ {(Math.round(v.porDia * 10) / 10).toLocaleString('pt-BR')} por dia)</p>
+          <p className="text-sm text-tf-suave">{nivel ? `${nivel.emoji} Plano ${nivel.rotulo}` : equivalente ? `${equivalente.emoji} Plano ${equivalente.rotulo} (personalizado)` : 'Plano personalizado'} · {v.rapidas} extras rápidos no mês (≈ {(Math.round(v.porDia * 10) / 10).toLocaleString('pt-BR')} por dia)</p>
         </div>
         <span className="shrink-0 text-right">
           <span className="block text-xl font-black text-[#0E7A3B]">≈ {real(v.valor)}</span>
