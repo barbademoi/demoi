@@ -5,6 +5,7 @@ import { avisarAdminTarefix } from '@/lib/tarefixModulo/liberacao'
 import { ICONE_EXTRAFIX } from '@/lib/tarefix/extrafix'
 import { ABERTURA, compraNoLancamento, DIAS_DE_ACESSO, faseDoLancamento, fimDaGarantia, fimDoAcesso, implantacaoDaCompra, implantacaoSalva, LANCAMENTO, quandoTexto, reaisDeCentavos, type Implantacao } from '@/lib/tarefix/extrafixLancamento'
 import { precoDaCompra, validarCompra, type DadosCompra } from '@/lib/tarefix/extrafixCompraRegras'
+import { cifrarAcesso } from '@/lib/tarefix/extrafixCifra'
 
 /**
  * EXTRAFIX · compras do lançamento (/extrafix/comprar → "Já paguei").
@@ -37,6 +38,9 @@ export type CompraExtrafix = {
   pago_metodo: string | null
   pago_parcelas: number | null
   comprovante_url: string | null
+  liberada_auto: boolean
+  email_acesso_em: string | null
+  email_acesso_erro: string | null
 }
 
 export async function registrarCompraExtrafix(
@@ -90,7 +94,7 @@ export async function registrarCompraExtrafix(
 
 export async function listarComprasExtrafix(): Promise<CompraExtrafix[]> {
   const { data } = await createTarefixAdmin().from('vendas').select('*').eq('produto', 'extrafix').order('criado_em', { ascending: false }).limit(300)
-  return ((data ?? []) as CompraExtrafix[]).map((c) => ({ ...c, simulado: c.simulado === true, forma_pagamento: c.forma_pagamento === 'cartao' || c.forma_pagamento === 'checkout' ? c.forma_pagamento : 'pix' }))
+  return ((data ?? []) as CompraExtrafix[]).map((c) => ({ ...c, simulado: c.simulado === true, forma_pagamento: c.forma_pagamento === 'cartao' || c.forma_pagamento === 'checkout' ? c.forma_pagamento : 'pix', liberada_auto: c.liberada_auto === true }))
 }
 
 export type ResultadoAprovacao =
@@ -141,6 +145,8 @@ export async function aprovarCompraExtrafix(adminId: string, id: string, aprovad
       user_id: dono?.id ?? null,
       lancamento: v.lancamento ?? (compraNoLancamento(compradoEm) && v.valor_centavos === LANCAMENTO.precoLancamentoCentavos),
       implantacao,
+      // o login fica guardado cifrado: tela "Pagamento aprovado" e mensagem do WhatsApp
+      acesso_cifrado: cifrarAcesso({ email: resultado.email, senha: resultado.senha }),
     })
     .eq('id', id)
   return { ok: true, ...resultado, nome: v.nome, whatsapp: v.whatsapp, implantacao, fimDoAcesso: fim, fimDaGarantia: fimDaGarantia(aprovadoEm) }

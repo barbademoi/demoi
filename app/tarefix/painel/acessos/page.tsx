@@ -34,6 +34,8 @@ export default async function Acessos() {
     origem: c.origem,
     forma: c.forma_pagamento,
     checkoutUrl: c.checkout_url,
+    liberadaAuto: c.liberada_auto,
+    emailAcesso: { em: c.email_acesso_em, erro: c.email_acesso_erro },
     pago: c.pago_em ? { em: c.pago_em, centavos: c.pago_centavos, metodo: c.pago_metodo, parcelas: c.pago_parcelas, comprovante: c.comprovante_url } : null,
   }))
   return (

@@ -5,7 +5,7 @@ import { Erro, Modal, useAcao, useAviso } from '@/components/tarefix/ui'
 import { dataHoraSP, fimDaGarantia, implantacaoSalva, reaisDeCentavos } from '@/lib/tarefix/extrafixLancamento'
 import { dataBR, linkWhatsapp, listaAoVivo, mensagemGravacao, textoAoVivo, whatsappsAoVivo, type CompraDaLista } from '@/lib/tarefix/extrafixCompraRegras'
 import { rotuloMetodo } from '@/lib/tarefix/infinitepay'
-import { aprovarCompraAcao, cancelarAcessoAcao, descartarCompraAcao, salvarConfigExtrafixAcao, testarCheckoutAcao } from './acoesExtrafix'
+import { aprovarCompraAcao, cancelarAcessoAcao, descartarCompraAcao, mensagemAcessoAcao, salvarConfigExtrafixAcao, testarCheckoutAcao } from './acoesExtrafix'
 
 export type CompraTela = {
   id: string
@@ -27,6 +27,10 @@ export type CompraTela = {
   forma: 'pix' | 'cartao' | 'checkout'
   /** link do checkout da InfinitePay (para mandar a quem não pagou) */
   checkoutUrl: string | null
+  /** liberada sozinha depois do pagamento (sem o Aprovar) */
+  liberadaAuto: boolean
+  /** e-mail com o login: quando saiu, ou o erro */
+  emailAcesso: { em: string | null; erro: string | null }
   /** pagamento conferido na InfinitePay */
   pago: { em: string; centavos: number | null; metodo: string | null; parcelas: number | null; comprovante: string | null } | null
 }
@@ -64,7 +68,7 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
   const lista: CompraDaLista[] = compras.map((c) => ({ dono: c.nome, barbearia: c.empresa, whatsapp: c.whatsapp, implantacao: implantacaoDe(c), status: c.status }))
   const doAoVivo = listaAoVivo(lista)
   const daGravacao = aprovadas.filter((c) => implantacaoDe(c) === 'gravacao')
-  const [aprovada, setAprovada] = useState<{ mensagem: string; linkWhats: string; nome: string; senha: string | null } | null>(null)
+  const [aprovada, setAprovada] = useState<{ mensagem: string; linkWhats: string; nome: string; senha: string | null; emailEnviado: boolean; titulo: string } | null>(null)
   const [cfg, setCfg] = useState<Config>(config)
   const [linkTeste, setLinkTeste] = useState<string | null>(null)
   const acao = useAcao()
@@ -84,7 +88,15 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
   function aprovar(c: CompraTela) {
     acao.rodar(async () => {
       const r = await aprovarCompraAcao(c.id)
-      if (r.ok) setAprovada({ mensagem: r.mensagem, linkWhats: r.linkWhats, nome: r.nome, senha: r.senha })
+      if (r.ok) setAprovada({ mensagem: r.mensagem, linkWhats: r.linkWhats, nome: r.nome, senha: r.senha, emailEnviado: r.emailEnviado, titulo: 'Compra aprovada ✅' })
+      return r
+    })
+  }
+
+  function verMensagem(c: CompraTela) {
+    acao.rodar(async () => {
+      const r = await mensagemAcessoAcao(c.id)
+      if (r.ok) setAprovada({ mensagem: r.mensagem, linkWhats: r.linkWhats, nome: r.nome, senha: r.senha, emailEnviado: r.emailEnviado, titulo: 'Mensagem do acesso' })
       return r
     })
   }
@@ -111,7 +123,7 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
           {pagas > 0 && <span className="ml-2 align-middle text-base font-bold" style={{ color: VERDE }}>· {pagas} paga{pagas > 1 ? 's' : ''}</span>}
         </h2>
         <p className="mt-1 text-sm text-tf-suave">
-          “Pago na InfinitePay” já vem conferido: é só aprovar. Pix manual: confira no banco antes. A conta nasce só com o Extrafix, por 365 dias, e sai a mensagem pronta do WhatsApp.
+          Quem paga na InfinitePay é liberado sozinho (conta + login por e-mail) e vai direto para as aprovadas. Aqui ficam só as que precisam de você: Pix manual (confira no banco), quem não pagou e algum pagamento que não deu para liberar.
         </p>
 
         {pendentes.length === 0 ? (
@@ -296,6 +308,8 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
                         <Etiqueta>
                           {reaisDeCentavos(c.valor_centavos)} · {formaDe(c)}
                         </Etiqueta>
+                        {c.liberadaAuto && <Etiqueta>liberado sozinho</Etiqueta>}
+                        {c.emailAcesso.em ? <Etiqueta>e-mail enviado ✓</Etiqueta> : c.emailAcesso.erro ? <Etiqueta forte>e-mail falhou</Etiqueta> : null}
                         <Etiqueta>{implantacaoDe(c) === 'ao-vivo' ? 'ao vivo' : 'gravação'}</Etiqueta>
                         {c.origem && <Etiqueta>{c.origem}</Etiqueta>}
                         {c.simulado && <Etiqueta forte>teste</Etiqueta>}
@@ -305,11 +319,16 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
                       {naGarantia ? `Na garantia até ${dataBR(fimGarantia).slice(0, 5)}` : 'Garantia encerrada'}
                     </p>
                   </div>
-                  {naGarantia && (
-                    <button type="button" className="mt-2 text-xs font-bold text-red-700 underline" disabled={acao.pendente} onClick={() => cancelar(c)}>
-                      Cancelar acesso (reembolso)
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <button type="button" className="text-xs font-bold underline" style={{ color: VERDE }} disabled={acao.pendente} onClick={() => verMensagem(c)}>
+                      Mensagem do acesso (WhatsApp)
                     </button>
-                  )}
+                    {naGarantia && (
+                      <button type="button" className="text-xs font-bold text-red-700 underline" disabled={acao.pendente} onClick={() => cancelar(c)}>
+                        Cancelar acesso (reembolso)
+                      </button>
+                    )}
+                  </div>
                 </li>
               )
             })}
@@ -408,10 +427,12 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
         </form>
       </details>
 
-      <Modal aberto={Boolean(aprovada)} aoFechar={() => setAprovada(null)} titulo="Compra aprovada ✅">
+      <Modal aberto={Boolean(aprovada)} aoFechar={() => setAprovada(null)} titulo={aprovada?.titulo ?? 'Compra aprovada ✅'}>
         {aprovada && (
           <div className="space-y-3">
-            <p className="text-sm text-tf-suave">Acesso liberado por 365 dias. Mande a mensagem para {aprovada.nome}:</p>
+            <p className="text-sm text-tf-suave">
+              {aprovada.emailEnviado ? `O login já foi para o e-mail de ${aprovada.nome}. Se quiser, mande também no WhatsApp:` : `Acesso liberado por 365 dias. Mande a mensagem para ${aprovada.nome}:`}
+            </p>
             <textarea readOnly rows={12} value={aprovada.mensagem} className="tf-campo h-auto py-3 text-sm leading-relaxed" onFocus={(e) => e.currentTarget.select()} />
             <div className="grid gap-2 sm:grid-cols-2">
               <button type="button" className="tf-botao2" onClick={() => copiar(aprovada.mensagem, 'Mensagem copiada')}>
@@ -421,7 +442,7 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
                 Abrir o WhatsApp dele
               </a>
             </div>
-            {aprovada.senha && <p className="text-xs text-tf-suave">A senha provisória só aparece aqui. Mande antes de fechar.</p>}
+            {aprovada.senha && !aprovada.emailEnviado && <p className="text-xs text-tf-suave">O e-mail não saiu: mande a mensagem no WhatsApp.</p>}
           </div>
         )}
       </Modal>
