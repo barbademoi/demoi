@@ -10,6 +10,10 @@ import { lerConfigExtrafix, salvarConfigExtrafix } from '@/lib/tarefix/extrafixC
 import { avisarGravacaoPronta } from '@/lib/tarefix/extrafixGravacao'
 import { origemPublica, testarCheckoutExtrafix } from '@/lib/tarefix/extrafixCheckout'
 import { limparTag } from '@/lib/tarefix/infinitepay'
+import { entregarAcessoPorEmail } from '@/lib/tarefix/extrafixEntrega'
+import { decifrarAcesso } from '@/lib/tarefix/extrafixCifra'
+import { implantacaoSalva } from '@/lib/tarefix/extrafixLancamento'
+import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 
 type Erro = { ok: false; erro: string }
 
@@ -25,16 +29,37 @@ function site(): string {
   return `${host.includes('localhost') ? 'http' : 'https'}://${host}`
 }
 
-/** Aprova a compra (conta só Extrafix, 365 dias) e devolve a mensagem pronta do WhatsApp. */
-export async function aprovarCompraAcao(id: string): Promise<{ ok: true; mensagem: string; linkWhats: string; nome: string; senha: string | null } | Erro> {
+type Mensagem = { ok: true; mensagem: string; linkWhats: string; nome: string; senha: string | null; emailEnviado: boolean }
+
+/** Aprova a compra (conta só Extrafix, 365 dias), manda o login por e-mail e devolve a mensagem pronta do WhatsApp. */
+export async function aprovarCompraAcao(id: string): Promise<Mensagem | Erro> {
   const a = await soAdmin()
   if ('ok' in a) return a
   const r = await aprovarCompraExtrafix(a.userId, id)
   if (!r.ok) return r
   // a mensagem segue o horário do PEDIDO; com a gravação pronta, já vai o link
-  const mensagem = mensagemAcessoExtrafix({ email: r.email, senha: r.senha, site: site(), implantacao: r.implantacao, linkGravacao: (await lerConfigExtrafix()).video })
+  const video = (await lerConfigExtrafix()).video
+  const mensagem = mensagemAcessoExtrafix({ email: r.email, senha: r.senha, site: site(), implantacao: r.implantacao, linkGravacao: video })
+  const e = await entregarAcessoPorEmail(id, { nome: r.nome, email: r.email, senha: r.senha, site: site(), implantacao: r.implantacao, linkGravacao: video })
   revalidatePath('/tarefix/painel/acessos')
-  return { ok: true, mensagem, linkWhats: linkWhatsapp(r.whatsapp, mensagem), nome: r.nome, senha: r.senha }
+  return { ok: true, mensagem, linkWhats: linkWhatsapp(r.whatsapp, mensagem), nome: r.nome, senha: r.senha, emailEnviado: e.ok }
+}
+
+/** De novo a mensagem do acesso de uma compra liberada (para mandar no WhatsApp). */
+export async function mensagemAcessoAcao(id: string): Promise<Mensagem | Erro> {
+  const a = await soAdmin()
+  if ('ok' in a) return a
+  const { data: v } = await createTarefixAdmin()
+    .from('vendas')
+    .select('nome, email, whatsapp, status, implantacao, comprado_em, criado_em, acesso_cifrado, email_acesso_em')
+    .eq('id', id)
+    .eq('produto', 'extrafix')
+    .maybeSingle()
+  if (!v || v.status !== 'liberada') return { ok: false, erro: 'Essa compra não está liberada.' }
+  const acesso = decifrarAcesso(v.acesso_cifrado as string | null)
+  const implantacao = implantacaoSalva(v.implantacao as string | null, new Date((v.comprado_em ?? v.criado_em) as string))
+  const mensagem = mensagemAcessoExtrafix({ email: acesso?.email ?? String(v.email), senha: acesso?.senha ?? null, site: site(), implantacao, linkGravacao: (await lerConfigExtrafix()).video })
+  return { ok: true, mensagem, linkWhats: linkWhatsapp(String(v.whatsapp), mensagem), nome: String(v.nome), senha: acesso?.senha ?? null, emailEnviado: Boolean(v.email_acesso_em) }
 }
 
 export async function descartarCompraAcao(id: string): Promise<{ ok: true } | Erro> {
