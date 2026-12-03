@@ -30,9 +30,10 @@ import sql27 from '@/supabase/tarefix/027_push_envios.sql'
 import sql28 from '@/supabase/tarefix/028_planos_dificuldade.sql'
 import sql29 from '@/supabase/tarefix/029_extrafix_lancamento_v2.sql'
 import sql30 from '@/supabase/tarefix/030_roteiro_reuniao.sql'
+import sql31 from '@/supabase/tarefix/031_historico_reuniao.sql'
 
 /** SQL completo de instalação, numa transação só (se der erro, nada fica pela metade). */
-export const SQL_INSTALACAO = ['begin;', sql1, sql2, sql3, sql4, sql5, sql6, sql7, sql8, sql9, sql10, sql11, sql12, sql13, sql14, sql15, sql16, sql17, sql18, sql19, sql20, sql21, sql22, sql23, sql24, sql25, sql26, sql27, sql28, sql29, sql30, 'commit;'].join('\n\n')
+export const SQL_INSTALACAO = ['begin;', sql1, sql2, sql3, sql4, sql5, sql6, sql7, sql8, sql9, sql10, sql11, sql12, sql13, sql14, sql15, sql16, sql17, sql18, sql19, sql20, sql21, sql22, sql23, sql24, sql25, sql26, sql27, sql28, sql29, sql30, sql31, 'commit;'].join('\n\n')
 
 export const VARIAVEIS = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'] as const
 

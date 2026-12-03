@@ -46,8 +46,10 @@ export type ConfigPlano = {
   base_extras_mes?: number | string | null
   nivel?: NivelId | null
   lembrete_marketing?: boolean
-  /** Reunião: atendimentos por dia (× dias de trabalho = clientes_mes). */
+  /** Reunião (antiga): atendimentos por dia. Agora vale a média dos últimos meses (historico). */
   atend_dia?: number | string | null
+  /** Reunião: últimos meses digitados pelo dono (atendimentos, total dos extras, R$ por item). */
+  historico?: Historico | null
   /** Reunião: % dos atendimentos que é de assinante do clube. */
   pct_assinantes?: number | null
   /** Reunião: quanto sobra de horário na agenda (serviços que precisam de horário). */
@@ -365,22 +367,112 @@ export type Situacao = {
   faturamento: number
 }
 
-/** Como ele está hoje, pelas vendas do mês passado (em branco = não sabe, conta zero). */
-export function situacaoAtual(itens: ItemPlano[], atendMes: number, ctx: Contexto = {}): Situacao {
+/**
+ * Como ele está hoje, pela média de vendas por mês (`base_mes`, pode ser
+ * fracionado; em branco = não sabe). `semItem` = R$ de extras que o relatório
+ * não separa por serviço (conta como extra feito na hora, pelo preço médio).
+ */
+export function situacaoAtual(itens: ItemPlano[], atendMes: number, ctx: Contexto = {}, semItem = 0): Situacao {
   const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
-  const n = (i: ItemPlano) => Math.max(0, Math.round(Number(i.base_mes ?? 0)) || 0)
-  const conhecido = ativos.some((i) => i.base_mes !== null && i.base_mes !== undefined)
-  const rapidas = ativos.filter((i) => naturezaDe(i) === 'servico' && i.rapido).reduce((s, i) => s + n(i), 0)
+  const n = (i: ItemPlano) => Math.max(0, Number(i.base_mes ?? 0) || 0)
+  const sobra = Math.max(0, Number(semItem) || 0)
+  const conhecido = sobra > 0 || ativos.some((i) => i.base_mes !== null && i.base_mes !== undefined)
+  // a sobra (sem item): quantidade pelo preço médio dos extras feitos na hora; bolso pela comissão média dos serviços
+  const servicos = ativos.filter((i) => naturezaDe(i) === 'servico')
+  const rapidos = servicos.filter((i) => i.rapido)
+  const fat = (l: ItemPlano[]) => l.reduce((t, i) => t + faturamentoPorVenda(i, ctx), 0)
+  const precoMedio = rapidos.length ? fat(rapidos) / rapidos.length : 0
+  const parteBolso = fat(servicos) > 0 ? servicos.reduce((t, i) => t + bolsoPorVenda(i, ctx), 0) / fat(servicos) : PARTE_DO_BARBEIRO
+  const rapidas = rapidos.reduce((t, i) => t + n(i), 0) + (precoMedio > 0 ? sobra / precoMedio : 0)
   const taxa = conhecido && atendMes > 0 ? rapidas / atendMes : null
   const nivel = taxa === null ? null : ([...NIVEIS].reverse().find((nv) => taxa >= nv.taxa - 1e-9) ?? null)
   return {
     conhecido,
-    rapidas,
+    rapidas: Math.round(rapidas * 10) / 10,
     taxa,
     aCada: conhecido && rapidas > 0 && atendMes > 0 ? Math.max(1, Math.round(atendMes / rapidas)) : null,
     nivel,
-    bolso: Math.round(ativos.reduce((s, i) => s + n(i) * bolsoPorVenda(i, ctx), 0)),
-    faturamento: Math.round(ativos.reduce((s, i) => s + n(i) * faturamentoPorVenda(i, ctx), 0)),
+    bolso: Math.round(ativos.reduce((t, i) => t + n(i) * bolsoPorVenda(i, ctx), 0) + sobra * parteBolso),
+    faturamento: Math.round(ativos.reduce((t, i) => t + n(i) * faturamentoPorVenda(i, ctx), 0) + sobra),
+  }
+}
+
+/* Últimos meses (média de 3 meses, como o dono puxa do relatório do sistema) */
+
+const NOMES_MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
+/** Os `n` meses fechados antes de `hoje`, do mais antigo ao mais recente ('AAAA-MM'). */
+export function ultimosMeses(hoje: string, n = 3): string[] {
+  let [a, m] = anoMesDe(hoje).split('-').map(Number)
+  const out: string[] = []
+  for (let k = 0; k < n; k++) {
+    m -= 1
+    if (m < 1) {
+      m = 12
+      a -= 1
+    }
+    out.unshift(`${a}-${String(m).padStart(2, '0')}`)
+  }
+  return out
+}
+export const nomeDoMes = (anoMes: string) => NOMES_MES[Number(anoMes.slice(5, 7)) - 1] ?? anoMes
+
+/** Valores por mês ('AAAA-MM' → número); o que o dono digitou nos últimos meses. */
+export type PorMes = Record<string, number | null>
+export type Historico = { atendimentos?: PorMes; extras?: PorMes; itens?: Record<string, PorMes> }
+
+const valido = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === '') return null
+  const x = Number(v)
+  return Number.isFinite(x) && x >= 0 ? x : null
+}
+
+export type BaseHistorico = {
+  /** Média de atendimentos por mês (0 = não informou). */
+  atendMes: number
+  /** Meses com atendimentos informados (divisor das médias). */
+  meses: number
+  /** Itens com `base_mes` = média de vendas por mês (R$ ÷ preço); null = não informou. */
+  itens: ItemPlano[]
+  /** Média por item em R$. */
+  reaisPorItem: Record<string, number | null>
+  /** Média do total dos extras em R$ (null = não informou). */
+  totalExtras: number | null
+  /** R$ de extras que não estão separados por serviço. */
+  semItem: number
+}
+
+/**
+ * Médias dos últimos meses. Atendimentos: média dos meses informados. R$ de
+ * cada item e total dos extras: soma ÷ meses com atendimentos (mês em branco
+ * conta zero); linha toda em branco = não sabe.
+ */
+export function baseDoHistorico(itens: ItemPlano[], h: Historico | null | undefined, meses: string[], ctx: Contexto = {}): BaseHistorico {
+  const at = meses.map((m) => valido(h?.atendimentos?.[m])).filter((v): v is number => v !== null && v > 0)
+  const nMeses = at.length
+  const atendMes = nMeses ? Math.round(at.reduce((t, v) => t + v, 0) / nMeses) : 0
+  const media = (pm: PorMes | undefined): number | null => {
+    const vs = meses.map((m) => valido(pm?.[m]))
+    if (vs.every((v) => v === null)) return null
+    const divisor = nMeses || vs.filter((v) => v !== null).length || 1
+    return vs.reduce((t: number, v) => t + (v ?? 0), 0) / divisor
+  }
+  const reaisPorItem: Record<string, number | null> = {}
+  const comBase = itens.map((i) => {
+    if (i.tipo !== 'mes') return i
+    const r = media(h?.itens?.[i.id])
+    reaisPorItem[i.id] = r === null ? null : Math.round(r * 100) / 100
+    const porVenda = faturamentoPorVenda(i, ctx)
+    return { ...i, base_mes: r === null ? null : porVenda > 0 ? r / porVenda : 0 }
+  })
+  const totalExtras = media(h?.extras)
+  const servicosComValor = comBase.filter((i) => i.ativo && i.tipo === 'mes' && naturezaDe(i) === 'servico').reduce((t, i) => t + (reaisPorItem[i.id] ?? 0), 0)
+  return {
+    atendMes,
+    meses: nMeses,
+    itens: comBase,
+    reaisPorItem,
+    totalExtras: totalExtras === null ? null : Math.round(totalExtras * 100) / 100,
+    semItem: totalExtras === null ? 0 : Math.max(0, Math.round((totalExtras - servicosComValor) * 100) / 100),
   }
 }
 
