@@ -1,5 +1,6 @@
 import webpush from 'web-push'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
+import { depois } from '@/lib/tarefix/depois'
 
 /**
  * Notificações push do Tarefix (Web Push + VAPID).
@@ -178,12 +179,44 @@ export async function avisarColaborador(empresa: { id: string; push_tipos?: unkn
 }
 
 /** Atalho: manda para os donos da empresa se o tipo estiver ligado. Nunca lança erro. */
-export async function avisarDonos(empresa: { id: string; push_tipos?: unknown }, tipo: TipoPush, msg: Mensagem) {
+export async function avisarDonos(empresa: { id: string; push_tipos?: unknown }, tipo: TipoPush, msg: Mensagem, garantir = false) {
   try {
     if (!tiposLigados(empresa.push_tipos)[tipo]) return
     const db = createTarefixAdmin()
-    await enviar(alvosDoDono(await inscricoesDosDonos(empresa.id, db), marcaDaMensagem(msg)), msg, db)
+    const todas = await inscricoesDosDonos(empresa.id, db)
+    const alvos = alvosDoDono(todas, marcaDaMensagem(msg))
+    await enviar(alvos, msg, db)
+    // aviso importante (venda): insiste até um aparelho do dono confirmar
+    if (garantir && msg.tag) depois(garantirEntregaAoDono(todas, alvos, msg, db))
   } catch (e) {
     console.error('[tarefix push] dono', e)
   }
+}
+
+const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Algum destes aparelhos confirmou o aviso com esta tag? */
+export async function algumConfirmou(ids: string[], tag: string, db: Db = createTarefixAdmin()): Promise<boolean> {
+  if (!ids.length) return false
+  const { data } = await db.from('push_envios').select('id').in('inscricao_id', ids).eq('tag', tag).not('recebido_em', 'is', null).limit(1)
+  return Boolean(data?.length)
+}
+
+/**
+ * O iPhone às vezes não entrega uma notificação (economia de bateria, sem
+ * rede naquele instante). Sem confirmação em 12 s, manda de novo para o mesmo
+ * app (mesma tag: se o primeiro aparecer, o segundo só substitui); em 30 s,
+ * manda também para os outros aparelhos do dono.
+ */
+export async function garantirEntregaAoDono(todas: Inscricao[], alvos: Inscricao[], msg: Mensagem, db: Db = createTarefixAdmin(), espera = { primeira: 12_000, segunda: 18_000 }) {
+  const tag = msg.tag as string
+  const ids = todas.map((i) => i.id)
+  await pausa(espera.primeira)
+  if (await algumConfirmou(ids, tag, db)) return 'chegou'
+  await enviar(alvos, msg, db)
+  await pausa(espera.segunda)
+  if (await algumConfirmou(ids, tag, db)) return 'chegou na segunda'
+  const outros = todas.filter((i) => !alvos.some((a) => a.id === i.id))
+  if (outros.length) await enviar(outros, msg, db)
+  return outros.length ? 'mandado para os outros aparelhos' : 'sem outros aparelhos'
 }

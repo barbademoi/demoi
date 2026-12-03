@@ -3,10 +3,9 @@
 import { donoOuErro } from '@/lib/tarefix/dono'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { hojeSP } from '@/lib/tarefix/datas'
-import { extrafixLiberado, ICONE_EXTRAFIX } from '@/lib/tarefix/extrafix'
+import { extrafixLiberado } from '@/lib/tarefix/extrafix'
 import { enviar, estaMudo, inscricoesDosDonos } from '@/lib/tarefix/push'
-import { avisosDaVenda } from '@/lib/tarefix/planoVendas'
-import { precoDe, valorDe, type ItemPlano } from '@/lib/tarefix/planoVendasRegras'
+import { avisoDaVendaParaDono } from '@/lib/tarefix/avisoVendaDono'
 
 type Db = ReturnType<typeof createTarefixAdmin>
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -21,16 +20,7 @@ async function aparelhosParaReenvio(empresaId: string, db: Db) {
   return boas.length ? boas : todas
 }
 
-async function mensagemDaVenda(r: { id: string; item_id: string; colaborador_id: string }, db: Db) {
-  const [{ data: item }, { data: c }] = await Promise.all([
-    db.from('plano_vendas_itens').select('*').eq('id', r.item_id).maybeSingle(),
-    db.from('colaboradores').select('nome').eq('id', r.colaborador_id).maybeSingle(),
-  ])
-  if (!item) return null
-  const aviso = avisosDaVenda(c?.nome ?? 'Equipe', { titulo: item.titulo, tipo: 'dia', feitas: 1, meta: 1, valor: valorDe(item as ItemPlano), preco: precoDe(item as ItemPlano) }).dono
-  // mesma tag da venda: se chegar, o painel marca "chegou"
-  return { ...aviso, icone: ICONE_EXTRAFIX, url: '/tarefix/painel/vendas', tag: `venda-${r.id}` }
-}
+const mensagemDaVenda = (r: { id: string; item_id: string; colaborador_id: string }, db: Db) => avisoDaVendaParaDono(r, db)
 
 /** Reenvia para o celular do dono o aviso de UMA venda (de hoje). */
 export async function reenviarAvisoDeVenda(registroId: string): Promise<{ ok: true; aparelhos: number } | { ok: false; erro: string }> {
