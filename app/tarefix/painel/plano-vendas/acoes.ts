@@ -109,7 +109,7 @@ export async function aplicarNivelPlano(colaboradorId: string, d: { nivel: Nivel
   if ('ok' in r) return r
   const nivel = nivelPorId(d.nivel)
   const clientes = Math.round(Number(d.clientes_mes))
-  if (!nivel) return { ok: false, erro: 'Escolha um nível.' }
+  if (!nivel) return { ok: false, erro: 'Escolha um plano.' }
   if (!Number.isFinite(clientes) || clientes < 1 || clientes > 5000) return { ok: false, erro: 'Quantos clientes ele atende por mês?' }
   const base = d.base_extras_mes !== null && Number.isFinite(Number(d.base_extras_mes)) && Number(d.base_extras_mes) >= 0 ? Math.round(Number(d.base_extras_mes) * 100) / 100 : null
   const [itens, cfg] = await Promise.all([lerItens(colaboradorId, r.s.db), lerConfig(colaboradorId, r.s.db)])
@@ -124,7 +124,7 @@ export async function aplicarNivelPlano(colaboradorId: string, d: { nivel: Nivel
   const { error } = await r.s.db
     .from('plano_vendas_config')
     .upsert({ ...(cfg ?? { ...CONFIG_PADRAO }), colaborador_id: colaboradorId, empresa_id: r.s.empresa.id, nivel: nivel.id, clientes_mes: clientes, base_extras_mes: base }, { onConflict: 'colaborador_id' })
-  if (error) return { ok: false, erro: 'Não consegui salvar o nível.' }
+  if (error) return { ok: false, erro: 'Não consegui salvar o plano.' }
   revalidatePath('/tarefix/painel/plano-vendas')
   return { ok: true }
 }

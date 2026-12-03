@@ -243,7 +243,7 @@ function Dinheiro({ d }: { d: NonNullable<PlanoTela['dinheiro']> }) {
           </p>
           <p className="text-sm text-white/75">
             de ≈ {real(d.meta)}
-            {nivel ? ` · ${nivel.emoji} ${nivel.rotulo}` : ''}
+            {nivel ? ` · ${nivel.emoji} Plano ${nivel.rotulo}` : ''}
           </p>
         </div>
       </div>

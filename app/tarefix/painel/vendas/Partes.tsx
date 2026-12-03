@@ -68,7 +68,7 @@ export function MetaMes({ mes, cheioMes, semValor }: { mes: ProgressoMes | null;
     <div>
       <div className="flex items-baseline justify-between gap-2 text-xs font-bold text-tf-suave">
         <span>
-          Meta do mês{nivel ? ` · ${nivel.emoji} ${nivel.rotulo}` : ''}
+          Meta do mês{nivel ? ` · ${nivel.emoji} Plano ${nivel.rotulo}` : ''}
         </span>
         <span className={mes.pct >= 100 ? 'text-[#0E7A3B]' : ''}>{mes.pct}%{mes.pct >= 100 ? ' 🏆' : ''}</span>
       </div>
