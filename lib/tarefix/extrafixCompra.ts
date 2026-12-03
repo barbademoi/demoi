@@ -30,7 +30,13 @@ export type CompraExtrafix = {
   implantacao: string | null
   simulado: boolean
   origem: string | null
-  forma_pagamento: 'pix' | 'cartao'
+  forma_pagamento: 'pix' | 'cartao' | 'checkout'
+  checkout_url: string | null
+  pago_em: string | null
+  pago_centavos: number | null
+  pago_metodo: string | null
+  pago_parcelas: number | null
+  comprovante_url: string | null
 }
 
 export async function registrarCompraExtrafix(
@@ -84,7 +90,7 @@ export async function registrarCompraExtrafix(
 
 export async function listarComprasExtrafix(): Promise<CompraExtrafix[]> {
   const { data } = await createTarefixAdmin().from('vendas').select('*').eq('produto', 'extrafix').order('criado_em', { ascending: false }).limit(300)
-  return ((data ?? []) as CompraExtrafix[]).map((c) => ({ ...c, simulado: c.simulado === true, forma_pagamento: c.forma_pagamento === 'cartao' ? 'cartao' : 'pix' }))
+  return ((data ?? []) as CompraExtrafix[]).map((c) => ({ ...c, simulado: c.simulado === true, forma_pagamento: c.forma_pagamento === 'cartao' || c.forma_pagamento === 'checkout' ? c.forma_pagamento : 'pix' }))
 }
 
 export type ResultadoAprovacao =
