@@ -6,6 +6,7 @@ import { garantirResumoDiario } from '@/lib/tarefix/painelHoje'
 import { duracao, janela } from '@/lib/tarefix/prazo'
 import { alvosDoDono, enviar, marcarEnviado, tiposLigados } from '@/lib/tarefix/push'
 import { enviarFechamentoVendas, HORA_FECHAMENTO_VENDAS } from '@/lib/tarefix/fechamentoVendas'
+import { avisoDaVendaParaDono } from '@/lib/tarefix/avisoVendaDono'
 import type { Empresa } from '@/lib/tarefix/tipos'
 import { configPessoal, empresaPessoal } from '@/lib/tarefix/meuDia'
 import { botoesPara, passeDaTarefa } from '@/lib/tarefix/acaoPush'
@@ -104,6 +105,15 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
 
     /* ---------------------------- plano de vendas ---------------------------- */
     if (idsColab.length && extrafixLiberado(empresa)) await lembretesPlanoVendas(empresa, porColab, ref, db, res)
+
+    /* ------------- rede de segurança: venda que não chegou no dono ------------- */
+    if (extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id)) {
+      const n = await garantirVendasPendentes(empresa.id, inscricoes.filter((i) => i.dono_id), ref, db)
+      if (n) {
+        res.enviados += n
+        res.detalhes.push(`vendas reenviadas ao dono ${empresa.nome} (${n})`)
+      }
+    }
 
     /* ------------------- fechamento do Extrafix (20h, dono) ------------------- */
     if (agora.minutosDoDia >= HORA_FECHAMENTO_VENDAS && agora.minutosDoDia < HORA_FECHAMENTO_VENDAS + TOLERANCIA_INICIO_MIN && extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id)) {
@@ -355,3 +365,33 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
     res.detalhes.push(`plano de vendas ${colab.nome}: ${item.titulo} (${n})`)
   }
 }
+
+/**
+ * Rede de segurança (a cada 5 min): aviso de venda dos últimos 30 min que
+ * nenhum aparelho do dono confirmou depois de 1 min vai de novo para TODOS
+ * os aparelhos dele. Uma vez por venda.
+ */
+async function garantirVendasPendentes(empresaId: string, donos: Inscricao[], ref: Date, db: Db): Promise<number> {
+  const ids = donos.map((i) => i.id)
+  const desde = new Date(ref.getTime() - 30 * 60_000).toISOString()
+  const ate = new Date(ref.getTime() - 60_000).toISOString()
+  const { data: envios } = await db.from('push_envios').select('tag, recebido_em, enviado_em').in('inscricao_id', ids).like('tag', 'venda-%').gte('enviado_em', desde)
+  const porTag = new Map<string, { confirmou: boolean; primeiro: string }>()
+  for (const e of envios ?? []) {
+    const atual = porTag.get(e.tag) ?? { confirmou: false, primeiro: e.enviado_em }
+    porTag.set(e.tag, { confirmou: atual.confirmou || Boolean(e.recebido_em), primeiro: e.enviado_em < atual.primeiro ? e.enviado_em : atual.primeiro })
+  }
+  let n = 0
+  for (const [tag, v] of Array.from(porTag.entries())) {
+    if (v.confirmou || v.primeiro > ate) continue
+    const id = tag.slice('venda-'.length)
+    if (!/^[0-9a-f-]{36}$/i.test(id)) continue // só as vendas com id (as antigas não dá para remontar)
+    if (!(await marcarEnviado(`garantia:${tag}`, empresaId, db))) continue
+    const { data: r } = await db.from('plano_vendas_registros').select('id, item_id, colaborador_id').eq('id', id).maybeSingle()
+    if (!r) continue // desfeita
+    const msg = await avisoDaVendaParaDono(r, db)
+    if (msg) n += await enviar(donos, msg, db)
+  }
+  return n
+}
+

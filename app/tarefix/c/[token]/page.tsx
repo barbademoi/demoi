@@ -10,6 +10,8 @@ import { marcaDoLink } from '@/lib/tarefix/marcaDoLink'
 import { versaoPublicada } from '@/lib/tarefix/versao'
 
 export const dynamic = 'force-dynamic'
+// a venda responde na hora; a função segue viva até ~35 s insistindo na entrega ao dono
+export const maxDuration = 60
 
 export async function generateMetadata({ params }: { params: { token: string } }): Promise<Metadata> {
   const xf = (await marcaDoLink(params.token)) === 'extrafix'
