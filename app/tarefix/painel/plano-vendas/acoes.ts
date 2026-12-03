@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { donoOuErro, type Resultado } from '@/lib/tarefix/dono'
-import { AGENDAS, atendimentosNoMes, CONFIG_PADRAO, diasDeTrabalho, lerConfig, lerItens, nivelPorId, simularNivel, situacaoAtual, type Agenda, type NivelId } from '@/lib/tarefix/planoVendas'
+import { AGENDAS, baseDoHistorico, CONFIG_PADRAO, diasDeTrabalho, lerConfig, lerItens, nivelPorId, simularNivel, situacaoAtual, ultimosMeses, type Agenda, type Historico, type NivelId, type PorMes } from '@/lib/tarefix/planoVendas'
 import { anoMesDe, hojeSP } from '@/lib/tarefix/datas'
 import { extrafixLiberado, motivoBloqueio } from '@/lib/tarefix/extrafix'
 import { camposParaPlano, clubeDaEmpresa, comCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
@@ -102,24 +102,39 @@ export async function salvarLembretePlano(colaboradorId: string, d: { lembrete_a
 
 export type DadosRoteiro = {
   nivel: NivelId
-  atend_dia: number
   pct_assinantes: number | null
   agenda: Agenda | null
-  /** Itens do mês: vendas do mês passado (null = não sabe), facilidade e se ele faz. */
-  itens: { id: string; base_mes: number | null; facilidade: number; faz: boolean }[]
+  /** Últimos meses, como no relatório do sistema (o Extrafix tira a média). */
+  historico: Historico
+  /** Itens do mês: facilidade e se ele faz. */
+  itens: { id: string; facilidade: number; faz: boolean }[]
+}
+
+/** Só os meses da reunião, só números válidos (R$ até 999.999; atendimentos até 9.999). */
+function limparHistorico(h: Historico | null | undefined, meses: string[], ids: Set<string>): Historico {
+  const linha = (pm: unknown, max: number): PorMes => {
+    const out: PorMes = {}
+    for (const m of meses) {
+      const v = (pm as PorMes | undefined)?.[m]
+      const n = v === null || v === undefined || (v as unknown) === '' ? null : Number(v)
+      out[m] = n !== null && Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n * 100) / 100 : null
+    }
+    return out
+  }
+  const itens: Record<string, PorMes> = {}
+  for (const [id, pm] of Object.entries(h?.itens ?? {})) if (ids.has(id)) itens[id] = linha(pm, 999999)
+  return { atendimentos: linha(h?.atendimentos, 9999), extras: linha(h?.extras, 999999), itens }
 }
 
 /**
- * Reunião individual (roteiro): grava como ele está hoje, o que faz, onde tem
- * facilidade e a agenda, e aplica as metas do plano escolhido.
+ * Reunião individual (roteiro): grava os últimos meses, o que ele faz, onde
+ * tem facilidade e a agenda, e aplica as metas do plano escolhido.
  */
 export async function aplicarRoteiro(colaboradorId: string, d: DadosRoteiro): Promise<Resultado> {
   const r = await colabDaEmpresa(colaboradorId)
   if ('ok' in r) return r
   const nivel = nivelPorId(d.nivel)
   if (!nivel) return { ok: false, erro: 'Escolha um plano.' }
-  const atendDia = Math.round(Number(d.atend_dia) * 10) / 10
-  if (!Number.isFinite(atendDia) || atendDia <= 0 || atendDia > 100) return { ok: false, erro: 'Quantos atendimentos ele faz por dia?' }
   const clube = clubeDaEmpresa(r.s.empresa)
   const pct = clube?.ativo && d.pct_assinantes !== null && d.pct_assinantes !== undefined ? Math.round(Number(d.pct_assinantes)) : null
   if (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) return { ok: false, erro: 'Quantos dos atendimentos são de assinantes?' }
@@ -129,33 +144,33 @@ export async function aplicarRoteiro(colaboradorId: string, d: DadosRoteiro): Pr
     lerConfig(colaboradorId, r.s.db),
     r.s.db.from('extrafix_catalogo').select('id, incluso_clube, comissao_pct').eq('empresa_id', r.s.empresa.id),
   ])
+  const hojeData = hojeSP()
+  const meses = ultimosMeses(hojeData)
+  const historico = limparHistorico(d.historico, meses, new Set(doBanco.map((i) => i.id)))
   const enviados = new Map((Array.isArray(d.itens) ? d.itens : []).map((x) => [x.id, x]))
-  const base = (v: unknown) => {
-    if (v === null || v === undefined || v === '') return null
-    const n = Math.round(Number(v))
-    return Number.isFinite(n) && n >= 0 ? Math.min(9999, n) : null
-  }
-  // o que ele faz, quanto vendeu no mês passado e onde tem facilidade
+  // o que ele faz e onde tem facilidade
   const mudados = doBanco.map((i) => {
     const x = enviados.get(i.id)
     if (!x || i.tipo !== 'mes') return i
-    return { ...i, ativo: Boolean(x.faz), base_mes: base(x.base_mes), facilidade: x.facilidade === 1 ? 1 : x.facilidade === -1 ? -1 : 0 }
+    return { ...i, ativo: Boolean(x.faz), facilidade: x.facilidade === 1 ? 1 : x.facilidade === -1 ? -1 : 0 }
   })
-  const itens = comCatalogo(mudados, (cat ?? []) as Pick<ItemCatalogo, 'id' | 'incluso_clube' | 'comissao_pct'>[])
-  if (!itens.some((i) => i.ativo && i.tipo === 'mes' && (i.rapido || i.natureza === 'produto'))) return { ok: false, erro: 'Ele precisa fazer pelo menos um extra feito na hora ou vender um produto.' }
-  const mes = anoMesDe(hojeSP())
-  const dias = diasDeTrabalho(mes, `${mes}-01`, cfg?.dias_semana ?? CONFIG_PADRAO.dias_semana).length
-  const clientes = atendimentosNoMes(atendDia, dias)
-  if (clientes < 1 || clientes > 5000) return { ok: false, erro: 'Confira os atendimentos por dia.' }
   const ctx = { clube, pctAssinantes: pct, agenda }
-  const hoje = situacaoAtual(itens, clientes, ctx)
-  const sim = simularNivel(itens, clientes, nivel.id, dias, hoje.conhecido ? hoje.bolso : null, ctx)
+  const base = baseDoHistorico(comCatalogo(mudados, (cat ?? []) as Pick<ItemCatalogo, 'id' | 'incluso_clube' | 'comissao_pct'>[]), historico, meses, ctx)
+  const itens = base.itens
+  if (base.atendMes < 1) return { ok: false, erro: 'Quantos atendimentos ele fez nos últimos meses?' }
+  if (base.atendMes > 5000) return { ok: false, erro: 'Confira os atendimentos (é o total do mês).' }
+  if (!itens.some((i) => i.ativo && i.tipo === 'mes' && (i.rapido || i.natureza === 'produto'))) return { ok: false, erro: 'Ele precisa fazer pelo menos um extra feito na hora ou vender um produto.' }
+  const mes = anoMesDe(hojeData)
+  const dias = diasDeTrabalho(mes, `${mes}-01`, cfg?.dias_semana ?? CONFIG_PADRAO.dias_semana).length
+  const hoje = situacaoAtual(itens, base.atendMes, ctx, base.semItem)
+  const sim = simularNivel(itens, base.atendMes, nivel.id, dias, hoje.conhecido ? hoje.bolso : null, ctx)
   const metas = new Map(sim.itens.map((l) => [l.id, l.meta]))
-  for (const i of mudados) {
+  for (const i of itens) {
     if (!enviados.has(i.id) || i.tipo !== 'mes') continue
+    const media = i.base_mes === null || i.base_mes === undefined ? null : Math.min(9999, Math.round(Number(i.base_mes)))
     const { error } = await r.s.db
       .from('plano_vendas_itens')
-      .update({ ativo: i.ativo, base_mes: i.base_mes ?? null, facilidade: i.facilidade ?? 0, ...(metas.has(i.id) ? { meta_mes: metas.get(i.id) } : {}) })
+      .update({ ativo: i.ativo, base_mes: media, facilidade: i.facilidade ?? 0, ...(metas.has(i.id) ? { meta_mes: metas.get(i.id) } : {}) })
       .eq('id', i.id)
       .eq('colaborador_id', colaboradorId)
     if (error) return { ok: false, erro: 'Não consegui aplicar as metas.' }
@@ -166,9 +181,10 @@ export async function aplicarRoteiro(colaboradorId: string, d: DadosRoteiro): Pr
       colaborador_id: colaboradorId,
       empresa_id: r.s.empresa.id,
       nivel: nivel.id,
-      clientes_mes: clientes,
+      clientes_mes: base.atendMes,
       base_extras_mes: hoje.conhecido ? hoje.bolso : (cfg?.base_extras_mes ?? null),
-      atend_dia: atendDia,
+      atend_dia: null,
+      historico,
       pct_assinantes: pct,
       agenda,
     },
