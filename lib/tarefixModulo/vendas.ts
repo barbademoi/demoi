@@ -34,7 +34,7 @@ export type DadosPedido = { nome: string; email: string; whatsapp: string; empre
 const PRECO: Record<Produto, { cents: number; rotulo: string }> = {
   tarefix: { cents: 4700, rotulo: 'R$ 47' },
   // o Extrafix é vendido em /extrafix/comprar (preço pela data do lançamento)
-  extrafix: { cents: 14700, rotulo: 'R$ 147/ano' },
+  extrafix: { cents: 9700, rotulo: 'R$ 97/ano' },
 }
 
 export async function registrarPedido(d: DadosPedido, podeCadastrar: () => Promise<boolean>, produto: Produto = 'tarefix'): Promise<{ ok: true } | { ok: false; erro: string }> {
@@ -109,10 +109,10 @@ export async function recusarVenda(id: string, motivo: string): Promise<{ ok: tr
 }
 
 /** Texto pronto para mandar o acesso no WhatsApp. */
-export function mensagemAcesso(d: { nome: string; email: string; senha: string | null; site: string; produto?: Produto; jaTinhaConta?: boolean; implantacao?: Implantacao; fimDoAcesso?: string }): string {
+export function mensagemAcesso(d: { nome: string; email: string; senha: string | null; site: string; produto?: Produto; jaTinhaConta?: boolean; implantacao?: Implantacao; fimDoAcesso?: string; linkGravacao?: string | null }): string {
   const primeiro = d.nome.split(' ')[0]
   if (d.produto === 'extrafix') {
-    return mensagemAcessoExtrafix({ nome: d.nome, email: d.email, senha: d.senha, site: d.site, implantacao: d.implantacao ?? '14/12', fimDoAcesso: d.fimDoAcesso ?? '' })
+    return mensagemAcessoExtrafix({ nome: d.nome, email: d.email, senha: d.senha, site: d.site, implantacao: d.implantacao ?? 'gravacao', linkGravacao: d.linkGravacao })
   }
   return [
     `Olá, ${primeiro}! Seu Tarefix foi liberado ✅`,

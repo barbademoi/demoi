@@ -45,3 +45,18 @@ export function motivoBloqueio(empresa: EmpresaProdutos): string {
 }
 
 // Preço e datas do lançamento: lib/tarefix/extrafixLancamento.ts
+
+/** Conta só Extrafix: até 10 pessoas ativas na equipe. */
+export const LIMITE_EQUIPE_EXTRAFIX = 10
+export const AVISO_LIMITE_EQUIPE = 'Seu acesso tem até 10 pessoas. Fala com o Carlos no WhatsApp: (35) 99824-8211.'
+
+/** Limite de pessoas ativas da equipe (null = sem limite: quem usa o Tarefix). */
+export function limiteDaEquipe(empresa: EmpresaProdutos): number | null {
+  return tarefixLiberado(empresa) ? null : LIMITE_EQUIPE_EXTRAFIX
+}
+
+/** Pode ter mais uma pessoa ativa? `ativos` = quantos já estão ativos (sem contar o dono). */
+export function cabeMaisUm(empresa: EmpresaProdutos, ativos: number): boolean {
+  const limite = limiteDaEquipe(empresa)
+  return limite === null || ativos < limite
+}

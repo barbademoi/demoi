@@ -12,11 +12,13 @@ export type ConfigExtrafix = {
   pix: { chave: string; nome: string; cidade: string }
   /** link de cobrança do Tarefix (reserva quando não há chave) */
   linkPagamento: string
+  /** link de pagamento no cartão (vazio = botão escondido) */
+  linkCartao: string
 }
 
 export async function lerConfigExtrafix(): Promise<ConfigExtrafix> {
   const pay = tarefixPaymentConfig()
-  let linha: { video_implantacao?: string | null; pix_chave?: string | null; pix_nome?: string | null; pix_cidade?: string | null } | null = null
+  let linha: { video_implantacao?: string | null; pix_chave?: string | null; pix_nome?: string | null; pix_cidade?: string | null; link_cartao?: string | null } | null = null
   try {
     const { data } = await createTarefixAdmin().from('extrafix_config').select('*').eq('id', 1).maybeSingle()
     linha = data
@@ -31,12 +33,13 @@ export async function lerConfigExtrafix(): Promise<ConfigExtrafix> {
       cidade: linha?.pix_cidade?.trim() || 'SAO PAULO',
     },
     linkPagamento: pay.pixPaymentUrl,
+    linkCartao: /^https:\/\//.test(linha?.link_cartao?.trim() ?? '') ? (linha?.link_cartao?.trim() as string) : '',
   }
 }
 
-export async function salvarConfigExtrafix(c: { video?: string | null; pix_chave?: string | null; pix_nome?: string | null; pix_cidade?: string | null }) {
+export async function salvarConfigExtrafix(c: { video?: string | null; pix_chave?: string | null; pix_nome?: string | null; pix_cidade?: string | null; link_cartao?: string | null }) {
   const linha: Record<string, string | null> = {}
-  for (const [k, v] of Object.entries({ video_implantacao: c.video, pix_chave: c.pix_chave, pix_nome: c.pix_nome, pix_cidade: c.pix_cidade })) {
+  for (const [k, v] of Object.entries({ video_implantacao: c.video, pix_chave: c.pix_chave, pix_nome: c.pix_nome, pix_cidade: c.pix_cidade, link_cartao: c.link_cartao })) {
     if (v !== undefined) linha[k] = (v ?? '').trim().slice(0, 500) || null
   }
   const { error } = await createTarefixAdmin()

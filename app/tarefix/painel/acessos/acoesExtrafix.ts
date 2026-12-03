@@ -4,9 +4,10 @@ import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { donoOuErro } from '@/lib/tarefix/dono'
 import { ehAdmin } from '@/lib/tarefix/acessos'
-import { aprovarCompraExtrafix, descartarCompraExtrafix } from '@/lib/tarefix/extrafixCompra'
+import { aprovarCompraExtrafix, cancelarAcessoExtrafix, descartarCompraExtrafix } from '@/lib/tarefix/extrafixCompra'
 import { linkWhatsapp, mensagemAcessoExtrafix } from '@/lib/tarefix/extrafixCompraRegras'
-import { salvarConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
+import { lerConfigExtrafix, salvarConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
+import { avisarGravacaoPronta } from '@/lib/tarefix/extrafixGravacao'
 
 type Erro = { ok: false; erro: string }
 
@@ -22,13 +23,14 @@ function site(): string {
   return `${host.includes('localhost') ? 'http' : 'https'}://${host}`
 }
 
-/** Aprova a compra (cria a conta só Extrafix, 365 dias) e devolve a mensagem pronta do WhatsApp. */
+/** Aprova a compra (conta só Extrafix, 365 dias) e devolve a mensagem pronta do WhatsApp. */
 export async function aprovarCompraAcao(id: string): Promise<{ ok: true; mensagem: string; linkWhats: string; nome: string; senha: string | null } | Erro> {
   const a = await soAdmin()
   if ('ok' in a) return a
   const r = await aprovarCompraExtrafix(a.userId, id)
   if (!r.ok) return r
-  const mensagem = mensagemAcessoExtrafix({ nome: r.nome, email: r.email, senha: r.senha, site: site(), implantacao: r.implantacao, fimDoAcesso: r.fimDoAcesso })
+  // a mensagem segue o horário do PEDIDO; com a gravação pronta, já vai o link
+  const mensagem = mensagemAcessoExtrafix({ email: r.email, senha: r.senha, site: site(), implantacao: r.implantacao, linkGravacao: (await lerConfigExtrafix()).video })
   revalidatePath('/tarefix/painel/acessos')
   return { ok: true, mensagem, linkWhats: linkWhatsapp(r.whatsapp, mensagem), nome: r.nome, senha: r.senha }
 }
@@ -41,14 +43,27 @@ export async function descartarCompraAcao(id: string): Promise<{ ok: true } | Er
   return r
 }
 
-/** Link da gravação da implantação e a chave Pix do Extrafix. */
-export async function salvarConfigExtrafixAcao(c: { video: string; pix_chave: string; pix_nome: string; pix_cidade: string }): Promise<{ ok: true } | Erro> {
+/** Garantia: cancela o acesso (reembolso). */
+export async function cancelarAcessoAcao(id: string): Promise<{ ok: true } | Erro> {
+  const a = await soAdmin()
+  if ('ok' in a) return a
+  const r = await cancelarAcessoExtrafix(id)
+  revalidatePath('/tarefix/painel/acessos')
+  return r
+}
+
+/** Link da gravação, link do cartão e chave Pix do Extrafix. Gravação nova = avisa quem comprou depois das 8h de segunda. */
+export async function salvarConfigExtrafixAcao(c: { video: string; pix_chave: string; pix_nome: string; pix_cidade: string; link_cartao: string }): Promise<{ ok: true; avisados: number } | Erro> {
   const a = await soAdmin()
   if ('ok' in a) return a
   const video = c.video.trim()
   if (video && !/^https?:\/\/\S+$/i.test(video)) return { ok: false, erro: 'O link do vídeo precisa começar com https://' }
+  const cartao = c.link_cartao.trim()
+  if (cartao && !/^https:\/\/\S+$/i.test(cartao)) return { ok: false, erro: 'O link do cartão precisa começar com https://' }
   const r = await salvarConfigExtrafix(c)
+  if (!r.ok) return r
+  const avisados = video ? await avisarGravacaoPronta() : 0
   revalidatePath('/tarefix/painel/acessos')
   revalidatePath('/tarefix/painel', 'layout')
-  return r
+  return { ok: true, avisados }
 }

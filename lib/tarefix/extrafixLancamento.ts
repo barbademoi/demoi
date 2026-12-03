@@ -1,20 +1,37 @@
 /**
- * EXTRAFIX · lançamento (fuso America/Sao_Paulo, sem horário de verão: -03:00).
+ * EXTRAFIX · CONFIG ÚNICA DO LANÇAMENTO (datas e preço).
+ * Usada pela página de compra, pela calculadora, pelo popup, pelo checkout e
+ * pelas mensagens. Horário de Brasília (America/Sao_Paulo, -03:00).
+ *
  * - Antes da ABERTURA: não vende, só leva pro grupo.
- * - Da ABERTURA até o fim do FECHAMENTO: R$ 97, 1 ano, implantação ao vivo.
- * - Depois: R$ 147, 1 ano, com a gravação da implantação.
- * Regras puras: quem chama decide qual é o "agora" (o real ou o simulado).
+ * - Da ABERTURA até o fim do FECHAMENTO: R$ 67, acesso de 1 ano.
+ * - Depois do FECHAMENTO: R$ 97, sem prazo.
+ * - Implantação ao vivo (uma só): segunda, 07/12, às 8h30, pelo Google Meet,
+ *   para quem fez o pedido antes do LIMITE_AO_VIVO. Depois disso, gravação.
  */
+export const LANCAMENTO = {
+  abertura: '2026-12-05T18:00:00-03:00',
+  limiteAoVivo: '2026-12-07T08:00:00-03:00',
+  /** "Até segunda, 23h59": vale até o último segundo desse minuto. */
+  fechamento: '2026-12-07T23:59:00-03:00',
+  aoVivo: '2026-12-07T08:30:00-03:00',
+  precoLancamentoCentavos: 6700,
+  precoDepoisCentavos: 9700,
+  grupo: 'https://chat.whatsapp.com/LXHvCEmfFDIFbCcEB2LiCe',
+  pagina: 'https://barbermeta.com.br/extrafix/comprar',
+  suporte: '(35) 99824-8211',
+  diasDeAcesso: 365,
+  diasDeGarantia: 30,
+  limiteEquipe: 10,
+} as const
 
-export const ABERTURA = new Date('2026-12-06T10:00:00-03:00')
-/** Fechamento: segunda, 07/12, às 23h59. Vale até o último segundo desse minuto. */
-export const FECHAMENTO = new Date('2026-12-07T23:59:00-03:00')
-const FIM_DO_FECHAMENTO = new Date('2026-12-08T00:00:00-03:00')
-/** Comprou até segunda, 07/12, às 8h (o minuto inteiro): entra na implantação ao vivo de 07/12. */
-const LIMITE_IMPLANTACAO_07 = new Date('2026-12-07T08:01:00-03:00')
+export const ABERTURA = new Date(LANCAMENTO.abertura)
+export const LIMITE_AO_VIVO = new Date(LANCAMENTO.limiteAoVivo)
+export const FECHAMENTO = new Date(LANCAMENTO.fechamento)
+const FIM_DO_FECHAMENTO = new Date(FECHAMENTO.getTime() + 60_000)
 
-export const LINK_GRUPO = 'https://chat.whatsapp.com/LXHvCEmfFDIFbCcEB2LiCe'
-export const DIAS_DE_ACESSO = 365
+export const LINK_GRUPO = LANCAMENTO.grupo
+export const DIAS_DE_ACESSO = LANCAMENTO.diasDeAcesso
 
 export type Fase = 'antes' | 'aberto' | 'depois'
 
@@ -24,10 +41,18 @@ export function faseDoLancamento(agora: Date): Fase {
   return 'depois'
 }
 
+/** Para o popup: aberto ainda com ao vivo, ou já nas últimas horas (depois das 8h de segunda). */
+export type Momento = 'antes' | 'aberto-ao-vivo' | 'ultimas-horas' | 'depois'
+export function momentoDoLancamento(agora: Date): Momento {
+  const f = faseDoLancamento(agora)
+  if (f !== 'aberto') return f
+  return agora < LIMITE_AO_VIVO ? 'aberto-ao-vivo' : 'ultimas-horas'
+}
+
 /** Preço em centavos (antes da abertura não vende). */
 export function precoDaFase(fase: Fase): number | null {
   if (fase === 'antes') return null
-  return fase === 'aberto' ? 9700 : 14700
+  return fase === 'aberto' ? LANCAMENTO.precoLancamentoCentavos : LANCAMENTO.precoDepoisCentavos
 }
 
 /** Compra feita no lançamento (até o fechamento)? */
@@ -35,32 +60,43 @@ export function compraNoLancamento(compradoEm: Date): boolean {
   return compradoEm < FIM_DO_FECHAMENTO
 }
 
-export type Implantacao = '07/12' | '14/12'
+/** ao-vivo: pedido antes das 8h de 07/12 · gravacao: depois. ('07/12' e '14/12' = nomes antigos) */
+export type Implantacao = 'ao-vivo' | 'gravacao'
 
-/** Qual implantação ao vivo a compra pega: 07/12 (comprou até 07/12 às 8h) ou 14/12 (com a gravação liberada). */
 export function implantacaoDaCompra(compradoEm: Date): Implantacao {
-  return compradoEm < LIMITE_IMPLANTACAO_07 ? '07/12' : '14/12'
+  return compradoEm < LIMITE_AO_VIVO ? 'ao-vivo' : 'gravacao'
 }
 
-export function textoImplantacao(i: Implantacao): string {
-  return i === '07/12'
-    ? 'A implantação ao vivo é segunda, 07/12, às 8h30, pelo Meet. O link chega aqui no domingo à noite.'
-    : 'A gravação da implantação já está liberada no seu acesso. A próxima sessão ao vivo é segunda, 14/12, às 8h30.'
+export function implantacaoSalva(v: string | null | undefined, compradoEm: Date): Implantacao {
+  if (v === 'ao-vivo' || v === '07/12') return 'ao-vivo'
+  if (v === 'gravacao' || v === '14/12') return 'gravacao'
+  return implantacaoDaCompra(compradoEm)
 }
 
-/** Data (AAAA-MM-DD, fuso de SP) do fim do acesso: dia da aprovação + 365 dias. */
-export function fimDoAcesso(aprovadoEm: Date): string {
+/** Data (AAAA-MM-DD, fuso de SP) de `aprovadoEm` + N dias. */
+export function diasDepois(aprovadoEm: Date, dias: number): string {
   const sp = new Date(aprovadoEm.getTime() - 3 * 3600_000) // relógio de SP
-  const fim = new Date(Date.UTC(sp.getUTCFullYear(), sp.getUTCMonth(), sp.getUTCDate() + DIAS_DE_ACESSO))
+  const fim = new Date(Date.UTC(sp.getUTCFullYear(), sp.getUTCMonth(), sp.getUTCDate() + dias))
   return fim.toISOString().slice(0, 10)
 }
 
+/** Fim do acesso: dia da aprovação + 365 dias. */
+export function fimDoAcesso(aprovadoEm: Date): string {
+  return diasDepois(aprovadoEm, LANCAMENTO.diasDeAcesso)
+}
+
+/** Fim da garantia: dia da aprovação + 30 dias. */
+export function fimDaGarantia(aprovadoEm: Date): string {
+  return diasDepois(aprovadoEm, LANCAMENTO.diasDeGarantia)
+}
+
 /**
- * Lê o ?agora= do teste ("2026-12-06T10:01", com ou sem segundos; sem fuso = SP).
- * Inválido ou vazio = null (usa o relógio de verdade).
+ * Lê o ?agora= do teste ("2026-12-05T20:00:00-03:00", "2026-12-06T10:01", com
+ * ou sem segundos; sem fuso = SP). Inválido ou vazio = null (relógio de verdade).
  */
 export function lerAgora(v: string | null | undefined): Date | null {
-  const s = (v ?? '').trim()
+  // "+03:00" na URL pode chegar como " 03:00": só o espaço antes do fuso vira "+"
+  const s = (v ?? '').trim().replace(/(\d{2}:\d{2}(?::\d{2})?) (\d{2}:?\d{2})$/, '$1+$2')
   const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(s)
   if (!m) return null
   const [, dia, h = '00', min = '00', seg = '00', fuso] = m
@@ -69,15 +105,39 @@ export function lerAgora(v: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-/** Reais sem centavos quando redondo: 9700 → "R$ 97". */
+/** Reais sem centavos quando redondo: 6700 → "R$ 67". */
 export function reaisDeCentavos(c: number): string {
   const r = c / 100
   return Number.isInteger(r) ? `R$ ${r}` : `R$ ${r.toFixed(2).replace('.', ',')}`
 }
 
+export const PRECO_LANCAMENTO = reaisDeCentavos(LANCAMENTO.precoLancamentoCentavos)
+export const PRECO_DEPOIS = reaisDeCentavos(LANCAMENTO.precoDepoisCentavos)
+
+const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+const p2 = (n: number) => String(n).padStart(2, '0')
+const relogioSP = (d: Date) => new Date(d.getTime() - 3 * 3600_000)
+
+/** "sábado, 05/12, às 18h" · "segunda, 07/12, às 23h59" */
+export function quandoTexto(iso: string | Date): string {
+  const sp = relogioSP(typeof iso === 'string' ? new Date(iso) : iso)
+  const h = sp.getUTCHours()
+  const m = sp.getUTCMinutes()
+  return `${SEMANA[sp.getUTCDay()]}, ${p2(sp.getUTCDate())}/${p2(sp.getUTCMonth() + 1)}, às ${h}h${m ? p2(m) : ''}`
+}
+
+/** "05/12, às 18h" (sem o dia da semana) */
+export function diaHoraTexto(iso: string | Date): string {
+  return quandoTexto(iso).split(', ').slice(1).join(', ')
+}
+
+/** "sábado" (dia da semana) */
+export function diaDaSemanaTexto(iso: string | Date): string {
+  return quandoTexto(iso).split(', ')[0]
+}
+
 /** Data e hora de SP, curta: "06/12 às 10:01". */
 export function dataHoraSP(d: Date): string {
-  const sp = new Date(d.getTime() - 3 * 3600_000)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${p(sp.getUTCDate())}/${p(sp.getUTCMonth() + 1)} às ${p(sp.getUTCHours())}:${p(sp.getUTCMinutes())}`
+  const sp = relogioSP(d)
+  return `${p2(sp.getUTCDate())}/${p2(sp.getUTCMonth() + 1)} às ${p2(sp.getUTCHours())}:${p2(sp.getUTCMinutes())}`
 }

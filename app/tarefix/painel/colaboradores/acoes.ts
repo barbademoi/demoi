@@ -4,6 +4,17 @@ import { revalidatePath } from 'next/cache'
 import { donoOuErro, falha, mensagemErro, type Resultado } from '@/lib/tarefix/dono'
 import { hashPin, novoToken, pinValido } from '@/lib/tarefix/pin'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
+import { AVISO_LIMITE_EQUIPE, cabeMaisUm, limiteDaEquipe } from '@/lib/tarefix/extrafix'
+import type { SessaoDono } from '@/lib/tarefix/dono'
+
+/** Conta só Extrafix: até 10 pessoas ativas. Devolve o erro quando não cabe mais um. */
+async function semVagaNaEquipe(s: SessaoDono, ignorarId?: string): Promise<string | null> {
+  if (limiteDaEquipe(s.empresa) === null) return null
+  let q = s.db.from('colaboradores').select('id', { count: 'exact', head: true }).eq('empresa_id', s.empresa.id).eq('ativo', true).eq('eh_dono', false)
+  if (ignorarId) q = q.neq('id', ignorarId)
+  const { count } = await q
+  return cabeMaisUm(s.empresa, count ?? 0) ? null : AVISO_LIMITE_EQUIPE
+}
 
 function revalidar(id?: string) {
   revalidatePath('/tarefix/painel', 'layout')
@@ -20,6 +31,8 @@ export async function criarColaborador(dados: {
   const nome = dados.nome.trim()
   if (!nome) return { ok: false, erro: 'Informe o nome.' }
   if (!pinValido(dados.pin)) return { ok: false, erro: 'O PIN precisa ter 4 números.' }
+  const semVaga = await semVagaNaEquipe(s)
+  if (semVaga) return { ok: false, erro: semVaga }
   const { data, error } = await s.db
     .from('colaboradores')
     .insert({
@@ -83,6 +96,10 @@ export async function gerarNovoLink(id: string): Promise<Resultado> {
 export async function definirAtivo(id: string, ativo: boolean): Promise<Resultado> {
   const s = await donoOuErro()
   if ('ok' in s) return s
+  if (ativo) {
+    const semVaga = await semVagaNaEquipe(s, id)
+    if (semVaga) return { ok: false, erro: semVaga }
+  }
   const { error } = await s.db.from('colaboradores').update({ ativo }).eq('id', id).eq('eh_dono', false)
   if (error) return falha(error)
   revalidar(id)

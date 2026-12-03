@@ -8,6 +8,7 @@ import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
 import type { TarefixLicencaStatus } from '@/lib/tarefixModulo/config'
 import { garantirTarefixDoDono, suspenderTarefixDoDono } from '@/lib/tarefixModulo/liberacao'
 import { liberarVenda, listarVendas, mensagemAcesso, recusarVenda, type Venda } from '@/lib/tarefixModulo/vendas'
+import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 
 export type TarefixPedido = {
   barbeariaId: string
@@ -157,7 +158,8 @@ export async function liberarVendaTarefix(id: string): Promise<{ ok: true; mensa
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'www.barbermeta.com.br'
   const site = `${host.includes('localhost') ? 'http' : 'https'}://${host}`
   revalidatePath('/admin/tarefix')
-  return { ok: true, mensagem: mensagemAcesso({ nome: r.nome, email: r.email, senha: r.senha, site, produto: r.produto, jaTinhaConta: r.jaTinhaConta, implantacao: r.implantacao, fimDoAcesso: r.fimDoAcesso }), whatsapp: r.whatsapp, senha: r.senha }
+  const linkGravacao = r.produto === 'extrafix' ? (await lerConfigExtrafix()).video : null
+  return { ok: true, mensagem: mensagemAcesso({ nome: r.nome, email: r.email, senha: r.senha, site, produto: r.produto, jaTinhaConta: r.jaTinhaConta, implantacao: r.implantacao, fimDoAcesso: r.fimDoAcesso, linkGravacao }), whatsapp: r.whatsapp, senha: r.senha }
 }
 
 export async function recusarVendaTarefix(id: string, motivo: string): Promise<{ ok?: true; error?: string }> {

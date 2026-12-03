@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extrafix · Página de venda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE de dono pra dono, simples, sem promessa de milagre
+   IDEA a tela de bloqueio do dono e o celular do barbeiro comemorando a venda
+   PICTURE no topo, o vídeo real do celular cheio de "Venda aprovada!". Na ciência, duas linhas do tempo da recompensa
+   COLOUR fundo quase preto fixo, branco, verde venda #39FF14, roxo noturno nos quadros de celular
+   TYPE Inter Tight 800 nos títulos e números + Inter no texto
+   LAYOUT laptop: texto à esquerda e celular à direita no topo, seções em faixas. Celular: título, vídeo, botão, seções empilhadas */
+:root{color-scheme:dark;--bg:#0b0b0c;--panel:#151517;--line:#26262a;--ink:#f5f5f6;--soft:#d6d5e2;--mute:#9a9aa2;--neon:#39ff14;--neon-ink:#0b0b0c;--night:#1a1730;--card:#d9d9e0;--card-ink:#16161a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--neon)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(5vw,16px)}
+.band{padding:clamp(40px,6vw,80px) 0;border-top:1px solid #18181b}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-weight:800;font-size:clamp(34px,5vw,54px);line-height:1.04}
+h2{font-weight:800;font-size:clamp(28px,3.6vw,40px);line-height:1.08;margin-bottom:14px}
+h3{font-weight:800;font-size:21px;line-height:1.2}
+p{margin:0 0 12px}
+.lead{color:var(--soft);font-size:clamp(17px,1.6vw,19px);max-width:56ch}
+.fine{color:var(--mute);font-size:13px}
+.bar{background:var(--neon);color:var(--neon-ink);text-align:center;font-weight:700;font-size:15px;padding:10px 16px}
+.top{padding-top:clamp(24px,4vw,48px);padding-bottom:clamp(40px,6vw,72px)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:clamp(24px,4vw,40px)}
+.brand svg{height:36px;width:auto}
+.brand span{color:var(--mute);font-size:14px}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) auto;gap:clamp(28px,5vw,64px);align-items:center}
+.who{color:var(--neon);font-weight:700;font-size:15px;margin-bottom:14px}
+.hit{margin-top:18px;display:grid;gap:2px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--neon);border-radius:16px;padding:14px 16px;max-width:52ch}
+.hit b{font-size:15px;color:var(--mute);font-weight:600}
+.hit span{font-size:17px;color:var(--soft)}
+.hit strong{color:var(--neon);font:800 22px/1.2 "Inter Tight",Inter,sans-serif;white-space:nowrap}
+.me{margin-top:18px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+.me .ph{width:64px;height:64px;border-radius:50%;border:2px dashed #3a3a42;display:grid;place-items:center;font-size:11px;color:var(--mute);text-align:center;line-height:1.2}
+.me b{display:block;font-size:16px}
+.me span{color:var(--soft);font-size:15px}
+.hero .lead{margin-top:16px}
+.cta{margin-top:26px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:58px;padding:0 26px;border-radius:16px;background:var(--neon);color:var(--neon-ink);font:800 18px/1 Inter,sans-serif;text-decoration:none;white-space:nowrap}
+.cta small{color:var(--mute);font-size:14px;max-width:30ch}
+.cel{width:min(270px,72vw);aspect-ratio:432/938;border-radius:36px;border:6px solid #26262a;overflow:hidden;background:#000;justify-self:center}
+.cel video{display:block;width:100%;height:100%;object-fit:cover}
+.cap{color:var(--mute);font-size:14px;text-align:center;margin-top:10px;max-width:270px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.box h3{margin-bottom:8px}
+.box p{color:var(--soft);font-size:16px;margin:0}
+.num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--neon);color:var(--neon-ink);font:800 15px/1 Inter,sans-serif;margin-bottom:12px}
+.sci{background:linear-gradient(180deg,#141226,#0b0b0c)}
+.lines{display:grid;gap:16px;margin:26px 0 22px}
+.line{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.line b{display:block;font-size:15px;color:var(--mute);margin-bottom:12px;font-weight:600}
+.track{display:grid;grid-template-columns:auto minmax(40px,1fr) auto;align-items:center;gap:12px}
+.dot{background:#1d1d20;border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:15px;font-weight:600;white-space:nowrap}
+.dot.win{background:var(--card);color:var(--card-ink);border-color:var(--card)}
+.dot.win em{font-style:normal;color:#127a12;font-weight:800}
+.gap{height:3px;border-radius:3px;background:repeating-linear-gradient(90deg,#4a4a52 0 8px,transparent 8px 14px);position:relative}
+.gap span{position:absolute;left:50%;top:-24px;transform:translateX(-50%);font-size:13px;color:var(--mute);white-space:nowrap}
+.gap.now{background:var(--neon);height:4px}
+.verdict{margin-top:12px;font-size:15px;font-weight:600}
+.verdict.no{color:#ff9b9b}
+.verdict.yes{color:var(--neon)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:24px 0 0;padding:0;list-style:none}
+.steps li{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;display:grid;grid-template-rows:auto auto 1fr;gap:12px}
+.vis{background:linear-gradient(180deg,#1a1730,#0e0d18);border-radius:16px;padding:12px;min-height:150px;display:grid;align-content:center;gap:8px}
+.steps p{margin:0;color:var(--soft);font-size:15.5px}
+.plan{background:var(--card);color:var(--card-ink);border-radius:14px;padding:10px 12px;font-size:14px}
+.plan b{display:block;margin-bottom:6px}
+.plan div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid #c4c4cc}
+.plan div span:last-child{font-weight:700;white-space:nowrap}
+.plan .tot{color:#127a12}
+.note{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;background:var(--card);color:var(--card-ink);border-radius:14px;padding:9px 10px}
+.note .ic{width:30px;height:30px;border-radius:8px;background:#0b0b0c;display:grid;place-items:center}
+.note .ic svg{width:22px;height:22px}
+.note b{display:block;font-size:14px;line-height:1.25}
+.note span{font-size:13px;line-height:1.35;color:#3b3b44}
+.vendi{justify-self:start;background:#14833b;color:#fff;font:800 16px/1 Inter,sans-serif;border-radius:12px;padding:12px 16px}
+.month{background:#fff;color:var(--card-ink);border-radius:14px;padding:10px 12px;font-size:13px}
+.month small{display:block;color:#6b6b75;font-weight:700}
+.month strong{display:block;font:800 22px/1.2 "Inter Tight",Inter,sans-serif;color:#127a12}
+.month .tr{height:8px;border-radius:8px;background:#e4e4ea;margin:6px 0}
+.month .tr i{display:block;height:100%;width:43%;border-radius:8px;background:#127a12}
+.money{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,3vw,32px)}
+.money .big{font:800 clamp(44px,6vw,68px)/1 "Inter Tight",Inter,sans-serif;color:var(--neon);letter-spacing:-.03em;white-space:nowrap;margin:8px 0}
+.money ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px;color:var(--soft)}
+.money b{color:var(--ink);white-space:nowrap}
+.is{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.is li{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--soft);font-size:16px}
+.is li b{color:var(--ink)}
+.is.yes li{border-left:4px solid var(--neon)}
+.is.no li{border-left:4px solid #5a5a62}
+.get{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.get li{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 18px;color:var(--soft);font-size:16px}
+.get li b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.get li.bonus{background:#102a10;border-color:#1f5c1f}
+.slot{border:2px dashed #3a3a42;border-radius:20px;padding:20px;min-height:200px;display:grid;align-content:center;gap:6px;color:var(--mute);font-size:15px}
+.slot b{color:var(--ink);font-size:16px}
+.price{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,3vw,32px);display:grid;gap:14px}
+.tier{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:16px 18px;border-radius:18px;border:1px solid var(--line)}
+.tier.on{border-color:var(--neon);background:#0f200f}
+.tier b{display:block;font-size:17px}
+.tier span{color:var(--soft);font-size:15px}
+.tier strong{font:800 clamp(30px,4vw,40px)/1 "Inter Tight",Inter,sans-serif;white-space:nowrap}
+.tier.off{opacity:.55}
+.guar{display:grid;gap:2px;padding:12px 16px;border-radius:14px;background:#101012;border:1px dashed #3a3a42}
+.guar b{font-size:15px}
+.guar span{color:var(--soft);font-size:14.5px}
+.btn2{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;border:1px solid #3a3a42;color:var(--ink);font:700 16px/1 Inter,sans-serif;text-decoration:none}
+form{display:grid;gap:12px;margin-top:6px}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+input,select{height:52px;border-radius:14px;border:1px solid var(--line);background:#0f0f11;color:var(--ink);font:500 16px Inter,sans-serif;padding:0 14px;width:100%}
+button.btn{border:0;cursor:pointer;width:100%}
+details{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:0 18px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700;padding:16px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:" +";color:var(--neon)}
+details[open] summary::after{content:" −"}
+details p{color:var(--soft);font-size:16px;padding-bottom:6px}
+.end{text-align:center}
+.end h2{max-width:20ch;margin:0 auto 14px}
+.end .cta{justify-content:center}
+footer{border-top:1px solid #18181b;padding:28px 0 40px;color:var(--mute);font-size:13px}
+footer svg{height:26px;width:auto;margin-bottom:10px}
+footer .links{display:flex;flex-wrap:wrap;gap:10px 20px}
+footer .links a{color:var(--soft);text-decoration:none;display:inline-flex;align-items:center;gap:8px;font-size:14px}
+footer .wa-ic svg,.wa-ic.sm svg{height:18px;margin:0}
+.wa-ic{display:inline-grid;place-items:center;color:#25d366}
+.wa-ic svg{width:22px;height:22px}
+.wa-line{display:inline-flex;align-items:center;gap:10px;margin-top:10px;color:var(--ink);font-weight:700;text-decoration:none;border:1px solid #3a3a42;border-radius:14px;padding:12px 18px}
+.when{list-style:none;margin:0;padding:0;display:grid;gap:8px;counter-reset:w}
+.when li{counter-increment:w;display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:12px;color:var(--soft);font-size:15.5px}
+.when li::before{content:counter(w);grid-row:span 2;width:28px;height:28px;border-radius:50%;background:#1d1d20;border:1px solid var(--line);display:grid;place-items:center;font:800 13px/1 Inter,sans-serif;color:var(--neon)}
+.when li b{color:var(--ink);font-size:16px}
+.ctls{display:grid;gap:10px;margin-bottom:16px}
+.ctl{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;color:var(--soft)}
+.ctl>div{display:flex;align-items:center;gap:6px;flex:none}
+.ctl button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#1d1d20;color:var(--ink);font:700 20px/1 Inter,sans-serif;cursor:pointer}
+.ctl output{min-width:62px;text-align:center;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.dock{position:fixed;z-index:20;right:18px;bottom:18px;display:flex;gap:10px;align-items:center;opacity:0;pointer-events:none;transform:translateY(12px);transition:opacity .2s,transform .2s}
+.dock.on{opacity:1;pointer-events:auto;transform:none}
+.dock .btn{display:none}
+.dock .wa{width:58px;height:58px;border-radius:50%;background:#25d366;color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.dock .wa svg{width:30px;height:30px}
+.dock .wa svg circle{fill:#25d366}
+@media (max-width:760px){.dock{left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(11,11,12,.94);border-top:1px solid var(--line);backdrop-filter:blur(8px)}.dock .btn{display:flex;flex:1;min-height:52px;font-size:16px}.dock .wa{width:52px;height:52px;box-shadow:none;flex:none}body{padding-bottom:76px}}
+@media (prefers-reduced-motion:reduce){.dock{transition:none}}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--neon);outline-offset:2px}
+@media (min-width:1001px){.vis{min-height:226px}}
+@media (max-width:1000px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}.three,.get{grid-template-columns:minmax(0,1fr)}.cel{order:-1}.cap{margin:10px auto 0}.btn{width:100%}}
+@media (max-width:560px){.steps{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:84%;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:6px;margin-right:-16px;padding-right:16px}.steps li{scroll-snap-align:start}.swipe{display:block}.box{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:12px;padding:14px 16px}.box .num{grid-row:span 2;margin:0}.box h3{margin:2px 0 4px}.track{grid-template-columns:minmax(0,1fr)}.gap{height:28px;width:3px;justify-self:center;background:repeating-linear-gradient(180deg,#4a4a52 0 6px,transparent 6px 11px)}.gap span{top:50%;left:14px;transform:translateY(-50%)}.gap.now{width:4px;height:28px;background:var(--neon)}.dot{justify-self:start;white-space:normal}}
+
+.livetag{display:inline-flex;align-items:center;gap:10px;margin-top:16px;padding:9px 14px;border-radius:999px;background:#2a0f12;border:1px solid #6b1d24;color:#ffd6d9;font-weight:700;font-size:14px;text-decoration:none}
+.livetag i{width:9px;height:9px;border-radius:50%;background:#ff3b4a;box-shadow:0 0 0 0 rgba(255,59,74,.6);animation:pulse 1.6s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(255,59,74,0)}100%{box-shadow:0 0 0 0 rgba(255,59,74,0)}}
+.live{background:linear-gradient(180deg,#0f200f,#0b0b0c 85%);border-top:1px solid #1f5c1f}
+.live h2{font-size:clamp(32px,4.4vw,48px)}
+.agenda{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px}
+.agenda li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:baseline;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--soft);font-size:16px}
+.agenda li span{font:800 14px/1.2 Inter,sans-serif;color:var(--neon);white-space:nowrap}
+.out{margin-top:14px;font-weight:700;font-size:18px;color:var(--ink)}
+.call{position:relative;display:grid;grid-template-columns:2fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr));gap:8px;background:#121214;border:1px solid var(--line);border-radius:22px;padding:10px 10px 56px;aspect-ratio:4/3}
+.tile{position:relative;border-radius:14px;background:#1d1d22;display:grid;place-items:center;overflow:hidden}
+.tile.main{grid-row:span 3;background:linear-gradient(160deg,#23232a,#16161b)}
+.tile span{position:absolute;left:10px;bottom:8px;font-size:12px;font-weight:600;color:#e6e6ea}
+.tile.main span{font-size:14px}
+.tile em{position:absolute;left:10px;top:10px;font-style:normal;font-size:11px;font-weight:800;color:#fff;background:#e5303e;border-radius:6px;padding:3px 7px}
+.tile .ph{width:96px;height:96px;border-radius:50%;border:2px dashed #4a4a52;display:grid;place-items:center;font-size:12px;color:var(--mute)}
+.tile .av{width:34px;height:34px;border-radius:50%;background:#33333b}
+.callbar{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:10px}
+.callbar i{width:34px;height:34px;border-radius:50%;background:#2a2a30}
+.callbar i.end{width:52px;border-radius:18px;background:#e5303e}
+.deadline{display:grid;gap:8px;margin-top:14px}
+.dl{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#101012}
+.dl b{font-size:15px}
+.dl span{color:var(--soft);font-size:14px;text-align:right}
+.dl.on{border-color:var(--neon);background:#0f200f}
+.dl.past{opacity:.45;text-decoration:line-through}
+.check{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+.check li{position:relative;padding-left:32px;font-size:17px;color:var(--soft)}
+.check li::before{content:"";position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:6px;background:var(--neon);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat,linear-gradient(#000,#000);-webkit-mask-composite:xor;mask-composite:exclude}
+.check li.star a{color:var(--ink);font-weight:800;text-decoration-color:var(--neon)}
+.slot{min-height:120px}
+.mephoto{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--neon)}
+.tile .tilephoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.tile.main span{z-index:1;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:6px}
+.tile.main em{z-index:1}
+.plan.lv i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.plan.lv .d1{background:#b0703a}.plan.lv .d2{background:#a9adb6}.plan.lv .d3{background:#e3b341}.plan.lv .d4{background:#47b8e0}
+.plan.lv .pick{background:#127a12;color:#fff;border-radius:8px;padding:5px 8px;margin:3px -8px;border-top-color:transparent}
+.plan.lv .pick span:last-child{color:#fff}
+.plan.lv small{display:block;margin-top:6px;color:#55555f;font-size:12px}
+.shot{display:block;width:100%;height:auto;border-radius:12px}
+.proofvid{width:min(300px,78vw);aspect-ratio:9/16;border-radius:28px;overflow:hidden;border:6px solid #26262a;background:#000;justify-self:center}
+.proofvid video{display:block;width:100%;height:100%;object-fit:cover}
+.stat{display:grid;gap:2px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--neon);border-radius:16px;padding:14px 16px;margin-top:12px}
+.stat strong{font:800 clamp(30px,4vw,40px)/1.05 "Inter Tight",Inter,sans-serif;color:var(--neon)}
+.stat span{color:var(--soft);font-size:16px}
+.swipe{display:none}
+@media (max-width:760px){.call{aspect-ratio:auto;grid-template-rows:repeat(3,72px)}.tile .ph{width:72px;height:72px}}
+@media (prefers-reduced-motion:reduce){.livetag i{animation:none}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar">Abre sábado, 05/12, às 18h · R$ 67 + implantação ao vivo comigo</div>
+
+<header class="wrap top">
+  <div class="brand"><svg role="img" aria-label="Extrafix" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 280"><rect x="40" y="40" width="200" height="200" rx="52.00" fill="#18181B"/><rect x="122.00" y="76.00" width="36.00" height="128.00" rx="18.00" fill="#39FF14"/><rect x="76.00" y="122.00" width="128.00" height="36.00" rx="18.00" fill="#39FF14"/><path d="M337.125 214.70703125C363.19921875 214.70703125 384.0 200.15625 387.80859375 179.35546875H357.6328125C355.19140625 186.19140625 348.16015625 190.48828125 338.296875 190.48828125C325.015625 190.48828125 317.203125 182.1875 316.8125 169.1015625H388.58984375V160.01953125C388.58984375 128.76953125 367.203125 106.89453125 336.24609375 106.89453125C305.6796875 106.89453125 284.0 129.35546875 284.0 160.80078125C284.0 192.24609375 305.484375 214.70703125 337.125 214.70703125ZM317.0078125 148.984375C318.47265625 138.14453125 325.796875 131.69921875 337.125 131.69921875C348.35546875 131.69921875 355.77734375 138.14453125 357.2421875 148.984375Z" fill="#FFFFFF"/><path d="M388.66796875 212.36328125H425.09375L433.19921875 199.5703125C436.91015625 193.22265625 440.1328125 187.55859375 443.35546875 181.89453125C446.578125 187.55859375 449.80078125 193.22265625 453.4140625 199.5703125L461.2265625 212.36328125H497.65234375L461.91015625 158.9453125L496.08984375 109.23828125H460.34765625L453.0234375 121.25C449.60546875 127.109375 446.67578125 132.48046875 443.74609375 137.75390625C440.9140625 132.48046875 437.984375 127.109375 434.76171875 121.25L427.6328125 109.23828125H391.40234375L424.99609375 159.82421875Z" fill="#39FF14"/><path d="M567.45703125 109.23828125H546.265625V81.11328125H512.57421875V109.23828125H494.99609375V135.21484375H512.57421875V183.359375C512.57421875 203.37890625 523.70703125 212.36328125 548.4140625 212.36328125H567.45703125V186.38671875H555.8359375C548.31640625 186.38671875 546.265625 184.3359375 546.265625 177.6953125V135.21484375H567.45703125Z" fill="#FFFFFF"/><path d="M575.93359375 212.36328125H609.52734375V159.53125C609.52734375 144.8828125 617.828125 136.484375 629.83984375 136.484375C634.72265625 136.484375 640.6796875 136.6796875 643.12109375 136.77734375V109.04296875C640.38671875 108.9453125 637.5546875 108.84765625 633.94140625 108.84765625C620.171875 108.84765625 612.45703125 114.31640625 608.74609375 127.40234375H608.453125V109.23828125H575.93359375Z" fill="#FFFFFF"/><path d="M681.1875 214.12109375C695.73828125 214.12109375 705.015625 209.04296875 711.16796875 197.91015625H711.55859375V212.36328125H744.37109375V142.9296875C744.37109375 120.17578125 727.8671875 106.9921875 697.88671875 106.9921875C668.00390625 106.9921875 651.109375 120.2734375 649.64453125 142.63671875H680.89453125C681.578125 135.60546875 687.33984375 131.11328125 696.71484375 131.11328125C705.6015625 131.11328125 711.0703125 135.3125 711.0703125 141.46484375V141.953125C711.0703125 148.10546875 704.33203125 149.5703125 685.875 151.1328125C663.90234375 152.890625 645.8359375 160.41015625 645.8359375 183.5546875C645.8359375 204.0625 660.58203125 214.12109375 681.1875 214.12109375ZM691.44140625 192.1484375C683.23828125 192.1484375 677.671875 188.33984375 677.671875 181.9921875C677.671875 175.25390625 684.1171875 171.54296875 693.1015625 170.17578125C701.40234375 168.80859375 707.75 167.5390625 711.36328125 165.87890625V175.25390625C711.36328125 185.41015625 702.671875 192.1484375 691.44140625 192.1484375Z" fill="#FFFFFF"/><path d="M824.234375 109.23828125H803.04296875V103.671875C803.04296875 95.859375 805.97265625 92.83203125 813.98046875 92.83203125H824.234375V66.85546875H805.484375C780.97265625 66.85546875 769.3515625 76.81640625 769.3515625 97.8125V109.23828125H750.6015625V135.21484375H769.3515625V212.36328125H803.04296875V135.21484375H824.234375Z" fill="#FFFFFF"/><path d="M832.515625 212.36328125H866.109375V109.23828125H832.515625ZM849.21484375 99.1796875C860.0546875 99.1796875 867.76953125 92.05078125 867.76953125 82.1875C867.76953125 72.32421875 860.0546875 65.29296875 849.21484375 65.29296875C838.47265625 65.29296875 830.7578125 72.32421875 830.7578125 82.1875C830.7578125 92.05078125 838.47265625 99.1796875 849.21484375 99.1796875Z" fill="#FFFFFF"/><path d="M870.875 212.36328125H907.30078125L915.40625 199.5703125C919.1171875 193.22265625 922.33984375 187.55859375 925.5625 181.89453125C928.78515625 187.55859375 932.0078125 193.22265625 935.62109375 199.5703125L943.43359375 212.36328125H979.859375L944.1171875 158.9453125L978.296875 109.23828125H942.5546875L935.23046875 121.25C931.8125 127.109375 928.8828125 132.48046875 925.953125 137.75390625C923.12109375 132.48046875 920.19140625 127.109375 916.96875 121.25L909.83984375 109.23828125H873.609375L907.203125 159.82421875Z" fill="#FFFFFF"/></svg><span>por Carlos Demôi, da Demôi Barbearia</span></div>
+  <div class="hero">
+    <div>
+      <p class="who">Pra dono de barbearia, com equipe ou atendendo sozinho</p>
+      <h1>Tem dinheiro sentado na cadeira da sua barbearia todo dia</h1>
+      <p class="lead">O Extrafix lembra o barbeiro de oferecer o extra, dá a frase pronta e comemora cada venda no celular dele.</p>
+      <div class="hit"><b>1 extra a mais por dia</b><span>= <strong>+R$ 187,50</strong> por mês pra cada barbeiro, e o mesmo pra barbearia</span></div>
+      <p class="fine" style="margin:8px 0 0">Conta de exemplo: extra de R$ 15, comissão de 50%, 25 dias no mês.</p>
+      <a class="livetag" id="livetag" href="#aovivo"><i></i><span id="livetag-t">AO VIVO · implantação comigo, segunda, 07/12, às 8h30</span></a>
+      <div class="cta">
+        <a class="btn js-cta" href="#comprar">Entrar no grupo da abertura</a>
+        <small class="js-cta-note">As vendas abrem sábado, 05/12, às 18h, primeiro no grupo.</small>
+      </div>
+    </div>
+    <div>
+      <div class="cel"><video src="extrafix-celular.mp4" poster="extrafix-celular.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Tela de bloqueio cheia de notificações de venda aprovada"></video></div>
+      <p class="cap">Meu celular de dono, quarta, 2 de dezembro. Cada notificação é um extra vendido na Demôi.</p>
+    </div>
+  </div>
+</header>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Eu criei isso pra minha barbearia</h2>
+    <p class="lead">Nesta semana coloquei no celular da minha equipe. Agora abro pra outras barbearias.</p>
+  </div>
+  <div class="me"><img class="mephoto" src="carlos.jpg" alt="Carlos Demôi" width="64" height="64"><div><b>Carlos Demôi</b><span>Barbeiro e dono da Demôi Barbearia, em Cássia, interior de Minas. 11 anos empreendendo, mentor de barbearias e criador do BarberMeta.</span></div></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Por que o extra não sai</h2>
+  <p class="lead">Acontece em quase toda barbearia.</p>
+  <div class="three">
+    <div class="box"><span class="num">1</span><h3>Ele esquece</h3><p>Cliente atrás de cliente, oferecer é a primeira coisa que some da cabeça.</p></div>
+    <div class="box"><span class="num">2</span><h3>Não sabe o que falar</h3><p>Sem frase pronta, oferecer parece empurrar.</p></div>
+    <div class="box"><span class="num">3</span><h3>Não vê o dinheiro</h3><p>A comissão do extra chega no fim do mês, misturada com o resto.</p></div>
+  </div>
+</div></section>
+
+<section class="band sci"><div class="wrap">
+  <h2>Por que o barbeiro passa a querer oferecer</h2>
+  <p class="lead">O cérebro aprende assim: fez, ganhou na hora, quer fazer de novo.</p>
+  <p class="lead">Quem carrega essa vontade é a <b>dopamina</b>. É ela que faz você pegar o celular quando ele vibra, e o menino jogar mais uma partida quando ouve a moedinha do videogame.</p>
+  <p class="lead">A pegadinha é o tempo. Recompensa que demora 30 dias ensina muito pouco.</p>
+  <div class="lines">
+    <div class="line">
+      <b>Hoje, na maioria das barbearias</b>
+      <div class="track">
+        <div class="dot">Vendeu a depilação</div>
+        <div class="gap"><span>30 dias depois</span></div>
+        <div class="dot">Comissão no fim do mês, misturada com o resto</div>
+      </div>
+      <p class="verdict no">O cérebro não liga uma coisa à outra.</p>
+    </div>
+    <div class="line">
+      <b>Com o Extrafix</b>
+      <div class="track">
+        <div class="dot">Vendeu e apertou "+1 vendi"</div>
+        <div class="gap now"><span>na hora</span></div>
+        <div class="dot win">Venda aprovada! <em>+R$ 7,50</em> no bolso</div>
+      </div>
+      <p class="verdict yes">O cérebro grava: quero de novo.</p>
+    </div>
+  </div>
+  <p class="lead">Recompensa na hora, todo dia. É assim que oferecer vira costume.</p>
+  <p class="fine">Valor de exemplo: depilação nasal de R$ 15, com 50% de comissão.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Como funciona</h2>
+  <p class="lead">Sem baixar aplicativo. É um link com ícone na tela do celular.</p>
+  <ol class="steps">
+    <li>
+      <div class="vis"><div class="plan lv"><b>Planos prontos · dezembro</b><div><span><i class="d1"></i>Bronze</span><span>≈ R$ 233</span></div><div><span><i class="d2"></i>Prata</span><span>≈ R$ 359</span></div><div class="pick"><span><i class="d3"></i>Ouro</span><span>≈ R$ 498</span></div><div><span><i class="d4"></i>Diamante</span><span>≈ R$ 644</span></div><small>No bolso do barbeiro, por mês</small></div></div>
+      <h3><span class="num">1</span><br>O plano já vem pronto</h3>
+      <p>O sistema monta 4 planos pra cada barbeiro, do Bronze ao Diamante, pelo preço dos seus serviços e pelos atendimentos dele no mês. Vocês só escolhem.</p>
+    </li>
+    <li>
+      <div class="vis"><img class="shot" src="lembretes-reais.jpg" alt="Dois lembretes reais do Extrafix com a frase pronta pra oferecer Lanbena e depilação nasal" loading="lazy"></div>
+      <h3><span class="num">2</span><br>De hora em hora, o celular lembra</h3>
+      <p>Qual extra oferecer e a frase pronta. A frase muda a cada lembrete.</p>
+    </li>
+    <li>
+      <div class="vis"><img class="shot" src="venda-realizada.jpg" alt="Celular de um barbeiro da Demôi com a tela de venda realizada: mais 8 reais e 10 centavos na comissão" loading="lazy"></div>
+      <h3><span class="num">3</span><br>Vendeu? Aperta "+1 vendi"</h3>
+      <p>Na hora a tela comemora com o valor da comissão dele, e chega a notificação de venda aprovada.</p>
+    </li>
+    <li>
+      <div class="vis"><img class="shot" src="fechamento-dono.jpg" alt="Notificações reais no celular do dono: fechamento do dia 2 de dezembro com 39 extras e 492 reais, e acumulado do mês com 615 reais em 50 extras" loading="lazy"></div>
+      <h3><span class="num">4</span><br>Os dois enxergam tudo</h3>
+      <p>Ele vê quanto já ganhou. Você recebe cada venda e, no fim do dia, o fechamento.</p>
+    </li>
+  </ol>
+  <p class="fine" style="margin-top:12px"><span class="swipe">Arrasta pro lado pra ver os 4 passos. </span>Os passos 2, 3 e 4 são telas reais da Demôi. O passo 1 tem valores de exemplo.</p>
+</div></section>
+
+<section class="band"><div class="wrap two" style="align-items:center">
+  <div class="proofvid"><video src="barbeiro-cadeira.mp4" poster="barbeiro-cadeira.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Barbeiro da Demôi aperta mais um vendi e a tela do celular comemora a venda"></video></div>
+  <div>
+    <h2>Rodando de verdade na Demôi</h2>
+    <p class="lead">Esses são os meus barbeiros, na cadeira, apertando "+1 vendi" no meio do atendimento.</p>
+    <div class="stat"><strong>39 extras</strong><span>vendidos na Demôi num dia só, quarta, 02/12</span></div>
+    <div class="stat"><strong>R$ 615</strong><span>em extras nos dois primeiros dias de dezembro</span></div>
+    <p class="fine" style="margin-top:10px">Números da minha barbearia. O resultado da sua depende de a sua equipe oferecer.</p>
+  </div>
+</div></section>
+
+<section class="band live" id="aovivo"><div class="wrap two">
+  <div>
+    <p class="who">Bônus do lançamento</p>
+    <h2>Segunda, 8h30. Você e eu, ao vivo.</h2>
+    <p class="lead">Uma chamada comigo pelo Meet, com os donos que entraram no lançamento. Eu monto o Extrafix na minha tela e você monta junto, pra sua barbearia.</p>
+    <ol class="agenda">
+      <li><span>10 min</span>Eu mostro o Extrafix rodando na Demôi, no meu celular.</li>
+      <li><span>15 min</span>A gente cadastra os seus serviços e escolhe o plano do seu primeiro barbeiro.</li>
+      <li><span>10 min</span>Você escolhe as frases dos seus extras, do jeito que o seu cliente fala.</li>
+      <li><span>5 min</span>Pergunta o que quiser.</li>
+    </ol>
+    <p class="out">Você sai da chamada com o primeiro barbeiro pronto pra começar no mesmo dia.</p>
+  </div>
+  <div>
+    <div class="call" aria-hidden="true">
+      <div class="tile main"><img class="tilephoto" src="carlos.jpg" alt=""><span>Carlos Demôi</span><em>AO VIVO</em></div>
+      <div class="tile"><div class="av"></div><span>Você</span></div>
+      <div class="tile"><div class="av"></div></div>
+      <div class="tile"><div class="av"></div></div>
+      <div class="callbar"><i></i><i></i><i class="end"></i></div>
+    </div>
+    <div class="deadline">
+      <div class="dl on" id="dl-1"><b>Comprou até segunda, 8h</b><span>Ao vivo em 07/12, às 8h30</span></div>
+      <div class="dl" id="dl-2"><b>Comprou depois das 8h</b><span>Só a gravação</span></div>
+    </div>
+    <p class="fine" style="margin-top:10px">Vai ter uma chamada só. Não tem segunda turma.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Mostra essa conta pro seu barbeiro</h2>
+    <p class="lead">Ele não precisa de cliente novo. Precisa oferecer pra quem já está na cadeira.</p>
+    <p><a href="https://barbermeta.com.br/extra?o=pagina">Calculadora completa</a></p>
+  </div>
+  <div class="money" id="calc">
+    <p style="margin:0 0 12px;color:var(--soft)">Mexe nos números da sua barbearia:</p>
+    <div class="ctls">
+      <div class="ctl"><span>Preço do extra</span><div><button type="button" data-k="preco" data-d="-5" aria-label="Diminuir preço">−</button><output id="o-preco">R$ 15</output><button type="button" data-k="preco" data-d="5" aria-label="Aumentar preço">+</button></div></div>
+      <div class="ctl"><span>Extras a mais por dia, por barbeiro</span><div><button type="button" data-k="extras" data-d="-1" aria-label="Diminuir extras">−</button><output id="o-extras">1</output><button type="button" data-k="extras" data-d="1" aria-label="Aumentar extras">+</button></div></div>
+      <div class="ctl"><span>Comissão do barbeiro</span><div><button type="button" data-k="com" data-d="-10" aria-label="Diminuir comissão">−</button><output id="o-com">50%</output><button type="button" data-k="com" data-d="10" aria-label="Aumentar comissão">+</button></div></div>
+      <div class="ctl"><span>Barbeiros</span><div><button type="button" data-k="barb" data-d="-1" aria-label="Diminuir barbeiros">−</button><output id="o-barb">3</output><button type="button" data-k="barb" data-d="1" aria-label="Aumentar barbeiros">+</button></div></div>
+    </div>
+    <div class="big" id="c-big">+R$ 187,50</div>
+    <p style="margin:0;font-weight:700" id="c-sub">a mais no bolso de cada barbeiro, todo mês</p>
+    <ul>
+      <li>Pra barbearia: <b id="c-casa">R$ 562,50</b> por mês, <b id="c-ano">R$ 6.750</b> no ano.</li>
+      <li>O Extrafix se paga com <b id="c-pay">13 extras</b> vendidos.</li>
+    </ul>
+    <p class="fine" style="margin:14px 0 0">Conta de exemplo, com 25 dias de trabalho no mês. O resultado depende de oferecer.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>O que você recebe</h2>
+    <ul class="check">
+      <li>Acesso de 1 ano, pra você e até 10 colaboradores</li>
+      <li>4 planos prontos pra cada barbeiro, do Bronze ao Diamante</li>
+      <li>Lembretes com frase pronta, que muda a cada vez</li>
+      <li>O "+1 vendi" e a comemoração de cada venda</li>
+      <li>Cada venda no seu celular e, no fim do dia, o fechamento</li>
+      <li class="star"><a href="#aovivo">Implantação ao vivo comigo, pra quem comprar até segunda, 8h</a></li>
+      <li>30 dias de garantia</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Sem milagre</h2>
+    <ul class="is no">
+      <li><b>O barbeiro ainda tem que oferecer.</b> O Extrafix faz ele lembrar e querer.</li>
+      <li><b>Funciona do lado da sua agenda.</b> Não mexe no sistema que você já usa.</li>
+      <li><b>Sem curso pra assistir.</b> Você começa na chamada ao vivo.</li>
+    </ul>
+  </div>
+</div></section>
+
+
+<section class="band" id="comprar"><div class="wrap two">
+  <div>
+    <h2>Quanto custa</h2>
+    <p class="lead"><span id="pagto">Pagamento por Pix.</span> O acesso chega no seu WhatsApp assim que eu confiro.</p>
+    <p class="lead">Sem limite de vagas. O que acaba é o preço e o papo ao vivo comigo.</p>
+    <h3 style="margin:22px 0 10px">Como vai ser</h3>
+    <ol class="when">
+      <li><b>Sábado, 05/12, 18h</b>As vendas abrem no grupo, a R$ 67.</li>
+      <li><b>Você paga e recebe o acesso</b>No seu WhatsApp, assim que eu confiro o Pix.</li>
+      <li><b>Segunda, 07/12, 8h30</b>Implantação ao vivo comigo, pra quem comprou até as 8h.</li>
+      <li><b>Segunda, 07/12, 23h59</b>Acaba o preço de lançamento. Depois, R$ 97.</li>
+    </ol>
+  </div>
+  <div class="price">
+    <div class="tier on" id="tier-1"><div><b>Até segunda, 07/12, às 8h</b><span>Acesso de 1 ano + implantação ao vivo comigo</span></div><strong>R$ 67</strong></div>
+    <div class="tier" id="tier-2"><div><b>Segunda, das 8h às 23h59</b><span>Acesso de 1 ano + gravação da implantação</span></div><strong>R$ 67</strong></div>
+    <div class="tier" id="tier-3"><div><b>Depois</b><span>Acesso de 1 ano + gravação da implantação</span></div><strong>R$ 97</strong></div>
+    <div class="guar"><b>A conta do preço</b><span>Com extra de R$ 15 e comissão de 50%, a parte da barbearia em <span id="pc-n">9</span> extras já paga o ano inteiro. Dá uns <span id="pc-m">R$ 6</span> por mês.</span></div>
+    <div class="guar"><b>30 dias de garantia</b><span>Usou e viu que não é pra sua barbearia? Me chama e eu devolvo o seu dinheiro.</span></div>
+    <div id="antes">
+      <p style="margin:6px 0 12px;color:var(--soft)">As vendas abrem sábado, 05/12, às 18h, primeiro no grupo.</p>
+      <a class="btn" style="width:100%" href="https://chat.whatsapp.com/LXHvCEmfFDIFbCcEB2LiCe">Entrar no grupo da abertura</a>
+    </div>
+    <form id="form" hidden>
+      <!-- O Code liga este formulário ao fluxo de compra por Pix (mesmo de /tarefix/comprar) -->
+      <label for="f-barb">Nome da barbearia<input id="f-barb" name="barbearia" required autocomplete="organization"></label>
+      <label for="f-dono">Seu nome<input id="f-dono" name="dono" required autocomplete="name"></label>
+      <label for="f-zap">WhatsApp<input id="f-zap" name="whatsapp" required inputmode="tel" autocomplete="tel"></label>
+      <label for="f-mail">E-mail<input id="f-mail" name="email" type="email" required autocomplete="email"></label>
+      <label for="f-qtd">Quantas pessoas da equipe vão usar? (até 10)<select id="f-qtd" name="barbeiros"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+      <button class="btn" type="submit" id="f-btn">Gerar o Pix de R$ 67</button>
+      <p class="fine" id="f-msg" hidden>Aqui entra o Pix, ligado pelo Code.</p>
+      <a class="btn2" id="cartao" hidden target="_blank" rel="noopener">Prefere cartão? Pagar no cartão</a>
+    </form>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Pra quem não é</h2>
+    <ul class="is no">
+      <li>Barbearia que não tem nenhum serviço extra e não quer ter.</li>
+      <li>Quem quer resultado sem o barbeiro oferecer.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Perguntas</h2>
+    <details><summary>Precisa baixar aplicativo?</summary><p>Não. É um link com ícone na tela, igual aplicativo.</p></details>
+    <details><summary>Funciona com o meu sistema de agendamento?</summary><p>Funciona separado. O barbeiro só aperta o botão quando vende.</p></details>
+    <details><summary>Eu atendo sozinho. Serve pra mim?</summary><p>Serve. O lembrete e a frase são pra você, e o extra fica todo no seu bolso.</p></details>
+    <details><summary>E se o meu barbeiro não quiser usar?</summary><p>Mostra a conta pra ele. O extra vai pro bolso dele também. Se mesmo assim não rolar, você tem 30 dias de garantia.</p></details>
+    <details><summary>Lembrete de hora em hora não vira barulho?</summary><p>A frase muda a cada lembrete. E o que segura o barbeiro é o "Venda aprovada!" depois de cada venda.</p></details>
+    <details><summary>Quando eu recebo o acesso?</summary><p>Assim que eu confiro o Pix, no seu WhatsApp. Na abertura, no sábado a partir das 18h, eu vou liberando na hora.</p></details>
+    <details><summary>Tem garantia?</summary><p>Tem, 30 dias. Não serviu pra sua barbearia, <a href="https://wa.me/5535998248211?text=Oi%20Carlos%2C%20vim%20da%20p%C3%A1gina%20do%20Extrafix%20e%20tenho%20uma%20d%C3%BAvida." target="_blank" rel="noopener">me chama no WhatsApp</a> e eu devolvo o seu dinheiro.</p></details>
+  </div>
+</div></section>
+
+<section class="band end"><div class="wrap">
+  <h2><span id="end-n">9</span> extras vendidos pagam o seu ano inteiro</h2>
+  <p class="lead" style="margin:0 auto 6px">O cliente já está sentado na cadeira. Falta o barbeiro lembrar, saber o que falar e sentir que valeu a pena.</p>
+  <div class="cta">
+    <a class="btn js-cta" href="#comprar">Entrar no grupo da abertura</a>
+  </div>
+  <p class="fine" style="margin-top:14px">30 dias de garantia.</p>
+  <a class="wa-line" href="https://wa.me/5535998248211?text=Oi%20Carlos%2C%20vim%20da%20p%C3%A1gina%20do%20Extrafix%20e%20tenho%20uma%20d%C3%BAvida." target="_blank" rel="noopener"><span class="wa-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.3 1.1 4.4 2.9 5.9L4 21l4.4-1.9c1.1.4 2.4.6 3.6.6 5.5 0 10-3.8 10-8.6S17.5 3 12 3z" fill="currentColor"/><circle cx="7.8" cy="11.6" r="1.35" fill="#0b0b0c"/><circle cx="12" cy="11.6" r="1.35" fill="#0b0b0c"/><circle cx="16.2" cy="11.6" r="1.35" fill="#0b0b0c"/></svg></span>Dúvida antes de comprar? Me chama no WhatsApp</a>
+</div></section>
+
+<footer><div class="wrap">
+  <svg role="img" aria-label="Extrafix" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 280"><rect x="40" y="40" width="200" height="200" rx="52.00" fill="#18181B"/><rect x="122.00" y="76.00" width="36.00" height="128.00" rx="18.00" fill="#39FF14"/><rect x="76.00" y="122.00" width="128.00" height="36.00" rx="18.00" fill="#39FF14"/><path d="M337.125 214.70703125C363.19921875 214.70703125 384.0 200.15625 387.80859375 179.35546875H357.6328125C355.19140625 186.19140625 348.16015625 190.48828125 338.296875 190.48828125C325.015625 190.48828125 317.203125 182.1875 316.8125 169.1015625H388.58984375V160.01953125C388.58984375 128.76953125 367.203125 106.89453125 336.24609375 106.89453125C305.6796875 106.89453125 284.0 129.35546875 284.0 160.80078125C284.0 192.24609375 305.484375 214.70703125 337.125 214.70703125ZM317.0078125 148.984375C318.47265625 138.14453125 325.796875 131.69921875 337.125 131.69921875C348.35546875 131.69921875 355.77734375 138.14453125 357.2421875 148.984375Z" fill="#FFFFFF"/><path d="M388.66796875 212.36328125H425.09375L433.19921875 199.5703125C436.91015625 193.22265625 440.1328125 187.55859375 443.35546875 181.89453125C446.578125 187.55859375 449.80078125 193.22265625 453.4140625 199.5703125L461.2265625 212.36328125H497.65234375L461.91015625 158.9453125L496.08984375 109.23828125H460.34765625L453.0234375 121.25C449.60546875 127.109375 446.67578125 132.48046875 443.74609375 137.75390625C440.9140625 132.48046875 437.984375 127.109375 434.76171875 121.25L427.6328125 109.23828125H391.40234375L424.99609375 159.82421875Z" fill="#39FF14"/><path d="M567.45703125 109.23828125H546.265625V81.11328125H512.57421875V109.23828125H494.99609375V135.21484375H512.57421875V183.359375C512.57421875 203.37890625 523.70703125 212.36328125 548.4140625 212.36328125H567.45703125V186.38671875H555.8359375C548.31640625 186.38671875 546.265625 184.3359375 546.265625 177.6953125V135.21484375H567.45703125Z" fill="#FFFFFF"/><path d="M575.93359375 212.36328125H609.52734375V159.53125C609.52734375 144.8828125 617.828125 136.484375 629.83984375 136.484375C634.72265625 136.484375 640.6796875 136.6796875 643.12109375 136.77734375V109.04296875C640.38671875 108.9453125 637.5546875 108.84765625 633.94140625 108.84765625C620.171875 108.84765625 612.45703125 114.31640625 608.74609375 127.40234375H608.453125V109.23828125H575.93359375Z" fill="#FFFFFF"/><path d="M681.1875 214.12109375C695.73828125 214.12109375 705.015625 209.04296875 711.16796875 197.91015625H711.55859375V212.36328125H744.37109375V142.9296875C744.37109375 120.17578125 727.8671875 106.9921875 697.88671875 106.9921875C668.00390625 106.9921875 651.109375 120.2734375 649.64453125 142.63671875H680.89453125C681.578125 135.60546875 687.33984375 131.11328125 696.71484375 131.11328125C705.6015625 131.11328125 711.0703125 135.3125 711.0703125 141.46484375V141.953125C711.0703125 148.10546875 704.33203125 149.5703125 685.875 151.1328125C663.90234375 152.890625 645.8359375 160.41015625 645.8359375 183.5546875C645.8359375 204.0625 660.58203125 214.12109375 681.1875 214.12109375ZM691.44140625 192.1484375C683.23828125 192.1484375 677.671875 188.33984375 677.671875 181.9921875C677.671875 175.25390625 684.1171875 171.54296875 693.1015625 170.17578125C701.40234375 168.80859375 707.75 167.5390625 711.36328125 165.87890625V175.25390625C711.36328125 185.41015625 702.671875 192.1484375 691.44140625 192.1484375Z" fill="#FFFFFF"/><path d="M824.234375 109.23828125H803.04296875V103.671875C803.04296875 95.859375 805.97265625 92.83203125 813.98046875 92.83203125H824.234375V66.85546875H805.484375C780.97265625 66.85546875 769.3515625 76.81640625 769.3515625 97.8125V109.23828125H750.6015625V135.21484375H769.3515625V212.36328125H803.04296875V135.21484375H824.234375Z" fill="#FFFFFF"/><path d="M832.515625 212.36328125H866.109375V109.23828125H832.515625ZM849.21484375 99.1796875C860.0546875 99.1796875 867.76953125 92.05078125 867.76953125 82.1875C867.76953125 72.32421875 860.0546875 65.29296875 849.21484375 65.29296875C838.47265625 65.29296875 830.7578125 72.32421875 830.7578125 82.1875C830.7578125 92.05078125 838.47265625 99.1796875 849.21484375 99.1796875Z" fill="#FFFFFF"/><path d="M870.875 212.36328125H907.30078125L915.40625 199.5703125C919.1171875 193.22265625 922.33984375 187.55859375 925.5625 181.89453125C928.78515625 187.55859375 932.0078125 193.22265625 935.62109375 199.5703125L943.43359375 212.36328125H979.859375L944.1171875 158.9453125L978.296875 109.23828125H942.5546875L935.23046875 121.25C931.8125 127.109375 928.8828125 132.48046875 925.953125 137.75390625C923.12109375 132.48046875 920.19140625 127.109375 916.96875 121.25L909.83984375 109.23828125H873.609375L907.203125 159.82421875Z" fill="#FFFFFF"/></svg>
+  <p class="links"><a href="https://wa.me/5535998248211?text=Oi%20Carlos%2C%20vim%20da%20p%C3%A1gina%20do%20Extrafix%20e%20tenho%20uma%20d%C3%BAvida." target="_blank" rel="noopener"><span class="wa-ic sm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.3 1.1 4.4 2.9 5.9L4 21l4.4-1.9c1.1.4 2.4.6 3.6.6 5.5 0 10-3.8 10-8.6S17.5 3 12 3z" fill="currentColor"/><circle cx="7.8" cy="11.6" r="1.35" fill="#0b0b0c"/><circle cx="12" cy="11.6" r="1.35" fill="#0b0b0c"/><circle cx="16.2" cy="11.6" r="1.35" fill="#0b0b0c"/></svg></span>WhatsApp (35) 99824-8211</a><a href="https://instagram.com/demoi.ofc" target="_blank" rel="noopener">@demoi.ofc no Instagram</a></p>
+  <p>Extrafix · por Carlos Demôi</p>
+  <p>O Extrafix organiza, lembra e mostra. O resultado depende de a sua equipe oferecer. As contas desta página usam valores de exemplo. As telas reais são da Demôi.</p>
+</div></footer>
+
+<div class="dock" id="dock">
+  <a class="btn js-cta" href="#comprar">Entrar no grupo da abertura</a>
+  <a class="wa" href="https://wa.me/5535998248211?text=Oi%20Carlos%2C%20vim%20da%20p%C3%A1gina%20do%20Extrafix%20e%20tenho%20uma%20d%C3%BAvida." target="_blank" rel="noopener" aria-label="Falar com o Carlos no WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.3 1.1 4.4 2.9 5.9L4 21l4.4-1.9c1.1.4 2.4.6 3.6.6 5.5 0 10-3.8 10-8.6S17.5 3 12 3z" fill="currentColor"/><circle cx="7.8" cy="11.6" r="1.35" fill="#0b0b0c"/><circle cx="12" cy="11.6" r="1.35" fill="#0b0b0c"/><circle cx="16.2" cy="11.6" r="1.35" fill="#0b0b0c"/></svg></a>
+</div>
+
+<script>
+{
+  const GRUPO = "https://chat.whatsapp.com/LXHvCEmfFDIFbCcEB2LiCe";
+  const LINK_CARTAO = ""; // link de pagamento por cartão. Vazio = botão escondido
+  const ABERTURA = new Date("2026-12-05T18:00:00-03:00");
+  const FECHAMENTO = new Date("2026-12-07T23:59:00-03:00");
+  let agora = new Date();
+  try { const q = new URLSearchParams(location.search).get("agora"); if (q) agora = new Date(q); } catch (e) {}
+  const $ = id => document.getElementById(id);
+  const ctas = document.querySelectorAll(".js-cta");
+  if (agora < ABERTURA) {
+    ctas.forEach(a => { a.href = GRUPO; a.textContent = "Entrar no grupo da abertura"; a.target = "_blank"; a.rel = "noopener"; });
+  } else {
+    $("antes").hidden = true; $("form").hidden = false;
+    const depois = agora >= FECHAMENTO;
+    const preco = depois ? "R$ 97" : "R$ 67";
+    const AOVIVO = new Date("2026-12-07T08:00:00-03:00");
+    const passouAoVivo = agora >= AOVIVO;
+    $("bar").textContent = depois ? "" : (passouAoVivo ? "R$ 67 até hoje, 23h59. A chamada ao vivo já foi, você recebe a gravação." : "Vendas abertas. Comprando até segunda, 8h, você faz a implantação ao vivo comigo.");
+    if (passouAoVivo) { $("dl-1").classList.remove("on"); $("dl-1").classList.add("past"); $("dl-2").classList.add("on"); $("livetag").hidden = true; $("tier-1").classList.remove("on"); $("tier-1").classList.add("off"); $("tier-2").classList.add("on"); }
+    if (depois) { $("bar").hidden = true; $("tier-2").classList.remove("on"); $("tier-2").classList.add("off"); $("tier-3").classList.add("on"); }
+    ctas.forEach(a => { a.href = "#comprar"; a.textContent = "Quero o Extrafix por " + preco; a.removeAttribute("target"); });
+    document.querySelectorAll(".js-cta-note").forEach(n => { n.textContent = depois ? "Acesso de 1 ano." : (passouAoVivo ? "Acesso de 1 ano, com a gravação da implantação." : "Acesso de 1 ano, com implantação ao vivo comigo."); });
+    $("f-btn").textContent = "Gerar o Pix de " + preco;
+    if (LINK_CARTAO) { $("cartao").href = LINK_CARTAO; $("cartao").hidden = false; $("pagto").textContent = "Pagamento por Pix ou cartão."; }
+  }
+  $("form").addEventListener("submit", ev => { ev.preventDefault(); $("f-msg").hidden = false; });
+
+  // calculadora curta
+  const PRECO_EXTRAFIX = agora >= FECHAMENTO ? 97 : 67;
+  const v = { preco: 15, extras: 1, com: 50, barb: 3 };
+  const lim = { preco: [5, 150], extras: [1, 5], com: [0, 90], barb: [1, 10] };
+  const brl = n => "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const calc = () => {
+    const com = v.com / 100, dias = 25;
+    const barbMes = v.extras * dias * v.preco * com;
+    const casaMes = v.barb * v.extras * dias * v.preco * (1 - com);
+    const pay = Math.ceil(PRECO_EXTRAFIX / (v.preco * (1 - com)));
+    $("o-preco").textContent = brl(v.preco); $("o-extras").textContent = v.extras; $("o-com").textContent = v.com + "%"; $("o-barb").textContent = v.barb;
+    if (com > 0) { $("c-big").textContent = "+" + brl(barbMes); $("c-sub").textContent = "a mais no bolso de cada barbeiro, todo mês"; }
+    else { $("c-big").textContent = "+" + brl(casaMes); $("c-sub").textContent = "a mais pra barbearia, todo mês. Sem comissão, o extra é todo seu."; }
+    $("c-casa").textContent = brl(casaMes); $("c-ano").textContent = brl(casaMes * 12);
+    $("c-pay").textContent = pay + (pay === 1 ? " extra" : " extras");
+  };
+  document.querySelectorAll("#calc button").forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.k; v[k] = Math.min(lim[k][1], Math.max(lim[k][0], v[k] + Number(b.dataset.d))); calc();
+  }));
+  calc();
+  const nEx = Math.ceil(PRECO_EXTRAFIX / 7.5);
+  $("end-n").textContent = nEx; $("pc-n").textContent = nEx; $("pc-m").textContent = "R$ " + Math.round(PRECO_EXTRAFIX / 12);
+
+  // barra fixa: aparece depois do topo, some perto do formulário
+  const dock = $("dock"); let pastTop = false, nearBuy = false;
+  const upd = () => dock.classList.toggle("on", pastTop && !nearBuy);
+  try {
+    new IntersectionObserver(e => { pastTop = !e[0].isIntersecting; upd(); }).observe(document.querySelector(".hero .cta"));
+    new IntersectionObserver(e => { nearBuy = e[0].isIntersecting; upd(); }, { rootMargin: "0px 0px -20% 0px" }).observe($("comprar"));
+  } catch (e) { dock.classList.add("on"); }
+}
+</script>
+</body>
+</html>
