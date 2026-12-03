@@ -27,7 +27,7 @@ export default async function ComoMontar() {
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#39FF14] text-2xl text-[#0B0B0C]" aria-hidden>
             ▶
           </span>
-          <p className="text-lg font-extrabold">A gravação entra aqui na segunda, 07/12.</p>
+          <p className="text-lg font-extrabold">Assim que a gravação da implantação ficar pronta, ela entra aqui.</p>
         </div>
       ) : video.tipo === 'iframe' ? (
         <div className="aspect-video overflow-hidden rounded-3xl bg-black">

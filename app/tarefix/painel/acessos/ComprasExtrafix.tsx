@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { Erro, Modal, useAcao, useAviso } from '@/components/tarefix/ui'
-import { dataHoraSP, reaisDeCentavos } from '@/lib/tarefix/extrafixLancamento'
-import { csvDaLista, linkWhatsapp, textoDaLista, type CompraDaLista } from '@/lib/tarefix/extrafixCompraRegras'
-import { aprovarCompraAcao, descartarCompraAcao, salvarConfigExtrafixAcao } from './acoesExtrafix'
+import { dataHoraSP, fimDaGarantia, implantacaoSalva, reaisDeCentavos } from '@/lib/tarefix/extrafixLancamento'
+import { dataBR, linkWhatsapp, listaAoVivo, mensagemGravacao, textoAoVivo, whatsappsAoVivo, type CompraDaLista } from '@/lib/tarefix/extrafixCompraRegras'
+import { aprovarCompraAcao, cancelarAcessoAcao, descartarCompraAcao, salvarConfigExtrafixAcao } from './acoesExtrafix'
 
 export type CompraTela = {
   id: string
@@ -16,28 +16,44 @@ export type CompraTela = {
   status: string
   valor_centavos: number
   barbeiros: number | null
+  /** hora do pedido */
   quando: string
-  lancamento: boolean | null
+  /** hora da aprovação (liberada/reembolsada) */
+  aprovadoEm: string | null
   implantacao: string | null
   simulado: boolean
+  origem: string | null
+  forma: 'pix' | 'cartao'
 }
 
-type Config = { video: string; pix_chave: string; pix_nome: string; pix_cidade: string }
+type Config = { video: string; pix_chave: string; pix_nome: string; pix_cidade: string; link_cartao: string }
+
+const VERDE = '#0E7A3B'
 
 const zapBonito = (v: string) => {
   const d = v.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
   return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : v
 }
 
-/** Painel de Acessos (admin): compras do Extrafix para conferir o Pix e aprovar. */
+const hojeSP = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
+const implantacaoDe = (c: CompraTela) => implantacaoSalva(c.implantacao, new Date(c.quando))
+
+function Etiqueta({ children, forte }: { children: React.ReactNode; forte?: boolean }) {
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${forte ? 'bg-tf-texto text-tf-fundo' : 'bg-tf-fundo text-tf-suave'}`}>{children}</span>
+}
+
+/** Painel de Acessos (admin): compras do Extrafix (aprovar, garantia, ao vivo, gravação e configuração). */
 export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; config: Config }) {
   const pendentes = compras.filter((c) => c.status === 'pendente')
-  const lista: CompraDaLista[] = compras.map((c) => ({ dono: c.nome, barbearia: c.empresa, whatsapp: c.whatsapp, implantacao: c.implantacao, lancamento: c.lancamento, status: c.status }))
-  const doLancamento = lista.filter((c) => c.lancamento && c.status !== 'recusada')
-  const [aprovada, setAprovada] = useState<{ mensagem: string; linkWhats: string; nome: string } | null>(null)
+  const aprovadas = compras.filter((c) => c.status === 'liberada')
+  const lista: CompraDaLista[] = compras.map((c) => ({ dono: c.nome, barbearia: c.empresa, whatsapp: c.whatsapp, implantacao: implantacaoDe(c), status: c.status }))
+  const doAoVivo = listaAoVivo(lista)
+  const daGravacao = aprovadas.filter((c) => implantacaoDe(c) === 'gravacao')
+  const [aprovada, setAprovada] = useState<{ mensagem: string; linkWhats: string; nome: string; senha: string | null } | null>(null)
   const [cfg, setCfg] = useState<Config>(config)
   const acao = useAcao()
   const aviso = useAviso()
+  const hoje = hojeSP()
 
   async function copiar(t: string, ok = 'Copiado') {
     try {
@@ -48,31 +64,27 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
     }
   }
 
-  function baixarCsv() {
-    const blob = new Blob(['﻿' + csvDaLista(lista)], { type: 'text/csv;charset=utf-8' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = 'extrafix-implantacao.csv'
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
-
+  // um toque: sem confirmação (o pagamento já foi conferido no banco)
   function aprovar(c: CompraTela) {
-    if (!window.confirm(`O Pix de ${reaisDeCentavos(c.valor_centavos)} da ${c.empresa} (${c.nome}) caiu na conta?\n\nAo aprovar, a conta do Extrafix de ${c.email} é criada por 365 dias.`)) return
     acao.rodar(async () => {
       const r = await aprovarCompraAcao(c.id)
-      if (r.ok) setAprovada({ mensagem: r.mensagem, linkWhats: r.linkWhats, nome: r.nome })
+      if (r.ok) setAprovada({ mensagem: r.mensagem, linkWhats: r.linkWhats, nome: r.nome, senha: r.senha })
       return r
     })
   }
 
+  function cancelar(c: CompraTela) {
+    if (!window.confirm(`Cancelar o acesso da ${c.empresa} (${c.nome}) e marcar como reembolsada?\n\nO Extrafix sai da conta dele na hora. O reembolso de ${reaisDeCentavos(c.valor_centavos)} você faz no banco.`)) return
+    acao.rodar(() => cancelarAcessoAcao(c.id), () => aviso.mostrar('Acesso cancelado'))
+  }
+
   return (
     <section id="compras-extrafix" className="mb-8 scroll-mt-20 space-y-4">
-      <div className="rounded-2xl border-2 border-[#0E7A3B]/40 bg-[#0E7A3B]/5 p-4 sm:p-5">
+      <div className="rounded-2xl border-2 p-4 sm:p-5" style={{ borderColor: `${VERDE}66`, background: `${VERDE}0D` }}>
         <h2 className="text-xl font-extrabold">
-          Compras Extrafix pendentes <span className="text-[#0E7A3B]">({pendentes.length})</span>
+          Compras Extrafix pendentes <span style={{ color: VERDE }}>({pendentes.length})</span>
         </h2>
-        <p className="mt-1 text-sm text-tf-suave">Confira o Pix no banco e aprove. A conta nasce só com o Extrafix, por 365 dias, e sai a mensagem pronta do WhatsApp.</p>
+        <p className="mt-1 text-sm text-tf-suave">Confira o pagamento no banco e aprove. A conta nasce só com o Extrafix, por 365 dias, e sai a mensagem pronta do WhatsApp.</p>
 
         {pendentes.length === 0 ? (
           <p className="mt-4 rounded-xl bg-tf-card px-4 py-3 text-sm text-tf-suave">Nenhuma compra esperando aprovação.</p>
@@ -84,46 +96,59 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
                   <div className="min-w-0">
                     <p className="text-lg font-extrabold">
                       {c.empresa}
-                      {c.simulado && <span className="ml-2 rounded-full bg-tf-texto px-2 py-0.5 align-middle text-xs font-bold text-tf-fundo">teste</span>}
+                      {c.simulado && (
+                        <span className="ml-2 align-middle">
+                          <Etiqueta forte>teste</Etiqueta>
+                        </span>
+                      )}
                     </p>
                     <p className="text-sm">
                       {c.nome} ·{' '}
-                      <a className="font-bold text-[#0E7A3B] underline" href={linkWhatsapp(c.whatsapp, `Oi, ${c.nome.split(' ')[0]}! Aqui é do Extrafix.`)} target="_blank" rel="noopener noreferrer">
+                      <a className="font-bold underline" style={{ color: VERDE }} href={linkWhatsapp(c.whatsapp, `Oi, ${c.nome.split(' ')[0]}! Aqui é o Carlos, do Extrafix.`)} target="_blank" rel="noopener noreferrer">
                         {zapBonito(c.whatsapp)}
                       </a>
                     </p>
                     <p className="truncate text-sm text-tf-suave">{c.email}</p>
                   </div>
-                  <p className="text-2xl font-black text-[#0E7A3B]">{reaisDeCentavos(c.valor_centavos)}</p>
+                  <div className="text-right">
+                    <p className="text-2xl font-black" style={{ color: VERDE }}>
+                      {reaisDeCentavos(c.valor_centavos)}
+                    </p>
+                    <p className="text-sm font-bold">{c.forma === 'cartao' ? '💳 Cartão' : 'Pix'}</p>
+                  </div>
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
                   <div>
-                    <dt className="text-xs text-tf-suave">Compra</dt>
+                    <dt className="text-xs text-tf-suave">Pedido</dt>
                     <dd className="font-bold">{dataHoraSP(new Date(c.quando))}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-tf-suave">Barbeiros</dt>
+                    <dt className="text-xs text-tf-suave">Equipe</dt>
                     <dd className="font-bold">{c.barbeiros ?? '—'}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-tf-suave">Lançamento</dt>
-                    <dd className="font-bold">{c.lancamento ? 'sim' : 'não'}</dd>
+                    <dt className="text-xs text-tf-suave">Implantação</dt>
+                    <dd className="font-bold">{implantacaoDe(c) === 'ao-vivo' ? 'ao vivo' : 'gravação'}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-tf-suave">Implantação</dt>
-                    <dd className="font-bold">{c.implantacao === '07/12' ? 'ao vivo 07/12' : 'gravação + 14/12'}</dd>
+                    <dt className="text-xs text-tf-suave">Origem</dt>
+                    <dd className="truncate font-bold">{c.origem ?? '—'}</dd>
                   </div>
                 </dl>
-                {c.payer_name && <p className="mt-2 text-sm">Pix no nome de: <b>{c.payer_name}</b></p>}
+                {c.payer_name && (
+                  <p className="mt-2 text-sm">
+                    Pix no nome de: <b>{c.payer_name}</b>
+                  </p>
+                )}
                 <div className="mt-3 flex items-center gap-3">
-                  <button type="button" className="tf-botao flex-1 !bg-[#0E7A3B]" disabled={acao.pendente} onClick={() => aprovar(c)}>
+                  <button type="button" className="tf-botao flex-1" style={{ background: VERDE }} disabled={acao.pendente} onClick={() => aprovar(c)}>
                     {acao.pendente ? 'Aprovando…' : 'Aprovar'}
                   </button>
                   <button
                     type="button"
                     className="text-sm font-bold text-tf-suave underline"
                     disabled={acao.pendente}
-                    onClick={() => window.confirm(`Descartar a compra da ${c.empresa}? (use quando o Pix não caiu ou é teste)`) && acao.rodar(() => descartarCompraAcao(c.id), () => aviso.mostrar('Compra descartada'))}
+                    onClick={() => window.confirm(`Descartar a compra da ${c.empresa}? (use quando o pagamento não caiu ou é teste)`) && acao.rodar(() => descartarCompraAcao(c.id), () => aviso.mostrar('Compra descartada'))}
                   >
                     Descartar
                   </button>
@@ -137,31 +162,100 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
         </div>
       </div>
 
-      {/* lista da implantação */}
-      <details className="tf-cartao p-4">
-        <summary className="cursor-pointer font-extrabold">
-          Compradores do lançamento ({doLancamento.length}) · lista da implantação
-        </summary>
-        <p className="mt-2 text-sm text-tf-suave">Nome e WhatsApp separados por implantação, pra mandar o link do Meet.</p>
-        <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-xl bg-tf-fundo p-3 text-sm">{textoDaLista(lista)}</pre>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="tf-botao2" onClick={() => copiar(textoDaLista(lista), 'Lista copiada')}>
-            Copiar lista
-          </button>
-          <button type="button" className="tf-botao2" onClick={baixarCsv}>
-            Baixar CSV
+      {/* ao vivo */}
+      <div className="tf-cartao p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-extrabold">Implantação ao vivo ({doAoVivo.length})</p>
+          <button type="button" className="tf-botao2" disabled={!doAoVivo.length} onClick={() => copiar(whatsappsAoVivo(lista), `${doAoVivo.length} WhatsApps copiados`)}>
+            Copiar WhatsApps do ao vivo
           </button>
         </div>
+        <p className="mt-1 text-sm text-tf-suave">Aprovados que fizeram o pedido até segunda, 07/12, às 8h. Um WhatsApp por linha, pra mandar o link do Meet.</p>
+        {doAoVivo.length > 0 && (
+          <details className="mt-2">
+            <summary className="cursor-pointer text-sm font-bold">Ver a lista</summary>
+            <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-xl bg-tf-fundo p-3 text-sm">{textoAoVivo(lista)}</pre>
+            <button type="button" className="mt-2 text-sm font-bold underline" onClick={() => copiar(textoAoVivo(lista), 'Lista copiada')}>
+              Copiar com os nomes
+            </button>
+          </details>
+        )}
+      </div>
+
+      {/* gravação */}
+      {cfg.video.trim() && daGravacao.length > 0 && (
+        <details className="tf-cartao p-4">
+          <summary className="cursor-pointer font-extrabold">Mandar a gravação ({daGravacao.length})</summary>
+          <p className="mt-1 text-sm text-tf-suave">Quem fez o pedido depois das 8h de segunda. Toque no nome para abrir o WhatsApp com a mensagem pronta.</p>
+          <ul className="mt-3 divide-y divide-tf-borda">
+            {daGravacao.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0 truncate">
+                  <b>{c.nome}</b> · {c.empresa}
+                </span>
+                <a className="shrink-0 font-bold underline" style={{ color: VERDE }} href={linkWhatsapp(c.whatsapp, mensagemGravacao(cfg.video.trim()))} target="_blank" rel="noopener noreferrer">
+                  WhatsApp
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {/* aprovadas + garantia */}
+      <details className="tf-cartao p-4">
+        <summary className="cursor-pointer font-extrabold">
+          Compras aprovadas ({aprovadas.length}) · garantia de 30 dias
+        </summary>
+        {aprovadas.length === 0 ? (
+          <p className="mt-3 text-sm text-tf-suave">Nenhuma ainda.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-tf-borda">
+            {aprovadas.map((c) => {
+              const fimGarantia = fimDaGarantia(new Date(c.aprovadoEm ?? c.quando))
+              const naGarantia = hoje <= fimGarantia
+              return (
+                <li key={c.id} className="py-3 text-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-extrabold">
+                        {c.empresa} <span className="font-normal text-tf-suave">· {c.nome}</span>
+                      </p>
+                      <p className="mt-1 flex flex-wrap gap-1">
+                        <Etiqueta>{reaisDeCentavos(c.valor_centavos)} · {c.forma === 'cartao' ? 'cartão' : 'Pix'}</Etiqueta>
+                        <Etiqueta>{implantacaoDe(c) === 'ao-vivo' ? 'ao vivo' : 'gravação'}</Etiqueta>
+                        {c.origem && <Etiqueta>{c.origem}</Etiqueta>}
+                        {c.simulado && <Etiqueta forte>teste</Etiqueta>}
+                      </p>
+                    </div>
+                    <p className={`shrink-0 text-xs font-bold ${naGarantia ? '' : 'text-tf-suave'}`} style={naGarantia ? { color: VERDE } : undefined}>
+                      {naGarantia ? `Na garantia até ${dataBR(fimGarantia).slice(0, 5)}` : 'Garantia encerrada'}
+                    </p>
+                  </div>
+                  {naGarantia && (
+                    <button type="button" className="mt-2 text-xs font-bold text-red-700 underline" disabled={acao.pendente} onClick={() => cancelar(c)}>
+                      Cancelar acesso (reembolso)
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </details>
 
       {/* configuração */}
       <details className="tf-cartao p-4">
-        <summary className="cursor-pointer font-extrabold">Configuração do Extrafix (vídeo e Pix)</summary>
+        <summary className="cursor-pointer font-extrabold">Configuração do Extrafix (gravação, Pix e cartão)</summary>
         <form
           className="mt-3 space-y-3"
           onSubmit={(e) => {
             e.preventDefault()
-            acao.rodar(() => salvarConfigExtrafixAcao(cfg), () => aviso.mostrar('Configuração salva'))
+            acao.rodar(async () => {
+              const r = await salvarConfigExtrafixAcao(cfg)
+              if (r.ok) aviso.mostrar(r.avisados ? `Salvo · gravação avisada em ${r.avisados} celular(es)` : 'Configuração salva')
+              return r
+            })
           }}
         >
           <div>
@@ -169,7 +263,14 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
               Link da gravação da implantação
             </label>
             <input id="cfg-video" className="tf-campo" inputMode="url" placeholder="https://youtu.be/…" value={cfg.video} onChange={(e) => setCfg({ ...cfg, video: e.target.value })} />
-            <p className="mt-1 text-xs text-tf-suave">Aparece em “Como montar o seu plano” no painel de quem comprou. Vazio: mostra “A gravação entra aqui na segunda, 07/12.”</p>
+            <p className="mt-1 text-xs text-tf-suave">Ao salvar pela primeira vez: aparece o card “Implantação gravada” pra todos os compradores e quem pediu depois das 8h de segunda recebe o aviso no celular. As próximas aprovações já levam o link.</p>
+          </div>
+          <div>
+            <label className="tf-rotulo" htmlFor="cfg-cartao">
+              Link de pagamento no cartão
+            </label>
+            <input id="cfg-cartao" className="tf-campo" inputMode="url" placeholder="https://…" value={cfg.link_cartao} onChange={(e) => setCfg({ ...cfg, link_cartao: e.target.value })} />
+            <p className="mt-1 text-xs text-tf-suave">Vazio: o botão “Prefere cartão?” some da página de compra.</p>
           </div>
           <div>
             <label className="tf-rotulo" htmlFor="cfg-chave">
@@ -201,7 +302,7 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
       <Modal aberto={Boolean(aprovada)} aoFechar={() => setAprovada(null)} titulo="Compra aprovada ✅">
         {aprovada && (
           <div className="space-y-3">
-            <p className="text-sm text-tf-suave">A conta foi criada. Mande a mensagem para {aprovada.nome}:</p>
+            <p className="text-sm text-tf-suave">Acesso liberado por 365 dias. Mande a mensagem para {aprovada.nome}:</p>
             <textarea readOnly rows={12} value={aprovada.mensagem} className="tf-campo h-auto py-3 text-sm leading-relaxed" onFocus={(e) => e.currentTarget.select()} />
             <div className="grid gap-2 sm:grid-cols-2">
               <button type="button" className="tf-botao2" onClick={() => copiar(aprovada.mensagem, 'Mensagem copiada')}>
@@ -211,7 +312,7 @@ export function ComprasExtrafix({ compras, config }: { compras: CompraTela[]; co
                 Abrir o WhatsApp dele
               </a>
             </div>
-            <p className="text-xs text-tf-suave">A senha provisória só aparece aqui. Copie antes de fechar.</p>
+            {aprovada.senha && <p className="text-xs text-tf-suave">A senha provisória só aparece aqui. Mande antes de fechar.</p>}
           </div>
         )}
       </Modal>

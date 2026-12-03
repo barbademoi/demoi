@@ -28,16 +28,18 @@ export default async function Acessos() {
     valor_centavos: c.valor_centavos,
     barbeiros: c.barbeiros,
     quando: c.comprado_em ?? c.criado_em,
-    lancamento: c.lancamento,
+    aprovadoEm: c.revisado_em,
     implantacao: c.implantacao,
     simulado: c.simulado,
+    origem: c.origem,
+    forma: c.forma_pagamento,
   }))
   return (
     <>
       <Titulo>Acessos</Titulo>
       <ComprasExtrafix
         compras={tela}
-        config={{ video: cfg?.video_implantacao ?? '', pix_chave: cfg?.pix_chave ?? '', pix_nome: cfg?.pix_nome ?? '', pix_cidade: cfg?.pix_cidade ?? '' }}
+        config={{ video: cfg?.video_implantacao ?? '', pix_chave: cfg?.pix_chave ?? '', pix_nome: cfg?.pix_nome ?? '', pix_cidade: cfg?.pix_cidade ?? '', link_cartao: cfg?.link_cartao ?? '' }}
       />
       <h2 className="mb-2 text-xl font-extrabold">Acessos de mentorados</h2>
       <p className="mb-5 text-tf-suave">

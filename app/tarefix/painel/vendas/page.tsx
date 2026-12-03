@@ -8,6 +8,7 @@ import { ReenviarVendas } from '@/components/extrafix/ReenviarVendas'
 import { ExtrafixBloqueado } from './Bloqueado'
 import Link from 'next/link'
 import { extrafixLiberado, extrafixVencido, tarefixLiberado } from '@/lib/tarefix/extrafix'
+import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 
 export const metadata = { title: 'EXTRAFIX · Hoje' }
 export const dynamic = 'force-dynamic'
@@ -27,28 +28,45 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
       {dia === hoje && <ReenviarVendas />}
     </>
   )
+  // gravação pronta: card "Implantação gravada" pra todos os compradores
+  const gravada = Boolean((await lerConfigExtrafix()).video)
+  const comprador = !tarefixLiberado(empresa) || Boolean(empresa.extrafix_ate)
+  const card =
+    gravada && comprador ? (
+      <CardGravacao titulo="Implantação gravada" texto="Do catálogo ao plano de cada barbeiro. Toque para assistir." />
+    ) : !tarefixLiberado(empresa) ? (
+      <CardGravacao titulo="Como montar o seu plano" texto="A gravação da implantação" />
+    ) : null
   // usa os dois produtos: as vendas chegam no app Extrafix, as tarefas no Tarefix
   if (tarefixLiberado(empresa))
     return (
       <>
         <AvisosVendaNoApp />
+        {card}
         {tela}
       </>
     )
-  // conta só Extrafix (quem comprou): a gravação da implantação sempre à mão
   return (
     <>
-      <Link href="/tarefix/painel/vendas/como-montar" className="mb-4 flex items-center gap-3 rounded-2xl bg-[#0B0B0C] px-4 py-3 text-white">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#39FF14] text-[#0B0B0C]" aria-hidden>
-          ▶
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-extrabold">Como montar o seu plano</span>
-          <span className="block text-sm text-white/65">A gravação da implantação</span>
-        </span>
-        <span aria-hidden className="text-xl text-[#39FF14]">›</span>
-      </Link>
+      {card}
       {tela}
     </>
+  )
+}
+
+function CardGravacao({ titulo, texto }: { titulo: string; texto: string }) {
+  return (
+    <Link href="/tarefix/painel/vendas/como-montar" className="mb-4 flex items-center gap-3 rounded-2xl bg-[#0B0B0C] px-4 py-3 text-white">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#39FF14] text-[#0B0B0C]" aria-hidden>
+        ▶
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-extrabold">{titulo}</span>
+        <span className="block text-sm text-white/65">{texto}</span>
+      </span>
+      <span aria-hidden className="text-xl text-[#39FF14]">
+        ›
+      </span>
+    </Link>
   )
 }

@@ -3,7 +3,7 @@ import { concederAcesso } from '@/lib/tarefix/acessos'
 import { hojeSP, somarDias } from '@/lib/tarefix/datas'
 import { avisarAdminTarefix } from '@/lib/tarefixModulo/liberacao'
 import { ICONE_EXTRAFIX } from '@/lib/tarefix/extrafix'
-import { compraNoLancamento, DIAS_DE_ACESSO, faseDoLancamento, fimDoAcesso, implantacaoDaCompra, reaisDeCentavos, type Implantacao } from '@/lib/tarefix/extrafixLancamento'
+import { ABERTURA, compraNoLancamento, DIAS_DE_ACESSO, faseDoLancamento, fimDaGarantia, fimDoAcesso, implantacaoDaCompra, implantacaoSalva, LANCAMENTO, quandoTexto, reaisDeCentavos, type Implantacao } from '@/lib/tarefix/extrafixLancamento'
 import { precoDaCompra, validarCompra, type DadosCompra } from '@/lib/tarefix/extrafixCompraRegras'
 
 /**
@@ -27,8 +27,10 @@ export type CompraExtrafix = {
   criado_em: string
   revisado_em: string | null
   lancamento: boolean | null
-  implantacao: Implantacao | null
+  implantacao: string | null
   simulado: boolean
+  origem: string | null
+  forma_pagamento: 'pix' | 'cartao'
 }
 
 export async function registrarCompraExtrafix(
@@ -40,7 +42,7 @@ export async function registrarCompraExtrafix(
   const v = validarCompra(d)
   if (!v.ok) return v
   const valor = precoDaCompra(quando.agora, quando.precoVisto)
-  if (valor === null) return { ok: false, erro: 'As vendas abrem domingo, 06/12, às 10h.' }
+  if (valor === null) return { ok: false, erro: `As vendas abrem ${quandoTexto(ABERTURA)}.` }
 
   const db = createTarefixAdmin()
   const { dados } = v
@@ -60,16 +62,19 @@ export async function registrarCompraExtrafix(
     valor_centavos: valor,
     barbeiros: dados.barbeiros,
     comprado_em: quando.agora.toISOString(),
-    lancamento: compraNoLancamento(quando.agora) && valor === 9700,
+    lancamento: compraNoLancamento(quando.agora) && valor === LANCAMENTO.precoLancamentoCentavos,
     implantacao: implantacaoDaCompra(quando.agora),
     simulado: quando.simulado,
+    origem: dados.origem,
+    forma_pagamento: dados.forma,
   })
   if (error) return { ok: false, erro: 'Não consegui registrar a compra. Tente de novo.' }
 
   const reais = reaisDeCentavos(valor)
-  await avisarAdminTarefix(`Nova compra Extrafix: ${dados.barbearia} · ${reais}. Confere o Pix.`, {
+  const forma = dados.forma === 'cartao' ? 'Cartão' : 'Pix'
+  await avisarAdminTarefix(`Nova compra Extrafix: ${dados.barbearia} · ${reais} · ${forma}. Confere o pagamento.`, {
     titulo: 'Nova compra Extrafix',
-    corpo: `${dados.barbearia} · ${reais}. Confere o Pix.`,
+    corpo: `${dados.barbearia} · ${reais} · ${forma}. Confere o pagamento.`,
     url: '/tarefix/painel/acessos#compras-extrafix',
     icone: ICONE_EXTRAFIX,
     tag: `extrafix-compra:${dados.email}`,
@@ -79,11 +84,11 @@ export async function registrarCompraExtrafix(
 
 export async function listarComprasExtrafix(): Promise<CompraExtrafix[]> {
   const { data } = await createTarefixAdmin().from('vendas').select('*').eq('produto', 'extrafix').order('criado_em', { ascending: false }).limit(300)
-  return ((data ?? []) as CompraExtrafix[]).map((c) => ({ ...c, simulado: c.simulado === true }))
+  return ((data ?? []) as CompraExtrafix[]).map((c) => ({ ...c, simulado: c.simulado === true, forma_pagamento: c.forma_pagamento === 'cartao' ? 'cartao' : 'pix' }))
 }
 
 export type ResultadoAprovacao =
-  | { ok: true; email: string; senha: string | null; jaTinhaConta: boolean; nome: string; whatsapp: string; implantacao: Implantacao; fimDoAcesso: string }
+  | { ok: true; email: string; senha: string | null; jaTinhaConta: boolean; nome: string; whatsapp: string; implantacao: Implantacao; fimDoAcesso: string; fimDaGarantia: string }
   | { ok: false; erro: string }
 
 /**
@@ -100,7 +105,7 @@ export async function aprovarCompraExtrafix(adminId: string, id: string, aprovad
   if (v.status !== 'pendente') return { ok: false, erro: 'Esta compra já foi decidida.' }
   const email = String(v.email).toLowerCase()
   const compradoEm = new Date(v.comprado_em ?? v.criado_em)
-  const implantacao: Implantacao = v.implantacao === '07/12' || v.implantacao === '14/12' ? v.implantacao : implantacaoDaCompra(compradoEm)
+  const implantacao: Implantacao = implantacaoSalva(v.implantacao, compradoEm)
   const hoje = hojeSP(aprovadoEm)
 
   let fim = fimDoAcesso(aprovadoEm)
@@ -128,11 +133,11 @@ export async function aprovarCompraExtrafix(adminId: string, id: string, aprovad
       status: 'liberada',
       revisado_em: aprovadoEm.toISOString(),
       user_id: dono?.id ?? null,
-      lancamento: v.lancamento ?? (compraNoLancamento(compradoEm) && v.valor_centavos === 9700),
+      lancamento: v.lancamento ?? (compraNoLancamento(compradoEm) && v.valor_centavos === LANCAMENTO.precoLancamentoCentavos),
       implantacao,
     })
     .eq('id', id)
-  return { ok: true, ...resultado, nome: v.nome, whatsapp: v.whatsapp, implantacao, fimDoAcesso: fim }
+  return { ok: true, ...resultado, nome: v.nome, whatsapp: v.whatsapp, implantacao, fimDoAcesso: fim, fimDaGarantia: fimDaGarantia(aprovadoEm) }
 }
 
 export async function descartarCompraExtrafix(id: string, motivo: string): Promise<{ ok: true } | { ok: false; erro: string }> {
@@ -143,6 +148,26 @@ export async function descartarCompraExtrafix(id: string, motivo: string): Promi
     .eq('produto', 'extrafix')
     .eq('status', 'pendente')
   return error ? { ok: false, erro: 'Não consegui descartar.' } : { ok: true }
+}
+
+/**
+ * Garantia de 30 dias: cancela o acesso (reembolso). Conta só Extrafix fica
+ * suspensa; quem também usa o Tarefix só perde o Extrafix.
+ */
+export async function cancelarAcessoExtrafix(id: string): Promise<{ ok: true } | { ok: false; erro: string }> {
+  const db = createTarefixAdmin()
+  const { data: v } = await db.from('vendas').select('id, email, status').eq('id', id).eq('produto', 'extrafix').maybeSingle()
+  if (!v) return { ok: false, erro: 'Compra não encontrada.' }
+  if (v.status !== 'liberada') return { ok: false, erro: 'Só dá para cancelar uma compra aprovada.' }
+  const { data: dono } = await db.from('donos').select('empresa_id').eq('email', String(v.email).toLowerCase()).maybeSingle()
+  if (dono) {
+    const { data: emp } = await db.from('empresas').select('tarefix').eq('id', dono.empresa_id).maybeSingle()
+    const mudanca = emp?.tarefix === false ? { ativo: false, extrafix: false } : { extrafix: false }
+    const { error } = await db.from('empresas').update(mudanca).eq('id', dono.empresa_id)
+    if (error) return { ok: false, erro: 'Não consegui cancelar o acesso.' }
+  }
+  await db.from('vendas').update({ status: 'reembolsada', motivo: 'garantia (reembolso)', revisado_em: new Date().toISOString() }).eq('id', id)
+  return { ok: true }
 }
 
 /** Fase do lançamento agora (para telas do admin). */

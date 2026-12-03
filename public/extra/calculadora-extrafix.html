@@ -189,7 +189,7 @@ details .q:last-child{border-bottom:0;padding-bottom:0}
     </section>
 
     <section class="phone" aria-live="polite" aria-label="O resultado">
-      <div class="clock">domingo, 10:00</div>
+      <div class="clock">sábado, 18:00</div>
       <p class="cond" id="cond">Se cada barbeiro vender só 1 extra a mais por dia:</p>
       <div class="big" id="big">+R$ 6.750</div>
       <p class="big-sub" id="bigsub">por ano a mais pra barbearia</p>
@@ -236,9 +236,8 @@ details .q:last-child{border-bottom:0;padding-bottom:0}
   <section class="real" aria-labelledby="real-t">
     <div>
       <h2 id="real-t">Isso é o meu celular hoje</h2>
-      <p>Gravação real da minha tela de bloqueio, numa terça, 1º de dezembro. Cada "Venda aprovada!" é um extra vendido na Demôi.</p>
+      <p>Gravação real da minha tela de bloqueio, numa quarta, 2 de dezembro. Cada "Venda aprovada!" é um extra vendido na Demôi.</p>
       <p>Eu não perguntei nada pra ninguém. O celular me contou.</p>
-      <p class="fine">Ainda aparece "Tarefix" na notificação, o nome de quando ele nasceu.</p>
     </div>
     <div class="cel">
       <video src="extrafix-celular.mp4" poster="extrafix-celular.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Gravação da tela de bloqueio cheia de notificações de venda aprovada"></video>
@@ -246,14 +245,14 @@ details .q:last-child{border-bottom:0;padding-bottom:0}
   </section>
 
   <section class="cta" aria-label="O próximo passo">
-    <p id="cta-txt">Quer isso rodando na sua barbearia?<span>O Extrafix abre domingo, 06/12, às 10h, primeiro no grupo.</span></p>
+    <p id="cta-txt">Quer isso rodando na sua barbearia?<span>O Extrafix abre sábado, 05/12, às 18h, primeiro no grupo.</span></p>
     <a class="btn" id="cta" href="#grupo">Entrar no grupo da abertura</a>
   </section>
   <p class="warn" id="warn" hidden>O link do grupo ainda não foi colocado nesta página.</p>
 </main>
 
 <div class="bar" aria-hidden="true">
-  <div class="v" id="bar-v">Abre domingo<small>06/12, às 10h</small></div>
+  <div class="v" id="bar-v">Abre sábado<small>05/12, às 18h</small></div>
   <a class="btn" id="bar-cta" href="#grupo" tabindex="-1">Entrar no grupo</a>
 </div>
 
@@ -261,11 +260,11 @@ details .q:last-child{border-bottom:0;padding-bottom:0}
 {
   // Configuração: troque aqui
   const LINK_GRUPO = "https://chat.whatsapp.com/LXHvCEmfFDIFbCcEB2LiCe";          // link do grupo de WhatsApp da abertura
-  const LINK_PAGINA = "https://barbermeta.com.br/extrafix/comprar";         // página de venda depois do lançamento
-  const ABERTURA = new Date("2026-12-06T10:00:00-03:00");
+  const LINK_PAGINA = "";         // página de venda depois do lançamento
+  const ABERTURA = new Date("2026-12-05T18:00:00-03:00");
   const FECHAMENTO = new Date("2026-12-07T23:59:00-03:00");
-  const SUPABASE_URL = "https://pibuakgjfphxlhvcilwv.supabase.co";        // ex.: https://xxxx.supabase.co (deixe vazio pra não medir)
-  const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpYnVha2dqZnBoeGxodmNpbHd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc4MzA4MzMsImV4cCI6MjA5MzQwNjgzM30.L11dNpSthQVIL6tGpATVDMsddcm9A97RyVC5MMqNunU";        // chave anon, com RLS só de inserção na tabela calc_eventos
+  const SUPABASE_URL = "";        // ex.: https://xxxx.supabase.co (deixe vazio pra não medir)
+  const SUPABASE_KEY = "";        // chave anon, com RLS só de inserção na tabela calc_eventos
 
   const $ = id => document.getElementById(id);
   const brl = (v, cents) => new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL", minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0}).format(v);
@@ -366,12 +365,12 @@ details .q:last-child{border-bottom:0;padding-bottom:0}
   }));
 
   function botao() {
-    const agora = window.XF_AGORA ? new Date(window.XF_AGORA) : new Date(); // ?agora= de teste (o servidor só põe pro admin)
+    const agora = new Date();
     const txt = $("cta-txt"), btn = $("cta"), bar = $("bar-cta"), bv = $("bar-v");
     let href = LINK_GRUPO, label = "Entrar no grupo da abertura", curto = "Entrar no grupo";
     if (agora < ABERTURA) {
-      txt.innerHTML = "Quer isso rodando na sua barbearia?<span>O Extrafix abre domingo, 06/12, às 10h, primeiro no grupo.</span>";
-      bv.innerHTML = "Abre domingo<small>06/12, às 10h</small>";
+      txt.innerHTML = "Quer isso rodando na sua barbearia?<span>O Extrafix abre sábado, 05/12, às 18h, primeiro no grupo.</span>";
+      bv.innerHTML = "Abre sábado<small>05/12, às 18h</small>";
     } else if (agora < FECHAMENTO) {
       txt.innerHTML = "As vendas do Extrafix estão abertas.<span>No grupo, até segunda, 07/12, às 23h59.</span>";
       label = "Entrar no grupo";
