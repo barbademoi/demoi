@@ -4,20 +4,20 @@ import { donoOuErro } from '@/lib/tarefix/dono'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { hojeSP } from '@/lib/tarefix/datas'
 import { extrafixLiberado } from '@/lib/tarefix/extrafix'
-import { enviar, estaMudo, inscricoesDosDonos } from '@/lib/tarefix/push'
+import { alvosDoDono, enviar, estaMudo, inscricoesDosDonos } from '@/lib/tarefix/push'
 import { avisoDaVendaParaDono } from '@/lib/tarefix/avisoVendaDono'
 
 type Db = ReturnType<typeof createTarefixAdmin>
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /**
- * Para onde reenviar: os aparelhos do dono que estão confirmando os avisos;
- * se nenhum confirmou ainda (ou todos estão mudos), todos os aparelhos dele.
+ * Para onde reenviar: o app Extrafix do dono (venda nunca vai para o Tarefix);
+ * entre os aparelhos dele com o Extrafix, os que estão confirmando.
  */
 async function aparelhosParaReenvio(empresaId: string, db: Db) {
-  const todas = await inscricoesDosDonos(empresaId, db)
-  const boas = todas.filter((i) => i.ultimo_recebido_em && !estaMudo(i))
-  return boas.length ? boas : todas
+  const doExtrafix = alvosDoDono(await inscricoesDosDonos(empresaId, db), 'extrafix')
+  const boas = doExtrafix.filter((i) => i.ultimo_recebido_em && !estaMudo(i))
+  return boas.length ? boas : doExtrafix
 }
 
 const mensagemDaVenda = (r: { id: string; item_id: string; colaborador_id: string }, db: Db) => avisoDaVendaParaDono(r, db)

@@ -37,7 +37,14 @@ self.addEventListener('push', (e) => {
     opcoes.image = dados.imagem
     opcoes.vibrate = [80, 40, 80, 40, 220]
   }
-  const mostrar = self.registration.showNotification(titulo, opcoes)
+  // Mesma tag já na tela (aviso atrasado + reenvio): apaga o anterior, fica um só
+  const limpar = dados.tag
+    ? self.registration
+        .getNotifications({ tag: dados.tag })
+        .then((lista) => lista.forEach((n) => n.close()))
+        .catch(() => {})
+    : Promise.resolve()
+  const mostrar = limpar.then(() => self.registration.showNotification(titulo, opcoes))
   // Venda com o app aberto: a página toca o cha-ching (o service worker não toca som)
   const som = dados.som
     ? self.clients
