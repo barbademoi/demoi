@@ -585,7 +585,17 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
             <Erro texto={erroDia ?? 'Esse dia não está disponível.'} />
           </div>
         ) : (
-          <DiaAnterior dia={passado} fechamento={empresa.fechaHorario} />
+          <DiaAnterior
+            token={token}
+            dia={passado}
+            hoje={estado.hoje}
+            fechamento={empresa.fechaHorario}
+            enviarFoto={(f) => enviarFoto(token, f)}
+            aoMudar={(d, e) => {
+              setPassado(d)
+              if (e) setEstado(e)
+            }}
+          />
         )
       ) : (
       <>

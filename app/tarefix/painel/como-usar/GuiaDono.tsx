@@ -128,8 +128,8 @@ export function GuiaDono({ progresso, fecha, admin }: { progresso: ItemProgresso
         <Passos>
           <Passo titulo="Confira o horário de fechamento" href="/tarefix/painel/configuracoes" botao="Abrir Ajustes">
             <p>
-              É até quando a equipe deve dar os checks. Hoje está em <b>{fecha}</b>. Depois desse horário ainda dá para marcar até a meia-noite, mas a tarefa fica registrada como “fora do horário” (você vê). À
-              meia-noite o dia fecha de vez.
+              É até quando a equipe deve dar os checks. Hoje está em <b>{fecha}</b>. Depois desse horário ainda dá para marcar até a meia-noite, mas a tarefa fica registrada como “fora do horário” (você vê).
+              Nos dias seguintes a pessoa ainda pode marcar o que esqueceu, mas fica como “marcada depois” e você recebe um aviso.
             </p>
             <Exemplo titulo="Como escolher">
               <p>Fecha a porta às 20h e leva 20 min para limpar e fechar o caixa? Coloque <b>20:30</b>. Se colocar 20:00, as tarefas de fechamento vão sempre cair “fora do horário”.</p>
@@ -311,8 +311,9 @@ export function GuiaDono({ progresso, fecha, admin }: { progresso: ItemProgresso
             ['Marcou no horário', 'Sim'],
             ['Marcou atrasada (depois do “fazer até”)', 'Sim, mas aparece como atrasada para você'],
             ['Marcou depois do fechamento, antes da meia-noite', 'Sim, mas fica registrada como “fora do horário”'],
-            ['Não marcou até a meia-noite', 'Não: conta como não feita'],
-            ['Você reprovou', 'Não. Se for hoje, ainda dá para refazer antes do fechamento'],
+            ['Esqueceu e marcou num dia seguinte', 'Sim, mas fica registrada como “marcada depois” e você é avisado'],
+            ['Não marcou nunca (ou o mês já foi fechado)', 'Não: conta como não feita'],
+            ['Você reprovou', 'Não, até a pessoa refazer (num dia seguinte, fica como “marcada depois”)'],
             ['Dia de folga', 'O dia nem entra na conta'],
             ['Tarefa extra aprovada', 'Não muda o %, mas aparece no mês como reconhecimento'],
             ['Autoavaliação (Difícil a Excelente)', 'Não muda o %; serve para conversa'],
@@ -498,7 +499,7 @@ export function GuiaDono({ progresso, fecha, admin }: { progresso: ItemProgresso
             <p>É a prévia: ela conta também os dias que ainda vão chegar. No dia 10, quem fez tudo certinho está por volta de 35–40%. Compare com “Faltam X tarefas em Y dias”.</p>
           </Pergunta>
           <Pergunta q="Esqueceram de marcar ontem. Dá para corrigir?">
-            <p>Até a meia-noite, a própria pessoa ainda consegue (fica como “fora do horário”). Depois disso o dia fechou: é isso que mantém o combinado de dar o check no dia.</p>
+            <p>Sim, a própria pessoa: ela volta no dia pela setinha ‹ e toca na tarefa. Conta no resultado do dia, mas fica registrada como “marcada depois” e você recebe um aviso. Depois que você fecha o mês, os dias dele ficam só para consulta.</p>
           </Pergunta>
           <Pergunta q="As notificações não chegam.">
             <p>

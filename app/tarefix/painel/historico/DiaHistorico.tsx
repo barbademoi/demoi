@@ -5,7 +5,7 @@ import type { TarefaPainel } from '@/lib/tarefix/painelHoje'
 import { FUSO } from '@/lib/tarefix/datas'
 import { Erro, Modal, useAcao, useAviso } from '@/components/tarefix/ui'
 import { reprovarTarefa, restaurarTarefa } from '../acoesHoje'
-import { duracao, estaAtrasada, foraDoHorario, janela, minutosDeAtraso } from '@/lib/tarefix/prazo'
+import { duracao, estaAtrasada, foraDoHorario, janela, marcadaDepois, minutosDeAtraso, quandoMarcou } from '@/lib/tarefix/prazo'
 import { rotuloAutoavaliacao } from '@/lib/tarefix/continuas'
 
 const horaSP = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
@@ -48,11 +48,11 @@ export function DiaHistorico({ tarefas, extras, mesFechado, data, horarioFechame
                   {STATUS[t.status]}
                   {t.peso > 1 && ` · vale ${t.peso}×`}
                   {rotuloAutoavaliacao(t.autoavaliacao) && ` · se avaliou: ${rotuloAutoavaliacao(t.autoavaliacao)}`}
-                  {t.feita_em && t.status !== 'pendente' && ` · ${horaSP(t.feita_em)}`}
-                  {foraDoHorario(t, data, horarioFechamento) && ' (fora do horário)'}
+                  {t.feita_em && t.status !== 'pendente' && (marcadaDepois(t, data) ? ` · marcada depois, ${quandoMarcou(t.feita_em, data)}` : ` · ${horaSP(t.feita_em)}`)}
+                  {!marcadaDepois(t, data) && foraDoHorario(t, data, horarioFechamento) && ' (fora do horário)'}
                   {t.status === 'reprovada' && t.motivo_reprovacao && ` · ${t.motivo_reprovacao}`}
                   {janela(t) && ` · ${janela(t)}`}
-                  {minutosDeAtraso(t) > 0 && ` (${minutosDeAtraso(t)} min depois)`}
+                  {!marcadaDepois(t, data) && minutosDeAtraso(t) > 0 && ` (${minutosDeAtraso(t)} min depois)`}
                   {estaAtrasada(t, data) && ' (não feita no prazo)'}
                   {duracao(t.tempo_estimado_min) && ` · ${duracao(t.tempo_estimado_min)}`}
                 </span>

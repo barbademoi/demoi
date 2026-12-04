@@ -101,6 +101,18 @@ export function ordenarPorPrazo<T extends Horarios & { ordem?: number; titulo: s
   })
 }
 
+/** Marcada num dia depois do dia da tarefa (o colaborador esqueceu e marcou depois). */
+export function marcadaDepois(t: { status: string; feita_em: string | null }, data: string): boolean {
+  return t.status !== 'pendente' && Boolean(t.feita_em) && agoraSP(new Date(t.feita_em as string)).data > data
+}
+
+/** 'em 04/12 às 10:15' (marcada depois) · 'às 10:15' (no próprio dia). */
+export function quandoMarcou(feitaEm: string, data: string): string {
+  const f = agoraSP(new Date(feitaEm))
+  const hora = horaSPDe(feitaEm)
+  return f.data > data ? `em ${f.data.slice(8, 10)}/${f.data.slice(5, 7)} às ${hora}` : `às ${hora}`
+}
+
 /** Marcada depois do horário de fechamento da empresa (no mesmo dia ou depois). */
 export function foraDoHorario(t: { status: string; feita_em: string | null }, data: string, horarioFechamento: string): boolean {
   if (t.status === 'pendente' || !t.feita_em) return false

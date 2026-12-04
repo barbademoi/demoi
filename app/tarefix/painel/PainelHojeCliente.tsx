@@ -8,7 +8,7 @@ import { dataCurta, FUSO } from '@/lib/tarefix/datas'
 import { Avatar, Erro, Modal, Rotulo, useAcao, useAviso } from '@/components/tarefix/ui'
 import { Termometro } from '@/components/tarefix/Termometro'
 import { decidirExtra, reprovarTarefa, restaurarTarefa } from './acoesHoje'
-import { duracao, eAgora, estaAtrasada, foraDoHorario, janela, minutosDeAtraso, prazoEfetivo } from '@/lib/tarefix/prazo'
+import { duracao, eAgora, estaAtrasada, foraDoHorario, janela, marcadaDepois, minutosDeAtraso, prazoEfetivo, quandoMarcou } from '@/lib/tarefix/prazo'
 import { rotuloAutoavaliacao } from '@/lib/tarefix/continuas'
 import { Dica } from '@/components/tarefix/Dica'
 import { DICAS } from '@/components/tarefix/dicas'
@@ -178,7 +178,7 @@ export function PainelHojeCliente({ painel, destaque }: { painel: PainelHoje; de
                         {t.status === 'reprovada' && t.motivo_reprovacao && <span className="block truncate text-sm text-tf-suave">Voltou: {t.motivo_reprovacao}</span>}
                         {estaAtrasada(t, painel.hoje) ? (
                           <span className="mt-0.5 inline-block rounded-full bg-tf-texto px-2 py-0.5 text-[11px] font-bold text-tf-fundo">atrasada · era até {prazoEfetivo(t)}</span>
-                        ) : t.status === 'feita' && minutosDeAtraso(t) > 0 ? (
+                        ) : t.status === 'feita' && !marcadaDepois(t, painel.hoje) && minutosDeAtraso(t) > 0 ? (
                           <span className="block text-sm text-tf-suave">{minutosDeAtraso(t)} min depois do prazo ({prazoEfetivo(t)})</span>
                         ) : (
                           (janela(t) || t.tempo_estimado_min) &&
@@ -193,7 +193,7 @@ export function PainelHojeCliente({ painel, destaque }: { painel: PainelHoje; de
                       <span className="shrink-0 text-sm text-tf-suave">
                         {t.exige_foto && !t.foto_url && t.status === 'pendente' ? 'foto' : t.feita_em && t.status !== 'pendente' ? horaSP(t.feita_em) : ''}
                         {foraDoHorario(t, painel.hoje, painel.horarioFechamento) && (
-                          <span className="mt-0.5 block rounded-full bg-tf-texto px-2 py-0.5 text-center text-[10px] font-bold text-tf-fundo">fora do horário</span>
+                          <span className="mt-0.5 block rounded-full bg-tf-texto px-2 py-0.5 text-center text-[10px] font-bold text-tf-fundo">{marcadaDepois(t, painel.hoje) ? 'marcada depois' : 'fora do horário'}</span>
                         )}
                       </span>
                     </>
@@ -226,8 +226,8 @@ export function PainelHojeCliente({ painel, destaque }: { painel: PainelHoje; de
             )}
             <p className="text-tf-suave">
               {aberta.colaborador}
-              {aberta.tarefa.feita_em && ` · feita às ${horaSP(aberta.tarefa.feita_em)}`}
-              {foraDoHorario(aberta.tarefa, painel.hoje, painel.horarioFechamento) && ' (fora do horário)'}
+              {aberta.tarefa.feita_em && ` · ${marcadaDepois(aberta.tarefa, painel.hoje) ? 'marcada depois' : 'feita'} ${quandoMarcou(aberta.tarefa.feita_em, painel.hoje)}`}
+              {!marcadaDepois(aberta.tarefa, painel.hoje) && foraDoHorario(aberta.tarefa, painel.hoje, painel.horarioFechamento) && ' (fora do horário)'}
               {aberta.tarefa.continua && rotuloAutoavaliacao(aberta.tarefa.autoavaliacao) && ` · se avaliou: ${rotuloAutoavaliacao(aberta.tarefa.autoavaliacao)}`}
               {aberta.tarefa.peso > 1 && ` · vale ${aberta.tarefa.peso}×`}
             </p>
