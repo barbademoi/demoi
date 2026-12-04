@@ -1,5 +1,5 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
-import { agoraSP, anoMesDe, diaFechado, hojeSP, mesAnterior, minutosParaFechamento, somarDias, fimDoMes } from '@/lib/tarefix/datas'
+import { agoraSP, anoMesDe, diaFechado, hojeSP, mesAnterior, mesPorExtenso, minutosParaFechamento, somarDias, fimDoMes } from '@/lib/tarefix/datas'
 import { gerarELerMes, gerarTarefasDoDia, lerDia, lerMes, placar, type Placar } from '@/lib/tarefix/tarefasDia'
 import { niveisOrdenados, situacaoBonus, type SituacaoBonus } from '@/lib/tarefix/bonus'
 import { carregarPlano, type PlanoTela } from '@/lib/tarefix/planoVendas'
@@ -198,7 +198,9 @@ async function mesPassado(colaboradorId: string, anoMes: string, db: ReturnType<
 
 
 /* ====================================================================== */
-/* Dia anterior (só leitura) — a setinha "‹" da aba Hoje                   */
+/* Dia anterior — a setinha "‹" da aba Hoje                                */
+/* Dá para marcar o que esqueceu (conta no dia, o dono vê "marcada depois")*/
+/* até o dono fechar o mês.                                                */
 /* ====================================================================== */
 
 export type DiaPassado = {
@@ -207,15 +209,34 @@ export type DiaPassado = {
   tarefas: TarefaTela[]
   dia: Placar | null
   extras: ExtraTela[]
+  /** null = dá para marcar o que ficou sem check; texto = por que este dia é só consulta. */
+  travado: string | null
 }
 
 export const DIAS_PARA_TRAS = 60
 
-/** Monta um dia passado do colaborador (recebe o contexto já validado). */
-export async function montarDiaPassado({ colaborador, empresa }: Ctx, data: string): Promise<DiaPassado | null> {
-  const hoje = hojeSP()
+/** Dia que o colaborador pode abrir pela setinha (já passou, depois de ele entrar, até 60 dias). */
+export function diaPassadoValido(colaborador: Pick<Colaborador, 'criado_em'>, data: string, hoje = hojeSP()): boolean {
   const inicio = agoraSP(new Date(colaborador.criado_em)).data
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data >= hoje || data < inicio || data < somarDias(hoje, -DIAS_PARA_TRAS)) return null
+  return /^\d{4}-\d{2}-\d{2}$/.test(data) && data < hoje && data >= inicio && data >= somarDias(hoje, -DIAS_PARA_TRAS)
+}
+
+/** Por que não dá mais para marcar tarefas deste dia passado (null = dá). */
+export async function travaDoDiaPassado({ empresa }: Ctx, data: string, folga: boolean, db: ReturnType<typeof createTarefixAdmin> = createTarefixAdmin()): Promise<string | null> {
+  if (folga) return 'Foi dia de folga.'
+  const anoMes = anoMesDe(data)
+  const { data: fechado } = await db.from('meses_fechados').select('id').eq('empresa_id', empresa.id).eq('ano_mes', anoMes).limit(1)
+  if (fechado?.length) {
+    const mes = mesPorExtenso(anoMes).split(' de ')[0]
+    return `O mês de ${mes} já foi fechado: este dia é só para consulta.`
+  }
+  return null
+}
+
+/** Monta um dia passado do colaborador (recebe o contexto já validado). */
+export async function montarDiaPassado(ctx: Ctx, data: string): Promise<DiaPassado | null> {
+  const { colaborador, empresa } = ctx
+  if (!diaPassadoValido(colaborador, data)) return null
   const db = createTarefixAdmin()
   await gerarTarefasDoDia(colaborador, empresa, data, db) // dia nunca aberto: gera uma vez (regras de dia fechado)
   const [linhas, { data: folga }, { data: extras }] = await Promise.all([
@@ -235,5 +256,6 @@ export async function montarDiaPassado({ colaborador, empresa }: Ctx, data: stri
     dia: placar(linhas),
     extras: (extras ?? []) as ExtraTela[],
     tarefas: linhas.filter((t) => t.status !== 'adiada').map((t) => paraTela(t, urls)),
+    travado: await travaDoDiaPassado(ctx, data, Boolean(folga), db),
   }
 }

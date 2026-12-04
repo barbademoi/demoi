@@ -113,8 +113,8 @@ export default function AjudaEquipe() {
           </Passo>
           <Passo titulo="Fechamento">
             <p>
-              Depois do horário de fechamento ainda dá para marcar até a meia-noite, mas fica registrado como <b>fora do horário</b> e quem cuida da equipe vê. À meia-noite o dia fecha: o que ficou sem check
-              conta como não feito.
+              Depois do horário de fechamento ainda dá para marcar até a meia-noite, mas fica registrado como <b>fora do horário</b> e quem cuida da equipe vê. Esqueceu? Volte no dia pela setinha ‹ e toque na
+              tarefa: ela conta no resultado do dia, mas fica registrada como <b>marcada depois</b>.
             </p>
           </Passo>
         </Passos>
@@ -166,7 +166,7 @@ export default function AjudaEquipe() {
           <p>Bônus da casa: 90% → R$ 50 · 100% → R$ 100. Você está em 92% no fim do mês: ganha R$ 50. O valor é confirmado quando o mês é fechado.</p>
         </Exemplo>
         <Dicao>
-          <p>Dia de folga não conta. Use as setas ‹ › ao lado da data para ver como foram os seus dias anteriores.</p>
+          <p>Dia de folga não conta. Use as setas ‹ › ao lado da data para ver como foram os seus dias anteriores (e marcar o que esqueceu, enquanto o mês não for fechado).</p>
         </Dicao>
       </Secao>
 
@@ -207,7 +207,7 @@ export default function AjudaEquipe() {
             <p>O check precisa de internet para ser salvo. Conecte no Wi-Fi da loja e marque de novo.</p>
           </Pergunta>
           <Pergunta q="Esqueci de marcar ontem.">
-            <p>Se ainda não passou da meia-noite, dá para marcar (fica como fora do horário). Depois disso o dia fechou.</p>
+            <p>Toque na setinha ‹ ao lado da data para voltar ao dia e toque na tarefa. Ela conta no resultado daquele dia e fica registrada como <b>marcada depois</b> (quem cuida da equipe vê). Dá para fazer isso até o mês ser fechado.</p>
           </Pergunta>
         </div>
       </Secao>

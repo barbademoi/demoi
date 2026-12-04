@@ -10,7 +10,8 @@ import { avisarDonos, chavesVapid, enviar, inscricoesDoColaborador } from '@/lib
 import { apagarInscricao, gravarInscricao, type InscricaoNavegador } from '@/lib/tarefix/pushInscricao'
 import { avisoDeVendaDesfeita, avisosDaVenda, desfazerVenda, registrarVenda } from '@/lib/tarefix/planoVendas'
 import { extrafixLiberado, ICONE_EXTRAFIX, motivoBloqueio } from '@/lib/tarefix/extrafix'
-import { montarDiaPassado, montarEstado, type Ctx, type DiaPassado, type EstadoHoje } from '@/lib/tarefix/estadoHoje'
+import type { TarefaDia } from '@/lib/tarefix/tipos'
+import { diaPassadoValido, montarDiaPassado, montarEstado, travaDoDiaPassado, type Ctx, type DiaPassado, type EstadoHoje } from '@/lib/tarefix/estadoHoje'
 
 const BUCKET = 'tarefix-provas'
 const MAX_TENTATIVAS = 5
@@ -185,6 +186,119 @@ export async function desmarcarTarefa(token: string, tarefaId: string): Promise<
 }
 
 /* ====================================================================== */
+/* Marcar depois: tarefa de um dia que já passou                           */
+/* Conta no resultado daquele dia; o dono vê "marcada depois" e é avisado. */
+/* ====================================================================== */
+
+type RespostaDia = { ok: true; dia: DiaPassado; estado: EstadoHoje } | { ok: false; erro: string; dia?: DiaPassado }
+
+type Db = ReturnType<typeof createTarefixAdmin>
+type Achou = { ok: true; t: TarefaDia; db: Db } | { ok: false; erro: string; data?: string }
+
+async function tarefaDeDiaPassado(ctx: Ctx, tarefaId: string): Promise<Achou> {
+  const db = createTarefixAdmin()
+  const { data: t } = await db.from('tarefas_dia').select('*').eq('id', tarefaId).eq('colaborador_id', ctx.colaborador.id).maybeSingle()
+  if (!t) return { ok: false, erro: 'Tarefa não encontrada.' }
+  const hoje = hojeSP()
+  if (t.data >= hoje) return { ok: false, erro: 'Esta tarefa é de hoje: marque na tela Hoje.' }
+  if (!diaPassadoValido(ctx.colaborador, t.data, hoje)) return { ok: false, erro: 'Esse dia não está mais disponível.' }
+  const { data: folga } = await db.from('folgas').select('id').eq('colaborador_id', ctx.colaborador.id).eq('data', t.data).maybeSingle()
+  const trava = await travaDoDiaPassado(ctx, t.data, Boolean(folga), db)
+  if (trava) return { ok: false, erro: trava, data: t.data }
+  return { ok: true, t: t as TarefaDia, db }
+}
+
+async function respostaDia(ctx: Ctx, data: string): Promise<RespostaDia> {
+  const [dia, estado] = await Promise.all([montarDiaPassado(ctx, data), montarEstado(ctx, false)])
+  if (!dia) return { ok: false, erro: 'Esse dia não está mais disponível.' }
+  return { ok: true, dia, estado }
+}
+
+/** "ontem" ou "03/12". */
+function qualDia(data: string) {
+  return data === somarDias(hojeSP(), -1) ? 'ontem' : dataCurta(data)
+}
+
+export async function marcarDiaAnterior(token: string, tarefaId: string, fotoCaminho?: string, autoavaliacao?: number): Promise<RespostaDia> {
+  const ctx = await contexto(token)
+  if ('ok' in ctx) return ctx
+  const achou = await tarefaDeDiaPassado(ctx, tarefaId)
+  if (!achou.ok) return { ok: false, erro: achou.erro, dia: achou.data ? (await montarDiaPassado(ctx, achou.data)) ?? undefined : undefined }
+  const { t, db } = achou
+  const { colaborador, empresa } = ctx
+  if (t.status === 'feita') return respostaDia(ctx, t.data)
+
+  // Tarefa do dia todo: o dia já fechou, só falta dizer como foi.
+  let nota: number | null = null
+  if (t.continua) {
+    nota = Math.round(Number(autoavaliacao))
+    if (!Number.isInteger(nota) || nota < 1 || nota > 5) return { ok: false, erro: 'Diga como foi o dia nesta tarefa (arraste a setinha).' }
+  }
+  if (t.exige_foto) {
+    if (!fotoCaminho) return { ok: false, erro: 'Esta tarefa precisa de foto.' }
+    if (!caminhoValido(ctx, fotoCaminho) || !(await arquivoExiste(fotoCaminho))) return { ok: false, erro: 'A foto não chegou. Tente de novo.' }
+  }
+
+  const { data: atualizada, error } = await db
+    .from('tarefas_dia')
+    .update({
+      status: 'feita',
+      feita_em: new Date().toISOString(), // horário do SERVIDOR: mostra que foi marcada depois
+      foto_path: t.exige_foto ? fotoCaminho : null,
+      motivo_reprovacao: null,
+      autoavaliacao: nota,
+    })
+    .eq('id', t.id)
+    .in('status', ['pendente', 'reprovada'])
+    .select('id')
+    .maybeSingle()
+  if (error) return { ok: false, erro: error.message }
+
+  if (atualizada && !colaborador.eh_dono) {
+    const primeiro = colaborador.nome.split(' ')[0]
+    const quando = qualDia(t.data)
+    const extras = [t.exige_foto && 'com foto', nota && `se avaliou: ${['', 'Difícil', 'Fraco', 'Ok', 'Bom', 'Excelente'][nota]}`].filter(Boolean)
+    await avisarDonos(empresa, 'concluida', {
+      titulo: `${primeiro} marcou uma tarefa de ${quando}`,
+      corpo: `${t.titulo} · marcada depois${extras.length ? ` · ${extras.join(' · ')}` : ''}`,
+      url: `/tarefix/painel/historico?c=${colaborador.id}&d=${t.data}`,
+      tag: `depois-${colaborador.id}`,
+    })
+    await db.from('avisos').upsert(
+      {
+        empresa_id: empresa.id,
+        tipo: t.exige_foto ? 'foto_enviada' : 'geral',
+        texto: `${primeiro} marcou depois uma tarefa de ${dataCurta(t.data)}: ${t.titulo}`,
+        link: `/tarefix/painel/historico?c=${colaborador.id}&d=${t.data}`,
+        chave: `depois:${t.id}`,
+      },
+      { onConflict: 'empresa_id,chave', ignoreDuplicates: true }
+    )
+  }
+  return respostaDia(ctx, t.data)
+}
+
+/** Desfaz um check feito depois (engano). O que foi marcado no próprio dia não muda mais. */
+export async function desmarcarDiaAnterior(token: string, tarefaId: string): Promise<RespostaDia> {
+  const ctx = await contexto(token)
+  if ('ok' in ctx) return ctx
+  const achou = await tarefaDeDiaPassado(ctx, tarefaId)
+  if (!achou.ok) return { ok: false, erro: achou.erro }
+  const { t, db } = achou
+  if (t.status !== 'feita') return respostaDia(ctx, t.data)
+  if (!t.feita_em || agoraSP(new Date(t.feita_em)).data <= t.data) return { ok: false, erro: 'Só dá para desfazer o que você marcou depois do dia.' }
+  const { error } = await db
+    .from('tarefas_dia')
+    .update({ status: 'pendente', feita_em: null, foto_path: null, autoavaliacao: null })
+    .eq('id', t.id)
+    .eq('status', 'feita')
+  if (error) return { ok: false, erro: error.message }
+  if (t.foto_path) await db.storage.from(BUCKET).remove([t.foto_path])
+  await db.from('avisos').delete().eq('empresa_id', ctx.empresa.id).eq('chave', `depois:${t.id}`)
+  return respostaDia(ctx, t.data)
+}
+
+/* ====================================================================== */
 /* Extras                                                                  */
 /* ====================================================================== */
 
@@ -291,7 +405,7 @@ export async function desativarPush(token: string, endpoint: string): Promise<{ 
 }
 
 /* ====================================================================== */
-/* Ver um dia anterior (só leitura)                                        */
+/* Ver um dia anterior                                                     */
 /* ====================================================================== */
 
 export async function verDia(token: string, data: string): Promise<{ ok: true; dia: DiaPassado } | { ok: false; erro: string }> {
