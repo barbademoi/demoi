@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { dataCurta, diaDaSemana, mesPorExtenso, NOMES_DIAS_CURTOS } from '@/lib/tarefix/datas'
 import { textoFechamento, type BarbeiroMes } from '@/lib/tarefix/vendasPainelRegras'
+import { ExcluirVenda, LancarVenda } from '@/components/extrafix/CorrigirVenda'
 
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -10,7 +11,7 @@ const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curr
  * Vendas › Mês › Fechamento das comissões: quanto pagar a cada barbeiro pelos
  * extras do mês, com o extrato de cada venda e a mensagem pronta no WhatsApp.
  */
-export function Fechamento({ anoMes, barbeiros, ate }: { anoMes: string; barbeiros: Pick<BarbeiroMes, 'id' | 'nome' | 'extrato'>[]; /** mês aberto: conta até este dia */ ate?: string }) {
+export function Fechamento({ anoMes, barbeiros, ate, ultimoDia }: { anoMes: string; barbeiros: Pick<BarbeiroMes, 'id' | 'nome' | 'extrato' | 'itens'>[]; /** mês aberto: conta até este dia */ ate?: string; /** último dia que dá para lançar venda (hoje ou o fim do mês) */ ultimoDia: string }) {
   const [aberto, setAberto] = useState<string | null>(null)
   const [copiado, setCopiado] = useState<string | null>(null)
   const total = Math.round(barbeiros.reduce((n, b) => n + b.extrato.comissao, 0) * 100) / 100
@@ -31,7 +32,7 @@ export function Fechamento({ anoMes, barbeiros, ate }: { anoMes: string; barbeir
       <div className="px-5 pb-2 pt-5">
         <h2 className="text-lg font-extrabold">💵 Fechamento das comissões</h2>
         <p className="text-sm text-tf-suave">
-          {ate ? `Parcial, até ${dataCurta(ate)}. No fim do mês, é o valor a pagar de cada um.` : `O que pagar a cada barbeiro pelos extras de ${mesPorExtenso(anoMes).split(' ')[0]}.`} Cada venda já entra com o valor exato (assinante com o desconto).
+          {ate ? `Parcial, até ${dataCurta(ate)}. No fim do mês, é o valor a pagar de cada um.` : `O que pagar a cada barbeiro pelos extras de ${mesPorExtenso(anoMes).split(' ')[0]}.`} Cada venda já entra com o valor exato (assinante com o desconto). Marcou errado? Abra o extrato e toque no ✕; esqueceu? “+ Lançar venda”.
         </p>
       </div>
       <ul className="divide-y divide-tf-borda">
@@ -68,6 +69,7 @@ export function Fechamento({ anoMes, barbeiros, ate }: { anoMes: string; barbeir
                     {aberto === b.id ? 'Fechar extrato' : 'Ver extrato'}
                   </button>
                 )}
+                <LancarVenda colaborador={{ id: b.id, nome: b.nome }} itens={b.itens} min={`${anoMes}-01`} max={ultimoDia} />
               </div>
               {aberto === b.id && (
                 <div className="mt-3 rounded-xl bg-tf-fundo px-3 py-2 text-sm">
@@ -92,8 +94,8 @@ export function Fechamento({ anoMes, barbeiros, ate }: { anoMes: string; barbeir
                       {e.linhas
                         .filter((l) => l.data === d)
                         .map((l) => (
-                          <p key={l.id} className="flex justify-between gap-2 py-0.5">
-                            <span className="min-w-0">
+                          <p key={l.id} className="flex items-center justify-between gap-2 py-0.5">
+                            <span className="min-w-0 flex-1">
                               {l.titulo}
                               {l.assinante && <span className="text-xs text-tf-suave"> · assinante</span>}
                               {l.depois && <span className="text-xs text-tf-suave"> · marcada depois</span>}
@@ -102,6 +104,7 @@ export function Fechamento({ anoMes, barbeiros, ate }: { anoMes: string; barbeir
                             <span className="shrink-0 text-xs text-tf-suave">
                               {reais(l.preco)} · <b className="text-[#0E7A3B]">{reais(l.comissao)}</b>
                             </span>
+                            <ExcluirVenda id={l.id} descricao={`${b.nome.split(' ')[0]} · ${l.titulo} · ${dataCurta(l.data)} · ${reais(l.preco)}`} />
                           </p>
                         ))}
                     </div>

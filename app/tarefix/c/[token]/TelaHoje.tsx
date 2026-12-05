@@ -11,7 +11,7 @@ import type { EstadoHoje, TarefaTela } from '@/lib/tarefix/estadoHoje'
 import { Avatar, Erro, Modal } from '@/components/tarefix/ui'
 import { Termometro } from '@/components/tarefix/Termometro'
 import { escolherMomento, preencher, sortearMensagem, variaveisDa, type Momento } from '@/lib/tarefix/mensagens'
-import { desfazerPlano, venderPlano } from './acoes'
+import { desfazerPlano, venderDiaAnterior, venderPlano } from './acoes'
 import { adiarTarefa, adicionarRapida, ativarPush, chavePush, desativarPush, marcarItem, moverIdeia, recarregar, verDia, desmarcarTarefa, marcarTarefa, prepararUpload, registrarExtra, salvarObservacao } from './acoes'
 import { ativarPushDono, chavePushDono, desativarPushDono } from '@/app/tarefix/painel/acoesPush'
 import { AlgumDia, BarraRapida, Checklist, EtiquetaCategoria, FiltroCategorias, MenuAdiar, ProximosDias, corDe } from './PessoalExtras'
@@ -693,6 +693,7 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
           ocupada={ocupada}
           aoVender={(id, assinante) => rodarPessoal(venderPlano(token, id, assinante), `pv-${id}`)}
           aoDesfazer={(id) => rodarPessoal(desfazerPlano(token, id), `pv-${id}`)}
+          aoVenderDia={(id, assinante, data) => rodarPessoal(venderDiaAnterior(token, id, data, assinante), `pv-${id}`)}
         />
       )}
 

@@ -147,6 +147,8 @@ export type BarbeiroMes = {
   servicos: ResumoVendaMes[]
   /** cada venda do mês (fechamento das comissões) */
   extrato: Extrato
+  /** itens do plano dele (para o dono lançar uma venda esquecida) */
+  itens: { id: string; titulo: string }[]
 }
 
 export type VendasMes = { anoMes: string; /** alguma venda antiga sem valor gravado */ estimado: boolean; total: { vendas: number; cheio: number; comissao: number }; barbeiros: BarbeiroMes[] }
@@ -169,6 +171,7 @@ export function montarVendasMes(colabs: ColabVendas[], itens: ItemPlano[], cfgs:
       mes: progresso(meusItens.filter((i) => i.ativo), meus, cfg, ate),
       servicos: resumoVendasMes(meusItens, meus, anoMes, ate),
       extrato: extratoDoMes(meusItens, meus, anoMes, ate),
+      itens: meusItens.filter((i) => i.ativo).sort((a, b) => a.ordem - b.ordem || a.titulo.localeCompare(b.titulo)).map((i) => ({ id: i.id, titulo: i.titulo })),
     }
   })
   barbeiros.sort((a, b) => b.cheio - a.cheio || b.vendas - a.vendas || a.nome.localeCompare(b.nome))

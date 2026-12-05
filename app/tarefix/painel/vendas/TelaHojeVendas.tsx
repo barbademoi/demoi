@@ -3,6 +3,7 @@ import { anoMesDe, dataPorExtenso, mesPorExtenso, somarDias } from '@/lib/tarefi
 import type { VendasDia } from '@/lib/tarefix/vendasPainelRegras'
 import { Avatar } from '@/components/tarefix/ui'
 import { ReenviarUmaVenda } from '@/components/extrafix/ReenviarUmaVenda'
+import { ExcluirVenda } from '@/components/extrafix/CorrigirVenda'
 import { CabecalhoVendas, CartaoTotal, MetaMes, reais, SemPlano } from './Partes'
 
 export const DIAS_PARA_TRAS = 60
@@ -110,6 +111,7 @@ export function TelaHojeVendas({ v, hoje, entregas }: { v: VendasDia; hoje: stri
                     </span>
                     <span className="shrink-0 font-black text-[#0E7A3B]">{reais(f.cheio)}</span>
                     {ehHoje && entregas && <ReenviarUmaVenda id={f.id} entrega={entregas[f.id] ?? null} />}
+                    <ExcluirVenda id={f.id} descricao={`${f.colaborador} · ${f.servico} · ${f.hora} · ${reais(f.cheio)}`} />
                   </li>
                 ))}
               </ul>

@@ -82,6 +82,8 @@ export type PlanoTela = {
   dinheiro: { ganho: number; meta: number; nivel: NivelId | null; faltamVendas: number; diasRestantes: number; /** alguma venda antiga do mês sem valor gravado (estimada) */ estimado: boolean } | null
   /** Extrato do mês: cada venda com o valor e a comissão (para o barbeiro conferir). */
   extrato?: Extrato
+  /** o dia da tela (AAAA-MM-DD), para marcar venda esquecida de ontem */
+  dia?: string
 }
 
 /** Uma venda no extrato do mês. */
@@ -207,6 +209,7 @@ export function montarPlano(itens: ItemPlano[], registros: RegistroExtrato[], cf
     lembrete: c ? { ativo: c.lembrete_ativo, inicio: hhmm(c.hora_inicio), fim: hhmm(c.hora_fim) } : null,
     dinheiro: dinheiroDoMes(itens, doMes, c, hoje),
     extrato: extratoDoMes(itens, doMes, mes, hoje),
+    dia: hoje,
   }
 }
 
