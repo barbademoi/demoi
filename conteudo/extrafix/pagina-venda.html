@@ -179,6 +179,10 @@ button,input,select{font:inherit;color:inherit}
 .v2 .shot{width:100%;transform:rotate(1.5deg)}
 .v3 .shot{width:82%;border-radius:30px;transform:rotate(-2deg)}
 .v4 .shot{width:100%;transform:rotate(-1deg)}
+.v3 .front{position:absolute;z-index:2;right:0;bottom:-10%;width:48%;border-radius:18px;transform:rotate(3deg)}
+.v5{justify-items:end}
+.v5 .main{width:76%;transform:rotate(1.5deg);-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
+.v5 .front{position:absolute;z-index:2;left:0;bottom:8%;width:54%;border-radius:20px;transform:rotate(-4deg)}
 .how .fine{margin-top:8px}
 
 /* prova */
@@ -593,15 +597,22 @@ details p a{color:var(--g);text-decoration:underline;text-underline-offset:3px}
         <div class="step-vis v2 rv"><img class="shot" src="lembretes-reais.jpg" alt="Dois lembretes reais do Extrafix no celular do barbeiro, cada um com o extra pra oferecer e a frase pronta" width="700" height="546" loading="lazy"></div>
       </div>
       <div class="step">
-        <div class="step-txt rv"><span class="sn" aria-hidden="true">3</span><h3>Vendeu? Aperta +1 vendi</h3><p>Na hora a tela comemora com o valor da comissão dele, e chega a notificação de venda aprovada.</p></div>
-        <div class="step-vis v3 rv"><img class="shot" src="venda-realizada.jpg" alt="Celular de um barbeiro da Demôi com a tela de venda realizada: mais R$&nbsp;8,10 na sua comissão, com confete" width="600" height="600" loading="lazy"></div>
+        <div class="step-txt rv"><span class="sn" aria-hidden="true">3</span><h3>Vendeu? Aperta +1 vendi</h3><p>Na hora a tela comemora com o valor da comissão dele, e chega a notificação de venda aprovada.</p><p>Cliente do seu clube? Ele aperta <b>+1 assinante</b>. A venda entra com o desconto do clube, nos serviços e, se você quiser, nos produtos. Se a comissão é em %, ela acompanha.</p></div>
+        <div class="step-vis v3 rv"><img class="shot" src="venda-realizada.jpg" alt="Celular de um barbeiro da Demôi com a tela de venda realizada: mais R$&nbsp;8,10 na sua comissão, com confete" width="600" height="600" loading="lazy"><img class="shot front" src="botoes-assinante.jpg" alt="Card da sobrancelha no Extrafix com dois botões: +1 vendi e +1 assinante com 10% de desconto. O barbeiro ganha R$&nbsp;10 por venda, ou R$&nbsp;9 com assinante" width="662" height="485" loading="lazy"></div>
       </div>
       <div class="step">
-        <div class="step-txt rv"><span class="sn" aria-hidden="true">4</span><h3>Os dois enxergam tudo</h3><p>Ele vê quanto já ganhou. Você recebe cada venda e, no fim do dia, o fechamento.</p></div>
+        <div class="step-txt rv"><span class="sn" aria-hidden="true">4</span><h3>Os dois enxergam tudo</h3><p>Ele vê quanto já ganhou e o extrato do mês, venda por venda. Você recebe cada venda e, no fim do dia, o fechamento.</p></div>
         <div class="step-vis v4 rv"><img class="shot" src="fechamento-dono.jpg" alt="Notificações reais do dono: fechamento de hoje, 02/12, 39 extras vendidos, R$&nbsp;492, e acumulado de dezembro, R$&nbsp;615 em 50 extras" width="700" height="363" loading="lazy"></div>
       </div>
+      <div class="step">
+        <div class="step-txt rv"><span class="sn" aria-hidden="true">5</span><h3>No fim do mês, a conta fecha sozinha</h3><p>A comissão de cada barbeiro sai pronta, com o extrato venda por venda, pra mandar no WhatsApp com um toque.</p><p>Marcou errado? Você tira no ✕. Esqueceu? Você lança a venda, ou ele mesmo marca no dia seguinte. E, se quiser, dá um bônus pra quem bater a meta: 80%, 100% e 120%, no valor que você escolher.</p></div>
+        <div class="step-vis v5 rv">
+          <img class="shot main" src="fechamento-mes.jpg" alt="Fechamento das comissões no Extrafix: Bruno Lima, 9 vendas, R$&nbsp;78,75 a pagar, botão Mandar no WhatsApp e o extrato com um ✕ em cada venda" width="720" height="1300" loading="lazy">
+          <img class="shot front" src="bonus-meta.jpg" alt="Tela do barbeiro com 34% da meta e o bônus da meta: faltam R$&nbsp;106,05 de comissão para ganhar R$&nbsp;30 com 80% da meta" width="662" height="612" loading="lazy">
+        </div>
+      </div>
     </div>
-    <p class="fine">Todas as telas são reais, da Demôi.</p>
+    <p class="fine">Telas reais do Extrafix. O botão de assinante, o fechamento do mês e o bônus aparecem com valores de exemplo.</p>
   </div>
 </section>
 
@@ -690,7 +701,12 @@ details p a{color:var(--g);text-decoration:underline;text-underline-offset:3px}
         <li><svg aria-hidden="true"><use href="#i-check"/></svg>O catálogo dos seus extras e produtos, com preço e comissão</li>
         <li><svg aria-hidden="true"><use href="#i-check"/></svg>Lembretes com frase pronta, que muda a cada vez</li>
         <li><svg aria-hidden="true"><use href="#i-check"/></svg>O +1 vendi e a comemoração de cada venda</li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg>O +1 assinante, com o desconto do seu clube nos serviços e, se quiser, nos produtos</li>
         <li><svg aria-hidden="true"><use href="#i-check"/></svg>Cada venda no seu celular e, no fim do dia, o fechamento</li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg>O extrato de cada barbeiro, venda por venda, com o valor exato</li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg>O fechamento das comissões do mês, pronto pra mandar no WhatsApp</li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg>Correção de venda marcada errado e da venda esquecida</li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg>Bônus por meta batida, se você quiser: 80%, 100% e 120%</li>
         <li><svg aria-hidden="true"><use href="#i-check"/></svg>Implantação ao vivo comigo, pra quem comprar até segunda, 8h</li>
         <li><svg aria-hidden="true"><use href="#i-check"/></svg>30 dias de garantia</li>
       </ul>
@@ -772,6 +788,10 @@ details p a{color:var(--g);text-decoration:underline;text-underline-offset:3px}
       <details><summary>Funciona com o meu sistema de agendamento?<span class="pl" aria-hidden="true"></span></summary><p>Funciona separado. O barbeiro só aperta o botão quando vende.</p></details>
       <details><summary>Eu atendo sozinho. Serve pra mim?<span class="pl" aria-hidden="true"></span></summary><p>Serve. O lembrete e a frase são pra você, e o extra fica todo no seu bolso.</p></details>
       <details><summary>E se o meu barbeiro não quiser usar?<span class="pl" aria-hidden="true"></span></summary><p>Mostra a conta pra ele. O extra vai pro bolso dele também. Se mesmo assim não rolar, você tem 30 dias de garantia.</p></details>
+      <details><summary>Tenho clube de assinatura. A conta fica certa?<span class="pl" aria-hidden="true"></span></summary><p>Fica. Pro assinante, o barbeiro aperta +1 assinante e a venda entra com o desconto do clube. Você liga o desconto também nos produtos, se quiser, e escolhe a porcentagem. Comissão em % acompanha o desconto.</p></details>
+      <details><summary>E se o barbeiro esquecer de marcar, ou marcar errado?<span class="pl" aria-hidden="true"></span></summary><p>Esqueceu ontem? Ele mesmo marca no dia seguinte, e você recebe o aviso. Marcou errado? Você tira no ✕ ou lança a venda certa pelo seu painel, e ele é avisado.</p></details>
+      <details><summary>Como eu pago a comissão dos extras?<span class="pl" aria-hidden="true"></span></summary><p>No fim do mês, o Extrafix mostra quanto pagar pra cada barbeiro, com o extrato venda por venda. É só mandar no WhatsApp dele e pagar.</p></details>
+      <details><summary>Dá pra dar bônus pra quem bater a meta?<span class="pl" aria-hidden="true"></span></summary><p>Dá, se você quiser. Você escolhe os níveis, como 80%, 100% e 120% da meta, e o valor de cada um. O barbeiro vê quanto falta, e o bônus entra no fechamento.</p></details>
       <details><summary>Lembrete de hora em hora não vira barulho?<span class="pl" aria-hidden="true"></span></summary><p>A frase muda a cada lembrete. E o que segura o barbeiro é o Venda aprovada! depois de cada venda.</p></details>
       <details><summary>Quando eu recebo o acesso?<span class="pl" aria-hidden="true"></span></summary><p>No seu WhatsApp, assim que o pagamento cai.</p></details>
       <details><summary>Tem garantia?<span class="pl" aria-hidden="true"></span></summary><p>Tem, 30 dias. Não serviu pra sua barbearia, <a class="js-wa" href="https://wa.me/5535998248211?text=Oi%20Carlos%2C%20vim%20da%20p%C3%A1gina%20do%20Extrafix%20e%20tenho%20uma%20d%C3%BAvida." target="_blank" rel="noopener">me chama no WhatsApp</a> e eu devolvo o seu dinheiro.</p></details>
