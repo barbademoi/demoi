@@ -57,7 +57,7 @@ export default function FinanceiroGate({ children, checkoutUrl }: Props) {
               </li>
             </ul>
 
-            <a href={checkoutUrl} target="_blank" rel="noreferrer"
+            <a href={checkoutUrl}
               style={{ display: 'block', textDecoration: 'none', fontWeight: 700, fontSize: 15.5, color: C.primaryInk, background: C.primary, borderRadius: 10, padding: '13px 16px' }}>
               Desbloquear Plus — R$ 29
             </a>
@@ -68,8 +68,8 @@ export default function FinanceiroGate({ children, checkoutUrl }: Props) {
             </button>
 
             <p style={{ color: C.faint, fontSize: 12, marginTop: 14 }}>
-              Pagamento único, sem mensalidade. Após a compra, liberação automática.
-              Se você comprou com um e-mail diferente do seu login, fale com o suporte.
+              Pagamento único, sem mensalidade. Pix ou cartão, e libera na hora
+              na conta em que você está logado.
             </p>
           </>
         )}

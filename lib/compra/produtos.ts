@@ -1,0 +1,159 @@
+/**
+ * CHECKOUT PRÓPRIO · os produtos vendidos fora da Hotmart.
+ * O Extrafix tem o módulo dele (lib/tarefix/extrafixCheckout, preço pela
+ * data do lançamento). Aqui ficam o Tarefix, o BarberMeta e o Plus, que usam
+ * a MESMA InfinitePay (Pix ou cartão) e a mesma tabela de vendas.
+ * Regras puras: o formulário e o servidor usam as mesmas.
+ */
+
+export type ProdutoCompra = 'tarefix' | 'barbermeta' | 'plus'
+export const PRODUTOS_COMPRA: ProdutoCompra[] = ['tarefix', 'barbermeta', 'plus']
+
+export type InfoProduto = {
+  nome: string
+  centavos: number
+  /** "R$ 97" */
+  rotulo: string
+  /** o que aparece no checkout da InfinitePay e na fatura */
+  descricao: string
+  /** curto, para o botão e o resumo */
+  resumo: string
+  /** cor de destaque (botões e títulos) e a cor do texto em cima dela */
+  cor: string
+  corTexto: string
+  fundo: string
+  /** onde a pessoa entra depois de pagar */
+  entrar: string
+  /** rótulo do botão da tela "Pagamento aprovado" */
+  abrir: string
+}
+
+export const PRODUTO: Record<ProdutoCompra, InfoProduto> = {
+  tarefix: {
+    nome: 'Tarefix',
+    centavos: 4700,
+    rotulo: 'R$ 47',
+    descricao: 'Tarefix · tarefas da equipe (pagamento único)',
+    resumo: 'pagamento único, sem mensalidade',
+    cor: '#6E56FF',
+    corTexto: '#FFFFFF',
+    fundo: '#110D26',
+    entrar: '/tarefix/entrar',
+    abrir: 'Entrar no Tarefix',
+  },
+  barbermeta: {
+    nome: 'BarberMeta',
+    centavos: 9700,
+    rotulo: 'R$ 97',
+    descricao: 'BarberMeta · 1 ano de acesso completo',
+    resumo: '1 ano de acesso, pagamento único',
+    cor: '#F4B942',
+    corTexto: '#101828',
+    fundo: '#07111F',
+    entrar: '/login',
+    abrir: 'Entrar no BarberMeta',
+  },
+  plus: {
+    nome: 'BarberMeta Plus',
+    centavos: 2900,
+    rotulo: 'R$ 29',
+    descricao: 'BarberMeta Plus · Financeiro + Feedback Premiado',
+    resumo: 'Financeiro + Feedback Premiado, pagamento único',
+    cor: '#D4A85A',
+    corTexto: '#101828',
+    fundo: '#07111F',
+    entrar: '/dashboard/financeiro',
+    abrir: 'Abrir o Financeiro',
+  },
+}
+
+export function ehProdutoCompra(v: unknown): v is ProdutoCompra {
+  return typeof v === 'string' && (PRODUTOS_COMPRA as string[]).includes(v)
+}
+
+/** "R$ 47,00" */
+export function reaisCompletos(centavos: number): string {
+  return `R$ ${(centavos / 100).toFixed(2).replace('.', ',')}`
+}
+
+export type DadosPedidoCompra = {
+  nome?: string
+  /** barbearia ou negócio */
+  empresa?: string
+  whatsapp?: string
+  email?: string
+  /** ?o= da página (de onde a pessoa veio) */
+  origem?: string
+  /** nome de quem fez o Pix, se foi outro (Pix de reserva) */
+  payer?: string
+  /** campo-isca para robôs */
+  site?: string
+}
+
+export type PedidoLimpo = { nome: string; empresa: string; whatsapp: string; email: string; origem: string | null; payer: string | null }
+
+/** WhatsApp só com dígitos (10 a 13, com ou sem o 55). */
+export function digitosZap(v: string | null | undefined): string | null {
+  const d = (v ?? '').replace(/\D/g, '')
+  return d.length >= 10 && d.length <= 13 ? d : null
+}
+
+export function limparOrigemCompra(v: string | null | undefined): string | null {
+  const o = (v ?? '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40)
+  return o || null
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+/**
+ * Confere o formulário. Com a conta logada, o e-mail é o da conta (o
+ * navegador não escolhe para quem vai o acesso). O Plus é sempre da conta
+ * logada, e nele o WhatsApp é opcional.
+ */
+export function validarPedidoCompra(
+  produto: ProdutoCompra,
+  d: DadosPedidoCompra,
+  conta: { email: string; nome?: string | null; empresa?: string | null; whatsapp?: string | null; clienteBarbermeta?: boolean } | null
+): { ok: true; dados: PedidoLimpo } | { ok: false; erro: string } {
+  const limpa = (v: string | null | undefined, max = 80) => (v ?? '').trim().replace(/\s+/g, ' ').slice(0, max)
+  if (produto === 'plus') {
+    if (!conta) return { ok: false, erro: 'Entre na sua conta do BarberMeta para desbloquear o Plus.' }
+    if (conta.clienteBarbermeta === false) return { ok: false, erro: 'O Plus é um complemento do BarberMeta: primeiro ative o BarberMeta na sua conta.' }
+    const email = conta.email.trim().toLowerCase()
+    return {
+      ok: true,
+      dados: {
+        nome: limpa(d.nome) || limpa(conta.nome) || email.split('@')[0],
+        empresa: limpa(d.empresa) || limpa(conta.empresa) || 'Barbearia',
+        whatsapp: digitosZap(d.whatsapp) ?? digitosZap(conta.whatsapp) ?? '',
+        email,
+        origem: limparOrigemCompra(d.origem),
+        payer: limpa(d.payer, 120) || null,
+      },
+    }
+  }
+  const nome = limpa(d.nome)
+  const empresa = limpa(d.empresa)
+  const email = (conta?.email ?? d.email ?? '').trim().toLowerCase().slice(0, 160)
+  const whatsapp = digitosZap(d.whatsapp)
+  if (nome.length < 2) return { ok: false, erro: 'Qual o seu nome?' }
+  if (empresa.length < 2) return { ok: false, erro: produto === 'barbermeta' ? 'Qual o nome da barbearia?' : 'Qual o nome da empresa ou negócio?' }
+  if (!whatsapp) return { ok: false, erro: 'Coloque um WhatsApp válido, com DDD.' }
+  if (!EMAIL.test(email)) return { ok: false, erro: 'Esse e-mail não parece certo. Ele vai ser o seu login.' }
+  return { ok: true, dados: { nome, empresa, whatsapp, email, origem: limparOrigemCompra(d.origem), payer: limpa(d.payer, 120) || null } }
+}
+
+/** "jo***@gmail.com" */
+export function esconderEmail(email: string): string {
+  const [u, dominio] = String(email ?? '').split('@')
+  if (!dominio) return ''
+  return `${u.slice(0, Math.min(2, u.length))}***@${dominio}`
+}
+
+/** "05/12/2027" (fuso de São Paulo) */
+export function dataCurta(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d)
+}

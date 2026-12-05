@@ -79,16 +79,11 @@ export default async function AssinaturaPage() {
 
         {anual ? (
           <>
-            <a
-              href={CHECKOUT_ANUAL_UNICO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary mt-6 flex w-full items-center justify-center py-3.5"
-            >
-              Renovar por R$ {PRECO_ANUAL_UNICO} — 1 ano ↗
+            <a href={CHECKOUT_ANUAL_UNICO_URL} className="btn-primary mt-6 flex w-full items-center justify-center py-3.5">
+              Renovar por R$ {PRECO_ANUAL_UNICO} — 1 ano
             </a>
             <p className="mt-3 text-center text-xs text-text-muted">
-              Pagamento único. Tudo incluso: metas, ranking, Brindoleta, Financeiro e Feedback Premiado.
+              Pagamento único, Pix ou cartão. O acesso volta na hora, na mesma conta.
             </p>
           </>
         ) : (
@@ -99,6 +94,11 @@ export default async function AssinaturaPage() {
             className="btn-primary mt-6 flex w-full items-center justify-center py-3.5"
           >
             Regularizar na Hotmart ↗
+          </a>
+        )}
+        {!anual && (
+          <a href={CHECKOUT_ANUAL_UNICO_URL} className="mt-3 block text-center text-sm font-semibold text-primary underline">
+            Ou troque para 1 ano por R$ {PRECO_ANUAL_UNICO}, pagamento único (sem mensalidade)
           </a>
         )}
 

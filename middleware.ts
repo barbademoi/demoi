@@ -63,6 +63,9 @@ export function classificar(pathname: string): Rota {
     pathname === '/oferta' ||
     pathname === '/boas-vindas' ||
     pathname === '/comprar' ||
+    // Checkout próprio: volta do pagamento e Plus (a página do Plus manda
+    // para o login quem chega sem sessão).
+    pathname.startsWith('/comprar/') ||
     pathname === '/aguardando' ||
     // Link do barbeiro: sem conta e sem senha, é o token no endereço que vale.
     pathname.startsWith('/b/') ||

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import FinanceiroGate from '@/components/financeiro/FinanceiroGate'
 import ControleFinanceiro from '@/components/financeiro/ControleFinanceiro'
+import { CHECKOUT_PLUS_URL } from '@/lib/checkout'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,7 +10,6 @@ export const metadata = {
   title: 'Controle Financeiro — BarberMeta',
 }
 
-const CHECKOUT_URL = 'https://pay.hotmart.com/P106317414B'
 
 export default async function FinanceiroPage() {
   const supabase = createClient()
@@ -28,7 +28,7 @@ export default async function FinanceiroPage() {
   const barbeariaLogo = usuario?.barbearias?.logo_url ?? null
 
   return (
-    <FinanceiroGate checkoutUrl={CHECKOUT_URL}>
+    <FinanceiroGate checkoutUrl={CHECKOUT_PLUS_URL}>
       <ControleFinanceiro barbeariaNome={barbeariaNome} barbeariaLogo={barbeariaLogo} />
     </FinanceiroGate>
   )

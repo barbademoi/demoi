@@ -5,8 +5,7 @@
 // Mostra os 2 lado a lado + CTA unico pra desbloquear ambos por R$29.
 
 import { useEffect } from 'react'
-
-const CHECKOUT_PLUS_URL = 'https://pay.hotmart.com/P106317414B'
+import { CHECKOUT_PLUS_URL } from '@/lib/checkout'
 
 interface Props {
   open: boolean
@@ -157,8 +156,6 @@ export default function PreviewPlusModal({ open, onClose }: Props) {
 
           <a
             href={CHECKOUT_PLUS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
             className="block w-full text-center rounded-xl bg-[#D4A85A] hover:bg-[#E6CB8A] text-[#0F1117] font-bold py-3.5 text-base transition-colors"
           >
             Desbloquear os 2 — R$ 29
@@ -172,7 +169,7 @@ export default function PreviewPlusModal({ open, onClose }: Props) {
           </button>
 
           <p className="text-text-muted text-[11px] font-sans text-center">
-            Liberação automática após a compra. Comprou com outro e-mail? Fale com o suporte.
+            Pix ou cartão. Libera na hora, na conta em que você está logado.
           </p>
         </div>
       </div>

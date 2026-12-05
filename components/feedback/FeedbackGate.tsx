@@ -55,8 +55,6 @@ export default function FeedbackGate({ children, checkoutUrl }: Props) {
 
             <a
               href={checkoutUrl}
-              target="_blank"
-              rel="noopener noreferrer"
               className="btn-primary w-full text-sm py-3 inline-flex justify-center"
             >
               Desbloquear Plus — R$ 29
@@ -70,8 +68,8 @@ export default function FeedbackGate({ children, checkoutUrl }: Props) {
             </button>
 
             <p className="text-text-muted text-[11px] font-sans mt-4">
-              Pagamento único, sem mensalidade. Após a compra, liberação automática.
-              Se você comprou com um e-mail diferente do seu login, fale com o suporte.
+              Pagamento único, sem mensalidade. Pix ou cartão, e libera na hora
+              na conta em que você está logado.
             </p>
           </>
         )}

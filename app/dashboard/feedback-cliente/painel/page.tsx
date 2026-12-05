@@ -6,11 +6,11 @@ import PainelClient from './PainelClient'
 import FeedbackGate from '@/components/feedback/FeedbackGate'
 import { dataLocalStr } from '@/lib/utils'
 import { hojeBrasil } from '@/lib/ciclo'
+import { CHECKOUT_PLUS_URL } from '@/lib/checkout'
 
 export const dynamic = 'force-dynamic'
 
 // Adicional Plus (Financeiro + Feedback) — pra quem ja eh cliente do BarberMeta.
-const CHECKOUT_PLUS_URL = 'https://pay.hotmart.com/P106317414B'
 
 export default async function PainelFeedbacksPage({
   searchParams,

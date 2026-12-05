@@ -19,7 +19,8 @@
 
 import { useCallback } from 'react'
 
-const TRACKED = /^(utm_|sck$|xcod$|gclid$|fbclid$|src$)/
+// `o`: origem da oferta cruzada dos nossos apps (/oferta?o=… → /comprar?o=…)
+const TRACKED = /^(utm_|sck$|xcod$|gclid$|fbclid$|src$|o$)/
 
 function readTrackingFromUrl(): URLSearchParams | null {
   if (typeof window === 'undefined') return null

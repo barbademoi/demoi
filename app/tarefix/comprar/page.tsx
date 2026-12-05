@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import { Logo } from '@/components/tarefix/Logo'
-import { tarefixPaymentConfig } from '@/lib/tarefixModulo/config'
-import { FormCompra } from './FormCompra'
+import { createClient } from '@/lib/supabase/server'
+import { contaParaCompra } from '@/lib/compra/pedido'
+import FormCheckout from '@/components/comprar/FormCheckout'
 
 export const metadata: Metadata = {
   title: 'Tarefix: a rotina do seu negócio no piloto automático',
@@ -44,7 +45,8 @@ const FAQ = [
   ['Precisa baixar aplicativo?', 'Não. Funciona no navegador de qualquer celular. Se quiser, dá para colocar o ícone na tela de início, como um app.'],
   ['Como a equipe entra?', 'Cada colaborador recebe um link próprio e um PIN de 4 números. Ele vê só as tarefas dele.'],
   ['Tem mensalidade?', 'Não. São R$ 47 uma única vez.'],
-  ['Como recebo o acesso?', 'Depois que o Pix é conferido, você recebe no WhatsApp o link, o seu e-mail de login e uma senha provisória.'],
+  ['Como pago?', 'Pix ou cartão de crédito, no checkout seguro da InfinitePay.'],
+  ['Como recebo o acesso?', 'Na hora: assim que o pagamento é aprovado, o seu login aparece na tela e chega no seu e-mail, com uma senha provisória.'],
   ['Serve para o meu tipo de negócio?', 'Sim. Qualquer rotina que se repete vira tarefa: abrir e fechar, limpeza, estoque, atendimento, redes sociais, caixa, relatórios… em qualquer função e qualquer ramo.'],
   ['E se eu não tiver equipe?', 'Use o “Meu dia”: a sua lista de tarefas com lembretes, para não esquecer nada do dia.'],
 ]
@@ -66,8 +68,10 @@ function Celular({ src, alt, legenda, texto }: { src: string; alt: string; legen
   )
 }
 
-export default function Comprar() {
-  const pay = tarefixPaymentConfig()
+export default async function Comprar() {
+  // logado (ex.: já usa o BarberMeta ou o Extrafix): o Tarefix entra na mesma conta
+  const { data: { user } } = await createClient().auth.getUser()
+  const conta = await contaParaCompra(user)
   const cta = 'tf-botao w-full px-8 text-base sm:w-auto'
   return (
     <main className="pb-24">
@@ -174,7 +178,7 @@ export default function Comprar() {
             <div className="mt-8 rounded-3xl border border-white/15 bg-white/5 p-6">
               <p className="text-white/70">Tarefix completo</p>
               <p className="mt-1 text-5xl font-black">R$ 47</p>
-              <p className="mt-1 text-white/70">pagamento único no Pix</p>
+              <p className="mt-1 text-white/70">pagamento único · Pix ou cartão</p>
               <ul className="mt-6 space-y-2 text-white/85">
                 {['Equipe com link e PIN', 'Tarefas com horário, checklist e foto', 'Painel em tempo real', 'Lembretes no celular', 'Bônus por desempenho', 'Meu dia para o dono'].map((x) => (
                   <li key={x} className="flex gap-2">
@@ -184,9 +188,14 @@ export default function Comprar() {
                 ))}
               </ul>
             </div>
-            <p className="mt-6 text-sm text-white/60">Depois do Pix, o acesso chega no seu WhatsApp assim que o pagamento é conferido.</p>
           </div>
-          <FormCompra pixKey={pay.pixKey} pixReceiver={pay.pixReceiver} pixQrImageUrl={pay.pixQrImageUrl} pixPaymentUrl={pay.pixPaymentUrl} />
+          <FormCheckout
+            produto="tarefix"
+            tema="escuro"
+            botao="Quero o Tarefix · R$ 47"
+            emailFixo={conta?.email ?? null}
+            inicial={{ nome: conta?.nome, empresa: conta?.empresa, whatsapp: conta?.whatsapp }}
+          />
         </div>
       </section>
 
