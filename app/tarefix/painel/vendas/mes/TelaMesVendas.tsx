@@ -3,6 +3,7 @@ import { anoMesDe, mesPorExtenso } from '@/lib/tarefix/datas'
 import type { VendasMes } from '@/lib/tarefix/vendasPainelRegras'
 import { Avatar } from '@/components/tarefix/ui'
 import { CabecalhoVendas, CartaoTotal, MetaMes, reais, SemPlano, ServicosMes } from '../Partes'
+import { Fechamento } from './Fechamento'
 
 const MEDALHA = ['🥇', '🥈', '🥉']
 
@@ -43,6 +44,7 @@ export function TelaMesVendas({ v, hoje, anterior, proximo }: { v: VendasMes; ho
               </>,
             ]}
           />
+          <Fechamento anoMes={anoMes} barbeiros={v.barbeiros.map((b) => ({ id: b.id, nome: b.nome, extrato: b.extrato }))} ate={atual ? hoje : undefined} />
           {v.barbeiros.map((b, i) => (
             <section key={b.id} className="tf-cartao p-5">
               <div className="flex items-center gap-3">

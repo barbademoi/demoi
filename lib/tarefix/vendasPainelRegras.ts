@@ -1,5 +1,5 @@
-import { anoMesDe } from '@/lib/tarefix/datas'
-import { cheioDoRegistro, comissaoDoRegistro, dinheiroDoMes, resumoVendasMes, temValor, type ConfigPlano, type ItemPlano, type NivelId, type ResumoVendaMes, type ValoresRegistro } from '@/lib/tarefix/planoVendasRegras'
+import { anoMesDe, dataCurta, mesPorExtenso } from '@/lib/tarefix/datas'
+import { cheioDoRegistro, comissaoDoRegistro, dinheiroDoMes, extratoDoMes, resumoVendasMes, temValor, type ConfigPlano, type Extrato, type ItemPlano, type NivelId, type ResumoVendaMes, type ValoresRegistro } from '@/lib/tarefix/planoVendasRegras'
 
 /**
  * Painel do dono › PLANO DE VENDAS (separado das tarefas).
@@ -9,7 +9,7 @@ import { cheioDoRegistro, comissaoDoRegistro, dinheiroDoMes, resumoVendasMes, te
  */
 
 export type ColabVendas = { id: string; nome: string; foto_url: string | null; /** tem notificações ativas no celular */ avisos?: boolean; /** o celular parou de confirmar os avisos */ avisosMudos?: boolean }
-export type RegistroVenda = { id: string; colaborador_id: string; item_id: string; data: string; criado_em: string; pelo_dono?: boolean | null } & ValoresRegistro
+export type RegistroVenda = { id: string; colaborador_id: string; item_id: string; data: string; criado_em: string; pelo_dono?: boolean | null; desconto_pct?: number | string | null } & ValoresRegistro
 
 export type VendaFeed = { id: string; hora: string; colaboradorId: string; colaborador: string; servico: string; cheio: number; comissao: number; assinante: boolean }
 
@@ -145,6 +145,8 @@ export type BarbeiroMes = {
   comissao: number
   mes: ProgressoMes | null
   servicos: ResumoVendaMes[]
+  /** cada venda do mês (fechamento das comissões) */
+  extrato: Extrato
 }
 
 export type VendasMes = { anoMes: string; /** alguma venda antiga sem valor gravado */ estimado: boolean; total: { vendas: number; cheio: number; comissao: number }; barbeiros: BarbeiroMes[] }
@@ -166,6 +168,7 @@ export function montarVendasMes(colabs: ColabVendas[], itens: ItemPlano[], cfgs:
       comissao: soma(meus.map((r) => comissaoR(r, item))),
       mes: progresso(meusItens.filter((i) => i.ativo), meus, cfg, ate),
       servicos: resumoVendasMes(meusItens, meus, anoMes, ate),
+      extrato: extratoDoMes(meusItens, meus, anoMes, ate),
     }
   })
   barbeiros.sort((a, b) => b.cheio - a.cheio || b.vendas - a.vendas || a.nome.localeCompare(b.nome))
@@ -175,4 +178,26 @@ export function montarVendasMes(colabs: ColabVendas[], itens: ItemPlano[], cfgs:
     total: { vendas: doMes.length, cheio: soma(barbeiros.map((b) => b.cheio)), comissao: soma(barbeiros.map((b) => b.comissao)) },
     barbeiros,
   }
+}
+
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+/**
+ * Mensagem do fechamento das comissões de um barbeiro (WhatsApp): resumo por
+ * item, total de vendas e a comissão a receber. `ate` = mês ainda aberto.
+ */
+export function textoFechamento(nome: string, anoMes: string, e: Extrato, ate?: string): string {
+  const linhas = [`💵 *Fechamento Extrafix · ${mesPorExtenso(anoMes)}*`, nome.trim()]
+  if (ate) linhas.push(`(parcial, até ${dataCurta(ate)})`)
+  linhas.push('')
+  if (!e.vendas) linhas.push('Nenhuma venda marcada no mês.')
+  for (const g of e.porItem) {
+    const ass = g.assinantes ? ` (${g.assinantes} assinante${g.assinantes > 1 ? 's' : ''})` : ''
+    linhas.push(`${g.titulo}: ${g.vendas} venda${g.vendas > 1 ? 's' : ''}${ass} → ${brl(g.comissao)}`)
+  }
+  if (e.vendas) {
+    linhas.push('', `${e.vendas} venda${e.vendas > 1 ? 's' : ''} · ${brl(e.cheio)} em extras`)
+    linhas.push(`*Comissão a receber: ${e.estimado ? '≈ ' : ''}${brl(e.comissao)}*`)
+  }
+  return linhas.join('\n')
 }
