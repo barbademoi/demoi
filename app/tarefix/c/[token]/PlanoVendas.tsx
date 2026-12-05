@@ -5,21 +5,24 @@ import { nivelPorId, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
 import { COMO_OFERECER, fraseDaVez, frasesDoItem } from '@/lib/tarefix/frasesVenda'
 import { ligarSom, prepararSom, somLigado, tocarCaixa } from '@/lib/tarefix/somCaixa'
 
-const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+/** R$ sem centavos quando redondo; com centavos quando não (o valor é exato). */
+const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })
+const reaisC = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 /** Plano de vendas do colaborador: o que oferecer hoje, com check e contador do mês. */
-export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: PlanoTela; ocupada: string | null; aoVender: (id: string) => Promise<boolean> | void; aoDesfazer: (id: string) => void }) {
+export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: PlanoTela; ocupada: string | null; aoVender: (id: string, assinante: boolean) => Promise<boolean> | void; aoDesfazer: (id: string) => void }) {
   const faltam = plano.itens.filter((i) => i.feitas < i.meta).length
   const [festa, setFesta] = useState<{ valor: number; titulo: string; n: number } | null>(null)
   const [som, setSom] = useState(true)
   useEffect(() => setSom(somLigado()), [])
 
-  async function vender(i: PlanoTela['itens'][number]) {
+  async function vender(i: PlanoTela['itens'][number], assinante = false) {
     const jaFeito = i.tipo === 'dia' && i.feitas >= i.meta
     if (som) prepararSom() // dentro do toque: libera o áudio no celular
-    const ok = await aoVender(i.id)
+    const ok = await aoVender(i.id, assinante)
     if (ok === false || jaFeito) return
-    if (i.valor && i.valor > 0) setFesta({ valor: i.valor, titulo: i.titulo, n: Date.now() })
+    const valor = assinante && i.assinante ? i.assinante.valor : i.valor
+    if (valor && valor > 0) setFesta({ valor, titulo: assinante ? `${i.titulo} · assinante` : i.titulo, n: Date.now() })
     tocarCaixa()
     void soltarConfeteVerde()
   }
@@ -41,9 +44,14 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
       <div className="px-4 pb-1 pt-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-extrabold">💈 Plano de vendas</h2>
-          <button type="button" onClick={trocarSom} aria-pressed={som} className="rounded-full border border-[#D4A017]/50 px-2.5 py-1 text-xs font-bold text-tf-suave">
-            {som ? '🔊 Som ligado' : '🔇 Sem som'}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={trocarSom} aria-pressed={som} className="rounded-full border border-[#D4A017]/50 px-2.5 py-1 text-xs font-bold text-tf-suave">
+              {som ? '🔊 Som ligado' : '🔇 Sem som'}
+            </button>
+            <a href="/tarefix/como-usar-extrafix#barbeiro" className="flex h-7 w-7 items-center justify-center rounded-full border border-[#D4A017]/50 text-sm font-black text-tf-suave" aria-label="Como usar o plano de vendas" title="Como usar">
+              ?
+            </a>
+          </div>
         </div>
         <p className="text-sm text-tf-suave">
           {plano.itens.length === 0
@@ -84,7 +92,12 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
                     {passou && <span className="ml-1.5 text-[#0E7A3B]">✓</span>}
                   </p>
                   {!feito && frase && <p className="mt-0.5 text-sm text-tf-suave">💬 {frase}</p>}
-                  {!!i.valor && mostrarBotao && <p className="mt-0.5 text-xs font-bold text-[#0E7A3B]">≈ {i.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} no seu bolso por venda</p>}
+                  {!!i.valor && mostrarBotao && (
+                    <p className="mt-0.5 text-xs font-bold text-[#0E7A3B]">
+                      {reaisC(i.valor)} no seu bolso por venda
+                      {i.assinante && <span className="font-semibold text-tf-suave"> · assinante {reaisC(i.assinante.valor)}</span>}
+                    </p>
+                  )}
                   {ehMes && (
                     <div className="mt-2">
                       <div className="flex justify-between gap-2 text-xs font-bold text-tf-suave">
@@ -108,9 +121,23 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
                   {!ehMes && <p className="mt-1 text-xs font-bold text-tf-suave">{feito ? 'Vendido hoje ✓' : 'Para hoje'}</p>}
                 </div>
                 {mostrarBotao && (
-                  <button type="button" disabled={ocupado} onClick={() => void vender(i)} className="tf-botao shrink-0 !min-h-[44px] !bg-[#0E7A3B] !px-4 text-sm">
-                    {ocupado ? '…' : ehMes ? '+1 vendi' : 'Vendi ✓'}
-                  </button>
+                  <div className="flex shrink-0 flex-col gap-1.5">
+                    <button type="button" disabled={ocupado} onClick={() => void vender(i)} className="tf-botao !min-h-[44px] !bg-[#0E7A3B] !px-4 text-sm">
+                      {ocupado ? '…' : ehMes ? '+1 vendi' : 'Vendi ✓'}
+                    </button>
+                    {i.assinante && (
+                      <button
+                        type="button"
+                        disabled={ocupado}
+                        onClick={() => void vender(i, true)}
+                        className="flex min-h-[44px] flex-col items-center justify-center rounded-full border-2 border-[#0E7A3B] px-3 text-sm font-extrabold leading-tight text-[#0E7A3B] disabled:opacity-50"
+                        aria-label={`${i.titulo}: vendi para assinante, com ${i.assinante.desconto}% de desconto`}
+                      >
+                        <span>{ocupado ? '…' : '+1 assinante'}</span>
+                        <span className="text-[10px] font-bold opacity-80">−{i.assinante.desconto.toLocaleString('pt-BR')}%</span>
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               {i.hoje > 0 && (
@@ -182,7 +209,7 @@ function Comemoracao({ valor, titulo, ganhoMes, aoFechar }: { valor: number; tit
       <p className="mt-3 text-base font-bold text-[#e9ffe4]">na sua comissão · {titulo}</p>
       {!!ganhoMes && ganhoMes > 0 && (
         <p className="mt-4 rounded-full border border-[#39FF14]/40 bg-black/30 px-4 py-2 text-sm font-bold text-[#e9ffe4]">
-          Já são ≈ <span style={{ color: NEON }}>R$ {reais2(ganhoMes)}</span> em extras este mês
+          Já são <span style={{ color: NEON }}>R$ {reais2(ganhoMes)}</span> em extras este mês
         </p>
       )}
       <p className="mt-8 text-xs text-[#e9ffe4]/60">Toque para continuar</p>
@@ -226,7 +253,7 @@ function Anel({ pct }: { pct: number }) {
   )
 }
 
-/** Quanto ele já ganhou em extras no mês (aproximado) e quanto falta para a meta. */
+/** Quanto ele já ganhou em extras no mês (valor de cada venda) e quanto falta para a meta. */
 function Dinheiro({ d }: { d: NonNullable<PlanoTela['dinheiro']> }) {
   const nivel = nivelPorId(d.nivel)
   const pct = d.meta ? Math.min(100, Math.round((d.ganho / d.meta) * 100)) : 0
@@ -239,10 +266,10 @@ function Dinheiro({ d }: { d: NonNullable<PlanoTela['dinheiro']> }) {
         <div className="min-w-0">
           <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#b9ffb0]">Seus extras este mês</p>
           <p className="mt-0.5 text-3xl font-black leading-tight" style={{ color: NEON, textShadow: '0 0 14px rgba(57,255,20,0.45)' }}>
-            ≈ {real(d.ganho)}
+            {real(d.ganho)}
           </p>
           <p className="text-sm text-white/75">
-            de ≈ {real(d.meta)}
+            de {real(d.meta)}
             {nivel ? ` · ${nivel.emoji} Plano ${nivel.rotulo}` : ''}
           </p>
         </div>
@@ -254,7 +281,7 @@ function Dinheiro({ d }: { d: NonNullable<PlanoTela['dinheiro']> }) {
             : '🏆 Meta do mês batida! Tudo o que vender agora é lucro a mais.'
           : `Faltam ${d.faltamVendas} venda${d.faltamVendas > 1 ? 's' : ''}${porDia ? `: cerca de ${porDia < 1 ? '1 a cada ' + Math.max(2, Math.round(1 / porDia)) + ' dias' : (Math.ceil(porDia * 10) / 10).toLocaleString('pt-BR') + ' por dia'}` : ''}.`}
       </p>
-      <p className="mt-1 text-[11px] text-white/55">Valores aproximados (assinantes pagam com desconto).</p>
+      {d.estimado && <p className="mt-1 text-[11px] text-white/55">Vendas de antes da atualização entram com o valor estimado.</p>}
     </div>
   )
 }

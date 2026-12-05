@@ -160,7 +160,7 @@ export async function montarEstado({ colaborador, empresa }: Ctx, gerar: boolean
     for (const a of assinadas ?? []) if (a.path && a.signedUrl) urls[a.path] = a.signedUrl
   }
 
-  const vendas = colaborador.eh_dono || !extrafixLiberado(empresa) ? null : await carregarPlano(colaborador.id, hoje, db)
+  const vendas = colaborador.eh_dono || !extrafixLiberado(empresa) ? null : await carregarPlano(colaborador.id, hoje, db, empresa.id)
 
   return {
     hoje,

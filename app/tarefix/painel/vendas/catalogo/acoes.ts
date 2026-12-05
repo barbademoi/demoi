@@ -66,13 +66,19 @@ export async function excluirItemCatalogo(id: string): Promise<Resultado> {
  * Clube de assinatura da barbearia (vale para todos os barbeiros): se tem,
  * quanto de desconto o assinante tem nos extras e quais já vêm inclusos.
  */
-export async function salvarClube(d: { clube: boolean; descontoPct: number; inclusos: string[] }): Promise<Resultado> {
+export async function salvarClube(d: { clube: boolean; descontoPct: number; inclusos: string[]; descontoProdutosPct?: number | null }): Promise<Resultado> {
   const s = await donoComExtrafix()
   if ('ok' in s) return s
   const clube = Boolean(d.clube)
   const desconto = clube ? Number(d.descontoPct) : 0
   if (!Number.isFinite(desconto) || desconto < 0 || desconto > 100) return { ok: false, erro: 'O desconto vai de 0 a 100%.' }
-  const { error } = await s.db.from('empresas').update({ clube, clube_desconto_pct: Math.round(desconto * 100) / 100 }).eq('id', s.empresa.id)
+  // produtos: null = sem desconto em produto (o dono não ligou)
+  const prod = clube && d.descontoProdutosPct !== null && d.descontoProdutosPct !== undefined ? Number(d.descontoProdutosPct) : null
+  if (prod !== null && (!Number.isFinite(prod) || prod < 0 || prod > 100)) return { ok: false, erro: 'O desconto nos produtos vai de 0 a 100%.' }
+  const { error } = await s.db
+    .from('empresas')
+    .update({ clube, clube_desconto_pct: Math.round(desconto * 100) / 100, clube_desconto_produtos_pct: prod === null ? null : Math.round(prod * 100) / 100 })
+    .eq('id', s.empresa.id)
   if (error) return { ok: false, erro: 'Não consegui salvar o clube.' }
   const inclusos = clube && Array.isArray(d.inclusos) ? d.inclusos.filter((x) => typeof x === 'string').slice(0, 200) : []
   const cat = () => s.db.from('extrafix_catalogo')

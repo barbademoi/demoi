@@ -11,9 +11,11 @@ type Props = {
   empresaId: string
   colaborador: { id: string; nome: string; funcao_id: string | null; foto_url: string | null }
   funcoes: { id: string; nome: string; ativo: boolean }[]
+  /** só Extrafix: sem o campo Função (é das tarefas) */
+  comFuncoes?: boolean
 }
 
-export function DadosColaborador({ empresaId, colaborador, funcoes }: Props) {
+export function DadosColaborador({ empresaId, colaborador, funcoes, comFuncoes = true }: Props) {
   const [nome, setNome] = useState(colaborador.nome)
   const [funcaoId, setFuncaoId] = useState(colaborador.funcao_id ?? '')
   const [foto, setFoto] = useState(colaborador.foto_url)
@@ -84,19 +86,21 @@ export function DadosColaborador({ empresaId, colaborador, funcoes }: Props) {
         <label className="tf-rotulo" htmlFor="d-nome">Nome</label>
         <input id="d-nome" className="tf-campo" value={nome} onChange={(e) => setNome(e.target.value)} />
       </div>
-      <div>
-        <Rotulo htmlFor="d-funcao" {...DICAS.funcao}>Função</Rotulo>
-        <select id="d-funcao" className="tf-campo" value={funcaoId} onChange={(e) => setFuncaoId(e.target.value)}>
-          <option value="">Sem função</option>
-          {funcoes
-            .filter((f) => f.ativo || f.id === colaborador.funcao_id)
-            .map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.nome}
-              </option>
-            ))}
-        </select>
-      </div>
+      {comFuncoes && (
+        <div>
+          <Rotulo htmlFor="d-funcao" {...DICAS.funcao}>Função</Rotulo>
+          <select id="d-funcao" className="tf-campo" value={funcaoId} onChange={(e) => setFuncaoId(e.target.value)}>
+            <option value="">Sem função</option>
+            {funcoes
+              .filter((f) => f.ativo || f.id === colaborador.funcao_id)
+              .map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.nome}
+                </option>
+              ))}
+          </select>
+        </div>
+      )}
       <Erro texto={erro} />
       <button type="submit" className="tf-botao w-full" disabled={pendente}>
         {pendente ? 'Salvando…' : 'Salvar dados'}

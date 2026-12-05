@@ -428,11 +428,11 @@ export async function recarregar(token: string): Promise<Resposta> {
 /* ====================================================================== */
 
 /** Vendeu um serviço do plano (check do dia ou +1 na cota do mês). */
-export async function venderPlano(token: string, itemId: string): Promise<Resposta> {
+export async function venderPlano(token: string, itemId: string, assinante = false): Promise<Resposta> {
   const ctx = await contexto(token)
   if ('ok' in ctx) return ctx
   if (!extrafixLiberado(ctx.empresa)) return { ok: false, erro: motivoBloqueio(ctx.empresa), estado: await montarEstado(ctx, false) }
-  const r = await registrarVenda({ colaboradorId: ctx.colaborador.id, empresaId: ctx.empresa.id }, itemId, hojeSP())
+  const r = await registrarVenda({ colaboradorId: ctx.colaborador.id, empresaId: ctx.empresa.id }, itemId, hojeSP(), undefined, { assinante: assinante === true })
   if (!r.ok) return { ok: false, erro: r.erro, estado: await montarEstado(ctx, false) }
   const estado = await montarEstado(ctx, false)
   if (r.venda) {

@@ -49,7 +49,7 @@ export function TelaHojeVendas({ v, hoje, entregas }: { v: VendasDia; hoje: stri
             linhas={[
               <>
                 <b className="text-white">{v.total.vendas}</b> venda{v.total.vendas === 1 ? '' : 's'}
-                {v.total.comissao > 0 && <> · comissão dos barbeiros ≈ {reais(v.total.comissao)}</>}
+                {v.total.comissao > 0 && <> · comissão dos barbeiros {v.estimado ? '≈ ' : ''}{reais(v.total.comissao)}</>}
               </>,
               <>
                 Em {mes}: <b className="text-white">{reais(v.totalMes.cheio)}</b> em {v.totalMes.vendas} venda{v.totalMes.vendas === 1 ? '' : 's'}
@@ -103,7 +103,10 @@ export function TelaHojeVendas({ v, hoje, entregas }: { v: VendasDia; hoje: stri
                     <span className="w-12 shrink-0 text-sm font-bold tabular-nums text-tf-suave">{f.hora}</span>
                     <span className="min-w-0 flex-1">
                       <b className="block truncate">{f.colaborador}</b>
-                      <span className="block truncate text-sm text-tf-suave">{f.servico}</span>
+                      <span className="block truncate text-sm text-tf-suave">
+                        {f.servico}
+                        {f.assinante && <span className="ml-1.5 rounded-full bg-[#0E7A3B]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#0E7A3B]">assinante</span>}
+                      </span>
                     </span>
                     <span className="shrink-0 font-black text-[#0E7A3B]">{reais(f.cheio)}</span>
                     {ehHoje && entregas && <ReenviarUmaVenda id={f.id} entrega={entregas[f.id] ?? null} />}
@@ -112,7 +115,10 @@ export function TelaHojeVendas({ v, hoje, entregas }: { v: VendasDia; hoje: stri
               </ul>
             )}
           </section>
-          <p className="text-xs text-tf-suave">Valor cheio aproximado (média do preço; assinantes pagam com desconto). A comissão é a parte do barbeiro.</p>
+          <p className="text-xs text-tf-suave">
+            Valor que o cliente pagou em cada venda (assinante já com o desconto do clube). A comissão é a parte do barbeiro.
+            {v.estimado && ' Vendas de antes da atualização entram com o valor estimado pelo preço do catálogo.'}
+          </p>
         </div>
       )}
     </>

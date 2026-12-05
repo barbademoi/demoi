@@ -21,9 +21,17 @@ const ABAS = [
 export function CabecalhoVendas({ aba }: { aba: (typeof ABAS)[number]['id'] }) {
   return (
     <>
-      <div className="xf-logo-modulo mb-4">
-        <LogoExtrafix tamanho={30} sobre="claro" />
-        <p className="mt-1.5 text-sm font-bold text-tf-suave">Plano de vendas da equipe</p>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="xf-logo-modulo">
+          <LogoExtrafix tamanho={30} sobre="claro" />
+          <p className="mt-1.5 text-sm font-bold text-tf-suave">Plano de vendas da equipe</p>
+        </div>
+        <Link href="/tarefix/painel/vendas/como-usar" className="flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-tf-borda px-3 text-sm font-bold text-tf-suave hover:bg-tf-marca-clara/50">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0E7A3B] text-xs font-black text-white" aria-hidden>
+            ?
+          </span>
+          Como usar
+        </Link>
       </div>
       <h1 className="sr-only">EXTRAFIX</h1>
       <nav className="mb-5 grid grid-cols-4 gap-1 rounded-2xl bg-tf-card p-1" aria-label="EXTRAFIX">

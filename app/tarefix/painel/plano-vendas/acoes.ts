@@ -31,23 +31,27 @@ export async function salvarItemPlano(colaboradorId: string, d: DadosItem): Prom
     if (!c) return { ok: false, erro: 'Esse item não está mais no catálogo.' }
     doCatalogo = camposParaPlano(c as ItemCatalogo)
   }
-  const titulo = (doCatalogo?.titulo ?? d.titulo).trim().slice(0, 120)
-  if (titulo.length < 2) return { ok: false, erro: 'Escolha o serviço ou produto do catálogo.' }
-  const tipo = d.tipo === 'mes' ? 'mes' : 'dia'
-  const meta = tipo === 'mes' ? Math.round(Number(d.meta_mes)) : null
-  if (tipo === 'mes' && (!Number.isFinite(meta) || (meta as number) < 1 || (meta as number) > 999)) return { ok: false, erro: 'Quantas vendas no mês? (1 a 999)' }
+  // Todo item é meta do mês e vem do catálogo (preço, comissão e frase moram lá).
+  // Item antigo, de antes do catálogo: só a meta e o ativo mudam.
+  const meta = Math.round(Number(d.meta_mes))
+  if (!Number.isFinite(meta) || meta < 1 || meta > 999) return { ok: false, erro: 'Quantas vendas no mês? (1 a 999)' }
+  if (!doCatalogo) {
+    if (!d.id) return { ok: false, erro: 'Escolha o serviço ou produto do catálogo.' }
+    const { error } = await r.s.db.from('plano_vendas_itens').update({ tipo: 'mes', dias_semana: [], meta_mes: meta, ativo: d.ativo !== false }).eq('id', d.id).eq('colaborador_id', colaboradorId)
+    if (error) return { ok: false, erro: 'Não consegui salvar.' }
+    revalidatePath('/tarefix/painel/plano-vendas')
+    return { ok: true }
+  }
   const linha = {
+    ...doCatalogo,
+    titulo: doCatalogo.titulo.trim().slice(0, 120),
     empresa_id: r.s.empresa.id,
     colaborador_id: colaboradorId,
-    titulo,
-    dica: d.dica.trim().slice(0, 240) || null,
-    tipo,
-    dias_semana: tipo === 'dia' ? diasValidos(d.dias_semana) : [],
+    catalogo_id: d.catalogo_id,
+    tipo: 'mes',
+    dias_semana: [],
     meta_mes: meta,
     ativo: d.ativo !== false,
-    comissao: d.comissao !== null && Number.isFinite(Number(d.comissao)) && Number(d.comissao) > 0 ? Math.min(9999, Math.round(Number(d.comissao) * 100) / 100) : null,
-    rapido: Boolean(d.rapido),
-    ...(doCatalogo ? { ...doCatalogo, titulo, dica: doCatalogo.dica, catalogo_id: d.catalogo_id } : {}),
   }
   const q = r.s.db.from('plano_vendas_itens')
   const { error } = d.id ? await q.update(linha).eq('id', d.id).eq('colaborador_id', colaboradorId) : await q.insert(linha)
