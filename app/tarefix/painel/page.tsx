@@ -10,11 +10,13 @@ import { carregarVendasDia, temPlanoVendas } from '@/lib/tarefix/vendasPainel'
 import { extrafixLiberado } from '@/lib/tarefix/extrafix'
 import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { BoasVindasExtrafix } from '@/components/extrafix/BoasVindasExtrafix'
+import OfertaAppsCard from '@/components/apps/OfertaAppsCard'
+import { appsDaConta } from '@/lib/apps/conta'
 
 export const metadata = { title: 'Hoje' }
 
 export default async function PainelHoje({ searchParams }: { searchParams: { c?: string; d?: string } }) {
-  const { db, dono, empresa } = await exigirDono()
+  const { db, dono, empresa, userId } = await exigirDono()
   exigirTarefix(empresa)
   const [funcoes, colaboradores, modelos] = await Promise.all([
     db.from('funcoes').select('*', { count: 'exact', head: true }),
@@ -113,6 +115,7 @@ export default async function PainelHoje({ searchParams }: { searchParams: { c?:
         </Link>
       )}
       {painel && <PainelHojeCliente painel={painel} destaque={searchParams.c ?? null} />}
+      {ehHoje && <OfertaAppsCard onde="tarefix" tema="tf" tem={await appsDaConta(userId).catch(() => null)} className="mt-6" />}
     </>
   )
 }

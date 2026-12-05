@@ -16,9 +16,8 @@ import { contarCondutaNaoLidas } from '@/lib/conduta/unread'
 import type { BrindoletaStatus } from '@/lib/brindoleta/config'
 import PreviewPlusModal from './PreviewPlusModal'
 import BrindoletaLaunchModal from './BrindoletaLaunchModal'
-import TarefixLaunchModal from '@/components/tarefixModulo/TarefixLaunchModal'
-import ExtrafixLaunchModal from '@/components/tarefixModulo/ExtrafixLaunchModal'
-import { deveOfertarExtrafix } from '@/app/dashboard/tarefix/actions'
+import MeusApps from '@/components/apps/MeusApps'
+import OfertaAppsPopup from '@/components/apps/OfertaAppsPopup'
 
 const COMPORTAMENTO_HREF = '/dashboard/comportamento'
 
@@ -87,18 +86,6 @@ const navItems: NavItem[] = [
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
         <circle cx="12" cy="12" r="10" />
         <polygon points="10 8 16 12 10 16 10 8" />
-      </svg>
-    ),
-  },
-  {
-    href: '/dashboard/tarefix',
-    label: 'Tarefix',
-    badge: 'NOVO',
-    destaque: true,
-    icon: (
-      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden>
-        <circle cx="12" cy="12" r="10" fill="#5B3DF5" />
-        <path d="M7.5 12.4l3 3 6-6.3" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     ),
   },
@@ -345,6 +332,10 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
 
         {/* Nav */}
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+          {/* Meus apps: BarberMeta, Tarefix e Extrafix com o mesmo login */}
+          <div className="mb-2 border-b border-border pb-3">
+            <MeusApps onde="barbermeta" tema="bm" aoNavegar={() => setOpen(false)} />
+          </div>
           {navItems.map((item) => {
             // Item de PREVIEW restrito: só aparece pra quem tem acesso
             // (allowlist). Enquanto verifica (undefined) fica escondido.
@@ -659,8 +650,7 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
       </aside>
 
       <BrindoletaLaunchModal status={brindoletaStatus} />
-      <TarefixLaunchModal />
-      <ExtrafixLaunchModal onde="barbermeta" ofertar={deveOfertarExtrafix} />
+      <OfertaAppsPopup onde="barbermeta" paginas={['/dashboard']} />
       <PreviewPlusModal open={showPreview} onClose={() => setShowPreview(false)} />
     </>
   )

@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation'
 import { Logo } from './Logo'
 import { BotaoAtualizar } from './BotaoAtualizar'
 import { LogoExtrafix } from '@/components/extrafix/Logo'
+import MeusApps from '@/components/apps/MeusApps'
+import type { AppsDaConta } from '@/lib/apps/regras'
 
 const I_HOJE = { href: '/tarefix/painel', rotulo: 'Hoje', icone: 'M4 12l8-8 8 8M6 10v10h12V10' }
 const I_MES = { href: '/tarefix/painel/mes', rotulo: 'Mês', icone: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z' }
@@ -79,14 +81,14 @@ export function Sininho({ naoLidos }: { naoLidos: number }) {
 }
 
 /** Barra inferior no celular; coluna lateral no desktop. */
-export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extrafix = false, soExtrafix = false }: { nomeEmpresa: string; naoLidos: number; admin?: boolean; equipe?: boolean; extrafix?: boolean; soExtrafix?: boolean }) {
+export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extrafix = false, soExtrafix = false, apps = null }: { nomeEmpresa: string; naoLidos: number; admin?: boolean; equipe?: boolean; extrafix?: boolean; soExtrafix?: boolean; apps?: AppsDaConta | null }) {
   const pathname = usePathname() ?? ''
   const base = equipe ? [ITENS[0], I_MEU_DIA, ...ITENS.slice(1, 5), extrafix ? I_VENDAS : I_VENDAS_BLOQUEADO, ...ITENS.slice(5)] : [I_MEU_DIA, ITENS[4], ITENS[3], ITENS[6]]
   const itens = soExtrafix ? [X_HOJE, X_MES, X_PLANOS, X_CATALOGO, X_COMO, ITENS[3], ITENS[6]] : [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA]
   const celular = soExtrafix ? [X_HOJE, X_PLANOS, X_CATALOGO, ITENS[3], ITENS[6]] : equipe ? ITENS_CELULAR : ITENS_CELULAR_SOLO
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-tf-borda bg-tf-card px-4 py-6 lg:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto border-r border-tf-borda bg-tf-card px-4 py-6 lg:flex">
         <div className="flex items-center justify-between pl-3">
           <Link href={soExtrafix ? X_HOJE.href : '/tarefix/painel'}>{soExtrafix ? <LogoExtrafix tamanho={24} sobre="claro" /> : <Logo className="text-3xl" />}</Link>
           <div className="flex items-center">
@@ -109,6 +111,10 @@ export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extra
             </Link>
           ))}
         </nav>
+        {/* Meus apps: BarberMeta, Tarefix e Extrafix com o mesmo login */}
+        <div className="mt-6 border-t border-tf-borda pt-4">
+          <MeusApps onde={soExtrafix ? 'extrafix' : 'tarefix'} tema="tf" tem={apps} />
+        </div>
       </aside>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-tf-borda bg-tf-card pb-[env(safe-area-inset-bottom)] lg:hidden">

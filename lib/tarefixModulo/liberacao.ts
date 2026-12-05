@@ -13,8 +13,8 @@ export async function garantirTarefixDoDono(d: { userId: string; email: string; 
   const db = createTarefixAdmin()
   const { data: dono } = await db.from('donos').select('id, empresa_id').eq('id', d.userId).maybeSingle()
   if (dono) {
-    // reativa se estava suspenso
-    await db.from('empresas').update({ ativo: true }).eq('id', dono.empresa_id)
+    // reativa se estava suspenso e liga as tarefas (a conta pode ser só Extrafix)
+    await db.from('empresas').update({ ativo: true, tarefix: true }).eq('id', dono.empresa_id)
     return { ok: true, criado: false }
   }
   const nome = (d.nomeDono?.trim() || d.email.split('@')[0]).slice(0, 80) || 'Dono'

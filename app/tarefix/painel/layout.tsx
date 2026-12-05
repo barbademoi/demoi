@@ -9,7 +9,9 @@ import { contarEquipe } from '@/lib/tarefix/meuDia'
 import { SincronizarPushDono } from '@/components/tarefix/SincronizarPushDono'
 import { LogoExtrafix } from '@/components/extrafix/Logo'
 import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
-import ExtrafixLaunchModal from '@/components/tarefixModulo/ExtrafixLaunchModal'
+import OfertaAppsPopup from '@/components/apps/OfertaAppsPopup'
+import MeusApps from '@/components/apps/MeusApps'
+import { appsDaConta } from '@/lib/apps/conta'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,21 +31,23 @@ export default async function PainelLayout({ children }: { children: React.React
   const { empresa, userId } = await exigirDono()
   // Resumo do fechamento (sem cron): gravado na primeira abertura do painel depois do horário.
   await garantirResumoDiario(empresa)
-  const [naoLidos, admin, equipe] = await Promise.all([contarAvisosNaoLidos(empresa.id), ehAdmin(userId), contarEquipe(empresa.id)])
+  const [naoLidos, admin, equipe, apps] = await Promise.all([contarAvisosNaoLidos(empresa.id), ehAdmin(userId), contarEquipe(empresa.id), appsDaConta(userId).catch(() => null)])
+  const onde = tarefixLiberado(empresa) ? 'tarefix' : 'extrafix'
   return (
     <div className="min-h-dvh lg:pl-60" data-marca={tarefixLiberado(empresa) ? undefined : 'extrafix'}>
       <SincronizarPushDono />
-      {/* popup do Extrafix no painel do Tarefix (quem ainda não tem o Extrafix) */}
-      {!extrafixLiberado(empresa) && <ExtrafixLaunchModal onde="tarefix" paginas={['/tarefix/painel']} ofertar={true} />}
+      {/* oferta cruzada: o app que a conta ainda não tem (BarberMeta, Tarefix ou Extrafix) */}
+      <OfertaAppsPopup onde={onde} paginas={['/tarefix/painel', '/tarefix/painel/vendas', '/tarefix/painel/meu-dia']} tem={apps} />
       <header className="flex items-center justify-between px-4 pt-5 lg:hidden">
         {tarefixLiberado(empresa) ? <Logo className="text-2xl" /> : <LogoExtrafix tamanho={22} sobre="claro" />}
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm text-tf-suave">{empresa.nome}</span>
           <BotaoAtualizar intervaloSeg={60} />
+          <MeusApps onde={onde} tema="tf" tem={apps} variante="botao" />
           <Sininho naoLidos={naoLidos} />
         </div>
       </header>
-      <Nav nomeEmpresa={empresa.nome} naoLidos={naoLidos} admin={admin} equipe={equipe > 0} extrafix={extrafixLiberado(empresa)} soExtrafix={!tarefixLiberado(empresa)} />
+      <Nav nomeEmpresa={empresa.nome} naoLidos={naoLidos} admin={admin} equipe={equipe > 0} extrafix={extrafixLiberado(empresa)} soExtrafix={!tarefixLiberado(empresa)} apps={apps} />
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 lg:px-8 lg:pb-12 lg:pt-10">{children}</main>
     </div>
   )

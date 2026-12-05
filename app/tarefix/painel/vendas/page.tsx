@@ -11,12 +11,14 @@ import { extrafixLiberado, extrafixVencido, tarefixLiberado } from '@/lib/tarefi
 import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { BoasVindasExtrafix } from '@/components/extrafix/BoasVindasExtrafix'
 import { FIM_DO_AVISO } from '@/components/extrafix/AvisoImplantacao'
+import OfertaAppsCard from '@/components/apps/OfertaAppsCard'
+import { appsDaConta } from '@/lib/apps/conta'
 
 export const metadata = { title: 'EXTRAFIX · Hoje' }
 export const dynamic = 'force-dynamic'
 
 export default async function VendasHoje({ searchParams }: { searchParams: { d?: string } }) {
-  const { empresa } = await exigirDono()
+  const { empresa, userId } = await exigirDono()
   if (!extrafixLiberado(empresa)) return <ExtrafixBloqueado vencidoEm={extrafixVencido(empresa) ? empresa.extrafix_ate : null} />
   const hoje = hojeSP()
   const d = searchParams.d
@@ -57,6 +59,7 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
       {boasVindas}
       {card}
       {tela}
+      {dia === hoje && <OfertaAppsCard onde="extrafix" tema="tf" tem={await appsDaConta(userId).catch(() => null)} className="mt-6" />}
     </>
   )
 }
