@@ -1,6 +1,7 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { anoMesDe, fimDoMes } from '@/lib/tarefix/datas'
-import { montarPlano, PARTE_DO_BARBEIRO, precoDe, valeHoje, valorDe, type ConfigPlano, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { cheioDoRegistro, comissaoDoRegistro, descontoDoAssinante, montarPlano, PARTE_DO_BARBEIRO, precoDe, valeHoje, valorDaVenda, valorDe, type CatalogoValor, type Clube, type ConfigPlano, type ContextoVenda, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { clubeDaEmpresa } from '@/lib/tarefix/catalogoRegras'
 
 export * from '@/lib/tarefix/planoVendasRegras'
 
@@ -26,32 +27,79 @@ export async function lerConfig(colaboradorId: string, db: Db): Promise<ConfigPl
   return (data as ConfigPlano | null) ?? null
 }
 
+export type RegistroGravado = { id: string; item_id: string; data: string; criado_em: string; preco: number | string | null; comissao: number | string | null; assinante: boolean; desconto_pct: number | string | null; pelo_dono: boolean }
+export const CAMPOS_REGISTRO = 'id, item_id, data, criado_em, preco, comissao, assinante, desconto_pct, pelo_dono'
+
 /** Vendas do mês (de `hoje`) do colaborador. */
 export async function lerRegistrosMes(colaboradorId: string, hoje: string, db: Db) {
   const mes = anoMesDe(hoje)
-  const { data } = await db.from('plano_vendas_registros').select('id, item_id, data, criado_em').eq('colaborador_id', colaboradorId).gte('data', `${mes}-01`).lte('data', fimDoMes(mes))
-  return (data ?? []) as { id: string; item_id: string; data: string; criado_em: string }[]
+  const { data } = await db.from('plano_vendas_registros').select(CAMPOS_REGISTRO).eq('colaborador_id', colaboradorId).gte('data', `${mes}-01`).lte('data', fimDoMes(mes))
+  return (data ?? []) as RegistroGravado[]
 }
 
-export async function carregarPlano(colaboradorId: string, hoje: string, db: Db = createTarefixAdmin()): Promise<PlanoTela | null> {
+/** Clube da barbearia e o preço/comissão do catálogo de cada item (para o valor exato da venda). */
+export async function contextoVenda(empresaId: string, itens: Pick<ItemPlano, 'catalogo_id'>[], db: Db): Promise<{ clube: Clube | null; catalogo: Map<string, CatalogoValor> }> {
+  const ids = Array.from(new Set(itens.map((i) => i.catalogo_id).filter((x): x is string => Boolean(x))))
+  const [{ data: emp }, { data: cat }] = await Promise.all([
+    db.from('empresas').select('clube, clube_desconto_pct, clube_desconto_produtos_pct').eq('id', empresaId).maybeSingle(),
+    ids.length ? db.from('extrafix_catalogo').select('id, preco, comissao_pct, comissao, incluso_clube').in('id', ids) : Promise.resolve({ data: [] as (CatalogoValor & { id: string })[] }),
+  ])
+  return { clube: emp ? clubeDaEmpresa(emp) : null, catalogo: new Map(((cat ?? []) as (CatalogoValor & { id: string })[]).map((c) => [c.id, c])) }
+}
+
+/** O item com o que só o catálogo sabe (incluso no clube, comissão em %). */
+function comDadosDoCatalogo<T extends ItemPlano>(i: T, ctx: ContextoVenda): T {
+  const c = i.catalogo_id ? ctx.catalogo?.get(i.catalogo_id) : undefined
+  if (!c) return i
+  return { ...i, incluso_clube: Boolean(c.incluso_clube), comissao_por_pct: c.comissao_pct !== null && c.comissao_pct !== undefined && c.comissao_pct !== '' }
+}
+
+export async function carregarPlano(colaboradorId: string, hoje: string, db: Db = createTarefixAdmin(), empresaId?: string): Promise<PlanoTela | null> {
   const [itens, cfg, regs] = await Promise.all([lerItens(colaboradorId, db), lerConfig(colaboradorId, db), lerRegistrosMes(colaboradorId, hoje, db)])
   if (!itens.length) return null
-  return montarPlano(itens, regs, cfg, hoje)
+  // com a empresa: botão do assinante e valores exatos do catálogo (o lembrete não precisa)
+  const ctx: ContextoVenda = empresaId ? await contextoVenda(empresaId, itens, db) : {}
+  return montarPlano(itens.map((i) => comDadosDoCatalogo(i, ctx)), regs, cfg, hoje, ctx)
 }
 
 /** Colaborador tocou "vendi". 'dia': uma vez por dia; 'mes': até bater a cota. */
-export type Venda = { titulo: string; tipo: 'dia' | 'mes'; feitas: number; meta: number; valor?: number; preco?: number | null; registroId?: string }
+export type Venda = { titulo: string; tipo: 'dia' | 'mes'; feitas: number; meta: number; valor?: number; preco?: number | null; registroId?: string; assinante?: boolean; desconto?: number }
 
-export async function registrarVenda(ctx: { colaboradorId: string; empresaId: string }, itemId: string, hoje: string, db: Db = createTarefixAdmin()): Promise<{ ok: true; venda?: Venda } | { ok: false; erro: string }> {
+/**
+ * Colaborador tocou "+1 vendi" (ou "+1 assinante"). Grava o valor exato da
+ * venda: o preço que o cliente pagou (com o desconto do clube, se assinante)
+ * e a comissão do barbeiro, tirados do catálogo NESTE momento.
+ * `data` = dia da venda (hoje; ou um dia anterior quando marcada depois).
+ */
+export async function registrarVenda(
+  ctx: { colaboradorId: string; empresaId: string },
+  itemId: string,
+  hoje: string,
+  db: Db = createTarefixAdmin(),
+  opcoes: { assinante?: boolean; data?: string; peloDono?: boolean } = {},
+): Promise<{ ok: true; venda?: Venda } | { ok: false; erro: string }> {
   const { data: item } = await db.from('plano_vendas_itens').select('*').eq('id', itemId).eq('colaborador_id', ctx.colaboradorId).maybeSingle()
-  if (!item || !valeHoje(item as ItemPlano, hoje)) return { ok: false, erro: 'Este serviço não está no seu plano de hoje.' }
-  const regs = (await lerRegistrosMes(ctx.colaboradorId, hoje, db)).filter((r) => r.item_id === itemId)
-  if (item.tipo === 'dia' && regs.some((r) => r.data === hoje)) return { ok: true }
+  const data = opcoes.data ?? hoje
+  if (!item || !(data === hoje ? valeHoje(item as ItemPlano, hoje) : (item as ItemPlano).ativo || opcoes.peloDono)) return { ok: false, erro: 'Este serviço não está no seu plano de hoje.' }
+  const regs = (await lerRegistrosMes(ctx.colaboradorId, data, db)).filter((r) => r.item_id === itemId)
+  if (item.tipo === 'dia' && regs.some((r) => r.data === data)) return { ok: true }
+  const vc = await contextoVenda(ctx.empresaId, [item as ItemPlano], db)
+  const it = comDadosDoCatalogo(item as ItemPlano, vc)
+  const cat = it.catalogo_id ? vc.catalogo.get(it.catalogo_id) ?? null : null
+  const desconto = opcoes.assinante ? descontoDoAssinante(it, vc.clube) : 0
+  const v = valorDaVenda(it, cat, desconto)
   // meta do mês não trava: pode vender acima da quantidade (compensa os outros serviços)
-  const { data: novo, error } = await db.from('plano_vendas_registros').insert({ empresa_id: ctx.empresaId, colaborador_id: ctx.colaboradorId, item_id: itemId, data: hoje }).select('id').single()
+  const { data: novo, error } = await db
+    .from('plano_vendas_registros')
+    .insert({ empresa_id: ctx.empresaId, colaborador_id: ctx.colaboradorId, item_id: itemId, data, preco: v.preco, comissao: v.comissao, assinante: desconto > 0, desconto_pct: desconto, pelo_dono: Boolean(opcoes.peloDono) })
+    .select('id')
+    .single()
   if (error) return { ok: false, erro: 'Não consegui registrar. Confira a internet.' }
   const doMes = regs.length + 1
-  return { ok: true, venda: { titulo: item.titulo, tipo: item.tipo, feitas: item.tipo === 'mes' ? doMes : 1, meta: item.tipo === 'mes' ? Math.max(1, item.meta_mes ?? 1) : 1, valor: valorDe(item as ItemPlano), preco: precoDe(item as ItemPlano), registroId: (novo as { id?: string } | null)?.id } }
+  return {
+    ok: true,
+    venda: { titulo: item.titulo, tipo: item.tipo, feitas: item.tipo === 'mes' ? doMes : 1, meta: item.tipo === 'mes' ? Math.max(1, item.meta_mes ?? 1) : 1, valor: v.comissao, preco: v.preco, registroId: (novo as { id?: string } | null)?.id, assinante: desconto > 0, desconto },
+  }
 }
 
 /** Texto do aviso ao dono quando o colaborador vende (serviço sem valor em R$). */
@@ -82,9 +130,10 @@ export function avisosDaVenda(nome: string, v: Venda): { dono: AvisoVenda; colab
   const cheio = v.preco && v.preco > 0 ? v.preco : Math.round((comissao / PARTE_DO_BARBEIRO) * 100) / 100
   const titulo = '💰 Venda aprovada!'
   const img = (q: string, valor: number) => `/tarefix/api/push/valor?q=${q}&v=${num(valor)}&s=${encodeURIComponent(v.titulo.slice(0, 40))}&d=3`
+  const ass = v.assinante ? ' · assinante' : ''
   return {
-    dono: { titulo, corpo: `${v.titulo} · ${reais(cheio)}`, imagem: img('dono', cheio) },
-    colaborador: { titulo, corpo: `${v.titulo} · ${reais(comissao)}`, imagem: img('colab', comissao) },
+    dono: { titulo, corpo: `${v.titulo} · ${reais(cheio)}${ass}`, imagem: img('dono', cheio) },
+    colaborador: { titulo, corpo: `${v.titulo} · ${reais(comissao)}${ass}`, imagem: img('colab', comissao) },
   }
 }
 
@@ -100,7 +149,8 @@ export async function desfazerVenda(
   const { data: item } = await db.from('plano_vendas_itens').select('*').eq('id', itemId).maybeSingle()
   const { error } = await db.from('plano_vendas_registros').delete().eq('id', regs[0].id).eq('colaborador_id', colaboradorId)
   if (error) return { ok: false, erro: 'Não consegui desfazer.' }
-  return { ok: true, desfeita: item ? { registroId: regs[0].id, titulo: item.titulo, valor: valorDe(item as ItemPlano), preco: precoDe(item as ItemPlano) } : undefined }
+  const r = regs[0]
+  return { ok: true, desfeita: item ? { registroId: r.id, titulo: item.titulo, valor: comissaoDoRegistro(r, item as ItemPlano), preco: cheioDoRegistro(r, item as ItemPlano) || null } : undefined }
 }
 
 /** Aviso ao dono quando o barbeiro desfaz uma venda (o "Venda aprovada!" já tinha saído). */

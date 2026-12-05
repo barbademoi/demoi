@@ -5,7 +5,7 @@ import { CONFIG_PADRAO, lerConfig, lerItens, lerRegistrosMes } from '@/lib/taref
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { CabecalhoVendas } from '../vendas/Partes'
 import { ExtrafixBloqueado } from '../vendas/Bloqueado'
-import { extrafixLiberado, extrafixVencido } from '@/lib/tarefix/extrafix'
+import { extrafixLiberado, extrafixVencido, tarefixLiberado } from '@/lib/tarefix/extrafix'
 import { EditorPlano } from './EditorPlano'
 import { clubeDaEmpresa, comCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 
@@ -60,6 +60,7 @@ export default async function PlanoVendasPage({ searchParams }: { searchParams: 
               hoje={hoje}
               catalogo={(catalogo ?? []) as ItemCatalogo[]}
               clube={clubeDaEmpresa(empresa)}
+              comTarefas={tarefixLiberado(empresa)}
             />
           )}
         </>

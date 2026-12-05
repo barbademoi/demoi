@@ -78,7 +78,7 @@ function LinhaMeses({ rotulo, sub, meses, valores, aoMudar, media, reais }: { ro
 type Linha = { fac: -1 | 0 | 1; faz: boolean }
 /** Últimos meses como o dono digita (texto de cada campo, do mês mais antigo ao mais recente). */
 type Meses = { atend: string[]; extras: string[]; itens: Record<string, string[]> }
-export type ClubeLocal = { tem: boolean | null; desconto: string; inclusos: string[] }
+export type ClubeLocal = { tem: boolean | null; desconto: string; inclusos: string[]; produtos: boolean; descontoProdutos: string }
 type Passo = 'hoje' | 'faz' | 'agenda' | 'plano'
 
 const TITULOS: Record<Passo, string> = { hoje: 'Como ele está hoje', faz: 'O que ele faz', agenda: 'Agenda', plano: 'Plano indicado' }
@@ -103,19 +103,25 @@ const EFEITO_AGENDA: Record<Agenda, string> = {
 
 const tipoDoItem = (i: ItemPlano) => (naturezaDe(i) === 'produto' ? 'produto' : i.rapido ? '⚡ feito na hora' : '📅 precisa de horário')
 
+const pct = (v: string) => Math.min(100, Math.max(0, Number(v) || 0))
 export const clubeLocalDe = (c: Clube | null, catalogo: Pick<ItemCatalogo, 'id' | 'incluso_clube'>[]): ClubeLocal => ({
   tem: c ? c.ativo : null,
   desconto: c?.ativo && c.descontoPct ? String(c.descontoPct) : '',
   inclusos: catalogo.filter((x) => x.incluso_clube).map((x) => x.id),
+  produtos: Boolean(c?.ativo && c.descontoProdutosPct !== null && c.descontoProdutosPct !== undefined),
+  descontoProdutos: c?.ativo && c.descontoProdutosPct ? String(c.descontoProdutosPct) : '',
 })
-export const clubeDoLocal = (l: ClubeLocal): Clube | null => (l.tem === null ? null : { ativo: l.tem, descontoPct: l.tem ? Math.min(100, Math.max(0, Number(l.desconto) || 0)) : 0 })
-export const salvarClubeLocal = (l: ClubeLocal) => salvarClube({ clube: Boolean(l.tem), descontoPct: Number(l.desconto) || 0, inclusos: l.inclusos })
+export const clubeDoLocal = (l: ClubeLocal): Clube | null =>
+  l.tem === null ? null : { ativo: l.tem, descontoPct: l.tem ? pct(l.desconto) : 0, descontoProdutosPct: l.tem && l.produtos ? pct(l.descontoProdutos) : null }
+export const salvarClubeLocal = (l: ClubeLocal) =>
+  salvarClube({ clube: Boolean(l.tem), descontoPct: Number(l.desconto) || 0, inclusos: l.inclusos, descontoProdutosPct: l.produtos ? Number(l.descontoProdutos) || 0 : null })
 
 export function resumoClube(c: Clube | null, inclusos: string[]): string {
   if (!c) return 'Clube de assinatura: ainda não respondido.'
   if (!c.ativo) return 'A barbearia não tem clube de assinatura.'
-  const desc = c.descontoPct > 0 ? `assinante tem ${c.descontoPct.toLocaleString('pt-BR')}% de desconto nos extras` : 'assinante paga os extras com preço cheio'
-  return `Clube: ${desc}${inclusos.length ? ` · já inclusos: ${inclusos.join(', ')}` : ''}.`
+  const desc = c.descontoPct > 0 ? `assinante tem ${c.descontoPct.toLocaleString('pt-BR')}% de desconto nos serviços extras` : 'assinante paga os serviços extras com preço cheio'
+  const prod = c.descontoProdutosPct ? ` e ${c.descontoProdutosPct.toLocaleString('pt-BR')}% nos produtos` : ''
+  return `Clube: ${desc}${prod}${inclusos.length ? ` · já inclusos: ${inclusos.join(', ')}` : ''}.`
 }
 
 /** Clube de assinatura da barbearia (o mesmo no roteiro e no Catálogo). */
@@ -147,14 +153,49 @@ export function EditorClube({ valor, aoMudar, servicos }: { valor: ClubeLocal; a
         <>
           <div>
             <label className="tf-rotulo" htmlFor="clube-desc">
-              Desconto do assinante nos extras
+              Desconto do assinante nos serviços extras
             </label>
             <div className="flex items-center gap-2">
-              <input id="clube-desc" type="number" min={0} max={100} inputMode="numeric" className="tf-campo max-w-[110px]" value={valor.desconto} onChange={(e) => aoMudar({ ...valor, desconto: e.target.value })} placeholder="0" />
+              <input id="clube-desc" type="number" min={0} max={100} inputMode="decimal" className="tf-campo max-w-[110px]" value={valor.desconto} onChange={(e) => aoMudar({ ...valor, desconto: e.target.value })} placeholder="0" />
               <span className="font-bold text-tf-suave">%</span>
             </div>
-            <p className="mt-1 text-xs text-tf-suave">Deixe 0 se o assinante paga o preço cheio nos extras.</p>
+            <p className="mt-1 text-xs text-tf-suave">Deixe 0 se o assinante paga o preço cheio nos serviços extras.</p>
           </div>
+          <div>
+            <span className="tf-rotulo">O assinante tem desconto nos produtos?</span>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  [false, 'Não, paga cheio'],
+                  [true, 'Sim, tem desconto'],
+                ] as const
+              ).map(([v, t]) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={valor.produtos === v}
+                  onClick={() => aoMudar({ ...valor, produtos: v })}
+                  className={`min-h-[48px] rounded-xl border px-3 text-sm font-bold ${valor.produtos === v ? 'border-tf-marca bg-tf-marca-clara' : 'border-tf-borda text-tf-suave'}`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            {valor.produtos && (
+              <div className="mt-2">
+                <label className="tf-rotulo" htmlFor="clube-desc-prod">
+                  Desconto nos produtos
+                </label>
+                <div className="flex items-center gap-2">
+                  <input id="clube-desc-prod" type="number" min={0} max={100} inputMode="decimal" className="tf-campo max-w-[110px]" value={valor.descontoProdutos} onChange={(e) => aoMudar({ ...valor, descontoProdutos: e.target.value })} placeholder="0" />
+                  <span className="font-bold text-tf-suave">%</span>
+                </div>
+              </div>
+            )}
+          </div>
+          <p className="rounded-xl bg-tf-marca-clara px-3 py-2 text-xs text-tf-marca-texto">
+            Com desconto, o barbeiro ganha um segundo botão, <b>+1 assinante</b>: a venda entra com o preço que o assinante pagou, e a comissão em % cai junto.
+          </p>
           {servicos.length > 0 && (
             <div>
               <span className="tf-rotulo">Algum extra já vem incluso na assinatura?</span>

@@ -1,5 +1,5 @@
 import { anoMesDe } from '@/lib/tarefix/datas'
-import { cheioDe, dinheiroDoMes, resumoVendasMes, valorDe, type ConfigPlano, type ItemPlano, type NivelId, type ResumoVendaMes } from '@/lib/tarefix/planoVendasRegras'
+import { cheioDoRegistro, comissaoDoRegistro, dinheiroDoMes, resumoVendasMes, temValor, type ConfigPlano, type ItemPlano, type NivelId, type ResumoVendaMes, type ValoresRegistro } from '@/lib/tarefix/planoVendasRegras'
 
 /**
  * Painel do dono › PLANO DE VENDAS (separado das tarefas).
@@ -9,9 +9,9 @@ import { cheioDe, dinheiroDoMes, resumoVendasMes, valorDe, type ConfigPlano, typ
  */
 
 export type ColabVendas = { id: string; nome: string; foto_url: string | null; /** tem notificações ativas no celular */ avisos?: boolean; /** o celular parou de confirmar os avisos */ avisosMudos?: boolean }
-export type RegistroVenda = { id: string; colaborador_id: string; item_id: string; data: string; criado_em: string }
+export type RegistroVenda = { id: string; colaborador_id: string; item_id: string; data: string; criado_em: string; pelo_dono?: boolean | null } & ValoresRegistro
 
-export type VendaFeed = { id: string; hora: string; colaboradorId: string; colaborador: string; servico: string; cheio: number; comissao: number }
+export type VendaFeed = { id: string; hora: string; colaboradorId: string; colaborador: string; servico: string; cheio: number; comissao: number; assinante: boolean }
 
 export type ProgressoMes = { ganho: number; meta: number; nivel: NivelId | null; faltamVendas: number; pct: number }
 
@@ -35,6 +35,8 @@ export type BarbeiroDia = {
 
 export type VendasDia = {
   dia: string
+  /** alguma venda (antiga) sem valor gravado: o total é estimado */
+  estimado: boolean
   total: { vendas: number; cheio: number; comissao: number }
   totalMes: { vendas: number; cheio: number }
   feed: VendaFeed[]
@@ -42,6 +44,9 @@ export type VendasDia = {
 }
 
 const soma = (xs: number[]) => Math.round(xs.reduce((n, x) => n + x, 0) * 100) / 100
+/** Valor que entrou na barbearia e comissão de cada venda (gravados na hora; antiga: pelo item). */
+const cheioR = (r: RegistroVenda, item: Map<string, ItemPlano>) => cheioDoRegistro(r, item.get(r.item_id))
+const comissaoR = (r: RegistroVenda, item: Map<string, ItemPlano>) => comissaoDoRegistro(r, item.get(r.item_id))
 
 function progresso(itens: ItemPlano[], doMes: { item_id: string; data: string }[], cfg: ConfigPlano | null, ate: string): ProgressoMes | null {
   const d = dinheiroDoMes(itens, doMes, cfg, ate)
@@ -95,11 +100,11 @@ export function montarVendasDia(
       avisosMudos: c.avisosMudos === true,
       folga: emFolga.has(c.id),
       vendas: hoje.length,
-      cheio: soma(hoje.map((r) => (item.get(r.item_id) ? cheioDe(item.get(r.item_id)!) : 0))),
-      comissao: soma(hoje.map((r) => (item.get(r.item_id) ? valorDe(item.get(r.item_id)!) : 0))),
+      cheio: soma(hoje.map((r) => cheioR(r, item))),
+      comissao: soma(hoje.map((r) => comissaoR(r, item))),
       servicos: Array.from(contagem.entries()).map(([titulo, n]) => ({ titulo, n })).sort((a, b) => b.n - a.n || a.titulo.localeCompare(b.titulo)),
       vendasMes: noMes.length,
-      cheioMes: soma(noMes.map((r) => (item.get(r.item_id) ? cheioDe(item.get(r.item_id)!) : 0))),
+      cheioMes: soma(noMes.map((r) => cheioR(r, item))),
       mes: progresso(meusItens.filter((i) => i.ativo), noMes, cfg, dia),
     }
   })
@@ -115,13 +120,15 @@ export function montarVendasDia(
         colaboradorId: r.colaborador_id,
         colaborador: (nome.get(r.colaborador_id) ?? '').split(' ')[0],
         servico: i?.titulo ?? 'Serviço',
-        cheio: i ? cheioDe(i) : 0,
-        comissao: i ? valorDe(i) : 0,
+        cheio: cheioR(r, item),
+        comissao: comissaoR(r, item),
+        assinante: r.assinante === true,
       }
     })
 
   return {
     dia,
+    estimado: ateDia.some((r) => !temValor(r) && (cheioR(r, item) > 0 || comissaoR(r, item) > 0)),
     total: { vendas: doDia.length, cheio: soma(barbeiros.map((b) => b.cheio)), comissao: soma(barbeiros.map((b) => b.comissao)) },
     totalMes: { vendas: ateDia.length, cheio: soma(barbeiros.map((b) => b.cheioMes)) },
     feed,
@@ -140,7 +147,7 @@ export type BarbeiroMes = {
   servicos: ResumoVendaMes[]
 }
 
-export type VendasMes = { anoMes: string; total: { vendas: number; cheio: number; comissao: number }; barbeiros: BarbeiroMes[] }
+export type VendasMes = { anoMes: string; /** alguma venda antiga sem valor gravado */ estimado: boolean; total: { vendas: number; cheio: number; comissao: number }; barbeiros: BarbeiroMes[] }
 
 /** "Mês" do plano de vendas: total e ranking por barbeiro, com cada serviço vs. a meta. */
 export function montarVendasMes(colabs: ColabVendas[], itens: ItemPlano[], cfgs: ConfigPlano[], regs: RegistroVenda[], anoMes: string, ate: string): VendasMes {
@@ -155,8 +162,8 @@ export function montarVendasMes(colabs: ColabVendas[], itens: ItemPlano[], cfgs:
       nome: c.nome,
       foto_url: c.foto_url,
       vendas: meus.length,
-      cheio: soma(meus.map((r) => (item.get(r.item_id) ? cheioDe(item.get(r.item_id)!) : 0))),
-      comissao: soma(meus.map((r) => (item.get(r.item_id) ? valorDe(item.get(r.item_id)!) : 0))),
+      cheio: soma(meus.map((r) => cheioR(r, item))),
+      comissao: soma(meus.map((r) => comissaoR(r, item))),
       mes: progresso(meusItens.filter((i) => i.ativo), meus, cfg, ate),
       servicos: resumoVendasMes(meusItens, meus, anoMes, ate),
     }
@@ -164,6 +171,7 @@ export function montarVendasMes(colabs: ColabVendas[], itens: ItemPlano[], cfgs:
   barbeiros.sort((a, b) => b.cheio - a.cheio || b.vendas - a.vendas || a.nome.localeCompare(b.nome))
   return {
     anoMes,
+    estimado: doMes.some((r) => !temValor(r) && (cheioR(r, item) > 0 || comissaoR(r, item) > 0)),
     total: { vendas: doMes.length, cheio: soma(barbeiros.map((b) => b.cheio)), comissao: soma(barbeiros.map((b) => b.comissao)) },
     barbeiros,
   }

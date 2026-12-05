@@ -121,8 +121,10 @@ export function comCatalogo<T extends { catalogo_id?: string | null }>(itens: T[
 }
 
 /** Clube de assinatura da barbearia (null = o dono ainda não respondeu). */
-export function clubeDaEmpresa(e: { clube?: boolean | null; clube_desconto_pct?: number | string | null }): Clube | null {
-  if (e.clube === true) return { ativo: true, descontoPct: Math.min(100, Math.max(0, Number(e.clube_desconto_pct ?? 0) || 0)) }
-  if (e.clube === false) return { ativo: false, descontoPct: 0 }
+export function clubeDaEmpresa(e: { clube?: boolean | null; clube_desconto_pct?: number | string | null; clube_desconto_produtos_pct?: number | string | null }): Clube | null {
+  const pct = (v: unknown) => Math.min(100, Math.max(0, Number(v ?? 0) || 0))
+  const produtos = e.clube_desconto_produtos_pct === null || e.clube_desconto_produtos_pct === undefined || e.clube_desconto_produtos_pct === '' ? null : pct(e.clube_desconto_produtos_pct)
+  if (e.clube === true) return { ativo: true, descontoPct: pct(e.clube_desconto_pct), descontoProdutosPct: produtos }
+  if (e.clube === false) return { ativo: false, descontoPct: 0, descontoProdutosPct: null }
   return null
 }

@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ChipsDias, Erro, Interruptor, Modal, resumoDias, useAcao } from '@/components/tarefix/ui'
-import { diasDeTrabalho, nivelEquivalente, nivelPorId, precoDe, valeHoje, valorDe, valorDoPlano, type Clube, type ConfigPlano, type Contexto, type ItemPlano } from '@/lib/tarefix/planoVendasRegras'
+import { ChipsDias, Erro, Interruptor, Modal, useAcao } from '@/components/tarefix/ui'
+import { diasDeTrabalho, nivelEquivalente, nivelPorId, precoDe, valorDe, valorDoPlano, type Clube, type ConfigPlano, type Contexto, type ItemPlano } from '@/lib/tarefix/planoVendasRegras'
 import { comissaoDoCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 import { Roteiro } from './Roteiro'
 import { anoMesDe } from '@/lib/tarefix/datas'
@@ -20,27 +20,25 @@ type Props = {
   catalogo: ItemCatalogo[]
   /** Clube de assinatura da barbearia (null = ainda não respondeu). */
   clube: Clube | null
+  /** A barbearia também usa o Tarefix (tarefas)? Só Extrafix: sem o bônus das tarefas. */
+  comTarefas: boolean
 }
 
 const novo = (): DadosItem => ({ catalogo_id: null, titulo: '', dica: '', tipo: 'mes', dias_semana: [], meta_mes: 3, ativo: true, comissao: null, rapido: false })
 const reais2 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
-export function EditorPlano({ colaborador, itens, config, registros, hoje, catalogo, clube }: Props) {
+export function EditorPlano({ colaborador, itens, config, registros, hoje, catalogo, clube, comTarefas }: Props) {
   const router = useRouter()
   const [editando, setEditando] = useState<DadosItem | null>(null)
   const montar = useAcao()
   const primeiro = colaborador.nome.split(' ')[0]
   const mes = anoMesDe(hoje)
   const doMes = registros.filter((r) => anoMesDe(r.data) === mes)
-  const contar = (id: string, soHoje = false) => doMes.filter((r) => r.item_id === id && (!soHoje || r.data === hoje)).length
-  const doDia = itens.filter((i) => i.tipo === 'dia')
-  const doMesItens = itens.filter((i) => i.tipo === 'mes')
+  const contar = (id: string) => doMes.filter((r) => r.item_id === id).length
 
   const linha = (i: ItemPlano) => {
-    const hojeVale = valeHoje(i, hoje)
     const n = contar(i.id)
-    const nHoje = contar(i.id, true)
     return (
       <li key={i.id} className={`flex items-start gap-3 px-4 py-3 ${i.ativo ? '' : 'opacity-50'}`}>
         <div className="min-w-0 flex-1">
@@ -48,18 +46,9 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje, catal
             {i.titulo}
             {i.natureza === 'produto' && <span className="ml-2 rounded-full bg-tf-fundo px-2 py-0.5 align-middle text-xs font-bold text-tf-suave">produto</span>}
           </p>
-          {i.dica && <p className="text-sm text-tf-suave">“{i.dica}”</p>}
           <p className="mt-1 text-sm text-tf-suave">
-            {i.tipo === 'dia' ? (
-              <>
-                {i.dias_semana.length ? resumoDias(i.dias_semana) : 'Todos os dias'} · {hojeVale ? (nHoje ? '✓ vendeu hoje' : 'hoje: ainda não') : 'não é hoje'} · {n} no mês
-              </>
-            ) : (
-              <>
-                Meta do mês: <b className={n >= (i.meta_mes ?? 1) ? 'text-[#0E7A3B]' : ''}>{n} de {i.meta_mes}</b>
-                {n >= (i.meta_mes ?? 1) && ' 🏆'}
-              </>
-            )}
+            Meta do mês: <b className={n >= (i.meta_mes ?? 1) ? 'text-[#0E7A3B]' : ''}>{n} de {i.meta_mes ?? 1}</b>
+            {n >= (i.meta_mes ?? 1) && ' 🏆'}
             {precoDe(i) !== null && ` · ${reais2(precoDe(i)!)}`}
             {!!valorDe(i) && ` · barbeiro ganha ${reais2(valorDe(i))}`}
             {i.rapido && ' · ⚡ na hora'}
@@ -69,7 +58,7 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje, catal
         <button
           type="button"
           className="tf-botao2 !min-h-[40px] shrink-0 !px-3 text-sm"
-          onClick={() => setEditando({ id: i.id, catalogo_id: i.catalogo_id ?? null, titulo: i.titulo, dica: i.dica ?? '', tipo: i.tipo, dias_semana: i.dias_semana, meta_mes: i.meta_mes, ativo: i.ativo, comissao: valorDe(i) || null, rapido: Boolean(i.rapido) })}
+          onClick={() => setEditando({ id: i.id, catalogo_id: i.catalogo_id ?? null, titulo: i.titulo, dica: i.dica ?? '', tipo: 'mes', dias_semana: [], meta_mes: i.meta_mes ?? 1, ativo: i.ativo, comissao: null, rapido: Boolean(i.rapido) })}
         >
           Editar
         </button>
@@ -105,21 +94,11 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje, catal
       <AjusteQuantidades key={itens.map((i) => `${i.id}:${i.meta_mes}:${i.ativo}`).join()} colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} ctx={{ clube, pctAssinantes: config.pct_assinantes ?? null }} aoSalvar={() => router.refresh()} />
 
       <section className="tf-cartao overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
-          <div>
-            <h2 className="text-lg font-extrabold">Serviços do dia</h2>
-            <p className="text-sm text-tf-suave">Aparecem nos dias escolhidos. Ex.: combos no começo da semana.</p>
-          </div>
-        </div>
-        {doDia.length ? <ul className="divide-y divide-tf-borda">{doDia.map(linha)}</ul> : <p className="px-4 pb-4 text-sm text-tf-suave">Nenhum ainda.</p>}
-      </section>
-
-      <section className="tf-cartao overflow-hidden">
         <div className="px-4 pb-2 pt-4">
           <h2 className="text-lg font-extrabold">Metas do mês</h2>
-          <p className="text-sm text-tf-suave">Ex.: vender 3 hidratações no mês. Aparece todo dia até bater, depois some.</p>
+          <p className="text-sm text-tf-suave">Ex.: vender 3 hidratações no mês. Aparece todo dia até bater, depois some. Preço, comissão e frase de cada item ficam no Catálogo.</p>
         </div>
-        {doMesItens.length ? <ul className="divide-y divide-tf-borda">{doMesItens.map(linha)}</ul> : <p className="px-4 pb-4 text-sm text-tf-suave">Nenhuma ainda.</p>}
+        {itens.length ? <ul className="divide-y divide-tf-borda">{itens.map(linha)}</ul> : <p className="px-4 pb-4 text-sm text-tf-suave">Nenhuma ainda.</p>}
       </section>
 
       <button type="button" className="tf-botao w-full" onClick={() => setEditando(novo())}>
@@ -128,7 +107,7 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje, catal
 
       <Lembrete colaboradorId={colaborador.id} primeiro={primeiro} inicial={config} temItens={itens.length > 0} />
 
-      <BonusTarefas colaboradorId={colaborador.id} primeiro={primeiro} semBonus={Boolean(colaborador.sem_bonus)} />
+      {comTarefas && <BonusTarefas colaboradorId={colaborador.id} primeiro={primeiro} semBonus={Boolean(colaborador.sem_bonus)} />}
 
       {editando && (
         <EditorItem
@@ -194,48 +173,9 @@ function EditorItem({ colaboradorId, catalogo, inicial, aoFechar, aoSalvar }: { 
             </p>
           )}
         </div>
-        {antigo && !d.catalogo_id && (
-          <div>
-            <label className="tf-rotulo" htmlFor="pv-com">Quanto vai pro bolso dele por venda (aproximado)</label>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-tf-suave">R$</span>
-              <input id="pv-com" type="number" min={0} step="0.05" inputMode="decimal" className="tf-campo max-w-[140px]" value={d.comissao ?? ''} onChange={(e) => setD({ ...d, comissao: e.target.value ? Number(e.target.value) : null })} />
-            </div>
-            <p className="mt-1 text-sm text-tf-suave">Dica: escolha o item no catálogo acima para usar o preço e a comissão de lá.</p>
-          </div>
-        )}
-        <div className="space-y-3">
-          <span className="tf-rotulo">Tipo</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                ['mes', 'Meta do mês', 'Vender X no mês'],
-                ['dia', 'Do dia', 'Oferecer nos dias escolhidos'],
-              ] as const
-            ).map(([v, t, sub]) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={d.tipo === v}
-                onClick={() => setD({ ...d, tipo: v })}
-                className={`rounded-2xl border p-3 text-left ${d.tipo === v ? 'border-tf-marca bg-tf-marca-clara' : 'border-tf-borda'}`}
-              >
-                <span className="block text-sm font-extrabold">{t}</span>
-                <span className="block text-xs text-tf-suave">{sub}</span>
-              </button>
-            ))}
-          </div>
-          {d.tipo === 'dia' ? (
-            <div>
-              <span className="tf-rotulo">Em quais dias (nenhum marcado = todos)</span>
-              <ChipsDias valor={d.dias_semana} aoMudar={(v) => setD({ ...d, dias_semana: v })} />
-            </div>
-          ) : (
-            <div>
-              <label className="tf-rotulo" htmlFor="pv-meta">Quantas vendas no mês</label>
-              <input id="pv-meta" type="number" min={1} max={999} inputMode="numeric" className="tf-campo max-w-[140px]" value={d.meta_mes ?? ''} onChange={(e) => setD({ ...d, meta_mes: e.target.value ? Number(e.target.value) : null })} />
-            </div>
-          )}
+        <div>
+          <label className="tf-rotulo" htmlFor="pv-meta">Meta: quantas vendas no mês</label>
+          <input id="pv-meta" type="number" min={1} max={999} inputMode="numeric" className="tf-campo max-w-[140px]" value={d.meta_mes ?? ''} onChange={(e) => setD({ ...d, meta_mes: e.target.value ? Number(e.target.value) : null })} />
         </div>
         {d.id && <Interruptor rotulo="Ativo" descricao={d.ativo ? 'Aparece para ele e entra nos lembretes.' : 'Pausado: não aparece nem lembra.'} ligado={d.ativo} aoMudar={(v) => setD({ ...d, ativo: v })} />}
         <Erro texto={acao.erro} />

@@ -70,6 +70,8 @@ export type ItemTela = {
   /** Preço cheio para o cliente (frases de venda dizem o preço). */
   preco?: number | null
   natureza?: 'servico' | 'produto'
+  /** Clube com desconto neste item: o segundo botão ("+1 assinante") e quanto vale. */
+  assinante?: { desconto: number; valor: number; preco: number }
 }
 
 export type PlanoTela = {
@@ -77,8 +79,18 @@ export type PlanoTela = {
   batidasMes: { id: string; titulo: string; meta: number }[] // cotas do mês já batidas (somem da lista)
   lembrete: { ativo: boolean; inicio: string; fim: string } | null
   /** Valor aproximado no bolso (só se os itens tiverem comissão). */
-  dinheiro: { ganho: number; meta: number; nivel: NivelId | null; faltamVendas: number; diasRestantes: number } | null
+  dinheiro: { ganho: number; meta: number; nivel: NivelId | null; faltamVendas: number; diasRestantes: number; /** alguma venda antiga do mês sem valor gravado (estimada) */ estimado: boolean } | null
 }
+
+/** Valor gravado na venda (null = venda antiga: estima pelo item do plano). */
+export type ValoresRegistro = { preco?: number | string | null; comissao?: number | string | null; assinante?: boolean | null }
+const gravado = (v: unknown) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))
+/** A venda tem o valor exato gravado? */
+export const temValor = (r: ValoresRegistro) => gravado(r.preco)
+/** Quanto o cliente pagou nesta venda (exato; venda antiga: o preço do item). */
+export const cheioDoRegistro = (r: ValoresRegistro, i?: Pick<ItemPlano, 'comissao' | 'preco'> | null): number => (gravado(r.preco) ? Number(r.preco) : i ? cheioDe(i) : 0)
+/** Comissão do barbeiro nesta venda (exata; venda antiga: a comissão do item). */
+export const comissaoDoRegistro = (r: ValoresRegistro, i?: Pick<ItemPlano, 'comissao'> | null): number => (gravado(r.comissao) ? Number(r.comissao) : i ? valorDe(i) : 0)
 
 export const CONFIG_PADRAO = { lembrete_ativo: true, hora_inicio: '09:00', hora_fim: '19:00', dias_semana: [1, 2, 3, 4, 5, 6] }
 
@@ -92,7 +104,9 @@ export function valeHoje(item: Pick<ItemPlano, 'tipo' | 'dias_semana' | 'ativo'>
 }
 
 /** Monta o plano do dia a partir dos itens e das vendas do mês. */
-export function montarPlano(itens: ItemPlano[], registros: { item_id: string; data: string }[], cfg: ConfigPlano | null, hoje: string): PlanoTela | null {
+export type ContextoVenda = { clube?: Clube | null; catalogo?: Map<string, CatalogoValor> }
+
+export function montarPlano(itens: ItemPlano[], registros: ({ item_id: string; data: string } & ValoresRegistro)[], cfg: ConfigPlano | null, hoje: string, ctx: ContextoVenda = {}): PlanoTela | null {
   const ativos = itens.filter((i) => valeHoje(i, hoje)).sort((a, b) => a.ordem - b.ordem || a.titulo.localeCompare(b.titulo))
   if (!ativos.length) return null
   const mes = anoMesDe(hoje)
@@ -101,13 +115,19 @@ export function montarPlano(itens: ItemPlano[], registros: { item_id: string; da
   const ajuste = reequilibrar(ativos, doMes)
   for (const i of ativos) {
     const hojeN = doMes.filter((r) => r.item_id === i.id && r.data === hoje).length
+    // o que a venda vai gravar: cheio e, com clube, o valor do assinante
+    const cat = i.catalogo_id ? ctx.catalogo?.get(i.catalogo_id) ?? null : null
+    const cheia = valorDaVenda(i, cat, 0)
+    const desc = descontoDoAssinante(i, ctx.clube)
+    const ass = desc > 0 ? valorDaVenda(i, cat, desc) : null
+    const base = { id: i.id, titulo: i.titulo, dica: i.dica, hoje: hojeN, valor: cheia.comissao, preco: precoDe(i) ?? (cat ? precoDe({ preco: cat.preco }) : null), natureza: naturezaDe(i), ...(ass ? { assinante: { desconto: desc, valor: ass.comissao, preco: ass.preco } } : {}) }
     if (i.tipo === 'dia') {
-      lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'dia', meta: 1, feitas: Math.min(hojeN, 1), hoje: hojeN, valor: valorDe(i), preco: precoDe(i), natureza: naturezaDe(i) })
+      lista.push({ ...base, tipo: 'dia', meta: 1, feitas: Math.min(hojeN, 1) })
     } else {
       // meta do mês nunca trava: passou da quantidade, continua vendendo (e compensa os outros)
       const metaOriginal = Math.max(1, i.meta_mes ?? 1)
       const feitas = doMes.filter((r) => r.item_id === i.id).length
-      lista.push({ id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'mes', meta: ajuste[i.id] ?? metaOriginal, metaOriginal, feitas, hoje: hojeN, valor: valorDe(i), preco: precoDe(i), natureza: naturezaDe(i) })
+      lista.push({ ...base, tipo: 'mes', meta: ajuste[i.id] ?? metaOriginal, metaOriginal, feitas })
     }
   }
   const c = cfg ?? null
@@ -120,7 +140,7 @@ export function montarPlano(itens: ItemPlano[], registros: { item_id: string; da
 }
 
 /** Ganho aproximado do mês e quanto vale a meta (R$), com quanto falta por dia. */
-export function dinheiroDoMes(itens: ItemPlano[], doMes: { item_id: string; data: string }[], cfg: ConfigPlano | null, hoje: string): PlanoTela['dinheiro'] {
+export function dinheiroDoMes(itens: ItemPlano[], doMes: ({ item_id: string; data: string } & ValoresRegistro)[], cfg: ConfigPlano | null, hoje: string): PlanoTela['dinheiro'] {
   const comValor = itens.filter((i) => valorDe(i) > 0)
   if (!comValor.length) return null
   const mes = anoMesDe(hoje)
@@ -129,10 +149,16 @@ export function dinheiroDoMes(itens: ItemPlano[], doMes: { item_id: string; data
   let ganho = 0
   let meta = 0
   let faltam = 0
+  let estimado = false
   const ajuste = reequilibrar(itens, doMes)
   for (const i of comValor) {
-    const n = doMes.filter((r) => r.item_id === i.id).length
-    ganho += n * valorDe(i)
+    const dele = doMes.filter((r) => r.item_id === i.id)
+    const n = dele.length
+    // o que ele ganhou de verdade (valor gravado em cada venda)
+    for (const r of dele) {
+      ganho += comissaoDoRegistro(r, i)
+      if (!temValor(r)) estimado = true
+    }
     if (!i.ativo) continue
     const alvo = i.tipo === 'mes' ? Math.max(1, i.meta_mes ?? 1) : diasMes.filter((d) => valeHoje(i, d)).length
     meta += alvo * valorDe(i)
@@ -140,7 +166,7 @@ export function dinheiroDoMes(itens: ItemPlano[], doMes: { item_id: string; data
   }
   // sem plano escolhido (personalizado): o nome do plano mais parecido
   const nivel = cfg?.nivel ? nivelPorId(cfg.nivel)?.id ?? null : nivelEquivalente(itens, cfg?.clientes_mes)?.id ?? null
-  return { ganho: Math.round(ganho), meta: Math.round(meta), nivel, faltamVendas: faltam, diasRestantes: diasDeTrabalho(mes, hoje, dias).length }
+  return { ganho: Math.round(ganho * 100) / 100, meta: Math.round(meta), nivel, faltamVendas: faltam, diasRestantes: diasDeTrabalho(mes, hoje, dias).length, estimado }
 }
 
 /** Parte do barbeiro no preço do serviço (comissão de 50%): valor cheio = comissão ÷ 0,5. */
@@ -166,6 +192,40 @@ export function comissaoEmReais(preco: number | null, pct: number | null, fixa: 
 export const valorDe = (i: Pick<ItemPlano, 'comissao'>) => {
   const v = Number(i.comissao ?? 0)
   return Number.isFinite(v) && v > 0 ? v : 0
+}
+
+/** Preço e comissão como estão no catálogo (fonte do valor de cada venda). */
+export type CatalogoValor = { preco: number | string | null; comissao_pct: number | string | null; comissao: number | string | null; incluso_clube?: boolean | null }
+const numOuNull = (v: unknown): number | null => (gravado(v) ? Number(v) : null)
+const pct0a100 = (v: unknown) => Math.min(100, Math.max(0, Number(v) || 0))
+
+/**
+ * Desconto do assinante do clube neste item, em %. Serviço: o desconto dos
+ * serviços (o incluso na assinatura não tem: o assinante não paga por ele).
+ * Produto: só se o dono ligou o desconto em produtos.
+ */
+export function descontoDoAssinante(i: Pick<ItemPlano, 'natureza' | 'incluso_clube'>, clube: Clube | null | undefined): number {
+  if (!clube?.ativo) return 0
+  if (naturezaDe(i) === 'produto') return pct0a100(clube.descontoProdutosPct ?? 0)
+  if (i.incluso_clube) return 0
+  return pct0a100(clube.descontoPct)
+}
+
+/**
+ * Valor exato de UMA venda: o preço que o cliente paga (com o desconto) e a
+ * comissão do barbeiro. Comissão em % cai junto com o desconto; em R$ fixo,
+ * não muda. Sem catálogo (item antigo): parte do valor do próprio item.
+ */
+export function valorDaVenda(i: Pick<ItemPlano, 'comissao' | 'preco' | 'comissao_por_pct'>, cat: CatalogoValor | null, descontoPct: number): { preco: number; comissao: number; desconto: number } {
+  const d = pct0a100(descontoPct)
+  const r2 = (v: number) => Math.round(v * 100) / 100
+  const precoCat = cat ? numOuNull(cat.preco) : null
+  const preco = r2((precoCat ?? cheioDe(i)) * (1 - d / 100))
+  const comissao =
+    cat && precoCat !== null
+      ? comissaoEmReais(preco, numOuNull(cat.comissao_pct), numOuNull(cat.comissao)) ?? 0
+      : r2(valorDe(i) * (i.comissao_por_pct === false ? 1 : 1 - d / 100))
+  return { preco, comissao, desconto: d }
 }
 
 /**
@@ -329,7 +389,8 @@ export const AGENDAS: { id: Agenda; rotulo: string; sub: string; mult: number }[
   { id: 'bastante', rotulo: 'Sobra bastante', sub: 'Vários horários vazios na semana', mult: 2 },
 ]
 /** Clube de assinatura da barbearia: % de desconto do assinante nos extras (0 = paga cheio). */
-export type Clube = { ativo: boolean; descontoPct: number }
+/** descontoPct = nos serviços extras · descontoProdutosPct = nos produtos (null = sem desconto em produto). */
+export type Clube = { ativo: boolean; descontoPct: number; descontoProdutosPct?: number | null }
 export type Contexto = { clube?: Clube | null; pctAssinantes?: number | null; agenda?: Agenda | null; baseFaturamento?: number | null }
 
 const entre01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0)
@@ -344,7 +405,7 @@ const inclusoParaAssinante = (i: ItemPlano, ctx: Contexto) => Boolean(ctx.clube?
 export function fatorPreco(i: ItemPlano, ctx: Contexto = {}): number {
   const p = parteAssinante(ctx)
   if (!p || inclusoParaAssinante(i, ctx)) return 1
-  return 1 - p * entre01(Number(ctx.clube?.descontoPct ?? 0) / 100)
+  return 1 - p * entre01(descontoDoAssinante(i, ctx.clube) / 100)
 }
 /** ≈ R$ no bolso por venda (comissão em % cai junto com o desconto; valor fixo não muda). */
 export const bolsoPorVenda = (i: ItemPlano, ctx: Contexto = {}) => valorDe(i) * (i.comissao_por_pct === false ? 1 : fatorPreco(i, ctx))
@@ -608,7 +669,7 @@ export type ResumoVendaMes = { id: string; titulo: string; tipo: 'dia' | 'mes'; 
  * que vendeu / dias em que valia, até `ate`). Entram os itens ativos e os que
  * tiveram venda no mês (mesmo se pausados depois).
  */
-export function resumoVendasMes(itens: ItemPlano[], registros: { item_id: string; data: string }[], anoMes: string, ate: string): ResumoVendaMes[] {
+export function resumoVendasMes(itens: ItemPlano[], registros: ({ item_id: string; data: string } & ValoresRegistro)[], anoMes: string, ate: string): ResumoVendaMes[] {
   const doMes = registros.filter((r) => anoMesDe(r.data) === anoMes && r.data <= ate)
   const [a, m] = anoMes.split('-').map(Number)
   const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate()
@@ -622,7 +683,8 @@ export function resumoVendasMes(itens: ItemPlano[], registros: { item_id: string
     .sort((x, y) => Number(x.tipo === 'mes') - Number(y.tipo === 'mes') || x.ordem - y.ordem || x.titulo.localeCompare(y.titulo))
     .map((i) => {
       const dele = doMes.filter((r) => r.item_id === i.id)
-      if (i.tipo === 'mes') return { id: i.id, titulo: i.titulo, tipo: 'mes' as const, meta: Math.max(1, i.meta_mes ?? 1), feitas: dele.length, valor: dele.length * valorDe(i) }
+      const ganho = Math.round(dele.reduce((n, r) => n + comissaoDoRegistro(r, i), 0) * 100) / 100
+      if (i.tipo === 'mes') return { id: i.id, titulo: i.titulo, tipo: 'mes' as const, meta: Math.max(1, i.meta_mes ?? 1), feitas: dele.length, valor: ganho }
       const valia = dias.filter((d) => valeHoje({ ...i, ativo: true }, d))
       const vendidos = new Set(dele.map((r) => r.data))
       const feitas = valia.filter((d) => vendidos.has(d)).length

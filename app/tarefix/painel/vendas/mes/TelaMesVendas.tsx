@@ -39,7 +39,7 @@ export function TelaMesVendas({ v, hoje, anterior, proximo }: { v: VendasMes; ho
             linhas={[
               <>
                 <b className="text-white">{v.total.vendas}</b> venda{v.total.vendas === 1 ? '' : 's'}
-                {v.total.comissao > 0 && <> · comissão dos barbeiros ≈ {reais(v.total.comissao)}</>}
+                {v.total.comissao > 0 && <> · comissão dos barbeiros {v.estimado ? '≈ ' : ''}{reais(v.total.comissao)}</>}
               </>,
             ]}
           />
@@ -54,7 +54,7 @@ export function TelaMesVendas({ v, hoje, anterior, proximo }: { v: VendasMes; ho
                   </p>
                   <p className="text-sm text-tf-suave">
                     {b.vendas} venda{b.vendas === 1 ? '' : 's'}
-                    {b.comissao > 0 && ` · comissão ≈ ${reais(b.comissao)}`}
+                    {b.comissao > 0 && ` · comissão ${v.estimado ? '≈ ' : ''}${reais(b.comissao)}`}
                   </p>
                 </div>
                 <p className={`shrink-0 text-lg font-black ${b.cheio > 0 ? 'text-[#0E7A3B]' : 'text-tf-suave'}`}>{reais(b.cheio)}</p>
@@ -68,7 +68,10 @@ export function TelaMesVendas({ v, hoje, anterior, proximo }: { v: VendasMes; ho
               </Link>
             </section>
           ))}
-          <p className="text-xs text-tf-suave">Valor cheio aproximado (média do preço; assinantes pagam com desconto). A comissão é a parte do barbeiro.</p>
+          <p className="text-xs text-tf-suave">
+            Valor que o cliente pagou em cada venda (assinante já com o desconto do clube). A comissão é a parte do barbeiro.
+            {v.estimado && ' Vendas de antes da atualização entram com o valor estimado pelo preço do catálogo.'}
+          </p>
         </div>
       )}
     </>

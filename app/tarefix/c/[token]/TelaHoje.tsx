@@ -691,7 +691,7 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
         <PlanoVendas
           plano={estado.vendas}
           ocupada={ocupada}
-          aoVender={(id) => rodarPessoal(venderPlano(token, id), `pv-${id}`)}
+          aoVender={(id, assinante) => rodarPessoal(venderPlano(token, id, assinante), `pv-${id}`)}
           aoDesfazer={(id) => rodarPessoal(desfazerPlano(token, id), `pv-${id}`)}
         />
       )}

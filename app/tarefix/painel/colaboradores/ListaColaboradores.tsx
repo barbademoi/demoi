@@ -10,7 +10,7 @@ import { DICAS } from '@/components/tarefix/dicas'
 type Item = { id: string; nome: string; foto_url: string | null; funcao_id: string | null; ativo: boolean }
 type FuncaoItem = { id: string; nome: string; ativo: boolean }
 
-export function ListaColaboradores({ colaboradores, funcoes }: { colaboradores: Item[]; funcoes: FuncaoItem[] }) {
+export function ListaColaboradores({ colaboradores, funcoes, comFuncoes = true }: { colaboradores: Item[]; funcoes: FuncaoItem[]; comFuncoes?: boolean }) {
   const router = useRouter()
   const [aberto, setAberto] = useState(false)
   const [nome, setNome] = useState('')
@@ -22,7 +22,7 @@ export function ListaColaboradores({ colaboradores, funcoes }: { colaboradores: 
 
   function abrir() {
     setNome('')
-    setFuncaoId(funcoes.find((f) => f.ativo)?.id ?? '')
+    setFuncaoId(comFuncoes ? (funcoes.find((f) => f.ativo)?.id ?? '') : '')
     setPin('')
     setErro(null)
     setAberto(true)
@@ -39,7 +39,7 @@ export function ListaColaboradores({ colaboradores, funcoes }: { colaboradores: 
       <Titulo acao={colaboradores.length > 0 ? botaoNovo : undefined}>Equipe</Titulo>
 
       {colaboradores.length === 0 ? (
-        <Vazio titulo="Ninguém cadastrado ainda" texto="Cadastre cada colaborador com nome, função e um PIN de 4 números." acao={botaoNovo} />
+        <Vazio titulo="Ninguém cadastrado ainda" texto={comFuncoes ? 'Cadastre cada colaborador com nome, função e um PIN de 4 números.' : 'Cadastre cada barbeiro com o nome e um PIN de 4 números.'} acao={botaoNovo} />
       ) : (
         <ul className="tf-cartao divide-y divide-tf-borda">
           {colaboradores.map((c) => (
@@ -48,10 +48,14 @@ export function ListaColaboradores({ colaboradores, funcoes }: { colaboradores: 
                 <Avatar nome={c.nome} url={c.foto_url} />
                 <span className="flex-1">
                   <span className="block font-bold">{c.nome}</span>
-                  <span className="block text-sm text-tf-suave">
-                    {(c.funcao_id && nomeFuncao[c.funcao_id]) || 'Sem função'}
-                    {!c.ativo && ' · desativado'}
-                  </span>
+                  {comFuncoes ? (
+                    <span className="block text-sm text-tf-suave">
+                      {(c.funcao_id && nomeFuncao[c.funcao_id]) || 'Sem função'}
+                      {!c.ativo && ' · desativado'}
+                    </span>
+                  ) : (
+                    !c.ativo && <span className="block text-sm text-tf-suave">Desativado</span>
+                  )}
                 </span>
                 <span className="text-xl text-tf-suave" aria-hidden>›</span>
               </Link>
@@ -77,19 +81,21 @@ export function ListaColaboradores({ colaboradores, funcoes }: { colaboradores: 
             <label className="tf-rotulo" htmlFor="c-nome">Nome</label>
             <input id="c-nome" className="tf-campo" autoFocus value={nome} onChange={(e) => setNome(e.target.value)} />
           </div>
-          <div>
-            <Rotulo htmlFor="c-funcao" {...DICAS.funcao}>Função</Rotulo>
-            <select id="c-funcao" className="tf-campo" value={funcaoId} onChange={(e) => setFuncaoId(e.target.value)}>
-              <option value="">Sem função</option>
-              {funcoes
-                .filter((f) => f.ativo)
-                .map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.nome}
-                  </option>
-                ))}
-            </select>
-          </div>
+          {comFuncoes && (
+            <div>
+              <Rotulo htmlFor="c-funcao" {...DICAS.funcao}>Função</Rotulo>
+              <select id="c-funcao" className="tf-campo" value={funcaoId} onChange={(e) => setFuncaoId(e.target.value)}>
+                <option value="">Sem função</option>
+                {funcoes
+                  .filter((f) => f.ativo)
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.nome}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
           <div>
             <Rotulo htmlFor="c-pin" {...DICAS.pin}>PIN de acesso (4 números)</Rotulo>
             <input
