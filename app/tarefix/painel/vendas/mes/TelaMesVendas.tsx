@@ -46,7 +46,7 @@ export function TelaMesVendas({ v, hoje, anterior, proximo }: { v: VendasMes; ho
           />
           <Fechamento
             anoMes={anoMes}
-            barbeiros={v.barbeiros.map((b) => ({ id: b.id, nome: b.nome, extrato: b.extrato, itens: atual || anoMes === mesAnterior(anoMesDe(hoje)) ? b.itens : [] }))}
+            barbeiros={v.barbeiros.map((b) => ({ id: b.id, nome: b.nome, extrato: b.extrato, bonus: b.bonus, itens: atual || anoMes === mesAnterior(anoMesDe(hoje)) ? b.itens : [] }))}
             ate={atual ? hoje : undefined}
             ultimoDia={atual ? hoje : fimDoMes(anoMes)}
           />

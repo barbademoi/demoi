@@ -1,6 +1,6 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { anoMesDe, fimDoMes, FUSO } from '@/lib/tarefix/datas'
-import type { ConfigPlano, ItemPlano } from '@/lib/tarefix/planoVendasRegras'
+import { bonusDaEmpresa, type ConfigPlano, type ItemPlano } from '@/lib/tarefix/planoVendasRegras'
 import { montarVendasDia, montarVendasMes, type ColabVendas, type RegistroVenda, type VendasDia, type VendasMes } from '@/lib/tarefix/vendasPainelRegras'
 
 export * from '@/lib/tarefix/vendasPainelRegras'
@@ -27,8 +27,9 @@ export async function carregarVendasDia(empresaId: string, dia: string): Promise
 }
 
 export async function carregarVendasMes(empresaId: string, anoMes: string, ate: string): Promise<VendasMes> {
-  const { colabs, itens, cfgs, regs } = await base(empresaId, anoMes)
-  return montarVendasMes(colabs, itens, cfgs, regs, anoMes, ate)
+  const { db, colabs, itens, cfgs, regs } = await base(empresaId, anoMes)
+  const { data: emp } = await db.from('empresas').select('extrafix_bonus_ativo, extrafix_bonus_niveis').eq('id', empresaId).maybeSingle()
+  return montarVendasMes(colabs, itens, cfgs, regs, anoMes, ate, bonusDaEmpresa(emp))
 }
 
 /** A empresa usa plano de vendas? (algum item cadastrado) */

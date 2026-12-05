@@ -1,6 +1,6 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { anoMesDe, fimDoMes } from '@/lib/tarefix/datas'
-import { cheioDoRegistro, comissaoDoRegistro, descontoDoAssinante, montarPlano, PARTE_DO_BARBEIRO, precoDe, valeHoje, valorDaVenda, valorDe, type CatalogoValor, type Clube, type ConfigPlano, type ContextoVenda, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { bonusDaEmpresa, cheioDoRegistro, comissaoDoRegistro, descontoDoAssinante, montarPlano, PARTE_DO_BARBEIRO, precoDe, valeHoje, valorDaVenda, valorDe, type BonusVendas, type CatalogoValor, type Clube, type ConfigPlano, type ContextoVenda, type ItemPlano, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
 import { clubeDaEmpresa } from '@/lib/tarefix/catalogoRegras'
 
 export * from '@/lib/tarefix/planoVendasRegras'
@@ -38,13 +38,13 @@ export async function lerRegistrosMes(colaboradorId: string, hoje: string, db: D
 }
 
 /** Clube da barbearia e o preço/comissão do catálogo de cada item (para o valor exato da venda). */
-export async function contextoVenda(empresaId: string, itens: Pick<ItemPlano, 'catalogo_id'>[], db: Db): Promise<{ clube: Clube | null; catalogo: Map<string, CatalogoValor> }> {
+export async function contextoVenda(empresaId: string, itens: Pick<ItemPlano, 'catalogo_id'>[], db: Db): Promise<{ clube: Clube | null; catalogo: Map<string, CatalogoValor>; bonus: BonusVendas | null }> {
   const ids = Array.from(new Set(itens.map((i) => i.catalogo_id).filter((x): x is string => Boolean(x))))
   const [{ data: emp }, { data: cat }] = await Promise.all([
-    db.from('empresas').select('clube, clube_desconto_pct, clube_desconto_produtos_pct').eq('id', empresaId).maybeSingle(),
+    db.from('empresas').select('clube, clube_desconto_pct, clube_desconto_produtos_pct, extrafix_bonus_ativo, extrafix_bonus_niveis').eq('id', empresaId).maybeSingle(),
     ids.length ? db.from('extrafix_catalogo').select('id, preco, comissao_pct, comissao, incluso_clube').in('id', ids) : Promise.resolve({ data: [] as (CatalogoValor & { id: string })[] }),
   ])
-  return { clube: emp ? clubeDaEmpresa(emp) : null, catalogo: new Map(((cat ?? []) as (CatalogoValor & { id: string })[]).map((c) => [c.id, c])) }
+  return { clube: emp ? clubeDaEmpresa(emp) : null, catalogo: new Map(((cat ?? []) as (CatalogoValor & { id: string })[]).map((c) => [c.id, c])), bonus: bonusDaEmpresa(emp) }
 }
 
 /** O item com o que só o catálogo sabe (incluso no clube, comissão em %). */

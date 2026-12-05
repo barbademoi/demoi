@@ -6,6 +6,7 @@ import { AGENDAS, baseDoHistorico, CONFIG_PADRAO, diasDeTrabalho, lerConfig, ler
 import { anoMesDe, hojeSP } from '@/lib/tarefix/datas'
 import { extrafixLiberado, motivoBloqueio } from '@/lib/tarefix/extrafix'
 import { camposParaPlano, clubeDaEmpresa, comCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
+import { MAX_PCT_BONUS } from '@/lib/tarefix/planoVendasRegras'
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 const diasValidos = (d: unknown) => (Array.isArray(d) ? Array.from(new Set(d.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))).sort() : [])
@@ -224,5 +225,31 @@ export async function salvarSemBonus(colaboradorId: string, semBonus: boolean): 
   if (error) return { ok: false, erro: 'Não consegui salvar.' }
   revalidatePath('/tarefix/painel/plano-vendas')
   revalidatePath('/tarefix/painel/mes')
+  return { ok: true }
+}
+
+/**
+ * Bônus da meta do plano (vale para toda a equipe): níveis em % da meta do
+ * mês (ex.: 80%, 100%, 120%) com o prêmio de cada um. Prêmio em R$ entra
+ * somado no fechamento das comissões.
+ */
+export async function salvarBonusVendas(d: { ativo: boolean; niveis: { percentual: number; premio: string }[] }): Promise<Resultado> {
+  const s = await donoOuErro()
+  if ('ok' in s) return s
+  if (!extrafixLiberado(s.empresa)) return { ok: false, erro: motivoBloqueio(s.empresa) }
+  const niveis = (Array.isArray(d.niveis) ? d.niveis : [])
+    .map((n) => ({ percentual: Math.round(Number(n.percentual)), premio: String(n.premio ?? '').trim().slice(0, 40) }))
+    .filter((n) => n.premio || n.percentual)
+  if (d.ativo) {
+    if (!niveis.length) return { ok: false, erro: 'Cadastre pelo menos um nível.' }
+    if (niveis.some((n) => !Number.isFinite(n.percentual) || n.percentual < 1 || n.percentual > MAX_PCT_BONUS)) return { ok: false, erro: `Cada nível precisa de um % da meta entre 1 e ${MAX_PCT_BONUS}.` }
+    if (niveis.some((n) => !n.premio)) return { ok: false, erro: 'Cada nível precisa de um prêmio (ex.: R$ 50).' }
+    if (new Set(niveis.map((n) => n.percentual)).size !== niveis.length) return { ok: false, erro: 'Dois níveis com o mesmo %.' }
+  }
+  niveis.sort((a, b) => a.percentual - b.percentual)
+  const { error } = await s.db.from('empresas').update({ extrafix_bonus_ativo: Boolean(d.ativo), extrafix_bonus_niveis: niveis.filter((n) => n.premio && n.percentual >= 1) }).eq('id', s.empresa.id)
+  if (error) return { ok: false, erro: 'Não consegui salvar o bônus.' }
+  revalidatePath('/tarefix/painel/plano-vendas')
+  revalidatePath('/tarefix/painel/vendas/mes')
   return { ok: true }
 }

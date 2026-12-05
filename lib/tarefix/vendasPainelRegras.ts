@@ -1,5 +1,5 @@
 import { anoMesDe, dataCurta, mesPorExtenso } from '@/lib/tarefix/datas'
-import { cheioDoRegistro, comissaoDoRegistro, dinheiroDoMes, extratoDoMes, resumoVendasMes, temValor, type ConfigPlano, type Extrato, type ItemPlano, type NivelId, type ResumoVendaMes, type ValoresRegistro } from '@/lib/tarefix/planoVendasRegras'
+import { cheioDoRegistro, comissaoDoRegistro, dinheiroDoMes, extratoDoMes, resumoVendasMes, situacaoBonusVendas, temValor, type BonusVendas, type ConfigPlano, type Extrato, type SituacaoBonusVendas, type ItemPlano, type NivelId, type ResumoVendaMes, type ValoresRegistro } from '@/lib/tarefix/planoVendasRegras'
 
 /**
  * Painel do dono › PLANO DE VENDAS (separado das tarefas).
@@ -52,6 +52,13 @@ function progresso(itens: ItemPlano[], doMes: { item_id: string; data: string }[
   const d = dinheiroDoMes(itens, doMes, cfg, ate)
   if (!d) return null
   return { ganho: d.ganho, meta: d.meta, nivel: d.nivel, faltamVendas: d.faltamVendas, pct: d.meta ? Math.min(100, Math.round((d.ganho / d.meta) * 100)) : 0 }
+}
+
+/** Bônus da meta: mesma conta da tela do barbeiro (comissão do mês ÷ meta do plano). */
+function bonusDoMes(itens: ItemPlano[], doMes: RegistroVenda[], cfg: ConfigPlano | null, ate: string, bonus: BonusVendas | null): SituacaoBonusVendas | null {
+  if (!bonus) return null
+  const d = dinheiroDoMes(itens, doMes, cfg, ate)
+  return d ? situacaoBonusVendas(bonus, d.ganho, d.meta) : null
 }
 
 /** Quem entra no painel de vendas: tem item ativo no plano ou vendeu no período. */
@@ -149,12 +156,14 @@ export type BarbeiroMes = {
   extrato: Extrato
   /** itens do plano dele (para o dono lançar uma venda esquecida) */
   itens: { id: string; titulo: string }[]
+  /** bônus da meta do plano (se o dono ligou) */
+  bonus: SituacaoBonusVendas | null
 }
 
 export type VendasMes = { anoMes: string; /** alguma venda antiga sem valor gravado */ estimado: boolean; total: { vendas: number; cheio: number; comissao: number }; barbeiros: BarbeiroMes[] }
 
 /** "Mês" do plano de vendas: total e ranking por barbeiro, com cada serviço vs. a meta. */
-export function montarVendasMes(colabs: ColabVendas[], itens: ItemPlano[], cfgs: ConfigPlano[], regs: RegistroVenda[], anoMes: string, ate: string): VendasMes {
+export function montarVendasMes(colabs: ColabVendas[], itens: ItemPlano[], cfgs: ConfigPlano[], regs: RegistroVenda[], anoMes: string, ate: string, bonus: BonusVendas | null = null): VendasMes {
   const doMes = regs.filter((r) => anoMesDe(r.data) === anoMes && r.data <= ate)
   const item = new Map(itens.map((i) => [i.id, i]))
   const barbeiros: BarbeiroMes[] = quemTemPlano(colabs, itens, doMes).map((c) => {
@@ -172,6 +181,7 @@ export function montarVendasMes(colabs: ColabVendas[], itens: ItemPlano[], cfgs:
       servicos: resumoVendasMes(meusItens, meus, anoMes, ate),
       extrato: extratoDoMes(meusItens, meus, anoMes, ate),
       itens: meusItens.filter((i) => i.ativo).sort((a, b) => a.ordem - b.ordem || a.titulo.localeCompare(b.titulo)).map((i) => ({ id: i.id, titulo: i.titulo })),
+      bonus: bonusDoMes(meusItens, meus, cfg, ate, bonus),
     }
   })
   barbeiros.sort((a, b) => b.cheio - a.cheio || b.vendas - a.vendas || a.nome.localeCompare(b.nome))
@@ -189,7 +199,7 @@ const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curren
  * Mensagem do fechamento das comissões de um barbeiro (WhatsApp): resumo por
  * item, total de vendas e a comissão a receber. `ate` = mês ainda aberto.
  */
-export function textoFechamento(nome: string, anoMes: string, e: Extrato, ate?: string): string {
+export function textoFechamento(nome: string, anoMes: string, e: Extrato, ate?: string, bonus?: SituacaoBonusVendas | null): string {
   const linhas = [`💵 *Fechamento Extrafix · ${mesPorExtenso(anoMes)}*`, nome.trim()]
   if (ate) linhas.push(`(parcial, até ${dataCurta(ate)})`)
   linhas.push('')
@@ -200,7 +210,13 @@ export function textoFechamento(nome: string, anoMes: string, e: Extrato, ate?: 
   }
   if (e.vendas) {
     linhas.push('', `${e.vendas} venda${e.vendas > 1 ? 's' : ''} · ${brl(e.cheio)} em extras`)
-    linhas.push(`*Comissão a receber: ${e.estimado ? '≈ ' : ''}${brl(e.comissao)}*`)
+    const pct = bonus ? ` (${bonus.pct.toLocaleString('pt-BR')}% da meta)` : ''
+    if (!bonus?.atingido) linhas.push(`*Comissão a receber: ${e.estimado ? '≈ ' : ''}${brl(e.comissao)}*${pct}`)
+    else {
+      linhas.push(`Comissão: ${e.estimado ? '≈ ' : ''}${brl(e.comissao)}`)
+      linhas.push(`🎁 Bônus da meta${pct}: ${bonus.atingido.premio}`)
+      linhas.push(bonus.valor !== null ? `*Total a receber: ${e.estimado ? '≈ ' : ''}${brl(Math.round((e.comissao + bonus.valor) * 100) / 100)}*` : `*Total a receber: ${brl(e.comissao)} + ${bonus.atingido.premio}*`)
+    }
   }
   return linhas.join('\n')
 }

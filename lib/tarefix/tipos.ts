@@ -17,6 +17,9 @@ export type Empresa = {
   pessoal?: Partial<ConfigPessoal> // lembretes do Meu dia
   clube?: boolean | null // Extrafix: tem clube de assinatura? (null = ainda não respondeu)
   clube_desconto_pct?: number | string | null // desconto do assinante nos extras (0 = paga cheio)
+  clube_desconto_produtos_pct?: number | string | null // desconto do assinante nos produtos (null = sem desconto)
+  extrafix_bonus_ativo?: boolean // bônus da meta do plano de vendas ligado
+  extrafix_bonus_niveis?: unknown // [{ percentual, premio }]
   criado_em: string
 }
 
