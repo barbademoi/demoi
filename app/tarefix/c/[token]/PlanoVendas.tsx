@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { nivelPorId, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { nivelPorId, type Extrato, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { dataCurta, NOMES_DIAS_CURTOS, diaDaSemana } from '@/lib/tarefix/datas'
 import { COMO_OFERECER, fraseDaVez, frasesDoItem } from '@/lib/tarefix/frasesVenda'
 import { ligarSom, prepararSom, somLigado, tocarCaixa } from '@/lib/tarefix/somCaixa'
 
@@ -159,8 +160,64 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
           🏆 Meta do mês batida: {plano.batidasMes.map((b) => `${b.titulo} (${b.meta})`).join(', ')}
         </p>
       )}
+      {plano.extrato && <MeuExtrato e={plano.extrato} />}
     </section>
     </>
+  )
+}
+
+/** Extrato do mês: cada venda, o valor e a comissão (o mesmo que o dono vê no fechamento). */
+function MeuExtrato({ e }: { e: Extrato }) {
+  const dias = Array.from(new Set(e.linhas.map((l) => l.data)))
+  return (
+    <details className="mx-3 mb-3 rounded-xl bg-tf-card px-3 py-2 text-sm">
+      <summary className="cursor-pointer select-none py-1 font-bold">
+        📄 Minhas vendas do mês
+        <span className="font-semibold text-tf-suave">
+          {' '}
+          · {e.vendas} venda{e.vendas === 1 ? '' : 's'}
+          {e.comissao > 0 && ` · ${e.estimado ? '≈ ' : ''}${reaisC(e.comissao)} pra você`}
+        </span>
+      </summary>
+      {e.vendas === 0 ? (
+        <p className="pb-1 text-tf-suave">Nenhuma venda marcada este mês ainda.</p>
+      ) : (
+        <div className="pb-1">
+          {dias.map((d) => (
+            <div key={d} className="mt-2">
+              <p className="text-xs font-extrabold uppercase tracking-wide text-tf-suave">
+                {NOMES_DIAS_CURTOS[diaDaSemana(d)]}, {dataCurta(d)}
+              </p>
+              <ul className="divide-y divide-tf-borda">
+                {e.linhas
+                  .filter((l) => l.data === d)
+                  .map((l) => (
+                    <li key={l.id} className="flex items-baseline justify-between gap-2 py-1.5">
+                      <span className="min-w-0">
+                        <span className="font-semibold">{l.titulo}</span>
+                        {l.assinante && <span className="ml-1 text-xs font-bold text-tf-suave">· assinante{l.desconto ? ` −${l.desconto.toLocaleString('pt-BR')}%` : ''}</span>}
+                        {l.depois && <span className="ml-1 text-xs font-bold text-tf-suave">· marcada depois</span>}
+                        {l.peloDono && <span className="ml-1 text-xs font-bold text-tf-suave">· pelo dono</span>}
+                      </span>
+                      <span className="shrink-0 text-right text-xs text-tf-suave">
+                        {reaisC(l.preco)} · <b className="text-[#0E7A3B]">{l.estimado ? '≈ ' : ''}{reaisC(l.comissao)}</b>
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
+          <div className="mt-2 flex items-baseline justify-between gap-2 border-t-2 border-tf-borda pt-2 font-extrabold">
+            <span>Total do mês</span>
+            <span className="text-right">
+              <span className="text-xs font-bold text-tf-suave">{reaisC(e.cheio)} em extras · </span>
+              <span className="text-[#0E7A3B]">{e.estimado ? '≈ ' : ''}{reaisC(e.comissao)}</span>
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] text-tf-suave">Primeiro o valor que o cliente pagou, depois a sua comissão (em verde). É o mesmo extrato que o dono vê no fechamento.</p>
+        </div>
+      )}
+    </details>
   )
 }
 

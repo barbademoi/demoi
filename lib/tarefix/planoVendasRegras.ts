@@ -1,4 +1,4 @@
-import { anoMesDe, diaDaSemana, minutosDeHorario } from '@/lib/tarefix/datas'
+import { anoMesDe, diaDaSemana, hojeSP, minutosDeHorario } from '@/lib/tarefix/datas'
 
 /** Regras puras do plano de vendas (servem no servidor e no navegador). */
 
@@ -80,6 +80,76 @@ export type PlanoTela = {
   lembrete: { ativo: boolean; inicio: string; fim: string } | null
   /** Valor aproximado no bolso (só se os itens tiverem comissão). */
   dinheiro: { ganho: number; meta: number; nivel: NivelId | null; faltamVendas: number; diasRestantes: number; /** alguma venda antiga do mês sem valor gravado (estimada) */ estimado: boolean } | null
+  /** Extrato do mês: cada venda com o valor e a comissão (para o barbeiro conferir). */
+  extrato?: Extrato
+}
+
+/** Uma venda no extrato do mês. */
+export type LinhaExtrato = {
+  id: string
+  data: string
+  titulo: string
+  assinante: boolean
+  desconto: number
+  preco: number
+  comissao: number
+  /** marcada num dia depois da venda (venda esquecida) */
+  depois: boolean
+  /** lançada ou corrigida pelo dono */
+  peloDono: boolean
+  /** venda antiga, sem valor gravado: estimada pelo item */
+  estimado: boolean
+}
+export type Extrato = { linhas: LinhaExtrato[]; vendas: number; cheio: number; comissao: number; estimado: boolean; porItem: { titulo: string; vendas: number; assinantes: number; cheio: number; comissao: number }[] }
+
+export type RegistroExtrato = { id?: string; item_id: string; data: string; criado_em?: string | null; desconto_pct?: number | string | null; pelo_dono?: boolean | null } & ValoresRegistro
+
+const centavos = (v: number) => Math.round(v * 100) / 100
+
+/**
+ * Extrato do mês de um barbeiro: as vendas do mais novo para o mais antigo,
+ * com o valor que o cliente pagou e a comissão (gravados na hora da venda),
+ * o total e o resumo por item (para o fechamento das comissões).
+ */
+export function extratoDoMes(itens: Pick<ItemPlano, 'id' | 'titulo' | 'comissao' | 'preco'>[], registros: RegistroExtrato[], anoMes: string, ate?: string): Extrato {
+  const item = new Map(itens.map((i) => [i.id, i]))
+  const doMes = registros.filter((r) => anoMesDe(r.data) === anoMes && (!ate || r.data <= ate))
+  const linhas: LinhaExtrato[] = doMes
+    .map((r) => {
+      const i = item.get(r.item_id)
+      return {
+        id: r.id ?? `${r.item_id}:${r.data}:${r.criado_em ?? ''}`,
+        data: r.data,
+        titulo: i?.titulo ?? 'Serviço',
+        assinante: r.assinante === true,
+        desconto: Number(r.desconto_pct ?? 0) || 0,
+        preco: centavos(cheioDoRegistro(r, i)),
+        comissao: centavos(comissaoDoRegistro(r, i)),
+        depois: Boolean(r.criado_em) && hojeSP(new Date(r.criado_em as string)) > r.data,
+        peloDono: r.pelo_dono === true,
+        estimado: !temValor(r),
+        criado: r.criado_em ?? '',
+      }
+    })
+    .sort((a, b) => b.data.localeCompare(a.data) || b.criado.localeCompare(a.criado))
+    .map(({ criado: _c, ...l }) => l)
+  const porItem = new Map<string, Extrato['porItem'][number]>()
+  for (const l of linhas) {
+    const g = porItem.get(l.titulo) ?? { titulo: l.titulo, vendas: 0, assinantes: 0, cheio: 0, comissao: 0 }
+    g.vendas++
+    if (l.assinante) g.assinantes++
+    g.cheio = centavos(g.cheio + l.preco)
+    g.comissao = centavos(g.comissao + l.comissao)
+    porItem.set(l.titulo, g)
+  }
+  return {
+    linhas,
+    vendas: linhas.length,
+    cheio: centavos(linhas.reduce((n, l) => n + l.preco, 0)),
+    comissao: centavos(linhas.reduce((n, l) => n + l.comissao, 0)),
+    estimado: linhas.some((l) => l.estimado && (l.preco > 0 || l.comissao > 0)),
+    porItem: Array.from(porItem.values()).sort((a, b) => b.comissao - a.comissao || b.vendas - a.vendas || a.titulo.localeCompare(b.titulo)),
+  }
 }
 
 /** Valor gravado na venda (null = venda antiga: estima pelo item do plano). */
@@ -106,7 +176,7 @@ export function valeHoje(item: Pick<ItemPlano, 'tipo' | 'dias_semana' | 'ativo'>
 /** Monta o plano do dia a partir dos itens e das vendas do mês. */
 export type ContextoVenda = { clube?: Clube | null; catalogo?: Map<string, CatalogoValor> }
 
-export function montarPlano(itens: ItemPlano[], registros: ({ item_id: string; data: string } & ValoresRegistro)[], cfg: ConfigPlano | null, hoje: string, ctx: ContextoVenda = {}): PlanoTela | null {
+export function montarPlano(itens: ItemPlano[], registros: RegistroExtrato[], cfg: ConfigPlano | null, hoje: string, ctx: ContextoVenda = {}): PlanoTela | null {
   const ativos = itens.filter((i) => valeHoje(i, hoje)).sort((a, b) => a.ordem - b.ordem || a.titulo.localeCompare(b.titulo))
   if (!ativos.length) return null
   const mes = anoMesDe(hoje)
@@ -136,6 +206,7 @@ export function montarPlano(itens: ItemPlano[], registros: ({ item_id: string; d
     batidasMes: [],
     lembrete: c ? { ativo: c.lembrete_ativo, inicio: hhmm(c.hora_inicio), fim: hhmm(c.hora_fim) } : null,
     dinheiro: dinheiroDoMes(itens, doMes, c, hoje),
+    extrato: extratoDoMes(itens, doMes, mes, hoje),
   }
 }
 

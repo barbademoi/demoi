@@ -15,7 +15,7 @@ async function base(empresaId: string, anoMes: string) {
     db.from('colaboradores').select('id, nome, foto_url').eq('empresa_id', empresaId).eq('ativo', true).eq('eh_dono', false).order('nome'),
     db.from('plano_vendas_itens').select('*').eq('empresa_id', empresaId),
     db.from('plano_vendas_config').select('*').eq('empresa_id', empresaId),
-    db.from('plano_vendas_registros').select('id, colaborador_id, item_id, data, criado_em, preco, comissao, assinante, pelo_dono').eq('empresa_id', empresaId).gte('data', `${anoMes}-01`).lte('data', fimDoMes(anoMes)),
+    db.from('plano_vendas_registros').select('id, colaborador_id, item_id, data, criado_em, preco, comissao, assinante, desconto_pct, pelo_dono').eq('empresa_id', empresaId).gte('data', `${anoMes}-01`).lte('data', fimDoMes(anoMes)),
   ])
   return { db, colabs: (colabs ?? []) as ColabVendas[], itens: (itens ?? []) as ItemPlano[], cfgs: (cfgs ?? []) as ConfigPlano[], regs: (regs ?? []) as RegistroVenda[] }
 }
