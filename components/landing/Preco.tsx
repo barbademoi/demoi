@@ -77,8 +77,6 @@ export default function Preco() {
             <a
               href={CHECKOUT_ANUAL_UNICO_URL}
               id="cta-preco-anual-unico"
-              target="_blank"
-              rel="noopener noreferrer"
               onClick={() => trackAddToCart('anual_unico', PRECO_ANUAL_UNICO)}
               {...trackingHandlers}
               className="gtm-cta gtm-cta-preco flex min-h-14 w-full items-center justify-center rounded-xl bg-[#F4B942] px-5 py-4 text-center text-base font-bold text-[#101828] transition-colors hover:bg-[#FFD16A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F4B942]"
@@ -92,7 +90,7 @@ export default function Preco() {
         </article>
 
         <p className="mt-6 text-center text-xs text-[#667384]">
-          Pagamento processado com segurança pela Hotmart. Se não gostar dentro de 30 dias,
+          Pagamento processado com segurança pela InfinitePay (Pix ou cartão). Se não gostar dentro de 30 dias,
           você recebe 100% do investimento de volta.
         </p>
       </div>

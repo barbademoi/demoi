@@ -8,12 +8,23 @@ const quando = (v: string | null) =>
   v ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(v)) : '—'
 const zap = (n: string) => (n.length <= 11 ? `55${n}` : n)
 const valor = (v: Venda) => ((v.valor_centavos ?? 4700) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-const nomeProduto = (v: Venda) => (v.produto === 'extrafix' ? 'Extrafix' : 'Tarefix')
+const NOME: Record<Venda['produto'], string> = { tarefix: 'Tarefix', extrafix: 'Extrafix', barbermeta: 'BarberMeta', plus: 'Plus' }
+const nomeProduto = (v: Venda) => NOME[v.produto] ?? 'Tarefix'
+const COR: Record<Venda['produto'], string> = {
+  tarefix: 'border-violet-400/30 bg-violet-400/10 text-violet-200',
+  extrafix: 'border-[#39FF14]/40 bg-[#39FF14]/10 text-[#39FF14]',
+  barbermeta: 'border-[#F4B942]/40 bg-[#F4B942]/10 text-[#F4B942]',
+  plus: 'border-[#D4A85A]/40 bg-[#D4A85A]/10 text-[#D4A85A]',
+}
+/** checkout da InfinitePay aberto e não pago: a pessoa desistiu (ou ainda vai pagar) */
+const checkoutAberto = (v: Venda) => v.status === 'pendente' && v.forma_pagamento === 'checkout' && !v.pago_em
+const formaPaga = (v: Venda) => (v.pago_metodo === 'pix' ? 'Pix' : v.pago_metodo ? `Cartão${v.pago_parcelas && v.pago_parcelas > 1 ? ` ${v.pago_parcelas}x` : ''}` : '')
 
 const ROTULO: Record<Venda['status'], [string, string]> = {
   pendente: ['Aguardando conferência', 'border-amber-400/30 bg-amber-400/10 text-amber-200'],
   liberada: ['Acesso liberado', 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200'],
   recusada: ['Pagamento não localizado', 'border-red-400/30 bg-red-400/10 text-red-200'],
+  reembolsada: ['Reembolsada', 'border-zinc-400/30 bg-zinc-400/10 text-zinc-300'],
 }
 
 export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
@@ -26,7 +37,8 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
   const recarregar = async () => setVendas((await listarVendasTarefix()).vendas)
 
   function liberar(v: Venda) {
-    if (!window.confirm(`O Pix de ${valor(v)} (${nomeProduto(v)}) de ${v.nome} foi recebido e conferido?\n\nAo confirmar, o ${nomeProduto(v)} de ${v.email} é liberado${v.produto === 'extrafix' ? ' por 1 ano' : ''}.`)) return
+    const pergunta = v.pago_em ? `O pagamento de ${valor(v)} (${nomeProduto(v)}) de ${v.nome} já foi conferido na InfinitePay.` : `O Pix de ${valor(v)} (${nomeProduto(v)}) de ${v.nome} foi recebido e conferido?`
+    if (!window.confirm(`${pergunta}\n\nAo confirmar, o ${nomeProduto(v)} de ${v.email} é liberado${v.produto === 'extrafix' || v.produto === 'barbermeta' ? ' por 1 ano' : ''}.`)) return
     setErro(null)
     setOcupado(v.id)
     start(async () => {
@@ -39,7 +51,7 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
   }
 
   function recusar(v: Venda) {
-    const motivo = window.prompt('Por que o pagamento não foi localizado?')?.trim() ?? ''
+    const motivo = (checkoutAberto(v) ? 'checkout não pago' : window.prompt('Por que o pagamento não foi localizado?')?.trim()) ?? ''
     if (!motivo) return
     setOcupado(v.id)
     start(async () => {
@@ -50,12 +62,12 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
     })
   }
 
-  const pendentes = vendas.filter((v) => v.status === 'pendente').length
+  const pendentes = vendas.filter((v) => v.status === 'pendente' && !checkoutAberto(v)).length
   return (
-    <section className="mt-12">
-      <h2 className="font-serif text-2xl text-text">Vendas pela página (Instagram)</h2>
+    <section id="vendas" className="mt-12 scroll-mt-6">
+      <h2 className="font-serif text-2xl text-text">Vendas pelo site</h2>
       <p className="mt-1 text-sm text-text-muted">
-        Páginas de vendas: <span className="font-semibold text-text">/tarefix/comprar</span> e <span className="font-semibold text-text">/extrafix</span> · {pendentes === 0 ? 'nenhum Pix aguardando' : `${pendentes} aguardando conferência`}
+        Checkout próprio (InfinitePay): <span className="font-semibold text-text">/comprar</span> (BarberMeta), <span className="font-semibold text-text">/tarefix/comprar</span>, <span className="font-semibold text-text">/comprar/plus</span> e <span className="font-semibold text-text">/extrafix</span>. Pagou, libera sozinho; aqui ficam os que precisam de você · {pendentes === 0 ? 'nada aguardando' : `${pendentes} aguardando conferência`}
       </p>
       {erro && <p className="mt-4 rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-200">{erro}</p>}
 
@@ -87,7 +99,7 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
                 <div>
                   <h3 className="text-lg font-semibold text-text">
                     {v.empresa}
-                    <span className={`ml-2 rounded-full border px-2 py-0.5 align-middle text-xs font-bold ${v.produto === 'extrafix' ? 'border-[#39FF14]/40 bg-[#39FF14]/10 text-[#39FF14]' : 'border-violet-400/30 bg-violet-400/10 text-violet-200'}`}>{nomeProduto(v)}</span>
+                    <span className={`ml-2 rounded-full border px-2 py-0.5 align-middle text-xs font-bold ${COR[v.produto] ?? COR.tarefix}`}>{nomeProduto(v)}</span>
                   </h3>
                   <p className="text-sm text-text-muted">
                     {v.nome} · {v.email}
@@ -96,18 +108,28 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
                     WhatsApp: {v.whatsapp}
                   </a>
                 </div>
-                <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${ROTULO[v.status][1]}`}>{ROTULO[v.status][0]}</span>
+                <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${(ROTULO[v.status] ?? ROTULO.pendente)[1]}`}>
+                  {checkoutAberto(v) ? 'Checkout aberto (não pagou)' : v.status === 'pendente' && v.pago_em ? `Pago (${formaPaga(v)}): aprove` : v.status === 'liberada' && v.liberada_auto ? `Liberado sozinho${formaPaga(v) ? ` · ${formaPaga(v)}` : ''}` : (ROTULO[v.status] ?? ROTULO.pendente)[0]}
+                </span>
               </div>
               <dl className="mt-4 grid gap-3 rounded-xl bg-surface-2 p-4 text-sm sm:grid-cols-3">
-                <div><dt className="text-xs uppercase tracking-wide text-text-muted">Valor</dt><dd className="mt-1 font-semibold text-text">{valor(v)}{v.produto === 'extrafix' ? ' /ano' : ''}</dd></div>
+                <div><dt className="text-xs uppercase tracking-wide text-text-muted">Valor</dt><dd className="mt-1 font-semibold text-text">{valor(v)}{v.produto === 'extrafix' || v.produto === 'barbermeta' ? ' /ano' : ''}</dd></div>
                 <div><dt className="text-xs uppercase tracking-wide text-text-muted">Nome no Pix</dt><dd className="mt-1 font-semibold text-text">{v.payer_name || v.nome}</dd></div>
                 <div><dt className="text-xs uppercase tracking-wide text-text-muted">Avisou em</dt><dd className="mt-1 text-text">{quando(v.criado_em)}</dd></div>
               </dl>
               {v.motivo && <p className="mt-3 text-sm text-red-200">Motivo: {v.motivo}</p>}
-              {v.status === 'pendente' && (
+              {v.status === 'liberada' && v.email_acesso_erro && !v.email_acesso_em && <p className="mt-3 text-sm text-amber-200">O e-mail com o acesso falhou ({v.email_acesso_erro}). Mande o acesso no WhatsApp.</p>}
+              {checkoutAberto(v) && (
+                <div className="mt-4">
+                  <button type="button" disabled={ocupado === v.id} onClick={() => recusar(v)} className="btn-ghost border border-border text-sm">
+                    Descartar (não pagou)
+                  </button>
+                </div>
+              )}
+              {v.status === 'pendente' && !checkoutAberto(v) && (
                 <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                   <button type="button" disabled={ocupado === v.id} onClick={() => liberar(v)} className="btn-primary">
-                    {ocupado === v.id ? 'Liberando…' : 'Confirmar Pix e liberar'}
+                    {ocupado === v.id ? 'Liberando…' : v.pago_em ? 'Liberar agora' : 'Confirmar Pix e liberar'}
                   </button>
                   <button type="button" disabled={ocupado === v.id} onClick={() => recusar(v)} className="btn-ghost border border-red-400/30 text-red-200">
                     Não localizei o pagamento

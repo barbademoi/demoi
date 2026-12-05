@@ -9,6 +9,9 @@ import type { TarefixLicencaStatus } from '@/lib/tarefixModulo/config'
 import { garantirTarefixDoDono, suspenderTarefixDoDono } from '@/lib/tarefixModulo/liberacao'
 import { liberarVenda, listarVendas, mensagemAcesso, recusarVenda, type Venda } from '@/lib/tarefixModulo/vendas'
 import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
+import { entregarAcessoCompra } from '@/lib/compra/liberar'
+import { mensagemWhatsappCompra, type DadosAcesso } from '@/lib/compra/email'
+import { ehProdutoCompra } from '@/lib/compra/produtos'
 
 export type TarefixPedido = {
   barbeariaId: string
@@ -158,6 +161,12 @@ export async function liberarVendaTarefix(id: string): Promise<{ ok: true; mensa
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'www.barbermeta.com.br'
   const site = `${host.includes('localhost') ? 'http' : 'https'}://${host}`
   revalidatePath('/admin/tarefix')
+  if (ehProdutoCompra(r.produto) && r.compra) {
+    // Tarefix, BarberMeta e Plus: o login também vai por e-mail (como na liberação sozinha)
+    const acesso: DadosAcesso = { produto: r.produto, nome: r.nome, email: r.email, senha: r.senha, site, renovou: r.compra.renovou, validoAte: r.compra.validoAte, vitalicio: r.compra.vitalicio, clienteBarbermeta: r.compra.clienteBarbermeta }
+    await entregarAcessoCompra(id, acesso)
+    return { ok: true, mensagem: mensagemWhatsappCompra(acesso), whatsapp: r.whatsapp, senha: r.senha }
+  }
   const linkGravacao = r.produto === 'extrafix' ? (await lerConfigExtrafix()).video : null
   return { ok: true, mensagem: mensagemAcesso({ nome: r.nome, email: r.email, senha: r.senha, site, produto: r.produto, jaTinhaConta: r.jaTinhaConta, implantacao: r.implantacao, fimDoAcesso: r.fimDoAcesso, linkGravacao }), whatsapp: r.whatsapp, senha: r.senha }
 }

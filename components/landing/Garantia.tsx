@@ -47,7 +47,7 @@ export default function Garantia() {
 
         <div className="mt-9 flex flex-col items-center gap-3 text-center">
           <CTAButton label="Comprar com garantia de 30 dias" id="cta-garantia-planos" gtmClass="gtm-cta-garantia" />
-          <p className="text-xs font-semibold text-emerald-300">Compra segura pela Hotmart · garantia de 30 dias · reembolso de 100%</p>
+          <p className="text-xs font-semibold text-emerald-300">Compra segura pela InfinitePay · garantia de 30 dias · reembolso de 100%</p>
         </div>
       </div>
     </section>

@@ -4,8 +4,9 @@ import Sidebar from '@/components/dashboard/Sidebar'
 import { Logo } from '@/components/tarefix/Logo'
 import { createClient } from '@/lib/supabase/server'
 import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
-import { TAREFIX_PRICE_LABEL, tarefixPaymentConfig, type TarefixLicencaStatus } from '@/lib/tarefixModulo/config'
-import TarefixCheckout from './TarefixCheckout'
+import { TAREFIX_PRICE_LABEL, type TarefixLicencaStatus } from '@/lib/tarefixModulo/config'
+import FormCheckout from '@/components/comprar/FormCheckout'
+import { contaParaCompra } from '@/lib/compra/pedido'
 import { appsDaConta } from '@/lib/apps/conta'
 import BotaoComoFunciona from './BotaoComoFunciona'
 
@@ -45,7 +46,7 @@ export default async function TarefixModuloPage() {
   // quem já tinha um Tarefix antes do módulo pago (ou ganhou do admin) continua com ele;
   // conta só Extrafix (mesmo login) ainda não tem as tarefas: vê a oferta
   const liberado = status !== 'suspended' && (status === 'active' || (await appsDaConta(user.id)).tarefix)
-  const pay = tarefixPaymentConfig()
+  const conta = liberado ? null : await contaParaCompra(user)
   const isAdmin = emailEhAdminCortesia(user.email)
   const nome = usuario.barbearias.nome as string
 
@@ -123,16 +124,36 @@ export default async function TarefixModuloPage() {
               </section>
 
               <div id="comprar" className="scroll-mt-24">
-                <TarefixCheckout
-                  pixKey={pay.pixKey}
-                  pixReceiver={pay.pixReceiver}
-                  pixQrImageUrl={pay.pixQrImageUrl}
-                  pixPaymentUrl={pay.pixPaymentUrl}
-                  priceLabel={TAREFIX_PRICE_LABEL}
-                  pending={status === 'pending'}
-                  empresaNome={nome}
-                  ownerEmail={user.email ?? ''}
-                />
+                {status === 'pending' ? (
+                  // pedido do Pix antigo (antes do checkout): segue em conferência
+                  <div className="rounded-2xl border border-amber-400/35 bg-amber-400/[0.08] p-5 sm:p-6">
+                    <div className="flex items-start gap-3">
+                      <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-lg">⏳</span>
+                      <div>
+                        <h3 className="font-sans font-semibold text-text">Pagamento em conferência</h3>
+                        <p className="mt-1 text-sm leading-relaxed text-text-muted">
+                          Recebemos seu aviso. Assim que o Pix de {TAREFIX_PRICE_LABEL} for confirmado, o Tarefix é liberado aqui mesmo nesta página, com o botão para abrir.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mb-3 flex items-end gap-2 px-1">
+                      <strong className="font-serif text-4xl text-text">R$ 47</strong>
+                      <span className="pb-1 text-sm text-text-muted">pagamento único, sem mensalidade</span>
+                    </div>
+                    <FormCheckout
+                      produto="tarefix"
+                      tema="escuro"
+                      botao="Liberar o Tarefix · R$ 47"
+                      campoEmpresa="Nome da barbearia"
+                      emailFixo={user.email ?? null}
+                      inicial={{ nome: conta?.nome, empresa: nome, whatsapp: conta?.whatsapp }}
+                      origem="dashboard"
+                    />
+                  </>
+                )}
               </div>
             </div>
           )}

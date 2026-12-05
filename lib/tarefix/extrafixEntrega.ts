@@ -92,7 +92,7 @@ ${p('Carlos · Extrafix', 'margin:0;color:#52525b;font-size:14px')}
 }
 
 /** Manda pelo Resend (a mesma conta do BarberMeta). */
-export async function enviarEmail(m: { para: string; assunto: string; html: string; texto: string }, buscar: Buscar = fetch): Promise<{ ok: true } | { ok: false; erro: string }> {
+export async function enviarEmail(m: { para: string; assunto: string; html: string; texto: string; de?: string }, buscar: Buscar = fetch): Promise<{ ok: true } | { ok: false; erro: string }> {
   const chave = process.env.RESEND_API_KEY
   if (!chave) return { ok: false, erro: 'RESEND_API_KEY não configurada' }
   const ctl = new AbortController()
@@ -101,7 +101,7 @@ export async function enviarEmail(m: { para: string; assunto: string; html: stri
     const r = await buscar('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: remetente(), to: [m.para], subject: m.assunto, html: m.html, text: m.texto }),
+      body: JSON.stringify({ from: m.de ?? remetente(), to: [m.para], subject: m.assunto, html: m.html, text: m.texto }),
       signal: ctl.signal,
       cache: 'no-store',
     })
@@ -142,7 +142,7 @@ export async function entregarAcessoPorEmail(
   return r
 }
 
-async function primeiroAdmin(): Promise<{ id: string; email: string | null } | null> {
+export async function primeiroAdmin(): Promise<{ id: string; email: string | null } | null> {
   const db = createTarefixAdmin()
   const { data: admins } = await db.from('admins').select('user_id').limit(1)
   const id = admins?.[0]?.user_id as string | undefined

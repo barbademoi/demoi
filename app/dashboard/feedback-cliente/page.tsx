@@ -4,12 +4,12 @@ import Sidebar from '@/components/dashboard/Sidebar'
 import FeedbackConfigClient from './FeedbackConfigClient'
 import FeedbackGate from '@/components/feedback/FeedbackGate'
 import type { Brinde } from '@/types/database'
+import { CHECKOUT_PLUS_URL } from '@/lib/checkout'
 
 export const dynamic = 'force-dynamic'
 
 // Adicional Plus (Financeiro + Feedback) — pra quem ja eh cliente do BarberMeta.
 // Cliente novo iria pelo combo R$67 na LP; quem ja tem R$47 paga so R$29.
-const CHECKOUT_PLUS_URL = 'https://pay.hotmart.com/P106317414B'
 
 interface BarbeariaFC {
   id: string
