@@ -147,6 +147,45 @@ export const FRASES: Record<Categoria, string[]> = {
   ],
 }
 
+/**
+ * Dicas de venda curtas e gerais para o lembrete de hora em hora.
+ * Não falam de um extra específico: cada barbearia cadastra os seus, e estas
+ * valem para qualquer um. Base (pesquisa de upsell em barbearia/salão e de
+ * persuasão em vendas): oferecer durante o serviço e não no caixa; recomendar
+ * em vez de perguntar "quer?"; partir do que se vê no cliente; duas opções em
+ * vez de sim/não; preço dito com segurança; uma oferta por visita; benefício
+ * em vez de característica; mostrar no espelho; dar liberdade de dizer não;
+ * prova social; não insistir; oferecer para todos.
+ */
+export const DICAS_VENDA: string[] = [
+  'Ofereça durante o serviço, não na hora de pagar: na cadeira o cliente está relaxado e ouvindo você.',
+  'Recomende em vez de perguntar. Troque “quer mais alguma coisa?” por “pra você eu recomendo isso aqui”.',
+  'Comece pelo que você está vendo nele. Oferta que parte do cliente não soa como venda.',
+  'Dê duas opções em vez de sim ou não: “faço agora ou deixo pro próximo corte?”.',
+  'Diga o preço com naturalidade, sem pedir desculpa. Preço dito com segurança vende mais.',
+  'Uma oferta por cliente basta. Várias de uma vez fazem ele dizer não para tudo.',
+  'Fale do resultado, não do produto: “fica mais arrumado”, “dura mais”, “sai pronto pra foto”.',
+  'Mostre no espelho. O cliente compra o que ele vê.',
+  'Feche com “mas fica à vontade”. Dar liberdade de dizer não aumenta o sim.',
+  'Ouviu um não? Agradeça e siga o atendimento. Quem não insiste ganha a próxima chance.',
+  'Ofereça para todos, não só para quem parece que vai comprar. Você não sabe quem vai dizer sim.',
+  'Pergunte da rotina: “o que você usa em casa?”. A resposta mostra o que oferecer.',
+  'Chame o cliente pelo nome antes de recomendar. Atenção pessoal gera confiança.',
+  'Use a prova social: “é o que mais sai aqui” deixa a decisão mais fácil.',
+  'Ligue o extra ao que você já está fazendo: “já que vou lavar…”, “aproveitando a barba…”.',
+  'Ofereça no começo do atendimento: dá tempo de fazer sem atrasar o próximo cliente.',
+  'Elogie algo verdadeiro antes de oferecer. Quem se sente bem cuidado fica aberto a ouvir.',
+  'Fale curto: uma frase com o benefício e o preço. Explicação longa parece que você está empurrando.',
+  'Ofereça o que você mesmo usaria. O cliente sente a convicção na sua voz.',
+  'Antes de ele ir embora, ofereça já marcar o próximo horário. É a venda mais fácil do dia.',
+]
+
+/** Textos do lembrete de hora em hora: a frase do dono (se tiver) e as dicas gerais. */
+export function dicasDoLembrete(i: { dica?: string | null }): string[] {
+  const propria = i.dica?.trim()
+  return propria ? [propria, ...DICAS_VENDA] : DICAS_VENDA
+}
+
 /** Reforço diário de marketing (sem nomes de pessoas: vale para qualquer barbearia). */
 export const FRASES_MARKETING: string[] = [
   '📸 Tire uma foto do cliente no espelho (com a autorização dele) e poste agradecendo pela confiança.',

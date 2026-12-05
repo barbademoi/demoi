@@ -563,8 +563,8 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
         ))}
       </div>
         <a
-          href={pessoal ? '/tarefix/painel/como-usar#meu-dia' : '/tarefix/ajuda'}
-          aria-label="Como usar o Tarefix"
+          href={pessoal ? '/tarefix/painel/como-usar#meu-dia' : soVendas ? '/tarefix/como-usar-extrafix#barbeiro' : '/tarefix/ajuda'}
+          aria-label={soVendas ? 'Como usar o Extrafix' : 'Como usar o Tarefix'}
           title="Como usar"
           className="flex w-[52px] shrink-0 items-center justify-center rounded-2xl bg-tf-card text-xl font-black text-tf-marca-texto hover:bg-tf-marca-clara"
         >
