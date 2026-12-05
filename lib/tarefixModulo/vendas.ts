@@ -91,7 +91,13 @@ export async function liberarVenda(adminId: string, id: string): Promise<Resulta
     return { ok: true, email: r.email, senha: r.senha, jaTinhaConta: r.jaTinhaConta, nome: r.nome, whatsapp: r.whatsapp, produto, implantacao: r.implantacao, fimDoAcesso: r.fimDoAcesso }
   }
   let resultado: { email: string; senha: string | null; jaTinhaConta: boolean }
-  {
+  const { data: jaDono } = await db.from('donos').select('id, empresa_id').eq('email', email).maybeSingle()
+  if (jaDono) {
+    // já usa o Extrafix (mesmo login): só liga as tarefas na empresa dele
+    const { error } = await db.from('empresas').update({ tarefix: true, ativo: true }).eq('id', jaDono.empresa_id)
+    if (error) return { ok: false, erro: `Erro ao liberar o Tarefix: ${error.message}` }
+    resultado = { email, senha: null, jaTinhaConta: true }
+  } else {
     const r = await concederAcesso(adminId, { nome: v.nome, email: v.email, empresa: v.empresa })
     if (!r.ok) return r
     resultado = r

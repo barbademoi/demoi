@@ -653,7 +653,11 @@ export async function concederAcesso(formData: FormData): Promise<ConcederResult
       console.error('[cortesias] erro ao criar auth user:', errAuth)
       return { error: 'Erro ao criar o usuário no Auth.' }
     }
-    const { error: errUpd } = await admin.auth.admin.updateUserById(existente.id, { email_confirm: true })
+    // conta do Tarefix/Extrafix (mesmo login): deixa de ser "só Tarefix" para abrir o BarberMeta
+    const { error: errUpd } = await admin.auth.admin.updateUserById(existente.id, {
+      email_confirm: true,
+      app_metadata: { ...((existente as { app_metadata?: Record<string, unknown> }).app_metadata ?? {}), tarefix_only: false },
+    })
     if (errUpd) {
       console.error('[cortesias] erro ao confirmar auth user existente:', errUpd)
       return { error: 'Erro ao confirmar o usuário no Auth.' }

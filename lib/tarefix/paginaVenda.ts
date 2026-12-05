@@ -30,14 +30,17 @@ const js = (v: string) => JSON.stringify(v)
  * preço da hora (Pix ou cartão). Sem checkout: Pix daqui, "Já paguei" e
  * "Pagar no cartão" → compra pendente e aviso no celular do admin.
  */
-export function scriptCompra(linkCartao: string): string {
+export function scriptCompra(linkCartao: string, emailLogado: string = ''): string {
   return `
 (function () {
   "use strict";
   var LINK_CARTAO = ${js(linkCartao)};
+  var EMAIL_LOGADO = ${js(emailLogado).replace(/</g, '\\u003c')};
   var AGORA_TESTE = "";
   try { AGORA_TESTE = new URLSearchParams(location.search).get("agora") || ""; } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
+  // logado em algum app (mesmo login): o e-mail já vem preenchido, e a compra cai na mesma conta
+  try { var fe = $("f-email"); if (EMAIL_LOGADO && fe && !fe.value) fe.value = EMAIL_LOGADO; } catch (e) {}
   var el = function (tag, props, filhos) {
     var e = document.createElement(tag);
     Object.assign(e, props || {});
@@ -142,7 +145,7 @@ export function scriptCompra(linkCartao: string): string {
 }
 
 /** A página de venda pronta para servir. */
-export function montarPaginaVenda(html: string, linkCartao: string): { html: string; faltou: string[] } {
+export function montarPaginaVenda(html: string, linkCartao: string, emailLogado: string = ''): { html: string; faltou: string[] } {
   const faltou: string[] = []
   const pasta = '/extrafix/pagina/'
   const s = trocar(
@@ -157,7 +160,7 @@ export function montarPaginaVenda(html: string, linkCartao: string): { html: str
       [/LINK_GRUPO: "[^"]*",/, `LINK_GRUPO: ${js(LANCAMENTO.grupo)},`, 'LINK_GRUPO'],
       [/LINK_CHECKOUT: "[^"]*",[^\n]*/, `LINK_CHECKOUT: ${js(linkCartao)},`, 'LINK_CHECKOUT'],
       [/<link rel="icon" href="data:[^"]*">/, '<link rel="icon" href="/extrafix/icon.svg" type="image/svg+xml">\n<link rel="icon" href="/extrafix/favicon-32.png" sizes="32x32" type="image/png">\n<link rel="apple-touch-icon" href="/extrafix/apple-touch-icon.png">', 'ícone'],
-      ['</body>', `<script>${scriptCompra(linkCartao)}</script>\n</body>`, 'formulário'],
+      ['</body>', `<script>${scriptCompra(linkCartao, emailLogado)}</script>\n</body>`, 'formulário'],
     ],
     faltou
   )

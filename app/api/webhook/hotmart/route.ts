@@ -5,6 +5,26 @@ import {
   statusDoEvento, eventoRelevante, EVENTOS_ATIVA,
 } from '@/lib/assinatura/hotmart'
 
+/**
+ * Conta já existente no Auth com este e-mail (quem comprou antes o Tarefix ou
+ * o Extrafix, que usam o mesmo login). Lista paginada: o Auth não busca por
+ * e-mail direto.
+ */
+async function acharAuthPorEmail(
+  supabase: ReturnType<typeof createAdminClient>,
+  email: string,
+): Promise<{ id: string; app_metadata?: Record<string, unknown> } | null> {
+  const alvo = email.toLowerCase()
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 200 })
+    if (error || !data) return null
+    const achado = data.users.find((u) => (u.email ?? '').toLowerCase() === alvo)
+    if (achado) return { id: achado.id, app_metadata: achado.app_metadata as Record<string, unknown> | undefined }
+    if (data.users.length < 200) return null
+  }
+  return null
+}
+
 function gerarSenhaInterna(): string {
   const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*'
   return Array.from({ length: 32 }, () =>
@@ -470,6 +490,11 @@ export async function POST(request: NextRequest) {
 
   const senha = gerarSenhaInterna()
 
+  // Quem já usa o Tarefix ou o Extrafix tem conta no Auth com este e-mail
+  // (o mesmo login dos três apps). Aí a conta é REAPROVEITADA: ganha o
+  // BarberMeta, deixa de ser "só Tarefix" e continua com a senha que já usa.
+  let userId: string
+  let reaproveitou = false
   const { data: authData, error: errAuth } = await supabase.auth.admin.createUser({
     email,
     password: senha,
@@ -478,14 +503,26 @@ export async function POST(request: NextRequest) {
   })
 
   if (errAuth || !authData.user) {
-    console.error('[webhook/hotmart] erro ao criar auth user:', errAuth)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase as any).from('barbearias').delete().eq('id', barbeariaId)
-    return NextResponse.json({ error: 'Failed to create user' }, { status: 500 })
+    const existente = await acharAuthPorEmail(supabase, email)
+    const { error: errLibera } = existente
+      ? await supabase.auth.admin.updateUserById(existente.id, {
+          email_confirm: true,
+          app_metadata: { ...(existente.app_metadata ?? {}), tarefix_only: false },
+        })
+      : { error: errAuth }
+    if (!existente || errLibera) {
+      console.error('[webhook/hotmart] erro ao criar auth user:', errAuth, errLibera)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (supabase as any).from('barbearias').delete().eq('id', barbeariaId)
+      return NextResponse.json({ error: 'Failed to create user' }, { status: 500 })
+    }
+    userId = existente.id
+    reaproveitou = true
+    console.log('[webhook/hotmart] conta do Tarefix/Extrafix reaproveitada:', userId)
+  } else {
+    userId = authData.user.id
+    console.log('[webhook/hotmart] auth user criado:', userId)
   }
-
-  const userId = authData.user.id
-  console.log('[webhook/hotmart] auth user criado:', userId)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error: errUsuario } = await (supabase as any)
@@ -494,7 +531,8 @@ export async function POST(request: NextRequest) {
       id: userId,
       barbearia_id: barbeariaId,
       email,
-      senha_definida: false,
+      // conta reaproveitada já tem senha (a do Tarefix/Extrafix)
+      senha_definida: reaproveitou,
       hotmart_transaction: hotmartTransaction || null,
       // EXPLÍCITO, nunca por default: produto desconhecido não pode virar
       // vitalício por omissão. `classificar` já garante isso.
@@ -516,7 +554,12 @@ export async function POST(request: NextRequest) {
 
   if (errUsuario) {
     console.error('[webhook/hotmart] erro ao criar usuario:', errUsuario)
-    await supabase.auth.admin.deleteUser(userId)
+    // nunca apaga a conta reaproveitada: ela é o acesso ao Tarefix/Extrafix
+    if (reaproveitou) {
+      await supabase.auth.admin.updateUserById(userId, { app_metadata: { tarefix_only: true } })
+    } else {
+      await supabase.auth.admin.deleteUser(userId)
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any).from('barbearias').delete().eq('id', barbeariaId)
     return NextResponse.json({ error: 'Failed to create usuario' }, { status: 500 })

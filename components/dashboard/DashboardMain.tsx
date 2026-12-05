@@ -6,6 +6,7 @@ import RingsProgress from './RingsProgress'
 import CopiarLinkBtn from './CopiarLinkBtn'
 import EditarBarbeiroModal from './EditarBarbeiroModal'
 import ComunidadeCard from './ComunidadeCard'
+import OfertaAppsCard from '@/components/apps/OfertaAppsCard'
 import LancamentosBarbeiroModal from './LancamentosBarbeiroModal'
 import ComparativoMesAnterior from '@/components/autonomo/ComparativoMesAnterior'
 import ComparativoPeriodo from './ComparativoPeriodo'
@@ -244,6 +245,8 @@ export default function DashboardMain({
           escopoComparativo={comparativo.porBarbeiro[barbeiroSel.id] ?? null}
         />
       ) : null}
+
+      <OfertaAppsCard onde="barbermeta" tema="bm" />
 
       <ComunidadeCard />
     </main>
