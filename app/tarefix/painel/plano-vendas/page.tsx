@@ -7,6 +7,8 @@ import { CabecalhoVendas } from '../vendas/Partes'
 import { ExtrafixBloqueado } from '../vendas/Bloqueado'
 import { extrafixLiberado, extrafixVencido, tarefixLiberado } from '@/lib/tarefix/extrafix'
 import { EditorPlano } from './EditorPlano'
+import { BonusVendas } from './BonusVendas'
+import { niveisBonusVendas } from '@/lib/tarefix/planoVendasRegras'
 import { clubeDaEmpresa, comCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 
 export const metadata = { title: 'EXTRAFIX · Planos' }
@@ -63,6 +65,9 @@ export default async function PlanoVendasPage({ searchParams }: { searchParams: 
               comTarefas={tarefixLiberado(empresa)}
             />
           )}
+          <div className="mt-5">
+            <BonusVendas ativo={empresa.extrafix_bonus_ativo === true} niveis={niveisBonusVendas(empresa.extrafix_bonus_niveis)} />
+          </div>
         </>
       )}
     </>

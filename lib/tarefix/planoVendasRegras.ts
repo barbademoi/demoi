@@ -79,7 +79,7 @@ export type PlanoTela = {
   batidasMes: { id: string; titulo: string; meta: number }[] // cotas do mês já batidas (somem da lista)
   lembrete: { ativo: boolean; inicio: string; fim: string } | null
   /** Valor aproximado no bolso (só se os itens tiverem comissão). */
-  dinheiro: { ganho: number; meta: number; nivel: NivelId | null; faltamVendas: number; diasRestantes: number; /** alguma venda antiga do mês sem valor gravado (estimada) */ estimado: boolean } | null
+  dinheiro: { ganho: number; meta: number; nivel: NivelId | null; faltamVendas: number; diasRestantes: number; /** alguma venda antiga do mês sem valor gravado (estimada) */ estimado: boolean; /** bônus da meta do plano (se o dono ligou) */ bonus?: SituacaoBonusVendas | null } | null
   /** Extrato do mês: cada venda com o valor e a comissão (para o barbeiro conferir). */
   extrato?: Extrato
   /** o dia da tela (AAAA-MM-DD), para marcar venda esquecida de ontem */
@@ -175,8 +175,71 @@ export function valeHoje(item: Pick<ItemPlano, 'tipo' | 'dias_semana' | 'ativo'>
   return item.dias_semana.length === 0 || item.dias_semana.includes(diaDaSemana(hoje))
 }
 
+/* ---------------------------------------------------------------- */
+/* Bônus da meta do plano de vendas (o dono liga; vale para a equipe) */
+/* ---------------------------------------------------------------- */
+
+/** Um nível do bônus: bateu `percentual`% da meta do plano no mês → ganha `premio`. */
+export type NivelBonusVendas = { percentual: number; premio: string }
+export type BonusVendas = { niveis: NivelBonusVendas[] }
+export type SituacaoBonusVendas = {
+  /** % da meta do plano (comissão do mês ÷ meta), sem arredondar para cima */
+  pct: number
+  niveis: NivelBonusVendas[]
+  atingido: NivelBonusVendas | null
+  proximo: NivelBonusVendas | null
+  /** quanto falta de comissão (R$) para o próximo nível */
+  faltaReais: number | null
+  /** prêmio do nível atingido em R$ (null = prêmio que não é dinheiro, ex.: "folga extra") */
+  valor: number | null
+}
+
+export const MAX_PCT_BONUS = 300
+
+/** Níveis válidos (1% a 300%, com prêmio), do menor para o maior. */
+export function niveisBonusVendas(v: unknown): NivelBonusVendas[] {
+  if (!Array.isArray(v)) return []
+  return v
+    .filter((n): n is NivelBonusVendas => Boolean(n) && Number.isFinite(Number(n.percentual)) && typeof n.premio === 'string' && n.premio.trim() !== '')
+    .map((n) => ({ percentual: Math.max(1, Math.min(MAX_PCT_BONUS, Math.round(Number(n.percentual)))), premio: n.premio.trim().slice(0, 40) }))
+    .sort((a, b) => a.percentual - b.percentual)
+}
+
+/** Bônus da empresa (null = desligado ou sem níveis). */
+export function bonusDaEmpresa(e: { extrafix_bonus_ativo?: boolean | null; extrafix_bonus_niveis?: unknown } | null | undefined): BonusVendas | null {
+  if (!e?.extrafix_bonus_ativo) return null
+  const niveis = niveisBonusVendas(e.extrafix_bonus_niveis)
+  return niveis.length ? { niveis } : null
+}
+
+/** "R$ 50", "50", "R$ 1.250,50", "50 reais" → número; "Folga extra" → null. */
+export function valorDoPremio(premio: string): number | null {
+  const m = premio
+    .trim()
+    .toLowerCase()
+    .match(/^(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?(?:\s*(?:reais|real))?$/)
+  if (!m) return null
+  const v = Number(`${m[1].replace(/\./g, '')}.${m[2] ?? '0'}`)
+  return Number.isFinite(v) && v > 0 ? v : null
+}
+
+/** Onde o barbeiro está no bônus: nível batido, o próximo e quanto falta (R$ de comissão). */
+export function situacaoBonusVendas(b: BonusVendas | null | undefined, ganho: number, meta: number): SituacaoBonusVendas | null {
+  if (!b || !b.niveis.length || !(meta > 0)) return null
+  const pct = Math.floor((ganho / meta) * 1000) / 10 // 99,96% não vira 100%
+  let atingido: NivelBonusVendas | null = null
+  let proximo: NivelBonusVendas | null = null
+  for (const n of b.niveis) {
+    if (pct >= n.percentual) atingido = n
+    else if (!proximo) proximo = n
+  }
+  // centavos para cima, sem o erro de ponto flutuante (80 − 79,99 = 0,01, não 0,02)
+  const faltaReais = proximo ? Math.max(0.01, Math.ceil(Number((((meta * proximo.percentual) / 100 - ganho) * 100).toFixed(6))) / 100) : null
+  return { pct, niveis: b.niveis, atingido, proximo, faltaReais, valor: atingido ? valorDoPremio(atingido.premio) : null }
+}
+
 /** Monta o plano do dia a partir dos itens e das vendas do mês. */
-export type ContextoVenda = { clube?: Clube | null; catalogo?: Map<string, CatalogoValor> }
+export type ContextoVenda = { clube?: Clube | null; catalogo?: Map<string, CatalogoValor>; bonus?: BonusVendas | null }
 
 export function montarPlano(itens: ItemPlano[], registros: RegistroExtrato[], cfg: ConfigPlano | null, hoje: string, ctx: ContextoVenda = {}): PlanoTela | null {
   const ativos = itens.filter((i) => valeHoje(i, hoje)).sort((a, b) => a.ordem - b.ordem || a.titulo.localeCompare(b.titulo))
@@ -203,11 +266,12 @@ export function montarPlano(itens: ItemPlano[], registros: RegistroExtrato[], cf
     }
   }
   const c = cfg ?? null
+  const dinheiro = dinheiroDoMes(itens, doMes, c, hoje)
   return {
     itens: lista,
     batidasMes: [],
     lembrete: c ? { ativo: c.lembrete_ativo, inicio: hhmm(c.hora_inicio), fim: hhmm(c.hora_fim) } : null,
-    dinheiro: dinheiroDoMes(itens, doMes, c, hoje),
+    dinheiro: dinheiro && ctx.bonus ? { ...dinheiro, bonus: situacaoBonusVendas(ctx.bonus, dinheiro.ganho, dinheiro.meta) } : dinheiro,
     extrato: extratoDoMes(itens, doMes, mes, hoje),
     dia: hoje,
   }

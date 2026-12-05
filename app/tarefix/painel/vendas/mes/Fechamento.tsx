@@ -11,10 +11,12 @@ const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curr
  * Vendas › Mês › Fechamento das comissões: quanto pagar a cada barbeiro pelos
  * extras do mês, com o extrato de cada venda e a mensagem pronta no WhatsApp.
  */
-export function Fechamento({ anoMes, barbeiros, ate, ultimoDia }: { anoMes: string; barbeiros: Pick<BarbeiroMes, 'id' | 'nome' | 'extrato' | 'itens'>[]; /** mês aberto: conta até este dia */ ate?: string; /** último dia que dá para lançar venda (hoje ou o fim do mês) */ ultimoDia: string }) {
+export function Fechamento({ anoMes, barbeiros, ate, ultimoDia }: { anoMes: string; barbeiros: Pick<BarbeiroMes, 'id' | 'nome' | 'extrato' | 'itens' | 'bonus'>[]; /** mês aberto: conta até este dia */ ate?: string; /** último dia que dá para lançar venda (hoje ou o fim do mês) */ ultimoDia: string }) {
   const [aberto, setAberto] = useState<string | null>(null)
   const [copiado, setCopiado] = useState<string | null>(null)
-  const total = Math.round(barbeiros.reduce((n, b) => n + b.extrato.comissao, 0) * 100) / 100
+  const aPagar = (b: (typeof barbeiros)[number]) => Math.round((b.extrato.comissao + (b.bonus?.valor ?? 0)) * 100) / 100
+  const total = Math.round(barbeiros.reduce((n, b) => n + aPagar(b), 0) * 100) / 100
+  const outrosPremios = barbeiros.filter((b) => b.bonus?.atingido && b.bonus.valor === null).map((b) => `${b.nome.split(' ')[0]}: ${b.bonus!.atingido!.premio}`)
   const estimado = barbeiros.some((b) => b.extrato.estimado)
 
   async function copiar(id: string, texto: string) {
@@ -38,7 +40,7 @@ export function Fechamento({ anoMes, barbeiros, ate, ultimoDia }: { anoMes: stri
       <ul className="divide-y divide-tf-borda">
         {barbeiros.map((b) => {
           const e = b.extrato
-          const texto = textoFechamento(b.nome, anoMes, e, ate)
+          const texto = textoFechamento(b.nome, anoMes, e, ate, b.bonus)
           const dias = Array.from(new Set(e.linhas.map((l) => l.data)))
           return (
             <li key={b.id} className="px-5 py-4">
@@ -53,10 +55,23 @@ export function Fechamento({ anoMes, barbeiros, ate, ultimoDia }: { anoMes: stri
                   <p className="text-xs font-bold text-tf-suave">{ate ? 'até agora' : 'a pagar'}</p>
                   <p className="text-lg font-black text-[#0E7A3B]">
                     {e.estimado ? '≈ ' : ''}
-                    {reais(e.comissao)}
+                    {reais(aPagar(b))}
                   </p>
                 </div>
               </div>
+              {b.bonus && (
+                <p className="mt-1 text-sm">
+                  {b.bonus.atingido ? (
+                    <>
+                      Comissão {reais(e.comissao)} + <b>🎁 bônus {b.bonus.atingido.premio}</b> <span className="text-tf-suave">({b.bonus.pct.toLocaleString('pt-BR')}% da meta)</span>
+                    </>
+                  ) : (
+                    <span className="text-tf-suave">
+                      🎁 {b.bonus.pct.toLocaleString('pt-BR')}% da meta: {b.bonus.proximo && b.bonus.faltaReais !== null ? `faltam ${reais(b.bonus.faltaReais)} de comissão para o bônus de ${b.bonus.proximo.premio}` : 'sem bônus'}
+                    </span>
+                  )}
+                </p>
+              )}
               <div className="mt-3 flex flex-wrap gap-2">
                 <a href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer" className="tf-botao !min-h-[40px] !bg-[#0E7A3B] !px-4 text-sm">
                   Mandar no WhatsApp
@@ -115,12 +130,15 @@ export function Fechamento({ anoMes, barbeiros, ate, ultimoDia }: { anoMes: stri
           )
         })}
       </ul>
-      <div className="flex items-baseline justify-between gap-3 border-t-2 border-tf-borda px-5 py-4 font-extrabold">
-        <span>Total de comissões</span>
-        <span className="text-lg text-[#0E7A3B]">
-          {estimado ? '≈ ' : ''}
-          {reais(total)}
-        </span>
+      <div className="border-t-2 border-tf-borda px-5 py-4">
+        <div className="flex items-baseline justify-between gap-3 font-extrabold">
+          <span>{barbeiros.some((b) => b.bonus?.atingido) ? 'Total (comissões + bônus)' : 'Total de comissões'}</span>
+          <span className="text-lg text-[#0E7A3B]">
+            {estimado ? '≈ ' : ''}
+            {reais(total)}
+          </span>
+        </div>
+        {outrosPremios.length > 0 && <p className="mt-1 text-sm text-tf-suave">Mais os prêmios: {outrosPremios.join(' · ')}</p>}
       </div>
     </section>
   )

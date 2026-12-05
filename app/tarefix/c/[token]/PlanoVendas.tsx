@@ -419,9 +419,37 @@ function Dinheiro({ d }: { d: NonNullable<PlanoTela['dinheiro']> }) {
           ? d.faltamVendas > 0
             ? `🏆 Meta em R$ batida! Falta só o mínimo de 1 venda em ${d.faltamVendas === 1 ? '1 serviço' : `${d.faltamVendas} serviços`}.`
             : '🏆 Meta do mês batida! Tudo o que vender agora é lucro a mais.'
-          : `Faltam ${d.faltamVendas} venda${d.faltamVendas > 1 ? 's' : ''}${porDia ? `: cerca de ${porDia < 1 ? '1 a cada ' + Math.max(2, Math.round(1 / porDia)) + ' dias' : (Math.ceil(porDia * 10) / 10).toLocaleString('pt-BR') + ' por dia'}` : ''}.`}
+          : `${d.faltamVendas === 1 ? 'Falta' : 'Faltam'} ${d.faltamVendas} venda${d.faltamVendas > 1 ? 's' : ''}${porDia ? `: cerca de ${porDia < 1 ? '1 a cada ' + Math.max(2, Math.round(1 / porDia)) + ' dias' : (Math.ceil(porDia * 10) / 10).toLocaleString('pt-BR') + ' por dia'}` : ''}.`}
       </p>
+      {d.bonus && <BonusMeta b={d.bonus} />}
       {d.estimado && <p className="mt-1 text-[11px] text-white/55">Vendas de antes da atualização entram com o valor estimado.</p>}
+    </div>
+  )
+}
+
+/** Bônus da meta do plano: o nível batido, o próximo e quanto falta de comissão. */
+function BonusMeta({ b }: { b: NonNullable<NonNullable<PlanoTela['dinheiro']>['bonus']> }) {
+  const pctTxt = (n: number) => `${n.toLocaleString('pt-BR')}%`
+  return (
+    <div className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-sm">
+      {b.atingido ? (
+        <p className="font-extrabold" style={{ color: NEON }}>
+          🎁 Bônus garantido: {b.atingido.premio} <span className="font-bold text-white/70">({pctTxt(b.atingido.percentual)} da meta)</span>
+        </p>
+      ) : (
+        <p className="font-extrabold">🎁 Bônus da meta</p>
+      )}
+      {b.proximo && b.faltaReais !== null ? (
+        <p className="text-white/85">
+          Faltam <b className="text-white">{reaisC(b.faltaReais)}</b> de comissão para {b.atingido ? 'subir para ' : ''}
+          <b className="text-white">{b.proximo.premio}</b> ({pctTxt(b.proximo.percentual)} da meta).
+        </p>
+      ) : (
+        <p className="text-white/85">Você bateu o último nível. Cada venda a mais é lucro! 🔥</p>
+      )}
+      <p className="mt-0.5 text-[11px] text-white/55">
+        Você está em {pctTxt(b.pct)} da meta · níveis: {b.niveis.map((n) => `${pctTxt(n.percentual)} → ${n.premio}`).join(' · ')}
+      </p>
     </div>
   )
 }
