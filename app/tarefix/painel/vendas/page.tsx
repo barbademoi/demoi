@@ -9,6 +9,7 @@ import { ExtrafixBloqueado } from './Bloqueado'
 import Link from 'next/link'
 import { extrafixLiberado, extrafixVencido, tarefixLiberado } from '@/lib/tarefix/extrafix'
 import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
+import { BoasVindasExtrafix } from '@/components/extrafix/BoasVindasExtrafix'
 
 export const metadata = { title: 'EXTRAFIX · Hoje' }
 export const dynamic = 'force-dynamic'
@@ -31,6 +32,8 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
   // gravação pronta: card "Implantação gravada" pra todos os compradores
   const gravada = Boolean((await lerConfigExtrafix()).video)
   const comprador = !tarefixLiberado(empresa) || Boolean(empresa.extrafix_ate)
+  // aviso grande de boas-vindas (Como usar + implantação ao vivo); some depois da segunda
+  const boasVindas = comprador ? <BoasVindasExtrafix video={gravada} /> : null
   const card =
     gravada && comprador ? (
       <CardGravacao titulo="Implantação gravada" texto="Do catálogo ao plano de cada barbeiro. Toque para assistir." />
@@ -41,6 +44,7 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
   if (tarefixLiberado(empresa))
     return (
       <>
+        {boasVindas}
         <AvisosVendaNoApp />
         {card}
         {tela}
@@ -48,6 +52,7 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
     )
   return (
     <>
+      {boasVindas}
       {card}
       {tela}
     </>

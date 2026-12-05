@@ -8,6 +8,8 @@ import { Titulo } from '@/components/tarefix/ui'
 import { PainelHojeCliente } from './PainelHojeCliente'
 import { carregarVendasDia, temPlanoVendas } from '@/lib/tarefix/vendasPainel'
 import { extrafixLiberado } from '@/lib/tarefix/extrafix'
+import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
+import { BoasVindasExtrafix } from '@/components/extrafix/BoasVindasExtrafix'
 
 export const metadata = { title: 'Hoje' }
 
@@ -37,6 +39,9 @@ export default async function PainelHoje({ searchParams }: { searchParams: { c?:
   const podeVoltar = anterior >= somarDias(hoje, -DIAS_PAINEL_PARA_TRAS)
   const seta = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl font-bold hover:bg-tf-marca-clara'
   // atalho para o módulo Plano de vendas (separado das tarefas)
+  // comprou o Extrafix junto com o Tarefix: aviso de boas-vindas até a segunda da implantação
+  const boasVindas =
+    extrafixLiberado(empresa) && empresa.extrafix_ate ? <BoasVindasExtrafix video={Boolean((await lerConfigExtrafix()).video)} /> : null
   const vendas = painel && extrafixLiberado(empresa) && (await temPlanoVendas(empresa.id)) ? await carregarVendasDia(empresa.id, dia) : null
 
   return (
@@ -58,6 +63,7 @@ export default async function PainelHoje({ searchParams }: { searchParams: { c?:
         )}
       </div>
 
+      {ehHoje && boasVindas}
       {!configurado && (
         <Link href="/tarefix/painel/como-usar" className="tf-cartao mb-3 flex items-center gap-4 !border-tf-marca p-4 hover:bg-tf-marca-clara/50">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tf-marca text-lg font-black text-white">?</span>
