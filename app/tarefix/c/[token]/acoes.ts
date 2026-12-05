@@ -8,7 +8,7 @@ import { agoraSP, dataCurta, hojeSP, minutosDeHorario, minutosParaFechamento, so
 import { liberacaoContinuas } from '@/lib/tarefix/continuas'
 import { avisarDonos, chavesVapid, enviar, inscricoesDoColaborador } from '@/lib/tarefix/push'
 import { apagarInscricao, gravarInscricao, type InscricaoNavegador } from '@/lib/tarefix/pushInscricao'
-import { avisoDeVendaDesfeita, avisosDaVenda, desfazerVenda, registrarVenda } from '@/lib/tarefix/planoVendas'
+import { avisoDeCorrecao, avisoDeVendaDesfeita, avisosDaVenda, desfazerVenda, registrarVenda } from '@/lib/tarefix/planoVendas'
 import { extrafixLiberado, ICONE_EXTRAFIX, motivoBloqueio } from '@/lib/tarefix/extrafix'
 import type { TarefaDia } from '@/lib/tarefix/tipos'
 import { diaPassadoValido, montarDiaPassado, montarEstado, travaDoDiaPassado, type Ctx, type DiaPassado, type EstadoHoje } from '@/lib/tarefix/estadoHoje'
@@ -454,6 +454,28 @@ export async function venderPlano(token: string, itemId: string, assinante = fal
     }
   }
   return { ok: true, estado }
+}
+
+/**
+ * Venda esquecida: o barbeiro marca uma venda de ontem ou anteontem. Entra no
+ * dia certo, aparece como "marcada depois" no extrato e o dono é avisado.
+ */
+export async function venderDiaAnterior(token: string, itemId: string, data: string, assinante = false): Promise<Resposta> {
+  const ctx = await contexto(token)
+  if ('ok' in ctx) return ctx
+  if (!extrafixLiberado(ctx.empresa)) return { ok: false, erro: motivoBloqueio(ctx.empresa), estado: await montarEstado(ctx, false) }
+  const hoje = hojeSP()
+  if (data !== somarDias(hoje, -1) && data !== somarDias(hoje, -2)) return { ok: false, erro: 'Dá para marcar vendas de ontem e anteontem. Mais antigas, peça para o dono lançar.', estado: await montarEstado(ctx, false) }
+  const r = await registrarVenda({ colaboradorId: ctx.colaborador.id, empresaId: ctx.empresa.id }, itemId, hoje, undefined, { assinante: assinante === true, data })
+  if (!r.ok) return { ok: false, erro: r.erro === 'Este serviço não está no seu plano de hoje.' ? 'Este serviço não está no seu plano.' : r.erro, estado: await montarEstado(ctx, false) }
+  if (r.venda) {
+    const db = createTarefixAdmin()
+    const aviso = avisoDeCorrecao('esquecida', { titulo: r.venda.titulo, data, comissao: r.venda.valor ?? 0, preco: r.venda.preco, nome: ctx.colaborador.nome, assinante: r.venda.assinante })
+    const link = '/tarefix/painel/vendas/mes'
+    await db.from('avisos').insert({ empresa_id: ctx.empresa.id, tipo: 'geral', texto: `${aviso.titulo}: ${aviso.corpo}`, link, chave: r.venda.registroId ? `venda:${r.venda.registroId}` : `venda-depois:${ctx.colaborador.id}:${Date.now()}` })
+    await avisarDonos(ctx.empresa, 'extra', { ...aviso, icone: ICONE_EXTRAFIX, url: link, tag: `venda-depois-${r.venda.registroId ?? Date.now()}` })
+  }
+  return { ok: true, estado: await montarEstado(ctx, false) }
 }
 
 /** Desfaz a última venda de hoje naquele serviço. */

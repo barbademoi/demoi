@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { anoMesDe, mesPorExtenso } from '@/lib/tarefix/datas'
+import { anoMesDe, fimDoMes, mesAnterior, mesPorExtenso } from '@/lib/tarefix/datas'
 import type { VendasMes } from '@/lib/tarefix/vendasPainelRegras'
 import { Avatar } from '@/components/tarefix/ui'
 import { CabecalhoVendas, CartaoTotal, MetaMes, reais, SemPlano, ServicosMes } from '../Partes'
@@ -44,7 +44,12 @@ export function TelaMesVendas({ v, hoje, anterior, proximo }: { v: VendasMes; ho
               </>,
             ]}
           />
-          <Fechamento anoMes={anoMes} barbeiros={v.barbeiros.map((b) => ({ id: b.id, nome: b.nome, extrato: b.extrato }))} ate={atual ? hoje : undefined} />
+          <Fechamento
+            anoMes={anoMes}
+            barbeiros={v.barbeiros.map((b) => ({ id: b.id, nome: b.nome, extrato: b.extrato, itens: atual || anoMes === mesAnterior(anoMesDe(hoje)) ? b.itens : [] }))}
+            ate={atual ? hoje : undefined}
+            ultimoDia={atual ? hoje : fimDoMes(anoMes)}
+          />
           {v.barbeiros.map((b, i) => (
             <section key={b.id} className="tf-cartao p-5">
               <div className="flex items-center gap-3">

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { nivelPorId, type Extrato, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
-import { dataCurta, NOMES_DIAS_CURTOS, diaDaSemana } from '@/lib/tarefix/datas'
+import { dataCurta, NOMES_DIAS_CURTOS, diaDaSemana, somarDias } from '@/lib/tarefix/datas'
 import { COMO_OFERECER, fraseDaVez, frasesDoItem } from '@/lib/tarefix/frasesVenda'
 import { ligarSom, prepararSom, somLigado, tocarCaixa } from '@/lib/tarefix/somCaixa'
 
@@ -11,7 +11,20 @@ const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curre
 const reaisC = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 /** Plano de vendas do colaborador: o que oferecer hoje, com check e contador do mês. */
-export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: PlanoTela; ocupada: string | null; aoVender: (id: string, assinante: boolean) => Promise<boolean> | void; aoDesfazer: (id: string) => void }) {
+export function PlanoVendas({
+  plano,
+  ocupada,
+  aoVender,
+  aoDesfazer,
+  aoVenderDia,
+}: {
+  plano: PlanoTela
+  ocupada: string | null
+  aoVender: (id: string, assinante: boolean) => Promise<boolean> | void
+  aoDesfazer: (id: string) => void
+  /** venda esquecida: marca num dia anterior (ontem/anteontem) */
+  aoVenderDia?: (id: string, assinante: boolean, data: string) => Promise<boolean>
+}) {
   const faltam = plano.itens.filter((i) => i.feitas < i.meta).length
   const [festa, setFesta] = useState<{ valor: number; titulo: string; n: number } | null>(null)
   const [som, setSom] = useState(true)
@@ -161,8 +174,78 @@ export function PlanoVendas({ plano, ocupada, aoVender, aoDesfazer }: { plano: P
         </p>
       )}
       {plano.extrato && <MeuExtrato e={plano.extrato} />}
+      {aoVenderDia && plano.dia && <VendaEsquecida plano={plano} hoje={plano.dia} ocupada={ocupada} aoVender={aoVenderDia} />}
     </section>
     </>
+  )
+}
+
+/** Venda esquecida: marcar uma venda de ontem ou anteontem (entra no dia certo e o dono é avisado). */
+function VendaEsquecida({ plano, hoje, ocupada, aoVender }: { plano: PlanoTela; hoje: string; ocupada: string | null; aoVender: (id: string, assinante: boolean, data: string) => Promise<boolean> }) {
+  const [aberto, setAberto] = useState(false)
+  const ontem = somarDias(hoje, -1)
+  const [dia, setDia] = useState(ontem)
+  const [feito, setFeito] = useState<string | null>(null)
+  const nomeDia = (d: string) => `${NOMES_DIAS_CURTOS[diaDaSemana(d)]} ${dataCurta(d)}`
+  const itens = plano.itens.filter((i) => i.tipo === 'mes')
+  if (!itens.length) return null
+  async function marcar(i: PlanoTela['itens'][number], assinante: boolean) {
+    setFeito(null)
+    const ok = await aoVender(i.id, assinante, dia)
+    if (ok) setFeito(`✓ Marcada: ${i.titulo}${assinante ? ' (assinante)' : ''}, venda de ${nomeDia(dia)}. O dono foi avisado.`)
+  }
+  return (
+    <div className="mx-3 mb-3">
+      {!aberto ? (
+        <button type="button" onClick={() => setAberto(true)} className="w-full rounded-xl border border-dashed border-[#D4A017] px-3 py-2.5 text-sm font-bold text-tf-suave">
+          📝 Esqueci de marcar uma venda de ontem
+        </button>
+      ) : (
+        <div className="rounded-xl bg-tf-card p-3 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-bold">📝 Venda esquecida</p>
+            <button type="button" onClick={() => setAberto(false)} className="text-xs font-bold text-tf-suave underline">
+              Fechar
+            </button>
+          </div>
+          <p className="mt-0.5 text-xs text-tf-suave">Entra no dia da venda, aparece como “marcada depois” no seu extrato e o dono é avisado. Mais antiga que isso? Peça para o dono lançar.</p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {[ontem, somarDias(hoje, -2)].map((d, k) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={dia === d}
+                onClick={() => setDia(d)}
+                className={`min-h-[44px] rounded-xl border px-2 text-sm font-bold ${dia === d ? 'border-[#0E7A3B] bg-[#0E7A3B]/10 text-[#0E7A3B]' : 'border-tf-borda text-tf-suave'}`}
+              >
+                {k === 0 ? 'Ontem' : 'Anteontem'} · {nomeDia(d)}
+              </button>
+            ))}
+          </div>
+          <ul className="mt-2 divide-y divide-tf-borda">
+            {itens.map((i) => {
+              const ocupado = ocupada === `pv-${i.id}`
+              return (
+                <li key={i.id} className="flex items-center justify-between gap-2 py-2">
+                  <span className="min-w-0 font-semibold">{i.titulo}</span>
+                  <span className="flex shrink-0 gap-1.5">
+                    <button type="button" disabled={ocupado} onClick={() => void marcar(i, false)} className="min-h-[40px] rounded-full bg-[#0E7A3B] px-3 text-xs font-extrabold text-white disabled:opacity-50">
+                      {ocupado ? '…' : '+1'}
+                    </button>
+                    {i.assinante && (
+                      <button type="button" disabled={ocupado} onClick={() => void marcar(i, true)} className="min-h-[40px] rounded-full border-2 border-[#0E7A3B] px-2.5 text-xs font-extrabold text-[#0E7A3B] disabled:opacity-50">
+                        +1 assinante
+                      </button>
+                    )}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          {feito && <p className="mt-2 rounded-lg bg-[#0E7A3B]/10 px-3 py-2 text-xs font-bold text-[#0E7A3B]">{feito}</p>}
+        </div>
+      )}
+    </div>
   )
 }
 

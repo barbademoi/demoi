@@ -153,6 +153,32 @@ export async function desfazerVenda(
   return { ok: true, desfeita: item ? { registroId: r.id, titulo: item.titulo, valor: comissaoDoRegistro(r, item as ItemPlano), preco: cheioDoRegistro(r, item as ItemPlano) || null } : undefined }
 }
 
+/** Venda apagada pelo dono (correção): devolve o que era, para avisar o barbeiro. */
+export async function excluirRegistro(
+  registroId: string,
+  empresaId: string,
+  db: Db = createTarefixAdmin(),
+): Promise<{ ok: true; removida: { colaboradorId: string; titulo: string; data: string; preco: number; comissao: number } } | { ok: false; erro: string }> {
+  const { data: r } = await db.from('plano_vendas_registros').select(`colaborador_id, ${CAMPOS_REGISTRO}`).eq('id', registroId).eq('empresa_id', empresaId).maybeSingle()
+  if (!r) return { ok: false, erro: 'Venda não encontrada (talvez já tenha sido tirada).' }
+  const reg = r as RegistroGravado & { colaborador_id: string }
+  const { data: item } = await db.from('plano_vendas_itens').select('*').eq('id', reg.item_id).maybeSingle()
+  const { error } = await db.from('plano_vendas_registros').delete().eq('id', registroId).eq('empresa_id', empresaId)
+  if (error) return { ok: false, erro: 'Não consegui tirar a venda.' }
+  const i = (item ?? null) as ItemPlano | null
+  return { ok: true, removida: { colaboradorId: reg.colaborador_id, titulo: i?.titulo ?? 'Serviço', data: reg.data, preco: cheioDoRegistro(reg, i), comissao: comissaoDoRegistro(reg, i) } }
+}
+
+/** Avisos das correções: o dono lançou/tirou uma venda (vai para o barbeiro); o barbeiro marcou uma venda esquecida (vai para o dono). */
+export function avisoDeCorrecao(tipo: 'lancou' | 'tirou' | 'esquecida', d: { titulo: string; data: string; comissao: number; preco?: number | null; nome?: string; assinante?: boolean }): { titulo: string; corpo: string } {
+  const dia = `${d.data.slice(8, 10)}/${d.data.slice(5, 7)}`
+  const ass = d.assinante ? ' · assinante' : ''
+  if (tipo === 'lancou') return { titulo: '✏️ O dono lançou uma venda sua', corpo: `${d.titulo}${ass} (${dia})${d.comissao > 0 ? ` · ${reais(d.comissao)} no seu bolso` : ''}` }
+  if (tipo === 'tirou') return { titulo: '✏️ O dono tirou uma venda sua', corpo: `${d.titulo} (${dia})${d.comissao > 0 ? ` · −${reais(d.comissao)}` : ''}. Dúvida? Fale com ele.` }
+  const primeiro = (d.nome ?? '').split(' ')[0]
+  return { titulo: '📝 Venda marcada depois', corpo: `${d.titulo}${ass}${d.preco && d.preco > 0 ? ` · ${reais(d.preco)}` : ''} (${primeiro}, venda de ${dia})` }
+}
+
 /** Aviso ao dono quando o barbeiro desfaz uma venda (o "Venda aprovada!" já tinha saído). */
 export function avisoDeVendaDesfeita(nome: string, d: { titulo: string; valor: number; preco: number | null }): { titulo: string; corpo: string } {
   const cheio = d.preco && d.preco > 0 ? d.preco : d.valor > 0 ? Math.round((d.valor / PARTE_DO_BARBEIRO) * 100) / 100 : 0
