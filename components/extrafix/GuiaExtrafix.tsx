@@ -129,6 +129,11 @@ export function GuiaExtrafix({ painel, video, agora = new Date() }: { painel: bo
               Os serviços extras e os produtos que a barbearia vende, com o <b>preço</b> e a <b>comissão</b> do barbeiro (em R$ ou %). Marque ⚡ “na hora” o que dá para fazer sem agendar.
             </p>
             <Tela src="/extrafix/guia/dono-catalogo.webp" alt="Catálogo com serviços extras e produtos, preço e comissão" legenda="Catálogo: preço e quanto o barbeiro ganha em cada extra." largura={280} />
+            <p>
+              Tem <b>clube de assinatura</b>? No mesmo lugar, diga o desconto do assinante nos serviços extras e, se quiser, um desconto separado nos <b>produtos</b> (você liga ou não). Com
+              desconto, o barbeiro ganha o botão <b>+1 assinante</b> e a venda entra com o preço que o assinante pagou.
+            </p>
+            <Tela src="/extrafix/guia/dono-clube.webp" alt="Clube de assinatura: desconto nos serviços extras, desconto opcional nos produtos e extras inclusos" legenda="Clube: desconto nos serviços e, se quiser, nos produtos." largura={280} />
           </Passo>
           <Passo titulo="Cadastre a equipe e mande o link" href={abrir('/tarefix/painel/colaboradores')} botao="Abrir a Equipe">
             <p>
@@ -144,17 +149,36 @@ export function GuiaExtrafix({ painel, video, agora = new Date() }: { painel: bo
             <p>Meta combinada é meta cumprida: decidam o nível juntos.</p>
             <div className="grid gap-6 sm:grid-cols-2">
               <Tela src="/extrafix/guia/dono-reuniao.webp" alt="Reunião com o barbeiro: passo 1, como ele está hoje" legenda="A reunião, passo a passo." largura={260} />
-              <Tela src="/extrafix/guia/dono-plano.webp" alt="Plano do barbeiro com metas do mês e serviços do dia" legenda="O plano pronto: metas e lembrete." largura={260} />
+              <Tela src="/extrafix/guia/dono-plano.webp" alt="Plano do barbeiro com as metas do mês" legenda="O plano pronto: metas e lembrete." largura={260} />
             </div>
+          </Passo>
+          <Passo titulo="Ligue o bônus da meta (se quiser)" href={abrir('/tarefix/painel/plano-vendas')} botao="Abrir os Planos">
+            <p>
+              No fim de <b>Planos</b>, em <b>🎁 Bônus da meta de vendas</b>: quem chegar no % da meta do plano dele no mês ganha o prêmio. Sugestão: <b>80%</b> como incentivo, <b>100%</b> para
+              quem bate a meta e <b>120%</b> como super meta. O barbeiro vê na tela quanto falta, e o prêmio em R$ entra somado no fechamento.
+            </p>
+            <Tela src="/extrafix/guia/dono-bonus.webp" alt="Bônus da meta de vendas: níveis 80%, 100% e 120% com os prêmios" legenda="Bônus em níveis: % da meta → prêmio." largura={280} />
           </Passo>
           <Passo titulo="Acompanhe as vendas" href={abrir('/tarefix/painel/vendas')} botao="Abrir o Hoje">
             <p>
-              <b>Hoje</b>: quanto a equipe vendeu, quem vendeu o quê e a hora de cada venda. <b>Mês</b>: o total, o ranking e quanto falta para cada meta.
+              <b>Hoje</b>: quanto a equipe vendeu, quem vendeu o quê e a hora de cada venda. <b>Mês</b>: o total, o ranking e quanto falta para cada meta. Cada venda entra com o valor
+              exato: o que o cliente pagou (assinante com o desconto) e a comissão daquele momento.
             </p>
+            <p>Marcou errado? Toque no <b>✕</b> da venda (no Hoje ou no extrato do fechamento). O barbeiro é avisado no celular.</p>
             <div className="grid gap-6 sm:grid-cols-2">
               <Tela src="/extrafix/guia/dono-hoje.webp" alt="Tela Hoje do dono: extras vendidos hoje, quem vendeu e lista de vendas" legenda="Hoje: as vendas do dia." largura={260} />
               <Tela src="/extrafix/guia/dono-mes.webp" alt="Tela Mês do dono: total do mês e ranking dos barbeiros" legenda="Mês: total e ranking." largura={260} />
             </div>
+          </Passo>
+          <Passo titulo="Feche o mês e pague as comissões" href={abrir('/tarefix/painel/vendas/mes')} botao="Abrir o Mês">
+            <p>
+              Em <b>Mês</b>, o <b>💵 Fechamento das comissões</b> mostra quanto pagar a cada barbeiro (comissão + bônus), com o extrato de cada venda. Toque em <b>Mandar no WhatsApp</b>: vai a
+              mensagem pronta, com o resumo por serviço e o total a receber.
+            </p>
+            <p>
+              O barbeiro esqueceu de marcar uma venda mais antiga? <b>+ Lançar venda</b>: escolha o serviço, o dia e se era assinante. Ela aparece no extrato dele como “pelo dono”.
+            </p>
+            <Tela src="/extrafix/guia/dono-fechamento.webp" alt="Fechamento das comissões: valor a pagar por barbeiro, WhatsApp, extrato com cada venda e o botão de tirar" legenda="Fechamento: o valor a pagar, o extrato e a mensagem pronta." largura={280} />
           </Passo>
         </Passos>
       </Secao>
@@ -167,10 +191,26 @@ export function GuiaExtrafix({ painel, video, agora = new Date() }: { painel: bo
           <Passo titulo="Vê o plano do dia">
             <p>O que oferecer, uma frase pronta para cada extra, quanto ganha em cada venda e a meta do mês.</p>
           </Passo>
-          <Passo titulo="Vendeu? Toca em +1 vendi">
+          <Passo titulo="Vendeu? Toca em +1 vendi (ou +1 assinante)">
             <p>
-              Na hora, não no fim do dia: é isso que dá a comemoração. Marcou por engano? <b>Desfazer a última de hoje</b> (o dono é avisado).
+              Na hora, não no fim do dia: é isso que dá a comemoração. Cliente do clube? <b>+1 assinante</b>: a venda entra com o desconto do clube, e a comissão em % cai junto. Marcou por
+              engano? <b>Desfazer a última de hoje</b> (o dono é avisado).
             </p>
+            <Tela src="/extrafix/guia/barbeiro-botoes.webp" alt="Tela do barbeiro: extras do mês, bônus da meta e os botões +1 vendi e +1 assinante" legenda="+1 vendi para o cliente avulso, +1 assinante para o do clube." largura={280} />
+          </Passo>
+          <Passo titulo="Esqueceu de marcar? Marca depois">
+            <p>
+              Em <b>📝 Esqueci de marcar uma venda de ontem</b>, escolhe ontem ou anteontem e toca no serviço. A venda entra no dia certo, aparece como “marcada depois” e o dono é avisado. Mais
+              antiga que isso, o dono lança.
+            </p>
+            <Tela src="/extrafix/guia/barbeiro-esquecida.webp" alt="Venda esquecida: escolher ontem ou anteontem e marcar o serviço" legenda="Venda esquecida: ontem ou anteontem." largura={280} />
+          </Passo>
+          <Passo titulo="Confere o extrato do mês">
+            <p>
+              Em <b>📄 Minhas vendas do mês</b>: cada venda, o valor que o cliente pagou e a comissão dele, com o total. É o mesmo extrato que o dono usa no fechamento, sem surpresa no dia do
+              pagamento.
+            </p>
+            <Tela src="/extrafix/guia/barbeiro-extrato.webp" alt="Extrato do barbeiro: vendas do mês por dia, valor pago, comissão e total" legenda="O extrato: cada venda e o total do mês." largura={280} />
           </Passo>
           <Passo titulo="Recebe os lembretes">
             <p>De hora em hora, “💈 Ofereça: …” com uma dica de venda. Uma vez por dia, o “📣 Marketing do dia” (story, foto no espelho, avaliação no Google).</p>
@@ -191,8 +231,8 @@ export function GuiaExtrafix({ painel, video, agora = new Date() }: { painel: bo
           <Passo titulo="Toda semana: olhe o Mês">
             <p>Quem está longe da meta? Converse, veja o que ele está oferecendo e ajuste se precisar (Planos → Ajustar quantidades).</p>
           </Passo>
-          <Passo titulo="Todo mês: refaça a reunião">
-            <p>Com os números do mês na mão, refaça a reunião com cada barbeiro e combinem o nível do próximo mês.</p>
+          <Passo titulo="Todo mês: feche as comissões e refaça a reunião">
+            <p>No último dia, mande o fechamento de cada um pelo WhatsApp e pague comissão e bônus. Depois, com os números na mão, refaça a reunião e combinem o nível do próximo mês.</p>
           </Passo>
         </Passos>
         <AssimSim
@@ -217,10 +257,25 @@ export function GuiaExtrafix({ painel, video, agora = new Date() }: { painel: bo
             </p>
           </Pergunta>
           <Pergunta q="O barbeiro marcou uma venda errada.">
-            <p>Ele mesmo desfaz no mesmo dia, em “Desfazer a última de hoje”. Você recebe o aviso de que foi desfeita.</p>
+            <p>
+              Ele mesmo desfaz no mesmo dia, em “Desfazer a última de hoje”, e você recebe o aviso. Depois disso, quem tira é você: toque no ✕ da venda no Hoje ou em Mês → Fechamento → Ver
+              extrato. Ele é avisado no celular.
+            </p>
+          </Pergunta>
+          <Pergunta q="O barbeiro esqueceu de marcar uma venda.">
+            <p>De ontem ou anteontem, ele mesmo marca em “Esqueci de marcar uma venda de ontem”. Mais antiga, você lança em Mês → Fechamento → + Lançar venda.</p>
           </Pergunta>
           <Pergunta q="Os valores são exatos?">
-            <p>São aproximados: usam o preço e a comissão do catálogo. Assinantes de clube pagam com desconto, então o valor real pode ser um pouco menor.</p>
+            <p>
+              Sim. Cada venda guarda o preço que o cliente pagou e a comissão do barbeiro naquele momento: assinante com o desconto do clube, e a comissão em % cai junto (a fixa em R$ não muda).
+              Mudar o preço no catálogo depois não mexe nas vendas que já foram feitas. Só as vendas de antes de 05/12/2026 aparecem com ≈ (estimadas pelo catálogo).
+            </p>
+          </Pergunta>
+          <Pergunta q="Como funciona o bônus da meta?">
+            <p>
+              É a comissão do mês dividida pela meta do plano do barbeiro. Bateu 80%, 100% ou 120% (os níveis que você escolher), ganha o prêmio daquele nível. Prêmio em R$ entra somado no
+              fechamento; prêmio que não é dinheiro (ex.: uma folga) aparece ao lado. É separado do bônus das tarefas do Tarefix.
+            </p>
           </Pergunta>
           <Pergunta q="Posso mudar a meta no meio do mês?">
             <p>Pode: Planos → escolha o barbeiro → Ajustar quantidades. Ou refaça a reunião.</p>
