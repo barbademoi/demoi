@@ -1,7 +1,7 @@
 import { avaliarAcesso, type ContaAcesso } from '@/lib/assinatura/acesso'
 import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
 import { hojeSP } from '@/lib/tarefix/datas'
-import { LANCAMENTO, momentoDoLancamento } from '@/lib/tarefix/extrafixLancamento'
+import { LANCAMENTO, faseDoLancamento, momentoDoLancamento } from '@/lib/tarefix/extrafixLancamento'
 import { lancamentoExtrafixNoAr, textoDoPopup } from '@/lib/tarefix/extrafixPopup'
 
 /**
@@ -95,7 +95,7 @@ export function textoDaOferta(app: AppId, onde: AppId, agora: Date = new Date())
   if (app === 'extrafix') {
     const momento = momentoDoLancamento(agora)
     if (momento === 'aberto-ao-vivo' || momento === 'ultimas-horas') {
-      const t = textoDoPopup(momento, onde === 'tarefix' ? 'tarefix' : 'barbermeta')
+      const t = textoDoPopup(momento, onde === 'tarefix' ? 'tarefix' : 'barbermeta', agora)
       return { titulo: t.titulo, texto: t.texto, botao: t.botao }
     }
     return {
@@ -118,8 +118,13 @@ export function textoDaOferta(app: AppId, onde: AppId, agora: Date = new Date())
 }
 
 // ── Popup: no máximo 1 por dia, cada app até 3 vezes, some depois do clique ──
+// Exceção: enquanto as vendas do lançamento do Extrafix estão abertas, o
+// popup dele volta a cada 2 horas, sem limite e mesmo depois do clique (some
+// quando a conta compra). Os outros apps esperam o lançamento acabar.
 export const MAX_VISTOS = 3
-export type EstadoOfertas = { dia: string; apps: Partial<Record<AppId, { vistos: number; clicou: boolean }>> }
+export const INTERVALO_LANCAMENTO_MS = 2 * 60 * 60 * 1000
+/** xfEm: quando o popup do Extrafix apareceu pela última vez (ms), para o intervalo do lançamento. */
+export type EstadoOfertas = { dia: string; apps: Partial<Record<AppId, { vistos: number; clicou: boolean }>>; xfEm?: number }
 export const ESTADO_VAZIO: EstadoOfertas = { dia: '', apps: {} }
 
 export function lerEstadoOfertas(bruto: unknown): EstadoOfertas {
@@ -130,22 +135,28 @@ export function lerEstadoOfertas(bruto: unknown): EstadoOfertas {
     const e = b.apps?.[a]
     if (e) apps[a] = { vistos: Math.max(0, Math.floor(Number(e.vistos) || 0)), clicou: e.clicou === true }
   }
-  return { dia: typeof b.dia === 'string' ? b.dia : '', apps }
+  const xfEm = Number((b as { xfEm?: unknown }).xfEm)
+  return { dia: typeof b.dia === 'string' ? b.dia : '', apps, ...(Number.isFinite(xfEm) && xfEm > 0 ? { xfEm } : {}) }
 }
 
 /** Qual app o popup oferece hoje (null = nenhum). */
 export function escolherOferta(tem: AppsDaConta, onde: AppId, estado: EstadoOfertas, hoje: string, agora: number = Date.now()): AppId | null {
+  const faltam = appsQueFaltam(tem, onde, agora)
+  // lançamento aberto: só o Extrafix, a cada 2 horas
+  if (faltam.includes('extrafix') && faseDoLancamento(new Date(agora)) === 'aberto') {
+    return agora - (estado.xfEm ?? 0) >= INTERVALO_LANCAMENTO_MS ? 'extrafix' : null
+  }
   if (estado.dia === hoje) return null
-  for (const app of appsQueFaltam(tem, onde, agora)) {
+  for (const app of faltam) {
     const e = estado.apps[app]
     if (!e?.clicou && (e?.vistos ?? 0) < MAX_VISTOS) return app
   }
   return null
 }
 
-export function marcarVisto(estado: EstadoOfertas, app: AppId, hoje: string): EstadoOfertas {
+export function marcarVisto(estado: EstadoOfertas, app: AppId, hoje: string, agora: number = Date.now()): EstadoOfertas {
   const e = estado.apps[app] ?? { vistos: 0, clicou: false }
-  return { dia: hoje, apps: { ...estado.apps, [app]: { ...e, vistos: e.vistos + 1 } } }
+  return { ...estado, dia: hoje, apps: { ...estado.apps, [app]: { ...e, vistos: e.vistos + 1 } }, ...(app === 'extrafix' ? { xfEm: agora } : {}) }
 }
 
 export function marcarClique(estado: EstadoOfertas, app: AppId): EstadoOfertas {
