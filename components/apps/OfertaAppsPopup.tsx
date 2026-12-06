@@ -25,8 +25,8 @@ import {
  * POPUP DE OFERTA CRUZADA, igual em todos os apps: oferece o que a conta
  * ainda não tem. No máximo 1 por dia, cada app até 3 vezes, e some de vez
  * depois do clique (ou da compra, porque aí a conta passa a ter o app).
- * Enquanto as vendas do Extrafix estão abertas, ele vem primeiro, com o
- * texto do lançamento. `?popup=apps` força (ou `?popup=extrafix|tarefix|barbermeta`);
+ * Enquanto as vendas do lançamento do Extrafix estão abertas, só ele aparece,
+ * a cada 2 horas, com o texto do lançamento (regras.ts). `?popup=apps` força (ou `?popup=extrafix|tarefix|barbermeta`);
  * `?agora=` simula a hora. Mede oferta_vista e oferta_clicou (calc_eventos).
  */
 const CHAVE = 'apps:ofertas-v1'
@@ -83,7 +83,9 @@ export default function OfertaAppsPopup({ onde, paginas, tem }: { onde: AppId; p
   }, [pathname])
 
   useEffect(() => {
-    if (aberto || !apps || !agora || !paginas.includes(pathname)) return
+    // "/dashboard/*" vale para todas as telas abaixo de /dashboard
+    const naPagina = paginas.some((p) => (p.endsWith('/*') ? pathname.startsWith(p.slice(0, -1)) : p === pathname))
+    if (aberto || !apps || !agora || !naPagina) return
     const hoje = hojeSP()
     let app: AppId | null
     if (forcar) {
@@ -103,7 +105,7 @@ export default function OfertaAppsPopup({ onde, paginas, tem }: { onde: AppId; p
     if (!minhaVez || aberto || !oferta) return
     const t = window.setTimeout(() => {
       if (!forcar) {
-        gravarLocal(CHAVE, marcarVisto(lerEstadoOfertas(lerLocal(CHAVE, null)), oferta, hojeSP()))
+        gravarLocal(CHAVE, marcarVisto(lerEstadoOfertas(lerLocal(CHAVE, null)), oferta, hojeSP(), agora?.getTime() ?? Date.now()))
         medirOferta('oferta_vista', origemDaMedicao('popup', onde, oferta))
       }
       setAberto(true)

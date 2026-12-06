@@ -16,8 +16,15 @@ export function podeMostrarPopupExtrafix(e: EstadoPopup, hoje: string, agora: Da
 
 export type TextoPopup = { titulo: string; texto: string; botao: string; href: string; novaAba: boolean }
 
-export function textoDoPopup(momento: Momento, onde: OndePopup): TextoPopup {
+/** Segunda, 07/12 (dia do fechamento) no horário de Brasília? Aí o texto diz "último dia". */
+function ehUltimoDia(agora: Date): boolean {
+  const dia = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
+  return dia(agora) === dia(new Date(LANCAMENTO.fechamento))
+}
+
+export function textoDoPopup(momento: Momento, onde: OndePopup, agora: Date = new Date()): TextoPopup {
   const ver = { botao: 'Ver o Extrafix', href: `/extrafix/comprar?o=popup-${onde}`, novaAba: false }
+  const garantir = { ...ver, botao: 'Garantir a R$ 67' }
   if (momento === 'antes')
     return {
       titulo: 'Novo: Extrafix',
@@ -26,8 +33,26 @@ export function textoDoPopup(momento: Momento, onde: OndePopup): TextoPopup {
       href: LANCAMENTO.grupo,
       novaAba: true,
     }
-  if (momento === 'aberto-ao-vivo') return { titulo: 'Extrafix: vendas abertas', texto: 'R$ 67 até segunda, 23h59. Quem comprar até segunda, 8h, faz a implantação ao vivo comigo.', ...ver }
-  if (momento === 'ultimas-horas') return { titulo: 'Últimas horas do Extrafix a R$ 67', texto: 'Até hoje, 23h59. Depois, R$ 97.', ...ver }
+  // lançamento: dezembro é o mês de mais movimento, e fazer a equipe vender é papel do dono
+  if (momento === 'aberto-ao-vivo' && ehUltimoDia(agora))
+    return {
+      titulo: 'Último dia: Extrafix a R$ 67',
+      texto: 'Dezembro é o mês de mais movimento na barbearia. Comprando até 8h, você faz a implantação ao vivo comigo às 8h30. Depois de hoje, R$ 97.',
+      ...garantir,
+    }
+  if (momento === 'aberto-ao-vivo')
+    return {
+      titulo: 'Dezembro é o mês que mais vende. Sua equipe vai aproveitar?',
+      texto: 'O Extrafix lembra cada barbeiro de oferecer os extras, com a frase pronta, e comemora cada venda. Fazer a equipe vender é papel do dono. R$ 67 só até segunda, 23h59 (depois, R$ 97). Comprando até segunda, 8h, a implantação é ao vivo comigo.',
+      ...ver,
+      botao: 'Quero o Extrafix a R$ 67',
+    }
+  if (momento === 'ultimas-horas')
+    return {
+      titulo: 'Último dia: Extrafix a R$ 67',
+      texto: 'Só até hoje, 23h59. Depois, R$ 97. Dezembro é o mês que mais vende: coloque cada barbeiro oferecendo os extras em todo atendimento, com a frase pronta no celular.',
+      ...garantir,
+    }
   return { titulo: 'Extrafix', texto: 'O app que lembra o barbeiro de oferecer os extras. R$ 97, acesso de 1 ano.', ...ver }
 }
 

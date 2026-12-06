@@ -33,7 +33,7 @@ export default async function PainelLayout({ children }: { children: React.React
     <div className="min-h-dvh lg:pl-60" data-marca={tarefixLiberado(empresa) ? undefined : 'extrafix'}>
       <SincronizarPushDono />
       {/* oferta cruzada: o app que a conta ainda não tem (BarberMeta, Tarefix ou Extrafix) */}
-      <OfertaAppsPopup onde={onde} paginas={['/tarefix/painel', '/tarefix/painel/vendas', '/tarefix/painel/meu-dia']} tem={apps} />
+      <OfertaAppsPopup onde={onde} paginas={['/tarefix/painel', '/tarefix/painel/*']} tem={apps} />
       <header className="flex items-center justify-between px-4 pt-5 lg:hidden">
         {tarefixLiberado(empresa) ? <Logo className="text-2xl" /> : <LogoExtrafix tamanho={22} sobre="claro" />}
         <div className="flex min-w-0 items-center gap-2">

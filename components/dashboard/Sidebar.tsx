@@ -650,7 +650,7 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
       </aside>
 
       <BrindoletaLaunchModal status={brindoletaStatus} />
-      <OfertaAppsPopup onde="barbermeta" paginas={['/dashboard']} />
+      <OfertaAppsPopup onde="barbermeta" paginas={['/dashboard', '/dashboard/*']} />
       <PreviewPlusModal open={showPreview} onClose={() => setShowPreview(false)} />
     </>
   )
