@@ -60,6 +60,8 @@ export function classificar(pathname: string): Rota {
   const publica =
     login ||
     pathname === '/' ||
+    // manifesto do app (o Safari busca antes do login, ao adicionar à tela de início)
+    pathname === '/manifest.webmanifest' ||
     pathname === '/oferta' ||
     pathname === '/boas-vindas' ||
     pathname === '/comprar' ||

@@ -1,7 +1,5 @@
-import type { MetadataRoute } from 'next'
-
 /**
- * MANIFESTO DO PWA.
+ * MANIFESTO DO PWA DO BARBERMETA (/manifest.webmanifest).
  *
  * Existe por causa do iPhone. No Android e no computador, notificação push
  * funciona com o site aberto no navegador normal. No iOS, a Apple só libera
@@ -12,9 +10,15 @@ import type { MetadataRoute } from 'next'
  *
  * `display: standalone` também é o que tira a barra de endereço quando o
  * dono abre pela tela de início — vira app, não aba.
+ *
+ * É uma rota comum (no grupo (manifesto)), e não o app/manifest.ts do Next,
+ * de propósito: o manifest.ts é aplicado também em /tarefix e /extrafix e
+ * passa por cima do manifesto deles. O Tarefix e o Extrafix salvos na tela
+ * inicial abriam o BarberMeta (/dashboard). O layout raiz aponta para cá e
+ * cada app troca pelo próprio no layout dele.
  */
-export default function manifest(): MetadataRoute.Manifest {
-  return {
+export function GET() {
+  const manifesto = {
     name: 'BarberMeta',
     short_name: 'BarberMeta',
     description: 'Metas, ranking e comissão da sua barbearia, dia a dia.',
@@ -33,4 +37,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   }
+  return new Response(JSON.stringify(manifesto), {
+    headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+  })
 }

@@ -31,6 +31,8 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://www.barbermeta.com.br'),
   title: 'BarberMeta',
   description: 'Acompanhamento diário de metas para barbearias',
+  // o Tarefix e o Extrafix trocam pelo manifesto deles nos layouts de cada um
+  manifest: '/manifest.webmanifest',
 }
 
 export const viewport: Viewport = {
