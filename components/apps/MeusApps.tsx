@@ -1,6 +1,5 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { IconeApp, Cadeado } from './IconeApp'
 import { medirOferta, useMeusApps } from './cliente'
@@ -19,28 +18,26 @@ import {
 /**
  * MEUS APPS: BarberMeta, Tarefix e Extrafix com o mesmo login.
  * O que a conta tem abre direto; o que não tem aparece com cadeado e leva
- * para conhecer (e comprar). `variante="lista"` vai no menu lateral;
- * `variante="botao"` é o ícone do topo no celular, que abre a lista.
+ * para conhecer (e comprar). `variante="lista"` vai no menu lateral (no
+ * topo, como no BarberMeta); `variante="faixa"` é a fileira à mostra no
+ * topo do celular do Tarefix e do Extrafix; `variante="completa"` tem o
+ * resumo de cada app (página Mais).
  */
 type Tema = 'bm' | 'tf'
-type Props = { onde: AppId; tema: Tema; tem?: AppsDaConta | null; variante?: 'lista' | 'botao'; aoNavegar?: () => void }
+type Props = { onde: AppId; tema: Tema; tem?: AppsDaConta | null; variante?: 'lista' | 'faixa' | 'completa'; aoNavegar?: () => void }
 
-const ESTILO: Record<Tema, { titulo: string; linha: string; aqui: string; suave: string; folha: string; botao: string }> = {
+const ESTILO: Record<Tema, { titulo: string; linha: string; aqui: string; suave: string }> = {
   bm: {
     titulo: 'px-4 pb-1 pt-1 font-sans text-[10px] font-semibold uppercase tracking-[0.18em] text-text-muted',
     linha: 'flex items-center gap-3 rounded-xl px-4 py-2.5 font-sans text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text',
     aqui: 'flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-2.5 font-sans text-sm font-semibold text-text',
     suave: 'text-text-muted',
-    folha: 'bg-surface text-text border-border',
-    botao: 'text-text-muted hover:text-text',
   },
   tf: {
     titulo: 'px-3 pb-1 text-xs font-extrabold uppercase tracking-[0.14em] text-tf-suave',
     linha: 'flex min-h-[48px] items-center gap-3 rounded-xl px-3 font-bold text-tf-texto transition hover:bg-tf-marca-clara/60',
     aqui: 'flex min-h-[48px] items-center gap-3 rounded-xl bg-tf-marca-clara px-3 font-bold text-tf-marca-texto',
     suave: 'text-tf-suave',
-    folha: 'bg-tf-card text-tf-texto border-tf-borda',
-    botao: 'text-tf-texto hover:bg-tf-marca-clara',
   },
 }
 
@@ -48,6 +45,57 @@ const ESTILO: Record<Tema, { titulo: string; linha: string; aqui: string; suave:
 function ondeDeVerdade(onde: AppId, pathname: string, tem: AppsDaConta): AppId {
   if (onde === 'barbermeta' || !(tem.tarefix && tem.extrafix)) return onde
   return pathname.startsWith('/tarefix/painel/vendas') || pathname.startsWith('/tarefix/painel/plano-vendas') ? 'extrafix' : 'tarefix'
+}
+
+/** Para onde cada app leva: abre o que tem; o que falta leva para conhecer. */
+function destino(app: AppId, sit: ReturnType<typeof situacaoDoApp>, tem: AppsDaConta, onde: AppId): string {
+  return sit === 'tem' ? LINK_ABRIR[app] : sit === 'analise' ? '/dashboard/tarefix' : linkConhecer(app, tem, 'menu', onde)
+}
+
+/** Fileira à mostra no topo do celular (Tarefix e Extrafix): os três apps lado a lado. */
+function Faixa({ onde, tem }: { onde: AppId; tem: AppsDaConta }) {
+  return (
+    <nav aria-label="Meus apps" className="grid grid-cols-3 gap-2">
+      {ORDEM_DOS_APPS.map((app) => {
+        const sit = situacaoDoApp(app, tem, onde)
+        const falta = sit === 'falta'
+        const conteudo = (
+          <>
+            <span className="relative shrink-0">
+              <IconeApp app={app} tamanho={20} />
+              {falta && (
+                <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-[#B8892B] text-white ring-2 ring-tf-card">
+                  <Cadeado className="h-2.5 w-2.5" />
+                </span>
+              )}
+            </span>
+            <span className="min-w-0 truncate">{NOME_DO_APP[app]}</span>
+          </>
+        )
+        // apertado de propósito: "BarberMeta" inteiro até num celular de 360px
+        const base = 'flex min-h-[44px] items-center justify-center gap-1 rounded-2xl border px-1.5 text-[11px] font-bold tracking-tight min-[380px]:text-[12px]'
+        if (sit === 'aqui')
+          return (
+            <span key={app} className={`${base} border-tf-marca/40 bg-tf-marca-clara text-tf-marca-texto`} aria-current="page">
+              {conteudo}
+            </span>
+          )
+        return (
+          <a
+            key={app}
+            href={destino(app, sit, tem, onde)}
+            aria-label={falta ? `${NOME_DO_APP[app]}: conhecer` : sit === 'analise' ? `${NOME_DO_APP[app]}: em análise` : `Abrir o ${NOME_DO_APP[app]}`}
+            className={`${base} transition ${falta ? 'border-dashed border-tf-borda bg-tf-card/60 text-tf-suave' : 'border-tf-borda bg-tf-card text-tf-texto'}`}
+            onClick={() => {
+              if (falta) medirOferta('oferta_clicou', origemDaMedicao('menu', onde, app))
+            }}
+          >
+            {conteudo}
+          </a>
+        )
+      })}
+    </nav>
+  )
 }
 
 function Linhas({ onde, tema, tem, aoNavegar, comResumo = false }: { onde: AppId; tema: Tema; tem: AppsDaConta; aoNavegar?: () => void; comResumo?: boolean }) {
@@ -75,7 +123,7 @@ function Linhas({ onde, tema, tem, aoNavegar, comResumo = false }: { onde: AppId
               {conteudo(<span className={`text-[11px] font-semibold ${s.suave}`}>aqui</span>)}
             </li>
           )
-        const href = sit === 'tem' ? LINK_ABRIR[app] : sit === 'analise' ? '/dashboard/tarefix' : linkConhecer(app, tem, 'menu', onde)
+        const href = destino(app, sit, tem, onde)
         const direita =
           sit === 'tem' ? (
             <span className={`text-xs font-semibold ${s.suave}`}>Abrir ›</span>
@@ -111,59 +159,17 @@ export default function MeusApps({ onde, tema, tem, variante = 'lista', aoNavega
   const pathname = usePathname() ?? ''
   const daConta = useMeusApps(tem === undefined)
   const apps = tem === undefined ? daConta : tem
-  const [aberto, setAberto] = useState(false)
-  const fecharRef = useRef<HTMLButtonElement | null>(null)
   const s = ESTILO[tema]
-
-  useEffect(() => {
-    if (!aberto) return
-    fecharRef.current?.focus()
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false)
-    window.addEventListener('keydown', tecla)
-    return () => window.removeEventListener('keydown', tecla)
-  }, [aberto])
 
   if (!apps) return null
   const aqui = ondeDeVerdade(onde, pathname, apps)
 
-  if (variante === 'lista')
-    return (
-      <div className="space-y-1">
-        <p className={s.titulo}>Meus apps</p>
-        <Linhas onde={aqui} tema={tema} tem={apps} aoNavegar={aoNavegar} />
-      </div>
-    )
+  if (variante === 'faixa') return <Faixa onde={aqui} tem={apps} />
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setAberto(true)}
-        aria-label="Meus apps"
-        className={`flex h-11 w-11 items-center justify-center rounded-full transition ${s.botao}`}
-      >
-        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden>
-          {[5, 12, 19].flatMap((y) => [5, 12, 19].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="2" />))}
-        </svg>
-      </button>
-      {aberto && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Meus apps" onClick={() => setAberto(false)}>
-          <div className={`w-full rounded-t-3xl border p-4 pb-[calc(16px+env(safe-area-inset-bottom))] shadow-xl sm:max-w-sm sm:rounded-3xl ${s.folha}`} onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between pl-1">
-              <div>
-                <p className="text-lg font-extrabold">Meus apps</p>
-                <p className={`text-sm ${s.suave}`}>O mesmo login nos três.</p>
-              </div>
-              <button ref={fecharRef} type="button" onClick={() => setAberto(false)} aria-label="Fechar" className={`flex h-11 w-11 items-center justify-center rounded-full ${s.botao}`}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-5 w-5" aria-hidden>
-                  <path d="M18 6 6 18M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <Linhas onde={aqui} tema={tema} tem={apps} aoNavegar={() => setAberto(false)} comResumo />
-          </div>
-        </div>
-      )}
-    </>
+    <div className="space-y-1">
+      <p className={s.titulo}>Meus apps</p>
+      <Linhas onde={aqui} tema={tema} tem={apps} aoNavegar={aoNavegar} comResumo={variante === 'completa'} />
+    </div>
   )
 }
