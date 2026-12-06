@@ -65,6 +65,8 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
   const pendentes = compras.filter((c) => c.status === 'pendente').sort((a, b) => ordem(a) - ordem(b))
   const pagas = pendentes.filter((c) => c.pago).length
   const aprovadas = compras.filter((c) => c.status === 'liberada')
+  // acesso cancelado pela garantia: o dinheiro é devolvido à parte (InfinitePay ou banco)
+  const canceladas = compras.filter((c) => c.status === 'reembolsada')
   const lista: CompraDaLista[] = compras.map((c) => ({ dono: c.nome, barbearia: c.empresa, whatsapp: c.whatsapp, implantacao: implantacaoDe(c), status: c.status }))
   const doAoVivo = listaAoVivo(lista)
   const daGravacao = aprovadas.filter((c) => implantacaoDe(c) === 'gravacao')
@@ -111,8 +113,11 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
   }
 
   function cancelar(c: CompraTela) {
-    if (!window.confirm(`Cancelar o acesso da ${c.empresa} (${c.nome}) e marcar como reembolsada?\n\nO Extrafix sai da conta dele na hora. O reembolso de ${reaisDeCentavos(c.valor_centavos)} você faz no banco.`)) return
-    acao.rodar(() => cancelarAcessoAcao(c.id), () => aviso.mostrar('Acesso cancelado'))
+    // este botão NÃO devolve o dinheiro: só tira o acesso. A devolução é na InfinitePay (ou no banco, no Pix manual).
+    const onde = c.pago ? 'no app da InfinitePay (abra essa venda e devolva o valor)' : 'no banco (devolva o Pix)'
+    const valor = reaisDeCentavos(c.pago?.centavos ?? c.valor_centavos)
+    if (!window.confirm(`Cancelar o acesso da ${c.empresa} (${c.nome})?\n\nO Extrafix sai da conta na hora.\n\nATENÇÃO: o dinheiro NÃO volta sozinho. Depois, devolva ${valor} ${onde}.`)) return
+    acao.rodar(() => cancelarAcessoAcao(c.id), () => aviso.mostrar(c.pago ? 'Acesso cancelado. Agora devolva o dinheiro no app da InfinitePay.' : 'Acesso cancelado. Agora devolva o Pix no banco.'))
   }
 
   return (
@@ -325,7 +330,7 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
                     </button>
                     {naGarantia && (
                       <button type="button" className="text-xs font-bold text-red-700 underline" disabled={acao.pendente} onClick={() => cancelar(c)}>
-                        Cancelar acesso (reembolso)
+                        Cancelar acesso (garantia)
                       </button>
                     )}
                   </div>
@@ -335,6 +340,34 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
           </ul>
         )}
       </details>
+
+      {canceladas.length > 0 && (
+        <details className="tf-cartao p-4">
+          <summary className="cursor-pointer font-extrabold">Acesso cancelado pela garantia ({canceladas.length})</summary>
+          <p className="mt-1 text-sm text-tf-suave">
+            Cancelar o acesso não devolve o dinheiro. Devolva cada uma no app da InfinitePay (abra a venda e devolva o valor) ou, no Pix manual, pelo banco.
+          </p>
+          <ul className="mt-3 divide-y divide-tf-borda">
+            {canceladas.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span className="min-w-0">
+                  <b>{c.empresa}</b> <span className="text-tf-suave">· {c.nome}</span>
+                  <span className="block text-xs text-tf-suave">
+                    {reaisDeCentavos(c.pago?.centavos ?? c.valor_centavos)} · {formaDe(c)}
+                    {c.aprovadoEm ? ` · cancelado em ${new Date(c.aprovadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })}` : ''}
+                    {c.simulado ? ' · teste' : ''}
+                  </span>
+                </span>
+                {c.pago?.comprovante && (
+                  <a className="shrink-0 text-xs font-bold underline" style={{ color: VERDE }} href={c.pago.comprovante} target="_blank" rel="noopener noreferrer">
+                    comprovante
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {/* configuração */}
       <details className="tf-cartao p-4">
