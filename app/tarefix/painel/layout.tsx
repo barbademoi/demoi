@@ -43,10 +43,13 @@ export default async function PainelLayout({ children }: { children: React.React
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm text-tf-suave">{empresa.nome}</span>
           <BotaoAtualizar intervaloSeg={60} />
-          <MeusApps onde={onde} tema="tf" tem={apps} variante="botao" />
           <Sininho naoLidos={naoLidos} />
         </div>
       </header>
+      {/* Meus apps à mostra no celular (no computador ficam no topo do menu lateral) */}
+      <div className="px-4 pt-3 lg:hidden">
+        <MeusApps onde={onde} tema="tf" tem={apps} variante="faixa" />
+      </div>
       <Nav nomeEmpresa={empresa.nome} naoLidos={naoLidos} admin={admin} equipe={equipe > 0} extrafix={extrafixLiberado(empresa)} soExtrafix={!tarefixLiberado(empresa)} apps={apps} />
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 lg:px-8 lg:pb-12 lg:pt-10">{children}</main>
     </div>

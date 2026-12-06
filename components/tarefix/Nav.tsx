@@ -97,7 +97,11 @@ export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extra
           </div>
         </div>
         <p className="mt-2 truncate px-3 text-sm text-tf-suave">{nomeEmpresa}</p>
-        <nav className="mt-8 flex flex-col gap-1">
+        {/* Meus apps no topo, como no BarberMeta: BarberMeta, Tarefix e Extrafix com o mesmo login */}
+        <div className="mt-6 border-b border-tf-borda pb-4">
+          <MeusApps onde={soExtrafix ? 'extrafix' : 'tarefix'} tema="tf" tem={apps} />
+        </div>
+        <nav className="mt-4 flex flex-col gap-1">
           {itens.map((i) => (
             <Link
               key={i.href}
@@ -111,10 +115,6 @@ export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extra
             </Link>
           ))}
         </nav>
-        {/* Meus apps: BarberMeta, Tarefix e Extrafix com o mesmo login */}
-        <div className="mt-6 border-t border-tf-borda pt-4">
-          <MeusApps onde={soExtrafix ? 'extrafix' : 'tarefix'} tema="tf" tem={apps} />
-        </div>
       </aside>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-tf-borda bg-tf-card pb-[env(safe-area-inset-bottom)] lg:hidden">

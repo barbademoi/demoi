@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { exigirDono } from '@/lib/tarefix/dono'
 import { Titulo } from '@/components/tarefix/ui'
 import { ehAdmin } from '@/lib/tarefix/acessos'
+import { appsDaConta } from '@/lib/apps/conta'
+import MeusApps from '@/components/apps/MeusApps'
 
 export const metadata = { title: 'Mais' }
 
@@ -23,6 +25,7 @@ export default async function Mais() {
     ...(extrafix ? [{ href: '/tarefix/painel/vendas/como-usar', titulo: 'Como usar o EXTRAFIX', texto: 'Passo a passo com as telas e por que funciona' }] : []),
     ...LINKS,
   ]
+  const apps = await appsDaConta(userId).catch(() => null)
   const links = (await ehAdmin(userId))
     ? [
         { href: '/tarefix/painel/mentoria', titulo: 'Mentoria', texto: 'Missões, prazos e reuniões dos mentorados' },
@@ -33,6 +36,10 @@ export default async function Mais() {
   return (
     <>
       <Titulo>Mais</Titulo>
+      {/* os três apps com o mesmo login, com o que cada um faz */}
+      <div className="tf-cartao mb-5 p-3">
+        <MeusApps onde="tarefix" tema="tf" tem={apps} variante="completa" />
+      </div>
       <ul className="tf-cartao divide-y divide-tf-borda">
         {links.map((l) => (
           <li key={l.href}>
