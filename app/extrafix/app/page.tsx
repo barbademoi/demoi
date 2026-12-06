@@ -7,6 +7,7 @@ import { AbrirApp } from './AbrirApp'
  * Quem usa Tarefix e Extrafix fica com dois apps: as vendas chegam no
  * "Extrafix" e as tarefas no "Tarefix". Aberto pela tela inicial, esta página
  * marca o app como Extrafix e segue para o login (que leva ao painel).
+ * Aberta no navegador, tem o botão de entrar: ninguém fica preso aqui.
  */
 export const metadata: Metadata = {
   title: 'Instalar o app',
@@ -31,7 +32,9 @@ export default function InstalarApp() {
           <span className={n}>1</span>
           <div>
             <p className="font-bold">Adicione à tela inicial</p>
-            <p className="mt-1 text-sm text-[#9a9aa2]">iPhone (Safari): botão Compartilhar → Adicionar à Tela de Início. Android (Chrome): menu ⋮ → Instalar app.</p>
+            <p className="mt-1 text-sm text-[#9a9aa2]">
+              iPhone (Safari): Compartilhar → Adicionar à Tela de Início, com &quot;Abrir como App Web&quot; ligado. Android (Chrome): menu ⋮ → Instalar app.
+            </p>
           </div>
         </li>
         <li className={passo}>
@@ -49,6 +52,15 @@ export default function InstalarApp() {
           </div>
         </li>
       </ol>
+      {/* saída: aberto no navegador (ou pelo ícone que abre no Safari), a pessoa não pode ficar presa aqui */}
+      <div className="space-y-3">
+        <a href="/extrafix/entrar" className="flex min-h-[54px] items-center justify-center rounded-2xl bg-[#39FF14] px-5 text-base font-extrabold text-[#0B0B0C]">
+          Entrar no Extrafix
+        </a>
+        <p className="text-center text-sm text-[#9a9aa2]">
+          O ícone abre no Safari e para nesta tela? Apague o ícone e adicione de novo deixando ligado &quot;Abrir como App Web&quot;.
+        </p>
+      </div>
     </main>
   )
 }
