@@ -12,6 +12,7 @@ import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
 import OfertaAppsPopup from '@/components/apps/OfertaAppsPopup'
 import MeusApps from '@/components/apps/MeusApps'
 import { appsDaConta } from '@/lib/apps/conta'
+import { metadataExtrafix } from '@/lib/tarefix/metadataExtrafix'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,12 +20,7 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata(): Promise<Metadata> {
   const s = await sessaoDono()
   if (typeof s === 'string' || tarefixLiberado(s.empresa)) return {}
-  return {
-    title: { default: 'Extrafix', template: '%s · Extrafix' },
-    manifest: '/extrafix/manifest.webmanifest',
-    icons: { icon: [{ url: '/extrafix/icon.svg', type: 'image/svg+xml' }, { url: '/extrafix/favicon-32.png', sizes: '32x32', type: 'image/png' }], apple: '/extrafix/apple-touch-icon.png' },
-    appleWebApp: { capable: true, title: 'Extrafix', statusBarStyle: 'black' },
-  }
+  return { title: { default: 'Extrafix', template: '%s · Extrafix' }, ...metadataExtrafix('/extrafix/manifest.webmanifest') }
 }
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
