@@ -453,6 +453,26 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
             </button>
           )}
 
+          {/* Minhas vendas (central de vendas) — visível SÓ pra conta do dono. */}
+          {mostrarCortesias && (
+            <Link
+              href="/admin/vendas"
+              onClick={() => setOpen(false)}
+              className={`
+                flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
+                ${pathname === '/admin/vendas' && !showFerramentas
+                  ? 'bg-primary/15 text-primary font-semibold'
+                  : 'text-text-muted hover:text-text hover:bg-surface-2'}
+              `}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
+                <line x1="12" y1="1" x2="12" y2="23" />
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+              </svg>
+              <span className="flex-1 truncate">Minhas vendas</span>
+            </Link>
+          )}
+
           {/* Conceder acesso (cortesia) — visível SÓ pra conta do dono. */}
           {mostrarCortesias && (
             <Link

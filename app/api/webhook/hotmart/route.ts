@@ -4,6 +4,7 @@ import {
   extrair, classificar, calcularValidoAte, calcularValidoAteAnual,
   statusDoEvento, eventoRelevante, EVENTOS_ATIVA,
 } from '@/lib/assinatura/hotmart'
+import { registrarVendaHotmart } from '@/lib/centralVendas/dados'
 
 /**
  * Conta já existente no Auth com este e-mail (quem comprou antes o Tarefix ou
@@ -296,6 +297,10 @@ export async function POST(request: NextRequest) {
   // troca de plano, atraso) são justamente os que hoje param aqui, e são eles
   // que precisamos ver. Só entra payload já autenticado pelo hottok.
   await registrarPayload(fields, isFormData, payload.event, buyer.email, purchase.transaction)
+  // Central de vendas (/admin/vendas): cada cobrança aprovada, reembolso ou
+  // cancelamento vira linha em tarefix.vendas_externas, uma vez só por
+  // transação, e a venda nova avisa no celular. Nunca derruba o webhook.
+  await registrarVendaHotmart(payload.event, fields)
 
   const supabaseAdmin = createAdminClient()
   const dados = extrair(fields)
