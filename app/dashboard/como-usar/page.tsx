@@ -73,11 +73,11 @@ export default async function ComoUsarPage() {
               <li>Repita pra todo mundo</li>
             </Passos>
 
-            <p className="font-semibold text-text mt-5 mb-2">2. Configurar metas do mês</p>
+            <p className="font-semibold text-text mt-5 mb-2">2. Definir as metas do mês</p>
             <Passos>
-              <li>No <Botao>Dashboard</Botao>, clique em <Botao>Metas & Pontos</Botao> (botão à esquerda)</li>
+              <li>Menu lateral → <Botao>Configurar metas</Botao> (é o primeiro item, logo no topo)</li>
               <li>Defina os 3 tiers: <strong>Bronze</strong> (mais fácil) → <strong>Prata</strong> → <strong>Ouro</strong> (mais difícil)</li>
-              <li>Em cada tier coloque o valor de comissão necessário pra atingir + o prêmio (R$, dia de folga, etc.)</li>
+              <li>Em cada tier coloque o valor necessário pra atingir + o prêmio (R$, dia de folga, etc.)</li>
               <li>Defina também a <strong>meta coletiva</strong> da casa toda + prêmio</li>
               <li>Salvar</li>
             </Passos>
@@ -89,10 +89,10 @@ export default async function ComoUsarPage() {
             <p className="font-semibold text-text mt-5 mb-2">3. (Opcional) Configurar campanha de pontos</p>
             <Texto>
               Use a campanha quando quer premiar serviços específicos (assinatura, hidratação, depilação)
-              em vez de só comissão.
+              em vez de só o faturamento.
             </Texto>
             <Passos>
-              <li>No dashboard, clique em <Botao>Configurar campanha</Botao></li>
+              <li>Em <Botao>Configurar metas</Botao>, abra <Botao>Campanha de pontos</Botao></li>
               <li>Aba <Botao>Serviços</Botao>: adicione cada serviço e quantos pontos vale</li>
               <li>Aba <Botao>Premiação</Botao>: defina R$ pra 1º, 2º, 3º colocado</li>
               <li>Aba <Botao>Configurações</Botao>: mínimo de pontos pra entrar no ranking, bônus por X assinaturas, e <strong>quem lança</strong> (cada barbeiro ou só você)</li>
@@ -103,10 +103,10 @@ export default async function ComoUsarPage() {
 
           {/* Seção: Rotina diária */}
           <Secao id="rotina" icon="📅" titulo="Rotina do dia a dia (todo dia, ~5 min)">
-            <p className="font-semibold text-text mb-2">Lançar comandas (atendimentos) do dia</p>
+            <p className="font-semibold text-text mb-2">Lançar o dia</p>
             <Passos>
               <li>Menu → <Botao>Lançamento diário</Botao></li>
-              <li>Cada linha é um barbeiro. Digite quantas comandas (atendimentos) ele fez no dia</li>
+              <li>Cada linha é um barbeiro. Informe o valor do dia e quantos atendimentos ele fez</li>
               <li>Salvar</li>
             </Passos>
             <Dica>
@@ -120,18 +120,17 @@ export default async function ComoUsarPage() {
             </Texto>
             <Passos>
               <li>Menu → <Botao>Lançamento de pontos</Botao></li>
-              <li>Escolha o barbeiro</li>
-              <li>Escolha a data</li>
+              <li>Escolha o barbeiro e a data</li>
               <li>Clique em <Botao>+ Adicionar lançamento</Botao>, escolha o serviço e a quantidade</li>
               <li>Salvar</li>
             </Passos>
 
-            <p className="font-semibold text-text mt-5 mb-2">Atualizar comissão acumulada (quando precisar)</p>
-            <Passos>
-              <li>No <Botao>Dashboard</Botao>, ao lado de cada barbeiro, ajuste o valor da comissão acumulada do mês</li>
-              <li>Salvar</li>
-              <li>O ranking e a barra de progresso atualizam na hora pra todos</li>
-            </Passos>
+            <p className="font-semibold text-text mt-5 mb-2">Conferir os pontos</p>
+            <Texto>
+              Barbeiro contestou um ponto? Menu → <Botao>Conferência de pontos</Botao> mostra lançamento
+              por lançamento, por barbeiro e por dia. Dá pra baixar em PDF e resolver a dúvida na hora,
+              com o papel na mão.
+            </Texto>
           </Secao>
 
           {/* Seção: Link do barbeiro */}
@@ -150,10 +149,12 @@ export default async function ComoUsarPage() {
 
             <p className="font-semibold text-text mt-4 mb-2">O que o barbeiro vê no link dele</p>
             <Lista>
-              <li><strong>Progresso</strong>: comissão acumulada, % das metas Bronze/Prata/Ouro, posição no ranking, mensagem motivadora do dia</li>
+              <li><strong>Progresso</strong>: acumulado do mês, % das metas Bronze/Prata/Ouro, posição no ranking, mensagem motivadora do dia</li>
               <li><strong>Lançar dia</strong>: só aparece se a campanha tá em modo &ldquo;Cada barbeiro lança a sua&rdquo;</li>
               <li><strong>Regras</strong>: regras gerais da campanha</li>
+              <li><strong>Conferência</strong>: os próprios lançamentos, dia por dia</li>
               <li><strong>Feedbacks</strong>: feedbacks dos clientes que apontaram ele como atendente — junto com o brinde que cada cliente ganhou (pra ele oferecer no próximo atendimento)</li>
+              <li><strong>Meu acompanhamento</strong>: se você usa o módulo de Comportamento, ele vê o próprio histórico aqui</li>
             </Lista>
             <Dica>
               No menu lateral em <Botao>Configurações</Botao> &gt; <Botao>Operação</Botao> tu controla
@@ -161,8 +162,8 @@ export default async function ComoUsarPage() {
             </Dica>
           </Secao>
 
-          {/* Seção: Feedback de Cliente */}
-          <Secao id="feedback" icon="⭐" titulo="Feedback de Cliente (estratégia de retorno)">
+          {/* Seção: Feedback Premiado */}
+          <Secao id="feedback" icon="⭐" titulo="Feedback Premiado (estratégia de retorno)">
             <Texto>
               Estratégia: cliente avalia → ganha um brinde sorteado → o barbeiro vê o brinde no link dele →
               oferece no próximo atendimento. <strong>O cliente volta.</strong>
@@ -170,7 +171,7 @@ export default async function ComoUsarPage() {
 
             <p className="font-semibold text-text mt-4 mb-2">1. Ativar e configurar (uma vez só)</p>
             <Passos>
-              <li>Menu → <Botao>Feedback de Cliente</Botao></li>
+              <li>Menu → <Botao>Feedback Premiado</Botao></li>
               <li>Ative o toggle <Botao>Coleta de feedback</Botao> — vai gerar um link público pra você compartilhar</li>
               <li>Cadastre os brindes (ex: &ldquo;10% off na hidratação&rdquo;, &ldquo;limpeza de pele grátis&rdquo;). Para cada um, ajuste o <strong>peso</strong> (mais peso = mais comum no sorteio)</li>
               <li>Escolha a validade do brinde (15 / 30 / 60 / 90 dias)</li>
@@ -181,14 +182,14 @@ export default async function ComoUsarPage() {
 
             <p className="font-semibold text-text mt-4 mb-2">2. Compartilhar com clientes</p>
             <Passos>
-              <li>Na tela de Feedback de Cliente, copie o link OU baixe o QR Code</li>
+              <li>Na tela de Feedback Premiado, copie o link OU baixe o QR Code</li>
               <li>Cola o QR Code num cartaz na recepção ou nos espelhos</li>
               <li>Manda no grupo de WhatsApp da barbearia</li>
             </Passos>
 
             <p className="font-semibold text-text mt-4 mb-2">3. Ver os feedbacks recebidos</p>
             <Passos>
-              <li>Na tela de Feedback de Cliente, clique em <Botao>Ver feedbacks</Botao></li>
+              <li>Na tela de Feedback Premiado, clique em <Botao>Ver feedbacks</Botao></li>
               <li>Filtra por período, estrelas, barbeiro ou brinde</li>
               <li>Marque como &ldquo;lido&rdquo; ou arquive os antigos</li>
               <li>Quando o cliente vier resgatar o brinde, confira o código que ele apresenta e marque como <Botao>Usado</Botao></li>
@@ -199,19 +200,79 @@ export default async function ComoUsarPage() {
             </Dica>
           </Secao>
 
-          {/* Seção: Cards PNG */}
-          <Secao id="cards" icon="🖼️" titulo="Cards PNG (mandar no WhatsApp)">
+          {/* Seção: Brindoleta */}
+          <Secao id="brindoleta" icon="🎁" titulo="Brindoleta (a roleta no fim do atendimento)">
             <Texto>
-              Gera uma imagem bonita do desempenho de cada barbeiro pra mandar no grupo. Bom pra
-              celebração de meta batida ou ranking parcial.
+              Terminou o corte, o cliente lê o <strong>QR Code do barbeiro</strong>, gira a roleta no
+              próprio celular e ganha um brinde ou uma oferta que você escolheu. Vira brincadeira em vez
+              de venda empurrada — e o barbeiro deixa de ter vergonha de oferecer, porque quem oferece
+              é a roleta.
+            </Texto>
+            <Lista>
+              <li>Cada barbeiro tem o QR Code dele — a venda entra no nome de quem atendeu</li>
+              <li>Você escolhe cada item que gira: brinde, produto ou serviço, com a chance de sair e o estoque</li>
+              <li>No fim do mês você vê quem mais vendeu pela roleta</li>
+            </Lista>
+            <Dica>
+              A Brindoleta tem o guia dela dentro do próprio módulo, com as telas na mão.
+              Menu → <Botao>Brindoleta</Botao>.
+            </Dica>
+          </Secao>
+
+          {/* Seção: Financeiro */}
+          <Secao id="financeiro" icon="💰" titulo="Financeiro (quanto sobra, não só quanto entra)">
+            <Texto>
+              O módulo separa o dinheiro da <strong>Empresa</strong> e o seu <strong>Pessoal</strong>, e
+              mostra os dois somados na visão geral.
             </Texto>
             <Passos>
-              <li>Menu → <Botao>Cards PNG</Botao></li>
-              <li>Escolha o barbeiro</li>
-              <li>Escolha o tipo de card (progresso, comparativo, ranking)</li>
-              <li>Clique em <Botao>Baixar PNG</Botao></li>
-              <li>Manda no WhatsApp do grupo</li>
+              <li>Aba <Botao>Caixa</Botao>: cadastre onde o dinheiro está (banco, dinheiro, Pix) e quanto tem em cada um</li>
+              <li>Aba <Botao>A pagar</Botao>: aluguel, produto, imposto. Escolha se é Única, Fixa (todo mês) ou Parcelada, e informe o vencimento</li>
+              <li>Aba <Botao>A receber</Botao>: registre o que ainda vai entrar</li>
+              <li>Aba <Botao>Colaboradores</Botao>: cadastre a equipe com salário fixo ou comissão. A comissão você informa a cada mês</li>
             </Passos>
+            <Dica>
+              <strong>A premiação entra na folha sozinha.</strong> O prêmio que o sistema calculou aparece
+              como adicional do colaborador — você não digita de novo. Se editar ou apagar a linha, o
+              sistema respeita a sua decisão e não a recria. E tem botão pra gerar o <strong>comprovante
+              de pagamento em imagem</strong> de cada um, pronto pra mandar no WhatsApp.
+            </Dica>
+          </Secao>
+
+          {/* Seção: Comportamento */}
+          <Secao id="comportamento" icon="🤝" titulo="Comportamento (o que não é número)">
+            <Texto>
+              Atraso, uniforme, limpeza da estação, postura com cliente. Aqui você trata isso sem
+              misturar com a meta de faturamento.
+            </Texto>
+            <Passos>
+              <li>Menu → <Botao>Comportamento</Botao> e ative o módulo</li>
+              <li>Crie as regras da casa, cada uma com um peso — <strong>positivo</strong> pra reforço, <strong>negativo</strong> pra penalidade</li>
+              <li>Registre a ocorrência no dia em que acontecer</li>
+            </Passos>
+            <Dica>
+              O barbeiro vê o próprio acompanhamento no link dele e pode responder. Também existe um canal
+              de mensagem entre ele e você — inclusive <strong>anônima</strong>, que é por onde costuma sair
+              o que ninguém fala na sua frente.
+            </Dica>
+          </Secao>
+
+          {/* Seção: Notificações */}
+          <Secao id="notificacoes" icon="📲" titulo="Avisos no celular">
+            <Texto>
+              O BarberMeta te avisa no aparelho quando precisa da sua mão, sem você abrir o sistema
+              pra descobrir. O convite pra ativar aparece sozinho no painel — é só aceitar uma vez.
+            </Texto>
+            <Lista>
+              <li>Lembrete de lançar o dia, a partir das 18h</li>
+              <li>Quando um barbeiro lança a pontuação dele</li>
+              <li>No fim do mês, pra montar a meta do mês seguinte</li>
+              <li>O barbeiro também recebe: quanto falta pro prêmio, comissão atual e quando você lança o dia</li>
+            </Lista>
+            <Dica>
+              <strong>Fez a tarefa, o aviso para de vir.</strong> Ele não insiste depois que você lançou.
+              No iPhone, os avisos só funcionam com o BarberMeta adicionado à tela de início (iOS 16.4 ou mais novo).
+            </Dica>
           </Secao>
 
           {/* Seção: Fechar o mês */}
@@ -230,21 +291,6 @@ export default async function ComoUsarPage() {
               Faça isso no dia do fechamento de ciclo. Se sua barbearia fecha dia 25, feche no dia 26
               de manhã (depois de lançar tudo do dia 25).
             </Dica>
-          </Secao>
-
-          {/* Seção: Resumo IA */}
-          <Secao id="resumo-ia" icon="🤖" titulo="Resumo de reunião (IA)">
-            <Texto>
-              Gera um texto pronto pra você apresentar à equipe na reunião de início de mês —
-              motivador, com as metas, prêmios e regras já explicadas. Você copia e cola no WhatsApp do grupo.
-            </Texto>
-            <Passos>
-              <li>Menu → <Botao>Dashboard</Botao> → botão <Botao>Resumo de reunião</Botao></li>
-              <li>Escolha o mês</li>
-              <li>Clique em <Botao>Gerar resumo</Botao></li>
-              <li>Edite o texto se quiser (pode personalizar)</li>
-              <li>Copie e mande no grupo</li>
-            </Passos>
           </Secao>
 
           {/* Seção: Modos de campanha */}
@@ -270,7 +316,7 @@ export default async function ComoUsarPage() {
             <Lista>
               <li><strong>Visibilidade do ranking</strong>: completo · só posição (sem nomes) · só o próprio</li>
               <li><strong>Mostrar faturamento geral</strong>: o R$ da meta coletiva aparece pro barbeiro</li>
-              <li><strong>Mostrar ticket médio</strong>: comissão / atendimentos</li>
+              <li><strong>Mostrar ticket médio</strong>: valor / atendimentos</li>
               <li><strong>Modalidade</strong>: Equipe (default) ou Sozinho (autônomo — esconde tudo de ranking)</li>
               <li><strong>Dia de fechamento</strong>: define quando seu &ldquo;mês&rdquo; começa e termina (1 = mês calendário; outro = ciclo customizado tipo dia 26 a dia 25)</li>
             </Lista>
@@ -296,8 +342,8 @@ export default async function ComoUsarPage() {
             </Pergunta>
 
             <Pergunta q="Lancei errado. Como editar?">
-              <Botao>Lançamento de pontos</Botao> → escolhe o barbeiro e o dia → edita ou exclui. Pra
-              comissão acumulada, edita direto no Dashboard.
+              <Botao>Lançamento de pontos</Botao> → escolhe o barbeiro e o dia → edita ou exclui. Pro
+              valor do dia, edita direto no <Botao>Lançamento diário</Botao>.
             </Pergunta>
 
             <Pergunta q="O barbeiro não tá vendo o ranking">
@@ -305,18 +351,23 @@ export default async function ComoUsarPage() {
               <em> Visibilidade do ranking</em>. Se tiver em &ldquo;só o próprio&rdquo;, é por isso.
             </Pergunta>
 
-            <Pergunta q="Mês passado quero conferir, dá?">
-              Sim. No Dashboard, na barra de cima, navegue entre meses (setas). Tudo (metas, ranking,
-              comissão) aparece como ficou aquele mês.
+            <Pergunta q="O barbeiro discorda dos pontos dele">
+              Menu → <Botao>Conferência de pontos</Botao>. Mostra lançamento por lançamento e dá pra
+              baixar em PDF. Ele também vê a mesma coisa na aba Conferência do link dele.
             </Pergunta>
 
-            <Pergunta q="Posso desabilitar o feedback de cliente?">
-              Sim. <Botao>Feedback de Cliente</Botao> → desative o toggle. O link público para
+            <Pergunta q="Mês passado quero conferir, dá?">
+              Sim. No Dashboard, na barra de cima, navegue entre meses (setas). Tudo (metas, ranking,
+              valores) aparece como ficou aquele mês.
+            </Pergunta>
+
+            <Pergunta q="Posso desabilitar o Feedback Premiado?">
+              Sim. <Botao>Feedback Premiado</Botao> → desative o toggle. O link público para
               de funcionar na hora.
             </Pergunta>
 
             <Pergunta q="Como ver quem é o cliente que veio cobrar o brinde?">
-              <Botao>Feedback de Cliente</Botao> → <Botao>Ver feedbacks</Botao> → filtra
+              <Botao>Feedback Premiado</Botao> → <Botao>Ver feedbacks</Botao> → filtra
               por brinde → você vê o nome do cliente, código de resgate e a data. Confira o código que
               ele apresentar antes de marcar como Usado.
             </Pergunta>
@@ -324,6 +375,12 @@ export default async function ComoUsarPage() {
             <Pergunta q="Mudei o brinde de validade. Vale pros antigos?">
               Não. A validade fica congelada no momento que o brinde foi sorteado. Brindes antigos
               continuam com a validade que tinham na hora.
+            </Pergunta>
+
+            <Pergunta q="Não estou recebendo os avisos no celular">
+              Confira se você aceitou o convite de notificações. No iPhone, eles só funcionam com o
+              BarberMeta adicionado à tela de início (Compartilhar → Adicionar à Tela de Início) e
+              iOS 16.4 ou mais novo.
             </Pergunta>
 
             <Pergunta q="Cliente disse que o link tá pedindo login">
@@ -337,7 +394,7 @@ export default async function ComoUsarPage() {
               Não achou o que precisa? Fala com a gente.
             </p>
             <Link href="/treinamentos" className="btn-ghost text-sm mt-3 inline-flex">
-              🎥 Ver os vídeos de treinamento
+              🎥 Ver as aulas de uso
             </Link>
           </div>
 
@@ -354,10 +411,12 @@ const SUMARIO = [
   { id: 'primeira-config', icon: '🛠️', titulo: 'Primeira configuração' },
   { id: 'rotina',          icon: '📅', titulo: 'Rotina do dia a dia' },
   { id: 'link-barbeiro',   icon: '🔗', titulo: 'O link do barbeiro' },
-  { id: 'feedback',        icon: '⭐', titulo: 'Feedback de Cliente' },
-  { id: 'cards',           icon: '🖼️', titulo: 'Cards PNG' },
+  { id: 'feedback',        icon: '⭐', titulo: 'Feedback Premiado' },
+  { id: 'brindoleta',      icon: '🎁', titulo: 'Brindoleta' },
+  { id: 'financeiro',      icon: '💰', titulo: 'Financeiro' },
+  { id: 'comportamento',   icon: '🤝', titulo: 'Comportamento' },
+  { id: 'notificacoes',    icon: '📲', titulo: 'Avisos no celular' },
   { id: 'fechar-mes',      icon: '🔒', titulo: 'Fechar o mês' },
-  { id: 'resumo-ia',       icon: '🤖', titulo: 'Resumo de reunião (IA)' },
   { id: 'modos',           icon: '⚙️', titulo: 'Quem lança a pontuação?' },
   { id: 'config',          icon: '🎛️', titulo: 'Configurações que vale conhecer' },
   { id: 'duvidas',         icon: '❓', titulo: 'Dúvidas comuns' },
