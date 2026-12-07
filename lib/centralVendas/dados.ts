@@ -25,7 +25,7 @@ const COLUNAS_CHECKOUT = 'id, produto, status, empresa, nome, email, whatsapp, v
 const COLUNAS_EXTERNAS = 'id, origem, produto, cliente, email, whatsapp, valor_centavos, liquido_centavos, status, forma, data, observacao, link'
 const PAGINA = 1000
 /** Os avisos de venda chegam com o ícone do Demôi Fire. */
-const ICONE_FIRE = '/fire/icone-192.png'
+export const ICONE_FIRE = '/fire/icone-192.png'
 
 async function lerTudo<T>(tabela: string, colunas: string, ordem: string): Promise<T[]> {
   const db = createTarefixAdmin()
@@ -108,7 +108,7 @@ async function totaisDeHoje(agora: Date): Promise<{ vendas: number; totalCentavo
  * notificações). A tag é da venda: duas vendas seguidas não se apagam.
  */
 /** Os aparelhos do admin com as notificações do BarberMeta ligadas. */
-async function aparelhosDoAdmin() {
+export async function aparelhosDoAdmin() {
   const { data: admins } = await createTarefixAdmin().from('admins').select('user_id')
   const ids = (admins ?? []).map((a) => a.user_id as string).filter(Boolean)
   if (!ids.length) return null
