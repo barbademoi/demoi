@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { extrafixLiberado, extrafixVencido, tarefixLiberado } from '@/lib/tarefix/extrafix'
 import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { BoasVindasExtrafix } from '@/components/extrafix/BoasVindasExtrafix'
-import { FIM_DO_AVISO } from '@/components/extrafix/AvisoImplantacao'
+import { prazoDaAula } from '@/lib/tarefix/extrafixLancamento'
 import OfertaAppsCard from '@/components/apps/OfertaAppsCard'
 import { appsDaConta } from '@/lib/apps/conta'
 
@@ -32,18 +32,14 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
       {dia === hoje && <ReenviarVendas />}
     </>
   )
-  // gravação pronta: card "Implantação gravada" pra todos os compradores
+  // a aula de como usar (vídeo do YouTube dentro do app): card pra todos os compradores, com o prazo até ela entrar
   const gravada = Boolean((await lerConfigExtrafix()).video)
   const comprador = !tarefixLiberado(empresa) || Boolean(empresa.extrafix_ate)
-  // aviso grande de boas-vindas (Como usar + implantação ao vivo); some depois da segunda
-  const boasVindas = comprador ? <BoasVindasExtrafix video={gravada} /> : null
-  // sem gravação ainda: o aviso de boas-vindas já leva ao Como usar; depois dele, o cartão leva
-  const card =
-    gravada && comprador ? (
-      <CardGravacao titulo="Implantação gravada" texto="Do catálogo ao plano de cada barbeiro. Toque para assistir." />
-    ) : !tarefixLiberado(empresa) && !(comprador && new Date() < FIM_DO_AVISO) ? (
-      <CardGravacao href="/tarefix/painel/vendas/como-usar" icone="?" titulo="Como usar o Extrafix" texto="Passo a passo com as telas" />
-    ) : null
+  // aviso grande de boas-vindas (Como usar + aula); some depois da segunda
+  const boasVindas = comprador ? <BoasVindasExtrafix video={gravada} semAula /> : null
+  const card = comprador ? (
+    <CardGravacao titulo="Aula de como usar" texto={gravada ? 'Do catálogo ao plano de cada barbeiro. Toque para assistir.' : `Entra aqui no app ${prazoDaAula()}.`} />
+  ) : null
   // usa os dois produtos: as vendas chegam no app Extrafix, as tarefas no Tarefix
   if (tarefixLiberado(empresa))
     return (

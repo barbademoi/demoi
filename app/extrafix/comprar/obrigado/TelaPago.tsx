@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { XF } from '@/components/extrafix/Logo'
 import type { PedidoConfirmado } from '@/lib/tarefix/extrafixCheckout'
-import { LANCAMENTO, quandoTexto } from '@/lib/tarefix/extrafixLancamento'
+import { aoVivoJaFoi, LANCAMENTO, prazoDaAula, quandoTexto } from '@/lib/tarefix/extrafixLancamento'
 import { rotuloMetodo } from '@/lib/tarefix/infinitepay'
 import { AtualizarSozinho } from './AtualizarSozinho'
 import { Copiar } from './Copiar'
@@ -22,13 +22,13 @@ export function Suporte({ texto }: { texto: string }) {
 function Implantacao({ p }: { p: PedidoConfirmado }) {
   return (
     <div className="rounded-2xl p-4 text-[15px] leading-relaxed" style={{ background: XF.preto }}>
-      {p.implantacao === 'ao-vivo' || p.implantacao === '07/12' ? (
+      {(p.implantacao === 'ao-vivo' || p.implantacao === '07/12') && !aoVivoJaFoi() ? (
         <p>
           <b style={{ color: XF.verde }}>Implantação ao vivo comigo:</b> {quandoTexto(LANCAMENTO.aoVivo)}, pelo Google Meet. O link chega no seu WhatsApp no domingo à noite.
         </p>
       ) : (
         <p>
-          <b style={{ color: XF.verde }}>Implantação:</b> pela gravação, passo a passo. O link chega no seu WhatsApp.
+          <b style={{ color: XF.verde }}>Aula de como usar:</b> entra no app {prazoDaAula()}, no topo da tela de vendas. Você recebe um aviso no celular quando ela estiver lá.
         </p>
       )}
     </div>

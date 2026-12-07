@@ -3,7 +3,7 @@ import { avisarAdminTarefix } from '@/lib/tarefixModulo/liberacao'
 import { ICONE_EXTRAFIX } from '@/lib/tarefix/extrafix'
 import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { aprovarCompraExtrafix } from '@/lib/tarefix/extrafixCompra'
-import { LANCAMENTO, quandoTexto, reaisDeCentavos, type Implantacao } from '@/lib/tarefix/extrafixLancamento'
+import { aoVivoJaFoi, LANCAMENTO, prazoDaAula, quandoTexto, reaisDeCentavos, type Implantacao } from '@/lib/tarefix/extrafixLancamento'
 import { rotuloMetodo } from '@/lib/tarefix/infinitepay'
 
 /**
@@ -37,9 +37,11 @@ export function mascararEmail(email: string): string {
   return `${u.slice(0, Math.min(2, u.length))}***@${d}`
 }
 
-export function textoImplantacaoEmail(i: Implantacao, linkGravacao?: string | null): string {
-  if (i === 'ao-vivo') return `Implantação ao vivo comigo: ${quandoTexto(LANCAMENTO.aoVivo)}, pelo Google Meet. O link chega no seu WhatsApp no domingo à noite.`
-  return linkGravacao ? `A gravação da implantação está pronta: ${linkGravacao}` : 'Assim que a gravação da implantação ficar pronta, eu te mando no WhatsApp.'
+export function textoImplantacaoEmail(i: Implantacao, linkGravacao?: string | null, agora: Date = new Date()): string {
+  if (i === 'ao-vivo' && !aoVivoJaFoi(agora)) return `Implantação ao vivo comigo: ${quandoTexto(LANCAMENTO.aoVivo)}, pelo Google Meet. O link chega no seu WhatsApp no domingo à noite.`
+  return linkGravacao
+    ? `A aula de como usar já está dentro do app, no topo da tela de vendas. Se preferir, assista aqui: ${linkGravacao}`
+    : `A aula de como usar entra no app ${prazoDaAula(agora)}, no topo da tela de vendas. Você recebe um aviso no celular quando ela estiver lá.`
 }
 
 /** E-mail com o acesso (assunto, HTML e texto). */

@@ -659,7 +659,7 @@ details p a{color:var(--g);text-decoration:underline;text-underline-offset:3px}
     <p class="call-out rv">Você sai da chamada com o primeiro barbeiro pronto pra começar no mesmo dia.</p>
     <div class="dl rv">
       <p class="dl-r on" id="dl-1"><span>Comprou até segunda, 8h</span><svg aria-hidden="true"><use href="#i-arrow"/></svg><b>ao vivo em 07/12, às 8h30</b></p>
-      <p class="dl-r" id="dl-2"><span>Comprou depois das 8h</span><svg aria-hidden="true"><use href="#i-arrow"/></svg><b>só a gravação</b></p>
+      <p class="dl-r" id="dl-2"><span>Comprou depois das 8h</span><svg aria-hidden="true"><use href="#i-arrow"/></svg><b>fica sem a chamada</b></p>
       <p class="dl-n">Vai ter uma chamada só. Não tem segunda turma.</p>
     </div>
   </div>
@@ -707,7 +707,7 @@ details p a{color:var(--g);text-decoration:underline;text-underline-offset:3px}
         <li><svg aria-hidden="true"><use href="#i-check"/></svg>O fechamento das comissões do mês, pronto pra mandar no WhatsApp</li>
         <li><svg aria-hidden="true"><use href="#i-check"/></svg>Correção de venda marcada errado e da venda esquecida</li>
         <li><svg aria-hidden="true"><use href="#i-check"/></svg>Bônus por meta batida, se você quiser: 80%, 100% e 120%</li>
-        <li><svg aria-hidden="true"><use href="#i-check"/></svg>Implantação ao vivo comigo, pra quem comprar até segunda, 8h</li>
+        <li class="js-live"><svg aria-hidden="true"><use href="#i-check"/></svg>Implantação ao vivo comigo, pra quem comprar até segunda, 8h</li>
         <li><svg aria-hidden="true"><use href="#i-check"/></svg>30 dias de garantia</li>
       </ul>
     </div>
@@ -716,7 +716,7 @@ details p a{color:var(--g);text-decoration:underline;text-underline-offset:3px}
       <ul>
         <li>O barbeiro ainda tem que oferecer. O Extrafix faz ele lembrar e querer.</li>
         <li>Funciona do lado da sua agenda. Não mexe no sistema que você já usa.</li>
-        <li>Sem curso pra assistir. Você começa na chamada ao vivo.</li>
+        <li class="js-live">Sem curso pra assistir. Você começa na chamada ao vivo.</li>
       </ul>
     </div>
   </div>
@@ -730,13 +730,13 @@ details p a{color:var(--g);text-decoration:underline;text-underline-offset:3px}
       <p class="price-big js-preco">R$&nbsp;67</p>
       <p class="price-cur" id="price-cur">Acesso de 1 ano + implantação ao vivo comigo</p>
       <p class="lead">O acesso chega no seu WhatsApp assim que o pagamento cai.</p>
-      <p class="lead">Sem limite de vagas. O que acaba é o preço e o papo ao vivo comigo.</p>
+      <p class="lead" id="price-vagas">Sem limite de vagas. O que acaba é o preço e o papo ao vivo comigo.</p>
     </div>
 
     <ol class="tiers rv">
       <li class="tier on" id="tier-1"><span class="tw">Até segunda, 07/12, às 8h</span><span class="ti">Acesso de 1 ano + implantação ao vivo comigo</span><b class="tp">R$&nbsp;67</b></li>
-      <li class="tier" id="tier-2"><span class="tw">Segunda, das 8h às 23h59</span><span class="ti">Acesso de 1 ano + gravação da implantação</span><b class="tp">R$&nbsp;67</b></li>
-      <li class="tier" id="tier-3"><span class="tw">Depois</span><span class="ti">Acesso de 1 ano + gravação da implantação</span><b class="tp">R$&nbsp;97</b></li>
+      <li class="tier" id="tier-2"><span class="tw">Segunda, das 8h às 23h59</span><span class="ti">Acesso de 1 ano</span><b class="tp">R$&nbsp;67</b></li>
+      <li class="tier" id="tier-3"><span class="tw">Depois</span><span class="ti">Acesso de 1 ano</span><b class="tp">R$&nbsp;97</b></li>
     </ol>
 
     <div class="buy rv">
@@ -763,7 +763,7 @@ details p a{color:var(--g);text-decoration:underline;text-underline-offset:3px}
       <h3>Como vai ser</h3>
       <ol>
         <li><b>Sábado, 05/12, 18h</b><span>As vendas abrem no grupo, a R$&nbsp;67. Você paga e recebe o acesso no WhatsApp.</span></li>
-        <li><b>Segunda, 07/12, 8h30</b><span>Implantação ao vivo, pra quem comprou até as 8h.</span></li>
+        <li class="js-live"><b>Segunda, 07/12, 8h30</b><span>Implantação ao vivo, pra quem comprou até as 8h.</span></li>
         <li><b>Segunda, 07/12, 23h59</b><span>Acaba o preço de lançamento. Depois, R$&nbsp;97.</span></li>
       </ol>
     </div>
@@ -874,7 +874,7 @@ const CONFIG = {
   var barTxt = {
     1: "Abre sábado, 05/12, às 18h · R$\u00a067 + implantação ao vivo comigo",
     2: "Vendas abertas. Comprando até segunda, 8h, você faz a implantação ao vivo comigo.",
-    3: "R$\u00a067 até hoje, 23h59. A chamada ao vivo já foi, você recebe a gravação."
+    3: "R$\u00a067 até hoje, 23h59. Depois, R$\u00a097."
   };
   if (estado === 4) $("bar").hidden = true; else $("bar-t").textContent = barTxt[estado];
 
@@ -889,9 +889,11 @@ const CONFIG = {
   $("hero-note").textContent = estado === 1 ? "As vendas abrem sábado, 05/12, às 18h, primeiro no grupo." : "30 dias de garantia.";
 
   /* ao vivo, prazos e degraus */
+  /* depois das 8h de segunda: a chamada já foi e a página não oferece aula nem gravação */
   if (estado >= 3) {
     $$(".js-live").forEach(function (el) { el.hidden = true; });
-    $("dl-1").classList.remove("on"); $("dl-1").classList.add("past"); $("dl-2").classList.add("on");
+    $("aovivo").hidden = true;
+    $("price-vagas").textContent = estado === 3 ? "Sem limite de vagas. O que acaba hoje, às 23h59, é o preço de lançamento." : "Sem limite de vagas.";
   }
   var tiers = [$("tier-1"), $("tier-2"), $("tier-3")];
   var atual = estado <= 2 ? 0 : estado === 3 ? 1 : 2;
