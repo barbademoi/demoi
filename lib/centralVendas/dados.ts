@@ -21,8 +21,8 @@ import {
 import { vendaDoEventoHotmart } from './hotmart'
 import { TAXAS_PADRAO, ehCategoria, taxaValida, type Custo, type Taxas } from './lucro'
 
-const COLUNAS_CHECKOUT = 'id, produto, status, empresa, nome, email, whatsapp, valor_centavos, pago_centavos, pago_em, comprado_em, criado_em, pago_metodo, pago_parcelas, forma_pagamento, simulado, detalhes'
-const COLUNAS_EXTERNAS = 'id, origem, produto, cliente, email, whatsapp, valor_centavos, liquido_centavos, status, forma, data, observacao'
+const COLUNAS_CHECKOUT = 'id, produto, status, empresa, nome, email, whatsapp, valor_centavos, pago_centavos, pago_em, comprado_em, criado_em, pago_metodo, pago_parcelas, forma_pagamento, simulado, detalhes, origem, link'
+const COLUNAS_EXTERNAS = 'id, origem, produto, cliente, email, whatsapp, valor_centavos, liquido_centavos, status, forma, data, observacao, link'
 const PAGINA = 1000
 /** Os avisos de venda chegam com o ícone do Demôi Fire. */
 const ICONE_FIRE = '/fire/icone-192.png'

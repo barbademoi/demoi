@@ -18,6 +18,7 @@ import { ehDetalhesCombo, limparItens, marcaDoCombo, nomeDoCombo, type ItemCombo
 import { liberarPedidoPago, URL_ADMIN_VENDAS } from './liberar'
 import { avisarVendaNoCelular } from '@/lib/centralVendas/dados'
 import { enviarEventoDaVenda } from '@/lib/meta/capi'
+import { campoLink } from '@/lib/centralVendas/visita'
 import { compraParaPixel, type CompraPixel } from '@/lib/meta/eventos'
 import { nomeDoProdutoCheckout } from '@/lib/centralVendas/regras'
 
@@ -179,6 +180,8 @@ async function pedidoPendente(
     simulado: false,
     // só a unidade e o combo gravam os detalhes (os outros produtos seguem sem a coluna)
     ...(varias && dados.detalhes ? { detalhes: dados.detalhes } : {}),
+    // o link curto (aba Links do Demôi Fire) que trouxe a pessoa
+    ...campoLink(),
   }
   // combo: só reaproveita o pedido aberto do mesmo combo (outro combo é outro pedido)
   const aberta = lista.find((x) => x.status === 'pendente' && !x.pago_em)

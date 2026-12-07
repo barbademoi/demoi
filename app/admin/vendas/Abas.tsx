@@ -8,6 +8,7 @@ export const ABAS = [
   { href: '/admin/vendas/lista', rotulo: 'Vendas' },
   { href: '/admin/vendas/pagamentos', rotulo: 'Pagamentos' },
   { href: '/admin/vendas/acessos', rotulo: 'Acessos' },
+  { href: '/admin/vendas/links', rotulo: 'Links' },
   { href: '/admin/vendas/custos', rotulo: 'Lucro e custos' },
   { href: '/admin/vendas/produtos', rotulo: 'Produtos' },
   { href: '/admin/vendas/ferramentas', rotulo: 'Ferramentas' },

@@ -94,7 +94,9 @@ export function classificar(pathname: string): Rota {
     pathname.startsWith('/extrafix/') ||
     // Calculadora do Extrafix (página estática com vídeo).
     pathname === '/extra' ||
-    pathname.startsWith('/extra/')
+    pathname.startsWith('/extra/') ||
+    // Link curto do Demôi Fire: conta o clique e manda para o destino.
+    pathname.startsWith('/l/')
 
   return { publica, login, onboarding: pathname.startsWith('/onboarding') }
 }

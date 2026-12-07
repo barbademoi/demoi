@@ -8,6 +8,7 @@ import { conferirPagamentoInfinitePay, criarLinkInfinitePay, rotuloMetodo, UUID 
 import { decifrarAcesso } from '@/lib/tarefix/extrafixCifra'
 import { liberarCompraPaga, mascararEmail, SITE } from '@/lib/tarefix/extrafixEntrega'
 import { avisarVendaNoCelular } from '@/lib/centralVendas/dados'
+import { campoLink } from '@/lib/centralVendas/visita'
 import { enviarEventoDaVenda } from '@/lib/meta/capi'
 import { compraParaPixel, type CompraPixel } from '@/lib/meta/eventos'
 
@@ -98,7 +99,7 @@ async function pedidoPendente(v: Venda, podeCadastrar: () => Promise<boolean>): 
   const paga = lista.find((x) => x.pago_em && (x.status === 'pendente' || x.pago_em >= trintaDias))
   if (paga) return { ok: true, id: paga.id, jaPago: true }
   const aberta = lista.find((x) => x.status === 'pendente')
-  const campos = { ...v, forma_pagamento: 'checkout', payer_name: null }
+  const campos = { ...v, forma_pagamento: 'checkout', payer_name: null, ...campoLink() }
   if (aberta) {
     const { error } = await db.from('vendas').update(campos).eq('id', aberta.id)
     if (error) return { ok: false, erro: 'Não consegui registrar o pedido. Tente de novo.' }
