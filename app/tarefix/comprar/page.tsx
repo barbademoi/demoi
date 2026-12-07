@@ -4,6 +4,9 @@ import { Logo } from '@/components/tarefix/Logo'
 import { createClient } from '@/lib/supabase/server'
 import { contaParaCompra } from '@/lib/compra/pedido'
 import FormCheckout from '@/components/comprar/FormCheckout'
+import { PRODUTO } from '@/lib/compra/produtos'
+import EventoPixel from '@/components/meta/EventoPixel'
+import { compraDaVenda, dadosDaCompra } from '@/lib/meta/eventos'
 
 export const metadata: Metadata = {
   title: 'Tarefix: a rotina do seu negócio no piloto automático',
@@ -77,6 +80,7 @@ export default async function Comprar() {
   const cta = 'tf-botao w-full px-8 text-base sm:w-auto'
   return (
     <main className="pb-24">
+      <EventoPixel evento="ViewContent" dados={dadosDaCompra(compraDaVenda({ produto: 'tarefix', valor_centavos: PRODUTO['tarefix'].centavos }))} />
       {/* topo */}
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
         <Logo className="text-3xl" />

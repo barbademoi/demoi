@@ -69,6 +69,11 @@ function track(event: string, params?: Record<string, unknown>, eventId?: string
   else window.fbq('track', event)
 }
 
+/** Evento padrão com eventID (a Meta junta com o mesmo evento mandado pelo servidor). */
+export function rastrearEvento(event: string, params?: Record<string, unknown>, eventId?: string) {
+  track(event, params, eventId)
+}
+
 export function trackPageView(eventId?: string) {
   track('PageView', undefined, eventId)
 }

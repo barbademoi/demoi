@@ -3,6 +3,8 @@ import { headers } from 'next/headers'
 import { LogoExtrafix, XF } from '@/components/extrafix/Logo'
 import { confirmarPagamentoExtrafix, origemPublica, situacaoPedidoExtrafix, type EstadoPagamento, type PedidoConfirmado } from '@/lib/tarefix/extrafixCheckout'
 import { Pago, Suporte, ZAP_SUPORTE } from './TelaPago'
+import EventoPixel from '@/components/meta/EventoPixel'
+import { dadosDaCompra, idDoEvento } from '@/lib/meta/eventos'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Pagamento', robots: { index: false, follow: false } }
@@ -37,6 +39,9 @@ export default async function ObrigadoExtrafix({ searchParams }: { searchParams:
       <div className="flex justify-center">
         <LogoExtrafix tamanho={34} />
       </div>
+      {r.estado === 'pago' && p?.pixel && (
+        <EventoPixel evento="Purchase" dados={dadosDaCompra(p.pixel)} eventId={idDoEvento('Purchase', p.id)} umaVezSo={idDoEvento('Purchase', p.id)} />
+      )}
       {r.estado === 'pago' && p ? (
         <Pago p={p} />
       ) : r.estado === 'desconhecido' ? (

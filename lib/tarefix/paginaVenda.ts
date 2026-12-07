@@ -1,4 +1,6 @@
 import { LANCAMENTO, PRECO_DEPOIS, PRECO_LANCAMENTO } from '@/lib/tarefix/extrafixLancamento'
+import { precoDaCompra } from '@/lib/tarefix/extrafixCompraRegras'
+import { dadosDaCompra } from '@/lib/meta/eventos'
 
 /**
  * EXTRAFIX · página de venda (/extrafix/comprar) e calculadora (/extra).
@@ -23,6 +25,24 @@ function trocar(html: string, trocas: Troca[], faltou: string[]): string {
 }
 
 const js = (v: string) => JSON.stringify(v)
+
+const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || '415652621143755'
+
+/**
+ * O Pixel da Meta nas páginas servidas em HTML (/extrafix/comprar e /extra),
+ * que não passam pelo components/MetaPixel do resto do site: PageView e,
+ * na página de venda, o ViewContent com o preço da hora.
+ */
+export function trechoPixel(conteudo?: Record<string, unknown>, pixelId: string = PIXEL_ID): string {
+  const id = /^\d{5,20}$/.test(pixelId) ? pixelId : '415652621143755'
+  const vista = conteudo ? `fbq('track','ViewContent',${JSON.stringify(conteudo).replace(/</g, '\\u003c')});` : ''
+  return (
+    '<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};' +
+    "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;" +
+    "s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');" +
+    `fbq('init','${id}');fbq('track','PageView');${vista}</script>`
+  )
+}
 
 /**
  * Liga o formulário da página (window.enviarPedido, chamado depois que ela
@@ -145,7 +165,7 @@ export function scriptCompra(linkCartao: string, emailLogado: string = ''): stri
 }
 
 /** A página de venda pronta para servir. */
-export function montarPaginaVenda(html: string, linkCartao: string, emailLogado: string = ''): { html: string; faltou: string[] } {
+export function montarPaginaVenda(html: string, linkCartao: string, emailLogado: string = '', agora: Date = new Date()): { html: string; faltou: string[] } {
   const faltou: string[] = []
   const pasta = '/extrafix/pagina/'
   const s = trocar(
@@ -160,6 +180,7 @@ export function montarPaginaVenda(html: string, linkCartao: string, emailLogado:
       [/LINK_GRUPO: "[^"]*",/, `LINK_GRUPO: ${js(LANCAMENTO.grupo)},`, 'LINK_GRUPO'],
       [/LINK_CHECKOUT: "[^"]*",[^\n]*/, `LINK_CHECKOUT: ${js(linkCartao)},`, 'LINK_CHECKOUT'],
       [/<link rel="icon" href="data:[^"]*">/, '<link rel="icon" href="/extrafix/icon.svg" type="image/svg+xml">\n<link rel="icon" href="/extrafix/favicon-32.png" sizes="32x32" type="image/png">\n<link rel="apple-touch-icon" href="/extrafix/apple-touch-icon.png">', 'ícone'],
+      ['</head>', `${trechoPixel(dadosDaCompra({ valorCentavos: precoDaCompra(agora) ?? LANCAMENTO.precoDepoisCentavos, produto: 'Extrafix', conteudoId: 'extrafix' }))}\n</head>`, 'pixel'],
       ['</body>', `<script>${scriptCompra(linkCartao, emailLogado)}</script>\n</body>`, 'formulário'],
     ],
     faltou
@@ -181,6 +202,7 @@ export function montarCalculadora(html: string, supabase: { url: string; chave: 
       [/const SUPABASE_URL = "[^"]*";/, `const SUPABASE_URL = ${js(supabase.url)};`, 'SUPABASE_URL'],
       [/const SUPABASE_KEY = "[^"]*";/, `const SUPABASE_KEY = ${js(supabase.chave)};`, 'SUPABASE_KEY'],
       // ?agora= simula a hora (só muda o botão; não mexe em preço nem compra)
+      ['</head>', `${trechoPixel()}\n</head>`, 'pixel'],
       [/const agora = new Date\(\);/, 'let agora = new Date(); try { const q = new URLSearchParams(location.search).get("agora"); if (q && !isNaN(new Date(q))) agora = new Date(q); } catch (e) {}', '?agora='],
     ],
     faltou

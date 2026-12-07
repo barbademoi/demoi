@@ -17,6 +17,8 @@ import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { conferirPagamentoInfinitePay, criarLinkInfinitePay, rotuloMetodo, UUID } from '@/lib/tarefix/infinitepay'
 import { avisarAdminTarefix } from '@/lib/tarefixModulo/liberacao'
 import { avisarVendaNoCelular } from '@/lib/centralVendas/dados'
+import { enviarEventoDaVenda } from '@/lib/meta/capi'
+import { compraParaPixel, type CompraPixel } from '@/lib/meta/eventos'
 
 type Buscar = typeof fetch
 
@@ -62,7 +64,8 @@ export function validarDadosAvulso(d: DadosAvulso): { ok: true; nome: string; em
   return { ok: true, nome, email, whatsapp: zap }
 }
 
-export type RespostaCheckoutAvulso = { ok: true; url: string } | { ok: false; erro: string }
+/** id: o pedido novo (para o evento da Meta) */
+export type RespostaCheckoutAvulso = { ok: true; url: string; id?: string } | { ok: false; erro: string }
 
 /** "Ir para o pagamento": grava o pedido e devolve o link da InfinitePay. */
 export async function abrirCheckoutAvulso(
@@ -140,7 +143,7 @@ export async function abrirCheckoutAvulso(
     return { ok: false, erro: 'O pagamento on-line não abriu agora. Tente de novo em instantes ou me chama no WhatsApp.' }
   }
   await db.from('vendas').update({ checkout_url: link.url }).eq('id', id)
-  return { ok: true, url: link.url }
+  return { ok: true, url: link.url, id }
 }
 
 export type EstadoAvulso = 'pago' | 'nao-pago' | 'desconhecido' | 'erro'
@@ -152,6 +155,8 @@ export interface PedidoAvulso {
   valorCentavos: number
   forma: string | null
   checkoutUrl: string | null
+  /** Purchase do Pixel no obrigado (só compra paga há menos de 48h) */
+  pixel: CompraPixel | null
 }
 
 interface LinhaAvulso {
@@ -160,25 +165,26 @@ interface LinhaAvulso {
   empresa: string
   email: string
   valor_centavos: number
+  pago_centavos: number | null
   status: string
   pago_em: string | null
   pago_metodo: string | null
   pago_parcelas: number | null
   checkout_url: string | null
-  detalhes: { nome?: string } | null
+  detalhes: { nome?: string; slug?: string } | null
 }
 
 async function lerPedidoAvulso(id: string): Promise<LinhaAvulso | null> {
   const { data } = await createTarefixAdmin()
     .from('vendas')
-    .select('id, nome, empresa, email, valor_centavos, status, pago_em, pago_metodo, pago_parcelas, checkout_url, detalhes')
+    .select('id, nome, empresa, email, valor_centavos, pago_centavos, status, pago_em, pago_metodo, pago_parcelas, checkout_url, detalhes')
     .eq('id', id)
     .eq('produto', 'avulso')
     .maybeSingle()
   return (data as LinhaAvulso | null) ?? null
 }
 
-function montar(v: LinhaAvulso): PedidoAvulso {
+function montar(v: LinhaAvulso, agora: Date = new Date()): PedidoAvulso {
   return {
     id: v.id,
     produto: v.detalhes?.nome ?? 'Produto',
@@ -186,6 +192,7 @@ function montar(v: LinhaAvulso): PedidoAvulso {
     valorCentavos: v.valor_centavos,
     forma: v.pago_em ? rotuloMetodo(v.pago_metodo, v.pago_parcelas) : null,
     checkoutUrl: v.checkout_url,
+    pixel: compraParaPixel({ ...v, produto: 'avulso' }, agora),
   }
 }
 
@@ -241,6 +248,8 @@ export async function confirmarPagamentoAvulso(
       canal: 'checkout',
       chave: orderNsu,
     }, agora)
+    // Pixel da Meta: Purchase pelo servidor (o navegador manda o mesmo, com o mesmo id, no obrigado)
+    await enviarEventoDaVenda(orderNsu, 'Purchase', undefined, agora)
     if (!pagouTudo) {
       await avisarAdminTarefix(`${produto} pago com valor menor: ${v.nome} · confira em Minhas vendas.`, {
         titulo: `💰 ${produto} pago com valor menor`,
