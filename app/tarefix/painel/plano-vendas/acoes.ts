@@ -217,6 +217,51 @@ export async function salvarMetasPlano(colaboradorId: string, metas: { id: strin
   return { ok: true }
 }
 
+function revalidarVendas() {
+  revalidatePath('/tarefix/painel/plano-vendas')
+  revalidatePath('/tarefix/painel/vendas')
+  revalidatePath('/tarefix/painel/vendas/mes')
+}
+
+/**
+ * Tira o colaborador das vendas (ex.: plano montado nele por engano).
+ * - Nunca vendeu nada: apaga o plano e o lembrete, como se não tivesse existido.
+ * - Já tem venda: pausa todos os itens e desliga os lembretes. Apagar o item
+ *   apagaria as vendas junto (e a comissão do mês), então o histórico fica.
+ * Nos dois casos ele some do Hoje e para de receber lembrete de venda.
+ */
+export async function tirarDasVendas(colaboradorId: string): Promise<Resultado & { apagado?: boolean }> {
+  const r = await colabDaEmpresa(colaboradorId)
+  if ('ok' in r) return r
+  const empresaId = r.s.empresa.id
+  const { count, error: erroConta } = await r.s.db.from('plano_vendas_registros').select('id', { count: 'exact', head: true }).eq('colaborador_id', colaboradorId).eq('empresa_id', empresaId)
+  if (erroConta) return { ok: false, erro: 'Não consegui tirar das vendas. Tente de novo.' }
+  if ((count ?? 0) === 0) {
+    const { error } = await r.s.db.from('plano_vendas_itens').delete().eq('colaborador_id', colaboradorId).eq('empresa_id', empresaId)
+    if (error) return { ok: false, erro: 'Não consegui tirar das vendas. Tente de novo.' }
+    await r.s.db.from('plano_vendas_config').delete().eq('colaborador_id', colaboradorId).eq('empresa_id', empresaId)
+    revalidarVendas()
+    return { ok: true, apagado: true }
+  }
+  const { error } = await r.s.db.from('plano_vendas_itens').update({ ativo: false }).eq('colaborador_id', colaboradorId).eq('empresa_id', empresaId)
+  if (error) return { ok: false, erro: 'Não consegui tirar das vendas. Tente de novo.' }
+  await r.s.db.from('plano_vendas_config').update({ lembrete_ativo: false, lembrete_marketing: false }).eq('colaborador_id', colaboradorId).eq('empresa_id', empresaId)
+  revalidarVendas()
+  return { ok: true, apagado: false }
+}
+
+/** Desfaz o "tirar das vendas" de quem já tinha vendido: reativa os itens e os lembretes. */
+export async function voltarParaVendas(colaboradorId: string): Promise<Resultado> {
+  const r = await colabDaEmpresa(colaboradorId)
+  if ('ok' in r) return r
+  const empresaId = r.s.empresa.id
+  const { error } = await r.s.db.from('plano_vendas_itens').update({ ativo: true }).eq('colaborador_id', colaboradorId).eq('empresa_id', empresaId)
+  if (error) return { ok: false, erro: 'Não consegui colocar de volta. Tente de novo.' }
+  await r.s.db.from('plano_vendas_config').update({ lembrete_ativo: true, lembrete_marketing: true }).eq('colaborador_id', colaboradorId).eq('empresa_id', empresaId)
+  revalidarVendas()
+  return { ok: true }
+}
+
 /** Liga/desliga o bônus das tarefas do mês para este colaborador. */
 export async function salvarSemBonus(colaboradorId: string, semBonus: boolean): Promise<Resultado> {
   const r = await colabDaEmpresa(colaboradorId)

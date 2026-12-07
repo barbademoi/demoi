@@ -8,7 +8,7 @@ import { diasDeTrabalho, nivelEquivalente, nivelPorId, precoDe, valorDe, valorDo
 import { comissaoDoCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 import { Roteiro } from './Roteiro'
 import { anoMesDe } from '@/lib/tarefix/datas'
-import { excluirItemPlano, montarPlanoDoCatalogo, salvarItemPlano, salvarLembretePlano, salvarMetasPlano, salvarSemBonus, type DadosItem } from './acoes'
+import { excluirItemPlano, montarPlanoDoCatalogo, salvarItemPlano, salvarLembretePlano, salvarMetasPlano, salvarSemBonus, tirarDasVendas, voltarParaVendas, type DadosItem } from './acoes'
 
 type Props = {
   colaborador: { id: string; nome: string; sem_bonus?: boolean }
@@ -66,8 +66,11 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje, catal
     )
   }
 
+  const foraDasVendas = itens.length > 0 && itens.every((i) => !i.ativo)
+
   return (
     <div className="space-y-5">
+      {foraDasVendas && <ForaDasVendas colaboradorId={colaborador.id} primeiro={primeiro} aoVoltar={() => router.refresh()} />}
       {itens.length === 0 && (
         <section className="tf-cartao space-y-3 p-5">
           <h2 className="text-lg font-extrabold">Montar o plano de {primeiro}</h2>
@@ -108,6 +111,8 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje, catal
       <Lembrete colaboradorId={colaborador.id} primeiro={primeiro} inicial={config} temItens={itens.length > 0} />
 
       {comTarefas && <BonusTarefas colaboradorId={colaborador.id} primeiro={primeiro} semBonus={Boolean(colaborador.sem_bonus)} />}
+
+      {itens.length > 0 && !foraDasVendas && <TirarDasVendas colaboradorId={colaborador.id} primeiro={primeiro} aoTirar={() => router.refresh()} />}
 
       {editando && (
         <EditorItem
@@ -375,6 +380,54 @@ function BonusTarefas({ colaboradorId, primeiro, semBonus }: { colaboradorId: st
         }}
       />
       <Erro texto={acao.erro} />
+    </section>
+  )
+}
+
+/**
+ * Tirar das vendas: para o plano montado por engano (ou quem não vende mais).
+ * Quem nunca vendeu perde o plano inteiro; quem já vendeu fica com os itens
+ * pausados, para as vendas e a comissão do mês não sumirem.
+ */
+function TirarDasVendas({ colaboradorId, primeiro, aoTirar }: { colaboradorId: string; primeiro: string; aoTirar: () => void }) {
+  const acao = useAcao()
+  return (
+    <section className="tf-cartao space-y-3 p-4">
+      <div>
+        <h2 className="text-lg font-extrabold">Tirar {primeiro} das vendas</h2>
+        <p className="text-sm text-tf-suave">
+          Montou o plano nele por engano, ou ele não vai mais vender? {primeiro} some do Hoje e para de receber os lembretes de venda. Se ele já vendeu alguma coisa, as vendas e a comissão continuam no Mês.
+        </p>
+      </div>
+      <Erro texto={acao.erro} />
+      <button
+        type="button"
+        className="w-full rounded-xl border border-[#B42318] px-4 py-3 text-sm font-bold text-[#B42318] disabled:opacity-50"
+        disabled={acao.pendente}
+        onClick={() => {
+          if (!window.confirm(`Tirar ${primeiro} das vendas?\n\nEle some do Hoje e para de receber os lembretes de venda. Se ainda não vendeu nada, o plano dele é apagado.`)) return
+          acao.rodar(() => tirarDasVendas(colaboradorId), aoTirar)
+        }}
+      >
+        {acao.pendente ? 'Tirando…' : `Tirar ${primeiro} das vendas`}
+      </button>
+    </section>
+  )
+}
+
+/** Quem foi tirado das vendas depois de já ter vendido: o plano fica pausado, com o botão de voltar. */
+function ForaDasVendas({ colaboradorId, primeiro, aoVoltar }: { colaboradorId: string; primeiro: string; aoVoltar: () => void }) {
+  const acao = useAcao()
+  return (
+    <section className="tf-cartao space-y-3 border-[#B54708] p-4">
+      <div>
+        <h2 className="text-lg font-extrabold">{primeiro} está fora das vendas</h2>
+        <p className="text-sm text-tf-suave">O plano dele está pausado: não aparece no Hoje e não manda lembrete. As vendas que ele já fez continuam no Mês.</p>
+      </div>
+      <Erro texto={acao.erro} />
+      <button type="button" className="tf-botao w-full" disabled={acao.pendente} onClick={() => acao.rodar(() => voltarParaVendas(colaboradorId), aoVoltar)}>
+        {acao.pendente ? 'Colocando de volta…' : `Colocar ${primeiro} de volta nas vendas`}
+      </button>
     </section>
   )
 }
