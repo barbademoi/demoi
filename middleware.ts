@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import { proximoValido } from '@/lib/fire/app'
 
 /**
  * O MIDDLEWARE — quem pode ver o quê, antes da página existir.
@@ -62,8 +63,10 @@ export function classificar(pathname: string): Rota {
     pathname === '/' ||
     // manifesto do app (o Safari busca antes do login, ao adicionar à tela de início)
     pathname === '/manifest.webmanifest' ||
-    // manifesto do Demôi Fire (a central do admin salva na tela de início)
-    pathname === '/fire/manifest.webmanifest' ||
+    // Demôi Fire: página de instalar, manifesto e service worker dos avisos
+    // (a Central em si fica em /admin/vendas e segue protegida)
+    pathname === '/fire' ||
+    pathname.startsWith('/fire/') ||
     pathname === '/oferta' ||
     pathname === '/boas-vindas' ||
     pathname === '/comprar' ||
@@ -116,6 +119,17 @@ async function comPrazo<T>(promessa: Promise<T>, ms: number): Promise<T> {
   }
 }
 
+/**
+ * O /login. Quem tentou abrir a Central (o app Demôi Fire abre direto nela)
+ * leva o caminho junto, para voltar para lá depois de entrar.
+ */
+function urlDoLogin(request: NextRequest): URL {
+  const url = new URL('/login', request.url)
+  const proximo = proximoValido(request.nextUrl.pathname + request.nextUrl.search)
+  if (proximo) url.searchParams.set('proximo', proximo)
+  return url
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   const rota = classificar(pathname)
@@ -161,7 +175,7 @@ export async function middleware(request: NextRequest) {
     const { data: { user } } = await comPrazo(supabase.auth.getUser(), PRAZO_AUTH_MS)
 
     if (!user && !rota.publica) {
-      return NextResponse.redirect(new URL('/login', request.url))
+      return NextResponse.redirect(urlDoLogin(request))
     }
     // Conta criada só pelo Tarefix (cadastro do Tarefix ou mentorado com
     // e-mail novo) não tem acesso ao BarberMeta: volta para o Tarefix.
@@ -169,7 +183,9 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/tarefix', request.url))
     }
     if (user && rota.login) {
-      return NextResponse.redirect(new URL('/dashboard', request.url))
+      // quem veio da Central (o app Demôi Fire) volta para ela
+      const proximo = proximoValido(request.nextUrl.searchParams.get('proximo'))
+      return NextResponse.redirect(new URL(proximo ?? '/dashboard', request.url))
     }
 
     // Onboarding pelo cookie, sem consultar o banco.
@@ -183,7 +199,7 @@ export async function middleware(request: NextRequest) {
     // sessão de novo, então a proteção não depende só daqui.
     console.error('[middleware] não deu pra verificar a sessão:', err)
     if (!rota.publica) {
-      return NextResponse.redirect(new URL('/login', request.url))
+      return NextResponse.redirect(urlDoLogin(request))
     }
   }
 

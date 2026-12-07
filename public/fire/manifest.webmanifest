@@ -3,7 +3,7 @@
   "short_name": "Demôi Fire",
   "description": "Central do admin: vendas, lucro, acessos e links.",
   "id": "/admin/vendas",
-  "start_url": "/admin/vendas",
+  "start_url": "/admin/vendas?app=fire",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0A0908",

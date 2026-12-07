@@ -1,17 +1,26 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { login } from './actions'
+import Chama from '@/components/fire/Chama'
+import { proximoValido } from '@/lib/fire/app'
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  // veio do app Demôi Fire (a Central do admin): entra e volta para lá
+  const [proximo, setProximo] = useState<string | null>(null)
+
+  useEffect(() => {
+    setProximo(proximoValido(new URLSearchParams(window.location.search).get('proximo')))
+  }, [])
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError(null)
     const formData = new FormData(e.currentTarget)
+    if (proximo) formData.set('proximo', proximo)
 
     startTransition(async () => {
       const result = await login(formData)
@@ -20,18 +29,28 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="bm-theme min-h-screen flex items-center justify-center px-4">
+    <main className={`${proximo ? 'fire-theme fire-fundo' : 'bm-theme'} min-h-screen flex items-center justify-center px-4`}>
       <div className="w-full max-w-sm animate-fade-in">
 
         {/* Logo / título */}
-        <div className="text-center mb-10">
-          <h1 className="font-serif text-4xl text-text mb-2">
-            Barber<span className="metal-text-gold">Meta</span>
-          </h1>
-          <p className="text-text-muted text-sm font-sans">
-            Acesso do dono da barbearia
-          </p>
-        </div>
+        {proximo ? (
+          <div className="mb-10 flex flex-col items-center text-center">
+            <Chama className="mb-3 h-14 w-14 drop-shadow-[0_0_18px_rgba(255,107,26,0.5)]" />
+            <h1 className="text-3xl font-bold tracking-tight text-text">
+              Demôi <span className="bg-gradient-to-r from-[#FF4D0D] to-[#FFA23A] bg-clip-text text-transparent">Fire</span>
+            </h1>
+            <p className="mt-1 text-text-muted text-sm font-sans">Acesso do admin</p>
+          </div>
+        ) : (
+          <div className="text-center mb-10">
+            <h1 className="font-serif text-4xl text-text mb-2">
+              Barber<span className="metal-text-gold">Meta</span>
+            </h1>
+            <p className="text-text-muted text-sm font-sans">
+              Acesso do dono da barbearia
+            </p>
+          </div>
+        )}
 
         {/* Card do formulário */}
         <div className="card p-8">
@@ -45,7 +64,7 @@ export default function LoginPage() {
                 type="email"
                 autoComplete="email"
                 required
-                placeholder="dono@barbearia.com"
+                placeholder={proximo ? 'seu@email.com' : 'dono@barbearia.com'}
                 className="input"
               />
             </div>
@@ -88,9 +107,11 @@ export default function LoginPage() {
           </form>
         </div>
 
-        <p className="text-center text-text-muted text-xs mt-6 font-sans">
-          Barbeiro? Acesse pelo link que o dono te enviou.
-        </p>
+        {!proximo && (
+          <p className="text-center text-text-muted text-xs mt-6 font-sans">
+            Barbeiro? Acesse pelo link que o dono te enviou.
+          </p>
+        )}
 
       </div>
     </main>

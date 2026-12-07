@@ -10,7 +10,7 @@ import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
 export async function exigirAdminCentral(): Promise<{ id: string; email: string | null }> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/login?proximo=%2Fadmin%2Fvendas')
   if (!emailEhAdminCortesia(user.email)) redirect('/dashboard')
   return { id: user.id, email: user.email ?? null }
 }

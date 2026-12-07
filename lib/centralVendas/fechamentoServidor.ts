@@ -8,6 +8,7 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { enviarPara } from '@/lib/push/enviar'
 import { ICONE_FIRE, aparelhosDoAdmin, lerCustos, lerTaxas, lerVendasCentral } from './dados'
+import { avisarFire } from './avisoFire'
 import { lerCliques, lerLinks } from './linksDados'
 import { resumirLinks } from './links'
 import { meiaNoiteSP, somarDias } from './regras'
@@ -50,11 +51,17 @@ export async function enviarFechamento(agora: Date = new Date(), { forcar = fals
       if (!data?.length) return { ok: true, enviado: false, dia, titulo, corpo, aparelhos: 0, motivo: 'O fechamento de ontem já tinha saído.' }
     }
 
-    const alvo = await aparelhosDoAdmin()
-    if (!alvo) return { ok: true, enviado: false, dia, titulo, corpo, aparelhos: 0, motivo: 'Nenhum aparelho com os avisos ligados.' }
-    const r = await enviarPara(alvo.admin, alvo.inscricoes, { titulo, corpo, url: '/admin/vendas?p=ontem', tag: `fechamento:${dia}`, icone: ICONE_FIRE }, alvo.cfg)
-    await db.from('central_fechamentos').update({ enviado_em: new Date().toISOString(), aparelhos: r.entregues }).eq('dia', dia)
-    return { ok: true, enviado: r.entregues > 0, dia, titulo, corpo, aparelhos: r.entregues, motivo: r.entregues ? undefined : 'O envio não chegou a nenhum aparelho.' }
+    const msg = { titulo, corpo, url: '/admin/vendas?p=ontem', tag: `fechamento:${dia}`, icone: ICONE_FIRE }
+    // só no app Demôi Fire; sem ele instalado, segue pelo BarberMeta
+    const fire = await avisarFire(msg)
+    let entregues = fire.entregues
+    if (fire.inscritos === 0) {
+      const alvo = await aparelhosDoAdmin()
+      if (!alvo) return { ok: true, enviado: false, dia, titulo, corpo, aparelhos: 0, motivo: 'Nenhum aparelho com os avisos ligados. Instale o Demôi Fire e toque em Ligar avisos.' }
+      entregues = (await enviarPara(alvo.admin, alvo.inscricoes, msg, alvo.cfg)).entregues
+    }
+    await db.from('central_fechamentos').update({ enviado_em: new Date().toISOString(), aparelhos: entregues }).eq('dia', dia)
+    return { ok: true, enviado: entregues > 0, dia, titulo, corpo, aparelhos: entregues, motivo: entregues ? undefined : 'O envio não chegou a nenhum aparelho.' }
   } catch (e) {
     console.error('[fechamento]', e)
     return { ok: false, erro: e instanceof Error ? e.message : 'Não consegui montar o fechamento.' }

@@ -18,7 +18,7 @@ export default function Fechamento({ ultimos }: { ultimos: Linha[] }) {
         <div className="min-w-0">
           <h2 className="text-base font-bold text-fire-texto">Fechamento das 8h</h2>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-fire-suave">
-            Todo dia às 8h chega no celular o resumo de ontem: faturamento, lucro, o mais vendido, a comparação com a semana passada, cliques nos links e pedidos abertos. Chega nos aparelhos em que você tocou em Ligar avisos.
+            Todo dia às 8h chega no celular o resumo de ontem: faturamento, lucro, o mais vendido, a comparação com a semana passada, cliques nos links e pedidos abertos. Chega só no app Demôi Fire, nos aparelhos em que você tocou em Ligar avisos.
           </p>
         </div>
         <button

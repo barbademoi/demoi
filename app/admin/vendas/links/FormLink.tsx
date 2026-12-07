@@ -30,17 +30,19 @@ export function BotaoCopiar({ texto, rotulo = 'Copiar', className = '' }: { text
 }
 
 /** O formulário do link (criar ou editar), num painel que sobe no celular e fica no meio no computador. */
-export function FormLink({ link, onFechar }: { link?: Link; onFechar: () => void }) {
+export function FormLink({ link, inicial, onFechar }: { link?: Link; inicial?: { nome: string; destino: string }; onFechar: () => void }) {
   const editando = !!link
   const [pendente, iniciar] = useTransition()
   const [erro, setErro] = useState<string | null>(null)
   const [criado, setCriado] = useState<string | null>(null)
-  const [nome, setNome] = useState(link?.nome ?? '')
+  // "Rastrear" numa página de venda já chega com o nome e o destino
+  const base = link ?? (inicial ? { nome: inicial.nome, destino: inicial.destino } : null)
+  const [nome, setNome] = useState(base?.nome ?? '')
   const [codigo, setCodigo] = useState(link?.codigo ?? '')
   const [codigoMexido, setCodigoMexido] = useState(false)
-  const [tipo, setTipo] = useState<Tipo>(tipoDoDestino(link?.destino ?? ''))
-  const [atalho, setAtalho] = useState(link && tipoDoDestino(link.destino) === 'atalho' ? link.destino : DESTINOS[0].destino)
-  const [endereco, setEndereco] = useState(link && tipoDoDestino(link.destino) !== 'atalho' ? link.destino : '')
+  const [tipo, setTipo] = useState<Tipo>(tipoDoDestino(base?.destino ?? ''))
+  const [atalho, setAtalho] = useState(base && tipoDoDestino(base.destino) === 'atalho' ? base.destino : DESTINOS[0].destino)
+  const [endereco, setEndereco] = useState(base && tipoDoDestino(base.destino) !== 'atalho' ? base.destino : '')
   const [canal, setCanal] = useState(link?.canal ?? '')
   const router = useRouter()
 

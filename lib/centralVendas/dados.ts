@@ -3,7 +3,7 @@
  *
  *  - lerVendasCentral: tudo o que já foi vendido, num formato só.
  *  - registrarVendaHotmart: chamado pelo webhook da Hotmart.
- *  - avisarVendaNoCelular: o push do BarberMeta para o admin a cada venda paga
+ *  - avisarVendaNoCelular: o push para o admin a cada venda paga (no app Demôi Fire)
  *    (checkout próprio, Extrafix, produtos avulsos e Hotmart).
  *
  * Nada aqui pode derrubar quem chama: venda paga é venda paga, o aviso e o
@@ -19,13 +19,14 @@ import {
   type Canal, type LinhaCheckout, type LinhaExterna, type VendaCentral,
 } from './regras'
 import { vendaDoEventoHotmart } from './hotmart'
+import { avisarFire, ICONE_FIRE } from './avisoFire'
 import { TAXAS_PADRAO, ehCategoria, taxaValida, type Custo, type Taxas } from './lucro'
 
 const COLUNAS_CHECKOUT = 'id, produto, status, empresa, nome, email, whatsapp, valor_centavos, pago_centavos, pago_em, comprado_em, criado_em, pago_metodo, pago_parcelas, forma_pagamento, simulado, detalhes, origem, link'
 const COLUNAS_EXTERNAS = 'id, origem, produto, cliente, email, whatsapp, valor_centavos, liquido_centavos, status, forma, data, observacao, link'
 const PAGINA = 1000
 /** Os avisos de venda chegam com o ícone do Demôi Fire. */
-export const ICONE_FIRE = '/fire/icone-192.png'
+export { ICONE_FIRE }
 
 async function lerTudo<T>(tabela: string, colunas: string, ordem: string): Promise<T[]> {
   const db = createTarefixAdmin()
@@ -124,10 +125,13 @@ export async function avisarVendaNoCelular(
   agora: Date = new Date(),
 ): Promise<void> {
   try {
+    const texto = textoDoAviso(v, await totaisDeHoje(agora))
+    const msg = { ...texto, url: '/admin/vendas', tag: `venda:${v.chave}`, icone: ICONE_FIRE }
+    // o aviso vai só para o app Demôi Fire; sem o Fire instalado, segue pelo BarberMeta
+    if ((await avisarFire(msg)).inscritos > 0) return
     const alvo = await aparelhosDoAdmin()
     if (!alvo) return
-    const texto = textoDoAviso(v, await totaisDeHoje(agora))
-    await enviarPara(alvo.admin, alvo.inscricoes, { ...texto, url: '/admin/vendas', tag: `venda:${v.chave}`, icone: ICONE_FIRE }, alvo.cfg)
+    await enviarPara(alvo.admin, alvo.inscricoes, msg, alvo.cfg)
   } catch (e) {
     console.error('[central-vendas] aviso no celular', e)
   }
@@ -136,15 +140,17 @@ export async function avisarVendaNoCelular(
 /** Aviso de reembolso (Hotmart): o faturamento do dia muda, melhor saber. */
 async function avisarReembolso(v: { produto: string; cliente: string; centavos: number; chave: string }): Promise<void> {
   try {
-    const alvo = await aparelhosDoAdmin()
-    if (!alvo) return
-    await enviarPara(alvo.admin, alvo.inscricoes, {
+    const msg = {
       titulo: `↩️ Reembolso: ${v.produto} · ${reaisCurto(v.centavos)}`,
       corpo: `${v.cliente || 'Cliente'} · Hotmart. Já saiu do faturamento.`,
-      url: '/admin/vendas',
+      url: '/admin/vendas/pagamentos',
       tag: `reembolso:${v.chave}`,
       icone: ICONE_FIRE,
-    }, alvo.cfg)
+    }
+    if ((await avisarFire(msg)).inscritos > 0) return
+    const alvo = await aparelhosDoAdmin()
+    if (!alvo) return
+    await enviarPara(alvo.admin, alvo.inscricoes, msg, alvo.cfg)
   } catch (e) {
     console.error('[central-vendas] aviso de reembolso', e)
   }

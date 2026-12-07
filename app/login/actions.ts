@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
+import { proximoValido } from '@/lib/fire/app'
 
 export async function login(formData: FormData) {
   let senhaTemporaria = false
@@ -46,7 +47,8 @@ export async function login(formData: FormData) {
     redirect('/onboarding/passo-1')
   }
 
-  redirect('/dashboard')
+  // veio do app Demôi Fire: volta para a Central
+  redirect(proximoValido(formData.get('proximo') as string | null) ?? '/dashboard')
 }
 
 export async function logout() {
