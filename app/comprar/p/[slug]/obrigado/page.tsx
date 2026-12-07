@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { confirmarPagamentoAvulso, situacaoPedidoAvulso, type EstadoAvulso, type PedidoAvulso } from '@/lib/compra/avulso'
 import { reais } from '@/lib/centralVendas/regras'
 import { ZAP_SUPORTE_COMPRA } from '@/lib/compra/email'
+import EventoPixel from '@/components/meta/EventoPixel'
+import { dadosDaCompra, idDoEvento } from '@/lib/meta/eventos'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Pagamento', robots: { index: false, follow: false } }
@@ -38,6 +40,9 @@ export default async function ObrigadoAvulso({ params, searchParams }: { params:
         <p className="text-center text-2xl font-bold tracking-[-0.02em]">
           Barber<span style={{ color: '#F4B942' }}>Meta</span>
         </p>
+        {r.estado === 'pago' && p?.pixel && (
+          <EventoPixel evento="Purchase" dados={dadosDaCompra(p.pixel)} eventId={idDoEvento('Purchase', p.id)} umaVezSo={idDoEvento('Purchase', p.id)} />
+        )}
 
         {r.estado === 'pago' && p ? (
           <section className={`${caixa} text-center`}>

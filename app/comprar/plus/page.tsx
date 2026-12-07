@@ -4,6 +4,9 @@ import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import { contaParaCompra, jaTemProduto } from '@/lib/compra/pedido'
 import FormCheckout from '@/components/comprar/FormCheckout'
+import { PRODUTO } from '@/lib/compra/produtos'
+import EventoPixel from '@/components/meta/EventoPixel'
+import { compraDaVenda, dadosDaCompra } from '@/lib/meta/eventos'
 
 /**
  * /comprar/plus · CHECKOUT PRÓPRIO DO PLUS (Financeiro + Feedback Premiado,
@@ -31,6 +34,7 @@ export default async function ComprarPlus() {
 
   return (
     <div className="min-h-screen bg-[#07111F] text-white">
+      <EventoPixel evento="ViewContent" dados={dadosDaCompra(compraDaVenda({ produto: 'plus', valor_centavos: PRODUTO['plus'].centavos }))} />
       <header className="border-b border-white/10 px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-4">
           <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#B8C3D1] hover:text-white">

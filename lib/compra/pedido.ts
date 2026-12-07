@@ -17,6 +17,8 @@ import { ehDetalhesUnidadeBM } from '@/lib/unidadesBM/regras'
 import { ehDetalhesCombo, limparItens, marcaDoCombo, nomeDoCombo, type ItemCombo } from './combo'
 import { liberarPedidoPago, URL_ADMIN_VENDAS } from './liberar'
 import { avisarVendaNoCelular } from '@/lib/centralVendas/dados'
+import { enviarEventoDaVenda } from '@/lib/meta/capi'
+import { compraParaPixel, type CompraPixel } from '@/lib/meta/eventos'
 import { nomeDoProdutoCheckout } from '@/lib/centralVendas/regras'
 
 /**
@@ -196,7 +198,8 @@ async function pedidoPendente(
 }
 
 export type RespostaCheckoutCompra =
-  | { ok: true; url: string }
+  /** id: o pedido novo (para o evento da Meta); sem id quando já estava pago */
+  | { ok: true; url: string; id?: string }
   /** sem checkout (sem InfiniteTag ou a InfinitePay falhou): a página usa o Pix */
   | { ok: false; semCheckout: true; erro?: string }
   | { ok: false; erro: string }
@@ -244,7 +247,7 @@ export async function abrirCheckoutCompra(
     return { ok: false, semCheckout: true, erro: link.erro }
   }
   await createTarefixAdmin().from('vendas').update({ checkout_url: link.url }).eq('id', p.id)
-  return { ok: true, url: link.url }
+  return { ok: true, url: link.url, id: p.id }
 }
 
 type PixCompra = { ok: true; valor: number; rotulo: string; copiaECola: string; qr: string; recebedor: string } | { ok: false; erro: string }
@@ -323,9 +326,11 @@ export type PedidoCompra = {
   marca: MarcaCompra
   /** valor do pedido */
   centavos: number
+  /** Purchase do Pixel no obrigado (só compra paga há menos de 48h) */
+  pixel: CompraPixel | null
 }
 
-const CAMPOS = 'id, produto, email, empresa, valor_centavos, status, pago_em, pago_metodo, pago_parcelas, checkout_url, transacao_nsu, fatura_slug, acesso_cifrado, email_acesso_em, comprovante_url'
+const CAMPOS = 'id, produto, email, empresa, valor_centavos, pago_centavos, status, pago_em, pago_metodo, pago_parcelas, checkout_url, transacao_nsu, fatura_slug, acesso_cifrado, email_acesso_em, comprovante_url'
 type Linha = Record<string, unknown>
 
 function montarPedido(v: Linha, revelar: { transactionNsu: string; slug: string } | null, agora: Date): PedidoCompra {
@@ -349,6 +354,7 @@ function montarPedido(v: Linha, revelar: { transactionNsu: string; slug: string 
     unidadeBM: v.produto === 'unidade-bm' ? unidadeBMDoPedido(v) : null,
     marca: marcaDoPedido(v),
     centavos: Number(v.valor_centavos ?? 0),
+    pixel: compraParaPixel({ ...v, produto: String(v.produto), pago_em: (v.pago_em as string | null) ?? null, valor_centavos: (v.valor_centavos as number | null) ?? null, pago_centavos: (v.pago_centavos as number | null) ?? null }, agora),
   }
 }
 
@@ -474,6 +480,8 @@ export async function confirmarPagamentoCompra(
       canal: 'checkout',
       chave: orderNsu,
     }, agora)
+    // Pixel da Meta: Purchase pelo servidor (o navegador manda o mesmo, com o mesmo id, no obrigado)
+    await enviarEventoDaVenda(orderNsu, 'Purchase', undefined, agora)
   }
   const depois = (await lerPedido(orderNsu)) ?? v
   return { estado: 'pago', pedido: montarPedido(depois, revelar, agora) }

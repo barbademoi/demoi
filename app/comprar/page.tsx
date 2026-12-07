@@ -3,7 +3,9 @@ import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { contaParaCompra } from '@/lib/compra/pedido'
-import { dataCurta } from '@/lib/compra/produtos'
+import { PRODUTO, dataCurta } from '@/lib/compra/produtos'
+import EventoPixel from '@/components/meta/EventoPixel'
+import { compraDaVenda, dadosDaCompra } from '@/lib/meta/eventos'
 import FormCheckout from '@/components/comprar/FormCheckout'
 import AvisoVincularUnidade from '@/components/comprar/AvisoVincularUnidade'
 
@@ -58,6 +60,7 @@ export default async function ComprarBarberMeta() {
 
   return (
     <div className="min-h-screen bg-[#07111F] text-white">
+      <EventoPixel evento="ViewContent" dados={dadosDaCompra(compraDaVenda({ produto: 'barbermeta', valor_centavos: PRODUTO['barbermeta'].centavos }))} />
       <header className="border-b border-white/10 px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
           <Link href={conta ? '/dashboard' : '/oferta'} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#B8C3D1] hover:text-white">

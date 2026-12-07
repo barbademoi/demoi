@@ -8,6 +8,8 @@ import { conferirPagamentoInfinitePay, criarLinkInfinitePay, rotuloMetodo, UUID 
 import { decifrarAcesso } from '@/lib/tarefix/extrafixCifra'
 import { liberarCompraPaga, mascararEmail, SITE } from '@/lib/tarefix/extrafixEntrega'
 import { avisarVendaNoCelular } from '@/lib/centralVendas/dados'
+import { enviarEventoDaVenda } from '@/lib/meta/capi'
+import { compraParaPixel, type CompraPixel } from '@/lib/meta/eventos'
 
 /**
  * EXTRAFIX · compra pelo checkout da InfinitePay.
@@ -113,7 +115,8 @@ async function pedidoPendente(v: Venda, podeCadastrar: () => Promise<boolean>): 
 }
 
 export type RespostaCheckout =
-  | { ok: true; url: string }
+  /** id: o pedido novo (para o evento da Meta); sem id quando já estava pago */
+  | { ok: true; url: string; id?: string }
   /** sem checkout (sem InfiniteTag ou a InfinitePay falhou): a página usa o Pix */
   | { ok: false; semCheckout: true; erro?: string }
   | { ok: false; erro: string }
@@ -172,7 +175,7 @@ export async function abrirCheckoutExtrafix(
   }
   await createTarefixAdmin().from('vendas').update({ checkout_url: link.url }).eq('id', p.id)
   if (cfg.checkoutErro) await limparErroCheckout()
-  return { ok: true, url: link.url }
+  return { ok: true, url: link.url, id: p.id }
 }
 
 /**
@@ -242,9 +245,11 @@ export type PedidoConfirmado = {
   acesso: { email: string; senha: string | null } | null
   /** pago há menos de 3 min (a liberação pode estar acontecendo agora) */
   pagoAgora: boolean
+  /** Purchase do Pixel no obrigado (só compra paga há menos de 48h) */
+  pixel: CompraPixel | null
 }
 
-const CAMPOS_PEDIDO = 'id, email, implantacao, status, simulado, pago_em, pago_metodo, pago_parcelas, checkout_url, comprovante_url, transacao_nsu, fatura_slug, acesso_cifrado, email_acesso_em'
+const CAMPOS_PEDIDO = 'id, email, valor_centavos, pago_centavos, implantacao, status, simulado, pago_em, pago_metodo, pago_parcelas, checkout_url, comprovante_url, transacao_nsu, fatura_slug, acesso_cifrado, email_acesso_em'
 
 type LinhaPedido = Record<string, unknown>
 
@@ -265,6 +270,7 @@ function montarPedido(v: LinhaPedido, revelar: { transactionNsu: string; slug: s
     emailEnviado: Boolean(v.email_acesso_em),
     acesso: v.status === 'liberada' && confere && dentroDoPrazo ? decifrarAcesso(v.acesso_cifrado as string | null) : null,
     pagoAgora: pagoEm !== null && agora.getTime() - pagoEm < 3 * 60_000,
+    pixel: compraParaPixel({ produto: 'extrafix', pago_em: (v.pago_em as string | null) ?? null, valor_centavos: (v.valor_centavos as number | null) ?? null, pago_centavos: (v.pago_centavos as number | null) ?? null, simulado: v.simulado === true }, agora),
   }
 }
 
@@ -343,6 +349,8 @@ export async function confirmarPagamentoExtrafix(
       canal: 'checkout',
       chave: orderNsu,
     }, agora)
+    // Pixel da Meta: Purchase pelo servidor (o navegador manda o mesmo, com o mesmo id, no obrigado)
+    await enviarEventoDaVenda(orderNsu, 'Purchase', undefined, agora)
   }
   const depois = (await lerPedido(orderNsu)) ?? v
   return { estado: 'pago', pedido: montarPedido(depois, revelar, agora) }

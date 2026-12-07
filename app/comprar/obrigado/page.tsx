@@ -5,6 +5,8 @@ import { confirmarPagamentoCompra, situacaoPedidoCompra, type EstadoPagamentoCom
 import { infoDaCompra, marcaDaCompra, type ProdutoCompra } from '@/lib/compra/produtos'
 import { ZAP_SUPORTE_COMPRA } from '@/lib/compra/email'
 import { Suporte, TelaPagoCompra } from './TelaPagoCompra'
+import EventoPixel from '@/components/meta/EventoPixel'
+import { dadosDaCompra, idDoEvento } from '@/lib/meta/eventos'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Pagamento', robots: { index: false, follow: false } }
@@ -54,6 +56,9 @@ export default async function ObrigadoCompra({ searchParams }: { searchParams: B
             </>
           )}
         </p>
+        {r.estado === 'pago' && p?.pixel && (
+          <EventoPixel evento="Purchase" dados={dadosDaCompra(p.pixel)} eventId={idDoEvento('Purchase', p.id)} umaVezSo={idDoEvento('Purchase', p.id)} />
+        )}
 
         {r.estado === 'pago' && p ? (
           <TelaPagoCompra p={p} />
