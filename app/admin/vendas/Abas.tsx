@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation'
 export const ABAS = [
   { href: '/admin/vendas', rotulo: 'Visão geral' },
   { href: '/admin/vendas/lista', rotulo: 'Vendas' },
+  { href: '/admin/vendas/pagamentos', rotulo: 'Pagamentos' },
+  { href: '/admin/vendas/acessos', rotulo: 'Acessos' },
   { href: '/admin/vendas/custos', rotulo: 'Lucro e custos' },
   { href: '/admin/vendas/produtos', rotulo: 'Produtos' },
   { href: '/admin/vendas/ferramentas', rotulo: 'Ferramentas' },

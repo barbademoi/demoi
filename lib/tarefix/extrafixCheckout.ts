@@ -47,7 +47,7 @@ async function anotarErroCheckout(erro: string, quando = new Date()) {
       await avisarAdminTarefix(`Checkout do Extrafix com problema: ${erro}`, {
         titulo: '⚠️ Checkout do Extrafix com problema',
         corpo: `${erro.slice(0, 140)} · Enquanto isso, a página mostra o Pix/WhatsApp.`,
-        url: '/tarefix/painel/acessos#compras-extrafix',
+        url: '/admin/vendas/pagamentos#compras-extrafix',
         icone: ICONE_EXTRAFIX,
         tag: 'extrafix-checkout-erro',
       })
@@ -331,7 +331,7 @@ export async function confirmarPagamentoExtrafix(
       await avisarAdminTarefix(`Extrafix pago com valor menor: ${venda?.empresa} · ${reaisDeCentavos(conf.valorCentavos)} (pedido era ${reaisDeCentavos(pedidoCentavos)}) · ${forma}. Confira e aprove.`, {
         titulo: '💰 Extrafix pago com valor menor',
         corpo: `${venda?.empresa} · ${reaisDeCentavos(conf.valorCentavos)} (pedido era ${reaisDeCentavos(pedidoCentavos)}) · ${forma}. Confira e aprove no painel.`,
-        url: '/tarefix/painel/acessos#compras-extrafix',
+        url: '/admin/vendas/pagamentos#compras-extrafix',
         icone: ICONE_EXTRAFIX,
         tag: `extrafix-pago:${orderNsu}`,
       })

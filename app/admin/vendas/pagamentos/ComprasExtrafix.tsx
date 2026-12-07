@@ -37,7 +37,8 @@ export type CompraTela = {
 
 type Config = { video: string; pix_chave: string; pix_nome: string; pix_cidade: string; link_cartao: string; infinitepay_tag: string }
 
-const VERDE = '#0E7A3B'
+/** verde do dinheiro da Demôi Fire (pago, valor) */
+const VERDE = '#34D399'
 
 const zapBonito = (v: string) => {
   const d = v.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
@@ -58,7 +59,7 @@ function Etiqueta({ children, forte }: { children: React.ReactNode; forte?: bool
   return <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${forte ? 'bg-tf-texto text-tf-fundo' : 'bg-tf-fundo text-tf-suave'}`}>{children}</span>
 }
 
-/** Painel de Acessos (admin): compras do Extrafix (aprovar, garantia, ao vivo, aula de como usar e configuração). */
+/** Demôi Fire · Pagamentos: compras do Extrafix (aprovar, garantia, ao vivo, aula de como usar e configuração). */
 export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: CompraTela[]; config: Config; erroCheckout: { texto: string; em: string } | null }) {
   // pagas na InfinitePay primeiro (é só aprovar); depois as do Pix manual; por último quem abriu o checkout e não pagou
   const ordem = (c: CompraTela) => (c.pago ? 0 : c.forma === 'checkout' ? 2 : 1)
@@ -160,7 +161,7 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
                     <p className="text-2xl font-black" style={{ color: VERDE }}>
                       {reaisDeCentavos(c.valor_centavos)}
                     </p>
-                    <p className="text-sm font-bold" style={c.pago ? { color: VERDE } : c.forma === 'checkout' ? { color: '#B45309' } : undefined}>
+                    <p className="text-sm font-bold" style={c.pago ? { color: VERDE } : c.forma === 'checkout' ? { color: '#FBBF24' } : undefined}>
                       {c.pago ? `✅ Pago · ${formaDe(c)}` : c.forma === 'checkout' ? '⏳ Não pagou ainda' : c.forma === 'cartao' ? '💳 Cartão' : 'Pix'}
                     </p>
                   </div>
@@ -330,7 +331,7 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
                       Mensagem do acesso (WhatsApp)
                     </button>
                     {naGarantia && (
-                      <button type="button" className="text-xs font-bold text-red-700 underline" disabled={acao.pendente} onClick={() => cancelar(c)}>
+                      <button type="button" className="text-xs font-bold text-fire-vermelho underline" disabled={acao.pendente} onClick={() => cancelar(c)}>
                         Cancelar acesso (garantia)
                       </button>
                     )}
@@ -402,7 +403,7 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
               Com a tag, o botão da página de compra abre o checkout da InfinitePay (Pix ou cartão em até 12x) com o valor da hora, e o pagamento cai sozinho aqui como “Pago”. Antes, no app da InfinitePay: Configurações do Checkout → <b>Habilitar checkout integrado</b>. Vazio: a página usa o Pix e o link de cartão abaixo.
             </p>
             {erroCheckout && (
-              <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
+              <p className="mt-2 rounded-lg bg-fire-vermelho/10 px-3 py-2 text-xs text-red-200">
                 Último erro do checkout ({dataHoraSP(new Date(erroCheckout.em))}): {erroCheckout.texto}
               </p>
             )}

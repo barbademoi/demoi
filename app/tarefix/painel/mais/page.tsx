@@ -37,7 +37,7 @@ export default async function Mais() {
     ? [
         { href: '/tarefix/painel/mentoria', titulo: 'Mentoria', texto: 'Missões, prazos e reuniões dos mentorados' },
         ...LINKS_COM_EXTRAFIX,
-        { href: '/tarefix/painel/acessos', titulo: 'Acessos', texto: 'Conceder e suspender acessos ao Tarefix' },
+        { href: '/admin/vendas/acessos', titulo: 'Demôi Fire', texto: 'Acessos dos 3 apps, aprovações de compra e vendas (central do admin)' },
       ]
     : LINKS_COM_EXTRAFIX
   return (

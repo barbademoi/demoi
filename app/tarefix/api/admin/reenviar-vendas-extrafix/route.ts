@@ -51,7 +51,7 @@ async function tratar(req: Request) {
     .order('criado_em', { ascending: true })
   if (error) return NextResponse.json({ erro: error.message }, { status: 500 })
 
-  const url = '/tarefix/painel/acessos#compras-extrafix'
+  const url = '/admin/vendas/pagamentos#compras-extrafix'
   let total = 0
   for (const v of vendas ?? []) {
     total += v.valor_centavos as number

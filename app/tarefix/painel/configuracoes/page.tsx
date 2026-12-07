@@ -95,9 +95,9 @@ export default async function Configuracoes() {
       {admin && (
         <section className="tf-cartao space-y-3 p-5">
           <h2 className="text-lg font-extrabold">Mentorados</h2>
-          <p className="text-sm text-tf-suave">Libere o Tarefix para um mentorado: ele ganha a própria empresa, separada da sua.</p>
-          <Link href="/tarefix/painel/acessos" className="tf-botao w-full">
-            Conceder acesso
+          <p className="text-sm text-tf-suave">Os acessos dos mentorados (BarberMeta, Tarefix e Extrafix) ficam na Demôi Fire, a central do admin.</p>
+          <Link href="/admin/vendas/acessos" className="tf-botao w-full">
+            Abrir a Demôi Fire
           </Link>
         </section>
       )}
