@@ -131,7 +131,7 @@ export default async function ComprarBarberMeta() {
           <p className="mt-5 text-center text-xs leading-relaxed text-[#8FA0B3]">
             Pagamento processado com segurança pela InfinitePay. Se não gostar dentro de 30 dias, você recebe 100% de volta.
           </p>
-          <AvisoVincularUnidade className="mt-6" comUnidade={false} />
+          <AvisoVincularUnidade className="mt-6" />
         </section>
       </main>
     </div>

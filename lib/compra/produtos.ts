@@ -1,5 +1,6 @@
 import { LIMITE_UNIDADES, limparApps, validarNomeUnidade, type AppUnidade } from '@/lib/tarefix/unidades'
 import { ITEM, limparItens, type DetalhesCombo } from './combo'
+import { PRECO_UNIDADE_BM, type DetalhesUnidadeBM } from '@/lib/unidadesBM/regras'
 
 /**
  * CHECKOUT PRÓPRIO · os produtos vendidos fora da Hotmart.
@@ -11,8 +12,8 @@ import { ITEM, limparItens, type DetalhesCombo } from './combo'
  * Regras puras: o formulário e o servidor usam as mesmas.
  */
 
-export type ProdutoCompra = 'tarefix' | 'barbermeta' | 'plus' | 'unidade' | 'combo'
-export const PRODUTOS_COMPRA: ProdutoCompra[] = ['tarefix', 'barbermeta', 'plus', 'unidade', 'combo']
+export type ProdutoCompra = 'tarefix' | 'barbermeta' | 'plus' | 'unidade' | 'combo' | 'unidade-bm'
+export const PRODUTOS_COMPRA: ProdutoCompra[] = ['tarefix', 'barbermeta', 'plus', 'unidade', 'combo', 'unidade-bm']
 
 export type InfoProduto = {
   nome: string
@@ -97,6 +98,19 @@ export const PRODUTO: Record<ProdutoCompra, InfoProduto> = {
     entrar: '/dashboard',
     abrir: 'Abrir os apps',
   },
+  // mais uma barbearia no mesmo login do BarberMeta (lib/compra/unidadeBM)
+  'unidade-bm': {
+    nome: 'Unidade do BarberMeta',
+    centavos: PRECO_UNIDADE_BM,
+    rotulo: 'R$ 67',
+    descricao: 'BarberMeta · unidade extra (1 ano)',
+    resumo: 'por ano, no mesmo login',
+    cor: '#F4B942',
+    corTexto: '#101828',
+    fundo: '#07111F',
+    entrar: '/unidades',
+    abrir: 'Abrir minhas unidades',
+  },
 }
 
 /** Produtos do Tarefix (marca e assinatura "tarefix" na tela e no e-mail). */
@@ -170,6 +184,8 @@ export type DadosPedidoCompra = {
   itens?: string[]
 }
 
+const UUID_PEDIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 /** O que o pedido da unidade extra guarda (vendas.detalhes). */
 /** Unidade nova (sem `tipo` = pedido antigo, também nova; sem `apps` = todos os apps, sem vencer). */
 export type DetalhesUnidadeNova = {
@@ -206,7 +222,7 @@ export type PedidoLimpo = {
   email: string
   origem: string | null
   payer: string | null
-  detalhes?: DetalhesUnidade | DetalhesCombo
+  detalhes?: DetalhesUnidade | DetalhesCombo | DetalhesUnidadeBM
   /** valor calculado no servidor (unidade extra e combo); sem ele, o preço do produto */
   centavos?: number
   /** texto do item no checkout (unidade extra) */
@@ -272,6 +288,26 @@ export function validarPedidoCompra(
       ok: true,
       dados: { ...base, empresa: n.nome, detalhes: { tipo: 'nova', unidade: n.nome, copiar: d.copiar !== false, copiar_de: uuid(d.copiarDe), apps, ...(oferta ? { oferta } : {}) } },
     }
+  }
+  if (produto === 'unidade-bm') {
+    // mais uma barbearia no login do BarberMeta; a conta e o limite ficam em lib/compra/unidadeBM
+    if (!conta) return { ok: false, erro: 'Entre na sua conta do BarberMeta para adicionar uma unidade.' }
+    const email = conta.email.trim().toLowerCase()
+    const base = {
+      nome: limpa(d.nome) || limpa(conta.nome) || email.split('@')[0],
+      whatsapp: digitosZap(d.whatsapp) ?? digitosZap(conta.whatsapp) ?? '',
+      email,
+      origem: limparOrigemCompra(d.origem),
+      payer: limpa(d.payer, 120) || null,
+    }
+    if (d.tipo === 'renovar') {
+      const id = typeof d.unidadeId === 'string' && UUID_PEDIDO.test(d.unidadeId) ? d.unidadeId.toLowerCase() : null
+      if (!id) return { ok: false, erro: 'Escolha a unidade para renovar.' }
+      return { ok: true, dados: { ...base, empresa: 'Renovação de unidade', detalhes: { tipo: 'unidade-bm', acao: 'renovar', nome: '', barbearia_id: id } } }
+    }
+    const n = validarNomeUnidade(d.unidade)
+    if (!n.ok) return n
+    return { ok: true, dados: { ...base, empresa: n.nome, detalhes: { tipo: 'unidade-bm', acao: 'nova', nome: n.nome } } }
   }
   if (produto === 'combo') {
     // o combo entra na conta logada; o preço e o que a conta pode comprar ficam em lib/compra/comboServidor

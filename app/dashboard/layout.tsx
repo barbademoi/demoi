@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation'
 import { verificarAssinatura } from '@/lib/assinatura/verificar'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { unidadeAbertaVencidaBM } from '@/lib/unidadesBM/servidor'
 
 // A trava lê a sessão a cada request — nada aqui pode ser estático, senão o
 // acesso ficaria congelado no build.
@@ -25,6 +27,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // derrubou o site em 24/11), e aqui a resposta já vem de graça na consulta
   // que o `verificarAssinatura` faz de qualquer jeito.
   if (acesso.whatsappPendente) redirect('/whatsapp')
+
+  // Unidade extra vencida (R$ 67/ano): o painel DELA tranca e o dono vai para
+  // /unidades renovar ou entrar em outra. A principal segue o acesso da conta
+  // e nunca cai aqui; conta sem unidade nenhuma não tem linha e nem consulta
+  // nada além de uma leitura pela chave. Erro de leitura não tranca.
+  if (acesso.userId && acesso.barbeariaId) {
+    const vencida = await unidadeAbertaVencidaBM(createAdminClient(), acesso.userId, acesso.barbeariaId)
+    if (vencida) redirect('/unidades?vencida=1')
+  }
 
   return <div className="bm-theme min-h-screen">{children}</div>
 }

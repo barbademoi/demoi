@@ -19,7 +19,8 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import * as msg from './mensagens'
-import { enviarPara, inscricoesPorDestino, reservarEnvio } from './enviar'
+import { enviarPara, inscricoesDosDonos, inscricoesPorDestino, reservarEnvio } from './enviar'
+import { donosDaBarbeariaBM } from '@/lib/unidadesBM/servidor'
 import { configPush } from './config'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -50,14 +51,26 @@ export async function avisarDonoQuePontuou(opts: {
     const cfg = await configPush(admin)
     if (!cfg) return
 
-    const { data: donosRaw } = await admin
-      .from('usuarios').select('id').eq('barbearia_id', opts.barbeariaId)
-    const donos = ((donosRaw ?? []) as { id: string }[]).map((u) => `dono:${u.id}`)
+    // Dono = a conta que está na barbearia agora OU a dona dela como unidade
+    // do BarberMeta (lib/unidadesBM). Quem tem várias pode estar com outra
+    // unidade aberta: o celular dele fica inscrito lá, então os aparelhos
+    // também são buscados pelo dono, não só pela barbearia.
+    const donosIds = await donosDaBarbeariaBM(admin, opts.barbeariaId)
+    const donos = donosIds.map((id) => `dono:${id}`)
     if (donos.length === 0) return
 
     const porDestino = await inscricoesPorDestino(admin, [opts.barbeariaId])
-    const mensagem = msg.donoBarbeiroPontuou(
+    const faltam = donosIds.filter((id) => !porDestino.has(`dono:${id}`))
+    let nomeUnidade: string | null = null
+    if (faltam.length) {
+      for (const [destino, lista] of Array.from(await inscricoesDosDonos(admin, faltam))) porDestino.set(destino, lista)
+      const { data: b } = await admin.from('barbearias').select('nome').eq('id', opts.barbeariaId).maybeSingle()
+      nomeUnidade = (b?.nome as string | undefined) ?? null
+    }
+    const base = msg.donoBarbeiroPontuou(
       opts.nomeBarbeiro, opts.pontosHoje, opts.pontosMes ?? null)
+    // o aviso de uma unidade que não está aberta diz de qual barbearia é
+    const mensagem = nomeUnidade ? { ...base, titulo: `${nomeUnidade} · ${base.titulo}` } : base
     const marco = `pontos-barbeiro:${opts.barbeiroId}:${hojeSP()}`
 
     for (const destino of donos) {

@@ -82,6 +82,8 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
       </span>
       <h1 className="text-3xl font-extrabold leading-tight">{p.produto === 'plus' && liberada
           ? 'Plus liberado!'
+          : p.produto === 'unidade-bm' && liberada
+            ? p.unidadeBM?.acao === 'renovar' ? 'Unidade renovada!' : 'Unidade criada!'
           : p.produto === 'combo' && liberada
             ? p.combo?.itens.length === 1
               ? `${ITEM[p.combo.itens[0]].nome} liberad${p.combo.itens[0] === 'brindoleta' ? 'a' : 'o'}!`
@@ -117,7 +119,15 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
         {p.pagoAgora && <AtualizarSozinho segundos={4} />}
         {cabecalho}
         <p className="text-lg leading-relaxed">
-          {p.produto === 'combo'
+          {p.produto === 'unidade-bm'
+            ? p.unidadeBM?.acao === 'renovar'
+              ? p.pagoAgora
+                ? `Estou renovando a unidade ${p.unidadeBM.nome}. Esta tela atualiza sozinha em instantes.`
+                : `Recebi o seu pagamento. A renovação da unidade ${p.unidadeBM.nome} entra em instantes. Se demorar, me chama no WhatsApp.`
+              : p.pagoAgora
+                ? `Estou criando a unidade${p.unidadeBM ? ` ${p.unidadeBM.nome}` : ''} no seu BarberMeta. Esta tela atualiza sozinha em instantes.`
+                : `Recebi o seu pagamento. A unidade${p.unidadeBM ? ` ${p.unidadeBM.nome}` : ''} vai ser criada em instantes no seu login. Se demorar, me chama no WhatsApp.`
+            : p.produto === 'combo'
             ? p.pagoAgora
               ? `Estou liberando ${nomeDoCombo(p.combo?.itens ?? []) || 'os apps'} na sua conta. Esta tela atualiza sozinha em instantes.`
               : `Recebi o seu pagamento. ${nomeDoCombo(p.combo?.itens ?? []) || 'Os apps'} ${(p.combo?.itens.length ?? 0) > 1 ? 'vão ser liberados' : 'vai ser liberado'} em instantes na sua conta. Se demorar, me chama no WhatsApp.`
@@ -142,6 +152,35 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
               : 'Recebi o seu pagamento. O acesso vai ser liberado em instantes e chega no seu e-mail. Se demorar, me chama no WhatsApp.'}
         </p>
         {comprovante}
+        <Suporte />
+      </section>
+    )
+  }
+
+  if (p.produto === 'unidade-bm') {
+    const ub = p.unidadeBM
+    const renovou = ub?.acao === 'renovar'
+    return (
+      <section className={caixa}>
+        {cabecalho}
+        <p className="text-lg leading-relaxed">
+          {renovou
+            ? `A unidade ${ub?.nome ?? ''} ganhou mais 1 ano${ub?.ate ? `: vale até ${dataDaUnidade(ub.ate)}` : ''}. Barbeiros, metas e histórico continuam como estavam.`
+            : `A unidade ${ub?.nome ? `"${ub.nome}"` : 'nova'} já está no seu login do BarberMeta${ub?.ate ? `, valendo até ${dataDaUnidade(ub.ate)}` : ''}.`}
+        </p>
+        {!renovou && (
+          <ol className="space-y-2 rounded-2xl border border-white/12 bg-black/20 p-4 text-[15px] leading-relaxed text-white/85">
+            <li><b className="text-white">1.</b> Toque em <b className="text-white">Entrar e configurar</b> na unidade nova.</li>
+            <li><b className="text-white">2.</b> Cadastre a barbearia e os barbeiros dela: o BarberMeta te guia.</li>
+            <li><b className="text-white">3.</b> Para trocar de barbearia, use <b className="text-white">Unidades</b> no menu. Mesmo login, mesma senha.</li>
+          </ol>
+        )}
+        <a className={botao} style={{ background: info.cor, color: info.corTexto }} href={`/unidades${!renovou && ub?.id ? `?nova=${ub.id}` : ''}`}>
+          {renovou ? 'Ver minhas unidades' : 'Abrir minhas unidades'}
+        </a>
+        <p className="text-sm leading-relaxed text-white/60">Mandei a confirmação para o seu e-mail ({p.emailMascarado}).</p>
+        {comprovante}
+        <MaisApps />
         <Suporte />
       </section>
     )

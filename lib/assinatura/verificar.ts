@@ -9,7 +9,7 @@ import { avaliarAcesso, type Avaliacao } from './acesso'
  * infra. A trava existe pra inadimplência, não pra instabilidade nossa.
  */
 export async function verificarAssinatura(): Promise<
-  Avaliacao & { userId: string | null; whatsappPendente: boolean }
+  Avaliacao & { userId: string | null; whatsappPendente: boolean; barbeariaId?: string | null }
 > {
   const liberado = {
     liberado: true as const, estado: 'vitalicio' as const, tipo: 'vitalicio' as const,
@@ -40,7 +40,8 @@ export async function verificarAssinatura(): Promise<
     const ler = (colunas: string) => (supabase as any)
       .from('usuarios').select(colunas).eq('id', user.id).maybeSingle()
 
-    const BASE = 'tipo_acesso, status_assinatura, valido_ate'
+    // barbearia_id: a unidade aberta (o layout confere se ela venceu: lib/unidadesBM)
+    const BASE = 'tipo_acesso, status_assinatura, valido_ate, barbearia_id'
     let semColuna = false
     let { data, error } = await ler(`${BASE}, whatsapp`)
     if (error) {
@@ -51,7 +52,8 @@ export async function verificarAssinatura(): Promise<
 
     const pendente = !semColuna
       && String((data as { whatsapp?: string | null }).whatsapp ?? '').trim() === ''
-    return { ...avaliarAcesso(data), userId: user.id, whatsappPendente: pendente }
+    const barbeariaId = ((data as { barbearia_id?: string | null }).barbearia_id ?? null) as string | null
+    return { ...avaliarAcesso(data), userId: user.id, whatsappPendente: pendente, barbeariaId }
   } catch (err) {
     // O Next sinaliza "esta rota é dinâmica" LANÇANDO um erro com este digest.
     // Engolir isso faria a página ser renderizada estaticamente com o acesso

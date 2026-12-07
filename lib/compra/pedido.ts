@@ -12,6 +12,8 @@ import { renovarTarefix } from '@/lib/tarefix/extrafix'
 import { PRODUTO, PRODUTOS_COMPRA, appsDoPedido, ehProdutoCompra, esconderEmail, marcaDaCompra, reaisCompletos, validarPedidoCompra, type DadosPedidoCompra, type DetalhesUnidade, type MarcaCompra, type PedidoLimpo, type ProdutoCompra } from './produtos'
 import { prepararUnidade } from './unidade'
 import { prepararCombo } from './comboServidor'
+import { prepararUnidadeBM } from './unidadeBM'
+import { ehDetalhesUnidadeBM } from '@/lib/unidadesBM/regras'
 import { ehDetalhesCombo, limparItens, marcaDoCombo, nomeDoCombo, type ItemCombo } from './combo'
 import { liberarPedidoPago, URL_ADMIN_VENDAS } from './liberar'
 
@@ -72,7 +74,7 @@ export async function contaParaCompra(user: { id: string; email?: string | null;
 
 /** A conta já tem o produto? (devolve o recado, para não pagar duas vezes) */
 export async function jaTemProduto(produto: ProdutoCompra, email: string, conta: ContaCompra | null): Promise<string | null> {
-  if (produto === 'unidade' || produto === 'combo') return null // a unidade e o combo são conferidos em prepararPedido
+  if (produto === 'unidade' || produto === 'combo' || produto === 'unidade-bm') return null // conferidos em prepararPedido
   try {
     if (produto === 'barbermeta') {
       let tipo = conta?.tipoAcesso ?? null
@@ -126,6 +128,11 @@ async function prepararPedido(produto: ProdutoCompra, d: DadosPedidoCompra, cont
     if (!c.ok) return c
     return { ok: true, dados: c.dados, valor: c.dados.centavos ?? PRODUTO.combo.centavos }
   }
+  if (produto === 'unidade-bm') {
+    const u = await prepararUnidadeBM(v.dados, conta)
+    if (!u.ok) return u
+    return { ok: true, dados: u.dados, valor: u.dados.centavos ?? PRODUTO['unidade-bm'].centavos }
+  }
   const bloqueio = await jaTemProduto(produto, v.dados.email, conta)
   if (bloqueio) return { ok: false, erro: bloqueio }
   return { ok: true, dados: v.dados, valor: PRODUTO[produto].centavos }
@@ -151,7 +158,7 @@ async function pedidoPendente(
   const lista = (ultimas ?? []) as { id: string; status: string; pago_em: string | null; criado_em: string }[]
   const trintaDias = new Date(agora.getTime() - 30 * 24 * 3600_000).toISOString()
   // a unidade e o combo podem ser comprados várias vezes (cada pedido é outro)
-  const varias = produto === 'unidade' || produto === 'combo'
+  const varias = produto === 'unidade' || produto === 'combo' || produto === 'unidade-bm'
   const paga = lista.find((x) => x.pago_em && (x.status === 'pendente' || (!varias && x.pago_em >= trintaDias)))
   if (paga) return { ok: true, id: paga.id, jaPago: true }
   const campos = {
@@ -167,7 +174,7 @@ async function pedidoPendente(
     user_id: userId,
     simulado: false,
     // só a unidade e o combo gravam os detalhes (os outros produtos seguem sem a coluna)
-    ...((produto === 'unidade' || produto === 'combo') && dados.detalhes ? { detalhes: dados.detalhes } : {}),
+    ...(varias && dados.detalhes ? { detalhes: dados.detalhes } : {}),
   }
   // combo: só reaproveita o pedido aberto do mesmo combo (outro combo é outro pedido)
   const aberta = lista.find((x) => x.status === 'pendente' && !x.pago_em)
@@ -242,7 +249,7 @@ type PixCompra = { ok: true; valor: number; rotulo: string; copiaECola: string; 
 
 /** Pix de reserva do pedido (a unidade extra e o combo têm o valor calculado pelos apps). */
 export async function pixDoPedido(produto: ProdutoCompra, d: DadosPedidoCompra, conta: ContaCompra | null): Promise<PixCompra> {
-  if (produto !== 'unidade' && produto !== 'combo') return pixDaCompra(produto)
+  if (produto !== 'unidade' && produto !== 'combo' && produto !== 'unidade-bm') return pixDaCompra(produto)
   const v = await prepararPedido(produto, d, conta)
   if (!v.ok) return v
   return pixDaCompra(produto, v.valor)
@@ -308,6 +315,8 @@ export type PedidoCompra = {
   tarefix?: { ate: string; renovou: boolean } | null
   /** combo: os apps, os já liberados e as validades */
   combo?: { itens: ItemCombo[]; feitos: ItemCombo[]; ate: Partial<Record<ItemCombo, string | null>> } | null
+  /** unidade do BarberMeta: nova ou renovação, e depois de liberada o id e a validade */
+  unidadeBM?: { acao: 'nova' | 'renovar'; nome: string; id: string | null; ate: string | null; feito: boolean } | null
   /** de qual marca é a tela (a unidade só com Extrafix é do Extrafix) */
   marca: MarcaCompra
   /** valor do pedido */
@@ -335,6 +344,7 @@ function montarPedido(v: Linha, revelar: { transactionNsu: string; slug: string 
     unidade: v.produto === 'unidade' ? unidadeDoPedido(v) : null,
     tarefix: v.produto === 'tarefix' ? tarefixDoPedido(v) : null,
     combo: v.produto === 'combo' ? comboDoPedido(v) : null,
+    unidadeBM: v.produto === 'unidade-bm' ? unidadeBMDoPedido(v) : null,
     marca: marcaDoPedido(v),
     centavos: Number(v.valor_centavos ?? 0),
   }
@@ -353,6 +363,14 @@ function comboDoPedido(v: Linha): PedidoCompra['combo'] {
   const d = v.detalhes
   if (!ehDetalhesCombo(d)) return null
   return { itens: limparItens(d.itens), feitos: limparItens(d.feitos), ate: d.ate ?? {} }
+}
+
+/** Unidade do BarberMeta: o que foi pedido e o que a liberação gravou (lib/compra/unidadeBM). */
+function unidadeBMDoPedido(v: Linha): PedidoCompra['unidadeBM'] {
+  const d = v.detalhes
+  if (!ehDetalhesUnidadeBM(d)) return null
+  const ate = typeof d.ate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.ate) ? d.ate : null
+  return { acao: d.acao === 'renovar' ? 'renovar' : 'nova', nome: String(d.nome || v.empresa || 'Unidade'), id: idOk(d.barbearia_id), ate, feito: d.feito === true }
 }
 
 const idOk = (id: unknown) => (typeof id === 'string' && UUID.test(id) ? id : null)
@@ -432,7 +450,7 @@ export async function confirmarPagamentoCompra(
     if (conf.valorCentavos !== null && conf.valorCentavos < pedidoCentavos) {
       // pagou menos que o pedido: não libera sozinho, o admin confere
       const nome = v.produto === 'combo' && ehDetalhesCombo(v.detalhes) ? `Combo ${nomeDoCombo(v.detalhes.itens)}` : PRODUTO[v.produto as ProdutoCompra].nome
-      const pago = v.produto === 'unidade' ? 'paga' : 'pago'
+      const pago = v.produto === 'unidade' || v.produto === 'unidade-bm' ? 'paga' : 'pago'
       const forma = rotuloMetodo(conf.metodo, conf.parcelas)
       await avisarAdminTarefix(`${nome} ${pago} com valor menor: ${venda?.empresa} · ${reaisCompletos(conf.valorCentavos)} (pedido era ${reaisCompletos(pedidoCentavos)}) · ${forma}. Confira e aprove.`, {
         titulo: `💰 ${nome} ${pago} com valor menor`,

@@ -33,10 +33,10 @@ export type Venda = {
   email_acesso_em?: string | null
   email_acesso_erro?: string | null
   /** unidade extra: o que foi comprado (nova, renovar ou app) */
-  detalhes?: { tipo?: 'nova' | 'renovar' | 'app' | 'combo'; unidade?: string; oferta?: 'tarefix' | 'extrafix'; itens?: string[] } | null
+  detalhes?: { tipo?: 'nova' | 'renovar' | 'app' | 'combo' | 'unidade-bm'; unidade?: string; oferta?: 'tarefix' | 'extrafix'; itens?: string[]; acao?: 'nova' | 'renovar'; nome?: string } | null
 }
 
-export type Produto = 'tarefix' | 'extrafix' | 'barbermeta' | 'plus' | 'unidade' | 'combo'
+export type Produto = 'tarefix' | 'extrafix' | 'barbermeta' | 'plus' | 'unidade' | 'combo' | 'unidade-bm'
 
 export async function listarVendas(): Promise<Venda[]> {
   const { data } = await createTarefixAdmin().from('vendas').select('*').order('criado_em', { ascending: false }).limit(200)

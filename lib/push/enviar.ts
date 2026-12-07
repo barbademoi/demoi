@@ -201,3 +201,29 @@ export async function inscricoesPorDestino(
   }
   return mapa
 }
+
+/**
+ * Os aparelhos de alguns DONOS, onde quer que estejam inscritos. O dono com
+ * várias unidades do BarberMeta tem o celular preso à unidade aberta; o aviso
+ * de outra unidade dele chega no mesmo aparelho.
+ */
+export async function inscricoesDosDonos(
+  admin: Admin,
+  usuarioIds: string[],
+): Promise<Map<string, Inscricao[]>> {
+  const mapa = new Map<string, Inscricao[]>()
+  if (usuarioIds.length === 0) return mapa
+  const { data, error } = await admin
+    .from('push_inscricoes')
+    .select('id, endpoint, p256dh, auth, falhas, usuario_id')
+    .in('usuario_id', usuarioIds)
+  if (error) return mapa
+  type Linha = Inscricao & { usuario_id: string }
+  for (const l of (data ?? []) as Linha[]) {
+    const destino = `dono:${l.usuario_id}`
+    const lista = mapa.get(destino) ?? []
+    lista.push({ id: l.id, endpoint: l.endpoint, p256dh: l.p256dh, auth: l.auth, falhas: l.falhas })
+    mapa.set(destino, lista)
+  }
+  return mapa
+}
