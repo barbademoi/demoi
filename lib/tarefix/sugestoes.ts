@@ -19,6 +19,9 @@ export type Sugestao = {
   peso: number
   exige_foto: boolean
   checklist?: string[]
+  /** Quinzenal/mensal (lib/tarefix/repeticao.ts); vazio = toda semana. */
+  repeticao?: unknown
+  prazo_dias?: number
 }
 
 export type Sugestoes = { origem: string; empresaId: string; grupos: { nome: string; itens: Sugestao[] }[]; total: number }
@@ -51,7 +54,7 @@ export async function listarSugestoes(): Promise<Sugestoes | null> {
   const [{ data: modelos }, { data: colabs }, { data: funcoes }] = await Promise.all([
     db
       .from('tarefas_modelo')
-      .select('id, colaborador_id, titulo, descricao, dias_semana, horario_inicio, horario_limite, tempo_estimado_min, continua, peso, exige_foto, ordem, checklist')
+      .select('id, colaborador_id, titulo, descricao, dias_semana, horario_inicio, horario_limite, tempo_estimado_min, continua, peso, exige_foto, ordem, checklist, repeticao, prazo_dias')
       .eq('empresa_id', ref.id)
       .eq('ativo', true)
       .order('ordem'),
@@ -83,6 +86,8 @@ export async function listarSugestoes(): Promise<Sugestoes | null> {
       peso: m.peso || 1,
       exige_foto: Boolean(m.exige_foto),
       checklist: m.checklist ?? [],
+      repeticao: m.repeticao ?? null,
+      prazo_dias: m.prazo_dias ?? 0,
     }
     porGrupo.set(grupo, [...(porGrupo.get(grupo) ?? []), item])
   }
@@ -103,7 +108,7 @@ export async function modelosParaCopiar(ids: string[]) {
   if (!ref || ids.length === 0) return []
   const { data } = await db
     .from('tarefas_modelo')
-    .select('id, titulo, descricao, dias_semana, horario_inicio, horario_limite, tempo_estimado_min, continua, peso, exige_foto, checklist')
+    .select('id, titulo, descricao, dias_semana, horario_inicio, horario_limite, tempo_estimado_min, continua, peso, exige_foto, checklist, repeticao, prazo_dias')
     .eq('empresa_id', ref.id)
     .eq('ativo', true)
     .in('id', ids.slice(0, 200))

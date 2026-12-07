@@ -5,7 +5,8 @@ import { detalhePlacar } from '@/lib/tarefix/placarTexto'
 import { useEffect, useState } from 'react'
 import type { CardColaborador, PainelHoje, TarefaPainel } from '@/lib/tarefix/painelHoje'
 import { dataCurta, FUSO } from '@/lib/tarefix/datas'
-import { Avatar, Erro, Modal, Rotulo, useAcao, useAviso } from '@/components/tarefix/ui'
+import { Avatar, Erro, Modal, Rotulo, SeloRepeticao, useAcao, useAviso } from '@/components/tarefix/ui'
+import { textoSelo } from '@/lib/tarefix/repeticao'
 import { Termometro } from '@/components/tarefix/Termometro'
 import { decidirExtra, reprovarTarefa, restaurarTarefa } from './acoesHoje'
 import { duracao, eAgora, estaAtrasada, foraDoHorario, janela, marcadaDepois, minutosDeAtraso, prazoEfetivo, quandoMarcou } from '@/lib/tarefix/prazo'
@@ -63,10 +64,10 @@ export function PainelHojeCliente({ painel, destaque }: { painel: PainelHoje; de
 
   const totalFeitas = painel.cards.reduce((n, c) => n + (c.placar?.feitas ?? 0), 0)
   const totalTarefas = painel.cards.reduce((n, c) => n + (c.placar?.total ?? 0), 0)
-  // percentual da equipe com o peso de cada tarefa (como no placar de cada um)
-  const todas = painel.cards.flatMap((c) => c.tarefas)
-  const pesoTotal = todas.reduce((n, t) => n + (t.peso || 1), 0)
-  const pesoFeito = todas.filter((t) => t.status === 'feita').reduce((n, t) => n + (t.peso || 1), 0)
+  // percentual da equipe com o peso de cada tarefa: soma dos placares de cada um
+  // (que já tiram a quinzenal/mensal ainda no prazo)
+  const pesoTotal = painel.cards.reduce((n, c) => n + (c.placar?.pontosTotal ?? 0), 0)
+  const pesoFeito = painel.cards.reduce((n, c) => n + (c.placar?.pontos ?? 0), 0)
 
   return (
     <div className="space-y-5">
@@ -162,6 +163,11 @@ export function PainelHojeCliente({ painel, destaque }: { painel: PainelHoje; de
                       <Status t={t} />
                       <span className="min-w-0 flex-1">
                         <span className={`block truncate font-bold ${t.status === 'pendente' ? '' : 'text-tf-suave'}`}>{t.titulo}</span>
+                        {textoSelo(t, painel.hoje) && (
+                          <span className="mt-0.5 block">
+                            <SeloRepeticao texto={textoSelo(t, painel.hoje)!} />
+                          </span>
+                        )}
                         {t.continua && (
                           <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm">
                             <span className="rounded-full bg-tf-marca px-2 py-0.5 text-[11px] font-bold text-white">o dia todo{t.peso > 1 ? ` · ${t.peso}×` : ''}</span>

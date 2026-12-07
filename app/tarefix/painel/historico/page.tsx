@@ -93,6 +93,8 @@ export default async function Historico({ searchParams }: { searchParams: { c?: 
       autoavaliacao: t.autoavaliacao ?? null,
       observacao: t.observacao ?? null,
       checklist: Array.isArray(t.checklist) ? t.checklist : [],
+              selo: t.selo ?? null,
+              prazo_ate: t.prazo_ate ?? null,
             }))}
             extras={(extras ?? []).map((x) => ({ id: x.id, descricao: x.descricao, status: x.status, foto_url: x.foto_path ? urls[x.foto_path] ?? null : null }))}
           />

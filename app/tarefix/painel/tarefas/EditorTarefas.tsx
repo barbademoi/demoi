@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { TarefaAvulsa, TarefaModelo } from '@/lib/tarefix/tipos'
 import { dataCurta, dataPorExtenso } from '@/lib/tarefix/datas'
 import { duracao, fimPrevisto, horarioHHMM, janela } from '@/lib/tarefix/prazo'
-import { ChipsDias, Erro, Interruptor, Modal, Rotulo, resumoDias, useAcao, useAviso } from '@/components/tarefix/ui'
+import { Erro, Interruptor, Modal, Rotulo, useAcao, useAviso } from '@/components/tarefix/ui'
+import { lerRepeticao, resumoRepeticao } from '@/lib/tarefix/repeticao'
+import { CampoRepeticao } from './CampoRepeticao'
 import { Dica } from '@/components/tarefix/Dica'
 import { DICAS } from '@/components/tarefix/dicas'
 import type { Sugestoes } from '@/lib/tarefix/sugestoes'
@@ -68,8 +70,9 @@ export function EditorTarefas({ colaborador, modelos, avulsas, hoje, sugestoes, 
             id: m.id, colaborador_id: colaborador.id, titulo: m.titulo, descricao: m.descricao ?? '', dias_semana: m.dias_semana, exige_foto: m.exige_foto, ativo: m.ativo,
             continua: m.continua ?? false, peso: m.peso ?? 1,
             horario_inicio: horarioHHMM(m.horario_inicio) ?? '', horario_limite: horarioHHMM(m.horario_limite) ?? '', tempo_estimado_min: m.tempo_estimado_min ? String(m.tempo_estimado_min) : '', checklist: m.checklist ?? [], categoria_id: m.categoria_id ?? null, inicio: m.inicio ?? '', fim: m.fim ?? '',
+            repeticao: lerRepeticao(m.repeticao), prazo_dias: m.prazo_dias ?? 0,
           }
-        : { colaborador_id: colaborador.id, titulo: '', descricao: '', dias_semana: [1, 2, 3, 4, 5, 6], exige_foto: false, ativo: true, continua: false, peso: 1, horario_inicio: '', horario_limite: '', tempo_estimado_min: '', checklist: [], categoria_id: null, inicio: '', fim: '' }
+        : { colaborador_id: colaborador.id, titulo: '', descricao: '', dias_semana: [1, 2, 3, 4, 5, 6], exige_foto: false, ativo: true, continua: false, peso: 1, horario_inicio: '', horario_limite: '', tempo_estimado_min: '', checklist: [], categoria_id: null, inicio: '', fim: '', repeticao: { tipo: 'semanal' }, prazo_dias: 0 }
     )
   }
 
@@ -172,7 +175,7 @@ export function EditorTarefas({ colaborador, modelos, avulsas, hoje, sugestoes, 
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-extrabold">Recorrentes <Dica titulo="Recorrentes" {...DICAS.recorrentes} /></h2>
-            <p className="text-sm text-tf-suave">Repetem nos dias da semana escolhidos.</p>
+            <p className="text-sm text-tf-suave">Toda semana, a cada 2 semanas ou todo mês.</p>
           </div>
           <div className={`flex gap-2 ${temSugestoes ? 'w-full sm:w-auto' : 'shrink-0'}`}>
             {temSugestoes && (
@@ -231,7 +234,7 @@ export function EditorTarefas({ colaborador, modelos, avulsas, hoje, sugestoes, 
                       {m.exige_foto && <span className="text-tf-marca-texto"><IconeCamera /></span>}
                     </span>
                     <span className="text-sm text-tf-suave">
-                      {[resumoDias(m.dias_semana), textoPeriodo(m, hoje), m.continua ? 'o dia todo' : janela(m), !m.continua && duracao(m.tempo_estimado_min), m.peso > 1 && `vale ${m.peso}×`].filter(Boolean).join(' · ')}
+                      {[resumoRepeticao(m), textoPeriodo(m, hoje), m.continua ? 'o dia todo' : janela(m), !m.continua && duracao(m.tempo_estimado_min), m.peso > 1 && `vale ${m.peso}×`].filter(Boolean).join(' · ')}
                       {!m.ativo && ' · pausada'}
                     </span>
                   </button>
@@ -305,10 +308,11 @@ export function EditorTarefas({ colaborador, modelos, avulsas, hoje, sugestoes, 
               <Rotulo htmlFor="m-desc" {...DICAS.descricao}>Descrição (opcional)</Rotulo>
               <textarea id="m-desc" className="tf-campo min-h-[88px] py-3" value={modelo.descricao} onChange={(e) => setModelo({ ...modelo, descricao: e.target.value })} placeholder="Como fazer, onde, detalhes…" />
             </div>
-            <div>
-              <Rotulo {...DICAS.dias}>Dias da semana</Rotulo>
-              <ChipsDias valor={modelo.dias_semana} aoMudar={(v) => setModelo({ ...modelo, dias_semana: v })} />
-            </div>
+            <CampoRepeticao
+              hoje={hoje}
+              valor={{ repeticao: modelo.repeticao, dias_semana: modelo.dias_semana, prazo_dias: modelo.prazo_dias }}
+              aoMudar={(v) => setModelo({ ...modelo, ...v })}
+            />
             <Interruptor
               rotulo="Vale o dia todo"
               {...DICAS.diaTodo}

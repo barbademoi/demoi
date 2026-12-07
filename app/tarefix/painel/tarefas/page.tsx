@@ -8,6 +8,7 @@ import { EditorTarefas } from './EditorTarefas'
 import { listarSugestoes } from '@/lib/tarefix/sugestoes'
 import { garantirEu } from '@/lib/tarefix/meuDia'
 import { ROTINA_DONO } from '@/lib/tarefix/rotinaDono'
+import { comSugestoesMensais } from '@/lib/tarefix/sugestoesMensais'
 import type { Categoria } from '@/lib/tarefix/tipos'
 
 export const metadata = { title: 'Tarefas' }
@@ -54,7 +55,7 @@ export default async function Tarefas({ searchParams }: { searchParams: { c?: st
     ehEu ? Promise.resolve(null) : listarSugestoes(),
     db.from('categorias').select('id, empresa_id, nome, cor, ordem').order('ordem').order('criado_em'),
   ])
-  const sugestoes = ehEu ? ROTINA_DONO : sugestoesEquipe
+  const sugestoes = ehEu ? ROTINA_DONO : comSugestoesMensais(sugestoesEquipe)
 
   return (
     <>

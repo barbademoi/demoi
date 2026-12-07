@@ -8,7 +8,8 @@ import { createTarefixClient } from '@/lib/tarefix/supabase/client'
 import { comprimirImagem } from '@/lib/tarefix/imagem'
 import { dataPorExtenso, FUSO, somarDias } from '@/lib/tarefix/datas'
 import type { EstadoHoje, TarefaTela } from '@/lib/tarefix/estadoHoje'
-import { Avatar, Erro, Modal } from '@/components/tarefix/ui'
+import { Avatar, Erro, Modal, SeloRepeticao } from '@/components/tarefix/ui'
+import { aindaNoPrazo, textoSelo } from '@/lib/tarefix/repeticao'
 import { Termometro } from '@/components/tarefix/Termometro'
 import { escolherMomento, preencher, sortearMensagem, variaveisDa, type Momento } from '@/lib/tarefix/mensagens'
 import { desfazerPlano, venderDiaAnterior, venderPlano } from './acoes'
@@ -100,14 +101,16 @@ async function soltarConfete() {
 /** Recalcula o termômetro do dia na hora do toque (o servidor confirma em seguida). */
 function comTarefa(e: EstadoHoje, id: string, mudanca: Partial<TarefaTela>): EstadoHoje {
   const tarefas = e.tarefas.map((x) => (x.id === id ? { ...x, ...mudanca } : x))
-  const feitas = tarefas.filter((t) => t.status === 'feita')
-  const pesoTotal = tarefas.reduce((n, t) => n + (t.peso || 1), 0)
+  // quinzenal/mensal ainda no prazo só conta quando é feita
+  const contam = tarefas.filter((t) => !aindaNoPrazo({ status: t.status, data: e.hoje, prazo_ate: t.prazo_ate }, e.hoje))
+  const feitas = contam.filter((t) => t.status === 'feita')
+  const pesoTotal = contam.reduce((n, t) => n + (t.peso || 1), 0)
   const pesoFeito = feitas.reduce((n, t) => n + (t.peso || 1), 0)
   return {
     ...e,
     tarefas,
     // o termômetro do mês o servidor confirma em seguida
-    dia: tarefas.length ? { feitas: feitas.length, total: tarefas.length, percentual: Math.round((pesoFeito / pesoTotal) * 100), pontos: pesoFeito, pontosTotal: pesoTotal } : null,
+    dia: contam.length ? { feitas: feitas.length, total: contam.length, percentual: Math.round((pesoFeito / pesoTotal) * 100), pontos: pesoFeito, pontosTotal: pesoTotal } : null,
   }
 }
 
@@ -744,6 +747,7 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
                       <p className={`text-lg font-extrabold leading-snug ${feita ? 'line-through decoration-2 opacity-80' : ''}`}>{t.titulo}</p>
                       {t.descricao && <p className="mt-0.5 text-sm text-white/80">{t.descricao}</p>}
                       <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/85">
+                        {textoSelo(t, estado.hoje) && <SeloRepeticao claro texto={textoSelo(t, estado.hoje)!} />}
                         {t.peso > 1 && <span className="rounded-full bg-white px-2 py-0.5 text-xs font-extrabold text-tf-marca">vale {t.peso}×</span>}
                         {t.status === 'reprovada' && t.motivo_reprovacao && <span className="font-bold">Voltou: “{t.motivo_reprovacao}”</span>}
                         {feita
@@ -812,7 +816,8 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
                     {t.descricao && <p className="mt-0.5 text-sm text-tf-suave">{t.descricao}</p>}
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-tf-suave">
                       {pessoal && <EtiquetaCategoria categoria={corDe(pessoal.categorias, t.categoria_id)} />}
-                      {pessoal && t.veio_de && !feita && <span className="rounded-full bg-tf-borda px-2 py-0.5 text-xs font-bold">veio de {t.veio_de.slice(8, 10)}/{t.veio_de.slice(5, 7)}</span>}
+                      {textoSelo(t, estado.hoje) && <SeloRepeticao texto={textoSelo(t, estado.hoje)!} />}
+                      {pessoal && t.veio_de && !t.selo && !feita && <span className="rounded-full bg-tf-borda px-2 py-0.5 text-xs font-bold">veio de {t.veio_de.slice(8, 10)}/{t.veio_de.slice(5, 7)}</span>}
                       {!feita && janela(t) && (
                         <span className="rounded-full bg-tf-marca-clara px-2 py-0.5 text-xs font-bold text-tf-marca-texto">{janela(t)}</span>
                       )}

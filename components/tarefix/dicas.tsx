@@ -67,8 +67,8 @@ export const DICAS = {
     exemplo: <>Pause “Montar a vitrine de Natal” em janeiro e reative em dezembro.</>,
   },
   recorrentes: {
-    dica: <p>Tarefas que se repetem toda semana nos dias escolhidos. Arraste pelos pontinhos ⋮⋮ para mudar a ordem em que aparecem.</p>,
-    exemplo: <>Abrir a loja, limpar as máquinas, postar stories, fechar o caixa.</>,
+    dica: <p>Tarefas que se repetem: toda semana nos dias escolhidos, a cada 2 semanas ou todo mês (num dia do mês ou numa semana, como a 1ª segunda). As do mês e da quinzena podem ter prazo: ficam na tela até serem feitas. Arraste pelos pontinhos ⋮⋮ para mudar a ordem em que aparecem.</p>,
+    exemplo: <>Abrir a loja e fechar o caixa toda semana; afiar as lâminas a cada 2 semanas; inventário no último dia do mês.</>,
   },
   avulsas: {
     dica: <p>Tarefas de um dia só. Aparecem apenas na data escolhida e somam no percentual daquele dia.</p>,
