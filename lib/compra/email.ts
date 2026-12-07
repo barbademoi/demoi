@@ -93,6 +93,14 @@ export function linhasDoAcesso(d: DadosAcesso): { abertura: string; login: strin
     }
     const nome = u?.nome ? `"${u.nome}"` : 'nova'
     const apps = u?.apps?.length ? nomeDosApps(u.apps) : ''
+    if (u?.oferta) {
+      return {
+        abertura: `Seu pagamento foi aprovado: o ${NOME_APP[u.oferta]} já está liberado na sua conta e a unidade ${nome} foi criada com ${apps || 'Tarefix e Extrafix'}${ate ? `. Ela vale até ${ate}` : ''}.`,
+        login,
+        passo: `${u.oferta === 'tarefix' ? 'Na sua barbearia principal, o Tarefix já aparece no painel: tarefas, checklists e avisos da equipe.' : 'Na sua barbearia principal, o Extrafix já aparece no painel: vendas, comissões e metas da equipe.'} Abra a unidade nova e cadastre a equipe dela. Para trocar de barbearia, toque no nome dela no topo do painel. Perto do vencimento eu te aviso para renovar.`,
+        garantia: null,
+      }
+    }
     return {
       abertura: `Seu pagamento foi aprovado e a unidade ${nome} já está criada na sua conta${apps ? `, com ${apps}` : ''}${ate ? `. Ela vale até ${ate}` : ''}.`,
       login,
@@ -123,6 +131,7 @@ export function assuntoDoAcesso(d: DadosAcesso): string {
     const u = d.unidade
     if (u?.tipo === 'renovar') return u.id === null ? 'Suas unidades foram renovadas' : `A unidade ${u.nome} foi renovada`
     if (u?.tipo === 'app' && u.app) return `O ${NOME_APP[u.app]} está liberado na unidade ${u.nome}`
+    if (u?.oferta) return `O ${NOME_APP[u.oferta]} e a unidade ${u.nome || 'nova'} estão prontos`
     return u?.nome ? `A unidade ${u.nome} está pronta` : 'Sua unidade nova está pronta'
   }
   return 'Seu acesso ao Tarefix está liberado'

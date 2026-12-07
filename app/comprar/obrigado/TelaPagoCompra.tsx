@@ -76,7 +76,9 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
               ? 'Unidade renovada!'
               : u?.tipo === 'app'
                 ? 'App liberado!'
-                : 'Unidade criada!'
+                : u?.oferta
+                  ? 'Tudo liberado!'
+                  : 'Unidade criada!'
             : 'Pagamento aprovado!'}</h1>
     </div>
   )
@@ -107,6 +109,10 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
                 ? p.pagoAgora
                   ? `Estou liberando o ${NOME_APP[u.app]} na unidade ${u.nome}. Esta tela atualiza sozinha em instantes.`
                   : `Recebi o seu pagamento. O ${NOME_APP[u.app]} vai ser liberado em instantes na unidade ${u.nome}. Se demorar, me chama no WhatsApp.`
+                : u?.oferta
+                  ? p.pagoAgora
+                    ? `Estou liberando o ${NOME_APP[u.oferta]} na sua conta e criando a unidade ${u.nome}. Esta tela atualiza sozinha em instantes.`
+                    : `Recebi o seu pagamento. O ${NOME_APP[u.oferta]} e a unidade ${u.nome} vão ser liberados em instantes na sua conta. Se demorar, me chama no WhatsApp.`
                 : p.pagoAgora
                   ? `Estou criando a unidade${u ? ` ${u.nome}` : ''}. Esta tela atualiza sozinha em instantes.`
                   : `Recebi o seu pagamento. A unidade${u ? ` ${u.nome}` : ''} vai ser criada em instantes na sua conta. Se demorar, me chama no WhatsApp.`
@@ -136,6 +142,11 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
           ) : u?.tipo === 'app' && u.app ? (
             <>
               O <b>{NOME_APP[u.app]}</b> já está liberado na unidade <b>{u.nome}</b>. Se ela estiver aberta, atualize a página.
+            </>
+          ) : u?.oferta ? (
+            <>
+              O <b>{NOME_APP[u.oferta]}</b> já está liberado na sua barbearia principal e a unidade <b>{u.nome}</b> foi criada com <b>{nomeDosApps(u.apps)}</b>
+              {ate ? <> até <b>{ate}</b></> : null}. Agora é só cadastrar a equipe dela.
             </>
           ) : (
             <>

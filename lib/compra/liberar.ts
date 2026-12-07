@@ -232,8 +232,22 @@ export async function liberarPlusCompra(v: Venda, agora = new Date()): Promise<(
 
 // ── Unidade extra ───────────────────────────────────────────────────────────
 
-export async function liberarUnidadeCompra(v: Venda): Promise<({ ok: true } & Liberado) | { ok: false; erro: string }> {
-  const r = await liberarUnidade(v)
+export async function liberarUnidadeCompra(adminId: string, v: Venda, agora = new Date()): Promise<({ ok: true } & Liberado) | { ok: false; erro: string }> {
+  // oferta com o Tarefix: a mesma liberação da compra do Tarefix (também para cliente do BarberMeta)
+  // (com o e-mail do próprio dono: nunca cria outra conta)
+  const ligarTarefix = async (): Promise<{ ok: true } | { ok: false; erro: string }> => {
+    const db = createTarefixAdmin()
+    const dono = v.user_id ? (await db.from('donos').select('email, empresa_id').eq('id', v.user_id).maybeSingle()).data : null
+    if (!dono) return { ok: false, erro: 'Não achei a conta do dono para liberar o Tarefix.' }
+    const principal = (await db.from('empresas').select('nome').eq('id', dono.empresa_id).maybeSingle()).data
+    const r = await liberarTarefixCompra(
+      adminId,
+      { ...v, email: (dono.email as string | null) || v.email, empresa: (principal?.nome as string | undefined) ?? v.empresa, valor_centavos: PRODUTO.tarefix.centavos },
+      agora
+    )
+    return r.ok ? { ok: true } : r
+  }
+  const r = await liberarUnidade(v, undefined, undefined, ligarTarefix)
   if (!r.ok) return r
   return { ok: true, email: r.email, senha: null, jaTinhaConta: true, userId: r.donoId, unidade: r.unidade, aviso: r.aviso }
 }
@@ -254,7 +268,7 @@ export async function liberarPedidoCompra(adminId: string, id: string, agora = n
       : produto === 'plus'
         ? await liberarPlusCompra(v, agora)
         : produto === 'unidade'
-          ? await liberarUnidadeCompra(v)
+          ? await liberarUnidadeCompra(adminId, v, agora)
           : await liberarTarefixCompra(adminId, v, agora)
   if (!r.ok) return r
   await db
@@ -301,6 +315,7 @@ export function nomeDaVenda(produto: ProdutoCompra, detalhes?: DetalhesUnidade |
   if (produto !== 'unidade') return { nome: PRODUTO[produto].nome, o: 'o' }
   if (detalhes?.tipo === 'renovar') return { nome: 'Renovação de unidade', o: 'a' }
   if (detalhes?.tipo === 'app') return { nome: 'App extra na unidade', o: 'o' }
+  if (detalhes?.oferta) return { nome: `Oferta ${NOME_APP[detalhes.oferta]} + unidade`, o: 'a' }
   return { nome: 'Unidade extra', o: 'a' }
 }
 
@@ -309,7 +324,8 @@ export function oQueDaUnidade(u: UnidadeLiberada): string {
   const ate = u.ate ? ` até ${dataDaUnidade(u.ate)}` : ''
   if (u.tipo === 'renovar') return `Renovada: ${u.nome}${ate}.`
   if (u.tipo === 'app' && u.app) return `${NOME_APP[u.app]} liberado na unidade "${u.nome}".`
-  return `Unidade "${u.nome}" criada (${nomeDosApps(u.apps)}${ate}).`
+  const criada = `Unidade "${u.nome}" criada (${nomeDosApps(u.apps)}${ate}).`
+  return u.oferta ? `${NOME_APP[u.oferta]} liberado na conta. ${criada}` : criada
 }
 
 /**

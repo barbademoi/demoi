@@ -6,7 +6,8 @@ import { carregarVendasDia, temPlanoVendas } from '@/lib/tarefix/vendasPainel'
 import { contarEquipe } from '@/lib/tarefix/meuDia'
 import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
 import { hojeSP } from '@/lib/tarefix/datas'
-import { APPS_UNIDADE, diasParaVencer, limparApps, percentualDaEquipe, unidadeVencida } from '@/lib/tarefix/unidades'
+import { APPS_UNIDADE, PRECO_UNIDADE, appDaOferta, diasParaVencer, limparApps, percentualDaEquipe, unidadeVencida } from '@/lib/tarefix/unidades'
+import { precoDaOferta, precoDoAppNaOferta } from '@/lib/compra/unidade'
 import type { Empresa } from '@/lib/tarefix/tipos'
 import { UnidadesCliente, type ResumoUnidade } from './UnidadesCliente'
 
@@ -65,12 +66,18 @@ export default async function Unidades({ searchParams }: { searchParams: { nova?
   // os apps que a unidade nova pode ter são os da conta principal (não os da aberta)
   const principal = porId.get(s.principalId)
   const appsDaConta = principal ? APPS_UNIDADE.filter((a) => (a === 'tarefix' ? tarefixLiberado(principal) : extrafixLiberado(principal, hoje))) : []
+  // conta com um app só: oferta do app que falta + unidade com os dois (o preço sai do servidor)
+  const app = appDaOferta(appsDaConta)
+  const agora = new Date()
+  const oferta = app ? { app, centavos: precoDaOferta(app, agora), separado: precoDoAppNaOferta(app, agora) + PRECO_UNIDADE.combo } : null
   return (
     <UnidadesCliente
       resumos={resumos}
       abertaNome={s.empresa.nome}
       abrirNova={searchParams.nova === '1'}
       appsDaConta={appsDaConta}
+      oferta={oferta}
+      principalNome={principal?.nome ?? ''}
       abrirRenovar={searchParams.renovar === '1'}
       admin={admin}
     />
