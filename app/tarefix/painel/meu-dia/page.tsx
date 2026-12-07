@@ -1,4 +1,6 @@
-import { exigirDono } from '@/lib/tarefix/dono'
+import { redirect } from 'next/navigation'
+import { ehUnidade, exigirDono } from '@/lib/tarefix/dono'
+import { urlDaUnidade } from '@/lib/tarefix/unidades'
 import { exigirTarefix } from '@/lib/tarefix/produtos'
 import { empresaPessoal, garantirEu } from '@/lib/tarefix/meuDia'
 import { montarEstado } from '@/lib/tarefix/estadoHoje'
@@ -10,7 +12,10 @@ export const metadata = { title: 'Meu dia' }
 export const dynamic = 'force-dynamic'
 
 export default async function MeuDia() {
-  const { dono, empresa } = await exigirDono()
+  const s = await exigirDono()
+  const { dono, empresa } = s
+  // o Meu dia é um só, na barbearia principal: numa unidade, abre a principal
+  if (ehUnidade(s)) redirect(urlDaUnidade(s.principalId, '/tarefix/painel/meu-dia'))
   exigirTarefix(empresa)
   const eu = await garantirEu(dono, empresa)
   const emp = empresaPessoal(empresa)

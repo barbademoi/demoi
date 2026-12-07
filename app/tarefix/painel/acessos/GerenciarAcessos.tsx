@@ -54,7 +54,7 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
       ) : (
         <ul className="tf-cartao divide-y divide-tf-borda">
           {lista.map((e) => (
-            <li key={e.id} className={`px-5 py-4 ${e.ativo ? '' : 'opacity-60'}`}>
+            <li key={e.id} className={`px-5 py-4 ${e.ativo ? '' : 'opacity-60'} ${e.matriz ? 'pl-9' : ''}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-extrabold">
@@ -63,6 +63,7 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
                     {!e.ativo && <span className="ml-2 rounded-full bg-tf-texto px-2 py-0.5 text-xs font-bold text-tf-fundo">suspensa</span>}
                     {!e.tarefix && <span className="ml-2 rounded-full bg-[#0E7A3B] px-2 py-0.5 text-xs font-bold text-white">só Extrafix</span>}
                   </p>
+                  {e.matriz && <p className="text-sm font-bold text-tf-marca-texto">↳ unidade de {e.matriz.nome}</p>}
                   <p className="truncate text-sm text-tf-suave">
                     {e.dono ? `${e.dono.nome} · ${e.dono.email}` : 'sem dono'}
                   </p>
@@ -71,6 +72,12 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
                   </p>
                 </div>
               </div>
+              {e.matriz ? (
+                <p className="mt-2 rounded-xl bg-tf-marca-clara/60 px-3 py-2 text-sm text-tf-suave">
+                  Produtos e acesso seguem a <b className="text-tf-texto">{e.matriz.nome}</b>: mude por lá.
+                </p>
+              ) : (
+              <>
               <div className="mt-2 rounded-xl border border-[#0E7A3B]/30 bg-[#0E7A3B]/5 px-3">
                 <Interruptor
                   rotulo={e.extrafix ? '💈 EXTRAFIX liberado' : '🔒 EXTRAFIX bloqueado'}
@@ -118,6 +125,8 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
                     }}
                   />
                 </div>
+              )}
+              </>
               )}
             </li>
           ))}

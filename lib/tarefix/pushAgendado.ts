@@ -4,7 +4,8 @@ import { agoraSP, dataCurta, diaFechado, minutosDeHorario, minutosParaFechamento
 import { gerarTarefasDoDia, lerDia } from '@/lib/tarefix/tarefasDia'
 import { garantirResumoDiario } from '@/lib/tarefix/painelHoje'
 import { duracao, janela } from '@/lib/tarefix/prazo'
-import { alvosDoDono, enviar, marcarEnviado, tiposLigados } from '@/lib/tarefix/push'
+import { alvosDoDono, enviar, marcarEnviado, tiposLigados, type Mensagem } from '@/lib/tarefix/push'
+import { mensagemDaUnidade } from '@/lib/tarefix/unidades'
 import { enviarFechamentoVendas, HORA_FECHAMENTO_VENDAS } from '@/lib/tarefix/fechamentoVendas'
 import { avisoDaVendaParaDono } from '@/lib/tarefix/avisoVendaDono'
 import type { Empresa } from '@/lib/tarefix/tipos'
@@ -44,12 +45,22 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
   const res: ResultadoTick = { empresas: 0, enviados: 0, detalhes: [] }
 
   const { data: empresas } = await db.from('empresas').select('*')
+  // dono com várias barbearias (principal + unidades): os avisos dele dizem de qual unidade são
+  const comUnidades = new Set(((empresas ?? []) as Empresa[]).map((e) => e.matriz_id).filter(Boolean) as string[])
+  const CAMPOS = 'id, endpoint, p256dh, auth, colaborador_id, dono_id, mentorado_id, app, ultimo_enviado_em, ultimo_recebido_em'
   for (const empresa of (empresas ?? []) as Empresa[]) {
     if (empresa.ativo === false) continue // suspensa
     res.empresas++
     const tipos = tiposLigados(empresa.push_tipos)
-    const { data: insc } = await db.from('push_inscricoes').select('id, endpoint, p256dh, auth, colaborador_id, dono_id, mentorado_id, app, ultimo_enviado_em, ultimo_recebido_em').eq('empresa_id', empresa.id)
+    const { data: insc } = await db.from('push_inscricoes').select(CAMPOS).eq('empresa_id', empresa.id)
     const inscricoes = (insc ?? []) as Inscricao[]
+    // unidade: os aparelhos do dono estão inscritos na principal
+    if (empresa.matriz_id) {
+      const { data: doDono } = await db.from('push_inscricoes').select(CAMPOS).eq('empresa_id', empresa.matriz_id).not('dono_id', 'is', null)
+      for (const i of (doDono ?? []) as Inscricao[]) if (!inscricoes.some((j) => j.id === i.id)) inscricoes.push(i)
+    }
+    const unidade = empresa.matriz_id || comUnidades.has(empresa.id) ? empresa.nome : null
+    const doDono = <M extends Mensagem>(m: M) => mensagemDaUnidade(m, empresa.id, unidade)
     if (inscricoes.length === 0) continue
 
     /* ----------------------------- colaboradores ----------------------------- */
@@ -116,7 +127,7 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
 
     /* ------------- rede de segurança: venda que não chegou no dono ------------- */
     if (extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id)) {
-      const n = await garantirVendasPendentes(empresa.id, inscricoes.filter((i) => i.dono_id), ref, db)
+      const n = await garantirVendasPendentes(empresa.id, inscricoes.filter((i) => i.dono_id), ref, db, doDono)
       if (n) {
         res.enviados += n
         res.detalhes.push(`vendas reenviadas ao dono ${empresa.nome} (${n})`)
@@ -153,7 +164,7 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
         await garantirResumoDiario(empresa)
         const { data: aviso } = await db.from('avisos').select('texto').eq('empresa_id', empresa.id).eq('chave', `fechamento:${hoje}`).maybeSingle()
         if (aviso && (await marcarEnviado(`resumo:${empresa.id}:${hoje}`, empresa.id, db))) {
-          const n = await enviar(donos, { titulo: `Fechamento ${dataCurta(hoje)}`, corpo: aviso.texto.replace(/^Fechamento \d\d\/\d\d: /, ''), url: '/tarefix/painel', tag: `resumo-${hoje}` }, db)
+          const n = await enviar(donos, doDono({ titulo: `Fechamento ${dataCurta(hoje)}`, corpo: aviso.texto.replace(/^Fechamento \d\d\/\d\d: /, ''), url: '/tarefix/painel', tag: `resumo-${hoje}` }), db)
           res.enviados += n
           res.detalhes.push(`resumo ${empresa.nome} (${n})`)
         }
@@ -404,7 +415,7 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
  * nenhum aparelho do dono confirmou depois de 1 min vai de novo para TODOS
  * os aparelhos dele. Uma vez por venda.
  */
-async function garantirVendasPendentes(empresaId: string, donos: Inscricao[], ref: Date, db: Db): Promise<number> {
+async function garantirVendasPendentes(empresaId: string, donos: Inscricao[], ref: Date, db: Db, ajustar: (m: Mensagem) => Mensagem = (m) => m): Promise<number> {
   const ids = donos.map((i) => i.id)
   const desde = new Date(ref.getTime() - 30 * 60_000).toISOString()
   const ate = new Date(ref.getTime() - 60_000).toISOString()
@@ -419,11 +430,12 @@ async function garantirVendasPendentes(empresaId: string, donos: Inscricao[], re
     if (v.confirmou || v.primeiro > ate) continue
     const id = tag.slice('venda-'.length)
     if (!/^[0-9a-f-]{36}$/i.test(id)) continue // só as vendas com id (as antigas não dá para remontar)
+    // só as vendas DESTA empresa (os aparelhos do dono servem a todas as unidades dele)
+    const { data: r } = await db.from('plano_vendas_registros').select('id, item_id, colaborador_id').eq('id', id).eq('empresa_id', empresaId).maybeSingle()
+    if (!r) continue // desfeita ou de outra unidade
     if (!(await marcarEnviado(`garantia:${tag}`, empresaId, db))) continue
-    const { data: r } = await db.from('plano_vendas_registros').select('id, item_id, colaborador_id').eq('id', id).maybeSingle()
-    if (!r) continue // desfeita
     const msg = await avisoDaVendaParaDono(r, db)
-    if (msg) n += await enviar(alvosDoDono(donos, 'extrafix'), msg, db) // venda: só o app Extrafix
+    if (msg) n += await enviar(alvosDoDono(donos, 'extrafix'), ajustar(msg), db) // venda: só o app Extrafix
   }
   return n
 }

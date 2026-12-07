@@ -110,28 +110,47 @@ export type EmpresaAcesso = {
   extrafix_ate: string | null
   /** Usa as tarefas (false = conta só Extrafix). */
   tarefix: boolean
+  /** Unidade de outra barbearia: produtos e suspensão seguem a principal. */
+  matriz: { id: string; nome: string } | null
 }
 
-export async function listarAcessos(adminEmpresaId: string): Promise<EmpresaAcesso[]> {
+export async function listarAcessos(minhas: string[]): Promise<EmpresaAcesso[]> {
   const db = createTarefixAdmin()
   const [{ data: empresas }, { data: donos }, { data: colabs }] = await Promise.all([
-    db.from('empresas').select('id, nome, ativo, criado_em, extrafix, extrafix_ate, tarefix').order('criado_em', { ascending: false }),
+    db.from('empresas').select('*').order('criado_em', { ascending: false }),
     db.from('donos').select('empresa_id, nome, email'),
     db.from('colaboradores').select('empresa_id').eq('ativo', true).eq('eh_dono', false),
   ])
   const donoPor = Object.fromEntries((donos ?? []).map((d) => [d.empresa_id, { nome: d.nome, email: d.email }]))
   const qtd: Record<string, number> = {}
   for (const c of colabs ?? []) qtd[c.empresa_id] = (qtd[c.empresa_id] ?? 0) + 1
-  return (empresas ?? []).map((e) => ({
-    id: e.id,
-    nome: e.nome,
-    ativo: e.ativo !== false,
-    criado_em: e.criado_em,
-    dono: donoPor[e.id] ?? null,
-    colaboradores: qtd[e.id] ?? 0,
-    minha: e.id === adminEmpresaId,
-    extrafix: e.extrafix === true,
-    extrafix_ate: e.extrafix_ate ?? null,
-    tarefix: e.tarefix !== false,
-  }))
+  const nomePor = Object.fromEntries((empresas ?? []).map((e) => [e.id, e.nome as string]))
+  const lista: EmpresaAcesso[] = (empresas ?? []).map((e) => {
+    const matrizId = (e.matriz_id as string | null | undefined) ?? null
+    return {
+      id: e.id,
+      nome: e.nome,
+      ativo: e.ativo !== false,
+      criado_em: e.criado_em,
+      // a unidade é do dono da principal
+      dono: donoPor[matrizId ?? e.id] ?? null,
+      colaboradores: qtd[e.id] ?? 0,
+      minha: minhas.includes(e.id),
+      extrafix: e.extrafix === true,
+      extrafix_ate: e.extrafix_ate ?? null,
+      tarefix: e.tarefix !== false,
+      matriz: matrizId ? { id: matrizId, nome: nomePor[matrizId] ?? 'outra barbearia' } : null,
+    }
+  })
+  // cada unidade logo abaixo da sua principal
+  const principais = lista.filter((e) => !e.matriz)
+  const unidadesDe = (id: string) => lista.filter((e) => e.matriz?.id === id).sort((a, b) => a.criado_em.localeCompare(b.criado_em))
+  const orfas = lista.filter((e) => e.matriz && !principais.some((p) => p.id === e.matriz!.id))
+  return [...principais.flatMap((p) => [p, ...unidadesDe(p.id)]), ...orfas]
+}
+
+/** Produtos e suspensão vivem na principal: numa unidade, mexe na principal dela. */
+export async function empresaDosProdutos(empresaId: string, db = createTarefixAdmin()): Promise<string> {
+  const { data } = await db.from('empresas').select('matriz_id').eq('id', empresaId).maybeSingle()
+  return (data?.matriz_id as string | null | undefined) ?? empresaId
 }

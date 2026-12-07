@@ -1,7 +1,8 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { agoraSP, anoMesDe, dataCurta, diaDaSemana, fimDoMes, mesPorExtenso, somarDias } from '@/lib/tarefix/datas'
 import { extrafixLiberado, ICONE_EXTRAFIX } from '@/lib/tarefix/extrafix'
-import { alvosDoDono, enviar, inscricoesDoColaborador, inscricoesDosDonos, marcarEnviado, tiposLigados } from '@/lib/tarefix/push'
+import { alvosDoDono, donosDaEmpresa, enviar, inscricoesDoColaborador, marcarEnviado, tiposLigados } from '@/lib/tarefix/push'
+import { mensagemDaUnidade } from '@/lib/tarefix/unidades'
 import { carregarVendasDia, carregarVendasMes } from '@/lib/tarefix/vendasPainel'
 
 /**
@@ -94,12 +95,14 @@ const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
 type Aviso = { titulo: string; corpo: string; imagem?: string } | null
 
 /** Manda os avisos em sequência (chegam na ordem). */
-async function mandarEmOrdem(alvos: Parameters<typeof enviar>[0], avisos: Aviso[], url: string, tag: string, db: Db): Promise<number> {
+type Msg = Parameters<typeof enviar>[1]
+
+async function mandarEmOrdem(alvos: Parameters<typeof enviar>[0], avisos: Aviso[], url: string, tag: string, db: Db, ajustar: (m: Msg) => Msg = (m) => m): Promise<number> {
   let n = 0
   const lista = avisos.filter((a): a is NonNullable<Aviso> => Boolean(a))
   for (let i = 0; i < lista.length; i++) {
     if (i > 0) await esperar(900)
-    n = Math.max(n, await enviar(alvos, { ...lista[i], icone: ICONE_EXTRAFIX, url, tag: `${tag}-${i}` }, db))
+    n = Math.max(n, await enviar(alvos, ajustar({ ...lista[i], icone: ICONE_EXTRAFIX, url, tag: `${tag}-${i}` }), db))
   }
   return n
 }
@@ -139,8 +142,12 @@ export async function enviarFechamentoVendas(
     link: '/tarefix/painel/vendas',
     chave: `xf-fechamento:${hoje}:${Date.now()}`,
   })
-  const alvosDono = alvosDoDono(await inscricoesDosDonos(empresa.id, db), 'extrafix')
-  const envioDono = alvosDono.length ? mandarEmOrdem(alvosDono, [a.dia, a.mes, a.previsao], '/tarefix/painel/vendas', `xf-fechamento-${hoje}`, db) : Promise.resolve(0)
+  // dono com várias barbearias: o aviso diz a unidade e abre nela
+  const { inscricoes: doDono, unidade } = await donosDaEmpresa(empresa.id, db)
+  const alvosDono = alvosDoDono(doDono, 'extrafix')
+  const envioDono = alvosDono.length
+    ? mandarEmOrdem(alvosDono, [a.dia, a.mes, a.previsao], '/tarefix/painel/vendas', `xf-fechamento-${hoje}`, db, (m) => mensagemDaUnidade(m, empresa.id, unidade))
+    : Promise.resolve(0)
 
   // barbeiros (cada um com os números dele), em paralelo
   const envioBarbeiros =

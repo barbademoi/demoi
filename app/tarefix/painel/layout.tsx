@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { exigirDono, sessaoDono } from '@/lib/tarefix/dono'
+import { ehUnidade, exigirDono, sessaoDono } from '@/lib/tarefix/dono'
+import { SeletorUnidade } from '@/components/tarefix/SeletorUnidade'
 import { Nav, Sininho } from '@/components/tarefix/Nav'
 import { contarAvisosNaoLidos, garantirResumoDiario } from '@/lib/tarefix/painelHoje'
 import { Logo } from '@/components/tarefix/Logo'
@@ -24,7 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
-  const { empresa, userId } = await exigirDono()
+  const s = await exigirDono()
+  const { empresa, userId, unidades } = s
   // Resumo do fechamento (sem cron): gravado na primeira abertura do painel depois do horário.
   await garantirResumoDiario(empresa)
   const [naoLidos, admin, equipe, apps] = await Promise.all([contarAvisosNaoLidos(empresa.id), ehAdmin(userId), contarEquipe(empresa.id), appsDaConta(userId).catch(() => null)])
@@ -37,7 +39,7 @@ export default async function PainelLayout({ children }: { children: React.React
       <header className="flex items-center justify-between px-4 pt-5 lg:hidden">
         {tarefixLiberado(empresa) ? <Logo className="text-2xl" /> : <LogoExtrafix tamanho={22} sobre="claro" />}
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm text-tf-suave">{empresa.nome}</span>
+          <SeletorUnidade atualId={empresa.id} unidades={unidades} compacto />
           <BotaoAtualizar intervaloSeg={60} />
           <Sininho naoLidos={naoLidos} />
         </div>
@@ -46,7 +48,18 @@ export default async function PainelLayout({ children }: { children: React.React
       <div className="px-4 pt-3 lg:hidden">
         <MeusApps onde={onde} tema="tf" tem={apps} variante="faixa" />
       </div>
-      <Nav nomeEmpresa={empresa.nome} naoLidos={naoLidos} admin={admin} equipe={equipe > 0} extrafix={extrafixLiberado(empresa)} soExtrafix={!tarefixLiberado(empresa)} apps={apps} />
+      {/* numa unidade o menu é sempre o da equipe (o Meu dia do dono fica na principal) */}
+      <Nav
+        nomeEmpresa={empresa.nome}
+        naoLidos={naoLidos}
+        admin={admin}
+        equipe={equipe > 0 || ehUnidade(s)}
+        extrafix={extrafixLiberado(empresa)}
+        soExtrafix={!tarefixLiberado(empresa)}
+        apps={apps}
+        empresaId={empresa.id}
+        unidades={unidades}
+      />
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 lg:px-8 lg:pb-12 lg:pt-10">{children}</main>
     </div>
   )

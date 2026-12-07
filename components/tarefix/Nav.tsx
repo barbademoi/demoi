@@ -7,6 +7,7 @@ import { BotaoAtualizar } from './BotaoAtualizar'
 import { LogoExtrafix } from '@/components/extrafix/Logo'
 import MeusApps from '@/components/apps/MeusApps'
 import type { AppsDaConta } from '@/lib/apps/regras'
+import { SeletorUnidade, type UnidadeMenu } from './SeletorUnidade'
 
 const I_HOJE = { href: '/tarefix/painel', rotulo: 'Hoje', icone: 'M4 12l8-8 8 8M6 10v10h12V10' }
 const I_MES = { href: '/tarefix/painel/mes', rotulo: 'Mês', icone: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z' }
@@ -48,7 +49,7 @@ function Icone({ d }: { d: string }) {
 const ITENS_CELULAR = [I_HOJE, I_MEU_DIA, ITENS[3], ITENS[4], I_MAIS]
 // Sem equipe (uso pessoal): Meu dia em primeiro, sem as telas de acompanhar equipe
 const ITENS_CELULAR_SOLO = [I_MEU_DIA, ITENS[4], ITENS[3], I_MAIS]
-const DENTRO_DE_MAIS = ['/tarefix/painel/mais', '/tarefix/painel/mes', '/tarefix/painel/historico', '/tarefix/painel/funcoes', '/tarefix/painel/configuracoes', '/tarefix/painel/avisos', '/tarefix/painel/acessos', '/tarefix/painel/mentoria', '/tarefix/painel/como-usar', '/tarefix/painel/plano-vendas', '/tarefix/painel/vendas']
+const DENTRO_DE_MAIS = ['/tarefix/painel/mais', '/tarefix/painel/mes', '/tarefix/painel/historico', '/tarefix/painel/funcoes', '/tarefix/painel/configuracoes', '/tarefix/painel/avisos', '/tarefix/painel/acessos', '/tarefix/painel/mentoria', '/tarefix/painel/como-usar', '/tarefix/painel/plano-vendas', '/tarefix/painel/vendas', '/tarefix/painel/unidades']
 
 function ativo(pathname: string, href: string, soExtrafix = false) {
   if (soExtrafix) return href === X_HOJE.href ? pathname === href : pathname.startsWith(href)
@@ -81,7 +82,28 @@ export function Sininho({ naoLidos }: { naoLidos: number }) {
 }
 
 /** Barra inferior no celular; coluna lateral no desktop. */
-export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extrafix = false, soExtrafix = false, apps = null }: { nomeEmpresa: string; naoLidos: number; admin?: boolean; equipe?: boolean; extrafix?: boolean; soExtrafix?: boolean; apps?: AppsDaConta | null }) {
+export function Nav({
+  nomeEmpresa,
+  naoLidos,
+  admin = false,
+  equipe = true,
+  extrafix = false,
+  soExtrafix = false,
+  apps = null,
+  empresaId,
+  unidades,
+}: {
+  nomeEmpresa: string
+  naoLidos: number
+  admin?: boolean
+  equipe?: boolean
+  extrafix?: boolean
+  soExtrafix?: boolean
+  apps?: AppsDaConta | null
+  /** barbearia aberta + todas as do dono (principal e unidades): mostra o seletor */
+  empresaId?: string
+  unidades?: UnidadeMenu[]
+}) {
   const pathname = usePathname() ?? ''
   const base = equipe ? [ITENS[0], I_MEU_DIA, ...ITENS.slice(1, 5), extrafix ? I_VENDAS : I_VENDAS_BLOQUEADO, ...ITENS.slice(5)] : [I_MEU_DIA, ITENS[4], ITENS[3], ITENS[6]]
   const itens = soExtrafix ? [X_HOJE, X_MES, X_PLANOS, X_CATALOGO, X_COMO, ITENS[3], ITENS[6]] : [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA]
@@ -96,7 +118,13 @@ export function Nav({ nomeEmpresa, naoLidos, admin = false, equipe = true, extra
             <Sininho naoLidos={naoLidos} />
           </div>
         </div>
-        <p className="mt-2 truncate px-3 text-sm text-tf-suave">{nomeEmpresa}</p>
+        {empresaId && unidades?.length ? (
+          <div className="mt-2">
+            <SeletorUnidade atualId={empresaId} unidades={unidades} />
+          </div>
+        ) : (
+          <p className="mt-2 truncate px-3 text-sm text-tf-suave">{nomeEmpresa}</p>
+        )}
         {/* Meus apps no topo, como no BarberMeta: BarberMeta, Tarefix e Extrafix com o mesmo login */}
         <div className="mt-6 border-b border-tf-borda pb-4">
           <MeusApps onde={soExtrafix ? 'extrafix' : 'tarefix'} tema="tf" tem={apps} />

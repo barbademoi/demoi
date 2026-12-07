@@ -1,6 +1,7 @@
 import webpush from 'web-push'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { depois } from '@/lib/tarefix/depois'
+import { mensagemDaUnidade } from '@/lib/tarefix/unidades'
 
 /**
  * Notificações push do Tarefix (Web Push + VAPID).
@@ -160,9 +161,29 @@ export async function inscricoesDoColaborador(colaboradorId: string, db: Db = cr
   return (data ?? []) as Inscricao[]
 }
 
+/**
+ * Aparelhos do dono que recebem os avisos desta empresa. Numa unidade, são os
+ * do dono da principal (a inscrição do dono fica na principal). `unidade` é o
+ * nome para pôr no aviso quando o dono tem mais de uma barbearia (senão null).
+ */
+export async function donosDaEmpresa(empresaId: string, db: Db = createTarefixAdmin()): Promise<{ inscricoes: Inscricao[]; unidade: string | null }> {
+  const { data: e, error } = await db.from('empresas').select('nome, matriz_id').eq('id', empresaId).maybeSingle()
+  const matriz = !error && e?.matriz_id ? (e.matriz_id as string) : null
+  let unidade: string | null = null
+  if (!error && e) {
+    if (matriz) unidade = e.nome as string
+    else {
+      const { count } = await db.from('empresas').select('id', { count: 'exact', head: true }).eq('matriz_id', empresaId)
+      if (count) unidade = e.nome as string
+    }
+  }
+  const ids = matriz ? [empresaId, matriz] : [empresaId]
+  const { data } = await db.from('push_inscricoes').select('id, endpoint, p256dh, auth, app, ultimo_enviado_em, ultimo_recebido_em').in('empresa_id', ids).not('dono_id', 'is', null)
+  return { inscricoes: (data ?? []) as Inscricao[], unidade }
+}
+
 export async function inscricoesDosDonos(empresaId: string, db: Db = createTarefixAdmin()) {
-  const { data } = await db.from('push_inscricoes').select('id, endpoint, p256dh, auth, app, ultimo_enviado_em, ultimo_recebido_em').eq('empresa_id', empresaId).not('dono_id', 'is', null)
-  return (data ?? []) as Inscricao[]
+  return (await donosDaEmpresa(empresaId, db)).inscricoes
 }
 
 /** Atalho: manda para o colaborador se o tipo estiver ligado na empresa. Nunca lança erro. */
@@ -181,11 +202,12 @@ export async function avisarDonos(empresa: { id: string; push_tipos?: unknown },
   try {
     if (!tiposLigados(empresa.push_tipos)[tipo]) return
     const db = createTarefixAdmin()
-    const todas = await inscricoesDosDonos(empresa.id, db)
+    const { inscricoes: todas, unidade } = await donosDaEmpresa(empresa.id, db)
     const alvos = alvosDoDono(todas, marcaDaMensagem(msg))
-    await enviar(alvos, msg, db)
+    const final = mensagemDaUnidade(msg, empresa.id, unidade)
+    await enviar(alvos, final, db)
     // aviso importante (venda): insiste até um aparelho do dono confirmar
-    if (garantir && msg.tag) depois(garantirEntregaAoDono(todas, alvos, msg, db))
+    if (garantir && final.tag) depois(garantirEntregaAoDono(todas, alvos, final, db))
   } catch (e) {
     console.error('[tarefix push] dono', e)
   }

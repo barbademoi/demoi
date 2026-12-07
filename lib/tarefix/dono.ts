@@ -1,13 +1,40 @@
 import { porRequisicao } from '@/lib/tarefix/porRequisicao'
 import { redirect } from 'next/navigation'
-import { createTarefixServer } from '@/lib/tarefix/supabase/server'
+import { createTarefixServer, unidadeDoCookie } from '@/lib/tarefix/supabase/server'
+import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import type { Dono, Empresa } from '@/lib/tarefix/tipos'
+
+export type Unidade = { id: string; nome: string }
 
 export type SessaoDono = {
   db: ReturnType<typeof createTarefixServer>
   userId: string
   dono: Dono
+  /** A empresa aberta neste aparelho: a principal ou uma das unidades. */
   empresa: Empresa
+  /** A empresa principal do dono (donos.empresa_id): compra, Meu dia e avisos ficam nela. */
+  principalId: string
+  /** Principal primeiro, depois as unidades na ordem em que foram criadas. */
+  unidades: Unidade[]
+}
+
+/** O dono tem mais de uma barbearia (principal + unidades)? */
+export const temUnidades = (s: Pick<SessaoDono, 'unidades'>) => s.unidades.length > 1
+/** A empresa aberta é uma unidade (não a principal)? */
+export const ehUnidade = (s: Pick<SessaoDono, 'empresa' | 'principalId'>) => s.empresa.id !== s.principalId
+
+/** Principal + unidades do dono (service role, filtrado pela principal dele). */
+export async function listarUnidades(principalId: string, db = createTarefixAdmin()): Promise<(Unidade & { ativo: boolean })[]> {
+  const com = await db.from('empresas').select('id, nome, ativo, matriz_id, criado_em').or(`id.eq.${principalId},matriz_id.eq.${principalId}`).order('criado_em')
+  // banco ainda sem a coluna matriz_id (migração 038): só a principal
+  const data = com.error ? (await db.from('empresas').select('id, nome, ativo, criado_em').eq('id', principalId)).data : com.data
+  const lista = ((data ?? []) as { id: string; nome: string; ativo: boolean | null; matriz_id?: string | null }[]).map((e) => ({
+    id: e.id,
+    nome: e.nome,
+    ativo: e.ativo !== false,
+    principal: !e.matriz_id,
+  }))
+  return [...lista.filter((e) => e.principal), ...lista.filter((e) => !e.principal)].map(({ id, nome, ativo }) => ({ id, nome, ativo }))
 }
 
 /**
@@ -25,10 +52,30 @@ async function sessaoDonoSemCache(): Promise<SessaoDono | 'sem-login' | 'sem-ace
   if (!user) return 'sem-login'
   const { data: dono } = await db.from('donos').select('*').eq('id', user.id).maybeSingle()
   if (!dono) return 'sem-acesso'
-  const { data: empresa } = await db.from('empresas').select('*').eq('id', dono.empresa_id).single()
+  const principalId = dono.empresa_id as string
+  const lista = await listarUnidades(principalId)
+  const principal = lista.find((u) => u.id === principalId)
+  if (!principal) return 'sem-acesso'
+  if (!principal.ativo) return 'suspenso' // acesso suspenso pelo admin (as unidades seguem a principal)
+
+  // Unidade aberta neste aparelho. Quem decide é o banco (minha_empresa() com o
+  // cabeçalho): se ele não reconhecer a unidade, fica na principal — nunca mistura.
+  let abertaId = principalId
+  const pedida = unidadeDoCookie()
+  if (pedida && pedida !== principalId && lista.some((u) => u.id === pedida)) {
+    const { data: doBanco } = await db.rpc('minha_empresa')
+    if (doBanco === pedida) abertaId = pedida
+  }
+  const { data: empresa } = await db.from('empresas').select('*').eq('id', abertaId).maybeSingle()
   if (!empresa) return 'sem-acesso'
-  if (empresa.ativo === false) return 'suspenso' // acesso suspenso pelo admin
-  return { db, userId: user.id, dono: dono as Dono, empresa: empresa as Empresa }
+  return {
+    db,
+    userId: user.id,
+    dono: dono as Dono,
+    empresa: empresa as Empresa,
+    principalId,
+    unidades: lista.map(({ id, nome }) => ({ id, nome })),
+  }
 }
 
 /** Para páginas do painel. Sem login → /tarefix/entrar. Sem cadastro de dono → /tarefix/sem-acesso. */
