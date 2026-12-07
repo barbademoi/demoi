@@ -3,11 +3,11 @@ import { exigirDono } from '@/lib/tarefix/dono'
 import { extrafixLiberado, extrafixVencido } from '@/lib/tarefix/extrafix'
 import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { videoDoLink } from '@/lib/tarefix/videoEmbed'
-import { prazoDaAula } from '@/lib/tarefix/extrafixLancamento'
+import { SeloEmBreve } from '@/components/extrafix/SeloEmBreve'
 import { LogoExtrafix } from '@/components/extrafix/Logo'
 import { ExtrafixBloqueado } from '../Bloqueado'
 
-export const metadata = { title: 'Aula de como usar o Extrafix' }
+export const metadata = { title: 'Aulas de como usar o Extrafix' }
 export const dynamic = 'force-dynamic'
 
 /** EXTRAFIX · a aula de como usar (vídeo do YouTube embutido; o link o admin cadastra no painel de Acessos). */
@@ -21,17 +21,15 @@ export default async function ComoMontar() {
         <div className="xf-logo-modulo mb-3">
           <LogoExtrafix tamanho={26} sobre="claro" />
         </div>
-        <h1 className=" text-2xl font-extrabold tracking-tight lg:text-3xl">Aula de como usar</h1>
+        <h1 className=" text-2xl font-extrabold tracking-tight lg:text-3xl">{video ? 'Aula de como usar' : 'Aulas de como usar'}</h1>
         <p className="mt-1 text-tf-suave">Do catálogo ao plano de cada barbeiro, passo a passo.</p>
       </div>
 
       {!video ? (
         <div className="flex min-h-[16rem] flex-col items-center justify-center gap-3 rounded-3xl bg-[#0B0B0C] px-6 py-8 text-center text-white">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#39FF14] text-2xl text-[#0B0B0C]" aria-hidden>
-            ▶
-          </span>
-          <p className="text-lg font-extrabold">A aula entra aqui {prazoDaAula()}.</p>
-          <p className="max-w-sm text-white/70">Você recebe um aviso no celular quando ela estiver no app. Enquanto isso, o Como usar mostra o passo a passo com as telas.</p>
+          <SeloEmBreve className="text-xs" />
+          <p className="text-lg font-extrabold">Aulas de como usar, aqui dentro do app.</p>
+          <p className="max-w-sm text-white/70">Você recebe um aviso no celular quando elas estiverem aqui. Enquanto isso, o Como usar mostra o passo a passo com as telas.</p>
           <Link href="/tarefix/painel/vendas/como-usar" className="mt-1 flex min-h-[44px] items-center rounded-full bg-[#39FF14] px-5 font-extrabold text-[#0B0B0C]">
             Ver o Como usar
           </Link>

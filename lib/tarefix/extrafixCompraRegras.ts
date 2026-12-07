@@ -1,4 +1,4 @@
-import { aoVivoJaFoi, faseDoLancamento, LANCAMENTO, prazoDaAula, precoDaFase, quandoTexto, type Implantacao } from '@/lib/tarefix/extrafixLancamento'
+import { aoVivoJaFoi, faseDoLancamento, LANCAMENTO, precoDaFase, quandoTexto, type Implantacao } from '@/lib/tarefix/extrafixLancamento'
 
 /**
  * EXTRAFIX · compra em /extrafix/comprar: conferência do formulário, preço da
@@ -84,12 +84,12 @@ export function dataBR(iso: string): string {
 
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
-/** A frase da implantação, pelo horário do PEDIDO (não da aprovação). Depois da live: a aula de como usar, dentro do app. */
+/** A frase da implantação, pelo horário do PEDIDO (não da aprovação). Depois da live: o Como usar (ou a aula, quando o link estiver em Acessos). */
 export function textoImplantacao(i: Implantacao, linkGravacao?: string | null, agora: Date = new Date()): string {
   if (i === 'ao-vivo' && !aoVivoJaFoi(agora)) return `${maiuscula(quandoTexto(LANCAMENTO.aoVivo))}, tem a implantação ao vivo comigo. O link do Meet chega aqui no domingo à noite.`
   return linkGravacao
     ? `A aula de como usar já tá dentro do app, no topo da tela de vendas. Se preferir, assista aqui: ${linkGravacao}`
-    : `A aula de como usar entra no app ${prazoDaAula(agora)}, no topo da tela de vendas. Te aviso quando estiver lá.`
+    : 'Pra começar, abra o Como usar dentro do app: é o passo a passo com as telas, do catálogo ao plano de cada barbeiro.'
 }
 
 export const TEXTO_GARANTIA = `Você tem ${LANCAMENTO.diasDeGarantia} dias de garantia. Se não for pra sua barbearia, me chama aqui.`

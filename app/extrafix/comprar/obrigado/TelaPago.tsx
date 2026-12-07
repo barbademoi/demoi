@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { XF } from '@/components/extrafix/Logo'
 import type { PedidoConfirmado } from '@/lib/tarefix/extrafixCheckout'
-import { aoVivoJaFoi, LANCAMENTO, prazoDaAula, quandoTexto } from '@/lib/tarefix/extrafixLancamento'
+import { aoVivoJaFoi, LANCAMENTO, quandoTexto } from '@/lib/tarefix/extrafixLancamento'
 import { rotuloMetodo } from '@/lib/tarefix/infinitepay'
 import { AtualizarSozinho } from './AtualizarSozinho'
 import { Copiar } from './Copiar'
@@ -28,7 +28,7 @@ function Implantacao({ p }: { p: PedidoConfirmado }) {
         </p>
       ) : (
         <p>
-          <b style={{ color: XF.verde }}>Aula de como usar:</b> entra no app {prazoDaAula()}, no topo da tela de vendas. Você recebe um aviso no celular quando ela estiver lá.
+          <b style={{ color: XF.verde }}>Pra começar:</b> abra o Como usar, dentro do app. É o passo a passo com as telas: catálogo, equipe e o plano de cada barbeiro.
         </p>
       )}
     </div>
