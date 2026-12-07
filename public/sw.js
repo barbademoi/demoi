@@ -30,7 +30,8 @@ self.addEventListener('push', (evento) => {
   const titulo = dado.titulo || 'BarberMeta'
   const opcoes = {
     body: dado.corpo || '',
-    icon: '/icone-192.png',
+    // o aviso pode trazer o ícone dele (as vendas chegam com o do Demôi Fire)
+    icon: dado.icone || '/icone-192.png',
     badge: '/icone-badge.png',
     // A tag agrupa: um aviso novo do mesmo assunto SUBSTITUI o anterior em vez
     // de empilhar. Sem isso, quem passou o dia fora encontraria seis lembretes

@@ -8,7 +8,7 @@ import {
 import { excluirVendaManual, mudarStatusVenda } from './acoes'
 
 const COR_STATUS: Record<StatusVenda, string> = {
-  pago: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300',
+  pago: 'border-fire-verde/30 bg-fire-verde/10 text-fire-verde',
   pendente: 'border-amber-400/30 bg-amber-400/10 text-amber-200',
   reembolsado: 'border-red-400/30 bg-red-400/10 text-red-300',
   cancelado: 'border-border bg-surface-2 text-text-muted',
@@ -78,7 +78,7 @@ export default function ListaVendas({ vendas, total, limite }: { vendas: VendaCe
   const [mostrar, setMostrar] = useState(POR_VEZ)
   const visiveis = vendas.slice(0, mostrar)
   return (
-    <div className="card mb-5 p-4">
+    <div className="fire-painel mb-5 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-bold text-text">Vendas do período</h2>
         <p className="text-xs text-text-muted">

@@ -28,6 +28,8 @@ export interface Mensagem {
   url: string
   /** Agrupa na bandeja: um aviso novo do mesmo assunto substitui o anterior. */
   tag: string
+  /** Ícone do aviso (caminho em /public). Sem ele, o do BarberMeta. */
+  icone?: string
 }
 
 const reais = (v: number) =>

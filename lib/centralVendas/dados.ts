@@ -19,10 +19,13 @@ import {
   type Canal, type LinhaCheckout, type LinhaExterna, type VendaCentral,
 } from './regras'
 import { vendaDoEventoHotmart } from './hotmart'
+import { TAXAS_PADRAO, ehCategoria, taxaValida, type Custo, type Taxas } from './lucro'
 
 const COLUNAS_CHECKOUT = 'id, produto, status, empresa, nome, email, whatsapp, valor_centavos, pago_centavos, pago_em, comprado_em, criado_em, pago_metodo, pago_parcelas, forma_pagamento, simulado, detalhes'
 const COLUNAS_EXTERNAS = 'id, origem, produto, cliente, email, whatsapp, valor_centavos, liquido_centavos, status, forma, data, observacao'
 const PAGINA = 1000
+/** Os avisos de venda chegam com o ícone do Demôi Fire. */
+const ICONE_FIRE = '/fire/icone-192.png'
 
 async function lerTudo<T>(tabela: string, colunas: string, ordem: string): Promise<T[]> {
   const db = createTarefixAdmin()
@@ -48,6 +51,44 @@ export async function lerVendasCentral(): Promise<VendaCentral[]> {
   }
   for (const v of externas) out.push(daVendaExterna(v))
   return out
+}
+
+/** As taxas de cada forma de pagamento (tarefix.central_config). Sem a linha, as padrão. */
+export async function lerTaxas(): Promise<Taxas> {
+  const { data } = await createTarefixAdmin()
+    .from('central_config')
+    .select('taxa_pix, taxa_cartao, taxa_parcelado, taxa_manual, taxa_hotmart')
+    .eq('id', 1)
+    .maybeSingle()
+  if (!data) return TAXAS_PADRAO
+  const ler = (v: unknown, padrao: number) => taxaValida(v) ?? padrao
+  return {
+    pix: ler(data.taxa_pix, TAXAS_PADRAO.pix),
+    cartao: ler(data.taxa_cartao, TAXAS_PADRAO.cartao),
+    parcelado: ler(data.taxa_parcelado, TAXAS_PADRAO.parcelado),
+    manual: ler(data.taxa_manual, TAXAS_PADRAO.manual),
+    hotmart: ler(data.taxa_hotmart, TAXAS_PADRAO.hotmart),
+  }
+}
+
+/** Todos os custos lançados (são poucos: um por gasto ou por assinatura). */
+export async function lerCustos(): Promise<Custo[]> {
+  const { data, error } = await createTarefixAdmin()
+    .from('custos')
+    .select('id, data, descricao, categoria, valor_centavos, recorrente, fim, origem')
+    .order('data', { ascending: false })
+    .limit(5000)
+  if (error) throw new Error(`custos: ${error.message}`)
+  return (data ?? []).map((c) => ({
+    id: String(c.id),
+    data: String(c.data),
+    descricao: String(c.descricao),
+    categoria: ehCategoria(c.categoria) ? c.categoria : 'outros',
+    valorCentavos: Number(c.valor_centavos) || 0,
+    recorrente: Boolean(c.recorrente),
+    fim: c.fim ? String(c.fim) : null,
+    origem: c.origem === 'meta_ads' ? 'meta_ads' : 'manual',
+  }))
 }
 
 /** Vendas pagas de hoje (Brasília), para o "Hoje: 3 vendas, R$ 241" do aviso. */
@@ -86,7 +127,7 @@ export async function avisarVendaNoCelular(
     const alvo = await aparelhosDoAdmin()
     if (!alvo) return
     const texto = textoDoAviso(v, await totaisDeHoje(agora))
-    await enviarPara(alvo.admin, alvo.inscricoes, { ...texto, url: '/admin/vendas', tag: `venda:${v.chave}` }, alvo.cfg)
+    await enviarPara(alvo.admin, alvo.inscricoes, { ...texto, url: '/admin/vendas', tag: `venda:${v.chave}`, icone: ICONE_FIRE }, alvo.cfg)
   } catch (e) {
     console.error('[central-vendas] aviso no celular', e)
   }
@@ -102,6 +143,7 @@ async function avisarReembolso(v: { produto: string; cliente: string; centavos: 
       corpo: `${v.cliente || 'Cliente'} · Hotmart. Já saiu do faturamento.`,
       url: '/admin/vendas',
       tag: `reembolso:${v.chave}`,
+      icone: ICONE_FIRE,
     }, alvo.cfg)
   } catch (e) {
     console.error('[central-vendas] aviso de reembolso', e)

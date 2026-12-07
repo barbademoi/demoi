@@ -62,6 +62,8 @@ export function classificar(pathname: string): Rota {
     pathname === '/' ||
     // manifesto do app (o Safari busca antes do login, ao adicionar à tela de início)
     pathname === '/manifest.webmanifest' ||
+    // manifesto do Demôi Fire (a central do admin salva na tela de início)
+    pathname === '/fire/manifest.webmanifest' ||
     pathname === '/oferta' ||
     pathname === '/boas-vindas' ||
     pathname === '/comprar' ||

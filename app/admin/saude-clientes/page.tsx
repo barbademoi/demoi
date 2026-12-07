@@ -19,8 +19,8 @@ export default async function SaudeClientesPage() {
   return (
     <main className="bm-theme min-h-screen px-4 py-7 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-[1500px]">
-        <Link href="/dashboard" className="text-sm text-text-muted transition hover:text-text">
-          ← Voltar para o painel
+        <Link href="/admin/vendas/ferramentas" className="text-sm text-text-muted transition hover:text-text">
+          ← Voltar para o Demôi Fire
         </Link>
 
         <header className="mb-7 mt-5">

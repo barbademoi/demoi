@@ -33,6 +33,24 @@ const config: Config = {
           amarelo: '#B8780C',
           verde: '#0E7A3B',
         },
+        // ── Demôi Fire (central do admin, /admin/vendas) ──────────────────
+        // Quase preto quente, laranja de fogo na marca e nos botões (texto
+        // escuro por cima), verde SÓ para dinheiro que sobra (lucro, alta) e
+        // vermelho para o que cai. Texto sempre em texto/suave, nunca na cor
+        // da série.
+        fire: {
+          fundo: '#0A0908',
+          painel: '#121110',
+          painel2: '#1A1816',
+          borda: '#272320',
+          texto: '#F7F3EE',
+          suave: '#B5ADA3',
+          marca: '#FF6B1A',
+          'marca-forte': '#FF4D0D',
+          'marca-clara': '#FFA23A',
+          verde: '#34D399',
+          vermelho: '#F87171',
+        },
         // ── Paleta da landing ─────────────────────────────────────────────
         // Contraste SELETIVO: o grosso da página é carvão + latão. O verde só
         // onde se pede ação, o vermelho só em detalhe. Tokens (e não hex solto)

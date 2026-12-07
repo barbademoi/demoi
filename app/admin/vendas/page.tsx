@@ -1,30 +1,29 @@
-import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
-import { lerVendasCentral } from '@/lib/centralVendas/dados'
+import { exigirAdminCentral } from '@/lib/centralVendas/acesso'
+import { lerCustos, lerTaxas, lerVendasCentral } from '@/lib/centralVendas/dados'
+import { TAXAS_PADRAO, type Custo, type Taxas } from '@/lib/centralVendas/lucro'
 import type { VendaCentral } from '@/lib/centralVendas/regras'
-import Painel, { type Busca } from './Painel'
+import VisaoGeral from './VisaoGeral'
+import AtualizarSozinho from './AtualizarSozinho'
+import type { Busca } from './filtros'
 import type { ProdutoAvulso } from './Produtos'
 
-export const metadata = { title: 'Admin — Minhas vendas' }
+export const metadata = { title: 'Visão geral' }
 export const dynamic = 'force-dynamic'
 
 /**
- * CENTRAL DE VENDAS (/admin/vendas) · só o admin.
- * Tudo o que foi vendido: checkout próprio, Hotmart e o registrado à mão,
- * com filtro por período, produto e canal. Regras em lib/centralVendas.
+ * DEMÔI FIRE · Visão geral (/admin/vendas). Lucro líquido, faturamento,
+ * gráfico, por produto/canal e as últimas vendas ao vivo. Regras em
+ * lib/centralVendas (regras.ts e lucro.ts).
  */
-export default async function MinhasVendasPage({ searchParams }: { searchParams?: Busca }) {
-  const supabase = createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
-  if (!emailEhAdminCortesia(user.email)) redirect('/dashboard')
-
+export default async function VisaoGeralPage({ searchParams }: { searchParams?: Busca }) {
+  await exigirAdminCentral()
   let todas: VendaCentral[] = []
+  let custos: Custo[] = []
+  let taxas: Taxas = TAXAS_PADRAO
   let erro: string | null = null
   try {
-    todas = await lerVendasCentral()
+    ;[todas, custos, taxas] = await Promise.all([lerVendasCentral(), lerCustos(), lerTaxas()])
   } catch (e) {
     erro = e instanceof Error ? e.message : 'Não consegui ler as vendas.'
   }
@@ -33,5 +32,10 @@ export default async function MinhasVendasPage({ searchParams }: { searchParams?
     .select('id, slug, nome, descricao, preco_centavos, checkout, ativo')
     .order('criado_em', { ascending: true })
 
-  return <Painel todas={todas} erro={erro} listaAvulsos={(avulsos ?? []) as ProdutoAvulso[]} searchParams={searchParams} agora={new Date()} />
+  return (
+    <>
+      <AtualizarSozinho />
+      <VisaoGeral todas={todas} taxas={taxas} custos={custos} erro={erro} listaAvulsos={(avulsos ?? []) as ProdutoAvulso[]} searchParams={searchParams} agora={new Date()} />
+    </>
+  )
 }
