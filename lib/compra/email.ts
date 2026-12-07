@@ -2,6 +2,7 @@ import { LANCAMENTO } from '@/lib/tarefix/extrafixLancamento'
 import { NOME_APP, dataDaUnidade, nomeDosApps } from '@/lib/tarefix/unidades'
 import { PRODUTO, dataCurta, infoDaCompra, marcaDaCompra, type MarcaCompra, type ProdutoCompra } from './produtos'
 import type { UnidadeLiberada } from './unidade'
+import { ITEM, nomeDoCombo, type ItemCombo } from './combo'
 
 /**
  * E-mail (e mensagem de WhatsApp) com o acesso depois do pagamento.
@@ -31,6 +32,23 @@ export type DadosAcesso = {
   unidade?: UnidadeLiberada | null
   /** de qual marca é (a unidade só com Extrafix sai como Extrafix) */
   marca?: MarcaCompra
+  /** combo: os apps liberados e até quando cada um vale */
+  combo?: { itens: ItemCombo[]; ate: Partial<Record<ItemCombo, string | null>> } | null
+}
+
+/** Onde cada app do combo abre. */
+export const ABRIR_ITEM: Record<ItemCombo, string> = { barbermeta: '/dashboard', tarefix: '/tarefix/painel', extrafix: '/tarefix/painel/vendas', brindoleta: '/dashboard/brindoleta' }
+
+/** "08/12/2027" de AAAA-MM-DD ou de um ISO. */
+function dataDoItem(v: string | null | undefined): string {
+  if (!v) return ''
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? dataDaUnidade(v) : dataCurta(v)
+}
+
+/** "Tarefix (até 08/12/2027)" · "Brindoleta (sem prazo)" */
+export function itemComValidade(i: ItemCombo, ate: Partial<Record<ItemCombo, string | null>>): string {
+  const d = dataDoItem(ate[i])
+  return `${ITEM[i].nome} (${d ? `até ${d}` : i === 'brindoleta' ? 'sem prazo' : '1 ano'})`
 }
 
 const NOME_MARCA: Record<MarcaCompra, string> = { tarefix: 'Tarefix', extrafix: 'Extrafix', barbermeta: 'BarberMeta' }
@@ -46,8 +64,9 @@ export function remetenteCompra(produto: ProdutoCompra, env: string | undefined 
 }
 
 /** Para onde o botão do e-mail leva. */
-export function linkDeEntrada(d: Pick<DadosAcesso, 'produto' | 'site' | 'clienteBarbermeta' | 'unidade'>): string {
+export function linkDeEntrada(d: Pick<DadosAcesso, 'produto' | 'site' | 'clienteBarbermeta' | 'unidade' | 'combo'>): string {
   if (d.produto === 'tarefix' && d.clienteBarbermeta) return `${d.site}/tarefix/painel`
+  if (d.produto === 'combo' && d.combo?.itens.length) return `${d.site}${ABRIR_ITEM[d.combo.itens[0]]}`
   if (d.produto === 'unidade' && d.unidade?.id) {
     const para = d.unidade.tipo === 'nova' ? '/tarefix/painel/colaboradores' : '/tarefix/painel/unidades'
     return `${d.site}/tarefix/u/${d.unidade.id}?para=${encodeURIComponent(para)}`
@@ -108,6 +127,26 @@ export function linhasDoAcesso(d: DadosAcesso): { abertura: string; login: strin
       garantia: null,
     }
   }
+  if (d.produto === 'combo') {
+    const itens = d.combo?.itens ?? []
+    const ate = d.combo?.ate ?? {}
+    const lista = itens.map((i) => itemComValidade(i, ate))
+    const onde = itens.map((i) =>
+      i === 'barbermeta'
+        ? 'o BarberMeta abre em barbermeta.com.br/login (cadastre a barbearia e os barbeiros: ele te guia)'
+        : i === 'tarefix'
+          ? 'o Tarefix aparece no painel do Tarefix, em Tarefas (cadastre a equipe e as primeiras tarefas)'
+          : i === 'extrafix'
+            ? 'o Extrafix aparece no painel, em Vendas (cadastre os serviços extras e mande o link para cada barbeiro)'
+            : 'a Brindoleta aparece no menu do BarberMeta (monte os brindes e imprima o QR Code)'
+    )
+    return {
+      abertura: `Seu pagamento foi aprovado e já está liberado na sua conta: ${lista.length > 1 ? `${lista.slice(0, -1).join(', ')} e ${lista[lista.length - 1]}` : lista[0] ?? 'os apps'}.`,
+      login: [`Conta: ${d.email}`, d.senha ? `Senha provisória: ${d.senha}` : 'Senha: a mesma de sempre.'],
+      passo: `Por onde começar: ${onde.join('; ')}. Se algum painel estiver aberto, atualize a página.`,
+      garantia: null,
+    }
+  }
   if (d.produto === 'plus') {
     return {
       abertura: 'Seu pagamento foi aprovado e o Plus está liberado na sua conta: Controle Financeiro e Feedback Premiado.',
@@ -137,6 +176,11 @@ export function linhasDoAcesso(d: DadosAcesso): { abertura: string; login: strin
 export function assuntoDoAcesso(d: DadosAcesso): string {
   if (d.produto === 'barbermeta') return d.renovou ? 'Seu BarberMeta foi renovado' : 'Seu acesso ao BarberMeta está liberado'
   if (d.produto === 'plus') return 'O Plus está liberado na sua conta'
+  if (d.produto === 'combo') {
+    const itens = d.combo?.itens ?? []
+    if (itens.length === 1) return itens[0] === 'brindoleta' ? 'A Brindoleta está liberada na sua conta' : `O ${ITEM[itens[0]].nome} está liberado na sua conta`
+    return `${nomeDoCombo(itens) || 'Seus apps'}: tudo liberado na sua conta`
+  }
   if (d.produto === 'unidade') {
     const u = d.unidade
     if (u?.tipo === 'renovar') return u.id === null ? 'Suas unidades foram renovadas' : `A unidade ${u.nome} foi renovada`
@@ -149,7 +193,7 @@ export function assuntoDoAcesso(d: DadosAcesso): string {
 
 export function emailDoAcessoCompra(d: DadosAcesso): { assunto: string; html: string; texto: string } {
   const marcaDaVenda = marcaDe(d)
-  const p = infoDaCompra(d.produto, marcaDaVenda === 'extrafix' ? 'extrafix' : null)
+  const p = infoDaCompra(d.produto, marcaDaVenda === 'barbermeta' ? null : marcaDaVenda)
   const primeiro = (d.nome || '').trim().split(/\s+/)[0] || 'tudo bem'
   const entrar = linkDeEntrada(d)
   const l = linhasDoAcesso(d)

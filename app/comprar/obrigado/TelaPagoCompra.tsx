@@ -1,6 +1,8 @@
 import { infoDaCompra, type ProdutoCompra } from '@/lib/compra/produtos'
 import { NOME_APP, dataDaUnidade, nomeDosApps } from '@/lib/tarefix/unidades'
-import { SUPORTE_COMPRA, ZAP_SUPORTE_COMPRA } from '@/lib/compra/email'
+import { ABRIR_ITEM, SUPORTE_COMPRA, ZAP_SUPORTE_COMPRA, itemComValidade } from '@/lib/compra/email'
+import { ITEM, nomeDoCombo } from '@/lib/compra/combo'
+import { IconeItem } from '@/components/comprar/IconeItem'
 import type { PedidoCompra } from '@/lib/compra/pedido'
 import { AtualizarSozinho } from '@/app/extrafix/comprar/obrigado/AtualizarSozinho'
 import { Copiar } from '@/app/extrafix/comprar/obrigado/Copiar'
@@ -18,6 +20,15 @@ export function Suporte() {
   return (
     <a className="block text-center text-sm underline text-white/60" href={ZAP_SUPORTE_COMPRA} target="_blank" rel="noopener noreferrer">
       Alguma dúvida? Me chama no WhatsApp {SUPORTE_COMPRA}
+    </a>
+  )
+}
+
+ /** A esteira: depois de liberar, mostra os combos de cliente (a loja diz se ainda falta algum app). */
+export function MaisApps() {
+  return (
+    <a className="block rounded-2xl border border-dashed border-white/25 px-5 py-4 text-center text-sm leading-relaxed text-white/80 transition hover:border-white/45" href="/comprar/apps?o=obrigado">
+      <b className="text-white">Quer os outros apps também?</b> Cliente leva com desconto: 15% em 2 apps, 20% em 3 ou mais. <span className="underline">Ver os combos</span>
     </a>
   )
 }
@@ -71,6 +82,10 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
       </span>
       <h1 className="text-3xl font-extrabold leading-tight">{p.produto === 'plus' && liberada
           ? 'Plus liberado!'
+          : p.produto === 'combo' && liberada
+            ? p.combo?.itens.length === 1
+              ? `${ITEM[p.combo.itens[0]].nome} liberad${p.combo.itens[0] === 'brindoleta' ? 'a' : 'o'}!`
+              : 'Tudo liberado!'
           : p.produto === 'tarefix' && liberada && p.tarefix?.renovou
             ? 'Tarefix renovado!'
           : p.produto === 'unidade' && liberada
@@ -102,7 +117,11 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
         {p.pagoAgora && <AtualizarSozinho segundos={4} />}
         {cabecalho}
         <p className="text-lg leading-relaxed">
-          {p.produto === 'unidade'
+          {p.produto === 'combo'
+            ? p.pagoAgora
+              ? `Estou liberando ${nomeDoCombo(p.combo?.itens ?? []) || 'os apps'} na sua conta. Esta tela atualiza sozinha em instantes.`
+              : `Recebi o seu pagamento. ${nomeDoCombo(p.combo?.itens ?? []) || 'Os apps'} ${(p.combo?.itens.length ?? 0) > 1 ? 'vão ser liberados' : 'vai ser liberado'} em instantes na sua conta. Se demorar, me chama no WhatsApp.`
+            : p.produto === 'unidade'
             ? u?.tipo === 'renovar'
               ? p.pagoAgora
                 ? `Estou renovando ${u.nome}. Esta tela atualiza sozinha em instantes.`
@@ -123,6 +142,40 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
               : 'Recebi o seu pagamento. O acesso vai ser liberado em instantes e chega no seu e-mail. Se demorar, me chama no WhatsApp.'}
         </p>
         {comprovante}
+        <Suporte />
+      </section>
+    )
+  }
+
+  if (p.produto === 'combo') {
+    const itens = p.combo?.itens ?? []
+    const ate = p.combo?.ate ?? {}
+    return (
+      <section className={caixa}>
+        {cabecalho}
+        <p className="text-lg leading-relaxed">{itens.length === 1 ? 'Já está na sua conta, com o mesmo login de sempre:' : 'Já estão na sua conta, com o mesmo login de sempre:'}</p>
+        <ul className="space-y-2.5">
+          {itens.map((i) => (
+            <li key={i}>
+              <a href={ABRIR_ITEM[i]} className="flex items-center gap-3 rounded-2xl border border-white/12 bg-black/20 p-3.5 transition hover:border-white/30">
+                <IconeItem item={i} tamanho={40} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold">{ITEM[i].nome}</span>
+                  <span className="block text-sm text-white/65">{itemComValidade(i, ate).replace(`${ITEM[i].nome} `, '').replace(/^\(|\)$/g, '')}</span>
+                </span>
+                <span className="text-sm font-bold" style={{ color: ITEM[i].cor }}>
+                  Abrir ›
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        {p.acesso?.senha && <Credenciais email={p.acesso.email} senha={p.acesso.senha} cor={info.cor} />}
+        <p className="text-sm leading-relaxed text-white/65">
+          {p.emailEnviado ? 'Mandei a confirmação para o seu e-mail, com o passo a passo de cada app.' : 'A confirmação chega no seu e-mail, com o passo a passo de cada app.'} Se algum painel estiver aberto, atualize a página.
+        </p>
+        {comprovante}
+        <MaisApps />
         <Suporte />
       </section>
     )
@@ -185,6 +238,7 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
           Voltar para o painel
         </a>
         {comprovante}
+        <MaisApps />
         <Suporte />
       </section>
     )
@@ -198,6 +252,7 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
         {entrar}
         <p className="text-sm leading-relaxed text-white/65">{passo('plus', false)}</p>
         {comprovante}
+        <MaisApps />
         <Suporte />
       </section>
     )

@@ -11,7 +11,9 @@ import { PRODUTO, ehProdutoCompra, marcaDaCompra, reaisCompletos, type DetalhesU
 import { liberarUnidade, type UnidadeLiberada } from './unidade'
 import { NOME_APP, dataDaUnidade, marcaDosApps, nomeDosApps } from '@/lib/tarefix/unidades'
 import { validadeMaisUmAno } from '@/lib/tarefix/extrafix'
-import { hojeSP } from '@/lib/tarefix/datas'
+import { hojeSP, somarDias } from '@/lib/tarefix/datas'
+import { DIAS_DE_ACESSO } from '@/lib/tarefix/extrafixLancamento'
+import { ITEM, ehDetalhesCombo, limparItens, marcaDoCombo, nomeDoCombo, type DetalhesCombo, type ItemCombo } from './combo'
 import { emailDoAcessoCompra, remetenteCompra, type DadosAcesso } from './email'
 
 /**
@@ -23,6 +25,8 @@ import { emailDoAcessoCompra, remetenteCompra, type DadosAcesso } from './email'
  *   ou +1 ano na conta que já existe. Vitalício não muda.
  * - Plus: libera o Financeiro e o Feedback Premiado na conta logada.
  * - Unidade extra: cria a barbearia nova na conta do dono (com os apps dele).
+ * - Combo: libera cada app do pedido na conta logada (BarberMeta, Tarefix,
+ *   Extrafix, Brindoleta), um por um, sem dobrar nada se repetir.
  * Só o servidor usa este módulo.
  */
 
@@ -45,7 +49,11 @@ export type Liberado = {
   aviso?: string
   /** unidade extra: criada, renovada ou com app novo */
   unidade?: UnidadeLiberada
+  /** combo: os apps liberados e até quando cada um vale */
+  combo?: ComboLiberado
 }
+
+export type ComboLiberado = { itens: ItemCombo[]; ate: Partial<Record<ItemCombo, string | null>> }
 
 export type ResultadoLiberacaoCompra =
   | ({ ok: true; produto: ProdutoCompra; nome: string; whatsapp: string; empresa: string } & Liberado)
@@ -63,8 +71,8 @@ type Venda = {
   valor_centavos: number
   pago_metodo?: string | null
   pago_parcelas?: number | null
-  /** unidade extra: nome, copiar e, depois de criada, o id; Tarefix: a validade gravada */
-  detalhes?: DetalhesUnidade | { tarefix_ate?: string } | null
+  /** unidade extra: nome, copiar e, depois de criada, o id; Tarefix: a validade gravada; combo: os apps */
+  detalhes?: DetalhesUnidade | DetalhesCombo | { tarefix_ate?: string } | null
 }
 
 /**
@@ -284,6 +292,103 @@ export async function liberarUnidadeCompra(adminId: string, v: Venda, agora = ne
   return { ok: true, email: r.email, senha: null, jaTinhaConta: true, userId: r.donoId, unidade: r.unidade, aviso: r.aviso }
 }
 
+// ── Combo de apps ───────────────────────────────────────────────────────────
+
+/** Liga o Extrafix na conta (+1 ano a partir do vencimento que ainda não passou); sem empresa no Tarefix, cria a conta só Extrafix. */
+async function ligarExtrafixDaConta(adminId: string, v: Venda, userId: string | null, agora: Date): Promise<{ ok: true; ate: string | null } | { ok: false; erro: string }> {
+  const db = createTarefixAdmin()
+  const email = String(v.email).toLowerCase()
+  const hoje = hojeSP(agora)
+  const porId = userId ? (await db.from('donos').select('id, empresa_id').eq('id', userId).maybeSingle()).data : null
+  const dono = porId ?? (await db.from('donos').select('id, empresa_id').eq('email', email).maybeSingle()).data
+  if (dono) {
+    const { data: emp } = await db.from('empresas').select('ativo, extrafix, extrafix_ate').eq('id', dono.empresa_id).maybeSingle()
+    const atual = (emp?.extrafix_ate as string | null | undefined) ?? null
+    // já tinha o Extrafix sem vencimento (liberado pelo admin): continua sem
+    const semVencimento = emp?.extrafix === true && !atual && emp?.ativo !== false
+    const ate = semVencimento ? null : somarDias(atual && atual > hoje ? atual : hoje, DIAS_DE_ACESSO)
+    const reativar = emp?.ativo === false ? { ativo: true, tarefix: false } : {}
+    const { error } = await db.from('empresas').update({ extrafix: true, extrafix_ate: ate, ...reativar }).eq('id', dono.empresa_id)
+    if (error) return { ok: false, erro: `Não consegui ligar o Extrafix: ${error.message}` }
+    return { ok: true, ate }
+  }
+  const ate = somarDias(hoje, DIAS_DE_ACESSO)
+  const r = await concederAcesso(adminId, { nome: v.nome, email, empresa: v.empresa }, { tarefix: false, extrafix: true, extrafix_ate: ate })
+  return r.ok ? { ok: true, ate } : r
+}
+
+/** Libera a Brindoleta na barbearia do BarberMeta da conta (licença ativa, sem prazo). */
+async function ligarBrindoletaDaConta(v: Venda, userId: string | null, agora: Date): Promise<{ ok: true } | { ok: false; erro: string }> {
+  const sb = createAdminClient() as Db
+  const conta = await contaBarberMeta(sb, String(v.email).toLowerCase(), userId)
+  if (!conta?.barbearia_id) return { ok: false, erro: 'A Brindoleta precisa de uma conta do BarberMeta.' }
+  const quando = agora.toISOString()
+  const { error } = await sb.from('brindoleta_licenses').upsert(
+    {
+      barbearia_id: conta.barbearia_id,
+      status: 'active',
+      amount_cents: ITEM.brindoleta.centavos,
+      payer_name: (v.nome || conta.email).slice(0, 120),
+      payment_note: `checkout ${v.id}`.slice(0, 240),
+      requested_by: conta.id,
+      requested_at: quando,
+      reviewed_at: quando,
+      rejection_reason: null,
+      updated_at: quando,
+    },
+    { onConflict: 'barbearia_id' }
+  )
+  return error ? { ok: false, erro: `Não consegui liberar a Brindoleta: ${error.message}` } : { ok: true }
+}
+
+export async function liberarComboCompra(adminId: string, v: Venda, agora = new Date()): Promise<({ ok: true } & Liberado) | { ok: false; erro: string }> {
+  const det: DetalhesCombo = ehDetalhesCombo(v.detalhes) ? v.detalhes : { tipo: 'combo', itens: [] }
+  const itens = limparItens(det.itens)
+  if (!itens.length) return { ok: false, erro: 'O pedido não tem apps.' }
+  const feitos = new Set<ItemCombo>(limparItens(det.feitos))
+  const ate: Partial<Record<ItemCombo, string | null>> = { ...(det.ate ?? {}) }
+  const db = createTarefixAdmin()
+  const email = String(v.email).toLowerCase()
+  let userId = v.user_id
+  let senha: string | null = null
+  let jaTinhaConta = true
+  let aviso: string | undefined
+  // cada app liberado fica anotado na venda: repetir a liberação não dobra nada
+  const marcar = async (i: ItemCombo, quando: string | null) => {
+    feitos.add(i)
+    ate[i] = quando
+    await db.from('vendas').update({ detalhes: { ...det, itens, feitos: Array.from(feitos), ate } satisfies DetalhesCombo }).eq('id', v.id)
+  }
+  for (const i of itens) {
+    if (feitos.has(i)) continue
+    if (i === 'barbermeta') {
+      const r = await liberarBarberMeta({ nome: v.nome, email, empresa: v.empresa, whatsapp: v.whatsapp, userId }, agora)
+      if (!r.ok) return r
+      userId = r.userId ?? userId
+      senha = r.senha
+      jaTinhaConta = r.jaTinhaConta
+      if (r.aviso) aviso = r.aviso
+      await marcar(i, r.validoAte ?? null)
+    } else if (i === 'tarefix') {
+      // a mesma liberação da compra do Tarefix (o pedido segue como combo: não grava a validade no lugar dos apps)
+      const r = await liberarTarefixCompra(adminId, { ...v, user_id: userId, valor_centavos: ITEM.tarefix.centavos }, agora)
+      if (!r.ok) return r
+      userId = userId ?? r.userId
+      if (r.senha) senha = r.senha
+      await marcar(i, r.validoAte ?? null)
+    } else if (i === 'extrafix') {
+      const r = await ligarExtrafixDaConta(adminId, v, userId, agora)
+      if (!r.ok) return r
+      await marcar(i, r.ate)
+    } else {
+      const r = await ligarBrindoletaDaConta(v, userId, agora)
+      if (!r.ok) return r
+      await marcar(i, null)
+    }
+  }
+  return { ok: true, email, senha, jaTinhaConta, userId, combo: { itens, ate }, aviso }
+}
+
 // ── Aprovação (sozinha ou pelo admin) ───────────────────────────────────────
 
 /** Libera o pedido e marca a venda como liberada (com o login guardado cifrado). */
@@ -301,7 +406,9 @@ export async function liberarPedidoCompra(adminId: string, id: string, agora = n
         ? await liberarPlusCompra(v, agora)
         : produto === 'unidade'
           ? await liberarUnidadeCompra(adminId, v, agora)
-          : await liberarTarefixCompra(adminId, v, agora)
+          : produto === 'combo'
+            ? await liberarComboCompra(adminId, v, agora)
+            : await liberarTarefixCompra(adminId, v, agora)
   if (!r.ok) return r
   await db
     .from('vendas')
@@ -322,7 +429,8 @@ export function dadosDoAcesso(r: Extract<ResultadoLiberacaoCompra, { ok: true }>
     vitalicio: r.vitalicio,
     clienteBarbermeta: r.clienteBarbermeta,
     unidade: r.unidade ?? null,
-    marca: marcaDaCompra(r.produto, r.unidade ? marcaDosApps(r.unidade.apps) : null),
+    combo: r.combo ?? null,
+    marca: r.combo ? marcaDoCombo(r.combo.itens) : marcaDaCompra(r.produto, r.unidade ? marcaDosApps(r.unidade.apps) : null),
   }
 }
 
@@ -342,13 +450,33 @@ export async function entregarAcessoCompra(vendaId: string, d: DadosAcesso, busc
   return r
 }
 
-/** Nome da venda no aviso do admin ("Unidade extra vendida", "App extra vendido"). */
-export function nomeDaVenda(produto: ProdutoCompra, detalhes?: DetalhesUnidade | null): { nome: string; o: 'o' | 'a' } {
-  if (produto !== 'unidade') return { nome: PRODUTO[produto].nome, o: 'o' }
+/** Nome da venda no aviso do admin ("Unidade extra vendida", "App extra vendido", "Combo Tarefix e Extrafix vendido"). */
+export function nomeDaVenda(produto: ProdutoCompra, detalhes?: DetalhesUnidade | DetalhesCombo | null): { nome: string; o: 'o' | 'a' } {
+  if (produto === 'combo') {
+    const itens = ehDetalhesCombo(detalhes) ? limparItens(detalhes.itens) : []
+    if (itens.length === 1) return { nome: `${ITEM[itens[0]].nome} (cliente)`, o: itens[0] === 'brindoleta' ? 'a' : 'o' }
+    return { nome: itens.length ? `Combo ${nomeDoCombo(itens)}` : 'Combo', o: 'o' }
+  }
+  if (produto !== 'unidade' || ehDetalhesCombo(detalhes)) return { nome: PRODUTO[produto].nome, o: 'o' }
   if (detalhes?.tipo === 'renovar') return { nome: 'Renovação de unidade', o: 'a' }
   if (detalhes?.tipo === 'app') return { nome: 'App extra na unidade', o: 'o' }
   if (detalhes?.oferta) return { nome: `Oferta ${NOME_APP[detalhes.oferta]} + unidade`, o: 'a' }
   return { nome: 'Unidade extra', o: 'a' }
+}
+
+/** O que a liberação do combo fez (aviso do admin). */
+export function oQueDoCombo(c: ComboLiberado): string {
+  const partes = c.itens.map((i) => {
+    const quando = c.ate[i]
+    const data = quando ? dataCurtaDoCombo(quando) : ''
+    return `${ITEM[i].nome}${data ? ` até ${data}` : i === 'brindoleta' ? ' (sem prazo)' : ''}`
+  })
+  return `Liberado na conta: ${partes.join(', ')}.`
+}
+
+/** "08/12/2027" de AAAA-MM-DD ou de um ISO. */
+export function dataCurtaDoCombo(v: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? dataDaUnidade(v) : new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(v))
 }
 
 /** O que a liberação fez na unidade (aviso do admin). */
@@ -369,7 +497,7 @@ export async function liberarPedidoPago(id: string, origem: string = SITE, busca
   const { data } = await db.from('vendas').select('*').eq('id', id).maybeSingle()
   const v = data as Venda | null
   if (!v || !ehProdutoCompra(v.produto) || v.status !== 'pendente') return 'manual'
-  const { nome, o } = nomeDaVenda(v.produto, v.produto === 'unidade' ? (v.detalhes as DetalhesUnidade | null | undefined) : null)
+  const { nome, o } = nomeDaVenda(v.produto, v.produto === 'unidade' || v.produto === 'combo' ? (v.detalhes as DetalhesUnidade | DetalhesCombo | null | undefined) : null)
   const reais = reaisCompletos(v.valor_centavos)
   const forma = rotuloMetodo(v.pago_metodo ?? null, v.pago_parcelas ?? null)
   const tag = `compra-paga:${id}`
@@ -387,8 +515,8 @@ export async function liberarPedidoPago(id: string, origem: string = SITE, busca
   }
   await db.from('vendas').update({ liberada_auto: true }).eq('id', id)
   const e = await entregarAcessoCompra(id, dadosDoAcesso(r, origem), buscar, agora)
-  const oQue = r.unidade ? oQueDaUnidade(r.unidade) : r.vitalicio ? 'A conta já era vitalícia.' : r.renovou ? 'Renovou por mais 1 ano.' : r.jaTinhaConta ? 'Liberado na conta que ele já tinha.' : 'Conta criada.'
-  const email = e.ok ? (r.unidade ? 'Confirmação enviada por e-mail.' : 'Login enviado por e-mail.') : 'O e-mail falhou: mande o acesso no WhatsApp.'
+  const oQue = r.combo ? oQueDoCombo(r.combo) : r.unidade ? oQueDaUnidade(r.unidade) : r.vitalicio ? 'A conta já era vitalícia.' : r.renovou ? 'Renovou por mais 1 ano.' : r.jaTinhaConta ? 'Liberado na conta que ele já tinha.' : 'Conta criada.'
+  const email = e.ok ? (r.unidade || (r.combo && !r.senha) ? 'Confirmação enviada por e-mail.' : 'Login enviado por e-mail.') : 'O e-mail falhou: mande o acesso no WhatsApp.'
   await avisarAdminTarefix(`${nome} vendid${o}: ${v.empresa} · ${reais} · ${forma}. ${oQue}${r.aviso ? ` Atenção: ${r.aviso}.` : ''}`, {
     titulo: `✅ ${nome} vendid${o}: ${v.empresa}`,
     corpo: `${reais} · ${forma}. ${oQue} ${email}${r.aviso ? ` Atenção: ${r.aviso}.` : ''}`,

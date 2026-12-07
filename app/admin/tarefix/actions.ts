@@ -12,6 +12,7 @@ import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { entregarAcessoCompra } from '@/lib/compra/liberar'
 import { mensagemWhatsappCompra, type DadosAcesso } from '@/lib/compra/email'
 import { ehProdutoCompra, marcaDaCompra } from '@/lib/compra/produtos'
+import { marcaDoCombo } from '@/lib/compra/combo'
 import { marcaDosApps } from '@/lib/tarefix/unidades'
 
 export type TarefixPedido = {
@@ -164,7 +165,7 @@ export async function liberarVendaTarefix(id: string): Promise<{ ok: true; mensa
   revalidatePath('/admin/tarefix')
   if (ehProdutoCompra(r.produto) && r.compra) {
     // Tarefix, unidade extra, BarberMeta e Plus: o login também vai por e-mail (como na liberação sozinha)
-    const acesso: DadosAcesso = { produto: r.produto, nome: r.nome, email: r.email, senha: r.senha, site, renovou: r.compra.renovou, validoAte: r.compra.validoAte, vitalicio: r.compra.vitalicio, clienteBarbermeta: r.compra.clienteBarbermeta, unidade: r.compra.unidade ?? null, marca: marcaDaCompra(r.produto, r.compra.unidade ? marcaDosApps(r.compra.unidade.apps) : null) }
+    const acesso: DadosAcesso = { produto: r.produto, nome: r.nome, email: r.email, senha: r.senha, site, renovou: r.compra.renovou, validoAte: r.compra.validoAte, vitalicio: r.compra.vitalicio, clienteBarbermeta: r.compra.clienteBarbermeta, unidade: r.compra.unidade ?? null, combo: r.compra.combo ?? null, marca: r.compra.combo ? marcaDoCombo(r.compra.combo.itens) : marcaDaCompra(r.produto, r.compra.unidade ? marcaDosApps(r.compra.unidade.apps) : null) }
     await entregarAcessoCompra(id, acesso)
     return { ok: true, mensagem: mensagemWhatsappCompra(acesso), whatsapp: r.whatsapp, senha: r.senha }
   }

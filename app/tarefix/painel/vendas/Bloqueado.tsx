@@ -21,8 +21,8 @@ export function ExtrafixBloqueado({ vencidoEm = null }: { vencidoEm?: string | n
         <p className="mt-5 text-3xl font-black tracking-[0.12em]" style={{ color: '#39FF14', textShadow: '0 0 16px rgba(57,255,20,0.5)' }}>
           EXTRAFIX
         </p>
-        <span className="mt-2 inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-black uppercase tracking-[0.2em] text-[#b9ffb0]">{vencidoEm ? 'Assinatura vencida' : 'Em breve'}</span>
-        <p className="mt-4 text-lg font-extrabold">{vencidoEm ? `Sua assinatura venceu em ${vencidoEm.split('-').reverse().join('/')}.` : 'Estará disponível em breve.'}</p>
+        <span className="mt-2 inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-black uppercase tracking-[0.2em] text-[#b9ffb0]">{vencidoEm ? 'Assinatura vencida' : 'Preço de cliente'}</span>
+        <p className="mt-4 text-lg font-extrabold">{vencidoEm ? `Sua assinatura venceu em ${vencidoEm.split('-').reverse().join('/')}.` : 'Libere o Extrafix na sua conta.'}</p>
         <p className="mt-2 text-sm text-white/75">{vencidoEm ? 'Seus planos e vendas estão guardados. Renove para os barbeiros voltarem a receber as metas e os lembretes:' : 'O plano de vendas de serviços extras da sua equipe:'}</p>
         <ul className="mx-auto mt-3 max-w-xs space-y-1.5 text-left text-sm text-white/85">
           <li>💈 Metas de extras para cada colaborador</li>
@@ -30,11 +30,10 @@ export function ExtrafixBloqueado({ vencidoEm = null }: { vencidoEm?: string | n
           <li>💰 Aviso no celular a cada venda, com o valor</li>
           <li>📊 Vendas do dia e do mês, com ranking</li>
         </ul>
-        {vencidoEm && (
-          <a href="/extrafix/comprar#comprar" className="mt-6 flex min-h-[52px] items-center justify-center rounded-xl bg-[#39FF14] px-5 font-bold text-[#0B0B0C]">
-            Renovar o Extrafix
-          </a>
-        )}
+        {/* cliente paga sempre o preço de cliente (R$ 67 por ano), na loja de apps */}
+        <a href={`/comprar/apps?apps=extrafix&o=${vencidoEm ? 'extrafix-vencido' : 'extrafix-bloqueado'}`} className="mt-6 flex min-h-[52px] items-center justify-center rounded-xl bg-[#39FF14] px-5 font-bold text-[#0B0B0C]">
+          {vencidoEm ? 'Renovar o Extrafix · R$ 67 por ano' : 'Liberar o Extrafix · R$ 67 por ano'}
+        </a>
       </section>
       <Link href="/tarefix/painel" className="tf-botao2 mt-4 w-full">
         Voltar para o início

@@ -1,16 +1,18 @@
 import { LIMITE_UNIDADES, limparApps, validarNomeUnidade, type AppUnidade } from '@/lib/tarefix/unidades'
+import { ITEM, limparItens, type DetalhesCombo } from './combo'
 
 /**
  * CHECKOUT PRÓPRIO · os produtos vendidos fora da Hotmart.
  * O Extrafix tem o módulo dele (lib/tarefix/extrafixCheckout, preço pela
  * data do lançamento). Aqui ficam o Tarefix, o BarberMeta, o Plus e a
- * unidade extra do Tarefix, que usam a MESMA InfinitePay (Pix ou cartão) e
- * a mesma tabela de vendas.
+ * unidade extra do Tarefix e o combo de apps (um ou vários apps para quem já
+ * é cliente, lib/compra/combo), que usam a MESMA InfinitePay (Pix ou cartão)
+ * e a mesma tabela de vendas.
  * Regras puras: o formulário e o servidor usam as mesmas.
  */
 
-export type ProdutoCompra = 'tarefix' | 'barbermeta' | 'plus' | 'unidade'
-export const PRODUTOS_COMPRA: ProdutoCompra[] = ['tarefix', 'barbermeta', 'plus', 'unidade']
+export type ProdutoCompra = 'tarefix' | 'barbermeta' | 'plus' | 'unidade' | 'combo'
+export const PRODUTOS_COMPRA: ProdutoCompra[] = ['tarefix', 'barbermeta', 'plus', 'unidade', 'combo']
 
 export type InfoProduto = {
   nome: string
@@ -82,6 +84,19 @@ export const PRODUTO: Record<ProdutoCompra, InfoProduto> = {
     entrar: '/tarefix/painel/unidades',
     abrir: 'Abrir minhas unidades',
   },
+  // o preço de verdade é o dos apps escolhidos (lib/compra/combo), calculado no servidor
+  combo: {
+    nome: 'Apps',
+    centavos: 4700,
+    rotulo: 'R$ 47',
+    descricao: 'Apps da barbearia',
+    resumo: 'para a sua conta',
+    cor: '#F4B942',
+    corTexto: '#101828',
+    fundo: '#07111F',
+    entrar: '/dashboard',
+    abrir: 'Abrir os apps',
+  },
 }
 
 /** Produtos do Tarefix (marca e assinatura "tarefix" na tela e no e-mail). */
@@ -89,15 +104,24 @@ export const ehDoTarefix = (p: ProdutoCompra) => p === 'tarefix' || p === 'unida
 
 export type MarcaCompra = 'tarefix' | 'extrafix' | 'barbermeta'
 
-/** De qual marca é a compra (a unidade só com Extrafix é do Extrafix). */
+/**
+ * De qual marca é a compra (a unidade só com Extrafix é do Extrafix; o combo
+ * de um app só é desse app: `marcaUnidade` diz qual).
+ */
 export function marcaDaCompra(produto: ProdutoCompra, marcaUnidade?: AppUnidade | null): MarcaCompra {
   if (produto === 'unidade') return marcaUnidade === 'extrafix' ? 'extrafix' : 'tarefix'
+  if (produto === 'combo') return marcaUnidade ?? 'barbermeta'
   return produto === 'tarefix' ? 'tarefix' : 'barbermeta'
 }
 
-/** Cores e textos da compra (a unidade do Extrafix sai com as cores dele). */
+/** Cores e textos da compra (a unidade do Extrafix e o combo de um app só saem com as cores do app). */
 export function infoDaCompra(produto: ProdutoCompra, marcaUnidade?: AppUnidade | null): InfoProduto {
   const p = PRODUTO[produto]
+  if (produto === 'combo' && marcaUnidade) {
+    const i = ITEM[marcaUnidade]
+    const fundo = marcaUnidade === 'extrafix' ? '#0B0B0C' : '#110D26'
+    return { ...p, nome: i.nome, cor: i.cor, corTexto: i.corTexto, fundo, entrar: marcaUnidade === 'extrafix' ? '/tarefix/painel/vendas' : '/tarefix/painel', abrir: `Abrir o ${i.nome}` }
+  }
   if (produto !== 'unidade' || marcaUnidade !== 'extrafix') return p
   return { ...p, descricao: 'Extrafix · unidade extra (1 ano)', cor: '#39FF14', corTexto: '#0B0B0C', fundo: '#0B0B0C' }
 }
@@ -142,6 +166,8 @@ export type DadosPedidoCompra = {
   oferta?: string
   /** unidade extra: de qual barbearia do dono copiar (a aberta na hora da compra) */
   copiarDe?: string | null
+  /** combo: os apps (barbermeta, tarefix, extrafix, brindoleta) */
+  itens?: string[]
 }
 
 /** O que o pedido da unidade extra guarda (vendas.detalhes). */
@@ -180,8 +206,8 @@ export type PedidoLimpo = {
   email: string
   origem: string | null
   payer: string | null
-  detalhes?: DetalhesUnidade
-  /** valor calculado no servidor (unidade extra); sem ele, o preço do produto */
+  detalhes?: DetalhesUnidade | DetalhesCombo
+  /** valor calculado no servidor (unidade extra e combo); sem ele, o preço do produto */
   centavos?: number
   /** texto do item no checkout (unidade extra) */
   descricao?: string
@@ -245,6 +271,25 @@ export function validarPedidoCompra(
     return {
       ok: true,
       dados: { ...base, empresa: n.nome, detalhes: { tipo: 'nova', unidade: n.nome, copiar: d.copiar !== false, copiar_de: uuid(d.copiarDe), apps, ...(oferta ? { oferta } : {}) } },
+    }
+  }
+  if (produto === 'combo') {
+    // o combo entra na conta logada; o preço e o que a conta pode comprar ficam em lib/compra/comboServidor
+    if (!conta) return { ok: false, erro: 'Entre na sua conta para adicionar os apps.' }
+    const itens = limparItens(d.itens)
+    if (!itens.length) return { ok: false, erro: 'Escolha pelo menos um app.' }
+    const email = conta.email.trim().toLowerCase()
+    return {
+      ok: true,
+      dados: {
+        nome: limpa(d.nome) || limpa(conta.nome) || email.split('@')[0],
+        empresa: limpa(d.empresa) || limpa(conta.empresa) || 'Minha barbearia',
+        whatsapp: digitosZap(d.whatsapp) ?? digitosZap(conta.whatsapp) ?? '',
+        email,
+        origem: limparOrigemCompra(d.origem),
+        payer: limpa(d.payer, 120) || null,
+        detalhes: { tipo: 'combo', itens },
+      },
     }
   }
   if (produto === 'plus') {

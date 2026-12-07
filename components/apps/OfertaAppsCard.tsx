@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { IconeApp, Cadeado } from './IconeApp'
 import { gravarLocal, lerLocal, medirOferta, useMeusApps } from './cliente'
-import { NOME_DO_APP, RESUMO_DO_APP, appsQueFaltam, linkConhecer, origemDaMedicao, type AppId, type AppsDaConta } from '@/lib/apps/regras'
+import { NOME_DO_APP, RESUMO_DO_APP, appsQueFaltam, linkCombo, linkConhecer, origemDaMedicao, type AppId, type AppsDaConta } from '@/lib/apps/regras'
+import { precoDoCombo, reaisCombo } from '@/lib/compra/combo'
 
 /**
  * CARD FIXO na tela inicial do painel: os apps que a conta ainda não tem,
@@ -76,6 +77,29 @@ export default function OfertaAppsCard({ onde, tema, tem, className = '' }: { on
           </li>
         ))}
       </ul>
+      {faltam.length >= 2 && <LinhaCombo faltam={faltam} onde={onde} tema={tema} />}
     </section>
+  )
+}
+
+/** A esteira: os apps que faltam juntos, com o desconto de cliente. */
+function LinhaCombo({ faltam, onde, tema }: { faltam: AppId[]; onde: AppId; tema: Tema }) {
+  const p = precoDoCombo(faltam)
+  return (
+    <a
+      href={linkCombo(faltam, 'card', onde)}
+      onClick={() => medirOferta('oferta_clicou', origemDaMedicao('card', onde, faltam[0]))}
+      className={`mt-2 flex items-center justify-between gap-3 rounded-xl border border-dashed px-3.5 py-3 transition ${tema === 'bm' ? 'border-[#C5A028]/50 hover:bg-surface-2' : 'border-tf-marca/40 hover:bg-tf-marca-clara'}`}
+    >
+      <span className="min-w-0">
+        <span className={`block text-sm font-bold ${tema === 'bm' ? 'font-sans text-text' : 'text-tf-texto'}`}>
+          Combo: {faltam.map((a) => NOME_DO_APP[a]).join(' + ')}
+        </span>
+        <span className={`block text-xs ${tema === 'bm' ? 'text-text-muted' : 'text-tf-suave'}`}>
+          {reaisCombo(p.centavos)} em vez de {reaisCombo(p.cheio)} · economia de {reaisCombo(p.economia)}
+        </span>
+      </span>
+      <span className="shrink-0 text-sm font-extrabold text-[#B8892B]">Ver ›</span>
+    </a>
   )
 }
