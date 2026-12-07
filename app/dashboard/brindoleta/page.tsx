@@ -7,11 +7,7 @@ import BrindoletaDemo from '@/components/brindoleta/BrindoletaDemo'
 import BrindoletaPanel from '@/components/brindoleta/BrindoletaPanel'
 import { createClient } from '@/lib/supabase/server'
 import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
-import {
-  BRINDOLETA_PRICE_LABEL,
-  brindoletaPaymentConfig,
-  type BrindoletaStatus,
-} from '@/lib/brindoleta/config'
+import type { BrindoletaStatus } from '@/lib/brindoleta/config'
 import type {
   BrindoletaBarber,
   BrindoletaOffer,
@@ -21,6 +17,7 @@ import type {
 import { brindoletaLiberada } from '@/lib/brindoleta/liberacao'
 import { cicloAtual } from '@/lib/ciclo'
 import { janelaDoCiclo } from '@/lib/brindoleta/periodo'
+import { situacaoDosApps } from '@/lib/compra/comboServidor'
 import BrindoletaCheckout from './BrindoletaCheckout'
 
 export const metadata = { title: 'Brindoleta — BarberMeta' }
@@ -62,7 +59,8 @@ export default async function BrindoletaPage({
   // suspenso); quem decide se abre a central é `liberado`, que também conta a
   // assinatura ativa. Assinante entra sem nunca ter criado licença.
   const liberado = await brindoletaLiberada(supabase, usuario.barbearia_id)
-  const payment = brindoletaPaymentConfig()
+  // os outros apps que a conta pode levar junto com a Brindoleta (combo de cliente)
+  const outrosApps = liberado ? [] : (await situacaoDosApps({ id: user.id, email: user.email ?? '' })).disponiveis.filter((i) => i !== 'brindoleta')
   const isAdmin = emailEhAdminCortesia(user.email)
 
   // ── CICLO EXIBIDO ────────────────────────────────────────────────────────
@@ -252,16 +250,7 @@ export default async function BrindoletaPage({
               </section>
 
               <div id="comprar" className="scroll-mt-24">
-                <BrindoletaCheckout
-                  pixKey={payment.pixKey}
-                  pixReceiver={payment.pixReceiver}
-                  pixQrImageUrl={payment.pixQrImageUrl}
-                  pixPaymentUrl={payment.pixPaymentUrl}
-                  priceLabel={BRINDOLETA_PRICE_LABEL}
-                  pending={status === 'pending'}
-                  empresaNome={usuario.barbearias.nome}
-                  ownerEmail={user.email ?? ''}
-                />
+                <BrindoletaCheckout pending={status === 'pending'} outros={outrosApps} />
               </div>
             </div>
           )}

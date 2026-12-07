@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import BrindoletaSpotlight from '@/components/landing/BrindoletaSpotlight'
 import FAQ from '@/components/landing/FAQ'
+import AvisoVincularUnidade from '@/components/comprar/AvisoVincularUnidade'
 import Footer from '@/components/landing/Footer'
 import Preco from '@/components/landing/Preco'
 import Garantia from '@/components/landing/Garantia'
@@ -39,6 +40,9 @@ export default function OfertaPage() {
         <BrindoletaSpotlight />
         <Garantia />
         <Preco />
+        <div className="mx-auto max-w-2xl px-4 pb-4 sm:px-6">
+          <AvisoVincularUnidade comUnidade={false} />
+        </div>
         <FAQ />
       </main>
       <Footer />

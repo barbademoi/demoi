@@ -11,6 +11,8 @@ import { dataDaUnidade, limparApps, marcaDosApps, type AppUnidade } from '@/lib/
 import { renovarTarefix } from '@/lib/tarefix/extrafix'
 import { PRODUTO, PRODUTOS_COMPRA, appsDoPedido, ehProdutoCompra, esconderEmail, marcaDaCompra, reaisCompletos, validarPedidoCompra, type DadosPedidoCompra, type DetalhesUnidade, type MarcaCompra, type PedidoLimpo, type ProdutoCompra } from './produtos'
 import { prepararUnidade } from './unidade'
+import { prepararCombo } from './comboServidor'
+import { ehDetalhesCombo, limparItens, marcaDoCombo, nomeDoCombo, type ItemCombo } from './combo'
 import { liberarPedidoPago, URL_ADMIN_VENDAS } from './liberar'
 
 /**
@@ -70,7 +72,7 @@ export async function contaParaCompra(user: { id: string; email?: string | null;
 
 /** A conta já tem o produto? (devolve o recado, para não pagar duas vezes) */
 export async function jaTemProduto(produto: ProdutoCompra, email: string, conta: ContaCompra | null): Promise<string | null> {
-  if (produto === 'unidade') return null // a unidade é conferida em prepararPedido (pode comprar várias)
+  if (produto === 'unidade' || produto === 'combo') return null // a unidade e o combo são conferidos em prepararPedido
   try {
     if (produto === 'barbermeta') {
       let tipo = conta?.tipoAcesso ?? null
@@ -119,6 +121,11 @@ async function prepararPedido(produto: ProdutoCompra, d: DadosPedidoCompra, cont
     if (!u.ok) return u
     return { ok: true, dados: u.dados, valor: u.dados.centavos ?? PRODUTO.unidade.centavos }
   }
+  if (produto === 'combo') {
+    const c = await prepararCombo(v.dados, conta)
+    if (!c.ok) return c
+    return { ok: true, dados: c.dados, valor: c.dados.centavos ?? PRODUTO.combo.centavos }
+  }
   const bloqueio = await jaTemProduto(produto, v.dados.email, conta)
   if (bloqueio) return { ok: false, erro: bloqueio }
   return { ok: true, dados: v.dados, valor: PRODUTO[produto].centavos }
@@ -143,7 +150,8 @@ async function pedidoPendente(
     .limit(5)
   const lista = (ultimas ?? []) as { id: string; status: string; pago_em: string | null; criado_em: string }[]
   const trintaDias = new Date(agora.getTime() - 30 * 24 * 3600_000).toISOString()
-  const varias = produto === 'unidade'
+  // a unidade e o combo podem ser comprados várias vezes (cada pedido é outro)
+  const varias = produto === 'unidade' || produto === 'combo'
   const paga = lista.find((x) => x.pago_em && (x.status === 'pendente' || (!varias && x.pago_em >= trintaDias)))
   if (paga) return { ok: true, id: paga.id, jaPago: true }
   const campos = {
@@ -158,9 +166,10 @@ async function pedidoPendente(
     payer_name: dados.payer,
     user_id: userId,
     simulado: false,
-    // só a unidade grava os detalhes (os outros produtos seguem sem a coluna)
-    ...(produto === 'unidade' && dados.detalhes ? { detalhes: dados.detalhes } : {}),
+    // só a unidade e o combo gravam os detalhes (os outros produtos seguem sem a coluna)
+    ...((produto === 'unidade' || produto === 'combo') && dados.detalhes ? { detalhes: dados.detalhes } : {}),
   }
+  // combo: só reaproveita o pedido aberto do mesmo combo (outro combo é outro pedido)
   const aberta = lista.find((x) => x.status === 'pendente' && !x.pago_em)
   if (aberta) {
     const { error } = await db.from('vendas').update(campos).eq('id', aberta.id)
@@ -231,9 +240,9 @@ export async function abrirCheckoutCompra(
 
 type PixCompra = { ok: true; valor: number; rotulo: string; copiaECola: string; qr: string; recebedor: string } | { ok: false; erro: string }
 
-/** Pix de reserva do pedido (a unidade extra tem o valor calculado pelos apps). */
+/** Pix de reserva do pedido (a unidade extra e o combo têm o valor calculado pelos apps). */
 export async function pixDoPedido(produto: ProdutoCompra, d: DadosPedidoCompra, conta: ContaCompra | null): Promise<PixCompra> {
-  if (produto !== 'unidade') return pixDaCompra(produto)
+  if (produto !== 'unidade' && produto !== 'combo') return pixDaCompra(produto)
   const v = await prepararPedido(produto, d, conta)
   if (!v.ok) return v
   return pixDaCompra(produto, v.valor)
@@ -263,7 +272,7 @@ export async function registrarPixCompra(
   const p = await pedidoPendente(produto, v.dados, conta?.id ?? null, 'pix', agora, podeCadastrar)
   if (!p.ok) return p
   if (p.jaPago) return { ok: true }
-  const nome = PRODUTO[produto].nome
+  const nome = produto === 'combo' && ehDetalhesCombo(v.dados.detalhes) ? `Combo ${nomeDoCombo(v.dados.detalhes.itens)}` : PRODUTO[produto].nome
   const rotulo = reaisCompletos(v.valor)
   await avisarAdminTarefix(`Pix avisado (${nome}): ${v.dados.empresa} · ${rotulo}. Confira no banco e libere no painel.`, {
     titulo: `Pix avisado: ${nome}`,
@@ -297,6 +306,8 @@ export type PedidoCompra = {
   unidade: { tipo: 'nova' | 'renovar' | 'app'; nome: string; id: string | null; apps: AppUnidade[]; ate: string | null; app?: AppUnidade; oferta?: AppUnidade } | null
   /** Tarefix (anual): até quando vale e se foi renovação (depois de liberado) */
   tarefix?: { ate: string; renovou: boolean } | null
+  /** combo: os apps, os já liberados e as validades */
+  combo?: { itens: ItemCombo[]; feitos: ItemCombo[]; ate: Partial<Record<ItemCombo, string | null>> } | null
   /** de qual marca é a tela (a unidade só com Extrafix é do Extrafix) */
   marca: MarcaCompra
   /** valor do pedido */
@@ -323,9 +334,25 @@ function montarPedido(v: Linha, revelar: { transactionNsu: string; slug: string 
     comprovante: typeof v.comprovante_url === 'string' && /^https:\/\//.test(v.comprovante_url) ? v.comprovante_url : null,
     unidade: v.produto === 'unidade' ? unidadeDoPedido(v) : null,
     tarefix: v.produto === 'tarefix' ? tarefixDoPedido(v) : null,
-    marca: marcaDaCompra(v.produto as ProdutoCompra, v.produto === 'unidade' ? marcaDosApps(appsDoPedido((v.detalhes ?? null) as DetalhesUnidade | null)) : null),
+    combo: v.produto === 'combo' ? comboDoPedido(v) : null,
+    marca: marcaDoPedido(v),
     centavos: Number(v.valor_centavos ?? 0),
   }
+}
+
+/** De qual marca é a tela (unidade só com Extrafix e combo de um app só saem com as cores do app). */
+function marcaDoPedido(v: Linha): MarcaCompra {
+  const produto = v.produto as ProdutoCompra
+  if (produto === 'unidade') return marcaDaCompra(produto, marcaDosApps(appsDoPedido((v.detalhes ?? null) as DetalhesUnidade | null)))
+  if (produto === 'combo') return ehDetalhesCombo(v.detalhes) ? marcaDoCombo(v.detalhes.itens) : 'barbermeta'
+  return marcaDaCompra(produto)
+}
+
+/** Combo: os apps, o que já foi liberado e as validades (lib/compra/liberar). */
+function comboDoPedido(v: Linha): PedidoCompra['combo'] {
+  const d = v.detalhes
+  if (!ehDetalhesCombo(d)) return null
+  return { itens: limparItens(d.itens), feitos: limparItens(d.feitos), ate: d.ate ?? {} }
 }
 
 const idOk = (id: unknown) => (typeof id === 'string' && UUID.test(id) ? id : null)
@@ -404,7 +431,7 @@ export async function confirmarPagamentoCompra(
     const pedidoCentavos = (venda?.valor_centavos as number | undefined) ?? 0
     if (conf.valorCentavos !== null && conf.valorCentavos < pedidoCentavos) {
       // pagou menos que o pedido: não libera sozinho, o admin confere
-      const nome = PRODUTO[v.produto as ProdutoCompra].nome
+      const nome = v.produto === 'combo' && ehDetalhesCombo(v.detalhes) ? `Combo ${nomeDoCombo(v.detalhes.itens)}` : PRODUTO[v.produto as ProdutoCompra].nome
       const pago = v.produto === 'unidade' ? 'paga' : 'pago'
       const forma = rotuloMetodo(conf.metodo, conf.parcelas)
       await avisarAdminTarefix(`${nome} ${pago} com valor menor: ${venda?.empresa} · ${reaisCompletos(conf.valorCentavos)} (pedido era ${reaisCompletos(pedidoCentavos)}) · ${forma}. Confira e aprove.`, {

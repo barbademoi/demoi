@@ -3,13 +3,16 @@ import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
 import { hojeSP } from '@/lib/tarefix/datas'
 import { LANCAMENTO, faseDoLancamento, momentoDoLancamento } from '@/lib/tarefix/extrafixLancamento'
 import { lancamentoExtrafixNoAr, textoDoPopup } from '@/lib/tarefix/extrafixPopup'
+import { ITEM } from '@/lib/compra/combo'
 
 /**
  * OS APPS DA CONTA: BarberMeta, Tarefix e Extrafix com o mesmo login.
  * Regras puras: o que a conta tem, o que oferecer em cada painel, os textos e
  * os links. A consulta ao banco mora em lib/apps/conta.ts.
  *
- * Cada app continua vendido separado, no mesmo preço para todos.
+ * Quem já é cliente de um app leva os outros pela loja de apps
+ * (/comprar/apps): preço de cliente (o Extrafix sempre R$ 67) e desconto no
+ * combo (lib/compra/combo).
  */
 export type AppId = 'barbermeta' | 'tarefix' | 'extrafix'
 export const ORDEM_DOS_APPS: AppId[] = ['barbermeta', 'tarefix', 'extrafix']
@@ -75,12 +78,21 @@ export const LINK_ABRIR: Record<AppId, string> = { barbermeta: '/dashboard', tar
 
 export type Canal = 'menu' | 'popup' | 'card'
 
-/** Onde conhecer e comprar. O Tarefix de quem é cliente BarberMeta é comprado por dentro do BarberMeta (Pix de R$ 47). */
-export function linkConhecer(app: AppId, tem: AppsDaConta, canal: Canal, onde: AppId): string {
+/**
+ * Onde conhecer e comprar. O Tarefix de quem é cliente BarberMeta é comprado
+ * por dentro do BarberMeta. O Extrafix, depois do lançamento, sai pela loja
+ * de apps com o preço de cliente (R$ 67 sempre; a página pública é R$ 97).
+ */
+export function linkConhecer(app: AppId, tem: AppsDaConta, canal: Canal, onde: AppId, agora: number = Date.now()): string {
   const o = `${canal}-${onde}`
   if (app === 'barbermeta') return `/oferta?o=${o}`
   if (app === 'tarefix') return tem.clienteBarbermeta ? '/dashboard/tarefix' : '/tarefix/comprar'
-  return `/extrafix/comprar?o=${o}`
+  return faseDoLancamento(new Date(agora)) === 'depois' ? `/comprar/apps?apps=extrafix&o=${o}` : `/extrafix/comprar?o=${o}`
+}
+
+/** Loja de apps com os que faltam já marcados (o combo de cliente). */
+export function linkCombo(apps: AppId[], canal: Canal, onde: AppId): string {
+  return `/comprar/apps?apps=${apps.join(',')}&o=${canal}-${onde}-combo`
 }
 
 /** Origem gravada na medição (calc_eventos.origem, até 40 caracteres). */
@@ -100,8 +112,8 @@ export function textoDaOferta(app: AppId, onde: AppId, agora: Date = new Date())
     }
     return {
       titulo: 'Extrafix: mais extras vendidos',
-      texto: `O celular lembra o barbeiro de oferecer os extras, com a frase pronta, e comemora cada venda. No fim do mês, a comissão de cada um sai pronta. ${reais(LANCAMENTO.precoDepoisCentavos)}, acesso de 1 ano.`,
-      botao: 'Ver o Extrafix',
+      texto: `O celular lembra o barbeiro de oferecer os extras, com a frase pronta, e comemora cada venda. No fim do mês, a comissão de cada um sai pronta. Preço de cliente: ${reais(ITEM.extrafix.centavos)} por ano (fora, ${reais(LANCAMENTO.precoDepoisCentavos)}).`,
+      botao: `Quero por ${reais(ITEM.extrafix.centavos)}`,
     }
   }
   if (app === 'tarefix')

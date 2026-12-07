@@ -138,7 +138,7 @@ export default function OfertaAppsPopup({ onde, paginas, tem }: { onde: AppId; p
   if (!aberto || !oferta || !apps || !agora) return null
   const t = textoDaOferta(oferta, onde, agora)
   const tema = TEMA[oferta]
-  let href = linkConhecer(oferta, apps, 'popup', onde)
+  let href = linkConhecer(oferta, apps, 'popup', onde, agora.getTime())
   // o ?agora= de teste segue para a página de compra do Extrafix
   const qsAgora = new URLSearchParams(window.location.search).get('agora')
   if (qsAgora && oferta === 'extrafix') href += `&agora=${encodeURIComponent(qsAgora)}`
