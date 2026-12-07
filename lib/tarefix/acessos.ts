@@ -1,6 +1,7 @@
 import { randomInt } from 'crypto'
 import { porRequisicao } from '@/lib/tarefix/porRequisicao'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
+import { validadeMaisUmAno } from '@/lib/tarefix/extrafix'
 
 /**
  * Acessos de mentorados: o admin (quem instalou o Tarefix) cria a empresa e a
@@ -48,8 +49,8 @@ export type ResultadoConcessao =
  * - E-mail já tem conta (ex.: BarberMeta): só liga a conta à nova empresa; a senha dele não muda.
  * - E-mail novo: cria a conta com senha provisória (devolvida para o admin repassar).
  */
-/** Produtos da empresa nova (padrão: Tarefix, sem Extrafix). */
-export type ProdutosEmpresa = { tarefix: boolean; extrafix: boolean; extrafix_ate: string | null }
+/** Produtos da empresa nova (padrão: Tarefix por 1 ano, sem Extrafix). */
+export type ProdutosEmpresa = { tarefix: boolean; extrafix: boolean; extrafix_ate: string | null; tarefix_ate?: string | null }
 
 export async function concederAcesso(adminId: string, d: { nome: string; email: string; empresa: string }, produtos?: ProdutosEmpresa): Promise<ResultadoConcessao> {
   const nome = d.nome.trim().slice(0, 80)
@@ -77,7 +78,9 @@ export async function concederAcesso(adminId: string, d: { nome: string; email: 
     userId = criado.user.id
   }
 
-  const { data: emp, error: erroEmp } = await db.from('empresas').insert({ nome: empresa, criado_por: adminId, ...(produtos ?? {}) }).select('id').single()
+  // o Tarefix é anual: a conta nova com as tarefas vale 1 ano (o admin renova em Acessos)
+  const tarefixAte = produtos?.tarefix === false ? null : produtos?.tarefix_ate !== undefined ? produtos.tarefix_ate : validadeMaisUmAno(null)
+  const { data: emp, error: erroEmp } = await db.from('empresas').insert({ nome: empresa, criado_por: adminId, ...(produtos ?? {}), tarefix_ate: tarefixAte }).select('id').single()
   if (erroEmp || !emp) return { ok: false, erro: `Erro ao criar a empresa: ${erroEmp?.message}` }
   const { error: erroDono } = await db.from('donos').insert({ id: userId, empresa_id: emp.id, nome, email })
   if (erroDono) {
@@ -110,6 +113,8 @@ export type EmpresaAcesso = {
   extrafix_ate: string | null
   /** Usa as tarefas (false = conta só Extrafix). */
   tarefix: boolean
+  /** Até quando o Tarefix vale (anual); null = sem vencimento. */
+  tarefix_ate: string | null
   /** Unidade de outra barbearia: produtos e suspensão seguem a principal. */
   matriz: { id: string; nome: string } | null
 }
@@ -139,6 +144,7 @@ export async function listarAcessos(minhas: string[]): Promise<EmpresaAcesso[]> 
       extrafix: e.extrafix === true,
       extrafix_ate: e.extrafix_ate ?? null,
       tarefix: e.tarefix !== false,
+      tarefix_ate: e.tarefix_ate ?? null,
       matriz: matrizId ? { id: matrizId, nome: nomePor[matrizId] ?? 'outra barbearia' } : null,
     }
   })

@@ -36,8 +36,8 @@ export const PRODUTO: Record<ProdutoCompra, InfoProduto> = {
     nome: 'Tarefix',
     centavos: 4700,
     rotulo: 'R$ 47',
-    descricao: 'Tarefix · tarefas da equipe (pagamento único)',
-    resumo: 'pagamento único, sem mensalidade',
+    descricao: 'Tarefix · tarefas da equipe (1 ano)',
+    resumo: 'por ano, sem mensalidade',
     cor: '#6E56FF',
     corTexto: '#FFFFFF',
     fundo: '#110D26',
@@ -136,6 +136,8 @@ export type DadosPedidoCompra = {
   /** adicionar app: a unidade e o app */
   unidadeId?: string
   app?: string
+  /** Tarefix: renovação pela conta logada (o WhatsApp é opcional) */
+  renovacao?: boolean
   /** unidade nova em oferta: o app que falta na conta (entra na principal também) */
   oferta?: string
   /** unidade extra: de qual barbearia do dono copiar (a aberta na hora da compra) */
@@ -261,13 +263,15 @@ export function validarPedidoCompra(
       },
     }
   }
-  const nome = limpa(d.nome)
-  const empresa = limpa(d.empresa)
+  // renovação do Tarefix pela conta logada: os dados que faltarem vêm da conta
+  const renova = produto === 'tarefix' && d.renovacao === true && Boolean(conta)
+  const nome = limpa(d.nome) || (renova ? limpa(conta?.nome) || (conta?.email ?? '').split('@')[0] : '')
+  const empresa = limpa(d.empresa) || (renova ? limpa(conta?.empresa) || 'Minha barbearia' : '')
   const email = (conta?.email ?? d.email ?? '').trim().toLowerCase().slice(0, 160)
-  const whatsapp = digitosZap(d.whatsapp)
+  const whatsapp = digitosZap(d.whatsapp) ?? (renova ? digitosZap(conta?.whatsapp) ?? '' : null)
   if (nome.length < 2) return { ok: false, erro: 'Qual o seu nome?' }
   if (empresa.length < 2) return { ok: false, erro: produto === 'barbermeta' ? 'Qual o nome da barbearia?' : 'Qual o nome da empresa ou negócio?' }
-  if (!whatsapp) return { ok: false, erro: 'Coloque um WhatsApp válido, com DDD.' }
+  if (whatsapp === null) return { ok: false, erro: 'Coloque um WhatsApp válido, com DDD.' }
   if (!EMAIL.test(email)) return { ok: false, erro: 'Esse e-mail não parece certo. Ele vai ser o seu login.' }
   return { ok: true, dados: { nome, empresa, whatsapp, email, origem: limparOrigemCompra(d.origem), payer: limpa(d.payer, 120) || null } }
 }

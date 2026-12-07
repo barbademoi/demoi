@@ -8,6 +8,7 @@ import { TelaHoje } from './TelaHoje'
 import { caminhoAgenda } from '@/lib/tarefix/agenda'
 import { marcaDoLink } from '@/lib/tarefix/marcaDoLink'
 import { versaoPublicada } from '@/lib/tarefix/versao'
+import { tarefixLiberado } from '@/lib/tarefix/extrafix'
 
 export const dynamic = 'force-dynamic'
 // a venda responde na hora; a função segue viva até ~35 s insistindo na entrega ao dono
@@ -39,8 +40,20 @@ export default async function PaginaColaborador({ params }: { params: { token: s
     )
   }
 
+  if (acesso.estado === 'pausado') {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-4 text-center">
+        <Logo className="text-5xl" />
+        <h1 className="mt-4 text-xl font-extrabold">As tarefas estão pausadas</h1>
+        <p className="text-tf-suave">
+          {acesso.empresa ? `O acesso de ${acesso.empresa} está pausado` : 'O acesso está pausado'} até ser renovado. Avise quem cuida da equipe: renovou, este mesmo link volta a funcionar.
+        </p>
+      </main>
+    )
+  }
+
   if (acesso.estado === 'pin') {
-    return <TelaPin token={params.token} nome={acesso.colaborador.nome} fotoUrl={acesso.colaborador.foto_url} empresa={acesso.empresa.nome} marcaExtrafix={(await marcaDoLink(params.token)) === 'extrafix'} soExtrafix={acesso.empresa.tarefix === false} />
+    return <TelaPin token={params.token} nome={acesso.colaborador.nome} fotoUrl={acesso.colaborador.foto_url} empresa={acesso.empresa.nome} marcaExtrafix={(await marcaDoLink(params.token)) === 'extrafix'} soExtrafix={!tarefixLiberado(acesso.empresa)} />
   }
 
   const { colaborador, empresa, funcao } = acesso
@@ -54,7 +67,7 @@ export default async function PaginaColaborador({ params }: { params: { token: s
       inicial={estado}
       agenda={caminhoAgenda(colaborador)}
       marcaExtrafix={(await marcaDoLink(params.token)) === 'extrafix'}
-      soExtrafix={empresa.tarefix === false}
+      soExtrafix={!tarefixLiberado(empresa)}
       versao={versaoPublicada()}
     />
   )

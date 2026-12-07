@@ -71,6 +71,8 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
       </span>
       <h1 className="text-3xl font-extrabold leading-tight">{p.produto === 'plus' && liberada
           ? 'Plus liberado!'
+          : p.produto === 'tarefix' && liberada && p.tarefix?.renovou
+            ? 'Tarefix renovado!'
           : p.produto === 'unidade' && liberada
             ? u?.tipo === 'renovar'
               ? 'Unidade renovada!'
@@ -171,6 +173,23 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
     )
   }
 
+  // renovação do Tarefix (a conta já existia): a nova validade e o botão de voltar ao painel
+  if (p.produto === 'tarefix' && p.tarefix?.renovou) {
+    return (
+      <section className={caixa}>
+        {cabecalho}
+        <p className="text-lg leading-relaxed">
+          Seu Tarefix vale até <b>{dataDaUnidade(p.tarefix.ate)}</b>. A equipe segue com as tarefas normalmente, sem precisar fazer nada.
+        </p>
+        <a className={botao} style={{ background: info.cor, color: info.corTexto }} href="/tarefix/painel">
+          Voltar para o painel
+        </a>
+        {comprovante}
+        <Suporte />
+      </section>
+    )
+  }
+
   if (p.produto === 'plus') {
     return (
       <section className={caixa}>
@@ -189,7 +208,9 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
       {cabecalho}
       {p.acesso ? (
         <>
-          <p className="text-lg leading-relaxed">Seu acesso ao {info.nome} já está liberado. Este é o seu login:</p>
+          <p className="text-lg leading-relaxed">
+            Seu acesso ao {info.nome} já está liberado{p.tarefix ? ` por 1 ano (até ${dataDaUnidade(p.tarefix.ate)})` : ''}. Este é o seu login:
+          </p>
           <Credenciais email={p.acesso.email} senha={p.acesso.senha} cor={info.cor} />
           {entrar}
           <p className="text-sm leading-relaxed text-white/65">
@@ -199,7 +220,7 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
       ) : (
         <>
           <p className="text-lg leading-relaxed">
-            Seu acesso ao {info.nome} já está liberado. {p.emailEnviado ? `Mandei o login para o seu e-mail (${p.emailMascarado}). Não achou? Olhe no spam.` : 'O login chega no seu e-mail.'}
+            Seu acesso ao {info.nome} já está liberado{p.tarefix ? ` por 1 ano (até ${dataDaUnidade(p.tarefix.ate)})` : ''}. {p.emailEnviado ? `Mandei o login para o seu e-mail (${p.emailMascarado}). Não achou? Olhe no spam.` : 'O login chega no seu e-mail.'}
           </p>
           {entrar}
         </>

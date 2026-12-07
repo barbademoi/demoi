@@ -1,6 +1,6 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { listarUnidades } from '@/lib/tarefix/dono'
-import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
+import { extrafixLiberado, tarefixLiberado, validadeMaisUmAno } from '@/lib/tarefix/extrafix'
 import { hojeSP, somarDias } from '@/lib/tarefix/datas'
 import { DIAS_DE_ACESSO, LANCAMENTO } from '@/lib/tarefix/extrafixLancamento'
 import { precoDaCompra } from '@/lib/tarefix/extrafixCompraRegras'
@@ -208,7 +208,7 @@ export async function liberarUnidade(
   if (det.oferta && !det.oferta_feita) {
     // oferta: primeiro o app que faltava na principal (a unidade nasce com ele ligado)
     if (det.oferta === 'tarefix') {
-      const r = ligarTarefix ? await ligarTarefix() : await ligarNaPrincipal(db, dono.empresa_id, { tarefix: true, ativo: true })
+      const r = ligarTarefix ? await ligarTarefix() : await ligarNaPrincipal(db, dono.empresa_id, { tarefix: true, tarefix_ate: validadeMaisUmAno(null, hoje), ativo: true })
       if (!r.ok) return r
     } else {
       const r = await ligarNaPrincipal(db, dono.empresa_id, { extrafix: true, extrafix_ate: somarDias(hoje, DIAS_DE_ACESSO), ativo: true })

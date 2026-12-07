@@ -1,5 +1,5 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
-import { extrafixLiberado, ICONE_EXTRAFIX } from '@/lib/tarefix/extrafix'
+import { diasDoTarefix, extrafixLiberado, ICONE_EXTRAFIX, tarefixLiberado, TOLERANCIA_TAREFIX_DIAS } from '@/lib/tarefix/extrafix'
 import { agoraSP, dataCurta, diaFechado, minutosDeHorario, minutosParaFechamento, somarDias } from '@/lib/tarefix/datas'
 import { gerarTarefasDoDia, lerDia } from '@/lib/tarefix/tarefasDia'
 import { garantirResumoDiario } from '@/lib/tarefix/painelHoje'
@@ -55,6 +55,10 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     if (empresa.ativo === false) continue // suspensa
     if (empresa.unidade_ate && agora.minutosDoDia >= HORA_AVISO_UNIDADE * 60) await avisoVencimentoUnidade(empresa, hoje, db, res)
     if (unidadeVencida(empresa, hoje)) continue // unidade vencida: para até renovar
+    // Tarefix anual (só a principal avisa: as unidades seguem a validade dela)
+    if (empresa.tarefix_ate && !empresa.matriz_id && agora.minutosDoDia >= HORA_AVISO_UNIDADE * 60) await avisoVencimentoTarefix(empresa, hoje, db, res)
+    // Tarefix vencido (passou a tolerância): os avisos de tarefas param; as vendas seguem se tiver o Extrafix
+    const comTarefas = tarefixLiberado(empresa, hoje)
     res.empresas++
     const tipos = tiposLigados(empresa.push_tipos)
     const { data: insc } = await db.from('push_inscricoes').select(CAMPOS).eq('empresa_id', empresa.id)
@@ -73,7 +77,7 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     for (const i of inscricoes) if (i.colaborador_id) (porColab[i.colaborador_id] ??= []).push(i)
     const idsColab = Object.keys(porColab)
 
-    if (idsColab.length && (tipos.inicio || tipos.fechamento)) {
+    if (comTarefas && idsColab.length && (tipos.inicio || tipos.fechamento)) {
       const [{ data: colabs }, { data: folgas }] = await Promise.all([
         db.from('colaboradores').select('id, empresa_id, nome, token_acesso, ativo, criado_em').in('id', idsColab).eq('ativo', true),
         db.from('folgas').select('colaborador_id').eq('empresa_id', empresa.id).eq('data', hoje),
@@ -156,14 +160,14 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     await lembretesMentoria(empresa, inscricoes, ref, db, res)
 
     /* -------------------------- Meu dia (pessoal) -------------------------- */
-    if (donos.length) {
+    if (comTarefas && donos.length) {
       const { data: eus } = await db.from('colaboradores').select('id, empresa_id, nome, criado_em, dono_id, eh_dono').eq('empresa_id', empresa.id).eq('eh_dono', true).eq('ativo', true)
       for (const eu of eus ?? []) {
         const alvo = donos.filter((i) => i.dono_id === eu.dono_id)
         if (alvo.length) await lembretesPessoais(eu, empresa, alvo, ref, db, res)
       }
     }
-    if (donos.length && tipos.resumo && diaFechado(hoje, empresa.horario_fechamento, ref)) {
+    if (comTarefas && donos.length && tipos.resumo && diaFechado(hoje, empresa.horario_fechamento, ref)) {
       const passou = -minutosParaFechamento(empresa.horario_fechamento, ref)
       if (passou >= 0 && passou <= JANELA_RESUMO_MIN) {
         await garantirResumoDiario(empresa)
@@ -209,6 +213,27 @@ async function avisoVencimentoUnidade(empresa: Empresa, hoje: string, db: Db, re
   const n = await enviar(alvosDoDono(inscricoes, marca), msg, db)
   res.enviados += n
   res.detalhes.push(`unidade-vence ${empresa.nome} (${dias}d): ${n}`)
+}
+
+/** Tarefix (anual) perto de vencer: avisa o dono (uma vez por etapa). */
+export function textoVencimentoTarefix(dias: number): { titulo: string; corpo: string } | null {
+  const renovar = 'Renove por R$ 47/ano no painel.'
+  if (dias === 30) return { titulo: 'Seu Tarefix vence em 30 dias', corpo: `${renovar} Renovando antes, o novo ano soma ao que falta.` }
+  if (dias === 7) return { titulo: 'Seu Tarefix vence em 7 dias', corpo: `${renovar} A equipe continua usando sem parar.` }
+  if (dias === 1) return { titulo: 'Seu Tarefix vence amanhã', corpo: renovar }
+  if (dias === 0) return { titulo: 'Seu Tarefix vence hoje', corpo: `${renovar} Ele ainda funciona por ${TOLERANCIA_TAREFIX_DIAS} dias.` }
+  if (dias === -(TOLERANCIA_TAREFIX_DIAS + 1)) return { titulo: 'Seu Tarefix foi pausado', corpo: `As tarefas da equipe param até renovar. ${renovar}` }
+  return null
+}
+
+async function avisoVencimentoTarefix(empresa: Empresa, hoje: string, db: Db, res: ResultadoTick) {
+  const dias = diasDoTarefix(empresa, hoje)
+  const texto = dias === null ? null : textoVencimentoTarefix(dias)
+  if (!texto || !(await marcarEnviado(`tarefix-vence:${empresa.id}:${empresa.tarefix_ate}:${dias}`, empresa.id, db))) return
+  const { inscricoes } = await donosDaEmpresa(empresa.id, db)
+  const n = await enviar(alvosDoDono(inscricoes, 'tarefix'), { ...texto, url: '/tarefix/painel/renovar', tag: `tarefix-vence-${empresa.id}` }, db)
+  res.enviados += n
+  res.detalhes.push(`tarefix-vence ${empresa.nome} (${dias}d): ${n}`)
 }
 
 async function lembreteVespera(colaboradorId: string, chave: string, alvo: Inscricao[], url: string, hoje: string, empresaId: string, db: Db, res: ResultadoTick) {

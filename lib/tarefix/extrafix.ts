@@ -5,12 +5,14 @@ import { hojeSP, somarDias } from '@/lib/tarefix/datas'
  * - Liberado: empresas.extrafix = true e, se tiver data, ainda dentro da
  *   validade (assinatura anual). Sem data = liberado pelo admin, sem vencer.
  * - Conta só Extrafix: empresas.tarefix = false (as telas de tarefas somem).
+ * TAREFIX anual: empresas.tarefix_ate (sem data = não vence: conta do admin).
+ * Venceu, ainda roda por 3 dias de tolerância; depois as tarefas param.
  */
 export const NOME_EXTRAFIX = 'EXTRAFIX'
 /** Ícone das notificações do Extrafix (vendas e lembretes). */
 export const ICONE_EXTRAFIX = '/extrafix/icone-192.png'
 
-type EmpresaProdutos = { extrafix?: boolean | null; extrafix_ate?: string | null; tarefix?: boolean | null } | null | undefined
+type EmpresaProdutos = { extrafix?: boolean | null; extrafix_ate?: string | null; tarefix?: boolean | null; tarefix_ate?: string | null } | null | undefined
 
 export function extrafixLiberado(empresa: EmpresaProdutos, hoje: string = hojeSP()): boolean {
   if (empresa?.extrafix !== true) return false
@@ -22,9 +24,64 @@ export function extrafixVencido(empresa: EmpresaProdutos, hoje: string = hojeSP(
   return empresa?.extrafix === true && Boolean(empresa.extrafix_ate) && (empresa.extrafix_ate as string) < hoje
 }
 
-/** A empresa usa as tarefas do Tarefix? (conta só Extrafix = não) */
-export function tarefixLiberado(empresa: EmpresaProdutos): boolean {
-  return empresa?.tarefix !== false
+/** Dias de uso depois do vencimento do Tarefix (o tempo de renovar sem parar a equipe). */
+export const TOLERANCIA_TAREFIX_DIAS = 3
+/** A renovação do Tarefix aparece 30 dias antes de vencer. */
+export const JANELA_RENOVACAO_TAREFIX_DIAS = 30
+
+const diaUTC = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)))
+
+/** Dias até o Tarefix vencer (negativo: já venceu). null = não usa ou não vence. */
+export function diasDoTarefix(empresa: EmpresaProdutos, hoje: string = hojeSP()): number | null {
+  if (empresa?.tarefix === false || !empresa?.tarefix_ate) return null
+  return Math.round((diaUTC(empresa.tarefix_ate) - diaUTC(hoje)) / 86_400_000)
+}
+
+/** Tinha o Tarefix e venceu (passou a tolerância): as tarefas param até renovar. */
+export function tarefixVencido(empresa: EmpresaProdutos, hoje: string = hojeSP()): boolean {
+  return empresa?.tarefix !== false && Boolean(empresa?.tarefix_ate) && somarDias(empresa!.tarefix_ate as string, TOLERANCIA_TAREFIX_DIAS) < hoje
+}
+
+/** Já dá para renovar o Tarefix (vence em até 30 dias, ou venceu). */
+export function renovarTarefix(empresa: EmpresaProdutos, hoje: string = hojeSP()): boolean {
+  const d = diasDoTarefix(empresa, hoje)
+  return d !== null && d <= JANELA_RENOVACAO_TAREFIX_DIAS
+}
+
+/** Último dia de uso do Tarefix vencido (vencimento + tolerância). */
+export const ultimoDiaDoTarefix = (ate: string) => somarDias(ate, TOLERANCIA_TAREFIX_DIAS)
+
+/** A empresa usa as tarefas do Tarefix? (conta só Extrafix = não; Tarefix vencido = não) */
+export function tarefixLiberado(empresa: EmpresaProdutos, hoje: string = hojeSP()): boolean {
+  return empresa?.tarefix !== false && !tarefixVencido(empresa, hoje)
+}
+
+/**
+ * Como está o Tarefix da empresa: desligado (conta só Extrafix), sem
+ * vencimento (admin), em dia, perto de vencer (renovação aberta), vencido
+ * na tolerância (ainda roda) ou pausado (as tarefas pararam).
+ */
+export type SituacaoTarefix =
+  | { estado: 'desligado' | 'sem-vencimento' }
+  | { estado: 'em-dia' | 'renovar' | 'tolerancia' | 'pausado'; ate: string; dias: number; ultimoDia: string }
+
+export function situacaoDoTarefix(empresa: EmpresaProdutos, hoje: string = hojeSP()): SituacaoTarefix {
+  if (empresa?.tarefix === false) return { estado: 'desligado' }
+  if (!empresa?.tarefix_ate) return { estado: 'sem-vencimento' }
+  const ate = empresa.tarefix_ate
+  const dias = diasDoTarefix(empresa, hoje) as number
+  const estado = tarefixVencido(empresa, hoje) ? 'pausado' : dias < 0 ? 'tolerancia' : dias <= JANELA_RENOVACAO_TAREFIX_DIAS ? 'renovar' : 'em-dia'
+  return { estado, ate, dias, ultimoDia: ultimoDiaDoTarefix(ate) }
+}
+
+/** Tarefix vencido e sem o Extrafix: o painel mostra só a renovação. */
+export function painelPausado(empresa: EmpresaProdutos, hoje: string = hojeSP()): boolean {
+  return tarefixVencido(empresa, hoje) && !extrafixLiberado(empresa, hoje)
+}
+
+/** A marca do painel: Extrafix só quando é o Extrafix que está funcionando. */
+export function marcaDoPainel(empresa: EmpresaProdutos, hoje: string = hojeSP()): 'tarefix' | 'extrafix' {
+  return tarefixLiberado(empresa, hoje) || painelPausado(empresa, hoje) ? 'tarefix' : 'extrafix'
 }
 
 /** Nova validade de 1 ano: a partir de hoje, ou somando à que ainda não venceu. */

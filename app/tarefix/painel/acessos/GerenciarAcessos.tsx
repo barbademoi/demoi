@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react'
 import type { EmpresaAcesso, ResultadoConcessao } from '@/lib/tarefix/acessos'
 import { Erro, Interruptor, Modal, Vazio, useAcao, useAviso } from '@/components/tarefix/ui'
-import { concederAcessoAcao, definirAcessoAtivo, definirExtrafix, definirTarefix, renovarExtrafix } from './acoes'
+import { concederAcessoAcao, definirAcessoAtivo, definirExtrafix, definirTarefix, renovarExtrafix, renovarTarefixAdmin, tarefixSemVencer } from './acoes'
 
 const dataBR = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
 
@@ -102,7 +102,13 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
                 <div className="mt-2">
                   <Interruptor
                     rotulo={e.tarefix ? '📋 Tarefix (tarefas) liberado' : '📋 Tarefix (tarefas) desligado'}
-                    descricao={e.tarefix ? 'A empresa usa as tarefas da equipe.' : 'Conta só Extrafix. Ligar mostra também as tarefas no painel.'}
+                    descricao={
+                      e.tarefix
+                        ? e.tarefix_ate
+                          ? `Tarefix ${e.tarefix_ate < hoje ? 'venceu em' : 'vale até'} ${e.tarefix_ate.split('-').reverse().join('/')}.`
+                          : 'A empresa usa as tarefas da equipe, sem vencimento.'
+                        : 'Conta só Extrafix. Ligar mostra também as tarefas no painel.'
+                    }
                     ligado={e.tarefix}
                     desabilitado={status.pendente}
                     aoMudar={(v) => {
@@ -110,6 +116,23 @@ export function GerenciarAcessos({ lista }: { lista: EmpresaAcesso[] }) {
                       status.rodar(() => definirTarefix(e.id, v), () => aviso.mostrar(v ? 'Tarefix ligado' : 'Tarefix desligado'))
                     }}
                   />
+                  {e.tarefix && (
+                    <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1">
+                      <button type="button" className="text-sm font-bold text-tf-marca-texto underline" disabled={status.pendente} onClick={() => status.rodar(() => renovarTarefixAdmin(e.id), () => aviso.mostrar(`Tarefix de ${e.nome} renovado por mais 1 ano`))}>
+                        + 1 ano de Tarefix
+                      </button>
+                      {e.tarefix_ate && (
+                        <button
+                          type="button"
+                          className="text-sm font-bold text-tf-suave underline"
+                          disabled={status.pendente}
+                          onClick={() => confirm(`Tirar o vencimento do Tarefix de ${e.nome}? Ele fica liberado sem prazo.`) && status.rodar(() => tarefixSemVencer(e.id), () => aviso.mostrar('Tarefix sem vencimento'))}
+                        >
+                          Sem vencer
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
               {!e.minha && (

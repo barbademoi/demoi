@@ -31,7 +31,7 @@ export const RESUMO_DO_APP: Record<AppId, string> = {
   extrafix: 'Mais extras vendidos por barbeiro',
 }
 
-type EmpresaTarefix = { ativo?: boolean | null; tarefix?: boolean | null; extrafix?: boolean | null; extrafix_ate?: string | null } | null
+type EmpresaTarefix = { ativo?: boolean | null; tarefix?: boolean | null; tarefix_ate?: string | null; extrafix?: boolean | null; extrafix_ate?: string | null } | null
 
 /** Junta o que veio do banco. Erro de leitura conta como "tem": melhor não ofertar do que ofertar o que a pessoa já paga. */
 export function appsDasFontes(
@@ -41,7 +41,7 @@ export function appsDasFontes(
   const clienteBarbermeta = Boolean(f.usuario) || Boolean(f.erroUsuario)
   const barbermeta = Boolean(f.erroUsuario) || (f.usuario ? avaliarAcesso(f.usuario, agora).liberado : false)
   const empresaAtiva = f.temDono && Boolean(f.empresa) && f.empresa?.ativo !== false
-  const tarefix = Boolean(f.erroTarefix) || (empresaAtiva && tarefixLiberado(f.empresa))
+  const tarefix = Boolean(f.erroTarefix) || (empresaAtiva && tarefixLiberado(f.empresa, hojeSP(agora)))
   const extrafix = Boolean(f.erroTarefix) || (empresaAtiva && extrafixLiberado(f.empresa, hojeSP(agora)))
   return { barbermeta, tarefix, extrafix, clienteBarbermeta, tarefixEmAnalise: !tarefix && f.licencaTarefix === 'pending' }
 }
@@ -107,7 +107,7 @@ export function textoDaOferta(app: AppId, onde: AppId, agora: Date = new Date())
   if (app === 'tarefix')
     return {
       titulo: 'Tarefix: a rotina da equipe no piloto automático',
-      texto: 'Tarefas da equipe no celular, com horário, prova com foto e um painel que mostra quem cumpriu. R$ 47, pagamento único.',
+      texto: 'Tarefas da equipe no celular, com horário, prova com foto e um painel que mostra quem cumpriu. R$ 47 por ano, sem mensalidade.',
       botao: 'Conhecer o Tarefix',
     }
   return {

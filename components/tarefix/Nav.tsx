@@ -19,6 +19,7 @@ const I_MEU_DIA = { href: '/tarefix/painel/meu-dia', rotulo: 'Meu dia', icone: '
 const I_VENDAS = { href: '/tarefix/painel/vendas', rotulo: 'EXTRAFIX', icone: 'M3 3v18h18M7 15l4-4 3 3 5-6' }
 /** EXTRAFIX bloqueado (sem liberação do admin): cadeado no lugar do gráfico. */
 const I_VENDAS_BLOQUEADO = { ...I_VENDAS, icone: 'M6 11h12a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6a2 2 0 012-2zM8 11V7a4 4 0 018 0v4' }
+const I_UNIDADES = { href: '/tarefix/painel/unidades', rotulo: 'Unidades', icone: 'M3 21V10l5-4 5 4v11M6 21v-5h4v5M13 21h8V9l-4-3-2.5 2M16 13h2M16 17h2' }
 const I_MAIS = { href: '/tarefix/painel/mais', rotulo: 'Mais', icone: 'M5 12h.01M12 12h.01M19 12h.01' }
 // Conta só EXTRAFIX (comprou só o plano de vendas): menu só do Extrafix
 const X_HOJE = { href: '/tarefix/painel/vendas', rotulo: 'Hoje', icone: 'M4 12l8-8 8 8M6 10v10h12V10' }
@@ -105,8 +106,10 @@ export function Nav({
   unidades?: UnidadeMenu[]
 }) {
   const pathname = usePathname() ?? ''
-  const base = equipe ? [ITENS[0], I_MEU_DIA, ...ITENS.slice(1, 5), extrafix ? I_VENDAS : I_VENDAS_BLOQUEADO, ...ITENS.slice(5)] : [I_MEU_DIA, ITENS[4], ITENS[3], ITENS[6]]
-  const itens = soExtrafix ? [X_HOJE, X_MES, X_PLANOS, X_CATALOGO, X_COMO, ITENS[3], ITENS[6]] : [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA]
+  const base = equipe ? [ITENS[0], I_MEU_DIA, ...ITENS.slice(1, 5), extrafix ? I_VENDAS : I_VENDAS_BLOQUEADO, ITENS[5], I_UNIDADES, ITENS[6]] : [I_MEU_DIA, ITENS[4], ITENS[3], I_UNIDADES, ITENS[6]]
+  const itens = soExtrafix ? [X_HOJE, X_MES, X_PLANOS, X_CATALOGO, X_COMO, ITENS[3], I_UNIDADES, ITENS[6]] : [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA]
+  // Unidades no menu: "+ nova" para quem tem uma barbearia só; o total para quem tem várias
+  const totalUnidades = unidades?.length ?? 0
   const celular = soExtrafix ? [X_HOJE, X_PLANOS, X_CATALOGO, ITENS[3], ITENS[6]] : equipe ? ITENS_CELULAR : ITENS_CELULAR_SOLO
   return (
     <>
@@ -140,6 +143,13 @@ export function Nav({
             >
               <Icone d={i.icone} />
               {i.rotulo}
+              {i.href === I_UNIDADES.href && totalUnidades > 0 && (
+                <span
+                  className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-extrabold ${totalUnidades === 1 ? 'bg-tf-marca text-white' : 'bg-tf-marca-clara text-tf-marca-texto'}`}
+                >
+                  {totalUnidades === 1 ? '+ nova' : totalUnidades}
+                </span>
+              )}
             </Link>
           ))}
         </nav>

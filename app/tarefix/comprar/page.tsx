@@ -7,10 +7,10 @@ import FormCheckout from '@/components/comprar/FormCheckout'
 
 export const metadata: Metadata = {
   title: 'Tarefix: a rotina do seu negócio no piloto automático',
-  description: 'Tarefas da equipe no celular, com horário, prova com foto e um painel que mostra quem cumpriu. R$ 47, pagamento único.',
+  description: 'Tarefas da equipe no celular, com horário, prova com foto e um painel que mostra quem cumpriu. R$ 47 por ano, sem mensalidade.',
   openGraph: {
     title: 'Tarefix: pare de cobrar a equipe no grupo',
-    description: 'Tarefas da equipe no celular, com prova e acompanhamento em tempo real. R$ 47, pagamento único.',
+    description: 'Tarefas da equipe no celular, com prova e acompanhamento em tempo real. R$ 47 por ano, sem mensalidade.',
     images: ['/tarefix/vendas/painel.jpg'],
   },
 }
@@ -44,7 +44,9 @@ const RECURSOS = [
 const FAQ = [
   ['Precisa baixar aplicativo?', 'Não. Funciona no navegador de qualquer celular. Se quiser, dá para colocar o ícone na tela de início, como um app.'],
   ['Como a equipe entra?', 'Cada colaborador recebe um link próprio e um PIN de 4 números. Ele vê só as tarefas dele.'],
-  ['Tem mensalidade?', 'Não. São R$ 47 uma única vez.'],
+  ['Tem mensalidade?', 'Não. São R$ 47 por ano: você paga uma vez e usa 12 meses. Dá menos de R$ 4 por mês.'],
+  ['E depois de 1 ano?', 'Perto de vencer, eu te aviso no celular e você renova por R$ 47 dentro do painel, em 1 minuto. Não tem cobrança automática: se não renovar, as tarefas pausam e tudo fica guardado (equipe, tarefas e histórico).'],
+  ['Tenho mais de uma loja. Serve?', 'Serve. No mesmo login você adiciona outras unidades, cada uma com a sua equipe e as suas tarefas, e troca entre elas num toque. Cada unidade custa R$ 47 por ano.'],
   ['Como pago?', 'Pix ou cartão de crédito, no checkout seguro da InfinitePay.'],
   ['Como recebo o acesso?', 'Na hora: assim que o pagamento é aprovado, o seu login aparece na tela e chega no seu e-mail, com uma senha provisória.'],
   ['Serve para o meu tipo de negócio?', 'Sim. Qualquer rotina que se repete vira tarefa: abrir e fechar, limpeza, estoque, atendimento, redes sociais, caixa, relatórios… em qualquer função e qualquer ramo.'],
@@ -98,7 +100,7 @@ export default async function Comprar() {
               Quero organizar meu negócio
             </a>
             <span className="text-center text-sm text-tf-suave sm:text-left">
-              <b className="text-tf-texto">R$ 47</b> · pagamento único
+              <b className="text-tf-texto">R$ 47 por ano</b> · sem mensalidade
             </span>
           </div>
         </div>
@@ -174,11 +176,13 @@ export default async function Comprar() {
         <div className="mx-auto grid max-w-5xl gap-10 px-4 md:grid-cols-2 md:items-start">
           <div className="text-white">
             <h2 className="text-3xl font-black tracking-tight sm:text-4xl">Organize sua rotina hoje</h2>
-            <p className="mt-4 text-lg leading-relaxed text-white/80">Menos do que um almoço fora. Uma vez só, sem mensalidade.</p>
+            <p className="mt-4 text-lg leading-relaxed text-white/80">Menos do que um almoço fora, por um ano inteiro. Sem mensalidade e sem cobrança automática.</p>
             <div className="mt-8 rounded-3xl border border-white/15 bg-white/5 p-6">
               <p className="text-white/70">Tarefix completo</p>
-              <p className="mt-1 text-5xl font-black">R$ 47</p>
-              <p className="mt-1 text-white/70">pagamento único · Pix ou cartão</p>
+              <p className="mt-1 text-5xl font-black">
+                R$ 47<span className="text-xl font-bold text-white/70"> /ano</span>
+              </p>
+              <p className="mt-1 text-white/70">1 ano de acesso · menos de R$ 4 por mês · Pix ou cartão</p>
               <ul className="mt-6 space-y-2 text-white/85">
                 {['Equipe com link e PIN', 'Tarefas com horário, checklist e foto', 'Painel em tempo real', 'Lembretes no celular', 'Bônus por desempenho', 'Meu dia para o dono'].map((x) => (
                   <li key={x} className="flex gap-2">
@@ -192,7 +196,7 @@ export default async function Comprar() {
           <FormCheckout
             produto="tarefix"
             tema="escuro"
-            botao="Quero o Tarefix · R$ 47"
+            botao="Quero o Tarefix · R$ 47 por ano"
             emailFixo={conta?.email ?? null}
             inicial={{ nome: conta?.nome, empresa: conta?.empresa, whatsapp: conta?.whatsapp }}
           />
@@ -220,7 +224,7 @@ export default async function Comprar() {
       {/* CTA fixo no celular */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-tf-borda bg-tf-card/95 p-3 backdrop-blur md:hidden">
         <a href="#comprar" className="tf-botao w-full">
-          Quero o Tarefix por R$ 47
+          Quero o Tarefix · R$ 47 por ano
         </a>
       </div>
     </main>

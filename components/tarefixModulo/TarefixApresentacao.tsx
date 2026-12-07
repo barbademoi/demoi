@@ -248,8 +248,8 @@ export default function TarefixApresentacao({
             <div className="mt-6 space-y-3">
               <div className="rounded-2xl border border-[#5B3DF5]/40 bg-[#5B3DF5]/10 p-4 text-center">
                 <p className="text-sm text-[#d4d1e6]">Tudo isso por</p>
-                <p className="font-serif text-4xl text-white">R$ 47</p>
-                <p className="text-sm text-[#a9a5c2]">pagamento único · sem mensalidade</p>
+                <p className="font-serif text-4xl text-white">R$ 47 por ano</p>
+                <p className="text-sm text-[#a9a5c2]">menos de R$ 4 por mês · sem mensalidade</p>
               </div>
               {rodape}
               <button type="button" onClick={() => setI(i - 1)} className="w-full py-2 text-center text-sm font-semibold text-[#a9a5c2] hover:text-white">

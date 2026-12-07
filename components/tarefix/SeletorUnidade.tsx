@@ -46,12 +46,20 @@ export function SeletorUnidade({ atualId, unidades, compacto = false }: { atualI
         onClick={() => setAberto((a) => !a)}
         aria-haspopup="menu"
         aria-expanded={aberto}
-        aria-label={varias ? `Barbearia aberta: ${atual.nome}. Trocar de unidade` : `${atual.nome}. Unidades`}
+        aria-label={varias ? `Barbearia aberta: ${atual.nome}. Trocar de unidade` : `${atual.nome}. Adicionar outra unidade`}
         className={`flex min-h-[44px] max-w-full items-center gap-1 rounded-xl text-left transition hover:bg-tf-marca-clara/60 ${
           compacto ? 'px-2 text-sm text-tf-suave' : 'w-full px-2 text-sm text-tf-suave'
         }`}
       >
         <span className={`truncate ${varias ? 'font-bold text-tf-texto' : ''}`}>{atual.nome}</span>
+        {/* uma barbearia só: o "+" mostra que dá para adicionar outra */}
+        {!varias && (
+          <span
+            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-extrabold leading-none ${compacto ? 'bg-tf-marca text-white' : 'bg-tf-marca-clara text-tf-marca-texto'}`}
+          >
+            {compacto ? '+' : '+ unidade'}
+          </span>
+        )}
         <svg viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 transition ${aberto ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M6 9l6 6 6-6" />
         </svg>

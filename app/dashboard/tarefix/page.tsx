@@ -113,7 +113,7 @@ export default async function TarefixModuloPage() {
                     ))}
                   </ul>
                   <p className="border-t border-border px-5 py-4 text-sm text-text-muted sm:px-7">
-                    <span className="text-primary">✓</span> Pagamento único de {TAREFIX_PRICE_LABEL}: sem mensalidade do Tarefix.
+                    <span className="text-primary">✓</span> {TAREFIX_PRICE_LABEL} por ano, sem mensalidade e sem cobrança automática. Perto de vencer, você renova no próprio Tarefix.
                   </p>
                 </div>
                 {status === 'rejected' && (
@@ -141,12 +141,12 @@ export default async function TarefixModuloPage() {
                   <>
                     <div className="mb-3 flex items-end gap-2 px-1">
                       <strong className="font-serif text-4xl text-text">R$ 47</strong>
-                      <span className="pb-1 text-sm text-text-muted">pagamento único, sem mensalidade</span>
+                      <span className="pb-1 text-sm text-text-muted">por ano · menos de R$ 4 por mês</span>
                     </div>
                     <FormCheckout
                       produto="tarefix"
                       tema="escuro"
-                      botao="Liberar o Tarefix · R$ 47"
+                      botao="Liberar o Tarefix · R$ 47 por ano"
                       campoEmpresa="Nome da barbearia"
                       emailFixo={user.email ?? null}
                       inicial={{ nome: conta?.nome, empresa: nome, whatsapp: conta?.whatsapp }}

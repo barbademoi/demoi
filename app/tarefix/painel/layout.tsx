@@ -9,7 +9,11 @@ import { ehAdmin } from '@/lib/tarefix/acessos'
 import { contarEquipe } from '@/lib/tarefix/meuDia'
 import { SincronizarPushDono } from '@/components/tarefix/SincronizarPushDono'
 import { LogoExtrafix } from '@/components/extrafix/Logo'
-import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
+import { extrafixLiberado, marcaDoPainel, painelPausado, situacaoDoTarefix, tarefixLiberado } from '@/lib/tarefix/extrafix'
+import { AvisoRenovarTarefix, RenovarTarefix } from '@/components/tarefix/RenovarTarefix'
+import { BotaoSair } from '@/components/tarefix/BotaoSair'
+import { CartaoNovaUnidade } from '@/components/tarefix/CartaoNovaUnidade'
+import { hojeSP } from '@/lib/tarefix/datas'
 import OfertaAppsPopup from '@/components/apps/OfertaAppsPopup'
 import MeusApps from '@/components/apps/MeusApps'
 import { appsDaConta } from '@/lib/apps/conta'
@@ -20,7 +24,7 @@ export const dynamic = 'force-dynamic'
 /** Conta só Extrafix: título, ícone e "tela inicial" com o nome Extrafix. */
 export async function generateMetadata(): Promise<Metadata> {
   const s = await sessaoDono()
-  if (typeof s === 'string' || tarefixLiberado(s.empresa)) return {}
+  if (typeof s === 'string' || marcaDoPainel(s.empresa) === 'tarefix') return {}
   return { title: { default: 'Extrafix', template: '%s · Extrafix' }, ...metadataExtrafix('/extrafix/manifest.webmanifest') }
 }
 
@@ -30,14 +34,33 @@ export default async function PainelLayout({ children }: { children: React.React
   // Resumo do fechamento (sem cron): gravado na primeira abertura do painel depois do horário.
   await garantirResumoDiario(empresa)
   const [naoLidos, admin, equipe, apps] = await Promise.all([contarAvisosNaoLidos(empresa.id), ehAdmin(userId), contarEquipe(empresa.id), appsDaConta(userId).catch(() => null)])
-  const onde = tarefixLiberado(empresa) ? 'tarefix' : 'extrafix'
+  const hoje = hojeSP()
+  const onde = marcaDoPainel(empresa, hoje)
+  const situacao = situacaoDoTarefix(empresa, hoje)
+  // Tarefix vencido (passou a tolerância) e sem o Extrafix: o painel é só a renovação
+  if (painelPausado(empresa, hoje)) {
+    return (
+      <div className="min-h-dvh">
+        <header className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 pt-5 lg:px-8">
+          <Logo className="text-2xl" />
+          <SeletorUnidade atualId={empresa.id} unidades={unidades} compacto />
+        </header>
+        <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 lg:px-8">
+          <RenovarTarefix situacao={situacao} hoje={hoje} barbearia={empresa.nome} extrafix={false} voltar={false} />
+          <div className="mx-auto mt-4 max-w-md">
+            <BotaoSair className="tf-botao2 w-full" rotulo="Sair da conta" />
+          </div>
+        </main>
+      </div>
+    )
+  }
   return (
-    <div className="min-h-dvh lg:pl-60" data-marca={tarefixLiberado(empresa) ? undefined : 'extrafix'}>
+    <div className="min-h-dvh lg:pl-60" data-marca={onde === 'tarefix' ? undefined : 'extrafix'}>
       <SincronizarPushDono />
       {/* oferta cruzada: o app que a conta ainda não tem (BarberMeta, Tarefix ou Extrafix) */}
       <OfertaAppsPopup onde={onde} paginas={['/tarefix/painel', '/tarefix/painel/*']} tem={apps} />
       <header className="flex items-center justify-between px-4 pt-5 lg:hidden">
-        {tarefixLiberado(empresa) ? <Logo className="text-2xl" /> : <LogoExtrafix tamanho={22} sobre="claro" />}
+        {onde === 'tarefix' ? <Logo className="text-2xl" /> : <LogoExtrafix tamanho={22} sobre="claro" />}
         <div className="flex min-w-0 items-center gap-2">
           <SeletorUnidade atualId={empresa.id} unidades={unidades} compacto />
           <BotaoAtualizar intervaloSeg={60} />
@@ -60,7 +83,15 @@ export default async function PainelLayout({ children }: { children: React.React
         empresaId={empresa.id}
         unidades={unidades}
       />
-      <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 lg:px-8 lg:pb-12 lg:pt-10">{children}</main>
+      <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 lg:px-8 lg:pb-12 lg:pt-10">
+        {/* Tarefix anual: perto de vencer, vencido na tolerância ou pausado (com o Extrafix ativo) */}
+        <div className="mb-4 empty:hidden">
+          <AvisoRenovarTarefix situacao={situacao} />
+        </div>
+        {/* uma barbearia só: convite para adicionar outra (só na tela inicial; "Agora não" some por 30 dias) */}
+        <CartaoNovaUnidade mostrar={unidades.length === 1} app={onde} />
+        {children}
+      </main>
     </div>
   )
 }

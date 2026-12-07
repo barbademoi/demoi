@@ -116,8 +116,18 @@ export function linhasDoAcesso(d: DadosAcesso): { abertura: string; login: strin
       garantia: null,
     }
   }
+  // Tarefix (anual): a validade vem como AAAA-MM-DD
+  const ateTf = d.validoAte && /^\d{4}-\d{2}-\d{2}$/.test(d.validoAte) ? dataDaUnidade(d.validoAte) : ''
+  if (d.renovou) {
+    return {
+      abertura: `Seu pagamento foi aprovado e o seu Tarefix foi renovado${ateTf ? `: vale até ${ateTf}` : ' por mais 1 ano'}.`,
+      login: [`Conta: ${d.email}`, 'Senha: a mesma de sempre.'],
+      passo: 'A equipe continua usando normalmente, sem perder nada. Se o painel estiver aberto, atualize a página. Perto do próximo vencimento eu te aviso.',
+      garantia: null,
+    }
+  }
   return {
-    abertura: 'Seu pagamento foi aprovado e o seu Tarefix já está liberado.',
+    abertura: `Seu pagamento foi aprovado e o seu Tarefix já está liberado${ateTf ? ` por 1 ano (até ${ateTf})` : ''}.`,
     login: d.clienteBarbermeta ? [`E-mail: ${d.email}`, 'Senha: a mesma do BarberMeta.'] : [`E-mail: ${d.email}`, senha],
     passo: `Primeiro passo: abra o link no celular, coloque o Tarefix na tela inicial (iPhone: Compartilhar → Adicionar à Tela de Início · Android: menu ⋮ → Instalar app) e cadastre a equipe e as primeiras tarefas.${d.senha && !d.clienteBarbermeta ? ' Para trocar a senha: Ajustes → Conta.' : ''}`,
     garantia: null,
@@ -134,7 +144,7 @@ export function assuntoDoAcesso(d: DadosAcesso): string {
     if (u?.oferta) return `O ${NOME_APP[u.oferta]} e a unidade ${u.nome || 'nova'} estão prontos`
     return u?.nome ? `A unidade ${u.nome} está pronta` : 'Sua unidade nova está pronta'
   }
-  return 'Seu acesso ao Tarefix está liberado'
+  return d.renovou ? 'Seu Tarefix foi renovado' : 'Seu acesso ao Tarefix está liberado'
 }
 
 export function emailDoAcessoCompra(d: DadosAcesso): { assunto: string; html: string; texto: string } {
