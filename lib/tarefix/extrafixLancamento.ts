@@ -141,3 +141,28 @@ export function dataHoraSP(d: Date): string {
   const sp = relogioSP(d)
   return `${p2(sp.getUTCDate())}/${p2(sp.getUTCMonth() + 1)} às ${p2(sp.getUTCHours())}:${p2(sp.getUTCMinutes())}`
 }
+
+/** Fim da chamada ao vivo da implantação (8h30 + 2h). */
+export const FIM_DA_LIVE = new Date(new Date(LANCAMENTO.aoVivo).getTime() + 2 * 3600_000)
+
+/** A chamada ao vivo já acabou? (depois dela, quem era do ao vivo também fica com a aula) */
+export function aoVivoJaFoi(agora: Date = new Date()): boolean {
+  return agora >= FIM_DA_LIVE
+}
+
+/**
+ * A aula de como usar (vídeo do YouTube, dentro do app, em Vendas → aula) ficou
+ * prometida até a manhã de terça, 08/12. O link o admin cola em Acessos.
+ */
+export const AULA_ATE = new Date('2026-12-08T12:00:00-03:00')
+
+/** "até amanhã (terça, 08/12) de manhã" · "ainda hoje de manhã" · "em breve" */
+export function prazoDaAula(agora: Date = new Date()): string {
+  if (agora >= AULA_ATE) return 'em breve'
+  const dia = (d: Date) => relogioSP(d).toISOString().slice(0, 10)
+  const hoje = dia(agora)
+  const diaDaAula = dia(AULA_ATE)
+  if (hoje === diaDaAula) return 'ainda hoje de manhã'
+  const vespera = dia(new Date(AULA_ATE.getTime() - 24 * 3600_000))
+  return hoje === vespera ? 'até amanhã (terça, 08/12) de manhã' : 'até terça, 08/12, de manhã'
+}

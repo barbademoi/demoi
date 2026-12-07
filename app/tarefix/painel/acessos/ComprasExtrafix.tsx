@@ -58,7 +58,7 @@ function Etiqueta({ children, forte }: { children: React.ReactNode; forte?: bool
   return <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${forte ? 'bg-tf-texto text-tf-fundo' : 'bg-tf-fundo text-tf-suave'}`}>{children}</span>
 }
 
-/** Painel de Acessos (admin): compras do Extrafix (aprovar, garantia, ao vivo, gravação e configuração). */
+/** Painel de Acessos (admin): compras do Extrafix (aprovar, garantia, ao vivo, aula de como usar e configuração). */
 export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: CompraTela[]; config: Config; erroCheckout: { texto: string; em: string } | null }) {
   // pagas na InfinitePay primeiro (é só aprovar); depois as do Pix manual; por último quem abriu o checkout e não pagou
   const ordem = (c: CompraTela) => (c.pago ? 0 : c.forma === 'checkout' ? 2 : 1)
@@ -69,7 +69,8 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
   const canceladas = compras.filter((c) => c.status === 'reembolsada')
   const lista: CompraDaLista[] = compras.map((c) => ({ dono: c.nome, barbearia: c.empresa, whatsapp: c.whatsapp, implantacao: implantacaoDe(c), status: c.status }))
   const doAoVivo = listaAoVivo(lista)
-  const daGravacao = aprovadas.filter((c) => implantacaoDe(c) === 'gravacao')
+  // a aula de como usar vai pra todos os aprovados (a live não foi gravada)
+  const daGravacao = aprovadas
   const [aprovada, setAprovada] = useState<{ mensagem: string; linkWhats: string; nome: string; senha: string | null; emailEnviado: boolean; titulo: string } | null>(null)
   const [cfg, setCfg] = useState<Config>(config)
   const [linkTeste, setLinkTeste] = useState<string | null>(null)
@@ -270,11 +271,11 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
         )}
       </div>
 
-      {/* gravação */}
+      {/* aula de como usar */}
       {cfg.video.trim() && daGravacao.length > 0 && (
         <details className="tf-cartao p-4">
-          <summary className="cursor-pointer font-extrabold">Mandar a gravação ({daGravacao.length})</summary>
-          <p className="mt-1 text-sm text-tf-suave">Quem fez o pedido depois das 8h de segunda. Toque no nome para abrir o WhatsApp com a mensagem pronta.</p>
+          <summary className="cursor-pointer font-extrabold">Mandar a aula de como usar ({daGravacao.length})</summary>
+          <p className="mt-1 text-sm text-tf-suave">Todos os compradores aprovados. Toque em WhatsApp para abrir a mensagem pronta.</p>
           <ul className="mt-3 divide-y divide-tf-borda">
             {daGravacao.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
@@ -371,14 +372,14 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
 
       {/* configuração */}
       <details className="tf-cartao p-4">
-        <summary className="cursor-pointer font-extrabold">Configuração do Extrafix (checkout, gravação, Pix e cartão)</summary>
+        <summary className="cursor-pointer font-extrabold">Configuração do Extrafix (checkout, aula, Pix e cartão)</summary>
         <form
           className="mt-3 space-y-3"
           onSubmit={(e) => {
             e.preventDefault()
             acao.rodar(async () => {
               const r = await salvarConfigExtrafixAcao(cfg)
-              if (r.ok) aviso.mostrar(r.avisados ? `Salvo · gravação avisada em ${r.avisados} celular(es)` : 'Configuração salva')
+              if (r.ok) aviso.mostrar(r.avisados ? `Salvo · aula avisada em ${r.avisados} celular(es)` : 'Configuração salva')
               return r
             })
           }}
@@ -421,10 +422,10 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
           </div>
           <div>
             <label className="tf-rotulo" htmlFor="cfg-video">
-              Link da gravação da implantação
+              Link da aula de como usar (YouTube)
             </label>
             <input id="cfg-video" className="tf-campo" inputMode="url" placeholder="https://youtu.be/…" value={cfg.video} onChange={(e) => setCfg({ ...cfg, video: e.target.value })} />
-            <p className="mt-1 text-xs text-tf-suave">Ao salvar pela primeira vez: aparece o card “Implantação gravada” pra todos os compradores e quem pediu depois das 8h de segunda recebe o aviso no celular. As próximas aprovações já levam o link.</p>
+            <p className="mt-1 text-xs text-tf-suave">Pode ser vídeo não listado. Ao salvar pela primeira vez, a aula aparece dentro do app (no topo da tela de vendas, com o player do YouTube) e todos os compradores recebem o aviso no celular. As próximas aprovações já levam o link.</p>
           </div>
           <div>
             <label className="tf-rotulo" htmlFor="cfg-cartao">

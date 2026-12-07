@@ -26,6 +26,7 @@ export default async function Mais() {
   const LINKS_COM_EXTRAFIX = [
     { href: '/tarefix/painel/vendas', titulo: extrafix ? 'EXTRAFIX' : '🔒 EXTRAFIX', texto: extrafix ? 'Plano de vendas: vendas de hoje e do mês, metas e lembrete de hora em hora' : 'Plano de vendas da equipe · em breve' },
     ...(extrafix ? [{ href: '/tarefix/painel/vendas/como-usar', titulo: 'Como usar o EXTRAFIX', texto: 'Passo a passo com as telas e por que funciona' }] : []),
+    ...(extrafix ? [{ href: '/tarefix/painel/vendas/como-montar', titulo: 'Aula de como usar o EXTRAFIX', texto: 'O vídeo do catálogo ao plano de cada barbeiro' }] : []),
     ...LINKS,
   ]
   const apps = await appsDaConta(userId).catch(() => null)

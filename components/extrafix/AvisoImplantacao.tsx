@@ -1,8 +1,7 @@
 import Link from 'next/link'
-import { LANCAMENTO } from '@/lib/tarefix/extrafixLancamento'
+import { FIM_DA_LIVE, LANCAMENTO, prazoDaAula } from '@/lib/tarefix/extrafixLancamento'
 
 const AO_VIVO = new Date(LANCAMENTO.aoVivo)
-const FIM_DA_LIVE = new Date(AO_VIVO.getTime() + 2 * 3600_000)
 /** O aviso de boas-vindas some quando acaba a segunda da implantação. */
 export const FIM_DO_AVISO = new Date(new Date(LANCAMENTO.fechamento).getTime() + 60_000)
 
@@ -16,23 +15,21 @@ export function momentoImplantacao(agora: Date): MomentoImplantacao {
   return 'depois'
 }
 
-/** Texto da implantação ao vivo conforme o momento (null depois da segunda). */
-export function textoImplantacao(agora: Date): { titulo: string; texto: string } | null {
+/** Texto da implantação conforme o momento. Depois da live: a aula de como usar (null quando ela já está no app). */
+export function textoImplantacao(agora: Date, video = false): { titulo: string; texto: string } | null {
   switch (momentoImplantacao(agora)) {
     case 'antes':
       return { titulo: 'Implantação ao vivo comigo', texto: 'Segunda, 07/12, às 8h30, pelo Google Meet. O link chega no seu WhatsApp no domingo à noite.' }
     case 'agora':
       return { titulo: 'A implantação ao vivo é agora', texto: 'Começou às 8h30, pelo Google Meet. O link está no seu WhatsApp.' }
-    case 'hoje':
-      return { titulo: 'A implantação ao vivo foi hoje', texto: 'A gravação entra no Como usar assim que ficar pronta.' }
     default:
-      return null
+      return video ? null : { titulo: 'Aula de como usar', texto: `Entra aqui no app ${prazoDaAula(agora)}: o vídeo do catálogo ao plano de cada barbeiro.` }
   }
 }
 
-/** Cartão da implantação (ao vivo até segunda; depois, a gravação, se já tiver). */
-export function AvisoImplantacao({ agora, video, comBotaoGuia, embutido = false }: { agora: Date; video: boolean; comBotaoGuia: boolean; embutido?: boolean }) {
-  const t = textoImplantacao(agora)
+/** Cartão da implantação (ao vivo até segunda; depois, a aula de como usar: o prazo ou o botão de assistir). */
+export function AvisoImplantacao({ agora, video, comBotaoGuia, embutido = false, semAula = false }: { agora: Date; video: boolean; comBotaoGuia: boolean; embutido?: boolean; /** a tela já tem o card da aula */ semAula?: boolean }) {
+  const t = semAula && momentoImplantacao(agora) !== 'antes' && momentoImplantacao(agora) !== 'agora' ? null : textoImplantacao(agora, video)
   if (!t && !video && !comBotaoGuia) return null
   return (
     <div className={`space-y-3 text-white ${embutido ? 'border-t border-white/15 pt-4' : 'rounded-3xl bg-[#0B0B0C] p-5'}`}>
@@ -47,12 +44,12 @@ export function AvisoImplantacao({ agora, video, comBotaoGuia, embutido = false 
           </div>
         </div>
       ) : null}
-      {video && (
+      {video && !semAula && (
         <Link href="/tarefix/painel/vendas/como-montar" className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 font-bold">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#39FF14] text-[#0B0B0C]" aria-hidden>
             ▶
           </span>
-          Assistir a gravação da implantação
+          Assistir a aula de como usar
         </Link>
       )}
       {comBotaoGuia && (

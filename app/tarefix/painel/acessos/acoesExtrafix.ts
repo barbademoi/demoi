@@ -79,7 +79,7 @@ export async function cancelarAcessoAcao(id: string): Promise<{ ok: true } | Err
   return r
 }
 
-/** Link da gravação, InfiniteTag, link do cartão e chave Pix do Extrafix. Gravação nova = avisa quem comprou depois das 8h de segunda. */
+/** Link da aula de como usar, InfiniteTag, link do cartão e chave Pix do Extrafix. Aula nova = avisa todos os compradores aprovados. */
 export async function salvarConfigExtrafixAcao(c: { video: string; pix_chave: string; pix_nome: string; pix_cidade: string; link_cartao: string; infinitepay_tag: string }): Promise<{ ok: true; avisados: number } | Erro> {
   const a = await soAdmin()
   if ('ok' in a) return a

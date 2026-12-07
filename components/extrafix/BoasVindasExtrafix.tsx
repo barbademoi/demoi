@@ -3,9 +3,9 @@ import { Fechavel } from '@/components/extrafix/Fechavel'
 
 /**
  * Aviso grande para quem acabou de comprar: o Como usar já está aí para
- * começar e a implantação ao vivo é na segunda. Some depois da segunda.
+ * começar e, depois da live de segunda, a aula de como usar. Some depois da segunda.
  */
-export function BoasVindasExtrafix({ agora = new Date(), video }: { agora?: Date; video: boolean }) {
+export function BoasVindasExtrafix({ agora = new Date(), video, semAula = false }: { agora?: Date; video: boolean; /** a tela já mostra o card da aula */ semAula?: boolean }) {
   if (agora >= FIM_DO_AVISO) return null
   return (
     <Fechavel chave="xf-boas-vindas-1">
@@ -16,7 +16,7 @@ export function BoasVindasExtrafix({ agora = new Date(), video }: { agora?: Date
             Quer começar agora? O <b className="text-white">Como usar</b> mostra o passo a passo, com as telas: catálogo, equipe, plano de cada barbeiro e por que funciona.
           </p>
         </div>
-        <AvisoImplantacao agora={agora} video={video} comBotaoGuia embutido />
+        <AvisoImplantacao agora={agora} video={video} comBotaoGuia embutido semAula={semAula} />
       </section>
     </Fechavel>
   )
