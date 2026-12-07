@@ -106,7 +106,8 @@ export type ResultadoAprovacao =
  * - E-mail novo: cria a empresa e o dono (senha provisória), com o EXTRAFIX
  *   ligado e sem tarefas, válido por 365 dias a partir da aprovação.
  * - E-mail que já é dono: liga o Extrafix na empresa dele (+365 dias, sem
- *   encurtar uma validade maior que já exista).
+ *   encurtar uma validade maior que já exista). Se a empresa estava suspensa,
+ *   reativa só com o Extrafix (Tarefix desligado).
  */
 export async function aprovarCompraExtrafix(adminId: string, id: string, aprovadoEm: Date = new Date()): Promise<ResultadoAprovacao> {
   const db = createTarefixAdmin()
@@ -122,12 +123,15 @@ export async function aprovarCompraExtrafix(adminId: string, id: string, aprovad
   let resultado: { email: string; senha: string | null; jaTinhaConta: boolean }
   const { data: jaDono } = await db.from('donos').select('id, empresa_id').eq('email', email).maybeSingle()
   if (jaDono) {
-    const { data: emp } = await db.from('empresas').select('extrafix, extrafix_ate').eq('id', jaDono.empresa_id).maybeSingle()
+    const { data: emp } = await db.from('empresas').select('ativo, extrafix, extrafix_ate').eq('id', jaDono.empresa_id).maybeSingle()
     const atual = emp?.extrafix_ate as string | null | undefined
     if (atual && atual > hoje) fim = somarDias(atual, DIAS_DE_ACESSO)
     // já tinha o Extrafix sem vencimento (liberado pelo admin): não ganha data de fim
     const semVencimento = emp?.extrafix === true && !atual
-    const { error } = await db.from('empresas').update({ extrafix: true, extrafix_ate: semVencimento ? null : fim }).eq('id', jaDono.empresa_id)
+    // empresa suspensa (ex.: Tarefix de cortesia que acabou): volta só com o Extrafix,
+    // que é o que foi pago; o Tarefix continua desligado
+    const reativar = emp?.ativo === false ? { ativo: true, tarefix: false } : {}
+    const { error } = await db.from('empresas').update({ extrafix: true, extrafix_ate: semVencimento ? null : fim, ...reativar }).eq('id', jaDono.empresa_id)
     if (error) return { ok: false, erro: 'Não consegui ligar o Extrafix na empresa dele.' }
     resultado = { email, senha: null, jaTinhaConta: true }
   } else {
