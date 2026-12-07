@@ -416,3 +416,20 @@
 @media (prefers-reduced-motion: reduce) {
   .fire-ao-vivo { animation: none; }
 }
+
+/* Peças do Tarefix dentro da Demôi Fire (aprovações do Extrafix na aba Pagamentos):
+   as variáveis tf- ganham as cores da Fire. */
+.fire-theme {
+  --tf-fundo: 10 9 8;
+  --tf-card: 18 17 16;
+  --tf-texto: 247 243 238;
+  --tf-suave: 181 173 163;
+  --tf-borda: 39 35 32;
+  --tf-marca: 255 107 26;
+  --tf-marca-forte: 255 77 13;
+  --tf-marca-clara: 46 26 14;
+  --tf-marca-texto: 255 162 58;
+}
+.fire-theme .tf-botao { color: #0A0908; }
+/* telas antigas (Vendas pelo site) dentro da Fire: título sem a serifa do BarberMeta */
+:where(.fire-theme) .font-serif { font-family: inherit; font-weight: 700; letter-spacing: -0.01em; }

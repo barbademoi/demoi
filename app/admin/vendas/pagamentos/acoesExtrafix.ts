@@ -2,8 +2,8 @@
 
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import { donoOuErro } from '@/lib/tarefix/dono'
-import { ehAdmin } from '@/lib/tarefix/acessos'
+import { createClient } from '@/lib/supabase/server'
+import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
 import { aprovarCompraExtrafix, cancelarAcessoExtrafix, descartarCompraExtrafix } from '@/lib/tarefix/extrafixCompra'
 import { linkWhatsapp, mensagemAcessoExtrafix } from '@/lib/tarefix/extrafixCompraRegras'
 import { lerConfigExtrafix, salvarConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
@@ -17,11 +17,15 @@ import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 
 type Erro = { ok: false; erro: string }
 
+/** Só o admin da Demôi Fire (a página redireciona, mas a ação pode ser chamada direto). */
 async function soAdmin(): Promise<{ userId: string } | Erro> {
-  const s = await donoOuErro()
-  if ('ok' in s) return s
-  if (!(await ehAdmin(s.userId))) return { ok: false, erro: 'Só o administrador pode fazer isso.' }
-  return { userId: s.userId }
+  const { data: { user } } = await createClient().auth.getUser()
+  if (!user || !emailEhAdminCortesia(user.email)) return { ok: false, erro: 'Só o administrador pode fazer isso.' }
+  return { userId: user.id }
+}
+
+function atualizar() {
+  revalidatePath('/admin/vendas', 'layout')
 }
 
 function site(): string {
@@ -41,7 +45,7 @@ export async function aprovarCompraAcao(id: string): Promise<Mensagem | Erro> {
   const video = (await lerConfigExtrafix()).video
   const mensagem = mensagemAcessoExtrafix({ email: r.email, senha: r.senha, site: site(), implantacao: r.implantacao, linkGravacao: video })
   const e = await entregarAcessoPorEmail(id, { nome: r.nome, email: r.email, senha: r.senha, site: site(), implantacao: r.implantacao, linkGravacao: video })
-  revalidatePath('/tarefix/painel/acessos')
+  atualizar()
   return { ok: true, mensagem, linkWhats: linkWhatsapp(r.whatsapp, mensagem), nome: r.nome, senha: r.senha, emailEnviado: e.ok }
 }
 
@@ -66,7 +70,7 @@ export async function descartarCompraAcao(id: string): Promise<{ ok: true } | Er
   const a = await soAdmin()
   if ('ok' in a) return a
   const r = await descartarCompraExtrafix(id, 'descartada no painel')
-  revalidatePath('/tarefix/painel/acessos')
+  atualizar()
   return r
 }
 
@@ -75,7 +79,7 @@ export async function cancelarAcessoAcao(id: string): Promise<{ ok: true } | Err
   const a = await soAdmin()
   if ('ok' in a) return a
   const r = await cancelarAcessoExtrafix(id)
-  revalidatePath('/tarefix/painel/acessos')
+  atualizar()
   return r
 }
 
@@ -92,7 +96,7 @@ export async function salvarConfigExtrafixAcao(c: { video: string; pix_chave: st
   const r = await salvarConfigExtrafix(c)
   if (!r.ok) return r
   const avisados = video ? await avisarGravacaoPronta() : 0
-  revalidatePath('/tarefix/painel/acessos')
+  atualizar()
   revalidatePath('/tarefix/painel', 'layout')
   return { ok: true, avisados }
 }
@@ -102,6 +106,6 @@ export async function testarCheckoutAcao(): Promise<{ ok: true; url: string } | 
   const a = await soAdmin()
   if ('ok' in a) return a
   const r = await testarCheckoutExtrafix(origemPublica(headers().get('host')))
-  revalidatePath('/tarefix/painel/acessos')
+  atualizar()
   return r
 }

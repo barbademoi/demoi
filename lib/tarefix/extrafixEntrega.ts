@@ -168,7 +168,7 @@ export async function liberarCompraPaga(id: string, origem: string = SITE, busca
   if (!v || v.status !== 'pendente') return 'manual'
   const reais = reaisDeCentavos(v.valor_centavos as number)
   const forma = rotuloMetodo(v.pago_metodo as string | null, v.pago_parcelas as number | null)
-  const url = '/tarefix/painel/acessos#compras-extrafix'
+  const url = '/admin/vendas/pagamentos#compras-extrafix'
   const cfg = await lerConfigExtrafix()
   const admin = await primeiroAdmin()
 

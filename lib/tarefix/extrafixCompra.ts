@@ -85,7 +85,7 @@ export async function registrarCompraExtrafix(
   await avisarAdminTarefix(`Nova compra Extrafix: ${dados.barbearia} · ${reais} · ${forma}. Confere o pagamento.`, {
     titulo: 'Nova compra Extrafix',
     corpo: `${dados.barbearia} · ${reais} · ${forma}. Confere o pagamento.`,
-    url: '/tarefix/painel/acessos#compras-extrafix',
+    url: '/admin/vendas/pagamentos#compras-extrafix',
     icone: ICONE_EXTRAFIX,
     tag: `extrafix-compra:${dados.email}`,
   })

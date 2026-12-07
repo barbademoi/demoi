@@ -440,8 +440,8 @@ export function GuiaDono({ progresso, fecha, admin }: { progresso: ItemProgresso
       {admin && (
         <Secao id="mentorados" numero={num()} titulo="Mentorados" resumo="Só você vê esta parte.">
           <Passos>
-            <Passo titulo="Conceda o acesso" href="/tarefix/painel/acessos" botao="Abrir Mentorados">
-              <p>Preencha nome, e-mail e o nome da empresa do mentorado. Ele ganha um Tarefix só dele: equipe, tarefas e dados separados dos seus.</p>
+            <Passo titulo="Conceda o acesso" href="/admin/vendas/acessos" botao="Abrir a Demôi Fire">
+              <p>Na Demôi Fire (aba Acessos), toque em Conceder acesso: nome, e-mail, barbearia e os apps. Ele ganha um Tarefix só dele: equipe, tarefas e dados separados dos seus.</p>
             </Passo>
             <Passo titulo="Envie os dados de entrada">
               <p>E-mail novo: aparece uma senha provisória (só uma vez). Use <b>Enviar no WhatsApp</b>. Se o e-mail já tem conta no BarberMeta, ele entra com a senha de sempre.</p>

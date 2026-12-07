@@ -36,7 +36,7 @@ type Buscar = (url: string, init: RequestInit) => Promise<Response>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
 
-export const URL_ADMIN_VENDAS = '/admin/tarefix#vendas'
+export const URL_ADMIN_VENDAS = '/admin/vendas/pagamentos#vendas'
 
 export type Liberado = {
   email: string
