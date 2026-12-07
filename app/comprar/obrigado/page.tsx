@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { headers } from 'next/headers'
 import { origemPublica } from '@/lib/tarefix/extrafixCheckout'
 import { confirmarPagamentoCompra, situacaoPedidoCompra, type EstadoPagamentoCompra, type PedidoCompra } from '@/lib/compra/pedido'
-import { PRODUTO, type ProdutoCompra } from '@/lib/compra/produtos'
+import { PRODUTO, ehDoTarefix, type ProdutoCompra } from '@/lib/compra/produtos'
 import { ZAP_SUPORTE_COMPRA } from '@/lib/compra/email'
 import { Suporte, TelaPagoCompra } from './TelaPagoCompra'
 
@@ -12,7 +12,7 @@ export const metadata = { title: 'Pagamento', robots: { index: false, follow: fa
 type Busca = { order_nsu?: string; transaction_nsu?: string; slug?: string; receipt_url?: string; pedido?: string }
 
 /**
- * Volta do checkout da InfinitePay (Tarefix, BarberMeta e Plus).
+ * Volta do checkout da InfinitePay (Tarefix, unidade extra, BarberMeta e Plus).
  * Confere o pagamento (a volta não é assinada), libera sozinho e mostra o
  * login (só para quem voltou com os dados da transação). Também serve
  * ?pedido=<id> (sem o login: ele foi por e-mail).
@@ -41,7 +41,7 @@ export default async function ObrigadoCompra({ searchParams }: { searchParams: B
     <main className="min-h-dvh px-4 py-10 text-white" style={{ background: info.fundo }}>
       <div className="mx-auto flex max-w-md flex-col gap-8">
         <p className="text-center text-2xl font-bold tracking-[-0.02em]">
-          {produto === 'tarefix' ? (
+          {ehDoTarefix(produto) ? (
             'tarefix'
           ) : (
             <>
@@ -63,7 +63,7 @@ export default async function ObrigadoCompra({ searchParams }: { searchParams: B
         ) : (
           <section className={caixa}>
             <h1 className="text-2xl font-extrabold">Ainda não chegou a confirmação do pagamento</h1>
-            <p className="leading-relaxed text-white/70">Se você já pagou, fica tranquilo: a confirmação chega sozinha em instantes e o acesso vai para o seu e-mail. Se ainda não pagou, é só voltar para o pagamento.</p>
+            <p className="leading-relaxed text-white/70">Se você já pagou, fica tranquilo: a confirmação chega sozinha em instantes e {produto === 'unidade' ? 'a unidade é criada na sua conta' : 'o acesso vai para o seu e-mail'}. Se ainda não pagou, é só voltar para o pagamento.</p>
             {p?.checkoutUrl && (
               <a className={botao} style={{ background: info.cor, color: info.corTexto }} href={p.checkoutUrl}>
                 Voltar para o pagamento

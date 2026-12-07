@@ -98,7 +98,8 @@ export function SeletorUnidade({ atualId, unidades, compacto = false }: { atualI
             )}
             <Link role="menuitem" href="/tarefix/painel/unidades?nova=1" className="flex min-h-[48px] items-center gap-3 px-4 font-bold text-tf-marca-texto hover:bg-tf-marca-clara/60">
               <span className="w-5 text-center text-lg" aria-hidden>+</span>
-              Adicionar unidade
+              <span className="flex-1">Adicionar unidade</span>
+              <span className="text-xs font-bold text-tf-suave">R$ 47</span>
             </Link>
           </div>
         </div>

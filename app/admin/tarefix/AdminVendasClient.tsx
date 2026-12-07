@@ -8,13 +8,14 @@ const quando = (v: string | null) =>
   v ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(v)) : '—'
 const zap = (n: string) => (n.length <= 11 ? `55${n}` : n)
 const valor = (v: Venda) => ((v.valor_centavos ?? 4700) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-const NOME: Record<Venda['produto'], string> = { tarefix: 'Tarefix', extrafix: 'Extrafix', barbermeta: 'BarberMeta', plus: 'Plus' }
+const NOME: Record<Venda['produto'], string> = { tarefix: 'Tarefix', extrafix: 'Extrafix', barbermeta: 'BarberMeta', plus: 'Plus', unidade: 'Unidade extra' }
 const nomeProduto = (v: Venda) => NOME[v.produto] ?? 'Tarefix'
 const COR: Record<Venda['produto'], string> = {
   tarefix: 'border-violet-400/30 bg-violet-400/10 text-violet-200',
   extrafix: 'border-[#39FF14]/40 bg-[#39FF14]/10 text-[#39FF14]',
   barbermeta: 'border-[#F4B942]/40 bg-[#F4B942]/10 text-[#F4B942]',
   plus: 'border-[#D4A85A]/40 bg-[#D4A85A]/10 text-[#D4A85A]',
+  unidade: 'border-sky-400/30 bg-sky-400/10 text-sky-200',
 }
 /** checkout da InfinitePay aberto e não pago: a pessoa desistiu (ou ainda vai pagar) */
 const checkoutAberto = (v: Venda) => v.status === 'pendente' && v.forma_pagamento === 'checkout' && !v.pago_em
@@ -38,7 +39,7 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
 
   function liberar(v: Venda) {
     const pergunta = v.pago_em ? `O pagamento de ${valor(v)} (${nomeProduto(v)}) de ${v.nome} já foi conferido na InfinitePay.` : `O Pix de ${valor(v)} (${nomeProduto(v)}) de ${v.nome} foi recebido e conferido?`
-    if (!window.confirm(`${pergunta}\n\nAo confirmar, o ${nomeProduto(v)} de ${v.email} é liberado${v.produto === 'extrafix' || v.produto === 'barbermeta' ? ' por 1 ano' : ''}.`)) return
+    if (!window.confirm(`${pergunta}\n\nAo confirmar, ${v.produto === 'unidade' ? `a unidade "${v.empresa}" é criada na conta de ${v.email}` : `o ${nomeProduto(v)} de ${v.email} é liberado`}${v.produto === 'extrafix' || v.produto === 'barbermeta' ? ' por 1 ano' : ''}.`)) return
     setErro(null)
     setOcupado(v.id)
     start(async () => {

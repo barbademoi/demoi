@@ -7,7 +7,8 @@ import { enviarEmail, primeiroAdmin, SITE } from '@/lib/tarefix/extrafixEntrega'
 import { rotuloMetodo } from '@/lib/tarefix/infinitepay'
 import { calcularValidoAteAnual } from '@/lib/assinatura/hotmart'
 import { normalizarWhatsapp } from '@/lib/whatsapp'
-import { PRODUTO, ehProdutoCompra, reaisCompletos, type ProdutoCompra } from './produtos'
+import { criarUnidade } from '@/lib/tarefix/unidadesServidor'
+import { PRODUTO, ehProdutoCompra, reaisCompletos, type DetalhesUnidade, type ProdutoCompra } from './produtos'
 import { emailDoAcessoCompra, remetenteCompra, type DadosAcesso } from './email'
 
 /**
@@ -17,6 +18,7 @@ import { emailDoAcessoCompra, remetenteCompra, type DadosAcesso } from './email'
  * - BarberMeta: conta nova (barbearia + login com senha provisória, 1 ano)
  *   ou +1 ano na conta que já existe. Vitalício não muda.
  * - Plus: libera o Financeiro e o Feedback Premiado na conta logada.
+ * - Unidade extra: cria a barbearia nova na conta do dono (com os apps dele).
  * Só o servidor usa este módulo.
  */
 
@@ -37,6 +39,8 @@ export type Liberado = {
   clienteBarbermeta?: boolean
   /** algo que o admin precisa saber (vai no aviso do celular) */
   aviso?: string
+  /** unidade extra criada */
+  unidade?: { id: string; nome: string }
 }
 
 export type ResultadoLiberacaoCompra =
@@ -55,6 +59,8 @@ type Venda = {
   valor_centavos: number
   pago_metodo?: string | null
   pago_parcelas?: number | null
+  /** unidade extra: nome, copiar e, depois de criada, o id */
+  detalhes?: DetalhesUnidade | null
 }
 
 /** Conta no Auth com este e-mail (lista paginada: o Auth não busca por e-mail). */
@@ -223,6 +229,31 @@ export async function liberarPlusCompra(v: Venda, agora = new Date()): Promise<(
   return { ok: true, email: conta.email, senha: null, jaTinhaConta: true, userId: conta.id }
 }
 
+// ── Unidade extra ───────────────────────────────────────────────────────────
+
+export async function liberarUnidadeCompra(v: Venda): Promise<({ ok: true } & Liberado) | { ok: false; erro: string }> {
+  const db = createTarefixAdmin()
+  const email = String(v.email).toLowerCase()
+  type DonoLinha = { id: string; email: string | null; empresa_id: string }
+  let dono: DonoLinha | null = null
+  if (v.user_id) dono = ((await db.from('donos').select('id, email, empresa_id').eq('id', v.user_id).maybeSingle()).data as DonoLinha | null) ?? null
+  if (!dono) dono = ((await db.from('donos').select('id, email, empresa_id').eq('email', email).maybeSingle()).data as DonoLinha | null) ?? null
+  if (!dono) return { ok: false, erro: 'Não achei o dono desta compra no Tarefix.' }
+  const det: DetalhesUnidade = v.detalhes ?? { unidade: v.empresa, copiar: true, copiar_de: null }
+  const pedido = det.unidade || v.empresa
+  const conta = { email: dono.email || email, senha: null, jaTinhaConta: true, userId: dono.id }
+
+  // liberação repetida (a unidade foi criada e algo falhou depois): não cria outra
+  if (det.empresa_id) {
+    const { data: ja } = await db.from('empresas').select('id, nome').eq('id', det.empresa_id).eq('matriz_id', dono.empresa_id).maybeSingle()
+    if (ja) return { ok: true, ...conta, unidade: { id: ja.id as string, nome: ja.nome as string } }
+  }
+  const r = await criarUnidade({ principalId: dono.empresa_id, nome: pedido, copiar: det.copiar !== false, copiarDe: det.copiar_de, nomeLivre: true }, db)
+  if (!r.ok) return r
+  await db.from('vendas').update({ detalhes: { ...det, unidade: r.nome, empresa_id: r.id } }).eq('id', v.id)
+  return { ok: true, ...conta, unidade: { id: r.id, nome: r.nome }, aviso: r.nome !== pedido ? `já existia uma barbearia "${pedido}": a nova ficou "${r.nome}"` : undefined }
+}
+
 // ── Aprovação (sozinha ou pelo admin) ───────────────────────────────────────
 
 /** Libera o pedido e marca a venda como liberada (com o login guardado cifrado). */
@@ -238,7 +269,9 @@ export async function liberarPedidoCompra(adminId: string, id: string, agora = n
       ? await liberarBarberMeta({ nome: v.nome, email: v.email, empresa: v.empresa, whatsapp: v.whatsapp, userId: v.user_id }, agora)
       : produto === 'plus'
         ? await liberarPlusCompra(v, agora)
-        : await liberarTarefixCompra(adminId, v, agora)
+        : produto === 'unidade'
+          ? await liberarUnidadeCompra(v)
+          : await liberarTarefixCompra(adminId, v, agora)
   if (!r.ok) return r
   await db
     .from('vendas')
@@ -248,7 +281,7 @@ export async function liberarPedidoCompra(adminId: string, id: string, agora = n
 }
 
 export function dadosDoAcesso(r: Extract<ResultadoLiberacaoCompra, { ok: true }>, site: string): DadosAcesso {
-  return { produto: r.produto, nome: r.nome, email: r.email, senha: r.senha, site, renovou: r.renovou, validoAte: r.validoAte, vitalicio: r.vitalicio, clienteBarbermeta: r.clienteBarbermeta }
+  return { produto: r.produto, nome: r.nome, email: r.email, senha: r.senha, site, renovou: r.renovou, validoAte: r.validoAte, vitalicio: r.vitalicio, clienteBarbermeta: r.clienteBarbermeta, unidade: r.unidade ?? null }
 }
 
 /** Manda o e-mail do acesso e anota na venda (enviado ou o erro). */
@@ -277,6 +310,7 @@ export async function liberarPedidoPago(id: string, origem: string = SITE, busca
   const v = data as Pick<Venda, 'id' | 'produto' | 'status' | 'empresa' | 'valor_centavos' | 'pago_metodo' | 'pago_parcelas'> | null
   if (!v || !ehProdutoCompra(v.produto) || v.status !== 'pendente') return 'manual'
   const nome = PRODUTO[v.produto].nome
+  const o = v.produto === 'unidade' ? 'a' : 'o' // "Unidade extra vendida"
   const reais = reaisCompletos(v.valor_centavos)
   const forma = rotuloMetodo(v.pago_metodo ?? null, v.pago_parcelas ?? null)
   const tag = `compra-paga:${id}`
@@ -284,8 +318,8 @@ export async function liberarPedidoPago(id: string, origem: string = SITE, busca
   const admin = await primeiroAdmin()
   const r = admin ? await liberarPedidoCompra(admin.id, id, agora) : ({ ok: false, erro: 'nenhum admin cadastrado' } as const)
   if (!r.ok) {
-    await avisarAdminTarefix(`${nome} pago: ${v.empresa} · ${reais} · ${forma}. Não consegui liberar sozinho (${r.erro}). Aprove no painel.`, {
-      titulo: `💰 ${nome} pago: aprove no painel`,
+    await avisarAdminTarefix(`${nome} pag${o}: ${v.empresa} · ${reais} · ${forma}. Não consegui liberar sozinho (${r.erro}). Aprove no painel.`, {
+      titulo: `💰 ${nome} pag${o}: aprove no painel`,
       corpo: `${v.empresa} · ${reais} · ${forma}. Não consegui liberar sozinho (${r.erro}). Toque para aprovar.`,
       url: URL_ADMIN_VENDAS,
       tag,
@@ -294,10 +328,10 @@ export async function liberarPedidoPago(id: string, origem: string = SITE, busca
   }
   await db.from('vendas').update({ liberada_auto: true }).eq('id', id)
   const e = await entregarAcessoCompra(id, dadosDoAcesso(r, origem), buscar, agora)
-  const oQue = r.vitalicio ? 'A conta já era vitalícia.' : r.renovou ? 'Renovou por mais 1 ano.' : r.jaTinhaConta ? 'Liberado na conta que ele já tinha.' : 'Conta criada.'
-  const email = e.ok ? 'Login enviado por e-mail.' : 'O e-mail falhou: mande o acesso no WhatsApp.'
-  await avisarAdminTarefix(`${nome} vendido: ${v.empresa} · ${reais} · ${forma}. ${oQue}${r.aviso ? ` Atenção: ${r.aviso}.` : ''}`, {
-    titulo: `✅ ${nome} vendido: ${v.empresa}`,
+  const oQue = r.unidade ? `Unidade "${r.unidade.nome}" criada.` : r.vitalicio ? 'A conta já era vitalícia.' : r.renovou ? 'Renovou por mais 1 ano.' : r.jaTinhaConta ? 'Liberado na conta que ele já tinha.' : 'Conta criada.'
+  const email = e.ok ? (r.unidade ? 'Confirmação enviada por e-mail.' : 'Login enviado por e-mail.') : 'O e-mail falhou: mande o acesso no WhatsApp.'
+  await avisarAdminTarefix(`${nome} vendid${o}: ${v.empresa} · ${reais} · ${forma}. ${oQue}${r.aviso ? ` Atenção: ${r.aviso}.` : ''}`, {
+    titulo: `✅ ${nome} vendid${o}: ${v.empresa}`,
     corpo: `${reais} · ${forma}. ${oQue} ${email}${r.aviso ? ` Atenção: ${r.aviso}.` : ''}`,
     url: URL_ADMIN_VENDAS,
     tag,

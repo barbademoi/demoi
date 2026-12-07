@@ -1,5 +1,5 @@
 import { LANCAMENTO } from '@/lib/tarefix/extrafixLancamento'
-import { PRODUTO, dataCurta, type ProdutoCompra } from './produtos'
+import { PRODUTO, dataCurta, ehDoTarefix, type ProdutoCompra } from './produtos'
 
 /**
  * E-mail (e mensagem de WhatsApp) com o acesso depois do pagamento.
@@ -25,6 +25,8 @@ export type DadosAcesso = {
   vitalicio?: boolean
   /** Tarefix: a conta é do BarberMeta (o Tarefix abre com o mesmo login) */
   clienteBarbermeta?: boolean
+  /** Unidade extra: a barbearia criada (o botão abre direto nela) */
+  unidade?: { id: string; nome: string } | null
 }
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -33,12 +35,13 @@ const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export function remetenteCompra(produto: ProdutoCompra, env: string | undefined = process.env.RESEND_FROM_EMAIL): string {
   const m = (env ?? '').match(/<([^>]+)>/)
   const addr = (m ? m[1] : env ?? '').trim() || 'onboarding@resend.dev'
-  return `${produto === 'tarefix' ? 'Tarefix' : 'BarberMeta'} <${addr}>`
+  return `${ehDoTarefix(produto) ? 'Tarefix' : 'BarberMeta'} <${addr}>`
 }
 
 /** Para onde o botão do e-mail leva. */
-export function linkDeEntrada(d: Pick<DadosAcesso, 'produto' | 'site' | 'clienteBarbermeta'>): string {
+export function linkDeEntrada(d: Pick<DadosAcesso, 'produto' | 'site' | 'clienteBarbermeta' | 'unidade'>): string {
   if (d.produto === 'tarefix' && d.clienteBarbermeta) return `${d.site}/tarefix/painel`
+  if (d.produto === 'unidade' && d.unidade?.id) return `${d.site}/tarefix/u/${d.unidade.id}?para=${encodeURIComponent('/tarefix/painel/colaboradores')}`
   return `${d.site}${PRODUTO[d.produto].entrar}`
 }
 
@@ -56,6 +59,15 @@ export function linhasDoAcesso(d: DadosAcesso): { abertura: string; login: strin
       ? 'Primeiro passo: entre com o e-mail e a senha provisória e cadastre a barbearia e os barbeiros: o próprio BarberMeta te guia. No celular, coloque o BarberMeta na tela inicial (iPhone: Compartilhar → Adicionar à Tela de Início · Android: menu ⋮ → Instalar app). Para trocar a senha, use "Esqueci minha senha" na tela de entrar.'
       : 'É só entrar com o seu e-mail e a senha de sempre.'
     return { abertura, login: [`E-mail: ${d.email}`, senha], passo, garantia: d.renovou || d.vitalicio ? null : 'Você tem 30 dias de garantia: se não for pra sua barbearia, devolvemos 100%.' }
+  }
+  if (d.produto === 'unidade') {
+    const nome = d.unidade?.nome ? `"${d.unidade.nome}"` : 'nova'
+    return {
+      abertura: `Seu pagamento foi aprovado e a unidade ${nome} já está criada na sua conta.`,
+      login: [`Conta: ${d.email}`, 'Senha: a mesma de sempre.'],
+      passo: 'Ela já vem com os mesmos apps da sua conta. Abra a unidade e cadastre a equipe dela: tarefas, vendas e relatórios ficam separados. Para trocar de barbearia, toque no nome dela no topo do painel.',
+      garantia: null,
+    }
   }
   if (d.produto === 'plus') {
     return {
@@ -76,6 +88,7 @@ export function linhasDoAcesso(d: DadosAcesso): { abertura: string; login: strin
 export function assuntoDoAcesso(d: DadosAcesso): string {
   if (d.produto === 'barbermeta') return d.renovou ? 'Seu BarberMeta foi renovado' : 'Seu acesso ao BarberMeta está liberado'
   if (d.produto === 'plus') return 'O Plus está liberado na sua conta'
+  if (d.produto === 'unidade') return d.unidade?.nome ? `A unidade ${d.unidade.nome} está pronta` : 'Sua unidade nova está pronta'
   return 'Seu acesso ao Tarefix está liberado'
 }
 
@@ -84,12 +97,12 @@ export function emailDoAcessoCompra(d: DadosAcesso): { assunto: string; html: st
   const primeiro = (d.nome || '').trim().split(/\s+/)[0] || 'tudo bem'
   const entrar = linkDeEntrada(d)
   const l = linhasDoAcesso(d)
-  const assinatura = `Carlos · ${d.produto === 'tarefix' ? 'Tarefix' : 'BarberMeta'}`
+  const assinatura = `Carlos · ${ehDoTarefix(d.produto) ? 'Tarefix' : 'BarberMeta'}`
   const ajuda = `Qualquer dúvida, me chama no WhatsApp ${SUPORTE_COMPRA}.`
   const texto = [`Oi, ${primeiro}!`, '', l.abertura, '', `Acesso: ${entrar}`, ...l.login, '', l.passo, '', ...(l.garantia ? [l.garantia, ''] : []), ajuda, '', assinatura].join('\n')
   const par = (t: string, estilo = '') => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;${estilo}">${t}</p>`
   const marca =
-    d.produto === 'tarefix'
+    ehDoTarefix(d.produto)
       ? '<span style="font-size:26px;font-weight:800;letter-spacing:-0.04em;color:#ffffff">tarefix</span>'
       : '<span style="font-size:24px;font-weight:700;letter-spacing:-0.02em;color:#ffffff">Barber<span style="color:#F4B942">Meta</span></span>'
   const loginHtml = l.login

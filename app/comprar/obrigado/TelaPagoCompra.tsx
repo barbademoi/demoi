@@ -5,7 +5,8 @@ import { AtualizarSozinho } from '@/app/extrafix/comprar/obrigado/AtualizarSozin
 import { Copiar } from '@/app/extrafix/comprar/obrigado/Copiar'
 
 /**
- * Tela "Pagamento aprovado" do checkout próprio (Tarefix, BarberMeta e Plus).
+ * Tela "Pagamento aprovado" do checkout próprio (Tarefix, unidade extra,
+ * BarberMeta e Plus).
  * O MESMO PADRÃO DO EXTRAFIX para todos: o login na tela (e-mail + senha
  * provisória, ou "a mesma que você já usa"), o botão de entrar, o aviso de
  * que o login também foi por e-mail, o passo de colocar o app na tela inicial
@@ -27,6 +28,7 @@ function passo(produto: ProdutoCompra, senhaNova: boolean): string {
   if (produto === 'tarefix') {
     return `Abra no celular e coloque o Tarefix na tela inicial ${INSTALAR}.${senhaNova ? ' Para trocar a senha: Ajustes → Conta.' : ''}`
   }
+  if (produto === 'unidade') return 'Tarefas, vendas e avisos de cada barbearia ficam separados. Para trocar de uma para outra, toque no nome da barbearia no topo do painel.'
   if (produto === 'plus') return 'Abra o BarberMeta e toque em Financeiro ou Feedback Premiado no menu. Se ele já estava aberto, atualize a página.'
   return `Cadastre a barbearia e os barbeiros: o próprio BarberMeta te guia. No celular, coloque o BarberMeta na tela inicial ${INSTALAR}.${senhaNova ? ' Para trocar a senha, use "Esqueci minha senha" na tela de entrar.' : ''}`
 }
@@ -65,7 +67,7 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-2xl font-black" style={{ background: info.cor, color: info.corTexto }} aria-hidden>
         ✓
       </span>
-      <h1 className="text-3xl font-extrabold leading-tight">{p.produto === 'plus' && liberada ? 'Plus liberado!' : 'Pagamento aprovado!'}</h1>
+      <h1 className="text-3xl font-extrabold leading-tight">{p.produto === 'plus' && liberada ? 'Plus liberado!' : p.produto === 'unidade' && liberada ? 'Unidade criada!' : 'Pagamento aprovado!'}</h1>
     </div>
   )
   const comprovante = p.comprovante && (
@@ -86,8 +88,33 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
         {p.pagoAgora && <AtualizarSozinho segundos={4} />}
         {cabecalho}
         <p className="text-lg leading-relaxed">
-          {p.pagoAgora ? 'Estou criando o seu acesso. Esta tela atualiza sozinha em instantes.' : 'Recebi o seu pagamento. O acesso vai ser liberado em instantes e chega no seu e-mail. Se demorar, me chama no WhatsApp.'}
+          {p.produto === 'unidade'
+            ? p.pagoAgora
+              ? `Estou criando a unidade${p.unidade ? ` ${p.unidade.nome}` : ''}. Esta tela atualiza sozinha em instantes.`
+              : `Recebi o seu pagamento. A unidade${p.unidade ? ` ${p.unidade.nome}` : ''} vai ser criada em instantes na sua conta. Se demorar, me chama no WhatsApp.`
+            : p.pagoAgora
+              ? 'Estou criando o seu acesso. Esta tela atualiza sozinha em instantes.'
+              : 'Recebi o seu pagamento. O acesso vai ser liberado em instantes e chega no seu e-mail. Se demorar, me chama no WhatsApp.'}
         </p>
+        {comprovante}
+        <Suporte />
+      </section>
+    )
+  }
+
+  if (p.produto === 'unidade') {
+    // abre direto na unidade nova (neste aparelho), já no cadastro da equipe
+    const abrir = p.unidade?.id ? `/tarefix/u/${p.unidade.id}?para=${encodeURIComponent('/tarefix/painel/colaboradores')}` : info.entrar
+    return (
+      <section className={caixa}>
+        {cabecalho}
+        <p className="text-lg leading-relaxed">
+          A unidade <b>{p.unidade?.nome ?? 'nova'}</b> já está na sua conta, com os mesmos apps. Agora é só cadastrar a equipe dela.
+        </p>
+        <a className={botao} style={{ background: info.cor, color: info.corTexto }} href={abrir}>
+          Abrir a unidade
+        </a>
+        <p className="text-sm leading-relaxed text-white/65">{passo('unidade', false)}</p>
         {comprovante}
         <Suporte />
       </section>
