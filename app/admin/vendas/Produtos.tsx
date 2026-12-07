@@ -2,8 +2,9 @@
 
 /**
  * Seus produtos fora dos apps: consultoria individual, mentoria de 6 meses e o
- * que vier. Ficam aqui o nome e o preço; eles aparecem como atalho no
- * "Registrar venda" e viram filtro no painel assim que vendem.
+ * que vier. Cada um ganha a página de pagamento /comprar/p/[slug] (InfinitePay,
+ * lib/compra/avulso), aparece como atalho no "Registrar venda" e vira filtro
+ * no painel assim que vende.
  */
 
 import { useState, useTransition } from 'react'
@@ -32,7 +33,7 @@ function Formulario({ p, aoFechar }: { p?: ProdutoAvulso; aoFechar: () => void }
         slug: p?.slug,
         descricao: String(fd.get('descricao') ?? ''),
         preco: String(fd.get('preco') ?? ''),
-        checkout: p?.checkout ?? true,
+        checkout: fd.get('checkout') === 'on',
         ativo: fd.get('ativo') === 'on',
       })
       if (!r.ok) setErro(r.erro)
@@ -56,8 +57,12 @@ function Formulario({ p, aoFechar }: { p?: ProdutoAvulso; aoFechar: () => void }
         <input name="descricao" defaultValue={p?.descricao} placeholder="O que a pessoa recebe" className="input mt-1 w-full" />
       </label>
       <label className="flex items-center gap-2 text-sm text-text">
+        <input type="checkbox" name="checkout" defaultChecked={p?.checkout ?? true} className="h-4 w-4 accent-[#2563EB]" />
+        Página de pagamento (Pix ou cartão pela InfinitePay)
+      </label>
+      <label className="flex items-center gap-2 text-sm text-text">
         <input type="checkbox" name="ativo" defaultChecked={p?.ativo ?? true} className="h-4 w-4 accent-[#2563EB]" />
-        Ativo (aparece no Registrar venda)
+        Ativo (desmarque para arquivar: sai da venda e do Registrar venda)
       </label>
       {erro && <p className="text-sm text-red-300">{erro}</p>}
       <div className="flex justify-end gap-2">
@@ -68,6 +73,29 @@ function Formulario({ p, aoFechar }: { p?: ProdutoAvulso; aoFechar: () => void }
   )
 }
 
+function LinkPagamento({ p }: { p: ProdutoAvulso }) {
+  const [copiado, setCopiado] = useState(false)
+  if (!p.ativo || !p.checkout) return null
+  const url = `https://www.barbermeta.com.br/comprar/p/${p.slug}`
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 2500)
+    } catch { /* sem permissão: o link continua visível para copiar à mão */ }
+  }
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <a href={`/comprar/p/${p.slug}`} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate text-xs text-primary underline">
+        barbermeta.com.br/comprar/p/{p.slug}
+      </a>
+      <button type="button" onClick={copiar} className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-text-muted hover:text-text">
+        {copiado ? 'Copiado!' : 'Copiar link'}
+      </button>
+    </div>
+  )
+}
+
 export default function Produtos({ produtos }: { produtos: ProdutoAvulso[] }) {
   const [editando, setEditando] = useState<string | 'novo' | null>(null)
   return (
@@ -75,7 +103,7 @@ export default function Produtos({ produtos }: { produtos: ProdutoAvulso[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold text-text">Seus produtos fora dos apps</h2>
-          <p className="mt-0.5 text-xs text-text-muted">Consultoria, mentoria e o que vier. Os apps (Tarefix, Extrafix, BarberMeta) já entram sozinhos.</p>
+          <p className="mt-0.5 text-xs text-text-muted">Consultoria, mentoria e o que vier: cada um ganha uma página de pagamento (Pix ou cartão) e a venda entra aqui sozinha, com aviso no celular.</p>
         </div>
         {editando !== 'novo' && (
           <button type="button" onClick={() => setEditando('novo')} className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-text-muted hover:text-text">
@@ -85,7 +113,7 @@ export default function Produtos({ produtos }: { produtos: ProdutoAvulso[] }) {
       </div>
       {editando === 'novo' && <Formulario aoFechar={() => setEditando(null)} />}
       {produtos.length === 0 && editando !== 'novo' ? (
-        <p className="mt-3 text-sm text-text-muted">Nenhum ainda. Cadastre a consultoria individual e a mentoria para registrar as vendas com um toque.</p>
+        <p className="mt-3 text-sm text-text-muted">Nenhum ainda. Cadastre a consultoria individual e a mentoria: cada uma ganha o link de pagamento para mandar no WhatsApp.</p>
       ) : (
         <ul className="mt-3 divide-y divide-border/60">
           {produtos.map((p) => (
@@ -96,6 +124,7 @@ export default function Produtos({ produtos }: { produtos: ProdutoAvulso[] }) {
                     {p.nome}{!p.ativo && <span className="ml-2 text-xs font-normal">(arquivado)</span>}
                   </p>
                   {p.descricao && <p className="mt-0.5 truncate text-xs text-text-muted">{p.descricao}</p>}
+                  <LinkPagamento p={p} />
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <span className="text-sm font-bold tabular-nums text-text">{reaisCurto(p.preco_centavos)}</span>

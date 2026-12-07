@@ -39,7 +39,8 @@ export type Venda = {
 export type Produto = 'tarefix' | 'extrafix' | 'barbermeta' | 'plus' | 'unidade' | 'combo' | 'unidade-bm'
 
 export async function listarVendas(): Promise<Venda[]> {
-  const { data } = await createTarefixAdmin().from('vendas').select('*').order('criado_em', { ascending: false }).limit(200)
+  // produto avulso (consultoria, mentoria) não tem acesso para liberar: fica só em /admin/vendas
+  const { data } = await createTarefixAdmin().from('vendas').select('*').neq('produto', 'avulso').order('criado_em', { ascending: false }).limit(200)
   return (data ?? []) as Venda[]
 }
 
@@ -60,6 +61,7 @@ export async function liberarVenda(adminId: string, id: string): Promise<Resulta
   const { data: v } = await db.from('vendas').select('*').eq('id', id).maybeSingle()
   if (!v) return { ok: false, erro: 'Pedido não encontrado.' }
   if (v.status !== 'pendente') return { ok: false, erro: 'Este pedido já foi decidido.' }
+  if (v.produto === 'avulso') return { ok: false, erro: 'Produto avulso não tem acesso para liberar: veja em Minhas vendas.' }
   // Tarefix, BarberMeta e Plus: a mesma liberação do checkout próprio
   if (ehProdutoCompra(v.produto)) {
     const r = await liberarPedidoCompra(adminId, id)
