@@ -3,6 +3,7 @@ import { NOME_APP, dataDaUnidade, nomeDosApps } from '@/lib/tarefix/unidades'
 import { PRODUTO, dataCurta, infoDaCompra, marcaDaCompra, type MarcaCompra, type ProdutoCompra } from './produtos'
 import type { UnidadeLiberada } from './unidade'
 import { ITEM, nomeDoCombo, type ItemCombo } from './combo'
+import type { UnidadeBMLiberada } from './unidadeBM'
 
 /**
  * E-mail (e mensagem de WhatsApp) com o acesso depois do pagamento.
@@ -34,6 +35,8 @@ export type DadosAcesso = {
   marca?: MarcaCompra
   /** combo: os apps liberados e até quando cada um vale */
   combo?: { itens: ItemCombo[]; ate: Partial<Record<ItemCombo, string | null>> } | null
+  /** unidade do BarberMeta: criada ou renovada */
+  unidadeBM?: UnidadeBMLiberada | null
 }
 
 /** Onde cada app do combo abre. */
@@ -64,7 +67,8 @@ export function remetenteCompra(produto: ProdutoCompra, env: string | undefined 
 }
 
 /** Para onde o botão do e-mail leva. */
-export function linkDeEntrada(d: Pick<DadosAcesso, 'produto' | 'site' | 'clienteBarbermeta' | 'unidade' | 'combo'>): string {
+export function linkDeEntrada(d: Pick<DadosAcesso, 'produto' | 'site' | 'clienteBarbermeta' | 'unidade' | 'combo' | 'unidadeBM'>): string {
+  if (d.produto === 'unidade-bm') return `${d.site}/unidades${d.unidadeBM?.id && d.unidadeBM.acao === 'nova' ? `?nova=${d.unidadeBM.id}` : ''}`
   if (d.produto === 'tarefix' && d.clienteBarbermeta) return `${d.site}/tarefix/painel`
   if (d.produto === 'combo' && d.combo?.itens.length) return `${d.site}${ABRIR_ITEM[d.combo.itens[0]]}`
   if (d.produto === 'unidade' && d.unidade?.id) {
@@ -127,6 +131,25 @@ export function linhasDoAcesso(d: DadosAcesso): { abertura: string; login: strin
       garantia: null,
     }
   }
+  if (d.produto === 'unidade-bm') {
+    const u = d.unidadeBM
+    const ate = u?.ate ? dataDaUnidade(u.ate) : ''
+    const login = [`Conta: ${d.email}`, 'Senha: a mesma de sempre.']
+    if (u?.acao === 'renovar') {
+      return {
+        abertura: `Seu pagamento foi aprovado e a unidade ${u.nome} foi renovada${ate ? `: vale até ${ate}` : ' por mais 1 ano'}.`,
+        login,
+        passo: 'Não precisa fazer nada: a unidade continua funcionando, com os barbeiros, as metas e o histórico de sempre. As datas ficam em Unidades, no menu do BarberMeta.',
+        garantia: null,
+      }
+    }
+    return {
+      abertura: `Seu pagamento foi aprovado e a unidade ${u?.nome ? `"${u.nome}"` : 'nova'} já está no seu login do BarberMeta${ate ? `, valendo até ${ate}` : ''}.`,
+      login,
+      passo: 'Abra Unidades no menu do BarberMeta e toque em "Entrar e configurar": o BarberMeta te guia no cadastro da barbearia e dos barbeiros. Cada unidade tem a equipe, as metas e os relatórios dela, e você troca de uma para outra pelo menu, sem sair da conta. Perto do vencimento eu te aviso para renovar.',
+      garantia: null,
+    }
+  }
   if (d.produto === 'combo') {
     const itens = d.combo?.itens ?? []
     const ate = d.combo?.ate ?? {}
@@ -176,6 +199,11 @@ export function linhasDoAcesso(d: DadosAcesso): { abertura: string; login: strin
 export function assuntoDoAcesso(d: DadosAcesso): string {
   if (d.produto === 'barbermeta') return d.renovou ? 'Seu BarberMeta foi renovado' : 'Seu acesso ao BarberMeta está liberado'
   if (d.produto === 'plus') return 'O Plus está liberado na sua conta'
+  if (d.produto === 'unidade-bm') {
+    const u = d.unidadeBM
+    if (u?.acao === 'renovar') return `A unidade ${u.nome} foi renovada`
+    return u?.nome ? `A unidade ${u.nome} está no seu BarberMeta` : 'Sua unidade nova está no BarberMeta'
+  }
   if (d.produto === 'combo') {
     const itens = d.combo?.itens ?? []
     if (itens.length === 1) return itens[0] === 'brindoleta' ? 'A Brindoleta está liberada na sua conta' : `O ${ITEM[itens[0]].nome} está liberado na sua conta`

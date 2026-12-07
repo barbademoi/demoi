@@ -15,6 +15,8 @@ import { hojeSP, somarDias } from '@/lib/tarefix/datas'
 import { DIAS_DE_ACESSO } from '@/lib/tarefix/extrafixLancamento'
 import { ITEM, ehDetalhesCombo, limparItens, marcaDoCombo, nomeDoCombo, type DetalhesCombo, type ItemCombo } from './combo'
 import { emailDoAcessoCompra, remetenteCompra, type DadosAcesso } from './email'
+import { liberarUnidadeBMCompra, oQueDaUnidadeBM, type UnidadeBMLiberada } from './unidadeBM'
+import { ehDetalhesUnidadeBM, type DetalhesUnidadeBM } from '@/lib/unidadesBM/regras'
 
 /**
  * CHECKOUT PRÓPRIO · liberação depois do pagamento (sozinha ou pelo admin).
@@ -51,6 +53,8 @@ export type Liberado = {
   unidade?: UnidadeLiberada
   /** combo: os apps liberados e até quando cada um vale */
   combo?: ComboLiberado
+  /** unidade do BarberMeta: criada ou renovada */
+  unidadeBM?: UnidadeBMLiberada
 }
 
 export type ComboLiberado = { itens: ItemCombo[]; ate: Partial<Record<ItemCombo, string | null>> }
@@ -72,7 +76,7 @@ type Venda = {
   pago_metodo?: string | null
   pago_parcelas?: number | null
   /** unidade extra: nome, copiar e, depois de criada, o id; Tarefix: a validade gravada; combo: os apps */
-  detalhes?: DetalhesUnidade | DetalhesCombo | { tarefix_ate?: string } | null
+  detalhes?: DetalhesUnidade | DetalhesCombo | DetalhesUnidadeBM | { tarefix_ate?: string } | null
 }
 
 /**
@@ -408,7 +412,9 @@ export async function liberarPedidoCompra(adminId: string, id: string, agora = n
           ? await liberarUnidadeCompra(adminId, v, agora)
           : produto === 'combo'
             ? await liberarComboCompra(adminId, v, agora)
-            : await liberarTarefixCompra(adminId, v, agora)
+            : produto === 'unidade-bm'
+              ? await liberarUnidadeBMCompra(v, agora)
+              : await liberarTarefixCompra(adminId, v, agora)
   if (!r.ok) return r
   await db
     .from('vendas')
@@ -430,6 +436,7 @@ export function dadosDoAcesso(r: Extract<ResultadoLiberacaoCompra, { ok: true }>
     clienteBarbermeta: r.clienteBarbermeta,
     unidade: r.unidade ?? null,
     combo: r.combo ?? null,
+    unidadeBM: r.unidadeBM ?? null,
     marca: r.combo ? marcaDoCombo(r.combo.itens) : marcaDaCompra(r.produto, r.unidade ? marcaDosApps(r.unidade.apps) : null),
   }
 }
@@ -451,13 +458,18 @@ export async function entregarAcessoCompra(vendaId: string, d: DadosAcesso, busc
 }
 
 /** Nome da venda no aviso do admin ("Unidade extra vendida", "App extra vendido", "Combo Tarefix e Extrafix vendido"). */
-export function nomeDaVenda(produto: ProdutoCompra, detalhes?: DetalhesUnidade | DetalhesCombo | null): { nome: string; o: 'o' | 'a' } {
+export function nomeDaVenda(produto: ProdutoCompra, detalhes?: DetalhesUnidade | DetalhesCombo | DetalhesUnidadeBM | null): { nome: string; o: 'o' | 'a' } {
+  if (produto === 'unidade-bm') {
+    return ehDetalhesUnidadeBM(detalhes) && detalhes.acao === 'renovar'
+      ? { nome: 'Renovação de unidade do BarberMeta', o: 'a' }
+      : { nome: 'Unidade do BarberMeta', o: 'a' }
+  }
   if (produto === 'combo') {
     const itens = ehDetalhesCombo(detalhes) ? limparItens(detalhes.itens) : []
     if (itens.length === 1) return { nome: `${ITEM[itens[0]].nome} (cliente)`, o: itens[0] === 'brindoleta' ? 'a' : 'o' }
     return { nome: itens.length ? `Combo ${nomeDoCombo(itens)}` : 'Combo', o: 'o' }
   }
-  if (produto !== 'unidade' || ehDetalhesCombo(detalhes)) return { nome: PRODUTO[produto].nome, o: 'o' }
+  if (produto !== 'unidade' || ehDetalhesCombo(detalhes) || ehDetalhesUnidadeBM(detalhes)) return { nome: PRODUTO[produto].nome, o: 'o' }
   if (detalhes?.tipo === 'renovar') return { nome: 'Renovação de unidade', o: 'a' }
   if (detalhes?.tipo === 'app') return { nome: 'App extra na unidade', o: 'o' }
   if (detalhes?.oferta) return { nome: `Oferta ${NOME_APP[detalhes.oferta]} + unidade`, o: 'a' }
@@ -497,7 +509,7 @@ export async function liberarPedidoPago(id: string, origem: string = SITE, busca
   const { data } = await db.from('vendas').select('*').eq('id', id).maybeSingle()
   const v = data as Venda | null
   if (!v || !ehProdutoCompra(v.produto) || v.status !== 'pendente') return 'manual'
-  const { nome, o } = nomeDaVenda(v.produto, v.produto === 'unidade' || v.produto === 'combo' ? (v.detalhes as DetalhesUnidade | DetalhesCombo | null | undefined) : null)
+  const { nome, o } = nomeDaVenda(v.produto, v.produto === 'unidade' || v.produto === 'combo' || v.produto === 'unidade-bm' ? (v.detalhes as DetalhesUnidade | DetalhesCombo | DetalhesUnidadeBM | null | undefined) : null)
   const reais = reaisCompletos(v.valor_centavos)
   const forma = rotuloMetodo(v.pago_metodo ?? null, v.pago_parcelas ?? null)
   const tag = `compra-paga:${id}`
@@ -515,8 +527,8 @@ export async function liberarPedidoPago(id: string, origem: string = SITE, busca
   }
   await db.from('vendas').update({ liberada_auto: true }).eq('id', id)
   const e = await entregarAcessoCompra(id, dadosDoAcesso(r, origem), buscar, agora)
-  const oQue = r.combo ? oQueDoCombo(r.combo) : r.unidade ? oQueDaUnidade(r.unidade) : r.vitalicio ? 'A conta já era vitalícia.' : r.renovou ? 'Renovou por mais 1 ano.' : r.jaTinhaConta ? 'Liberado na conta que ele já tinha.' : 'Conta criada.'
-  const email = e.ok ? (r.unidade || (r.combo && !r.senha) ? 'Confirmação enviada por e-mail.' : 'Login enviado por e-mail.') : 'O e-mail falhou: mande o acesso no WhatsApp.'
+  const oQue = r.unidadeBM ? oQueDaUnidadeBM(r.unidadeBM) : r.combo ? oQueDoCombo(r.combo) : r.unidade ? oQueDaUnidade(r.unidade) : r.vitalicio ? 'A conta já era vitalícia.' : r.renovou ? 'Renovou por mais 1 ano.' : r.jaTinhaConta ? 'Liberado na conta que ele já tinha.' : 'Conta criada.'
+  const email = e.ok ? (r.unidade || r.unidadeBM || (r.combo && !r.senha) ? 'Confirmação enviada por e-mail.' : 'Login enviado por e-mail.') : 'O e-mail falhou: mande o acesso no WhatsApp.'
   await avisarAdminTarefix(`${nome} vendid${o}: ${v.empresa} · ${reais} · ${forma}. ${oQue}${r.aviso ? ` Atenção: ${r.aviso}.` : ''}`, {
     titulo: `✅ ${nome} vendid${o}: ${v.empresa}`,
     corpo: `${reais} · ${forma}. ${oQue} ${email}${r.aviso ? ` Atenção: ${r.aviso}.` : ''}`,

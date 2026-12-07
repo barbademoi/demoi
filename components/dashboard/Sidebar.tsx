@@ -17,6 +17,7 @@ import type { BrindoletaStatus } from '@/lib/brindoleta/config'
 import PreviewPlusModal from './PreviewPlusModal'
 import BrindoletaLaunchModal from './BrindoletaLaunchModal'
 import MeusApps from '@/components/apps/MeusApps'
+import TrocaUnidade from './TrocaUnidade'
 import OfertaAppsPopup from '@/components/apps/OfertaAppsPopup'
 
 const COMPORTAMENTO_HREF = '/dashboard/comportamento'
@@ -291,7 +292,7 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
           </svg>
         </button>
         <BrandLogo size="sm" />
-        <p className="text-text-muted text-xs font-sans truncate">{barbeariaNome}</p>
+        <Link href="/unidades" className="text-text-muted text-xs font-sans truncate hover:text-text" title="Trocar de unidade">{barbeariaNome}</Link>
       </div>
 
       {/* Mobile backdrop */}
@@ -317,6 +318,7 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
           <div>
             <BrandLogo size="md" />
             <p className="text-text-muted text-xs font-sans mt-1.5 leading-snug">{barbeariaNome}</p>
+            <TrocaUnidade aoNavegar={() => setOpen(false)} />
           </div>
           <button
             onClick={() => setOpen(false)}
@@ -470,6 +472,25 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
                 <line x1="22" y1="11" x2="16" y2="11" />
               </svg>
               <span className="flex-1 truncate">Conceder acesso</span>
+            </Link>
+          )}
+
+          {/* Unidades: juntar acessos de várias barbearias num login — SÓ a conta do dono. */}
+          {mostrarCortesias && (
+            <Link
+              href="/admin/unidades"
+              onClick={() => setOpen(false)}
+              className={`
+                flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
+                ${pathname === '/admin/unidades' && !showFerramentas
+                  ? 'bg-primary/15 text-primary font-semibold'
+                  : 'text-text-muted hover:text-text hover:bg-surface-2'}
+              `}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
+                <path d="M7 7h11l-3-3M17 17H6l3 3" />
+              </svg>
+              <span className="flex-1 truncate">Juntar unidades</span>
             </Link>
           )}
 

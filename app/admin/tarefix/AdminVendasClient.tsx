@@ -8,11 +8,13 @@ const quando = (v: string | null) =>
   v ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(v)) : '—'
 const zap = (n: string) => (n.length <= 11 ? `55${n}` : n)
 const valor = (v: Venda) => ((v.valor_centavos ?? 4700) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-const NOME: Record<Venda['produto'], string> = { tarefix: 'Tarefix', extrafix: 'Extrafix', barbermeta: 'BarberMeta', plus: 'Plus', unidade: 'Unidade extra', combo: 'Combo' }
+const NOME: Record<Venda['produto'], string> = { tarefix: 'Tarefix', extrafix: 'Extrafix', barbermeta: 'BarberMeta', plus: 'Plus', unidade: 'Unidade extra', combo: 'Combo', 'unidade-bm': 'Unidade do BarberMeta' }
 const APP: Record<string, string> = { tarefix: 'Tarefix', extrafix: 'Extrafix', barbermeta: 'BarberMeta', brindoleta: 'Brindoleta' }
 const appsDoCombo = (v: Venda) => (v.detalhes?.itens ?? []).map((i) => APP[i] ?? i)
 const nomeProduto = (v: Venda) =>
-  v.produto === 'combo'
+  v.produto === 'unidade-bm'
+    ? v.detalhes?.acao === 'renovar' ? 'Renovação de unidade (BarberMeta)' : 'Unidade do BarberMeta'
+    : v.produto === 'combo'
     ? appsDoCombo(v).length === 1
       ? `${appsDoCombo(v)[0]} (cliente)`
       : `Combo ${appsDoCombo(v).join(' + ')}`
@@ -25,7 +27,11 @@ const nomeProduto = (v: Venda) =>
         : (NOME[v.produto] ?? 'Tarefix')
 /** o que acontece ao aprovar */
 const efeito = (v: Venda) =>
-  v.produto === 'combo'
+  v.produto === 'unidade-bm'
+    ? v.detalhes?.acao === 'renovar'
+      ? `a unidade ${v.empresa} ganha mais 1 ano no login de ${v.email}`
+      : `a unidade "${v.empresa}" é criada no login de ${v.email} (BarberMeta), válida por 1 ano`
+    : v.produto === 'combo'
     ? `${appsDoCombo(v).join(', ')} ${appsDoCombo(v).length === 1 ? 'é liberado' : 'são liberados'} na conta de ${v.email}`
     : v.produto !== 'unidade'
     ? `o ${nomeProduto(v)} de ${v.email} é liberado${v.produto === 'extrafix' || v.produto === 'barbermeta' ? ' por 1 ano' : ''}`
@@ -43,6 +49,7 @@ const COR: Record<Venda['produto'], string> = {
   plus: 'border-[#D4A85A]/40 bg-[#D4A85A]/10 text-[#D4A85A]',
   unidade: 'border-sky-400/30 bg-sky-400/10 text-sky-200',
   combo: 'border-pink-400/30 bg-pink-400/10 text-pink-200',
+  'unidade-bm': 'border-amber-300/40 bg-amber-300/10 text-amber-200',
 }
 /** checkout da InfinitePay aberto e não pago: a pessoa desistiu (ou ainda vai pagar) */
 const checkoutAberto = (v: Venda) => v.status === 'pendente' && v.forma_pagamento === 'checkout' && !v.pago_em

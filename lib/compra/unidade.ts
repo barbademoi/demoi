@@ -77,7 +77,7 @@ const juntar = (nomes: string[]) => (nomes.length <= 1 ? nomes.join('') : `${nom
  */
 export async function prepararUnidade(dados: PedidoLimpo, conta: Conta, hoje: string = hojeSP(), db: Db = createTarefixAdmin()): Promise<{ ok: true; dados: PedidoLimpo } | { ok: false; erro: string }> {
   const det = dados.detalhes
-  if (!det || det.tipo === 'combo') return { ok: false, erro: 'Pedido incompleto. Tente de novo.' }
+  if (!det || det.tipo === 'combo' || det.tipo === 'unidade-bm') return { ok: false, erro: 'Pedido incompleto. Tente de novo.' }
   const dono = await donoDaConta(dados.email, conta, db)
   if (!dono) return { ok: false, erro: 'A unidade extra é para quem já usa o Tarefix ou o Extrafix. Entre com a conta da sua barbearia.' }
   const { data: principal } = await db.from('empresas').select('*').eq('id', dono.empresa_id).maybeSingle()

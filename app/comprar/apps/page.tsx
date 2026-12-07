@@ -67,8 +67,8 @@ export default async function ComprarApps({ searchParams }: { searchParams: Busc
             <p className="leading-relaxed text-[#B8C3D1]">
               {s.barbermetaVencido ? 'Só falta renovar o BarberMeta, que venceu.' : 'Quer usar em mais de uma barbearia? Dá para adicionar unidades no mesmo login.'}
             </p>
-            <Link href={s.barbermetaVencido ? '/comprar' : voltar} className="mx-auto flex min-h-[54px] max-w-sm items-center justify-center rounded-2xl bg-[#F4B942] px-5 font-extrabold text-[#101828]">
-              {s.barbermetaVencido ? 'Renovar o BarberMeta' : 'Voltar para o painel'}
+            <Link href={s.barbermetaVencido ? '/comprar' : s.clienteBarbermeta ? '/unidades?o=loja-completa' : voltar} className="mx-auto flex min-h-[54px] max-w-sm items-center justify-center rounded-2xl bg-[#F4B942] px-5 font-extrabold text-[#101828]">
+              {s.barbermetaVencido ? 'Renovar o BarberMeta' : s.clienteBarbermeta ? 'Adicionar unidade · R$ 67 por ano' : 'Voltar para o painel'}
             </Link>
           </div>
         ) : (
@@ -81,6 +81,11 @@ export default async function ComprarApps({ searchParams }: { searchParams: Busc
             <div className="mt-8">
               <LojaApps disponiveis={s.disponiveis} tem={s.tem} inicial={inicial} email={conta.email} origem={origem} />
             </div>
+            {s.clienteBarbermeta && !s.barbermetaVencido && (
+              <Link href="/unidades?o=loja" className="mt-6 block rounded-2xl border border-dashed border-white/20 px-5 py-4 text-sm leading-relaxed text-[#C9D4E0] transition hover:border-white/40">
+                <b className="text-white">Tem outra barbearia?</b> Coloque no mesmo login do BarberMeta por R$ 67 por ano: equipe, metas e relatórios separados. <span className="underline">Adicionar unidade</span>
+              </Link>
+            )}
             <p className="mt-8 text-center text-sm text-[#9DACBD]">
               Dúvida sobre qual app serve para você?{' '}
               <a className="font-semibold text-white underline" href={ZAP_SUPORTE_COMPRA} target="_blank" rel="noopener noreferrer">

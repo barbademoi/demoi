@@ -41,7 +41,7 @@ export default function OfertaPage() {
         <Garantia />
         <Preco />
         <div className="mx-auto max-w-2xl px-4 pb-4 sm:px-6">
-          <AvisoVincularUnidade comUnidade={false} />
+          <AvisoVincularUnidade />
         </div>
         <FAQ />
       </main>
