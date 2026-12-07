@@ -62,6 +62,11 @@ function armarVapid(cfg: ConfigPush): void {
   assinadaCom = cfg.publica
 }
 
+/** Para quem manda por outra lista de aparelhos (o Demôi Fire): arma as chaves do mesmo jeito. */
+export function prepararVapid(cfg: ConfigPush): void {
+  armarVapid(cfg)
+}
+
 export interface ResultadoEnvio {
   entregues: number
   removidas: number

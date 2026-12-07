@@ -201,8 +201,10 @@ export async function liberarCompraPaga(id: string, origem: string = SITE, busca
   }
   await db.from('vendas').update({ liberada_auto: true }).eq('id', id)
   const e = await entregarAcessoPorEmail(id, { nome: r.nome, email: r.email, senha: r.senha, site: origem, implantacao: r.implantacao, linkGravacao: cfg.video }, buscar, agora)
+  // liberado e com o login entregue: o push "💰 Venda" do Demôi Fire já conta
+  if (e.ok) return 'liberada'
   await avisarAdminTarefix(`Extrafix vendido e liberado: ${v.empresa} · ${reais} · ${forma}.`, {
-    titulo: `✅ Extrafix vendido: ${v.empresa}`,
+    titulo: '⚠️ Extrafix vendido: mande o acesso',
     corpo: e.ok ? `${reais} · ${forma}. Conta criada e login enviado por e-mail.` : `${reais} · ${forma}. Conta criada, mas o e-mail falhou: toque para mandar o acesso no WhatsApp.`,
     url,
     icone: ICONE_EXTRAFIX,

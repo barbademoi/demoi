@@ -1,10 +1,11 @@
-import { linkCurto, rotuloDestino, type LinhaLink, type ResumoLinks } from '@/lib/centralVendas/links'
+import { linkCurto, rotuloDestino, type LinhaLink, type PaginaVenda, type ResumoLinks } from '@/lib/centralVendas/links'
 import { reais, type VendaCentral } from '@/lib/centralVendas/regras'
 import { BarraFiltros, RotuloPeriodo, lerBusca, type Busca } from '../filtros'
 import { Cartao, Delta, Minilinha, Titulo } from '../pecas'
 import AcoesLink from './AcoesLink'
 import { BotaoCopiar, NovoLink } from './FormLink'
 import GraficoCliques from './GraficoCliques'
+import PaginasVenda from './PaginasVenda'
 
 const n = (v: number) => v.toLocaleString('pt-BR')
 const pct = (v: number | null) => (v === null ? '—' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`)
@@ -57,10 +58,11 @@ function Linha({ l }: { l: LinhaLink }) {
 }
 
 /** A aba Links: cliques por dia, os links com cliques, vendas e conversão, e criar link. */
-export default function LinksPagina({ resumo, todas, erro, searchParams, agora }: {
+export default function LinksPagina({ resumo, todas, erro, paginas, searchParams, agora }: {
   resumo: ResumoLinks
   todas: VendaCentral[]
   erro: string | null
+  paginas: PaginaVenda[]
   searchParams?: Busca
   agora: Date
 }) {
@@ -74,8 +76,16 @@ export default function LinksPagina({ resumo, todas, erro, searchParams, agora }
   return (
     <>
       <Titulo titulo="Links" acao={<NovoLink />}>
-        <RotuloPeriodo f={f} />
+        <p className="text-sm text-fire-suave">Páginas de venda dos apps e links rastreados</p>
       </Titulo>
+      <PaginasVenda paginas={paginas} />
+
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2 border-t border-fire-borda pt-5">
+        <div>
+          <h2 className="text-base font-bold text-fire-texto">Links rastreados</h2>
+          <RotuloPeriodo f={f} />
+        </div>
+      </div>
       <BarraFiltros caminho="/admin/vendas/links" f={f} soPeriodo />
       {erro && <div className="mb-5 rounded-xl border border-fire-vermelho/30 bg-fire-vermelho/[0.08] p-4 text-sm text-red-200">{erro}</div>}
 

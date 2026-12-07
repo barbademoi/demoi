@@ -529,8 +529,10 @@ export async function liberarPedidoPago(id: string, origem: string = SITE, busca
   const e = await entregarAcessoCompra(id, dadosDoAcesso(r, origem), buscar, agora)
   const oQue = r.unidadeBM ? oQueDaUnidadeBM(r.unidadeBM) : r.combo ? oQueDoCombo(r.combo) : r.unidade ? oQueDaUnidade(r.unidade) : r.vitalicio ? 'A conta já era vitalícia.' : r.renovou ? 'Renovou por mais 1 ano.' : r.jaTinhaConta ? 'Liberado na conta que ele já tinha.' : 'Conta criada.'
   const email = e.ok ? (r.unidade || r.unidadeBM || (r.combo && !r.senha) ? 'Confirmação enviada por e-mail.' : 'Login enviado por e-mail.') : 'O e-mail falhou: mande o acesso no WhatsApp.'
+  // venda liberada e e-mail entregue: o push "💰 Venda" do Demôi Fire já conta. Só avisa de novo se algo precisa de você.
+  if (e.ok && !r.aviso) return 'liberada'
   await avisarAdminTarefix(`${nome} vendid${o}: ${v.empresa} · ${reais} · ${forma}. ${oQue}${r.aviso ? ` Atenção: ${r.aviso}.` : ''}`, {
-    titulo: `✅ ${nome} vendid${o}: ${v.empresa}`,
+    titulo: e.ok ? `⚠️ ${nome} vendid${o}: confira` : `⚠️ ${nome} vendid${o}: mande o acesso`,
     corpo: `${reais} · ${forma}. ${oQue} ${email}${r.aviso ? ` Atenção: ${r.aviso}.` : ''}`,
     url: URL_ADMIN_VENDAS,
     tag,

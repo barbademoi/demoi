@@ -1,6 +1,7 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { criarEmpresaEDono } from '@/lib/tarefix/cadastro'
 import { avisarDonos } from '@/lib/tarefix/push'
+import { avisarFire } from '@/lib/centralVendas/avisoFire'
 
 /**
  * Tarefix vendido dentro do BarberMeta. Só o servidor usa este módulo.
@@ -31,11 +32,16 @@ export async function suspenderTarefixDoDono(userId: string): Promise<void> {
 }
 
 /**
- * Avisa o administrador do Tarefix (sininho + celular) que entrou um pedido.
+ * Avisa o administrador que entrou um pedido. Com o app Demôi Fire instalado, o
+ * aviso vai só para ele (um aviso, um app). Sem o Fire, segue pelo Tarefix
+ * (sininho + celular), como antes.
  * Nunca lança erro: o pedido do cliente não pode falhar por causa do aviso.
  */
 export async function avisarAdminTarefix(texto: string, push?: { titulo: string; corpo: string; url: string; icone?: string; tag?: string }): Promise<void> {
   try {
+    // o aviso de admin vai só para o app Demôi Fire; sem ele instalado, segue pelo Tarefix
+    const msgFire = push ?? { titulo: 'Novo pedido do Tarefix', corpo: `${texto} · confira o Pix`, url: '/admin/vendas/pagamentos', tag: 'tarefix-pedido' }
+    if ((await avisarFire({ titulo: msgFire.titulo, corpo: msgFire.corpo, url: msgFire.url, tag: msgFire.tag ?? 'tarefix-pedido' })).inscritos > 0) return
     const db = createTarefixAdmin()
     const { data: admins } = await db.from('admins').select('user_id')
     const ids = (admins ?? []).map((a) => a.user_id)

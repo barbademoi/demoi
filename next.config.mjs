@@ -45,6 +45,9 @@ const nextConfig = {
       { source: '/redefinir-senha',             headers: NO_CACHE },
       { source: '/redefinir-senha-obrigatoria', headers: NO_CACHE },
       { source: '/tarefix/:path*',              headers: NO_CACHE },
+      { source: '/fire',                        headers: NO_CACHE },
+      // service worker do Demôi Fire: mora em /fire/ mas cuida da Central (/admin/vendas)
+      { source: '/fire/sw.js',                  headers: [...NO_CACHE, { key: 'Service-Worker-Allowed', value: '/admin/vendas' }] },
     ]
   },
 }

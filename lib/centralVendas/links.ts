@@ -73,6 +73,33 @@ export const DESTINOS: { destino: string; rotulo: string }[] = [
   { destino: '/comprar/apps', rotulo: 'Loja de apps (combos)' },
 ]
 
+/** As páginas de venda dos apps (aba Links): logo, endereço para copiar e "Rastrear" (vira link curto). */
+export type AppDaPagina = 'barbermeta' | 'tarefix' | 'extrafix' | 'brindoleta' | 'loja' | 'avulso'
+export interface PaginaVenda { app: AppDaPagina; nome: string; detalhe: string; caminho: string; /** nome do link curto ao rastrear, quando o nome do app se repete */ curto?: string }
+
+export const PAGINAS_VENDA: PaginaVenda[] = [
+  { app: 'extrafix', nome: 'Extrafix', detalhe: 'Página de venda', caminho: '/extrafix/comprar' },
+  { app: 'extrafix', nome: 'Extrafix', detalhe: 'Calculadora com vídeo', caminho: '/extra', curto: 'Extrafix calculadora' },
+  { app: 'tarefix', nome: 'Tarefix', detalhe: 'Página de venda', caminho: '/tarefix/comprar' },
+  { app: 'barbermeta', nome: 'BarberMeta', detalhe: 'Página de venda', caminho: '/comprar' },
+  { app: 'barbermeta', nome: 'BarberMeta Plus', detalhe: 'Upgrade de quem já é cliente', caminho: '/comprar/plus' },
+  { app: 'brindoleta', nome: 'Brindoleta', detalhe: 'Para clientes, na loja de apps', caminho: '/comprar/apps?apps=brindoleta' },
+  { app: 'loja', nome: 'Loja de apps', detalhe: 'Combos para quem já é cliente', caminho: '/comprar/apps' },
+]
+
+/** As páginas fixas + os produtos avulsos com checkout ligado (consultoria, mentoria...). */
+export function paginasDeVenda(avulsos: { slug: string; nome: string; ativo: boolean; checkout: boolean }[]): PaginaVenda[] {
+  const extras = avulsos
+    .filter((a) => a.ativo && a.checkout && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.slug))
+    .map((a): PaginaVenda => ({ app: 'avulso', nome: a.nome, detalhe: 'Produto avulso', caminho: `/comprar/p/${a.slug}` }))
+  return [...PAGINAS_VENDA, ...extras]
+}
+
+/** "barbermeta.com.br/extrafix/comprar" (para mostrar) ou com https:// (para copiar). */
+export function enderecoDaPagina(caminho: string, comProtocolo = false): string {
+  return `${comProtocolo ? 'https://' : ''}${DOMINIO_CURTO}${caminho}`
+}
+
 export const CANAIS_LINK = ['Instagram', 'WhatsApp', 'Anúncio', 'YouTube', 'E-mail', 'Grupo', 'Outro'] as const
 
 /** "Bio do Instagram" → "bio-do-instagram" */
