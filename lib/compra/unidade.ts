@@ -1,11 +1,15 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { listarUnidades } from '@/lib/tarefix/dono'
 import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
-import { hojeSP } from '@/lib/tarefix/datas'
+import { hojeSP, somarDias } from '@/lib/tarefix/datas'
+import { DIAS_DE_ACESSO, LANCAMENTO } from '@/lib/tarefix/extrafixLancamento'
+import { precoDaCompra } from '@/lib/tarefix/extrafixCompraRegras'
 import { bloqueioDaUnidade, criarUnidade } from '@/lib/tarefix/unidadesServidor'
 import {
   APPS_UNIDADE,
   NOME_APP,
+  PRECO_UNIDADE,
+  appDaOferta,
   limparApps,
   nomeDosApps,
   precoDaUnidade,
@@ -13,7 +17,7 @@ import {
   validadeDaUnidade,
   type AppUnidade,
 } from '@/lib/tarefix/unidades'
-import type { DetalhesRenovacao, DetalhesUnidade, PedidoLimpo } from './produtos'
+import { PRODUTO, type DetalhesRenovacao, type DetalhesUnidade, type PedidoLimpo } from './produtos'
 
 /**
  * CHECKOUT PRÓPRIO · unidade extra do Tarefix/Extrafix (por app, anual).
@@ -39,7 +43,20 @@ export type UnidadeLiberada = {
   ate: string | null
   /** adicionar app: qual */
   app?: AppUnidade
+  /** oferta: o app que também foi ligado na principal */
+  oferta?: AppUnidade
 }
+
+/**
+ * Preço do app da conta na oferta "app que falta + unidade": o mesmo da compra
+ * avulsa (Tarefix R$ 47; Extrafix pelo preço do dia).
+ */
+export function precoDoAppNaOferta(app: AppUnidade, agora: Date = new Date()): number {
+  return app === 'tarefix' ? PRODUTO.tarefix.centavos : (precoDaCompra(agora) ?? LANCAMENTO.precoDepoisCentavos)
+}
+
+/** Oferta: a unidade com os dois apps sai pelo preço de um app, mais o app da conta. */
+export const precoDaOferta = (app: AppUnidade, agora: Date = new Date()) => PRECO_UNIDADE.app + precoDoAppNaOferta(app, agora)
 
 /** Dono do Tarefix/Extrafix desta conta (pelo login; senão, pelo e-mail). */
 export async function donoDaConta(email: string, conta: Conta, db: Db = createTarefixAdmin()): Promise<{ id: string; email: string | null; empresa_id: string } | null> {
@@ -105,6 +122,17 @@ export async function prepararUnidade(dados: PedidoLimpo, conta: Conta, hoje: st
     }
   }
 
+  if (det.oferta) {
+    // oferta: só para quem tem um app e não tem o outro
+    if (appDaOferta(temApps) !== det.oferta) return { ok: false, erro: temApps.includes(det.oferta) ? `Sua conta já tem o ${NOME_APP[det.oferta]}. Escolha a unidade com os dois apps.` : 'Essa oferta não vale para a sua conta.' }
+    const bloqueio = await bloqueioDaUnidade(dono.empresa_id, det.unidade, db)
+    if (bloqueio) return { ok: false, erro: bloqueio }
+    const apps = limparApps(['tarefix', 'extrafix'])
+    return {
+      ok: true,
+      dados: { ...dados, centavos: precoDaOferta(det.oferta), descricao: `${NOME_APP[det.oferta]} na conta + unidade com Tarefix e Extrafix (1 ano)`, detalhes: { ...det, apps } },
+    }
+  }
   const apps = limparApps(det.apps)
   if (!temApps.length) return { ok: false, erro: 'Sua conta não tem nenhum app ativo para a unidade. Me chama no WhatsApp.' }
   const falta = apps.find((a) => !temApps.includes(a))
@@ -122,7 +150,9 @@ export async function prepararUnidade(dados: PedidoLimpo, conta: Conta, hoje: st
 export async function liberarUnidade(
   v: { id: string; email: string; empresa: string; user_id: string | null; detalhes?: DetalhesUnidade | null },
   hoje: string = hojeSP(),
-  db: Db = createTarefixAdmin()
+  db: Db = createTarefixAdmin(),
+  /** oferta com o Tarefix: liga as tarefas na conta (a mesma liberação da compra do Tarefix) */
+  ligarTarefix?: () => Promise<{ ok: true } | { ok: false; erro: string }>
 ): Promise<{ ok: true; donoId: string; email: string; unidade: UnidadeLiberada; aviso?: string } | { ok: false; erro: string }> {
   const email = String(v.email).toLowerCase()
   const dono = await donoDaConta(email, v.user_id ? { id: v.user_id, email } : null, db)
@@ -174,10 +204,23 @@ export async function liberarUnidade(
   // unidade nova (pedido antigo sem apps: todos os apps, sem vencer)
   const apps = det.apps ? limparApps(det.apps) : null
   const pedido = det.unidade || v.empresa
+  const oferta = det.oferta ? { oferta: det.oferta } : {}
+  if (det.oferta && !det.oferta_feita) {
+    // oferta: primeiro o app que faltava na principal (a unidade nasce com ele ligado)
+    if (det.oferta === 'tarefix') {
+      const r = ligarTarefix ? await ligarTarefix() : await ligarNaPrincipal(db, dono.empresa_id, { tarefix: true, ativo: true })
+      if (!r.ok) return r
+    } else {
+      const r = await ligarNaPrincipal(db, dono.empresa_id, { extrafix: true, extrafix_ate: somarDias(hoje, DIAS_DE_ACESSO), ativo: true })
+      if (!r.ok) return r
+    }
+    det.oferta_feita = true
+    await db.from('vendas').update({ detalhes: det }).eq('id', v.id)
+  }
   if (det.empresa_id) {
     // liberação repetida (a unidade foi criada e algo falhou depois): não cria outra
     const { data: ja } = await db.from('empresas').select('id, nome, unidade_ate').eq('id', det.empresa_id).eq('matriz_id', dono.empresa_id).maybeSingle()
-    if (ja) return { ok: true, ...conta, unidade: { tipo: 'nova', id: ja.id as string, nome: ja.nome as string, apps: apps ?? ['tarefix', 'extrafix'], ate: (ja.unidade_ate as string | null) ?? null } }
+    if (ja) return { ok: true, ...conta, unidade: { tipo: 'nova', id: ja.id as string, nome: ja.nome as string, apps: apps ?? ['tarefix', 'extrafix'], ate: (ja.unidade_ate as string | null) ?? null, ...oferta } }
   }
   const ate = apps ? validadeDaUnidade(null, hoje) : null
   const r = await criarUnidade({ principalId: dono.empresa_id, nome: pedido, copiar: det.copiar !== false, copiarDe: det.copiar_de, nomeLivre: true, apps, ate }, db)
@@ -186,7 +229,13 @@ export async function liberarUnidade(
   return {
     ok: true,
     ...conta,
-    unidade: { tipo: 'nova', id: r.id, nome: r.nome, apps: apps ?? ['tarefix', 'extrafix'], ate },
+    unidade: { tipo: 'nova', id: r.id, nome: r.nome, apps: apps ?? ['tarefix', 'extrafix'], ate, ...oferta },
     aviso: r.nome !== pedido ? `já existia uma barbearia "${pedido}": a nova ficou "${r.nome}"` : undefined,
   }
+}
+
+/** Liga um app na barbearia principal (as unidades seguem pelo gatilho do banco). */
+async function ligarNaPrincipal(db: Db, empresaId: string, campos: Record<string, unknown>): Promise<{ ok: true } | { ok: false; erro: string }> {
+  const { error } = await db.from('empresas').update(campos).eq('id', empresaId)
+  return error ? { ok: false, erro: `Não consegui liberar o app na conta: ${error.message}` } : { ok: true }
 }

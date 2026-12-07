@@ -136,13 +136,27 @@ export type DadosPedidoCompra = {
   /** adicionar app: a unidade e o app */
   unidadeId?: string
   app?: string
+  /** unidade nova em oferta: o app que falta na conta (entra na principal também) */
+  oferta?: string
   /** unidade extra: de qual barbearia do dono copiar (a aberta na hora da compra) */
   copiarDe?: string | null
 }
 
 /** O que o pedido da unidade extra guarda (vendas.detalhes). */
 /** Unidade nova (sem `tipo` = pedido antigo, também nova; sem `apps` = todos os apps, sem vencer). */
-export type DetalhesUnidadeNova = { tipo?: 'nova'; unidade: string; copiar: boolean; copiar_de: string | null; apps?: AppUnidade[]; ate?: string; empresa_id?: string }
+export type DetalhesUnidadeNova = {
+  tipo?: 'nova'
+  unidade: string
+  copiar: boolean
+  copiar_de: string | null
+  apps?: AppUnidade[]
+  ate?: string
+  empresa_id?: string
+  /** oferta: o app que falta na conta entra na principal junto com a unidade (com os dois apps) */
+  oferta?: AppUnidade
+  /** oferta: o app já foi ligado na principal (não liga de novo) */
+  oferta_feita?: boolean
+}
 /** Renovação de 1 ano de uma ou mais unidades (o valor é a soma). */
 export type DetalhesRenovacao = { tipo: 'renovar'; ids: string[]; itens?: { id: string; nome: string; apps: AppUnidade[]; centavos: number; ate?: string }[]; feito?: boolean }
 /** Mais um app numa unidade comprada (paga a diferença até o combo). */
@@ -222,11 +236,13 @@ export function validarPedidoCompra(
     }
     const n = validarNomeUnidade(d.unidade)
     if (!n.ok) return n
-    const apps = limparApps(d.apps)
+    const oferta = limparApps([d.oferta])[0]
+    // oferta: a unidade vem sempre com os dois apps
+    const apps = oferta ? limparApps(['tarefix', 'extrafix']) : limparApps(d.apps)
     if (!apps.length) return { ok: false, erro: 'Escolha o app da unidade: Tarefix, Extrafix ou os dois.' }
     return {
       ok: true,
-      dados: { ...base, empresa: n.nome, detalhes: { tipo: 'nova', unidade: n.nome, copiar: d.copiar !== false, copiar_de: uuid(d.copiarDe), apps } },
+      dados: { ...base, empresa: n.nome, detalhes: { tipo: 'nova', unidade: n.nome, copiar: d.copiar !== false, copiar_de: uuid(d.copiarDe), apps, ...(oferta ? { oferta } : {}) } },
     }
   }
   if (produto === 'plus') {

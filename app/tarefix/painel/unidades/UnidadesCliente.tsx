@@ -97,6 +97,8 @@ export function UnidadesCliente({
   abertaNome,
   abrirNova,
   appsDaConta,
+  oferta = null,
+  principalNome = '',
   abrirRenovar = false,
   admin = false,
 }: {
@@ -105,6 +107,10 @@ export function UnidadesCliente({
   abrirNova: boolean
   /** os apps da conta principal: a unidade nova escolhe entre eles */
   appsDaConta: AppUnidade[]
+  /** conta com um app só: o app que falta + unidade com os dois (1º ano), e quanto sairia separado */
+  oferta?: { app: AppUnidade; centavos: number; separado: number } | null
+  /** nome da barbearia principal (onde o app da oferta é liberado) */
+  principalNome?: string
   /** veio do aviso de vencimento (?renovar=1) */
   abrirRenovar?: boolean
   /** o administrador cria sem pagar */
@@ -118,7 +124,7 @@ export function UnidadesCliente({
   const [nova, setNova] = useState(abrirNova)
   const [nome, setNome] = useState('')
   const [copiar, setCopiar] = useState(true)
-  const [apps, setApps] = useState<AppUnidade[]>(temCombo ? ['tarefix', 'extrafix'] : appsDaConta.slice(0, 1))
+  const [apps, setApps] = useState<AppUnidade[]>(temCombo || oferta ? ['tarefix', 'extrafix'] : appsDaConta.slice(0, 1))
   const [renomear, setRenomear] = useState<ResumoUnidade | null>(null)
   const [novoNome, setNovoNome] = useState('')
   const [renovar, setRenovar] = useState(abrirRenovar && pagas.length > 0)
@@ -133,7 +139,10 @@ export function UnidadesCliente({
   const varias = resumos.length > 1
   const comVendas = resumos.filter((r) => r.vendas)
   const soma = comVendas.reduce((s, r) => ({ hoje: s.hoje + r.vendas!.hoje, hojeR: s.hojeR + r.vendas!.hojeR, mes: s.mes + r.vendas!.mes, mesR: s.mesR + r.vendas!.mesR }), { hoje: 0, hojeR: 0, mes: 0, mesR: 0 })
-  const precoNova = precoDaUnidade(apps)
+  // os dois apps numa conta com um só: é a oferta (o app que falta entra também na principal)
+  const naOferta = Boolean(oferta) && !temCombo && apps.length === 2
+  const precoNova = naOferta && oferta ? oferta.centavos : precoDaUnidade(apps)
+  const principal = principalNome || 'sua barbearia principal'
   const escolhidas = pagas.filter((r) => marcadas.includes(r.id))
   const totalRenovar = escolhidas.reduce((s, r) => s + precoDe(r), 0)
   const menorPreco = reaisUnidade(PRECO_UNIDADE.app)
@@ -183,13 +192,18 @@ export function UnidadesCliente({
     )
   }
 
-  const opcoes: { apps: AppUnidade[]; titulo: string; sub: string }[] = temCombo
+  const opcoes: { apps: AppUnidade[]; titulo: string; sub: string; oferta?: boolean }[] = temCombo
     ? [
         { apps: ['tarefix', 'extrafix'], titulo: 'Tarefix + Extrafix', sub: `tarefas e vendas · economize ${reaisUnidade(ECONOMIA).replace(' ', '\u00a0')}` },
         { apps: ['tarefix'], titulo: 'Só o Tarefix', sub: 'tarefas da equipe' },
         { apps: ['extrafix'], titulo: 'Só o Extrafix', sub: 'vendas de extras' },
       ]
-    : appsDaConta.map((a) => ({ apps: [a], titulo: NOME_APP[a], sub: a === 'tarefix' ? 'tarefas da equipe' : 'vendas de extras' }))
+    : [
+        ...(oferta
+          ? [{ apps: ['tarefix', 'extrafix'] as AppUnidade[], titulo: 'Tarefix + Extrafix', sub: `a unidade com os dois e o ${NOME_APP[oferta.app]} também na ${principal}`, oferta: true }]
+          : []),
+        ...appsDaConta.map((a) => ({ apps: [a], titulo: `${oferta ? 'Só o ' : ''}${NOME_APP[a]}`, sub: a === 'tarefix' ? 'tarefas da equipe' : 'vendas de extras' })),
+      ]
   const mesmos = (a: AppUnidade[], b: AppUnidade[]) => a.length === b.length && a.every((x) => b.includes(x))
 
   return (
@@ -208,9 +222,13 @@ export function UnidadesCliente({
         <div className="tf-cartao mb-5 p-5">
           <p className="text-lg font-extrabold">Tem mais de uma barbearia?</p>
           <p className="mt-1 text-tf-suave">
-            Adicione cada unidade aqui. Cada uma tem a <b className="text-tf-texto">própria equipe, tarefas, vendas e avisos</b>, tudo separado, e você
-            troca de uma para outra pelo nome da barbearia no topo do app. Cada unidade extra custa {menorPreco} por ano com um app
-            {temCombo ? ` ou ${reaisUnidade(PRECO_UNIDADE.combo)} por ano com o Tarefix e o Extrafix` : ''}.
+            Adicione cada unidade aqui. Cada uma tem a{' '}
+            <b className="text-tf-texto">
+              própria equipe, {temCombo ? 'tarefas, vendas' : appsDaConta.includes('extrafix') ? 'vendas' : 'tarefas'} e avisos
+            </b>
+            , tudo separado, e você troca de uma para outra pelo nome da barbearia no topo do app. Cada unidade extra custa {menorPreco} por ano
+            {temCombo ? ` com um app ou ${reaisUnidade(PRECO_UNIDADE.combo)} por ano com o Tarefix e o Extrafix` : ''}
+            {oferta ? `. Ou leve o ${NOME_APP[oferta.app]} junto: ${reaisUnidade(oferta.centavos)} libera ele na ${principal} e cria a unidade com os dois apps` : ''}.
           </p>
           <button type="button" className="tf-botao mt-4 w-full sm:w-auto" onClick={() => setNova(true)}>
             + Adicionar unidade
@@ -377,7 +395,7 @@ export function UnidadesCliente({
               <div className="space-y-2">
                 {opcoes.map((o) => {
                   const sel = mesmos(o.apps, apps)
-                  const combo = o.apps.length > 1
+                  const combo = o.apps.length > 1 && !o.oferta
                   return (
                     <label
                       key={o.titulo}
@@ -388,13 +406,22 @@ export function UnidadesCliente({
                         <span className="flex flex-wrap items-center gap-2 font-bold">
                           {o.titulo}
                           {combo && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">Combo</span>}
+                          {o.oferta && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-black">Oferta</span>}
                         </span>
                         <span className="block text-sm text-tf-suave">{o.sub}</span>
                       </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-lg font-extrabold">{reaisUnidade(precoDaUnidade(o.apps))}</span>
-                        <span className="block text-xs text-tf-suave">por ano</span>
-                      </span>
+                      {o.oferta && oferta ? (
+                        <span className="shrink-0 text-right">
+                          <span className="block text-xs text-tf-suave line-through">{reaisUnidade(oferta.separado)}</span>
+                          <span className="block text-lg font-extrabold">{reaisUnidade(oferta.centavos)}</span>
+                          <span className="block text-xs text-tf-suave">no 1º ano</span>
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-right">
+                          <span className="block text-lg font-extrabold">{reaisUnidade(precoDaUnidade(o.apps))}</span>
+                          <span className="block text-xs text-tf-suave">por ano</span>
+                        </span>
+                      )}
                     </label>
                   )
                 })}
@@ -417,23 +444,32 @@ export function UnidadesCliente({
             </span>
           </label>
 
-          <p className="text-sm text-tf-suave">
-            Pagou, a unidade é criada na hora, com {apps.length ? nomeDosApps(apps) : 'o app escolhido'}, e você já cadastra a equipe dela. Vale 1 ano: perto do vencimento eu te
-            aviso para renovar.
-          </p>
+          {naOferta && oferta ? (
+            <p className="text-sm text-tf-suave">
+              Pagou, o <b className="text-tf-texto">{NOME_APP[oferta.app]}</b> entra na {principal} e a unidade é criada na hora, com Tarefix e Extrafix. Você economiza{' '}
+              {reaisUnidade(oferta.separado - oferta.centavos).replace(' ', '\u00a0')}. A unidade vale 1 ano e depois renova por {reaisUnidade(PRECO_UNIDADE.combo)} por ano: perto do
+              vencimento eu te aviso.
+            </p>
+          ) : (
+            <p className="text-sm text-tf-suave">
+              Pagou, a unidade é criada na hora, com {apps.length ? nomeDosApps(apps) : 'o app escolhido'}, e você já cadastra a equipe dela. Vale 1 ano: perto do vencimento eu te
+              aviso para renovar.
+            </p>
+          )}
           {nomeOk && apps.length > 0 ? (
             <FormCheckout
               produto="unidade"
               tema={tema}
               soBotao
               marcaUnidade={marcaDosApps(apps)}
-              botao={`Pagar ${reaisUnidade(precoNova)} e criar a unidade`}
-              extras={{ tipo: 'nova', unidade: nome, copiar, copiarDe: abertaId, apps }}
+              botao={`Pagar ${reaisUnidade(precoNova)} e ${naOferta ? 'liberar tudo' : 'criar a unidade'}`}
+              fazer={naOferta && oferta ? `liberar o ${NOME_APP[oferta.app]} e criar a unidade` : undefined}
+              extras={{ tipo: 'nova', unidade: nome, copiar, copiarDe: abertaId, apps, ...(naOferta && oferta ? { oferta: oferta.app } : {}) }}
               origem="painel-unidades"
             />
           ) : (
             <button type="button" className="tf-botao w-full" disabled>
-              {nomeOk ? 'Escolha o app da unidade' : `Pagar ${reaisUnidade(precoNova || PRECO_UNIDADE.app)} e criar a unidade`}
+              {nomeOk ? 'Escolha o app da unidade' : `Pagar ${reaisUnidade(precoNova || PRECO_UNIDADE.app)} e ${naOferta ? 'liberar tudo' : 'criar a unidade'}`}
             </button>
           )}
           {admin && (

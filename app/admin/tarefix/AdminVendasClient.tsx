@@ -9,8 +9,15 @@ const quando = (v: string | null) =>
 const zap = (n: string) => (n.length <= 11 ? `55${n}` : n)
 const valor = (v: Venda) => ((v.valor_centavos ?? 4700) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const NOME: Record<Venda['produto'], string> = { tarefix: 'Tarefix', extrafix: 'Extrafix', barbermeta: 'BarberMeta', plus: 'Plus', unidade: 'Unidade extra' }
+const APP: Record<string, string> = { tarefix: 'Tarefix', extrafix: 'Extrafix' }
 const nomeProduto = (v: Venda) =>
-  v.produto === 'unidade' && v.detalhes?.tipo === 'renovar' ? 'Renovação de unidade' : v.produto === 'unidade' && v.detalhes?.tipo === 'app' ? 'App extra na unidade' : (NOME[v.produto] ?? 'Tarefix')
+  v.produto === 'unidade' && v.detalhes?.tipo === 'renovar'
+    ? 'Renovação de unidade'
+    : v.produto === 'unidade' && v.detalhes?.tipo === 'app'
+      ? 'App extra na unidade'
+      : v.produto === 'unidade' && v.detalhes?.oferta
+        ? `Oferta ${APP[v.detalhes.oferta] ?? ''} + unidade`
+        : (NOME[v.produto] ?? 'Tarefix')
 /** o que acontece ao aprovar */
 const efeito = (v: Venda) =>
   v.produto !== 'unidade'
@@ -19,7 +26,9 @@ const efeito = (v: Venda) =>
       ? `${v.empresa} ganha mais 1 ano na conta de ${v.email}`
       : v.detalhes?.tipo === 'app'
         ? `a unidade "${v.empresa}" ganha o app novo na conta de ${v.email}`
-        : `a unidade "${v.empresa}" é criada na conta de ${v.email}, válida por 1 ano`
+        : v.detalhes?.oferta
+          ? `o ${APP[v.detalhes.oferta] ?? 'app'} é liberado na conta de ${v.email} e a unidade "${v.empresa}" é criada com Tarefix e Extrafix, válida por 1 ano`
+          : `a unidade "${v.empresa}" é criada na conta de ${v.email}, válida por 1 ano`
 const COR: Record<Venda['produto'], string> = {
   tarefix: 'border-violet-400/30 bg-violet-400/10 text-violet-200',
   extrafix: 'border-[#39FF14]/40 bg-[#39FF14]/10 text-[#39FF14]',

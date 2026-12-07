@@ -159,5 +159,15 @@ export function validadeDaUnidade(atual: string | null | undefined, hoje: string
 /** "07/12/2027" */
 export const dataDaUnidade = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`
 
+/**
+ * Oferta "app que falta + unidade": a conta tem só um app. Devolve o outro
+ * (que entra na principal junto com a unidade nova com os dois), ou null.
+ */
+export function appDaOferta(appsDaConta: AppUnidade[]): AppUnidade | null {
+  const tem = limparApps(appsDaConta)
+  if (tem.length !== 1) return null
+  return tem[0] === 'tarefix' ? 'extrafix' : 'tarefix'
+}
+
 /** Último dia em que a unidade vencida ainda funciona (a tolerância). */
 export const ultimoDiaDaUnidade = (ate: string) => somarDias(ate, TOLERANCIA_UNIDADE_DIAS)

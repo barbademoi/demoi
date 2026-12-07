@@ -290,7 +290,7 @@ export type PedidoCompra = {
   /** recibo da InfinitePay */
   comprovante: string | null
   /** unidade extra: o que foi comprado e, depois de liberada, o id (para abrir) */
-  unidade: { tipo: 'nova' | 'renovar' | 'app'; nome: string; id: string | null; apps: AppUnidade[]; ate: string | null; app?: AppUnidade } | null
+  unidade: { tipo: 'nova' | 'renovar' | 'app'; nome: string; id: string | null; apps: AppUnidade[]; ate: string | null; app?: AppUnidade; oferta?: AppUnidade } | null
   /** de qual marca é a tela (a unidade só com Extrafix é do Extrafix) */
   marca: MarcaCompra
   /** valor do pedido */
@@ -331,7 +331,7 @@ function unidadeDoPedido(v: Linha): NonNullable<PedidoCompra['unidade']> {
     return { tipo: 'renovar', nome: String(v.empresa || 'suas unidades'), id: itens.length === 1 ? idOk(itens[0].id) : null, apps, ate: itens.map((i) => i.ate ?? '').sort()[0] || null }
   }
   if (d?.tipo === 'app') return { tipo: 'app', nome: d.nome ?? String(v.empresa || 'Unidade'), id: idOk(d.id), apps, ate: null, app: d.app }
-  return { tipo: 'nova', nome: String(d?.unidade || v.empresa || 'Nova unidade'), id: idOk(d?.empresa_id), apps: d?.apps ? limparApps(d.apps) : apps, ate: d?.ate ?? null }
+  return { tipo: 'nova', nome: String(d?.unidade || v.empresa || 'Nova unidade'), id: idOk(d?.empresa_id), apps: d?.apps ? limparApps(d.apps) : apps, ate: d?.ate ?? null, ...(d?.oferta ? { oferta: d.oferta } : {}) }
 }
 
 async function lerPedido(id: string): Promise<Linha | null> {
