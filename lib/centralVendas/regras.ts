@@ -47,6 +47,10 @@ export interface VendaCentral {
   /** ISO: quando foi paga (ou criada, se ainda não foi) */
   data: string
   observacao: string | null
+  /** código do link curto que trouxe a venda (aba Links) */
+  link?: string | null
+  /** checkout próprio: a origem do pedido (?o= ou a campanha) */
+  origem?: string | null
 }
 
 // ── Checkout próprio ────────────────────────────────────────────────────────
@@ -69,6 +73,8 @@ export interface LinhaCheckout {
   forma_pagamento: string | null
   simulado: boolean | null
   detalhes: unknown
+  origem?: string | null
+  link?: string | null
 }
 
 const NOME_ITEM: Record<string, string> = {
@@ -136,6 +142,8 @@ export function daVendaCheckout(v: LinhaCheckout): VendaCentral | null {
     forma: rotuloForma(v.pago_metodo, v.pago_parcelas) ?? rotuloForma(v.forma_pagamento),
     data: v.pago_em ?? v.comprado_em ?? v.criado_em,
     observacao: null,
+    link: v.link ?? null,
+    origem: v.origem ?? null,
   }
 }
 
@@ -154,6 +162,7 @@ export interface LinhaExterna {
   forma: string | null
   data: string
   observacao: string | null
+  link?: string | null
 }
 
 const STATUS_VALIDOS: StatusVenda[] = ['pago', 'pendente', 'reembolsado', 'cancelado', 'teste']
@@ -174,6 +183,7 @@ export function daVendaExterna(v: LinhaExterna): VendaCentral {
     forma: v.forma || null,
     data: v.data,
     observacao: v.observacao || null,
+    link: v.link ?? null,
   }
 }
 

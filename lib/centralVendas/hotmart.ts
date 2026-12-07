@@ -64,6 +64,17 @@ export interface VendaHotmart {
   forma: string | null
   data: string
   observacao: string | null
+  /** o código do link curto (aba Links), quando o pagamento veio de um */
+  link: string | null
+}
+
+/** src/sck do link de pagamento: o código do link curto, se tiver o formato. */
+function linkDoEvento(campos: Record<string, unknown>): string | null {
+  for (const c of ['data.purchase.origin.src', 'data.purchase.origin.sck', 'data.purchase.sckPaymentLink', 'data.purchase.origin.xcod', 'src', 'sck', 'xcod']) {
+    const v = (ler(campos, [c]) ?? '').trim().toLowerCase()
+    if (/^[a-z0-9][a-z0-9-]{1,39}$/.test(v)) return v
+  }
+  return null
 }
 
 /**
@@ -111,5 +122,6 @@ export function vendaDoEventoHotmart(evento: string, campos: Record<string, unkn
     forma,
     data,
     observacao: Number.isFinite(recorrencia) && recorrencia > 0 ? `${recorrencia}ª cobrança da assinatura` : null,
+    link: linkDoEvento(campos),
   }
 }

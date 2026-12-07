@@ -17,6 +17,7 @@ import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { conferirPagamentoInfinitePay, criarLinkInfinitePay, rotuloMetodo, UUID } from '@/lib/tarefix/infinitepay'
 import { avisarAdminTarefix } from '@/lib/tarefixModulo/liberacao'
 import { avisarVendaNoCelular } from '@/lib/centralVendas/dados'
+import { campoLink } from '@/lib/centralVendas/visita'
 import { enviarEventoDaVenda } from '@/lib/meta/capi'
 import { compraParaPixel, type CompraPixel } from '@/lib/meta/eventos'
 
@@ -96,6 +97,7 @@ export async function abrirCheckoutAvulso(
     forma_pagamento: 'checkout',
     simulado: false,
     detalhes,
+    ...campoLink(),
   }
   // reaproveita o pedido aberto da mesma pessoa para o mesmo produto
   const { data: abertos } = await db
