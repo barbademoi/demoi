@@ -6,8 +6,8 @@
  * Toda ação confere de novo, no servidor, que quem chama é o admin: a página
  * redireciona, mas uma server action pode ser chamada direto.
  *
- * Só mexe em tarefix.vendas_externas (Hotmart e registradas à mão) e em
- * tarefix.produtos_avulsos. As vendas do checkout próprio têm o fluxo delas
+ * Mexe em tarefix.vendas_externas (Hotmart e registradas à mão),
+ * tarefix.produtos_avulsos, tarefix.custos e nas taxas (tarefix.central_config). As vendas do checkout próprio têm o fluxo delas
  * (Acessos / painel do Tarefix) e aqui são só leitura.
  */
 
@@ -15,7 +15,8 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
-import { validarProdutoAvulso, validarVendaManual, type StatusVenda } from '@/lib/centralVendas/regras'
+import { diaSP, validarProdutoAvulso, validarVendaManual, type StatusVenda } from '@/lib/centralVendas/regras'
+import { taxaValida, validarCusto, type Taxas } from '@/lib/centralVendas/lucro'
 
 type Resposta = { ok: true } | { ok: false; erro: string }
 
@@ -36,7 +37,7 @@ export async function registrarVendaManual(dados: {
   if (!r.ok) return r
   const { error } = await createTarefixAdmin().from('vendas_externas').insert({ origem: 'manual', ...r.venda })
   if (error) return { ok: false, erro: 'Não consegui salvar. Tente de novo.' }
-  revalidatePath('/admin/vendas')
+  revalidatePath('/admin/vendas', 'layout')
   return { ok: true }
 }
 
@@ -50,7 +51,7 @@ export async function mudarStatusVenda(id: string, status: StatusVenda): Promise
   if (!STATUS_EDITAVEIS.includes(status)) return { ok: false, erro: 'Status inválido.' }
   const { error } = await createTarefixAdmin().from('vendas_externas').update({ status }).eq('id', real)
   if (error) return { ok: false, erro: 'Não consegui salvar.' }
-  revalidatePath('/admin/vendas')
+  revalidatePath('/admin/vendas', 'layout')
   return { ok: true }
 }
 
@@ -62,7 +63,7 @@ export async function excluirVendaManual(id: string): Promise<Resposta> {
   const { data, error } = await createTarefixAdmin().from('vendas_externas').delete().eq('id', real).eq('origem', 'manual').select('id')
   if (error) return { ok: false, erro: 'Não consegui apagar.' }
   if (!data?.length) return { ok: false, erro: 'Só dá para apagar venda registrada à mão.' }
-  revalidatePath('/admin/vendas')
+  revalidatePath('/admin/vendas', 'layout')
   return { ok: true }
 }
 
@@ -81,6 +82,63 @@ export async function salvarProdutoAvulso(dados: {
     if ((error as { code?: string }).code === '23505') return { ok: false, erro: 'Já existe um produto com esse endereço. Mude o nome.' }
     return { ok: false, erro: 'Não consegui salvar o produto.' }
   }
-  revalidatePath('/admin/vendas')
+  revalidatePath('/admin/vendas', 'layout')
+  return { ok: true }
+}
+
+// ── Lucro: taxas e custos ───────────────────────────────────────────────────
+
+export async function salvarTaxas(dados: Partial<Record<keyof Taxas, string>>): Promise<Resposta> {
+  if (!(await ehAdmin())) return { ok: false, erro: 'Sem acesso.' }
+  const chaves: (keyof Taxas)[] = ['pix', 'cartao', 'parcelado', 'manual', 'hotmart']
+  const linha: Record<string, number | string> = { id: 1, atualizado_em: new Date().toISOString() }
+  for (const k of chaves) {
+    const v = taxaValida(dados[k])
+    if (v === null) return { ok: false, erro: 'Cada taxa vai de 0 a 50%.' }
+    linha[`taxa_${k}`] = v
+  }
+  const { error } = await createTarefixAdmin().from('central_config').upsert(linha, { onConflict: 'id' })
+  if (error) return { ok: false, erro: 'Não consegui salvar as taxas.' }
+  revalidatePath('/admin/vendas', 'layout')
+  return { ok: true }
+}
+
+export async function salvarCusto(dados: {
+  id?: string; data?: string; descricao?: string; categoria?: string; valor?: string; recorrente?: boolean; fim?: string
+}): Promise<Resposta> {
+  if (!(await ehAdmin())) return { ok: false, erro: 'Sem acesso.' }
+  const r = validarCusto(dados, diaSP(new Date()))
+  if (!r.ok) return r
+  const db = createTarefixAdmin()
+  const { error } = dados.id && UUID.test(dados.id)
+    ? await db.from('custos').update(r.linha).eq('id', dados.id)
+    : await db.from('custos').insert(r.linha)
+  if (error) return { ok: false, erro: 'Não consegui salvar o custo.' }
+  revalidatePath('/admin/vendas', 'layout')
+  return { ok: true }
+}
+
+/** Recorrente: "encerrar" grava o fim (o que já passou continua contando); avulso: apaga. */
+export async function excluirCusto(id: string, modo: 'apagar' | 'encerrar' = 'apagar'): Promise<Resposta> {
+  if (!(await ehAdmin())) return { ok: false, erro: 'Sem acesso.' }
+  if (!UUID.test(id)) return { ok: false, erro: 'Custo inválido.' }
+  const db = createTarefixAdmin()
+  if (modo === 'encerrar') {
+    const hoje = diaSP(new Date())
+    const { data: c } = await db.from('custos').select('data').eq('id', id).maybeSingle()
+    if (!c) return { ok: false, erro: 'Custo não encontrado.' }
+    // começou depois de hoje (ou hoje): não chegou a contar, então some
+    if (String(c.data) >= hoje) {
+      const { error } = await db.from('custos').delete().eq('id', id)
+      if (error) return { ok: false, erro: 'Não consegui apagar.' }
+    } else {
+      const { error } = await db.from('custos').update({ fim: hoje }).eq('id', id)
+      if (error) return { ok: false, erro: 'Não consegui encerrar.' }
+    }
+  } else {
+    const { error } = await db.from('custos').delete().eq('id', id)
+    if (error) return { ok: false, erro: 'Não consegui apagar.' }
+  }
+  revalidatePath('/admin/vendas', 'layout')
   return { ok: true }
 }

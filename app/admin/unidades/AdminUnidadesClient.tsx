@@ -36,7 +36,7 @@ export default function AdminUnidadesClient({ unidades }: { unidades: Linha[] })
   return (
     <main className="bm-theme min-h-screen px-4 pb-16 pt-6 sm:px-6">
       <div className="mx-auto w-full max-w-3xl">
-        <a href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-semibold text-text-muted hover:text-text">← Painel</a>
+        <a href="/admin/vendas/ferramentas" className="inline-flex min-h-11 items-center text-sm font-semibold text-text-muted hover:text-text">← Demôi Fire</a>
         <h1 className="mt-2 font-serif text-3xl text-text">Juntar unidades</h1>
         <p className="mt-2 text-sm leading-relaxed text-text-muted">
           Para quem comprou um acesso do BarberMeta para cada barbearia. A barbearia da outra conta vira unidade do login principal: o dono troca de uma para outra pelo menu. Nada é apagado. Se a conta antiga era anual, a unidade vale até a mesma data e depois renova por R$ 67/ano; se era vitalícia, fica sem prazo.

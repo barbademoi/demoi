@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * Faturamento por dia (até 62 dias) ou por mês: uma série só, barras finas na
- * cor do tema, grade discreta e o valor de cada barra ao passar o dedo/mouse.
+ * Faturamento por dia (até 62 dias) ou por mês: uma série só, barras finas em
+ * laranja (a cor da marca), grade discreta e o valor de cada barra ao passar o dedo/mouse.
  * A área de toque é a coluna inteira, não só a barra (dia de R$ 0 também
  * mostra o "nenhuma venda"). Embaixo, a mesma série em tabela.
  */
@@ -35,9 +35,9 @@ export default function GraficoVendas({ serie, granularidade }: { serie: PontoSe
   const ponto = foco !== null ? serie[foco] : null
 
   return (
-    <div className="card mb-5 p-4">
+    <div className="fire-painel mb-5 p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-bold text-text">Faturamento por {granularidade === 'dia' ? 'dia' : 'mês'}</h2>
+        <h2 className="text-sm font-bold text-fire-texto">Faturamento bruto por {granularidade === 'dia' ? 'dia' : 'mês'}</h2>
         <p className="text-xs text-text-muted">
           {ponto
             ? <><span className="font-semibold text-text">{ponto.rotulo}</span> · {ponto.vendas ? `${ponto.vendas} ${ponto.vendas === 1 ? 'venda' : 'vendas'} · ${reais(ponto.totalCentavos)}` : 'nenhuma venda'}</>
@@ -61,7 +61,7 @@ export default function GraficoVendas({ serie, granularidade }: { serie: PontoSe
         <div className="min-w-0 flex-1">
           <div className="relative border-b border-border" style={{ height: ALTURA }} onMouseLeave={() => setFoco(null)}>
             {linhas.map((v) => (
-              <div key={v} className="pointer-events-none absolute inset-x-0 border-t border-border/40" style={{ bottom: `${(v / teto) * 100}%` }} aria-hidden />
+              <div key={v} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-white/[0.06]" style={{ bottom: `${(v / teto) * 100}%` }} aria-hidden />
             ))}
             <div className="absolute inset-0 flex items-stretch gap-[2px]">
               {serie.map((p, i) => {
@@ -75,12 +75,12 @@ export default function GraficoVendas({ serie, granularidade }: { serie: PontoSe
                     onFocus={() => setFoco(i)}
                     onBlur={() => setFoco(null)}
                     onClick={() => setFoco(ativo ? null : i)}
-                    className={`relative flex min-w-0 flex-1 items-end justify-center rounded-sm outline-none transition-colors ${ativo ? 'bg-surface-2/70' : ''} focus-visible:ring-1 focus-visible:ring-primary`}
+                    className={`relative flex min-w-0 flex-1 items-end justify-center rounded-sm outline-none transition-colors ${ativo ? 'bg-white/[0.05]' : ''} focus-visible:ring-1 focus-visible:ring-fire-marca`}
                     aria-label={`${p.rotulo}: ${p.vendas ? `${p.vendas} ${p.vendas === 1 ? 'venda' : 'vendas'}, ${reais(p.totalCentavos)}` : 'nenhuma venda'}`}
                   >
                     {p.totalCentavos > 0 && (
                       <span
-                        className={`block w-full max-w-[24px] rounded-t-[4px] ${ativo ? 'bg-primary-hover' : 'bg-primary'}`}
+                        className={`block w-full max-w-[24px] rounded-t-[4px] bg-gradient-to-t ${ativo ? 'from-fire-marca to-[#FFC27A] shadow-[0_0_16px_rgba(255,107,26,0.6)]' : 'from-fire-marca-forte to-fire-marca-clara'}`}
                         style={{ height: `${Math.max(h, 1.5)}%` }}
                       />
                     )}
@@ -104,7 +104,7 @@ export default function GraficoVendas({ serie, granularidade }: { serie: PontoSe
         <summary className="cursor-pointer text-xs font-semibold text-text-muted hover:text-text">Ver em tabela</summary>
         <div className="mt-2 max-h-72 overflow-y-auto">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-surface text-text-muted">
+            <thead className="sticky top-0 bg-fire-painel text-text-muted">
               <tr>
                 <th className="py-1.5 font-semibold">{granularidade === 'dia' ? 'Dia' : 'Mês'}</th>
                 <th className="py-1.5 text-right font-semibold">Vendas</th>

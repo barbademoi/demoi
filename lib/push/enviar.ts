@@ -91,6 +91,7 @@ export async function enviarPara(
     corpo: mensagem.corpo,
     url: mensagem.url,
     tag: mensagem.tag,
+    ...(mensagem.icone ? { icone: mensagem.icone } : {}),
   })
 
   let entregues = 0

@@ -99,7 +99,7 @@ function LinkPagamento({ p }: { p: ProdutoAvulso }) {
 export default function Produtos({ produtos }: { produtos: ProdutoAvulso[] }) {
   const [editando, setEditando] = useState<string | 'novo' | null>(null)
   return (
-    <div className="card p-4">
+    <div className="fire-painel p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold text-text">Seus produtos fora dos apps</h2>

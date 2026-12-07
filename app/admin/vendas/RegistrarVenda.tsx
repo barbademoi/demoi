@@ -53,7 +53,7 @@ export default function RegistrarVenda({ sugestoes, avulsos }: { sugestoes: stri
   if (!aberto) {
     return (
       <div className="flex flex-col items-end gap-1">
-        <button type="button" onClick={() => setAberto(true)} className="btn-primary">+ Registrar venda</button>
+        <button type="button" onClick={() => setAberto(true)} className="btn-primary !px-4 !py-2 text-sm">+ Registrar venda</button>
         {ok && <p className="text-xs text-emerald-300">Venda registrada.</p>}
       </div>
     )
@@ -64,11 +64,11 @@ export default function RegistrarVenda({ sugestoes, avulsos }: { sugestoes: stri
       <form
         action={enviar}
         onClick={(e) => e.stopPropagation()}
-        className="bm-theme max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-surface p-5 sm:rounded-2xl"
+        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-surface p-5 sm:rounded-2xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-serif text-xl text-text">Registrar venda</h2>
+            <h2 className="text-xl font-bold text-text">Registrar venda</h2>
             <p className="mt-1 text-xs text-text-muted">Para o que você vendeu fora do checkout: consultoria, mentoria, Pix direto.</p>
           </div>
           <button type="button" onClick={() => setAberto(false)} className="text-sm text-text-muted hover:text-text" aria-label="Fechar">✕</button>

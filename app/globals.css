@@ -311,3 +311,108 @@
     mask-image: none;
   }
 }
+
+/* =====================================================================
+   DEMÔI FIRE (.fire-theme) — a central do admin em /admin/vendas.
+   Quase preto quente, laranja de fogo na marca e nos botões, verde só no
+   dinheiro que sobra. Os componentes novos usam as cores fire-* direto; este
+   bloco só reveste os que vieram do painel antigo (card, input, botões e as
+   classes do tema azul) sem precisar reescrever cada um.
+   Mesmo esquema do .bm-theme: :where() deixa a especificidade em (0,1,0),
+   então hover:/focus: continuam ganhando. Vem depois do .bm-theme de
+   propósito (empate de especificidade → vale a ordem).
+   ===================================================================== */
+:where(.fire-theme) {
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  background-color: #0A0908;
+  color: #F7F3EE;
+  -webkit-font-smoothing: antialiased;
+}
+:where(.fire-theme) .font-sans { font-family: var(--font-inter), system-ui, -apple-system, sans-serif; }
+:where(.fire-theme) .card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0.008)), #121110;
+  border-color: #272320;
+}
+:where(.fire-theme) .text-text { color: #F7F3EE; }
+:where(.fire-theme) .text-text-muted { color: #B5ADA3; }
+:where(.fire-theme) .placeholder\:text-text-muted::placeholder { color: #8F877D; }
+:where(.fire-theme) .bg-surface { background-color: #121110; }
+:where(.fire-theme) .bg-surface-2 { background-color: #1A1816; }
+:where(.fire-theme) .border-border { border-color: #272320; }
+:where(.fire-theme) .divide-border\/60 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(39, 35, 32, 0.9); }
+:where(.fire-theme) .bg-primary { background-color: #FF6B1A; }
+:where(.fire-theme) .text-primary { color: #FF8A3D; }
+:where(.fire-theme) .border-primary\/60 { border-color: rgba(255, 107, 26, 0.6); }
+:where(.fire-theme) .bg-primary\/10 { background-color: rgba(255, 107, 26, 0.1); }
+:where(.fire-theme) .input {
+  background-color: #1A1816;
+  border-color: #2E2A26;
+  color: #F7F3EE;
+}
+:where(.fire-theme) .input:focus { border-color: #FF6B1A; box-shadow: 0 0 0 1px rgba(255, 107, 26, 0.35); }
+:where(.fire-theme) .btn-primary {
+  background: linear-gradient(180deg, #FF7A2E, #FF5A12);
+  color: #1A0A02;
+  box-shadow: 0 0 0 1px rgba(255, 140, 60, 0.35), 0 8px 24px -10px rgba(255, 90, 18, 0.7);
+}
+:where(.fire-theme) .btn-primary:hover { background: linear-gradient(180deg, #FF8A45, #FF6B1A); }
+:where(.fire-theme) .btn-ghost { color: #B5ADA3; }
+:where(.fire-theme) .btn-ghost:hover { background-color: #1A1816; color: #F7F3EE; }
+.fire-theme a:focus-visible,
+.fire-theme button:focus-visible,
+.fire-theme input:focus-visible,
+.fire-theme select:focus-visible,
+.fire-theme textarea:focus-visible,
+.fire-theme summary:focus-visible {
+  outline: 2px solid #FF8A3D;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+/* Fundo: brilho de brasa no topo e uma grade bem apagada (o "futurista"). */
+.fire-fundo {
+  background-color: #0A0908;
+  background-image:
+    radial-gradient(60rem 26rem at 50% -8rem, rgba(255, 91, 20, 0.16), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: auto, 44px 44px, 44px 44px;
+  background-position: center top, center top, center top;
+}
+/* Painel com vidro discreto e um fio de luz na borda de cima. */
+.fire-painel {
+  position: relative;
+  border: 1px solid #272320;
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), #121110;
+}
+.fire-painel::before {
+  content: '';
+  position: absolute;
+  inset: 0 1.25rem auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 162, 58, 0.35), transparent);
+  pointer-events: none;
+}
+.fire-painel-lucro {
+  border-color: rgba(52, 211, 153, 0.28);
+  background:
+    radial-gradient(40rem 18rem at 0% 0%, rgba(52, 211, 153, 0.10), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), #111312;
+}
+.fire-painel-lucro::before { background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.45), transparent); }
+.fire-painel-prejuizo {
+  border-color: rgba(248, 113, 113, 0.3);
+  background:
+    radial-gradient(40rem 18rem at 0% 0%, rgba(248, 113, 113, 0.09), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), #141110;
+}
+.fire-painel-prejuizo::before { background: linear-gradient(90deg, transparent, rgba(248, 113, 113, 0.45), transparent); }
+@keyframes fire-pulso {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+  70% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+.fire-ao-vivo { animation: fire-pulso 2s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .fire-ao-vivo { animation: none; }
+}

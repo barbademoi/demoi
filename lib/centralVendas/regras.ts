@@ -38,6 +38,8 @@ export interface VendaCentral {
   email: string | null
   whatsapp: string | null
   valorCentavos: number
+  /** checkout próprio: o preço do pedido (o valor pago pode ter os juros do parcelado) */
+  pedidoCentavos: number | null
   /** o que sobrou depois das taxas, quando se sabe (Hotmart) */
   liquidoCentavos: number | null
   status: StatusVenda
@@ -128,6 +130,7 @@ export function daVendaCheckout(v: LinhaCheckout): VendaCentral | null {
     email: v.email || null,
     whatsapp: v.whatsapp || null,
     valorCentavos: Math.max(0, v.pago_centavos ?? v.valor_centavos ?? 0),
+    pedidoCentavos: v.valor_centavos ?? null,
     liquidoCentavos: null,
     status: statusDoCheckout(v.status, v.pago_em),
     forma: rotuloForma(v.pago_metodo, v.pago_parcelas) ?? rotuloForma(v.forma_pagamento),
@@ -165,6 +168,7 @@ export function daVendaExterna(v: LinhaExterna): VendaCentral {
     email: v.email || null,
     whatsapp: v.whatsapp || null,
     valorCentavos: Math.max(0, v.valor_centavos ?? 0),
+    pedidoCentavos: null,
     liquidoCentavos: v.liquido_centavos ?? null,
     status,
     forma: v.forma || null,
@@ -188,7 +192,7 @@ export function meiaNoiteSP(dia: string): Date {
   return new Date(`${dia}T00:00:00-03:00`)
 }
 
-function somarDias(dia: string, n: number): string {
+export function somarDias(dia: string, n: number): string {
   return diaSP(new Date(meiaNoiteSP(dia).getTime() + n * DIA_MS + 12 * 3600_000))
 }
 
@@ -381,6 +385,26 @@ function passaFiltros(v: VendaCentral, f: Filtros): boolean {
   return true
 }
 
+/** As vendas pagas entre inicio (null = desde sempre) e fim (exclusivo), com os filtros. */
+export function pagasEntre(todas: VendaCentral[], inicio: Date | null, fim: Date, filtros: Filtros = {}): VendaCentral[] {
+  return todas.filter((v) => v.status === 'pago' && passaFiltros(v, filtros) && dentro(v, inicio, fim))
+}
+
+/** As vendas do período com os filtros, da mais nova para a mais velha (status opcional). */
+export function vendasDoPeriodo(todas: VendaCentral[], intervalo: Pick<Intervalo, 'inicio' | 'fim'>, filtros: Filtros = {}, status?: StatusVenda | null): VendaCentral[] {
+  return todas
+    .filter((v) => passaFiltros(v, filtros) && dentro(v, intervalo.inicio, intervalo.fim) && (!status || v.status === status))
+    .sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0))
+}
+
+/** As últimas vendas pagas (o "ao vivo"), com os filtros e sem olhar o período. */
+export function ultimasPagas(todas: VendaCentral[], filtros: Filtros = {}, quantas = 6): VendaCentral[] {
+  return todas
+    .filter((v) => v.status === 'pago' && passaFiltros(v, filtros) && !isNaN(new Date(v.data).getTime()))
+    .sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0))
+    .slice(0, quantas)
+}
+
 function agrupar<K extends string>(vendas: VendaCentral[], chave: (v: VendaCentral) => K): Map<K, LinhaGrupo> {
   const m = new Map<K, LinhaGrupo>()
   for (const v of vendas) {
@@ -517,6 +541,21 @@ export function dataHoraSP(iso: string): string {
   if (isNaN(d.getTime())) return '—'
   const l = new Date(d.getTime() - FUSO_MS).toISOString()
   return `${l.slice(8, 10)}/${l.slice(5, 7)}/${l.slice(0, 4)} ${l.slice(11, 16)}`
+}
+
+/** "agora" · "há 5 min" · "há 3 h" · "ontem 14:05" · "05/12 14:05" (Brasília). */
+export function haQuanto(iso: string, agora: Date): string {
+  const t = new Date(iso).getTime()
+  if (isNaN(t)) return '—'
+  const min = Math.floor((agora.getTime() - t) / 60_000)
+  if (min < 1) return 'agora'
+  if (min < 60) return `há ${min} min`
+  const dia = diaSP(new Date(t))
+  const hoje = diaSP(agora)
+  const hora = dataHoraSP(iso).slice(11)
+  if (dia === hoje) return `há ${Math.floor(min / 60)} h`
+  if (dia === somarDias(hoje, -1)) return `ontem ${hora}`
+  return `${dataCurtaSP(dia)} ${hora}`
 }
 
 // ── Registro à mão ──────────────────────────────────────────────────────────

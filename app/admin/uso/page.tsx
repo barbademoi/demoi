@@ -28,7 +28,7 @@ export default async function AdminUsoPage({
   return (
     <main className="bm-theme min-h-screen px-4 py-8 sm:py-10">
       <div className="mx-auto max-w-4xl">
-        <Link href="/dashboard" className="text-sm text-text-muted hover:text-text">← Voltar para o painel</Link>
+        <Link href="/admin/vendas/ferramentas" className="text-sm text-text-muted hover:text-text">← Voltar para o Demôi Fire</Link>
 
         <div className="mb-8 mt-5">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Administração</p>

@@ -453,183 +453,26 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
             </button>
           )}
 
-          {/* Minhas vendas (central de vendas) — visível SÓ pra conta do dono. */}
+          {/* Demôi Fire: a central do admin (vendas, lucro, acessos e todas as
+              ferramentas de admin) — visível SÓ pra conta do dono. Os atalhos
+              que ficavam aqui (cortesias, unidades, uso, saúde, WhatsApp,
+              crescimento, assinaturas, chat) moraram para a aba Ferramentas. */}
           {mostrarCortesias && (
             <Link
               href="/admin/vendas"
               onClick={() => setOpen(false)}
               className={`
                 flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
-                ${pathname === '/admin/vendas' && !showFerramentas
-                  ? 'bg-primary/15 text-primary font-semibold'
+                ${pathname?.startsWith('/admin') && !showFerramentas
+                  ? 'bg-[#FF6B1A]/15 text-[#FF8A3D] font-semibold'
                   : 'text-text-muted hover:text-text hover:bg-surface-2'}
               `}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                <line x1="12" y1="1" x2="12" y2="23" />
-                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+              <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden>
+                <path fill="#FF6B1A" d="M12.3 2c.5 2.5-.6 4.3-2 5.9-1.4 1.6-2.9 3.2-2.9 6 0 3.5 2.4 5.8 5 5.8 3 0 5.2-2.3 5.2-5.6 0-2.2-.9-3.8-1.9-4.9.1 1.4-.4 2.4-1.3 2.9.4-2.7-.5-5.6-2.1-10.1z" />
               </svg>
-              <span className="flex-1 truncate">Minhas vendas</span>
-            </Link>
-          )}
-
-          {/* Conceder acesso (cortesia) — visível SÓ pra conta do dono. */}
-          {mostrarCortesias && (
-            <Link
-              href="/admin/cortesias"
-              onClick={() => setOpen(false)}
-              className={`
-                flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
-                ${pathname === '/admin/cortesias' && !showFerramentas
-                  ? 'bg-primary/15 text-primary font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'}
-              `}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <line x1="19" y1="8" x2="19" y2="14" />
-                <line x1="22" y1="11" x2="16" y2="11" />
-              </svg>
-              <span className="flex-1 truncate">Conceder acesso</span>
-            </Link>
-          )}
-
-          {/* Unidades: juntar acessos de várias barbearias num login — SÓ a conta do dono. */}
-          {mostrarCortesias && (
-            <Link
-              href="/admin/unidades"
-              onClick={() => setOpen(false)}
-              className={`
-                flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
-                ${pathname === '/admin/unidades' && !showFerramentas
-                  ? 'bg-primary/15 text-primary font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'}
-              `}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                <path d="M7 7h11l-3-3M17 17H6l3 3" />
-              </svg>
-              <span className="flex-1 truncate">Juntar unidades</span>
-            </Link>
-          )}
-
-          {/* Uso das barbearias — visível SÓ pra conta do dono. */}
-          {mostrarCortesias && (
-            <Link
-              href="/admin/uso"
-              onClick={() => setOpen(false)}
-              className={`
-                flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
-                ${pathname === '/admin/uso' && !showFerramentas
-                  ? 'bg-primary/15 text-primary font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'}
-              `}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                <line x1="18" y1="20" x2="18" y2="10" />
-                <line x1="12" y1="20" x2="12" y2="4" />
-                <line x1="6" y1="20" x2="6" y2="14" />
-              </svg>
-              <span className="flex-1 truncate">Uso das barbearias</span>
-            </Link>
-          )}
-
-          {/* Saúde dos clientes — painel de CS exclusivo da conta administradora. */}
-          {mostrarCortesias && (
-            <Link
-              href="/admin/saude-clientes"
-              onClick={() => setOpen(false)}
-              className={`
-                flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
-                ${pathname === '/admin/saude-clientes' && !showFerramentas
-                  ? 'bg-primary/15 text-primary font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'}
-              `}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                <path d="M3 12h4l2-7 4 14 2-7h6" />
-                <path d="M21 12a9 9 0 1 1-2.64-6.36" opacity=".45" />
-              </svg>
-              <span className="flex-1 truncate">Saúde dos Clientes</span>
-            </Link>
-          )}
-
-          {/* WhatsApp dos donos — lista e exportação em CSV, só pro admin. */}
-          {mostrarCortesias && (
-            <Link
-              href="/admin/whatsapps"
-              onClick={() => setOpen(false)}
-              className={`
-                flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
-                ${pathname === '/admin/whatsapps' && !showFerramentas
-                  ? 'bg-primary/15 text-primary font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'}
-              `}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.9-.9L3 21l1.9-5A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5Z" />
-              </svg>
-              <span className="flex-1 truncate">WhatsApp dos donos</span>
-            </Link>
-          )}
-
-          {/* Crescimento das barbearias — visível SÓ pra conta do dono. */}
-          {mostrarCortesias && (
-            <Link
-              href="/admin/crescimento"
-              onClick={() => setOpen(false)}
-              className={`
-                flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
-                ${pathname === '/admin/crescimento' && !showFerramentas
-                  ? 'bg-primary/15 text-primary font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'}
-              `}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-                <polyline points="17 6 23 6 23 12" />
-              </svg>
-              <span className="flex-1 truncate">Crescimento</span>
-            </Link>
-          )}
-
-          {/* Assinaturas — visível SÓ pra conta do dono. */}
-          {mostrarCortesias && (
-            <Link
-              href="/admin/assinaturas"
-              onClick={() => setOpen(false)}
-              className={`
-                flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
-                ${pathname === '/admin/assinaturas' && !showFerramentas
-                  ? 'bg-primary/15 text-primary font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'}
-              `}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                <rect x="2" y="5" width="20" height="14" rx="2" />
-                <line x1="2" y1="10" x2="22" y2="10" />
-              </svg>
-              <span className="flex-1 truncate">Assinaturas</span>
-            </Link>
-          )}
-
-          {/* Chat dos assinantes — visível SÓ pra conta do dono. */}
-          {mostrarCortesias && (
-            <Link
-              href="/admin/chat"
-              onClick={() => setOpen(false)}
-              className={`
-                flex items-center gap-3 px-4 py-3 rounded-xl font-sans text-sm transition-colors
-                ${pathname === '/admin/chat' && !showFerramentas
-                  ? 'bg-primary/15 text-primary font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'}
-              `}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-              </svg>
-              <span className="flex-1 truncate">Chat dos assinantes</span>
+              <span className="flex-1 truncate">Demôi Fire</span>
+              <span className="rounded-full border border-[#FF6B1A]/40 px-1.5 py-px text-[10px] font-semibold text-[#FF8A3D]">admin</span>
             </Link>
           )}
 
