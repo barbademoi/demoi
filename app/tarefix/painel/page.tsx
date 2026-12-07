@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { exigirTarefix } from '@/lib/tarefix/produtos'
 import { redirect } from 'next/navigation'
-import { exigirDono } from '@/lib/tarefix/dono'
+import { ehUnidade, exigirDono } from '@/lib/tarefix/dono'
 import { dataPorExtenso, hojeSP, horarioCurto, somarDias } from '@/lib/tarefix/datas'
 import { carregarPainelHoje, DIAS_PAINEL_PARA_TRAS } from '@/lib/tarefix/painelHoje'
 import { Titulo } from '@/components/tarefix/ui'
@@ -16,7 +16,8 @@ import { appsDaConta } from '@/lib/apps/conta'
 export const metadata = { title: 'Hoje' }
 
 export default async function PainelHoje({ searchParams }: { searchParams: { c?: string; d?: string } }) {
-  const { db, dono, empresa, userId } = await exigirDono()
+  const sessao = await exigirDono()
+  const { db, dono, empresa, userId } = sessao
   exigirTarefix(empresa)
   const [funcoes, colaboradores, modelos] = await Promise.all([
     db.from('funcoes').select('*', { count: 'exact', head: true }),
@@ -29,7 +30,8 @@ export default async function PainelHoje({ searchParams }: { searchParams: { c?:
     { feito: (modelos.count ?? 0) > 0, titulo: 'Monte as tarefas', texto: 'O que cada um faz em cada dia da semana.', href: '/tarefix/painel/tarefas' },
   ]
   // Sem equipe: o Tarefix é de uso pessoal → abre direto no Meu dia (sem ?d= de dia anterior)
-  if ((colaboradores.count ?? 0) === 0 && !searchParams.d) redirect('/tarefix/painel/meu-dia')
+  // (numa unidade não: o Meu dia fica na principal, e a unidade nova mostra os passos)
+  if ((colaboradores.count ?? 0) === 0 && !searchParams.d && !ehUnidade(sessao)) redirect('/tarefix/painel/meu-dia')
   const configurado = passos.every((p) => p.feito)
   const primeiroNome = dono.nome.split(' ')[0]
 

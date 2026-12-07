@@ -20,6 +20,7 @@ export type Empresa = {
   clube_desconto_produtos_pct?: number | string | null // desconto do assinante nos produtos (null = sem desconto)
   extrafix_bonus_ativo?: boolean // bônus da meta do plano de vendas ligado
   extrafix_bonus_niveis?: unknown // [{ percentual, premio }]
+  matriz_id?: string | null // unidade: aponta para a empresa principal do dono (null = é a principal)
   criado_em: string
 }
 

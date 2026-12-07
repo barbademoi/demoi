@@ -18,7 +18,8 @@ export async function chavePushDono(): Promise<{ ok: true; chave: string } | { o
 export async function ativarPushDono(inscricao: InscricaoNavegador, navegador: string, app?: string | null): Promise<Resultado> {
   const s = await donoOuErro()
   if ('ok' in s) return s
-  return gravarInscricao({ empresa_id: s.empresa.id, dono_id: s.dono.id }, inscricao, navegador, app === 'extrafix' ? 'extrafix' : null)
+  // fica na principal: o mesmo aparelho recebe os avisos de todas as unidades do dono
+  return gravarInscricao({ empresa_id: s.principalId, dono_id: s.dono.id }, inscricao, navegador, app === 'extrafix' ? 'extrafix' : null)
 }
 
 export async function desativarPushDono(endpoint: string): Promise<Resultado> {

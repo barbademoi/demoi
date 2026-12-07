@@ -10,10 +10,10 @@ import { ComprasExtrafix, type CompraTela } from './ComprasExtrafix'
 export const metadata = { title: 'Acessos' }
 
 export default async function Acessos() {
-  const { userId, empresa } = await exigirDono()
+  const { userId, unidades } = await exigirDono()
   if (!(await ehAdmin(userId))) notFound()
   const [lista, compras, { data: cfg }] = await Promise.all([
-    listarAcessos(empresa.id),
+    listarAcessos(unidades.map((u) => u.id)),
     listarComprasExtrafix(),
     createTarefixAdmin().from('extrafix_config').select('*').eq('id', 1).maybeSingle(),
   ])
