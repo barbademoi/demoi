@@ -7,6 +7,7 @@ import { precoDaCompra, validarCompra, type DadosCompra } from '@/lib/tarefix/ex
 import { conferirPagamentoInfinitePay, criarLinkInfinitePay, rotuloMetodo, UUID } from '@/lib/tarefix/infinitepay'
 import { decifrarAcesso } from '@/lib/tarefix/extrafixCifra'
 import { liberarCompraPaga, mascararEmail, SITE } from '@/lib/tarefix/extrafixEntrega'
+import { avisarVendaNoCelular } from '@/lib/centralVendas/dados'
 
 /**
  * EXTRAFIX · compra pelo checkout da InfinitePay.
@@ -331,6 +332,17 @@ export async function confirmarPagamentoExtrafix(
     } else {
       await liberarCompraPaga(orderNsu, origem, buscar, agora)
     }
+  }
+  if (gravou?.length && !v.simulado) {
+    // o push "💰 Venda" do BarberMeta (central de vendas)
+    await avisarVendaNoCelular({
+      produto: 'Extrafix',
+      cliente: (venda?.empresa as string | undefined) ?? '',
+      centavos: conf.pagoCentavos ?? conf.valorCentavos ?? ((venda?.valor_centavos as number | undefined) ?? 0),
+      forma: rotuloMetodo(conf.metodo, conf.parcelas),
+      canal: 'checkout',
+      chave: orderNsu,
+    }, agora)
   }
   const depois = (await lerPedido(orderNsu)) ?? v
   return { estado: 'pago', pedido: montarPedido(depois, revelar, agora) }

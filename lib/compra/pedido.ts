@@ -16,6 +16,8 @@ import { prepararUnidadeBM } from './unidadeBM'
 import { ehDetalhesUnidadeBM } from '@/lib/unidadesBM/regras'
 import { ehDetalhesCombo, limparItens, marcaDoCombo, nomeDoCombo, type ItemCombo } from './combo'
 import { liberarPedidoPago, URL_ADMIN_VENDAS } from './liberar'
+import { avisarVendaNoCelular } from '@/lib/centralVendas/dados'
+import { nomeDoProdutoCheckout } from '@/lib/centralVendas/regras'
 
 /**
  * CHECKOUT PRÓPRIO · pedido e pagamento (Tarefix, BarberMeta, Plus e a
@@ -461,6 +463,17 @@ export async function confirmarPagamentoCompra(
     } else {
       await liberarPedidoPago(orderNsu, origem, buscar, agora)
     }
+  }
+  if (gravou?.length) {
+    // o push "💰 Venda" do BarberMeta (central de vendas)
+    await avisarVendaNoCelular({
+      produto: nomeDoProdutoCheckout(v.produto, v.detalhes),
+      cliente: (venda?.empresa as string | undefined) ?? '',
+      centavos: conf.pagoCentavos ?? conf.valorCentavos ?? ((venda?.valor_centavos as number | undefined) ?? 0),
+      forma: rotuloMetodo(conf.metodo, conf.parcelas),
+      canal: 'checkout',
+      chave: orderNsu,
+    }, agora)
   }
   const depois = (await lerPedido(orderNsu)) ?? v
   return { estado: 'pago', pedido: montarPedido(depois, revelar, agora) }
