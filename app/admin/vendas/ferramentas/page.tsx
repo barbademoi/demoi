@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { exigirAdminCentral } from '@/lib/centralVendas/acesso'
+import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { Titulo } from '../pecas'
+import Fechamento from './Fechamento'
 
 export const metadata = { title: 'Ferramentas' }
 export const dynamic = 'force-dynamic'
@@ -45,12 +47,18 @@ const GRUPOS: { titulo: string; itens: Ferramenta[] }[] = [
 /** Os atalhos de admin que moravam no menu do BarberMeta e no Tarefix, num lugar só. */
 export default async function FerramentasPage() {
   await exigirAdminCentral()
+  const { data: ultimos } = await createTarefixAdmin()
+    .from('central_fechamentos')
+    .select('dia, titulo, corpo, enviado_em, aparelhos')
+    .order('dia', { ascending: false })
+    .limit(3)
   return (
     <>
       <Titulo titulo="Ferramentas">
         <p className="text-sm text-fire-suave">As outras telas de admin do BarberMeta e do Tarefix. Acessos e aprovações de pagamento agora ficam nas abas Acessos e Pagamentos.</p>
       </Titulo>
       <div className="space-y-6">
+        <Fechamento ultimos={(ultimos ?? []) as { dia: string; titulo: string; corpo: string; enviado_em: string | null; aparelhos: number | null }[]} />
         {GRUPOS.map((g) => (
           <section key={g.titulo}>
             <h2 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-fire-suave">{g.titulo}</h2>
