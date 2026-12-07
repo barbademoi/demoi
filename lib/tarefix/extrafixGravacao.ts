@@ -4,9 +4,10 @@ import { enviar, inscricoesDosDonos, paraMarca } from '@/lib/tarefix/push'
 
 /**
  * EXTRAFIX · a aula de como usar entrou no app (o admin colou o link em
- * Acessos): avisa no celular TODOS os compradores aprovados, uma vez (a live
- * de segunda não foi gravada, então a aula vale pra quem foi e pra quem não
- * foi). Devolve quem é, para o admin mandar também no WhatsApp. Só o servidor usa.
+ * Acessos): avisa no celular, uma vez, toda barbearia que comprou o Extrafix
+ * (tem extrafix_ate: pela página, pelo checkout ou liberada pelo admin). A
+ * live de segunda não foi gravada, então a aula vale pra todos. A lista do
+ * WhatsApp sai das compras aprovadas. Só o servidor usa este módulo.
  */
 export type CompradorGravacao = { id: string; nome: string; empresa: string; whatsapp: string }
 
@@ -19,15 +20,10 @@ export async function avisarGravacaoPronta(db = createTarefixAdmin()): Promise<n
   const { data: cfg } = await db.from('extrafix_config').select('video_implantacao, gravacao_avisada_em').eq('id', 1).maybeSingle()
   if (!cfg?.video_implantacao || cfg.gravacao_avisada_em) return 0
   await db.from('extrafix_config').update({ gravacao_avisada_em: new Date().toISOString() }).eq('id', 1)
-  const { data: vendas } = await db.from('vendas').select('email').eq('produto', 'extrafix').eq('status', 'liberada')
-  const emails = Array.from(new Set((vendas ?? []).map((v) => String(v.email ?? '').toLowerCase()).filter(Boolean)))
-  const empresas = new Set<string>()
+  const { data: empresas } = await db.from('empresas').select('id').eq('extrafix', true).not('extrafix_ate', 'is', null)
   let n = 0
-  for (const email of emails) {
-    const { data: dono } = await db.from('donos').select('empresa_id').eq('email', email).maybeSingle()
-    if (!dono || empresas.has(dono.empresa_id)) continue
-    empresas.add(dono.empresa_id)
-    const alvos = paraMarca(await inscricoesDosDonos(dono.empresa_id, db), 'extrafix')
+  for (const e of empresas ?? []) {
+    const alvos = paraMarca(await inscricoesDosDonos(e.id, db), 'extrafix')
     n += await enviar(alvos, { titulo: '🎥 A aula de como usar o Extrafix chegou', corpo: 'Toque para assistir e montar o plano da sua equipe.', icone: ICONE_EXTRAFIX, url: '/tarefix/painel/vendas/como-montar', tag: 'xf-gravacao' }, db)
   }
   return n

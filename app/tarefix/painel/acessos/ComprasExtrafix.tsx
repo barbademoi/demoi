@@ -425,7 +425,7 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
               Link da aula de como usar (YouTube)
             </label>
             <input id="cfg-video" className="tf-campo" inputMode="url" placeholder="https://youtu.be/…" value={cfg.video} onChange={(e) => setCfg({ ...cfg, video: e.target.value })} />
-            <p className="mt-1 text-xs text-tf-suave">Pode ser vídeo não listado. Ao salvar pela primeira vez, a aula aparece dentro do app (no topo da tela de vendas, com o player do YouTube) e todos os compradores recebem o aviso no celular. As próximas aprovações já levam o link.</p>
+            <p className="mt-1 text-xs text-tf-suave">Pode ser vídeo não listado. Enquanto estiver vazio, o app mostra o selo “Em breve: aulas de como usar”. Ao salvar pela primeira vez, a aula aparece dentro do app (no topo da tela de vendas, com o player do YouTube) e todos os compradores recebem o aviso no celular. As próximas aprovações já levam o link.</p>
           </div>
           <div>
             <label className="tf-rotulo" htmlFor="cfg-cartao">

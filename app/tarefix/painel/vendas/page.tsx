@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { extrafixLiberado, extrafixVencido, tarefixLiberado } from '@/lib/tarefix/extrafix'
 import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { BoasVindasExtrafix } from '@/components/extrafix/BoasVindasExtrafix'
-import { prazoDaAula } from '@/lib/tarefix/extrafixLancamento'
+import { SeloEmBreve } from '@/components/extrafix/SeloEmBreve'
 import OfertaAppsCard from '@/components/apps/OfertaAppsCard'
 import { appsDaConta } from '@/lib/apps/conta'
 
@@ -32,14 +32,16 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
       {dia === hoje && <ReenviarVendas />}
     </>
   )
-  // a aula de como usar (vídeo do YouTube dentro do app): card pra todos os compradores, com o prazo até ela entrar
+  // aulas de como usar (vídeo do YouTube dentro do app): pros compradores, selo "em breve" até o link entrar em Acessos
   const gravada = Boolean((await lerConfigExtrafix()).video)
   const comprador = !tarefixLiberado(empresa) || Boolean(empresa.extrafix_ate)
   // aviso grande de boas-vindas (Como usar + aula); some depois da segunda
   const boasVindas = comprador ? <BoasVindasExtrafix video={gravada} semAula /> : null
-  const card = comprador ? (
-    <CardGravacao titulo="Aula de como usar" texto={gravada ? 'Do catálogo ao plano de cada barbeiro. Toque para assistir.' : `Entra aqui no app ${prazoDaAula()}.`} />
-  ) : null
+  const card = !comprador ? null : gravada ? (
+    <CardGravacao titulo="Aula de como usar" texto="Do catálogo ao plano de cada barbeiro. Toque para assistir." />
+  ) : (
+    <CardGravacao href="/tarefix/painel/vendas/como-usar" emBreve titulo="Aulas de como usar" texto="Enquanto isso, o Como usar mostra o passo a passo." />
+  )
   // usa os dois produtos: as vendas chegam no app Extrafix, as tarefas no Tarefix
   if (tarefixLiberado(empresa))
     return (
@@ -60,12 +62,16 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
   )
 }
 
-function CardGravacao({ titulo, texto, href = '/tarefix/painel/vendas/como-montar', icone = '▶' }: { titulo: string; texto: string; href?: string; icone?: string }) {
+function CardGravacao({ titulo, texto, href = '/tarefix/painel/vendas/como-montar', icone = '▶', emBreve = false }: { titulo: string; texto: string; href?: string; icone?: string; emBreve?: boolean }) {
   return (
     <Link href={href} className="mb-4 flex items-center gap-3 rounded-2xl bg-[#0B0B0C] px-4 py-3 text-white">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#39FF14] font-black text-[#0B0B0C]" aria-hidden>
-        {icone}
-      </span>
+      {emBreve ? (
+        <SeloEmBreve />
+      ) : (
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#39FF14] font-black text-[#0B0B0C]" aria-hidden>
+          {icone}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block font-extrabold">{titulo}</span>
         <span className="block text-sm text-white/65">{texto}</span>
