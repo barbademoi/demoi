@@ -2,6 +2,7 @@ import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { agoraSP, anoMesDe, diaFechado, hojeSP, mesAnterior, mesPorExtenso, minutosParaFechamento, somarDias, fimDoMes } from '@/lib/tarefix/datas'
 import { gerarELerMes, gerarTarefasDoDia, lerDia, lerMes, placar, type Placar } from '@/lib/tarefix/tarefasDia'
 import { niveisOrdenados, situacaoBonus, type SituacaoBonus } from '@/lib/tarefix/bonus'
+import { aindaNoPrazo } from '@/lib/tarefix/repeticao'
 import { carregarPlano, type PlanoTela } from '@/lib/tarefix/planoVendas'
 import { extrafixLiberado } from '@/lib/tarefix/extrafix'
 import type { Categoria, Colaborador, Empresa, ItemChecklist, TarefaDia, TomMensagens } from '@/lib/tarefix/tipos'
@@ -35,6 +36,8 @@ export type TarefaTela = {
   checklist: ItemChecklist[]
   veio_de: string | null // avulsa que passou de um dia anterior
   origem: 'modelo' | 'avulsa'
+  selo: 'mes' | 'quinzena' | null // quinzenal/mensal
+  prazo_ate: string | null // quinzenal/mensal com prazo: fica até este dia
 }
 
 /** Extras do Meu dia (só para o "colaborador" do próprio dono). */
@@ -94,6 +97,8 @@ const paraTela = (t: TarefaDia, urls: Record<string, string>): TarefaTela => ({
   checklist: Array.isArray(t.checklist) ? t.checklist : [],
   veio_de: t.veio_de ?? null,
   origem: t.origem,
+  selo: t.selo ?? null,
+  prazo_ate: t.prazo_ate ?? null,
 })
 
 async function lerPessoal(colaborador: Colaborador, linhas: TarefaDia[], db: ReturnType<typeof createTarefixAdmin>): Promise<PessoalTela | null> {
@@ -129,17 +134,17 @@ export async function montarEstado({ colaborador, empresa }: Ctx, gerar: boolean
     db.from('folgas').select('data').eq('colaborador_id', colaborador.id).gte('data', `${anoMes}-01`).lte('data', fimDoMes(anoMes)),
     db.from('extras').select('id, descricao, status').eq('colaborador_id', colaborador.id).eq('data', hoje).order('criado_em'),
     db.from('bonus_config').select('*').eq('empresa_id', empresa.id).maybeSingle(),
-    db.from('tarefas_dia').select('data, status').eq('colaborador_id', colaborador.id).gte('data', inicioSequencia).lt('data', hoje),
+    db.from('tarefas_dia').select('data, status, prazo_ate').eq('colaborador_id', colaborador.id).gte('data', inicioSequencia).lt('data', hoje),
     mesPassado(colaborador.id, anoMes, db),
   ])
   const folga = (folgasMes ?? []).some((f) => f.data === hoje)
 
   // Sequência: dias com tarefas, de ontem para trás, todos 100% (folga/sem tarefa não quebra)
-  const porDia: Record<string, { status: string }[]> = {}
+  const porDia: Record<string, { status: string; data: string; prazo_ate: string | null }[]> = {}
   for (const r of recentes ?? []) (porDia[r.data] ??= []).push(r)
   let sequencia = 0
   for (const d of Object.keys(porDia).sort().reverse()) {
-    const contam = porDia[d].filter((t) => t.status !== 'adiada')
+    const contam = porDia[d].filter((t) => t.status !== 'adiada' && !aindaNoPrazo(t, hoje))
     if (!contam.length) continue
     if (contam.every((t) => t.status === 'feita')) sequencia++
     else break

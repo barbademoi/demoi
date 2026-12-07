@@ -563,7 +563,8 @@ export async function adicionarRapida(
 /**
  * Adiar uma tarefa pendente de hoje.
  * - '1h' / 'noite': muda o horário só hoje (avulsa: muda a própria avulsa).
- * - 'amanha': avulsa vai para amanhã; recorrente vira "adiada" hoje e ganha uma cópia avulsa amanhã.
+ * - 'amanha': avulsa vai para amanhã; recorrente vira "adiada" hoje e ganha uma cópia avulsa amanhã
+ *   (quinzenal/mensal ainda no prazo: só vira "adiada", ela mesma volta amanhã).
  */
 export async function adiarTarefa(token: string, tarefaId: string, opcao: '1h' | 'noite' | 'amanha'): Promise<Resposta> {
   const ctx = await contextoPessoal(token)
@@ -579,6 +580,9 @@ export async function adiarTarefa(token: string, tarefaId: string, opcao: '1h' |
     if (t.origem === 'avulsa') {
       await db.from('tarefas_avulsas').update({ data: amanha }).eq('id', t.origem_id).eq('colaborador_id', ctx.colaborador.id)
       await db.from('tarefas_dia').delete().eq('id', t.id)
+    } else if (t.prazo_ate && t.prazo_ate > hoje) {
+      // quinzenal/mensal ainda no prazo: ela mesma volta amanhã (sem cópia avulsa)
+      await db.from('tarefas_dia').update({ status: 'adiada' }).eq('id', t.id).eq('status', 'pendente')
     } else {
       await db.from('tarefas_avulsas').insert({
         empresa_id: ctx.empresa.id, colaborador_id: ctx.colaborador.id, titulo: t.titulo, descricao: t.descricao, data: amanha,

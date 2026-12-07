@@ -3,7 +3,9 @@
 import { useMemo, useState } from 'react'
 import type { Sugestao, Sugestoes } from '@/lib/tarefix/sugestoes'
 import { duracao, janela } from '@/lib/tarefix/prazo'
-import { Erro, Modal, resumoDias, useAcao } from '@/components/tarefix/ui'
+import { Erro, Modal, useAcao } from '@/components/tarefix/ui'
+import { resumoRepeticao } from '@/lib/tarefix/repeticao'
+import { GRUPO_MENSAIS } from '@/lib/tarefix/sugestoesMensais'
 import { adicionarSugestoes } from './acoes'
 
 const norm = (t: string) =>
@@ -15,7 +17,7 @@ const norm = (t: string) =>
     .trim()
 
 function resumo(s: Sugestao) {
-  return [resumoDias(s.dias_semana), s.continua ? 'o dia todo' : janela(s), !s.continua && duracao(s.tempo_estimado_min), s.peso > 1 && `vale ${s.peso}×`, s.exige_foto && 'com foto']
+  return [resumoRepeticao(s), s.continua ? 'o dia todo' : janela(s), !s.continua && duracao(s.tempo_estimado_min), s.peso > 1 && `vale ${s.peso}×`, s.exige_foto && 'com foto']
     .filter(Boolean)
     .join(' · ')
 }
@@ -78,13 +80,18 @@ export function useSugestoes({ sugestoes, colaborador, titulosAtuais, referencia
   // ordem de inserção = ordem em que aparecem na lista
   const ordemTela = sugestoes.grupos.flatMap((g) => g.itens.map((s) => s.id))
   const qtd = marcadas.size
+  const primeiroId = sugestoes.grupos[0]?.itens[0]?.id ?? ''
+  const rotinaDono = primeiroId.startsWith('rotina-') && !primeiroId.startsWith('rotina-mensal-')
+  const soMensais = sugestoes.grupos.length > 0 && sugestoes.grupos.every((g) => g.nome === GRUPO_MENSAIS)
 
   const modal = (
     <Modal aberto={aberto} aoFechar={() => !acao.pendente && setAberto(false)} titulo="Sugestões prontas">
       <div className="space-y-4">
         <p className="text-tf-suave">
-          {sugestoes.grupos[0]?.itens[0]?.id.startsWith('rotina-') ? (
+          {rotinaDono ? (
             <>Rotina pronta para dono de barbearia: agenda, caixa, equipe, conteúdo e saúde. Marque o que serve para você e ajuste os horários.</>
+          ) : soMensais ? (
+            <>Tarefas do mês e da quinzena que quase toda barbearia precisa. Marque as que servem para {primeiroNome} e depois ajuste do seu jeito.</>
           ) : referencia ? (
             <>Estas são as tarefas da sua barbearia. É exatamente isso que os seus mentorados veem aqui, sempre atualizado.</>
           ) : (

@@ -155,6 +155,23 @@ export function ChipsDias({ valor, aoMudar }: { valor: number[]; aoMudar: (v: nu
   )
 }
 
+/** Selo da tarefa quinzenal/mensal: "Do mês · até amanhã" (claro = sobre fundo roxo). */
+export function SeloRepeticao({ texto, claro = false }: { texto: string; claro?: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border-2 px-2 py-px text-[11px] font-extrabold ${
+        claro ? 'border-white bg-white text-tf-marca' : 'border-tf-marca-texto text-tf-marca-texto'
+      }`}
+    >
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="4" y="5" width="16" height="15" rx="2" />
+        <path d="M8 3v4M16 3v4M4 10h16" />
+      </svg>
+      {texto}
+    </span>
+  )
+}
+
 /** "Seg, Qua, Sex" / "Todos os dias" / "Seg a Sáb" */
 export function resumoDias(dias: number[]): string {
   const d = [...dias].sort()

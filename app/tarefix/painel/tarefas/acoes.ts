@@ -3,10 +3,13 @@
 import { revalidatePath } from 'next/cache'
 import { donoOuErro, falha, type Resultado, type SessaoDono } from '@/lib/tarefix/dono'
 import { ROTINA_DONO } from '@/lib/tarefix/rotinaDono'
+import { SUGESTOES_MENSAIS } from '@/lib/tarefix/sugestoesMensais'
 
 type SessaoDonoDb = SessaoDono['db']
 import { lerHorario, lerMinutos } from '@/lib/tarefix/prazo'
 import { mesmoTitulo, modelosParaCopiar } from '@/lib/tarefix/sugestoes'
+import { lerRepeticao, prazoMaximo, textoPosicao, type Repeticao } from '@/lib/tarefix/repeticao'
+import { NOMES_DIAS_CURTOS, hojeSP } from '@/lib/tarefix/datas'
 
 /** Lê "fazer até" e "tempo estimado" do formulário (ou devolve a mensagem de erro). */
 function lerPrazo(d: { horario_inicio: string; horario_limite: string; tempo_estimado_min: string; continua: boolean; peso: number }) {
@@ -45,6 +48,30 @@ export type DadosModelo = {
   categoria_id?: string | null
   inicio?: string // 'AAAA-MM-DD' ou '' (começa em)
   fim?: string // 'AAAA-MM-DD' ou '' (termina em)
+  /** Toda semana, a cada 2 semanas ou todo mês (lib/tarefix/repeticao.ts). */
+  repeticao: Repeticao
+  /** Dias depois do início em que a quinzenal/mensal continua na tela (0 = só no dia). */
+  prazo_dias: number
+}
+
+/** Repetição de uma sugestão copiada: quinzenal começa nesta semana; prazo dentro do que a regra permite. */
+function repeticaoDaCopia(m: { repeticao?: unknown; prazo_dias?: number | null; dias_semana: number[] }) {
+  const r = lerRepeticao(m.repeticao)
+  if (r.tipo === 'semanal') return { repeticao: null, prazo_dias: 0 }
+  const final = r.tipo === 'quinzenal' ? { ...r, base: hojeSP() } : r
+  return { repeticao: final, prazo_dias: Math.max(0, Math.min(Math.floor(Number(m.prazo_dias) || 0), prazoMaximo(final, m.dias_semana))) }
+}
+
+/** Valida a repetição do formulário (ou devolve a mensagem de erro). */
+function lerRepeticaoDoForm(d: DadosModelo, dias: number[]) {
+  const bruto = (d.repeticao ?? { tipo: 'semanal' }) as Repeticao
+  // quinzenal sem semana de referência: começa nesta semana
+  const r = lerRepeticao(bruto.tipo === 'quinzenal' && !bruto.base ? { ...bruto, base: hojeSP() } : bruto)
+  if (bruto.tipo !== r.tipo) return 'Confira o "Repetir": falta escolher os dias.'
+  if (dias.length === 0) return r.tipo === 'semanal' || r.tipo === 'quinzenal' ? 'Escolha pelo menos um dia da semana.' : 'Escolha os dias de trabalho.'
+  if (r.tipo === 'mensal_posicao' && !dias.includes(r.dia)) return `Marque ${NOMES_DIAS_CURTOS[r.dia]} nos dias de trabalho (a tarefa cai ${r.dia === 0 || r.dia === 6 ? 'no' : 'na'} ${textoPosicao(r.semana, r.dia)}).`
+  const prazo = r.tipo === 'semanal' ? 0 : Math.max(0, Math.min(Math.floor(Number(d.prazo_dias) || 0), prazoMaximo(r, dias)))
+  return { repeticao: r.tipo === 'semanal' ? null : r, prazo_dias: prazo }
 }
 
 export async function salvarModelo(d: DadosModelo): Promise<Resultado> {
@@ -53,13 +80,14 @@ export async function salvarModelo(d: DadosModelo): Promise<Resultado> {
   const titulo = d.titulo.trim()
   if (!titulo) return { ok: false, erro: 'Dê um título para a tarefa.' }
   const dias = Array.from(new Set(d.dias_semana.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))).sort()
-  if (dias.length === 0) return { ok: false, erro: 'Escolha pelo menos um dia da semana.' }
+  const repete = lerRepeticaoDoForm(d, dias)
+  if (typeof repete === 'string') return { ok: false, erro: repete }
   const prazo = lerPrazo(d)
   if (typeof prazo === 'string') return { ok: false, erro: prazo }
   const periodo = lerPeriodo(d.inicio, d.fim)
   if (typeof periodo === 'string') return { ok: false, erro: periodo }
   const linha = {
-    titulo, descricao: d.descricao.trim() || null, dias_semana: dias, exige_foto: d.exige_foto, ativo: d.ativo, ...prazo, ...periodo,
+    titulo, descricao: d.descricao.trim() || null, dias_semana: dias, exige_foto: d.exige_foto, ativo: d.ativo, ...prazo, ...periodo, ...repete,
     checklist: lerChecklist(d.checklist), categoria_id: await lerCategoria(s.db, d.categoria_id),
   }
 
@@ -191,7 +219,7 @@ export async function adicionarSugestoes(colaboradorId: string, ids: string[]): 
   // Meu dia: a sugestão de rotina entra na categoria com o mesmo nome do grupo
   const { data: cats } = colab.eh_dono ? await s.db.from('categorias').select('id, nome') : { data: [] as { id: string; nome: string }[] }
   const categoriaDo = (grupo?: string) => (cats ?? []).find((c) => c.nome === grupo)?.id ?? null
-  const fixas = ROTINA_DONO.grupos.flatMap((g) => g.itens).filter((x) => ids.includes(x.id))
+  const fixas = [...ROTINA_DONO.grupos.flatMap((g) => g.itens), ...SUGESTOES_MENSAIS].filter((x) => ids.includes(x.id))
   const origem = [...fixas, ...(await modelosParaCopiar(ids.filter((id) => !id.startsWith('rotina-'))))]
   if (origem.length === 0) return { ok: false, erro: 'Escolha pelo menos uma sugestão.' }
 
@@ -214,6 +242,7 @@ export async function adicionarSugestoes(colaboradorId: string, ids: string[]): 
       peso: m.peso || 1,
       exige_foto: Boolean(m.exige_foto),
       checklist: m.checklist ?? [],
+      ...repeticaoDaCopia(m),
       categoria_id: 'grupo' in m ? categoriaDo((m as { grupo?: string }).grupo) : null,
       ativo: true,
       ordem: ++ordem,

@@ -1,9 +1,9 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { segredoSessao } from '@/lib/tarefix/segredo'
-import { agoraSP, diaDaSemana, hojeSP, somarDias } from '@/lib/tarefix/datas'
+import { agoraSP, hojeSP, somarDias } from '@/lib/tarefix/datas'
 import { lerDia } from '@/lib/tarefix/tarefasDia'
-import { valeNoDia } from '@/lib/tarefix/periodo'
+import { apareceNoDia } from '@/lib/tarefix/repeticao'
 
 /**
  * Agenda do celular: um link .ics que a pessoa assina uma vez (Google Agenda /
@@ -68,9 +68,9 @@ export async function gerarIcs(c: ColabAgenda, base: string, db: Db = createTare
   const inicio = agoraSP(new Date(c.criado_em)).data
   const [doDia, { data: modelos }, { data: avulsas }, { data: folgas }] = await Promise.all([
     lerDia(c.id, hoje, db),
-    db.from('tarefas_modelo').select('id, titulo, descricao, dias_semana, horario_inicio, tempo_estimado_min, continua, inicio, fim').eq('colaborador_id', c.id).eq('ativo', true),
+    db.from('tarefas_modelo').select('id, titulo, descricao, dias_semana, horario_inicio, tempo_estimado_min, continua, inicio, fim, repeticao, prazo_dias').eq('colaborador_id', c.id).eq('ativo', true),
     db.from('tarefas_avulsas').select('id, titulo, descricao, data, horario_inicio, tempo_estimado_min, continua').eq('colaborador_id', c.id).gt('data', hoje).lte('data', ate),
-    db.from('folgas').select('data').eq('colaborador_id', c.id).gte('data', hoje).lte('data', ate),
+    db.from('folgas').select('data').eq('colaborador_id', c.id).gte('data', somarDias(hoje, -20)).lte('data', ate),
   ])
   const folga = new Set((folgas ?? []).map((f) => f.data))
   const eventos: Evento[] = []
@@ -86,9 +86,9 @@ export async function gerarIcs(c: ColabAgenda, base: string, db: Db = createTare
   for (let i = 1; i <= DIAS_A_FRENTE; i++) {
     const d = somarDias(hoje, i)
     if (d < inicio || folga.has(d)) continue
-    const dow = diaDaSemana(d)
     for (const m of modelos ?? []) {
-      if (m.continua || !m.horario_inicio || !m.dias_semana.includes(dow) || !valeNoDia(m, d)) continue
+      // quinzenal/mensal: no dia em que a ocorrência começa
+      if (m.continua || !m.horario_inicio || !apareceNoDia(m, d, folga)) continue
       eventos.push({ uid: `m-${m.id}-${d}`, data: d, hora: m.horario_inicio.slice(0, 5), min: m.tempo_estimado_min ?? 15, titulo: m.titulo, descricao: m.descricao })
     }
     for (const a of avulsas ?? []) {

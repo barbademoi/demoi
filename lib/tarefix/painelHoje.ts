@@ -15,6 +15,8 @@ const BUCKET = 'tarefix-provas'
 export type TarefaPainel = Pick<TarefaDia, 'id' | 'titulo' | 'descricao' | 'exige_foto' | 'status' | 'feita_em' | 'motivo_reprovacao' | 'horario_inicio' | 'horario_limite' | 'tempo_estimado_min' | 'continua' | 'peso' | 'autoavaliacao' | 'observacao'> & {
   foto_url: string | null
   checklist: { t: string; f: boolean }[]
+  selo: 'mes' | 'quinzena' | null
+  prazo_ate: string | null
 }
 
 export type CardColaborador = {
@@ -136,6 +138,8 @@ export async function carregarPainelHoje(empresa: Empresa, dataPedida?: string):
       autoavaliacao: t.autoavaliacao ?? null,
       observacao: t.observacao ?? null,
           checklist: Array.isArray(t.checklist) ? t.checklist : [],
+          selo: t.selo ?? null,
+          prazo_ate: t.prazo_ate ?? null,
         })),
       }
     }),
@@ -172,8 +176,8 @@ export async function garantirResumoDiario(empresa: Empresa) {
   if (lista.length === 0) return
   // Garante as tarefas do dia (se ninguém abriu, geramos agora com as regras de dia fechado).
   await Promise.all(lista.map((c) => gerarTarefasDoDia(c, empresa, dia, db)))
-  const { data: tarefas } = await db.from('tarefas_dia').select('colaborador_id, status, peso').eq('empresa_id', empresa.id).eq('data', dia)
-  const porColab: Record<string, { status: TarefaDia['status']; peso?: number | null }[]> = {}
+  const { data: tarefas } = await db.from('tarefas_dia').select('colaborador_id, status, peso, data, prazo_ate').eq('empresa_id', empresa.id).eq('data', dia)
+  const porColab: Record<string, { status: TarefaDia['status']; peso?: number | null; data: string; prazo_ate: string | null }[]> = {}
   for (const t of tarefas ?? []) (porColab[t.colaborador_id] ??= []).push(t)
 
   const partes = lista

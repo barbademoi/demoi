@@ -13,6 +13,7 @@ import { botoesPara, passeDaTarefa } from '@/lib/tarefix/acaoPush'
 import { lerEntregas, proximaReuniao, type Mentorado } from '@/lib/tarefix/mentoria'
 import { carregarPlano, escolherLembrete, horaDoLembrete, pendentes, type ConfigPlano } from '@/lib/tarefix/planoVendas'
 import { FRASES_MARKETING, dicasDoLembrete, fraseDaVez } from '@/lib/tarefix/frasesVenda'
+import { comecamNoDia, textoVespera } from '@/lib/tarefix/repeticao'
 
 /**
  * Rodado a cada ~5 min pelo agendador do Supabase (pg_cron → /tarefix/api/push/tick).
@@ -22,12 +23,15 @@ import { FRASES_MARKETING, dicasDoLembrete, fraseDaVez } from '@/lib/tarefix/fra
  *  - fechamento: 30 min antes do fechamento, se houver pendentes (1x por dia)
  *  - resumo:     para o dono, até 1h depois do fechamento (1x por dia)
  *  - plano de vendas: de hora em hora, o próximo serviço a oferecer
+ *  - véspera: depois do fechamento, avisa a quinzenal/mensal que começa amanhã
+ *    (no Meu dia do dono, no horário do resumo da noite ou às 20h)
  */
 
 const TOLERANCIA_INICIO_MIN = 10
 const JANELA_FECHAMENTO_MIN = 30
 const JANELA_RESUMO_MIN = 60
 const HORA_MARKETING = 3 // plano de vendas: 4ª hora da janela do lembrete
+const JANELA_VESPERA_MIN = 120
 
 type Db = ReturnType<typeof createTarefixAdmin>
 type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string; colaborador_id: string | null; dono_id: string | null; mentorado_id?: string | null; app?: string | null; ultimo_enviado_em?: string | null; ultimo_recebido_em?: string | null }
@@ -61,6 +65,10 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
       const emFolga = new Set((folgas ?? []).map((f) => f.colaborador_id))
 
       for (const c of colabs ?? []) {
+        // véspera: depois do fechamento (vale também para quem está de folga hoje)
+        if (diaFechado(hoje, empresa.horario_fechamento, ref) && -minutosParaFechamento(empresa.horario_fechamento, ref) <= JANELA_VESPERA_MIN) {
+          await lembreteVespera(c.id, `vespera:${c.id}`, porColab[c.id], `/tarefix/c/${c.token_acesso}`, hoje, empresa.id, db, res)
+        }
         if (emFolga.has(c.id)) continue
         await gerarTarefasDoDia(c, empresa, hoje, db)
         const tarefas = await lerDia(c.id, hoje, db)
@@ -160,6 +168,28 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
 }
 
 /* ====================================================================== */
+/* Véspera: quinzenal/mensal que começa amanhã                            */
+/* ====================================================================== */
+
+async function lembreteVespera(colaboradorId: string, chave: string, alvo: Inscricao[], url: string, hoje: string, empresaId: string, db: Db, res: ResultadoTick) {
+  const amanha = somarDias(hoje, 1)
+  const { data: modelos } = await db
+    .from('tarefas_modelo')
+    .select('titulo, dias_semana, repeticao, prazo_dias, inicio, fim')
+    .eq('colaborador_id', colaboradorId)
+    .eq('ativo', true)
+    .not('repeticao', 'is', null)
+  if (!modelos?.length) return
+  const { data: folgas } = await db.from('folgas').select('data').eq('colaborador_id', colaboradorId).gte('data', somarDias(hoje, -20)).lte('data', amanha)
+  const itens = comecamNoDia(modelos, amanha, new Set((folgas ?? []).map((f) => f.data)))
+  if (!itens.length || !(await marcarEnviado(`${chave}:${amanha}`, empresaId, db))) return
+  const { titulo, corpo } = textoVespera(itens)
+  const n = await enviar(alvo, { titulo, corpo, url, tag: `vespera-${amanha}` }, db)
+  res.enviados += n
+  res.detalhes.push(`véspera ${titulo} (${n})`)
+}
+
+/* ====================================================================== */
 /* Meu dia: lembretes pessoais do dono                                    */
 /* ====================================================================== */
 
@@ -215,6 +245,9 @@ async function lembretesPessoais(
       `p-manha-${hoje}`
     )
   }
+
+  // véspera: a quinzenal/mensal que começa amanhã, no horário do resumo da noite (ou às 20h)
+  if (dentro(minutosDeHorario(cfg.noite || '20:00'))) await lembreteVespera(eu.id, `p-vespera:${eu.id}`, alvo, URL_MEU_DIA, hoje, empresa.id, db, res)
 
   if (cfg.noite && dentro(minutosDeHorario(cfg.noite)) && tarefas.length) {
     const feitas = tarefas.length - pendentes.length

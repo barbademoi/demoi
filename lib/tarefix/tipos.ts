@@ -83,6 +83,10 @@ export type TarefaModelo = {
   checklist?: string[]
   inicio?: string | null // só vale a partir deste dia
   fim?: string | null // só vale até este dia
+  /** null = semanal; ver lib/tarefix/repeticao.ts (quinzenal, mensal por dia ou por posição). */
+  repeticao?: unknown
+  /** Dias depois do início em que a quinzenal/mensal continua na tela até ser feita (0 = só no dia). */
+  prazo_dias?: number
   criado_em: string
 }
 
@@ -137,6 +141,11 @@ export type TarefaDia = {
   checklist?: ItemChecklist[]
   ajustada?: boolean
   veio_de?: string | null
+  /** Quinzenal/mensal: data da regra que gerou a linha. */
+  ocorrencia?: string | null
+  /** Último dia do prazo (só em tarefa com prazo). */
+  prazo_ate?: string | null
+  selo?: 'mes' | 'quinzena' | null
 }
 
 export type Extra = {
