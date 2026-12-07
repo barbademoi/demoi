@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { paraDaTroca, urlDaUnidade } from '@/lib/tarefix/unidades'
+import { PRECO_UNIDADE, paraDaTroca, reaisUnidade, urlDaUnidade } from '@/lib/tarefix/unidades'
 
-export type UnidadeMenu = { id: string; nome: string }
+export type UnidadeMenu = { id: string; nome: string; vencida?: boolean }
 
 /**
  * Nome da barbearia aberta, com o menu para trocar de unidade, ver todas e
@@ -69,7 +69,7 @@ export function SeletorUnidade({ atualId, unidades, compacto = false }: { atualI
                 <li key={u.id}>
                   <a
                     role="menuitem"
-                    href={eAtual ? undefined : urlDaUnidade(u.id, para)}
+                    href={eAtual ? undefined : u.vencida ? '/tarefix/painel/unidades?renovar=1' : urlDaUnidade(u.id, para)}
                     onClick={eAtual ? () => setAberto(false) : undefined}
                     aria-current={eAtual ? 'true' : undefined}
                     className={`flex min-h-[48px] cursor-pointer items-center gap-3 px-4 font-bold ${eAtual ? 'text-tf-marca-texto' : 'text-tf-texto hover:bg-tf-marca-clara/60'}`}
@@ -82,6 +82,7 @@ export function SeletorUnidade({ atualId, unidades, compacto = false }: { atualI
                       )}
                     </span>
                     <span className="truncate">{u.nome}</span>
+                    {u.vencida && <span className="ml-auto shrink-0 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">Renovar</span>}
                   </a>
                 </li>
               )
@@ -99,7 +100,7 @@ export function SeletorUnidade({ atualId, unidades, compacto = false }: { atualI
             <Link role="menuitem" href="/tarefix/painel/unidades?nova=1" className="flex min-h-[48px] items-center gap-3 px-4 font-bold text-tf-marca-texto hover:bg-tf-marca-clara/60">
               <span className="w-5 text-center text-lg" aria-hidden>+</span>
               <span className="flex-1">Adicionar unidade</span>
-              <span className="text-xs font-bold text-tf-suave">R$ 47</span>
+              <span className="text-xs font-bold text-tf-suave">{reaisUnidade(PRECO_UNIDADE.app)}/ano</span>
             </Link>
           </div>
         </div>

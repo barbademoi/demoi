@@ -21,6 +21,8 @@ export type Empresa = {
   extrafix_bonus_ativo?: boolean // bônus da meta do plano de vendas ligado
   extrafix_bonus_niveis?: unknown // [{ percentual, premio }]
   matriz_id?: string | null // unidade: aponta para a empresa principal do dono (null = é a principal)
+  unidade_apps?: ('tarefix' | 'extrafix')[] | null // unidade comprada: os apps dela (null = antiga, todos os da principal)
+  unidade_ate?: string | null // unidade comprada: até quando vale (anual); null = não vence
   criado_em: string
 }
 

@@ -7,8 +7,9 @@ import { conferirPagamentoInfinitePay, criarLinkInfinitePay, rotuloMetodo, UUID 
 import { decifrarAcesso } from '@/lib/tarefix/extrafixCifra'
 import { pixCopiaECola } from '@/lib/tarefixModulo/pixCopiaECola'
 import { SITE } from '@/lib/tarefix/extrafixEntrega'
-import { bloqueioDaUnidade } from '@/lib/tarefix/unidadesServidor'
-import { PRODUTO, PRODUTOS_COMPRA, ehProdutoCompra, esconderEmail, reaisCompletos, validarPedidoCompra, type DadosPedidoCompra, type DetalhesUnidade, type PedidoLimpo, type ProdutoCompra } from './produtos'
+import { limparApps, marcaDosApps, type AppUnidade } from '@/lib/tarefix/unidades'
+import { PRODUTO, PRODUTOS_COMPRA, appsDoPedido, ehProdutoCompra, esconderEmail, marcaDaCompra, reaisCompletos, validarPedidoCompra, type DadosPedidoCompra, type DetalhesUnidade, type MarcaCompra, type PedidoLimpo, type ProdutoCompra } from './produtos'
+import { prepararUnidade } from './unidade'
 import { liberarPedidoPago, URL_ADMIN_VENDAS } from './liberar'
 
 /**
@@ -66,27 +67,9 @@ export async function contaParaCompra(user: { id: string; email?: string | null;
   return conta
 }
 
-/** Dono do Tarefix/Extrafix desta conta (pelo login; senão, pelo e-mail). */
-async function donoDaConta(email: string, conta: ContaCompra | null): Promise<{ id: string; empresa_id: string } | null> {
-  const db = createTarefixAdmin()
-  if (conta?.id) {
-    const { data } = await db.from('donos').select('id, empresa_id').eq('id', conta.id).maybeSingle()
-    if (data) return data as { id: string; empresa_id: string }
-  }
-  const { data } = await db.from('donos').select('id, empresa_id').eq('email', email).maybeSingle()
-  return (data as { id: string; empresa_id: string } | null) ?? null
-}
-
-/**
- * A conta já tem o produto? (devolve o recado, para não pagar duas vezes)
- * Na unidade extra: só para quem já é dono, abaixo do limite e com nome novo.
- */
-export async function jaTemProduto(produto: ProdutoCompra, email: string, conta: ContaCompra | null, dados?: PedidoLimpo): Promise<string | null> {
-  if (produto === 'unidade') {
-    const dono = await donoDaConta(email, conta).catch(() => null)
-    if (!dono) return 'A unidade extra é para quem já usa o Tarefix ou o Extrafix. Entre com a conta da sua barbearia.'
-    return bloqueioDaUnidade(dono.empresa_id, dados?.detalhes?.unidade ?? dados?.empresa ?? '').catch(() => null)
-  }
+/** A conta já tem o produto? (devolve o recado, para não pagar duas vezes) */
+export async function jaTemProduto(produto: ProdutoCompra, email: string, conta: ContaCompra | null): Promise<string | null> {
+  if (produto === 'unidade') return null // a unidade é conferida em prepararPedido (pode comprar várias)
   try {
     if (produto === 'barbermeta') {
       let tipo = conta?.tipoAcesso ?? null
@@ -120,6 +103,23 @@ export async function jaTemProduto(produto: ProdutoCompra, email: string, conta:
  * (pago e ainda pendente, ou liberado nos últimos 30 dias) não paga de novo.
  * A unidade extra pode ser comprada várias vezes: a liberada não conta.
  */
+/**
+ * Pedido validado e conferido na conta: a unidade extra ganha o valor e os
+ * detalhes (lib/compra/unidade); os outros produtos, a conferência de "já tem".
+ */
+async function prepararPedido(produto: ProdutoCompra, d: DadosPedidoCompra, conta: ContaCompra | null): Promise<{ ok: true; dados: PedidoLimpo; valor: number } | { ok: false; erro: string }> {
+  const v = validarPedidoCompra(produto, d, conta)
+  if (!v.ok) return v
+  if (produto === 'unidade') {
+    const u = await prepararUnidade(v.dados, conta)
+    if (!u.ok) return u
+    return { ok: true, dados: u.dados, valor: u.dados.centavos ?? PRODUTO.unidade.centavos }
+  }
+  const bloqueio = await jaTemProduto(produto, v.dados.email, conta)
+  if (bloqueio) return { ok: false, erro: bloqueio }
+  return { ok: true, dados: v.dados, valor: PRODUTO[produto].centavos }
+}
+
 async function pedidoPendente(
   produto: ProdutoCompra,
   dados: PedidoLimpo,
@@ -147,7 +147,7 @@ async function pedidoPendente(
     email: dados.email,
     whatsapp: dados.whatsapp,
     empresa: dados.empresa,
-    valor_centavos: PRODUTO[produto].centavos,
+    valor_centavos: dados.centavos ?? PRODUTO[produto].centavos,
     comprado_em: agora.toISOString(),
     origem: dados.origem,
     forma_pagamento: forma,
@@ -190,10 +190,8 @@ export async function abrirCheckoutCompra(
   buscar: Buscar = fetch
 ): Promise<RespostaCheckoutCompra> {
   if (d.site) return { ok: false, erro: 'Não deu certo. Tente de novo.' } // campo-isca
-  const v = validarPedidoCompra(produto, d, conta)
+  const v = await prepararPedido(produto, d, conta)
   if (!v.ok) return v
-  const bloqueio = await jaTemProduto(produto, v.dados.email, conta, v.dados)
-  if (bloqueio) return { ok: false, erro: bloqueio }
   const cfg = await lerConfigExtrafix()
   if (!cfg.infinitepay) return { ok: false, semCheckout: true }
 
@@ -205,8 +203,8 @@ export async function abrirCheckoutCompra(
     {
       handle: cfg.infinitepay,
       orderNsu: p.id,
-      valorCentavos: PRODUTO[produto].centavos,
-      descricao: PRODUTO[produto].descricao,
+      valorCentavos: v.valor,
+      descricao: v.dados.descricao ?? PRODUTO[produto].descricao,
       cliente: { nome: v.dados.nome, email: v.dados.email, whatsapp: v.dados.whatsapp },
       redirectUrl: `${origem}/comprar/obrigado`,
       webhookUrl: `${origem}/api/comprar/infinitepay`,
@@ -227,11 +225,21 @@ export async function abrirCheckoutCompra(
   return { ok: true, url: link.url }
 }
 
+type PixCompra = { ok: true; valor: number; rotulo: string; copiaECola: string; qr: string; recebedor: string } | { ok: false; erro: string }
+
+/** Pix de reserva do pedido (a unidade extra tem o valor calculado pelos apps). */
+export async function pixDoPedido(produto: ProdutoCompra, d: DadosPedidoCompra, conta: ContaCompra | null): Promise<PixCompra> {
+  if (produto !== 'unidade') return pixDaCompra(produto)
+  const v = await prepararPedido(produto, d, conta)
+  if (!v.ok) return v
+  return pixDaCompra(produto, v.valor)
+}
+
 /** Pix de reserva com o valor certo (quando o checkout não abre). Não grava nada. */
-export async function pixDaCompra(produto: ProdutoCompra): Promise<{ ok: true; valor: number; rotulo: string; copiaECola: string; qr: string; recebedor: string } | { ok: false; erro: string }> {
+export async function pixDaCompra(produto: ProdutoCompra, valorCentavos?: number): Promise<PixCompra> {
   const cfg = await lerConfigExtrafix()
   if (!cfg.pix.chave) return { ok: false, erro: 'O pagamento está indisponível agora. Me chama no WhatsApp que eu resolvo.' }
-  const valor = PRODUTO[produto].centavos
+  const valor = valorCentavos ?? PRODUTO[produto].centavos
   const copiaECola = pixCopiaECola({ chave: cfg.pix.chave, nome: cfg.pix.nome || 'BARBERMETA', cidade: cfg.pix.cidade, valorCentavos: valor, txid: produto.toUpperCase() })
   const qr = await QRCode.toDataURL(copiaECola, { margin: 1, width: 420, errorCorrectionLevel: 'M' })
   return { ok: true, valor, rotulo: reaisCompletos(valor), copiaECola, qr, recebedor: cfg.pix.nome }
@@ -246,17 +254,16 @@ export async function registrarPixCompra(
   agora = new Date()
 ): Promise<{ ok: true } | { ok: false; erro: string }> {
   if (d.site) return { ok: true } // campo-isca: robô "consegue", nada é gravado
-  const v = validarPedidoCompra(produto, d, conta)
+  const v = await prepararPedido(produto, d, conta)
   if (!v.ok) return v
-  const bloqueio = await jaTemProduto(produto, v.dados.email, conta, v.dados)
-  if (bloqueio) return { ok: false, erro: bloqueio }
   const p = await pedidoPendente(produto, v.dados, conta?.id ?? null, 'pix', agora, podeCadastrar)
   if (!p.ok) return p
   if (p.jaPago) return { ok: true }
   const nome = PRODUTO[produto].nome
-  await avisarAdminTarefix(`Pix avisado (${nome}): ${v.dados.empresa} · ${PRODUTO[produto].rotulo}. Confira no banco e libere no painel.`, {
+  const rotulo = reaisCompletos(v.valor)
+  await avisarAdminTarefix(`Pix avisado (${nome}): ${v.dados.empresa} · ${rotulo}. Confira no banco e libere no painel.`, {
     titulo: `Pix avisado: ${nome}`,
-    corpo: `${v.dados.empresa} · ${PRODUTO[produto].rotulo}. Confira no banco e libere no painel.`,
+    corpo: `${v.dados.empresa} · ${rotulo}. Confira no banco e libere no painel.`,
     url: URL_ADMIN_VENDAS,
     tag: `compra-pix:${v.dados.email}`,
   })
@@ -282,11 +289,15 @@ export type PedidoCompra = {
   pagoAgora: boolean
   /** recibo da InfinitePay */
   comprovante: string | null
-  /** unidade extra: o nome e, depois de liberada, o id (para abrir) */
-  unidade: { nome: string; id: string | null } | null
+  /** unidade extra: o que foi comprado e, depois de liberada, o id (para abrir) */
+  unidade: { tipo: 'nova' | 'renovar' | 'app'; nome: string; id: string | null; apps: AppUnidade[]; ate: string | null; app?: AppUnidade } | null
+  /** de qual marca é a tela (a unidade só com Extrafix é do Extrafix) */
+  marca: MarcaCompra
+  /** valor do pedido */
+  centavos: number
 }
 
-const CAMPOS = 'id, produto, email, empresa, status, pago_em, pago_metodo, pago_parcelas, checkout_url, transacao_nsu, fatura_slug, acesso_cifrado, email_acesso_em, comprovante_url'
+const CAMPOS = 'id, produto, email, empresa, valor_centavos, status, pago_em, pago_metodo, pago_parcelas, checkout_url, transacao_nsu, fatura_slug, acesso_cifrado, email_acesso_em, comprovante_url'
 type Linha = Record<string, unknown>
 
 function montarPedido(v: Linha, revelar: { transactionNsu: string; slug: string } | null, agora: Date): PedidoCompra {
@@ -305,13 +316,22 @@ function montarPedido(v: Linha, revelar: { transactionNsu: string; slug: string 
     pagoAgora: pagoEm !== null && agora.getTime() - pagoEm < 3 * 60_000,
     comprovante: typeof v.comprovante_url === 'string' && /^https:\/\//.test(v.comprovante_url) ? v.comprovante_url : null,
     unidade: v.produto === 'unidade' ? unidadeDoPedido(v) : null,
+    marca: marcaDaCompra(v.produto as ProdutoCompra, v.produto === 'unidade' ? marcaDosApps(appsDoPedido((v.detalhes ?? null) as DetalhesUnidade | null)) : null),
+    centavos: Number(v.valor_centavos ?? 0),
   }
 }
 
-function unidadeDoPedido(v: Linha): { nome: string; id: string | null } {
+const idOk = (id: unknown) => (typeof id === 'string' && UUID.test(id) ? id : null)
+
+function unidadeDoPedido(v: Linha): NonNullable<PedidoCompra['unidade']> {
   const d = (v.detalhes ?? null) as DetalhesUnidade | null
-  const id = d?.empresa_id && UUID.test(d.empresa_id) ? d.empresa_id : null
-  return { nome: String(d?.unidade || v.empresa || 'Nova unidade'), id }
+  const apps = appsDoPedido(d)
+  if (d?.tipo === 'renovar') {
+    const itens = d.itens ?? []
+    return { tipo: 'renovar', nome: String(v.empresa || 'suas unidades'), id: itens.length === 1 ? idOk(itens[0].id) : null, apps, ate: itens.map((i) => i.ate ?? '').sort()[0] || null }
+  }
+  if (d?.tipo === 'app') return { tipo: 'app', nome: d.nome ?? String(v.empresa || 'Unidade'), id: idOk(d.id), apps, ate: null, app: d.app }
+  return { tipo: 'nova', nome: String(d?.unidade || v.empresa || 'Nova unidade'), id: idOk(d?.empresa_id), apps: d?.apps ? limparApps(d.apps) : apps, ate: d?.ate ?? null }
 }
 
 async function lerPedido(id: string): Promise<Linha | null> {

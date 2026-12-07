@@ -1,12 +1,13 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { listarUnidades } from '@/lib/tarefix/dono'
-import { LIMITE_UNIDADES, validarNomeUnidade } from '@/lib/tarefix/unidades'
+import { LIMITE_UNIDADES, limparApps, validarNomeUnidade, type AppUnidade } from '@/lib/tarefix/unidades'
 
 /**
  * Cria uma unidade (outra barbearia do mesmo dono). Usada pela compra da
- * unidade extra (R$ 47, depois do pagamento) e pelo admin (sem pagar).
- * Ela nasce com os produtos da principal (gatilho no banco) e equipe,
- * tarefas e vendas próprias. Só o servidor usa este módulo.
+ * unidade extra (depois do pagamento: só os apps comprados, por 1 ano) e pelo
+ * admin (sem pagar: todos os apps da principal, sem vencer). Os produtos dela
+ * vêm da principal (gatilho no banco); equipe, tarefas e vendas são próprias.
+ * Só o servidor usa este módulo.
  */
 
 type Db = ReturnType<typeof createTarefixAdmin>
@@ -53,6 +54,10 @@ export async function criarUnidade(
     copiarDe?: string | null
     /** depois do pagamento: nunca falha por nome repetido (vira "Nome 2") */
     nomeLivre?: boolean
+    /** unidade comprada: os apps dela (sem = todos os da principal) */
+    apps?: AppUnidade[] | null
+    /** unidade comprada: até quando vale (sem = não vence) */
+    ate?: string | null
   },
   db: Db = createTarefixAdmin()
 ): Promise<{ ok: true; id: string; nome: string } | { ok: false; erro: string }> {
@@ -83,6 +88,8 @@ export async function criarUnidade(
       tom_mensagens: origem.tom_mensagens,
       liberar_continuas_min: origem.liberar_continuas_min,
       ...(origem.push_tipos ? { push_tipos: origem.push_tipos } : {}),
+      ...(d.apps?.length ? { unidade_apps: limparApps(d.apps) } : {}),
+      ...(d.ate ? { unidade_ate: d.ate } : {}),
       ...(d.copiar
         ? {
             clube: origem.clube ?? null,

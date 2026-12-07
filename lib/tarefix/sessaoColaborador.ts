@@ -4,6 +4,7 @@ import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { segredoSessao } from '@/lib/tarefix/segredo'
 import { createTarefixServer } from '@/lib/tarefix/supabase/server'
 import { empresaPessoal } from '@/lib/tarefix/meuDia'
+import { unidadeVencida } from '@/lib/tarefix/unidades'
 import type { Colaborador, Empresa } from '@/lib/tarefix/tipos'
 
 /**
@@ -71,6 +72,7 @@ export async function carregarAcesso(token: string): Promise<AcessoColaborador> 
   if (!c || !c.ativo) return { estado: 'invalido' }
   const { data: empresa } = await db.from('empresas').select('*').eq('id', c.empresa_id).single()
   if (!empresa || empresa.ativo === false) return { estado: 'invalido' } // empresa suspensa: links param
+  if (unidadeVencida(empresa as Empresa)) return { estado: 'invalido' } // unidade vencida: para até renovar
   // Meu dia: sem PIN — só abre com o login do próprio dono.
   if (c.eh_dono) {
     const { data: { user } } = await createTarefixServer().auth.getUser()

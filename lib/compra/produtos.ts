@@ -1,4 +1,4 @@
-import { validarNomeUnidade } from '@/lib/tarefix/unidades'
+import { LIMITE_UNIDADES, limparApps, validarNomeUnidade, type AppUnidade } from '@/lib/tarefix/unidades'
 
 /**
  * CHECKOUT PRÓPRIO · os produtos vendidos fora da Hotmart.
@@ -68,12 +68,14 @@ export const PRODUTO: Record<ProdutoCompra, InfoProduto> = {
     entrar: '/dashboard/financeiro',
     abrir: 'Abrir o Financeiro',
   },
+  // o preço de verdade depende dos apps (R$ 47 um app, R$ 67 o combo, por ano):
+  // calculado no servidor em lib/compra/unidade
   unidade: {
     nome: 'Unidade extra',
     centavos: 4700,
     rotulo: 'R$ 47',
-    descricao: 'Tarefix · unidade extra (pagamento único)',
-    resumo: 'pagamento único, sem mensalidade',
+    descricao: 'Tarefix · unidade extra (1 ano)',
+    resumo: 'por ano',
     cor: '#6E56FF',
     corTexto: '#FFFFFF',
     fundo: '#110D26',
@@ -84,6 +86,21 @@ export const PRODUTO: Record<ProdutoCompra, InfoProduto> = {
 
 /** Produtos do Tarefix (marca e assinatura "tarefix" na tela e no e-mail). */
 export const ehDoTarefix = (p: ProdutoCompra) => p === 'tarefix' || p === 'unidade'
+
+export type MarcaCompra = 'tarefix' | 'extrafix' | 'barbermeta'
+
+/** De qual marca é a compra (a unidade só com Extrafix é do Extrafix). */
+export function marcaDaCompra(produto: ProdutoCompra, marcaUnidade?: AppUnidade | null): MarcaCompra {
+  if (produto === 'unidade') return marcaUnidade === 'extrafix' ? 'extrafix' : 'tarefix'
+  return produto === 'tarefix' ? 'tarefix' : 'barbermeta'
+}
+
+/** Cores e textos da compra (a unidade do Extrafix sai com as cores dele). */
+export function infoDaCompra(produto: ProdutoCompra, marcaUnidade?: AppUnidade | null): InfoProduto {
+  const p = PRODUTO[produto]
+  if (produto !== 'unidade' || marcaUnidade !== 'extrafix') return p
+  return { ...p, descricao: 'Extrafix · unidade extra (1 ano)', cor: '#39FF14', corTexto: '#0B0B0C', fundo: '#0B0B0C' }
+}
 
 export function ehProdutoCompra(v: unknown): v is ProdutoCompra {
   return typeof v === 'string' && (PRODUTOS_COMPRA as string[]).includes(v)
@@ -110,14 +127,49 @@ export type DadosPedidoCompra = {
   unidade?: string
   /** unidade extra: copiar funções e catálogo */
   copiar?: boolean
+  /** unidade extra: o que comprar (padrão: unidade nova) */
+  tipo?: 'nova' | 'renovar' | 'app'
+  /** unidade nova: os apps (Tarefix, Extrafix ou os dois) */
+  apps?: string[]
+  /** renovar: as unidades (ids) */
+  renovar?: string[]
+  /** adicionar app: a unidade e o app */
+  unidadeId?: string
+  app?: string
   /** unidade extra: de qual barbearia do dono copiar (a aberta na hora da compra) */
   copiarDe?: string | null
 }
 
 /** O que o pedido da unidade extra guarda (vendas.detalhes). */
-export type DetalhesUnidade = { unidade: string; copiar: boolean; copiar_de: string | null; empresa_id?: string }
+/** Unidade nova (sem `tipo` = pedido antigo, também nova; sem `apps` = todos os apps, sem vencer). */
+export type DetalhesUnidadeNova = { tipo?: 'nova'; unidade: string; copiar: boolean; copiar_de: string | null; apps?: AppUnidade[]; ate?: string; empresa_id?: string }
+/** Renovação de 1 ano de uma ou mais unidades (o valor é a soma). */
+export type DetalhesRenovacao = { tipo: 'renovar'; ids: string[]; itens?: { id: string; nome: string; apps: AppUnidade[]; centavos: number; ate?: string }[]; feito?: boolean }
+/** Mais um app numa unidade comprada (paga a diferença até o combo). */
+export type DetalhesApp = { tipo: 'app'; id: string; app: AppUnidade; nome?: string; apps?: AppUnidade[] }
+export type DetalhesUnidade = DetalhesUnidadeNova | DetalhesRenovacao | DetalhesApp
 
-export type PedidoLimpo = { nome: string; empresa: string; whatsapp: string; email: string; origem: string | null; payer: string | null; detalhes?: DetalhesUnidade }
+/** Os apps de que trata o pedido da unidade (para a marca e os textos). */
+export function appsDoPedido(d: DetalhesUnidade | null | undefined): AppUnidade[] {
+  if (!d) return ['tarefix']
+  if (d.tipo === 'renovar') return limparApps((d.itens ?? []).flatMap((i) => i.apps))
+  if (d.tipo === 'app') return limparApps(d.apps ?? [d.app])
+  return d.apps ? limparApps(d.apps) : ['tarefix', 'extrafix']
+}
+
+export type PedidoLimpo = {
+  nome: string
+  empresa: string
+  whatsapp: string
+  email: string
+  origem: string | null
+  payer: string | null
+  detalhes?: DetalhesUnidade
+  /** valor calculado no servidor (unidade extra); sem ele, o preço do produto */
+  centavos?: number
+  /** texto do item no checkout (unidade extra) */
+  descricao?: string
+}
 
 /** WhatsApp só com dígitos (10 a 13, com ou sem o 55). */
 export function digitosZap(v: string | null | undefined): string | null {
@@ -144,23 +196,37 @@ export function validarPedidoCompra(
 ): { ok: true; dados: PedidoLimpo } | { ok: false; erro: string } {
   const limpa = (v: string | null | undefined, max = 80) => (v ?? '').trim().replace(/\s+/g, ' ').slice(0, max)
   if (produto === 'unidade') {
-    // a unidade entra na conta logada (o dono que já usa o Tarefix ou o Extrafix)
-    if (!conta) return { ok: false, erro: 'Entre na sua conta do Tarefix para adicionar uma unidade.' }
+    // a unidade entra na conta logada (o dono que já usa o Tarefix ou o Extrafix);
+    // aqui só a forma do pedido: o preço e as regras da conta ficam em lib/compra/unidade
+    if (!conta) return { ok: false, erro: 'Entre na sua conta para adicionar uma unidade.' }
+    const email = conta.email.trim().toLowerCase()
+    const base = {
+      nome: limpa(d.nome) || limpa(conta.nome) || email.split('@')[0],
+      whatsapp: digitosZap(d.whatsapp) ?? digitosZap(conta.whatsapp) ?? '',
+      email,
+      origem: limparOrigemCompra(d.origem),
+      payer: limpa(d.payer, 120) || null,
+    }
+    const uuid = (v: unknown) => (typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v.toLowerCase() : null)
+    const tipo = d.tipo ?? 'nova'
+    if (tipo === 'renovar') {
+      const ids = (Array.isArray(d.renovar) ? d.renovar : []).map(uuid).filter((x, i, todos): x is string => Boolean(x) && todos.indexOf(x) === i).slice(0, LIMITE_UNIDADES)
+      if (!ids.length) return { ok: false, erro: 'Escolha as unidades para renovar.' }
+      return { ok: true, dados: { ...base, empresa: 'Renovação das unidades', detalhes: { tipo: 'renovar', ids } } }
+    }
+    if (tipo === 'app') {
+      const id = uuid(d.unidadeId)
+      const app = limparApps([d.app])[0]
+      if (!id || !app) return { ok: false, erro: 'Escolha a unidade e o app.' }
+      return { ok: true, dados: { ...base, empresa: 'Unidade', detalhes: { tipo: 'app', id, app } } }
+    }
     const n = validarNomeUnidade(d.unidade)
     if (!n.ok) return n
-    const email = conta.email.trim().toLowerCase()
-    const copiarDe = typeof d.copiarDe === 'string' && /^[0-9a-f-]{36}$/i.test(d.copiarDe) ? d.copiarDe.toLowerCase() : null
+    const apps = limparApps(d.apps)
+    if (!apps.length) return { ok: false, erro: 'Escolha o app da unidade: Tarefix, Extrafix ou os dois.' }
     return {
       ok: true,
-      dados: {
-        nome: limpa(d.nome) || limpa(conta.nome) || email.split('@')[0],
-        empresa: n.nome,
-        whatsapp: digitosZap(d.whatsapp) ?? digitosZap(conta.whatsapp) ?? '',
-        email,
-        origem: limparOrigemCompra(d.origem),
-        payer: limpa(d.payer, 120) || null,
-        detalhes: { unidade: n.nome, copiar: d.copiar !== false, copiar_de: copiarDe },
-      },
+      dados: { ...base, empresa: n.nome, detalhes: { tipo: 'nova', unidade: n.nome, copiar: d.copiar !== false, copiar_de: uuid(d.copiarDe), apps } },
     }
   }
   if (produto === 'plus') {

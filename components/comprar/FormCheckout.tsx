@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState, type CSSProperties } from 'react'
-import { PRODUTO, type ProdutoCompra } from '@/lib/compra/produtos'
+import { infoDaCompra, type ProdutoCompra } from '@/lib/compra/produtos'
+import type { AppUnidade } from '@/lib/tarefix/unidades'
 
 /**
  * FORMULÁRIO DO CHECKOUT PRÓPRIO (Tarefix, unidade extra, BarberMeta e Plus).
@@ -23,8 +24,12 @@ type Props = {
   origem?: string
   /** Plus e unidade extra: só o botão (os dados vêm da conta) */
   soBotao?: boolean
-  /** campos a mais do pedido (unidade extra: nome, copiar, copiarDe) */
+  /** campos a mais do pedido (unidade extra: tipo, nome, apps, copiar…) */
   extras?: Record<string, unknown>
+  /** unidade extra: a marca da compra (só Extrafix sai com as cores dele) */
+  marcaUnidade?: AppUnidade | null
+  /** unidade extra: o que o Pix de reserva libera ("criar a unidade", "renovar") */
+  fazer?: string
   className?: string
 }
 
@@ -47,8 +52,8 @@ const PALETA: Record<Tema, { caixa: CSSProperties; texto: string; suave: string;
 
 type Pix = { rotulo: string; copiaECola: string; qr: string; recebedor: string }
 
-export default function FormCheckout({ produto, tema, botao, campoEmpresa, inicial, emailFixo, origem, soBotao = false, extras, className = '' }: Props) {
-  const p = PRODUTO[produto]
+export default function FormCheckout({ produto, tema, botao, campoEmpresa, inicial, emailFixo, origem, soBotao = false, extras, marcaUnidade, fazer = 'criar a unidade', className = '' }: Props) {
+  const p = infoDaCompra(produto, marcaUnidade)
   const c = PALETA[tema]
   const [d, setD] = useState({ nome: inicial?.nome ?? '', empresa: inicial?.empresa ?? '', whatsapp: inicial?.whatsapp ?? '', email: emailFixo ?? '', payer: '', site: '' })
   const [o, setO] = useState(origem ?? '')
@@ -86,7 +91,7 @@ export default function FormCheckout({ produto, tema, botao, campoEmpresa, inici
         return
       }
       if (r.semCheckout) {
-        const x = await postar<{ ok: boolean; erro?: string } & Partial<Pix>>('/api/comprar/pix', { produto })
+        const x = await postar<{ ok: boolean; erro?: string } & Partial<Pix>>('/api/comprar/pix', { produto, dados: dados() })
         if (x.ok && x.copiaECola) setPix({ rotulo: x.rotulo ?? p.rotulo, copiaECola: x.copiaECola, qr: x.qr ?? '', recebedor: x.recebedor ?? '' })
         else setErro(x.erro ?? 'O pagamento está indisponível agora. Me chama no WhatsApp.')
       } else {
@@ -140,7 +145,7 @@ export default function FormCheckout({ produto, tema, botao, campoEmpresa, inici
         </p>
         <h3 className="mt-3 text-2xl font-extrabold">Pedido recebido!</h3>
         <p className="mt-2 leading-relaxed" style={{ color: c.suave }}>
-          {ehUnidade ? 'Assim que eu conferir o Pix, a unidade é criada na sua conta e o aviso chega no seu e-mail.' : `Assim que eu conferir o Pix, o acesso é liberado e chega no seu e-mail${d.whatsapp ? ' e no seu WhatsApp' : ''}.`}
+          {ehUnidade ? `Assim que eu conferir o Pix, vou ${fazer} e o aviso chega no seu e-mail.` : `Assim que eu conferir o Pix, o acesso é liberado e chega no seu e-mail${d.whatsapp ? ' e no seu WhatsApp' : ''}.`}
         </p>
       </div>
     )
@@ -185,7 +190,7 @@ export default function FormCheckout({ produto, tema, botao, campoEmpresa, inici
         </details>
         {msgErro}
         <button type="button" onClick={jaFizPix} disabled={indo} className="flex min-h-[54px] w-full items-center justify-center rounded-2xl px-4 text-base font-extrabold transition hover:brightness-105 disabled:opacity-60" style={botaoPrincipal}>
-          {indo ? 'Enviando…' : ehUnidade ? 'Já fiz o Pix: criar a unidade' : 'Já fiz o Pix: quero meu acesso'}
+          {indo ? 'Enviando…' : ehUnidade ? `Já fiz o Pix: ${fazer}` : 'Já fiz o Pix: quero meu acesso'}
         </button>
       </div>
     )

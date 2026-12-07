@@ -4,8 +4,8 @@ import { agoraSP, dataCurta, diaFechado, minutosDeHorario, minutosParaFechamento
 import { gerarTarefasDoDia, lerDia } from '@/lib/tarefix/tarefasDia'
 import { garantirResumoDiario } from '@/lib/tarefix/painelHoje'
 import { duracao, janela } from '@/lib/tarefix/prazo'
-import { alvosDoDono, enviar, marcarEnviado, tiposLigados, type Mensagem } from '@/lib/tarefix/push'
-import { mensagemDaUnidade } from '@/lib/tarefix/unidades'
+import { alvosDoDono, donosDaEmpresa, enviar, marcarEnviado, tiposLigados, type Mensagem } from '@/lib/tarefix/push'
+import { diasParaVencer, limparApps, marcaDosApps, mensagemDaUnidade, precoDaUnidade, reaisUnidade, TOLERANCIA_UNIDADE_DIAS, unidadeVencida } from '@/lib/tarefix/unidades'
 import { enviarFechamentoVendas, HORA_FECHAMENTO_VENDAS } from '@/lib/tarefix/fechamentoVendas'
 import { avisoDaVendaParaDono } from '@/lib/tarefix/avisoVendaDono'
 import type { Empresa } from '@/lib/tarefix/tipos'
@@ -26,6 +26,8 @@ import { comecamNoDia, textoVespera } from '@/lib/tarefix/repeticao'
  *  - plano de vendas: de hora em hora, o próximo serviço a oferecer
  *  - véspera: depois do fechamento, avisa a quinzenal/mensal que começa amanhã
  *    (no Meu dia do dono, no horário do resumo da noite ou às 20h)
+ *  - unidade comprada: ao dono, 7 dias e 1 dia antes de vencer, no dia e quando
+ *    pausa (depois da tolerância), a partir das 10h
  */
 
 const TOLERANCIA_INICIO_MIN = 10
@@ -33,6 +35,7 @@ const JANELA_FECHAMENTO_MIN = 30
 const JANELA_RESUMO_MIN = 60
 const HORA_MARKETING = 3 // plano de vendas: 4ª hora da janela do lembrete
 const JANELA_VESPERA_MIN = 120
+const HORA_AVISO_UNIDADE = 10
 
 type Db = ReturnType<typeof createTarefixAdmin>
 type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string; colaborador_id: string | null; dono_id: string | null; mentorado_id?: string | null; app?: string | null; ultimo_enviado_em?: string | null; ultimo_recebido_em?: string | null }
@@ -50,6 +53,8 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
   const CAMPOS = 'id, endpoint, p256dh, auth, colaborador_id, dono_id, mentorado_id, app, ultimo_enviado_em, ultimo_recebido_em'
   for (const empresa of (empresas ?? []) as Empresa[]) {
     if (empresa.ativo === false) continue // suspensa
+    if (empresa.unidade_ate && agora.minutosDoDia >= HORA_AVISO_UNIDADE * 60) await avisoVencimentoUnidade(empresa, hoje, db, res)
+    if (unidadeVencida(empresa, hoje)) continue // unidade vencida: para até renovar
     res.empresas++
     const tipos = tiposLigados(empresa.push_tipos)
     const { data: insc } = await db.from('push_inscricoes').select(CAMPOS).eq('empresa_id', empresa.id)
@@ -181,6 +186,30 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
 /* ====================================================================== */
 /* Véspera: quinzenal/mensal que começa amanhã                            */
 /* ====================================================================== */
+
+/** Unidade comprada (anual) perto de vencer: avisa o dono (uma vez por etapa). */
+export function textoVencimentoUnidade(nome: string, dias: number, preco: string): { titulo: string; corpo: string } | null {
+  const renovar = `Renove por ${preco}/ano em Unidades.`
+  if (dias === 7) return { titulo: `${nome} vence em 7 dias`, corpo: `${renovar} A equipe continua usando sem parar.` }
+  if (dias === 1) return { titulo: `${nome} vence amanhã`, corpo: renovar }
+  if (dias === 0) return { titulo: `${nome} vence hoje`, corpo: `${renovar} Ela ainda funciona por ${TOLERANCIA_UNIDADE_DIAS} dias.` }
+  if (dias === -(TOLERANCIA_UNIDADE_DIAS + 1)) return { titulo: `${nome} foi pausada`, corpo: `A equipe não consegue usar até renovar. ${renovar}` }
+  return null
+}
+
+async function avisoVencimentoUnidade(empresa: Empresa, hoje: string, db: Db, res: ResultadoTick) {
+  if (!empresa.matriz_id) return
+  const dias = diasParaVencer(empresa, hoje)
+  const apps = limparApps(empresa.unidade_apps)
+  const texto = dias === null ? null : textoVencimentoUnidade(empresa.nome, dias, reaisUnidade(precoDaUnidade(apps.length ? apps : ['tarefix'])))
+  if (!texto || !(await marcarEnviado(`unidade-vence:${empresa.id}:${empresa.unidade_ate}:${dias}`, empresa.id, db))) return
+  const marca = marcaDosApps(apps)
+  const { inscricoes } = await donosDaEmpresa(empresa.id, db)
+  const msg: Mensagem = { ...texto, url: '/tarefix/painel/unidades?renovar=1', tag: `unidade-vence-${empresa.id}`, ...(marca === 'extrafix' ? { icone: ICONE_EXTRAFIX } : {}) }
+  const n = await enviar(alvosDoDono(inscricoes, marca), msg, db)
+  res.enviados += n
+  res.detalhes.push(`unidade-vence ${empresa.nome} (${dias}d): ${n}`)
+}
 
 async function lembreteVespera(colaboradorId: string, chave: string, alvo: Inscricao[], url: string, hoje: string, empresaId: string, db: Db, res: ResultadoTick) {
   const amanha = somarDias(hoje, 1)

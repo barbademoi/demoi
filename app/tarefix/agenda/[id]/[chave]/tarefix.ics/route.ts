@@ -1,5 +1,6 @@
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { chaveConfere, gerarIcs } from '@/lib/tarefix/agenda'
+import { unidadeVencida } from '@/lib/tarefix/unidades'
 
 // perto do banco (Supabase em us-west-2), como o resto do Tarefix
 export const preferredRegion = 'pdx1'
@@ -15,8 +16,8 @@ export async function GET(req: Request, { params }: { params: { id: string; chav
   const db = createTarefixAdmin()
   const { data: c } = await db.from('colaboradores').select('id, nome, token_acesso, ativo, criado_em, eh_dono, empresa_id').eq('id', params.id).maybeSingle()
   if (!c || !c.ativo || !chaveConfere(c, params.chave)) return nada
-  const { data: empresa } = await db.from('empresas').select('ativo').eq('id', c.empresa_id).maybeSingle()
-  if (!empresa || empresa.ativo === false) return nada
+  const { data: empresa } = await db.from('empresas').select('*').eq('id', c.empresa_id).maybeSingle()
+  if (!empresa || empresa.ativo === false || unidadeVencida(empresa)) return nada
   const base = new URL(req.url).origin
   const ics = await gerarIcs(c, base, db)
   return new Response(ics, {
