@@ -1,4 +1,5 @@
-import { PRODUTO, type ProdutoCompra } from '@/lib/compra/produtos'
+import { infoDaCompra, type ProdutoCompra } from '@/lib/compra/produtos'
+import { NOME_APP, dataDaUnidade, nomeDosApps } from '@/lib/tarefix/unidades'
 import { SUPORTE_COMPRA, ZAP_SUPORTE_COMPRA } from '@/lib/compra/email'
 import type { PedidoCompra } from '@/lib/compra/pedido'
 import { AtualizarSozinho } from '@/app/extrafix/comprar/obrigado/AtualizarSozinho'
@@ -58,7 +59,8 @@ function Credenciais({ email, senha, cor }: { email: string; senha: string | nul
 }
 
 export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
-  const info = PRODUTO[p.produto]
+  const info = infoDaCompra(p.produto, p.marca === 'extrafix' ? 'extrafix' : null)
+  const u = p.unidade
   const caixa = 'space-y-5 rounded-3xl border border-white/12 bg-white/[0.04] p-6 text-white sm:p-7'
   const botao = 'flex min-h-[54px] w-full items-center justify-center rounded-2xl px-5 text-base font-extrabold transition hover:brightness-105'
   const liberada = p.status === 'liberada'
@@ -67,7 +69,15 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-2xl font-black" style={{ background: info.cor, color: info.corTexto }} aria-hidden>
         ✓
       </span>
-      <h1 className="text-3xl font-extrabold leading-tight">{p.produto === 'plus' && liberada ? 'Plus liberado!' : p.produto === 'unidade' && liberada ? 'Unidade criada!' : 'Pagamento aprovado!'}</h1>
+      <h1 className="text-3xl font-extrabold leading-tight">{p.produto === 'plus' && liberada
+          ? 'Plus liberado!'
+          : p.produto === 'unidade' && liberada
+            ? u?.tipo === 'renovar'
+              ? 'Unidade renovada!'
+              : u?.tipo === 'app'
+                ? 'App liberado!'
+                : 'Unidade criada!'
+            : 'Pagamento aprovado!'}</h1>
     </div>
   )
   const comprovante = p.comprovante && (
@@ -89,9 +99,17 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
         {cabecalho}
         <p className="text-lg leading-relaxed">
           {p.produto === 'unidade'
-            ? p.pagoAgora
-              ? `Estou criando a unidade${p.unidade ? ` ${p.unidade.nome}` : ''}. Esta tela atualiza sozinha em instantes.`
-              : `Recebi o seu pagamento. A unidade${p.unidade ? ` ${p.unidade.nome}` : ''} vai ser criada em instantes na sua conta. Se demorar, me chama no WhatsApp.`
+            ? u?.tipo === 'renovar'
+              ? p.pagoAgora
+                ? `Estou renovando ${u.nome}. Esta tela atualiza sozinha em instantes.`
+                : `Recebi o seu pagamento. A renovação de ${u.nome} entra em instantes na sua conta. Se demorar, me chama no WhatsApp.`
+              : u?.tipo === 'app' && u.app
+                ? p.pagoAgora
+                  ? `Estou liberando o ${NOME_APP[u.app]} na unidade ${u.nome}. Esta tela atualiza sozinha em instantes.`
+                  : `Recebi o seu pagamento. O ${NOME_APP[u.app]} vai ser liberado em instantes na unidade ${u.nome}. Se demorar, me chama no WhatsApp.`
+                : p.pagoAgora
+                  ? `Estou criando a unidade${u ? ` ${u.nome}` : ''}. Esta tela atualiza sozinha em instantes.`
+                  : `Recebi o seu pagamento. A unidade${u ? ` ${u.nome}` : ''} vai ser criada em instantes na sua conta. Se demorar, me chama no WhatsApp.`
             : p.pagoAgora
               ? 'Estou criando o seu acesso. Esta tela atualiza sozinha em instantes.'
               : 'Recebi o seu pagamento. O acesso vai ser liberado em instantes e chega no seu e-mail. Se demorar, me chama no WhatsApp.'}
@@ -103,18 +121,39 @@ export function TelaPagoCompra({ p }: { p: PedidoCompra }) {
   }
 
   if (p.produto === 'unidade') {
-    // abre direto na unidade nova (neste aparelho), já no cadastro da equipe
-    const abrir = p.unidade?.id ? `/tarefix/u/${p.unidade.id}?para=${encodeURIComponent('/tarefix/painel/colaboradores')}` : info.entrar
+    // nova: abre direto na unidade (neste aparelho), já no cadastro da equipe
+    const para = u?.tipo === 'nova' ? '/tarefix/painel/colaboradores' : '/tarefix/painel/unidades'
+    const abrir = u?.id ? `/tarefix/u/${u.id}?para=${encodeURIComponent(para)}` : info.entrar
+    const ate = u?.ate ? dataDaUnidade(u.ate) : ''
     return (
       <section className={caixa}>
         {cabecalho}
         <p className="text-lg leading-relaxed">
-          A unidade <b>{p.unidade?.nome ?? 'nova'}</b> já está na sua conta, com os mesmos apps. Agora é só cadastrar a equipe dela.
+          {u?.tipo === 'renovar' ? (
+            <>
+              <b>{u.nome}</b> {u.id ? 'ganhou' : 'ganharam'} mais 1 ano{ate ? <> e {u.id ? 'vale' : 'valem'} até <b>{ate}</b></> : null}. A equipe continua usando normalmente.
+            </>
+          ) : u?.tipo === 'app' && u.app ? (
+            <>
+              O <b>{NOME_APP[u.app]}</b> já está liberado na unidade <b>{u.nome}</b>. Se ela estiver aberta, atualize a página.
+            </>
+          ) : (
+            <>
+              A unidade <b>{u?.nome ?? 'nova'}</b> já está na sua conta{u?.apps?.length ? <>, com <b>{nomeDosApps(u.apps)}</b></> : null}
+              {ate ? <> até <b>{ate}</b></> : null}. Agora é só cadastrar a equipe dela.
+            </>
+          )}
         </p>
         <a className={botao} style={{ background: info.cor, color: info.corTexto }} href={abrir}>
-          Abrir a unidade
+          {u?.tipo === 'renovar' && !u.id ? 'Ver minhas unidades' : 'Abrir a unidade'}
         </a>
-        <p className="text-sm leading-relaxed text-white/65">{passo('unidade', false)}</p>
+        {u?.tipo === 'nova' && (
+          <p className="text-sm leading-relaxed text-white/65">
+            {u.apps.length === 1 && u.apps[0] === 'extrafix'
+              ? 'Vendas, comissões e avisos de cada barbearia ficam separados. Para trocar de uma para outra, toque no nome da barbearia no topo do painel.'
+              : passo('unidade', false)}
+          </p>
+        )}
         {comprovante}
         <Suporte />
       </section>

@@ -3,8 +3,19 @@ import { redirect } from 'next/navigation'
 import { createTarefixServer, unidadeDoCookie } from '@/lib/tarefix/supabase/server'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import type { Dono, Empresa } from '@/lib/tarefix/tipos'
+import { hojeSP } from '@/lib/tarefix/datas'
+import { limparApps, unidadeVencida, type AppUnidade } from '@/lib/tarefix/unidades'
 
-export type Unidade = { id: string; nome: string }
+export type Unidade = {
+  id: string
+  nome: string
+  /** unidade comprada: até quando vale (null = não vence) */
+  vence?: string | null
+  /** unidade comprada: os apps dela (null = todos os da principal) */
+  apps?: AppUnidade[] | null
+  /** venceu e passou a tolerância: a equipe não usa até renovar */
+  vencida?: boolean
+}
 
 export type SessaoDono = {
   db: ReturnType<typeof createTarefixServer>
@@ -25,16 +36,22 @@ export const ehUnidade = (s: Pick<SessaoDono, 'empresa' | 'principalId'>) => s.e
 
 /** Principal + unidades do dono (service role, filtrado pela principal dele). */
 export async function listarUnidades(principalId: string, db = createTarefixAdmin()): Promise<(Unidade & { ativo: boolean })[]> {
-  const com = await db.from('empresas').select('id, nome, ativo, matriz_id, criado_em').or(`id.eq.${principalId},matriz_id.eq.${principalId}`).order('criado_em')
+  // '*': funciona antes e depois das migrações (unidade_apps e unidade_ate são da 040)
+  const com = await db.from('empresas').select('*').or(`id.eq.${principalId},matriz_id.eq.${principalId}`).order('criado_em')
   // banco ainda sem a coluna matriz_id (migração 038): só a principal
   const data = com.error ? (await db.from('empresas').select('id, nome, ativo, criado_em').eq('id', principalId)).data : com.data
-  const lista = ((data ?? []) as { id: string; nome: string; ativo: boolean | null; matriz_id?: string | null }[]).map((e) => ({
+  type Linha = { id: string; nome: string; ativo: boolean | null; matriz_id?: string | null; unidade_ate?: string | null; unidade_apps?: string[] | null }
+  const hoje = hojeSP()
+  const lista = ((data ?? []) as Linha[]).map((e) => ({
     id: e.id,
     nome: e.nome,
     ativo: e.ativo !== false,
     principal: !e.matriz_id,
+    vence: e.matriz_id ? (e.unidade_ate ?? null) : null,
+    apps: e.matriz_id && e.unidade_apps ? limparApps(e.unidade_apps) : null,
+    vencida: unidadeVencida(e, hoje),
   }))
-  return [...lista.filter((e) => e.principal), ...lista.filter((e) => !e.principal)].map(({ id, nome, ativo }) => ({ id, nome, ativo }))
+  return [...lista.filter((e) => e.principal), ...lista.filter((e) => !e.principal)].map(({ principal: _p, ...u }) => (void _p, u))
 }
 
 /**
@@ -62,7 +79,8 @@ async function sessaoDonoSemCache(): Promise<SessaoDono | 'sem-login' | 'sem-ace
   // cabeçalho): se ele não reconhecer a unidade, fica na principal — nunca mistura.
   let abertaId = principalId
   const pedida = unidadeDoCookie()
-  if (pedida && pedida !== principalId && lista.some((u) => u.id === pedida)) {
+  // unidade vencida (passou a tolerância) não abre: fica na principal até renovar
+  if (pedida && pedida !== principalId && lista.some((u) => u.id === pedida && !u.vencida)) {
     const { data: doBanco } = await db.rpc('minha_empresa')
     if (doBanco === pedida) abertaId = pedida
   }
@@ -74,7 +92,7 @@ async function sessaoDonoSemCache(): Promise<SessaoDono | 'sem-login' | 'sem-ace
     dono: dono as Dono,
     empresa: empresa as Empresa,
     principalId,
-    unidades: lista.map(({ id, nome }) => ({ id, nome })),
+    unidades: lista.map(({ ativo: _a, ...u }) => (void _a, u)),
   }
 }
 

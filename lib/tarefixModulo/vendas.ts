@@ -32,6 +32,8 @@ export type Venda = {
   liberada_auto?: boolean | null
   email_acesso_em?: string | null
   email_acesso_erro?: string | null
+  /** unidade extra: o que foi comprado (nova, renovar ou app) */
+  detalhes?: { tipo?: 'nova' | 'renovar' | 'app'; unidade?: string } | null
 }
 
 export type Produto = 'tarefix' | 'extrafix' | 'barbermeta' | 'plus' | 'unidade'

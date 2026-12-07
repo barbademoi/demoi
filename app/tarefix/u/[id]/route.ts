@@ -27,7 +27,15 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   res.headers.set('Cache-Control', 'no-store')
   if (id === dono.empresa_id) {
     res.cookies.delete(COOKIE_UNIDADE) // principal: sem cookie
-  } else if ((await listarUnidades(dono.empresa_id, db)).some((u) => u.id === id)) {
+  } else {
+    const u = (await listarUnidades(dono.empresa_id, db)).find((x) => x.id === id)
+    if (!u) return res
+    if (u.vencida) {
+      // venceu: não abre; vai para Unidades com a renovação
+      const r = NextResponse.redirect(new URL('/tarefix/painel/unidades?renovar=1', req.url))
+      r.headers.set('Cache-Control', 'no-store')
+      return r
+    }
     res.cookies.set(COOKIE_UNIDADE, id, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 365 })
   }
   return res

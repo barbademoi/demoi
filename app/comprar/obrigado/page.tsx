@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { headers } from 'next/headers'
 import { origemPublica } from '@/lib/tarefix/extrafixCheckout'
 import { confirmarPagamentoCompra, situacaoPedidoCompra, type EstadoPagamentoCompra, type PedidoCompra } from '@/lib/compra/pedido'
-import { PRODUTO, ehDoTarefix, type ProdutoCompra } from '@/lib/compra/produtos'
+import { infoDaCompra, marcaDaCompra, type ProdutoCompra } from '@/lib/compra/produtos'
 import { ZAP_SUPORTE_COMPRA } from '@/lib/compra/email'
 import { Suporte, TelaPagoCompra } from './TelaPagoCompra'
 
@@ -33,7 +33,8 @@ export default async function ObrigadoCompra({ searchParams }: { searchParams: B
   }
   const p = r.pedido
   const produto: ProdutoCompra = p?.produto ?? 'barbermeta'
-  const info = PRODUTO[produto]
+  const marca = p?.marca ?? marcaDaCompra(produto)
+  const info = infoDaCompra(produto, marca === 'extrafix' ? 'extrafix' : null)
   const caixa = 'space-y-5 rounded-3xl border border-white/12 bg-white/[0.04] p-6 sm:p-7'
   const botao = 'flex min-h-[54px] w-full items-center justify-center rounded-2xl px-5 text-base font-extrabold transition hover:brightness-105'
 
@@ -41,7 +42,11 @@ export default async function ObrigadoCompra({ searchParams }: { searchParams: B
     <main className="min-h-dvh px-4 py-10 text-white" style={{ background: info.fundo }}>
       <div className="mx-auto flex max-w-md flex-col gap-8">
         <p className="text-center text-2xl font-bold tracking-[-0.02em]">
-          {ehDoTarefix(produto) ? (
+          {marca === 'extrafix' ? (
+            <>
+              e<span style={{ color: '#39FF14' }}>x</span>trafix
+            </>
+          ) : marca === 'tarefix' ? (
             'tarefix'
           ) : (
             <>
@@ -63,7 +68,7 @@ export default async function ObrigadoCompra({ searchParams }: { searchParams: B
         ) : (
           <section className={caixa}>
             <h1 className="text-2xl font-extrabold">Ainda não chegou a confirmação do pagamento</h1>
-            <p className="leading-relaxed text-white/70">Se você já pagou, fica tranquilo: a confirmação chega sozinha em instantes e {produto === 'unidade' ? 'a unidade é criada na sua conta' : 'o acesso vai para o seu e-mail'}. Se ainda não pagou, é só voltar para o pagamento.</p>
+            <p className="leading-relaxed text-white/70">Se você já pagou, fica tranquilo: a confirmação chega sozinha em instantes e {produto === 'unidade' ? (p?.unidade?.tipo === 'renovar' ? 'a renovação entra na sua conta' : p?.unidade?.tipo === 'app' ? 'o app é liberado na unidade' : 'a unidade é criada na sua conta') : 'o acesso vai para o seu e-mail'}. Se ainda não pagou, é só voltar para o pagamento.</p>
             {p?.checkoutUrl && (
               <a className={botao} style={{ background: info.cor, color: info.corTexto }} href={p.checkoutUrl}>
                 Voltar para o pagamento

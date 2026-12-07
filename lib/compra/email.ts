@@ -1,5 +1,7 @@
 import { LANCAMENTO } from '@/lib/tarefix/extrafixLancamento'
-import { PRODUTO, dataCurta, ehDoTarefix, type ProdutoCompra } from './produtos'
+import { NOME_APP, dataDaUnidade, nomeDosApps } from '@/lib/tarefix/unidades'
+import { PRODUTO, dataCurta, infoDaCompra, marcaDaCompra, type MarcaCompra, type ProdutoCompra } from './produtos'
+import type { UnidadeLiberada } from './unidade'
 
 /**
  * E-mail (e mensagem de WhatsApp) com o acesso depois do pagamento.
@@ -25,23 +27,31 @@ export type DadosAcesso = {
   vitalicio?: boolean
   /** Tarefix: a conta é do BarberMeta (o Tarefix abre com o mesmo login) */
   clienteBarbermeta?: boolean
-  /** Unidade extra: a barbearia criada (o botão abre direto nela) */
-  unidade?: { id: string; nome: string } | null
+  /** Unidade extra: criada, renovada ou com app novo (o botão abre direto nela) */
+  unidade?: UnidadeLiberada | null
+  /** de qual marca é (a unidade só com Extrafix sai como Extrafix) */
+  marca?: MarcaCompra
 }
+
+const NOME_MARCA: Record<MarcaCompra, string> = { tarefix: 'Tarefix', extrafix: 'Extrafix', barbermeta: 'BarberMeta' }
+const marcaDe = (d: Pick<DadosAcesso, 'produto' | 'marca'>): MarcaCompra => d.marca ?? marcaDaCompra(d.produto)
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** "BarberMeta <endereço do RESEND_FROM_EMAIL>" */
-export function remetenteCompra(produto: ProdutoCompra, env: string | undefined = process.env.RESEND_FROM_EMAIL): string {
+export function remetenteCompra(produto: ProdutoCompra, env: string | undefined = process.env.RESEND_FROM_EMAIL, marca?: MarcaCompra): string {
   const m = (env ?? '').match(/<([^>]+)>/)
   const addr = (m ? m[1] : env ?? '').trim() || 'onboarding@resend.dev'
-  return `${ehDoTarefix(produto) ? 'Tarefix' : 'BarberMeta'} <${addr}>`
+  return `${NOME_MARCA[marca ?? marcaDaCompra(produto)]} <${addr}>`
 }
 
 /** Para onde o botão do e-mail leva. */
 export function linkDeEntrada(d: Pick<DadosAcesso, 'produto' | 'site' | 'clienteBarbermeta' | 'unidade'>): string {
   if (d.produto === 'tarefix' && d.clienteBarbermeta) return `${d.site}/tarefix/painel`
-  if (d.produto === 'unidade' && d.unidade?.id) return `${d.site}/tarefix/u/${d.unidade.id}?para=${encodeURIComponent('/tarefix/painel/colaboradores')}`
+  if (d.produto === 'unidade' && d.unidade?.id) {
+    const para = d.unidade.tipo === 'nova' ? '/tarefix/painel/colaboradores' : '/tarefix/painel/unidades'
+    return `${d.site}/tarefix/u/${d.unidade.id}?para=${encodeURIComponent(para)}`
+  }
   return `${d.site}${PRODUTO[d.produto].entrar}`
 }
 
@@ -61,11 +71,32 @@ export function linhasDoAcesso(d: DadosAcesso): { abertura: string; login: strin
     return { abertura, login: [`E-mail: ${d.email}`, senha], passo, garantia: d.renovou || d.vitalicio ? null : 'Você tem 30 dias de garantia: se não for pra sua barbearia, devolvemos 100%.' }
   }
   if (d.produto === 'unidade') {
-    const nome = d.unidade?.nome ? `"${d.unidade.nome}"` : 'nova'
+    const u = d.unidade
+    const login = [`Conta: ${d.email}`, 'Senha: a mesma de sempre.']
+    const ate = u?.ate ? dataDaUnidade(u.ate) : ''
+    if (u?.tipo === 'renovar') {
+      const varias = u.id === null
+      return {
+        abertura: `Seu pagamento foi aprovado e ${varias ? `as unidades ${u.nome} foram renovadas` : `a unidade "${u.nome}" foi renovada`}${ate ? `: ${varias ? 'valem' : 'vale'} até ${ate}` : ' por mais 1 ano'}.`,
+        login,
+        passo: 'Não precisa fazer nada: a equipe continua usando normalmente. Você pode ver as datas em Unidades, no painel.',
+        garantia: null,
+      }
+    }
+    if (u?.tipo === 'app' && u.app) {
+      return {
+        abertura: `Seu pagamento foi aprovado e o ${NOME_APP[u.app]} foi liberado na unidade "${u.nome}".`,
+        login,
+        passo: `A unidade agora tem ${nomeDosApps(u.apps)}${ate ? `, e continua valendo até ${ate}` : ''}. Abra a unidade e atualize a página se ela já estiver aberta.`,
+        garantia: null,
+      }
+    }
+    const nome = u?.nome ? `"${u.nome}"` : 'nova'
+    const apps = u?.apps?.length ? nomeDosApps(u.apps) : ''
     return {
-      abertura: `Seu pagamento foi aprovado e a unidade ${nome} já está criada na sua conta.`,
-      login: [`Conta: ${d.email}`, 'Senha: a mesma de sempre.'],
-      passo: 'Ela já vem com os mesmos apps da sua conta. Abra a unidade e cadastre a equipe dela: tarefas, vendas e relatórios ficam separados. Para trocar de barbearia, toque no nome dela no topo do painel.',
+      abertura: `Seu pagamento foi aprovado e a unidade ${nome} já está criada na sua conta${apps ? `, com ${apps}` : ''}${ate ? `. Ela vale até ${ate}` : ''}.`,
+      login,
+      passo: `Abra a unidade e cadastre a equipe dela: ${u?.apps?.length === 1 && u.apps[0] === 'extrafix' ? 'vendas, comissões' : 'tarefas, vendas'} e relatórios ficam separados. Para trocar de barbearia, toque no nome dela no topo do painel. Perto do vencimento eu te aviso para renovar.`,
       garantia: null,
     }
   }
@@ -88,23 +119,31 @@ export function linhasDoAcesso(d: DadosAcesso): { abertura: string; login: strin
 export function assuntoDoAcesso(d: DadosAcesso): string {
   if (d.produto === 'barbermeta') return d.renovou ? 'Seu BarberMeta foi renovado' : 'Seu acesso ao BarberMeta está liberado'
   if (d.produto === 'plus') return 'O Plus está liberado na sua conta'
-  if (d.produto === 'unidade') return d.unidade?.nome ? `A unidade ${d.unidade.nome} está pronta` : 'Sua unidade nova está pronta'
+  if (d.produto === 'unidade') {
+    const u = d.unidade
+    if (u?.tipo === 'renovar') return u.id === null ? 'Suas unidades foram renovadas' : `A unidade ${u.nome} foi renovada`
+    if (u?.tipo === 'app' && u.app) return `O ${NOME_APP[u.app]} está liberado na unidade ${u.nome}`
+    return u?.nome ? `A unidade ${u.nome} está pronta` : 'Sua unidade nova está pronta'
+  }
   return 'Seu acesso ao Tarefix está liberado'
 }
 
 export function emailDoAcessoCompra(d: DadosAcesso): { assunto: string; html: string; texto: string } {
-  const p = PRODUTO[d.produto]
+  const marcaDaVenda = marcaDe(d)
+  const p = infoDaCompra(d.produto, marcaDaVenda === 'extrafix' ? 'extrafix' : null)
   const primeiro = (d.nome || '').trim().split(/\s+/)[0] || 'tudo bem'
   const entrar = linkDeEntrada(d)
   const l = linhasDoAcesso(d)
-  const assinatura = `Carlos · ${ehDoTarefix(d.produto) ? 'Tarefix' : 'BarberMeta'}`
+  const assinatura = `Carlos · ${NOME_MARCA[marcaDaVenda]}`
   const ajuda = `Qualquer dúvida, me chama no WhatsApp ${SUPORTE_COMPRA}.`
   const texto = [`Oi, ${primeiro}!`, '', l.abertura, '', `Acesso: ${entrar}`, ...l.login, '', l.passo, '', ...(l.garantia ? [l.garantia, ''] : []), ajuda, '', assinatura].join('\n')
   const par = (t: string, estilo = '') => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;${estilo}">${t}</p>`
   const marca =
-    ehDoTarefix(d.produto)
-      ? '<span style="font-size:26px;font-weight:800;letter-spacing:-0.04em;color:#ffffff">tarefix</span>'
-      : '<span style="font-size:24px;font-weight:700;letter-spacing:-0.02em;color:#ffffff">Barber<span style="color:#F4B942">Meta</span></span>'
+    marcaDaVenda === 'extrafix'
+      ? '<span style="font-size:26px;font-weight:800;letter-spacing:-0.04em;color:#ffffff">e<span style="color:#39FF14">x</span>trafix</span>'
+      : marcaDaVenda === 'tarefix'
+        ? '<span style="font-size:26px;font-weight:800;letter-spacing:-0.04em;color:#ffffff">tarefix</span>'
+        : '<span style="font-size:24px;font-weight:700;letter-spacing:-0.02em;color:#ffffff">Barber<span style="color:#F4B942">Meta</span></span>'
   const loginHtml = l.login
     .map((linha) => {
       const [rot, ...resto] = linha.split(': ')

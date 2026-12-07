@@ -9,7 +9,17 @@ const quando = (v: string | null) =>
 const zap = (n: string) => (n.length <= 11 ? `55${n}` : n)
 const valor = (v: Venda) => ((v.valor_centavos ?? 4700) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const NOME: Record<Venda['produto'], string> = { tarefix: 'Tarefix', extrafix: 'Extrafix', barbermeta: 'BarberMeta', plus: 'Plus', unidade: 'Unidade extra' }
-const nomeProduto = (v: Venda) => NOME[v.produto] ?? 'Tarefix'
+const nomeProduto = (v: Venda) =>
+  v.produto === 'unidade' && v.detalhes?.tipo === 'renovar' ? 'Renovação de unidade' : v.produto === 'unidade' && v.detalhes?.tipo === 'app' ? 'App extra na unidade' : (NOME[v.produto] ?? 'Tarefix')
+/** o que acontece ao aprovar */
+const efeito = (v: Venda) =>
+  v.produto !== 'unidade'
+    ? `o ${nomeProduto(v)} de ${v.email} é liberado${v.produto === 'extrafix' || v.produto === 'barbermeta' ? ' por 1 ano' : ''}`
+    : v.detalhes?.tipo === 'renovar'
+      ? `${v.empresa} ganha mais 1 ano na conta de ${v.email}`
+      : v.detalhes?.tipo === 'app'
+        ? `a unidade "${v.empresa}" ganha o app novo na conta de ${v.email}`
+        : `a unidade "${v.empresa}" é criada na conta de ${v.email}, válida por 1 ano`
 const COR: Record<Venda['produto'], string> = {
   tarefix: 'border-violet-400/30 bg-violet-400/10 text-violet-200',
   extrafix: 'border-[#39FF14]/40 bg-[#39FF14]/10 text-[#39FF14]',
@@ -39,7 +49,7 @@ export default function AdminVendasClient({ inicial }: { inicial: Venda[] }) {
 
   function liberar(v: Venda) {
     const pergunta = v.pago_em ? `O pagamento de ${valor(v)} (${nomeProduto(v)}) de ${v.nome} já foi conferido na InfinitePay.` : `O Pix de ${valor(v)} (${nomeProduto(v)}) de ${v.nome} foi recebido e conferido?`
-    if (!window.confirm(`${pergunta}\n\nAo confirmar, ${v.produto === 'unidade' ? `a unidade "${v.empresa}" é criada na conta de ${v.email}` : `o ${nomeProduto(v)} de ${v.email} é liberado`}${v.produto === 'extrafix' || v.produto === 'barbermeta' ? ' por 1 ano' : ''}.`)) return
+    if (!window.confirm(`${pergunta}\n\nAo confirmar, ${efeito(v)}.`)) return
     setErro(null)
     setOcupado(v.id)
     start(async () => {

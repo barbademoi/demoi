@@ -18,7 +18,7 @@ const igual = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivit
 export async function adicionarUnidade(dados: { nome: string; copiar: boolean }): Promise<{ ok: true; id: string } | { ok: false; erro: string }> {
   const s = await donoOuErro()
   if ('ok' in s) return s
-  if (!(await ehAdmin(s.userId))) return { ok: false, erro: 'A unidade extra custa R$ 47 (pagamento único). Use o botão de pagar.' }
+  if (!(await ehAdmin(s.userId))) return { ok: false, erro: 'A unidade extra é paga por ano (R$ 47 com um app, R$ 67 com os dois). Use o botão de pagar.' }
   const r = await criarUnidade({ principalId: s.principalId, nome: dados?.nome, copiar: !!dados?.copiar, copiarDe: s.empresa.id })
   if (!r.ok) return r
   revalidatePath('/tarefix/painel', 'layout')
