@@ -10,7 +10,8 @@ import { estaMudo, TIPOS_PUSH, tiposLigados } from '@/lib/tarefix/push'
 import { niveisOrdenados } from '@/lib/tarefix/bonus'
 import { ehAdmin } from '@/lib/tarefix/acessos'
 import Link from 'next/link'
-import { tarefixLiberado } from '@/lib/tarefix/extrafix'
+import { situacaoDoTarefix, tarefixLiberado } from '@/lib/tarefix/extrafix'
+import { dataDaUnidade } from '@/lib/tarefix/unidades'
 import { TrocarSenha } from './TrocarSenha'
 import { FormPessoal } from './FormPessoal'
 import { configPessoal } from '@/lib/tarefix/meuDia'
@@ -42,6 +43,15 @@ export default async function Configuracoes() {
   const soExtrafix = empresa.tarefix === false
   const admin = await ehAdmin(userId)
   const { data: bonus } = await db.from('bonus_config').select('*').maybeSingle()
+  const tf = situacaoDoTarefix(empresa)
+  const validade =
+    tf.estado === 'em-dia' || tf.estado === 'renovar'
+      ? `Vale até ${dataDaUnidade(tf.ate)}.`
+      : tf.estado === 'tolerancia'
+        ? `Venceu em ${dataDaUnidade(tf.ate)}. Funciona até ${dataDaUnidade(tf.ultimoDia)}.`
+        : tf.estado === 'pausado'
+          ? `Pausado desde ${dataDaUnidade(tf.ultimoDia)}: as tarefas da equipe pararam.`
+          : null
   return (
     <div className="space-y-5">
       <Titulo>Ajustes</Titulo>
@@ -49,6 +59,17 @@ export default async function Configuracoes() {
         <h2 className="mb-4 text-lg font-extrabold">Empresa</h2>
         <FormEmpresa empresa={empresa} soExtrafix={soExtrafix} />
       </section>
+      {validade && (
+        <section className="tf-cartao flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h2 className="text-lg font-extrabold">Tarefix · plano anual</h2>
+            <p className="text-sm text-tf-suave">{validade} R$ 47 por ano, sem mensalidade.</p>
+          </div>
+          <Link href="/tarefix/painel/renovar" className={tf.estado === 'em-dia' ? 'tf-botao2' : 'tf-botao'}>
+            {tf.estado === 'em-dia' ? 'Ver validade' : 'Renovar'}
+          </Link>
+        </section>
+      )}
       {soExtrafix ? null : (
       <>
       <section className="tf-cartao p-5">

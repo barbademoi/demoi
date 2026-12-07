@@ -19,8 +19,8 @@ export default async function SemAcesso({ searchParams }: { searchParams: { moti
         {suspenso
           ? 'Os seus dados continuam guardados. Fale com quem liberou o seu acesso para reativar.'
           : cliente
-            ? 'Para clientes do BarberMeta, o Tarefix é um módulo extra: pagamento único de R$ 47,00. Libere pelo menu Tarefix do BarberMeta e entre com o mesmo login.'
-            : 'Conheça o Tarefix e garanta o seu por R$ 47 (pagamento único), ou saia e entre com outra conta.'}
+            ? 'Para clientes do BarberMeta, o Tarefix é um módulo extra: R$ 47 por ano, sem mensalidade. Libere pelo menu Tarefix do BarberMeta e entre com o mesmo login.'
+            : 'Conheça o Tarefix e garanta o seu por R$ 47 por ano (sem mensalidade), ou saia e entre com outra conta.'}
       </p>
       {cliente && (
         <a href="/dashboard/tarefix" className="tf-botao w-full">

@@ -22,6 +22,7 @@ type Resposta = { ok: true; estado: EstadoHoje } | { ok: false; erro: string; es
 async function contexto(token: string): Promise<Ctx | { ok: false; erro: string }> {
   const a = await carregarAcesso(token)
   if (a.estado === 'invalido') return { ok: false, erro: 'Este link não é mais válido. Peça um link novo.' }
+  if (a.estado === 'pausado') return { ok: false, erro: 'As tarefas estão pausadas. Avise quem cuida da equipe.' }
   if (a.estado === 'pin') return { ok: false, erro: 'Sua sessão expirou. Recarregue a página e digite o PIN.' }
   return { colaborador: a.colaborador, empresa: a.empresa }
 }
@@ -47,6 +48,7 @@ async function arquivoExiste(caminho: string) {
 export async function entrarComPin(token: string, pin: string): Promise<{ ok: true } | { ok: false; erro: string }> {
   const a = await carregarAcesso(token)
   if (a.estado === 'invalido') return { ok: false, erro: 'Este link não é mais válido.' }
+  if (a.estado === 'pausado') return { ok: false, erro: 'As tarefas estão pausadas. Avise quem cuida da equipe.' }
   if (a.estado === 'ok') return { ok: true }
   const c = a.colaborador
   const db = createTarefixAdmin()

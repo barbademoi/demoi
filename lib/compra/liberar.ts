@@ -10,12 +10,15 @@ import { normalizarWhatsapp } from '@/lib/whatsapp'
 import { PRODUTO, ehProdutoCompra, marcaDaCompra, reaisCompletos, type DetalhesUnidade, type ProdutoCompra } from './produtos'
 import { liberarUnidade, type UnidadeLiberada } from './unidade'
 import { NOME_APP, dataDaUnidade, marcaDosApps, nomeDosApps } from '@/lib/tarefix/unidades'
+import { validadeMaisUmAno } from '@/lib/tarefix/extrafix'
+import { hojeSP } from '@/lib/tarefix/datas'
 import { emailDoAcessoCompra, remetenteCompra, type DadosAcesso } from './email'
 
 /**
  * CHECKOUT PRÓPRIO · liberação depois do pagamento (sozinha ou pelo admin).
- * - Tarefix: conta só Tarefix (senha provisória) ou liga as tarefas na conta
- *   que o e-mail já tem (Extrafix ou BarberMeta).
+ * - Tarefix (anual): conta só Tarefix (senha provisória) ou liga as tarefas
+ *   na conta que o e-mail já tem (Extrafix ou BarberMeta); quem já tem renova
+ *   (+1 ano a partir do vencimento).
  * - BarberMeta: conta nova (barbearia + login com senha provisória, 1 ano)
  *   ou +1 ano na conta que já existe. Vitalício não muda.
  * - Plus: libera o Financeiro e o Feedback Premiado na conta logada.
@@ -60,8 +63,27 @@ type Venda = {
   valor_centavos: number
   pago_metodo?: string | null
   pago_parcelas?: number | null
-  /** unidade extra: nome, copiar e, depois de criada, o id */
-  detalhes?: DetalhesUnidade | null
+  /** unidade extra: nome, copiar e, depois de criada, o id; Tarefix: a validade gravada */
+  detalhes?: DetalhesUnidade | { tarefix_ate?: string } | null
+}
+
+/**
+ * Até quando o Tarefix comprado vale: +1 ano (a renovação soma a partir do
+ * vencimento que ainda não passou). A venda do Tarefix guarda a data: liberar
+ * de novo usa a mesma e não soma outro ano.
+ */
+async function anoDeTarefix(db: Db, empresaId: string, v: Venda, agora: Date, novo = false): Promise<{ ate: string; renovou: boolean }> {
+  const d = v.produto === 'tarefix' ? (v.detalhes as { tarefix_ate?: string; renovou?: boolean } | null | undefined) : null
+  if (d?.tarefix_ate && /^\d{4}-\d{2}-\d{2}$/.test(d.tarefix_ate)) return { ate: d.tarefix_ate, renovou: d.renovou === true }
+  let atual: string | null = null
+  if (!novo) {
+    const { data: emp } = await db.from('empresas').select('tarefix, tarefix_ate').eq('id', empresaId).maybeSingle()
+    atual = emp?.tarefix === false ? null : ((emp?.tarefix_ate as string | null | undefined) ?? null)
+  }
+  const ate = validadeMaisUmAno(atual, hojeSP(agora))
+  const renovou = Boolean(atual)
+  if (v.produto === 'tarefix') await db.from('vendas').update({ detalhes: { tarefix_ate: ate, renovou } }).eq('id', v.id)
+  return { ate, renovou }
 }
 
 /** Conta no Auth com este e-mail (lista paginada: o Auth não busca por e-mail). */
@@ -176,9 +198,17 @@ export async function liberarTarefixCompra(adminId: string, v: Venda, agora = ne
   const sb = createAdminClient() as Db
   // cliente do BarberMeta: o Tarefix entra como módulo da conta dele (mesmo login)
   const bm = await contaBarberMeta(sb, email, v.user_id)
+  const db = createTarefixAdmin()
   if (bm) {
+    // a validade sai do que a empresa tinha antes de ligar as tarefas
+    const antes = (await db.from('donos').select('empresa_id').eq('id', bm.id).maybeSingle()).data
+    const ateAntes = antes ? await anoDeTarefix(db, antes.empresa_id as string, v, agora) : null
     const r = await garantirTarefixDoDono({ userId: bm.id, email: bm.email, nomeBarbearia: v.empresa, nomeDono: v.nome })
     if (!r.ok) return r
+    const dono = antes ?? (await db.from('donos').select('empresa_id').eq('id', bm.id).maybeSingle()).data
+    const ano = ateAntes ?? (dono ? await anoDeTarefix(db, dono.empresa_id as string, v, agora, true) : null)
+    const validoAte = ano?.ate ?? null
+    if (dono && validoAte) await db.from('empresas').update({ tarefix_ate: validoAte }).eq('id', dono.empresa_id)
     if (bm.barbearia_id) {
       const quando = agora.toISOString()
       await sb.from('tarefix_licencas').upsert(
@@ -199,20 +229,22 @@ export async function liberarTarefixCompra(adminId: string, v: Venda, agora = ne
         { onConflict: 'barbearia_id' }
       )
     }
-    return { ok: true, email: bm.email, senha: null, jaTinhaConta: true, userId: bm.id, clienteBarbermeta: true }
+    return { ok: true, email: bm.email, senha: null, jaTinhaConta: true, userId: bm.id, clienteBarbermeta: true, validoAte, renovou: ano?.renovou ?? false }
   }
-  const db = createTarefixAdmin()
   const { data: jaDono } = await db.from('donos').select('id, empresa_id').eq('email', email).maybeSingle()
   if (jaDono) {
-    // já usa o Extrafix (mesmo login): só liga as tarefas na empresa dele
-    const { error } = await db.from('empresas').update({ tarefix: true, ativo: true }).eq('id', jaDono.empresa_id)
+    // já usa o Extrafix (mesmo login): liga as tarefas na empresa dele; quem já tem, renova
+    const { ate: validoAte, renovou } = await anoDeTarefix(db, jaDono.empresa_id as string, v, agora)
+    const { error } = await db.from('empresas').update({ tarefix: true, ativo: true, tarefix_ate: validoAte }).eq('id', jaDono.empresa_id)
     if (error) return { ok: false, erro: `Erro ao liberar o Tarefix: ${error.message}` }
-    return { ok: true, email, senha: null, jaTinhaConta: true, userId: jaDono.id as string }
+    return { ok: true, email, senha: null, jaTinhaConta: true, userId: jaDono.id as string, validoAte, renovou }
   }
   const r = await concederAcesso(adminId, { nome: v.nome, email, empresa: v.empresa })
   if (!r.ok) return r
-  const { data: dono } = await db.from('donos').select('id').eq('email', email).maybeSingle()
-  return { ok: true, email: r.email, senha: r.senha, jaTinhaConta: r.jaTinhaConta, userId: (dono?.id as string | undefined) ?? null }
+  const { data: dono } = await db.from('donos').select('id, empresa_id').eq('email', email).maybeSingle()
+  const validoAte = dono ? (await anoDeTarefix(db, dono.empresa_id as string, v, agora, true)).ate : null
+  if (dono && validoAte) await db.from('empresas').update({ tarefix_ate: validoAte }).eq('id', dono.empresa_id)
+  return { ok: true, email: r.email, senha: r.senha, jaTinhaConta: r.jaTinhaConta, userId: (dono?.id as string | undefined) ?? null, validoAte }
 }
 
 // ── Plus ────────────────────────────────────────────────────────────────────
@@ -247,7 +279,7 @@ export async function liberarUnidadeCompra(adminId: string, v: Venda, agora = ne
     )
     return r.ok ? { ok: true } : r
   }
-  const r = await liberarUnidade(v, undefined, undefined, ligarTarefix)
+  const r = await liberarUnidade({ ...v, detalhes: v.detalhes as DetalhesUnidade | null | undefined }, undefined, undefined, ligarTarefix)
   if (!r.ok) return r
   return { ok: true, email: r.email, senha: null, jaTinhaConta: true, userId: r.donoId, unidade: r.unidade, aviso: r.aviso }
 }
@@ -337,7 +369,7 @@ export async function liberarPedidoPago(id: string, origem: string = SITE, busca
   const { data } = await db.from('vendas').select('*').eq('id', id).maybeSingle()
   const v = data as Venda | null
   if (!v || !ehProdutoCompra(v.produto) || v.status !== 'pendente') return 'manual'
-  const { nome, o } = nomeDaVenda(v.produto, v.detalhes)
+  const { nome, o } = nomeDaVenda(v.produto, v.produto === 'unidade' ? (v.detalhes as DetalhesUnidade | null | undefined) : null)
   const reais = reaisCompletos(v.valor_centavos)
   const forma = rotuloMetodo(v.pago_metodo ?? null, v.pago_parcelas ?? null)
   const tag = `compra-paga:${id}`

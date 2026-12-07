@@ -4,6 +4,8 @@ import { Titulo } from '@/components/tarefix/ui'
 import { ehAdmin } from '@/lib/tarefix/acessos'
 import { appsDaConta } from '@/lib/apps/conta'
 import MeusApps from '@/components/apps/MeusApps'
+import { IconeUnidades } from '@/components/tarefix/CartaoNovaUnidade'
+import { PRECO_UNIDADE, reaisUnidade } from '@/lib/tarefix/unidades'
 
 export const metadata = { title: 'Mais' }
 
@@ -12,13 +14,13 @@ const LINKS = [
   { href: '/tarefix/painel/historico', titulo: 'Histórico', texto: 'Como foi um dia de cada colaborador' },
   { href: '/tarefix/painel/funcoes', titulo: 'Funções', texto: 'Atendimento, Limpeza, Caixa…' },
   { href: '/tarefix/painel/avisos', titulo: 'Avisos', texto: 'Fechamentos, fotos e extras' },
-  { href: '/tarefix/painel/unidades', titulo: 'Unidades', texto: 'Mais de uma barbearia: cada uma separada, com visão geral' },
   { href: '/tarefix/painel/configuracoes', titulo: 'Ajustes', texto: 'Empresa, horário, mensagens, bônus e tema' },
   { href: '/tarefix/painel/como-usar', titulo: 'Como usar', texto: 'Passo a passo com exemplos, dicas e dúvidas' },
 ]
 
 export default async function Mais() {
-  const { userId, empresa } = await exigirDono()
+  const { userId, empresa, unidades } = await exigirDono()
+  const umaSo = unidades.length <= 1
   // EXTRAFIX (plano de vendas): liberado pelo admin; sem liberação aparece com cadeado e abre o aviso "em breve"
   const extrafix = empresa.extrafix === true
   const LINKS_COM_EXTRAFIX = [
@@ -41,6 +43,26 @@ export default async function Mais() {
       <div className="tf-cartao mb-5 p-3">
         <MeusApps onde="tarefix" tema="tf" tem={apps} variante="completa" />
       </div>
+      {/* Unidades em destaque: quem tem uma barbearia só vê que pode adicionar outra */}
+      <Link
+        href={umaSo ? '/tarefix/painel/unidades?nova=1' : '/tarefix/painel/unidades'}
+        className={`mb-5 flex min-h-[72px] items-center gap-4 rounded-2xl border px-5 py-4 transition ${umaSo ? 'border-tf-marca/40 bg-tf-marca-clara hover:brightness-[0.98]' : 'border-tf-borda bg-tf-card hover:bg-tf-marca-clara/50'}`}
+      >
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${umaSo ? 'bg-tf-marca text-white' : 'bg-tf-marca-clara text-tf-marca-texto'}`}>
+          <IconeUnidades />
+        </span>
+        <span className="flex-1">
+          <span className="block font-bold">{umaSo ? 'Adicionar outra barbearia' : `Unidades · ${unidades.length} barbearias`}</span>
+          <span className="block text-sm text-tf-suave">
+            {umaSo
+              ? `No mesmo login, cada uma com a sua equipe. ${reaisUnidade(PRECO_UNIDADE.app)}/ano por unidade.`
+              : 'Troque entre elas, veja a visão geral e adicione mais'}
+          </span>
+        </span>
+        <span className={`text-xl ${umaSo ? 'font-black text-tf-marca-texto' : 'text-tf-suave'}`} aria-hidden>
+          {umaSo ? '+' : '›'}
+        </span>
+      </Link>
       <ul className="tf-cartao divide-y divide-tf-borda">
         {links.map((l) => (
           <li key={l.href}>

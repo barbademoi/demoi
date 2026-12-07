@@ -16,7 +16,7 @@ async function appsDaContaSemCache(userId: string, agora: Date = new Date()): Pr
     tf.from('donos').select('empresa_id').eq('id', userId).maybeSingle(),
   ])
   const [emp, lic] = await Promise.all([
-    d.data ? tf.from('empresas').select('ativo, tarefix, extrafix, extrafix_ate').eq('id', d.data.empresa_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    d.data ? tf.from('empresas').select('*').eq('id', d.data.empresa_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     u.data?.barbearia_id ? bm.from('tarefix_licencas').select('status').eq('barbearia_id', u.data.barbearia_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ])
   return appsDasFontes(

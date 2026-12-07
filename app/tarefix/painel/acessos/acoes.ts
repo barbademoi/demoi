@@ -56,6 +56,32 @@ export async function renovarExtrafix(empresaId: string): Promise<Resultado> {
   return { ok: true }
 }
 
+/** Renova o Tarefix por mais 1 ano (a partir da validade atual, se ainda não venceu). Só o admin. */
+export async function renovarTarefixAdmin(empresaId: string): Promise<Resultado> {
+  const s = await donoOuErro()
+  if ('ok' in s) return s
+  if (!(await ehAdmin(s.userId))) return { ok: false, erro: 'Só o administrador pode renovar o Tarefix.' }
+  const db = createTarefixAdmin()
+  const alvo = await empresaDosProdutos(empresaId, db)
+  const { data: e } = await db.from('empresas').select('tarefix_ate').eq('id', alvo).maybeSingle()
+  const { error } = await db.from('empresas').update({ tarefix: true, tarefix_ate: validadeMaisUmAno(e?.tarefix_ate ?? null) }).eq('id', alvo)
+  if (error) return { ok: false, erro: error.message }
+  revalidatePath('/tarefix/painel/acessos')
+  return { ok: true }
+}
+
+/** Tira o vencimento do Tarefix (acesso sem prazo, dado pelo admin). Só o admin. */
+export async function tarefixSemVencer(empresaId: string): Promise<Resultado> {
+  const s = await donoOuErro()
+  if ('ok' in s) return s
+  if (!(await ehAdmin(s.userId))) return { ok: false, erro: 'Só o administrador pode mudar o Tarefix.' }
+  const db = createTarefixAdmin()
+  const { error } = await db.from('empresas').update({ tarefix_ate: null }).eq('id', await empresaDosProdutos(empresaId, db))
+  if (error) return { ok: false, erro: error.message }
+  revalidatePath('/tarefix/painel/acessos')
+  return { ok: true }
+}
+
 /** Liga ou desliga as tarefas do Tarefix (conta só Extrafix ↔ os dois produtos). Só o admin. */
 export async function definirTarefix(empresaId: string, liberado: boolean): Promise<Resultado> {
   const s = await donoOuErro()

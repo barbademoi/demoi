@@ -14,6 +14,7 @@ export type Empresa = {
   extrafix?: boolean // EXTRAFIX (plano de vendas) liberado pelo admin
   extrafix_ate?: string | null // até quando o Extrafix vale (assinatura anual); null = sem vencimento
   tarefix?: boolean // usa as tarefas (false = conta só Extrafix)
+  tarefix_ate?: string | null // até quando o Tarefix vale (anual); null = sem vencimento
   pessoal?: Partial<ConfigPessoal> // lembretes do Meu dia
   clube?: boolean | null // Extrafix: tem clube de assinatura? (null = ainda não respondeu)
   clube_desconto_pct?: number | string | null // desconto do assinante nos extras (0 = paga cheio)

@@ -7,7 +7,8 @@ import { conferirPagamentoInfinitePay, criarLinkInfinitePay, rotuloMetodo, UUID 
 import { decifrarAcesso } from '@/lib/tarefix/extrafixCifra'
 import { pixCopiaECola } from '@/lib/tarefixModulo/pixCopiaECola'
 import { SITE } from '@/lib/tarefix/extrafixEntrega'
-import { limparApps, marcaDosApps, type AppUnidade } from '@/lib/tarefix/unidades'
+import { dataDaUnidade, limparApps, marcaDosApps, type AppUnidade } from '@/lib/tarefix/unidades'
+import { renovarTarefix } from '@/lib/tarefix/extrafix'
 import { PRODUTO, PRODUTOS_COMPRA, appsDoPedido, ehProdutoCompra, esconderEmail, marcaDaCompra, reaisCompletos, validarPedidoCompra, type DadosPedidoCompra, type DetalhesUnidade, type MarcaCompra, type PedidoLimpo, type ProdutoCompra } from './produtos'
 import { prepararUnidade } from './unidade'
 import { liberarPedidoPago, URL_ADMIN_VENDAS } from './liberar'
@@ -87,12 +88,15 @@ export async function jaTemProduto(produto: ProdutoCompra, email: string, conta:
       ])
       return fin.data?.active === true && fb.data?.active === true ? 'Sua conta já tem o Plus: o Financeiro e o Feedback Premiado estão liberados.' : null
     }
-    // Tarefix: o e-mail já é dono com as tarefas ligadas
+    // Tarefix (anual): o e-mail já é dono com as tarefas ligadas; perto de vencer (ou vencido), renova
     const db = createTarefixAdmin()
     const { data: dono } = await db.from('donos').select('empresa_id').eq('email', email).maybeSingle()
     if (!dono) return null
-    const { data: emp } = await db.from('empresas').select('ativo, tarefix').eq('id', dono.empresa_id).maybeSingle()
-    return emp?.ativo === true && emp?.tarefix === true ? 'Esse e-mail já tem o Tarefix. É só entrar com ele.' : null
+    const { data: emp } = await db.from('empresas').select('ativo, tarefix, tarefix_ate').eq('id', dono.empresa_id).maybeSingle()
+    if (!(emp?.ativo === true && emp?.tarefix === true) || renovarTarefix(emp)) return null
+    return emp.tarefix_ate
+      ? `Seu Tarefix vale até ${dataDaUnidade(emp.tarefix_ate as string)}. A renovação abre 30 dias antes de vencer.`
+      : 'Esse e-mail já tem o Tarefix. É só entrar com ele.'
   } catch {
     return null
   }
@@ -291,6 +295,8 @@ export type PedidoCompra = {
   comprovante: string | null
   /** unidade extra: o que foi comprado e, depois de liberada, o id (para abrir) */
   unidade: { tipo: 'nova' | 'renovar' | 'app'; nome: string; id: string | null; apps: AppUnidade[]; ate: string | null; app?: AppUnidade; oferta?: AppUnidade } | null
+  /** Tarefix (anual): até quando vale e se foi renovação (depois de liberado) */
+  tarefix?: { ate: string; renovou: boolean } | null
   /** de qual marca é a tela (a unidade só com Extrafix é do Extrafix) */
   marca: MarcaCompra
   /** valor do pedido */
@@ -316,12 +322,20 @@ function montarPedido(v: Linha, revelar: { transactionNsu: string; slug: string 
     pagoAgora: pagoEm !== null && agora.getTime() - pagoEm < 3 * 60_000,
     comprovante: typeof v.comprovante_url === 'string' && /^https:\/\//.test(v.comprovante_url) ? v.comprovante_url : null,
     unidade: v.produto === 'unidade' ? unidadeDoPedido(v) : null,
+    tarefix: v.produto === 'tarefix' ? tarefixDoPedido(v) : null,
     marca: marcaDaCompra(v.produto as ProdutoCompra, v.produto === 'unidade' ? marcaDosApps(appsDoPedido((v.detalhes ?? null) as DetalhesUnidade | null)) : null),
     centavos: Number(v.valor_centavos ?? 0),
   }
 }
 
 const idOk = (id: unknown) => (typeof id === 'string' && UUID.test(id) ? id : null)
+
+/** Tarefix liberado: a validade gravada na venda (lib/compra/liberar). */
+function tarefixDoPedido(v: Linha): PedidoCompra['tarefix'] {
+  const d = (v.detalhes ?? null) as { tarefix_ate?: unknown; renovou?: unknown } | null
+  const ate = typeof d?.tarefix_ate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.tarefix_ate) ? d.tarefix_ate : null
+  return ate ? { ate, renovou: d?.renovou === true } : null
+}
 
 function unidadeDoPedido(v: Linha): NonNullable<PedidoCompra['unidade']> {
   const d = (v.detalhes ?? null) as DetalhesUnidade | null

@@ -28,7 +28,7 @@ type Props = {
   extras?: Record<string, unknown>
   /** unidade extra: a marca da compra (só Extrafix sai com as cores dele) */
   marcaUnidade?: AppUnidade | null
-  /** unidade extra: o que o Pix de reserva libera ("criar a unidade", "renovar") */
+  /** o que o Pix de reserva libera ("criar a unidade", "renovar o Tarefix") */
   fazer?: string
   className?: string
 }
@@ -52,7 +52,7 @@ const PALETA: Record<Tema, { caixa: CSSProperties; texto: string; suave: string;
 
 type Pix = { rotulo: string; copiaECola: string; qr: string; recebedor: string }
 
-export default function FormCheckout({ produto, tema, botao, campoEmpresa, inicial, emailFixo, origem, soBotao = false, extras, marcaUnidade, fazer = 'criar a unidade', className = '' }: Props) {
+export default function FormCheckout({ produto, tema, botao, campoEmpresa, inicial, emailFixo, origem, soBotao = false, extras, marcaUnidade, fazer, className = '' }: Props) {
   const p = infoDaCompra(produto, marcaUnidade)
   const c = PALETA[tema]
   const [d, setD] = useState({ nome: inicial?.nome ?? '', empresa: inicial?.empresa ?? '', whatsapp: inicial?.whatsapp ?? '', email: emailFixo ?? '', payer: '', site: '' })
@@ -73,6 +73,8 @@ export default function FormCheckout({ produto, tema, botao, campoEmpresa, inici
 
   const dados = () => ({ ...d, ...extras, email: emailFixo ?? d.email, origem: o })
   const ehUnidade = produto === 'unidade'
+  // o que o Pix de reserva libera (unidade: "criar a unidade"; renovação do Tarefix: "renovar o Tarefix")
+  const acao = fazer ?? (ehUnidade ? 'criar a unidade' : null)
   const botaoPrincipal: CSSProperties = { background: p.cor, color: p.corTexto }
 
   async function postar<T>(url: string, corpo: unknown): Promise<T> {
@@ -145,7 +147,7 @@ export default function FormCheckout({ produto, tema, botao, campoEmpresa, inici
         </p>
         <h3 className="mt-3 text-2xl font-extrabold">Pedido recebido!</h3>
         <p className="mt-2 leading-relaxed" style={{ color: c.suave }}>
-          {ehUnidade ? `Assim que eu conferir o Pix, vou ${fazer} e o aviso chega no seu e-mail.` : `Assim que eu conferir o Pix, o acesso é liberado e chega no seu e-mail${d.whatsapp ? ' e no seu WhatsApp' : ''}.`}
+          {acao ? `Assim que eu conferir o Pix, vou ${acao} e o aviso chega no seu e-mail.` : `Assim que eu conferir o Pix, o acesso é liberado e chega no seu e-mail${d.whatsapp ? ' e no seu WhatsApp' : ''}.`}
         </p>
       </div>
     )
@@ -190,7 +192,7 @@ export default function FormCheckout({ produto, tema, botao, campoEmpresa, inici
         </details>
         {msgErro}
         <button type="button" onClick={jaFizPix} disabled={indo} className="flex min-h-[54px] w-full items-center justify-center rounded-2xl px-4 text-base font-extrabold transition hover:brightness-105 disabled:opacity-60" style={botaoPrincipal}>
-          {indo ? 'Enviando…' : ehUnidade ? `Já fiz o Pix: ${fazer}` : 'Já fiz o Pix: quero meu acesso'}
+          {indo ? 'Enviando…' : acao ? `Já fiz o Pix: ${acao}` : 'Já fiz o Pix: quero meu acesso'}
         </button>
       </div>
     )

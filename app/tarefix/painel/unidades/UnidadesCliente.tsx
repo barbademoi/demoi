@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Erro, Modal, Titulo, useAcao } from '@/components/tarefix/ui'
 import FormCheckout from '@/components/comprar/FormCheckout'
+import { useEscuro } from '@/components/tarefix/useEscuro'
 import {
   JANELA_RENOVACAO_DIAS,
   NOME_APP,
@@ -46,20 +47,6 @@ export type ResumoUnidade = {
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 const ECONOMIA = PRECO_UNIDADE.app * 2 - PRECO_UNIDADE.combo
-
-/** O painel segue o tema do celular: o checkout acompanha. */
-function useEscuro() {
-  const [escuro, setEscuro] = useState(false)
-  useEffect(() => {
-    const m = window.matchMedia?.('(prefers-color-scheme: dark)')
-    if (!m) return
-    setEscuro(m.matches)
-    const mudou = (e: MediaQueryListEvent) => setEscuro(e.matches)
-    m.addEventListener?.('change', mudou)
-    return () => m.removeEventListener?.('change', mudou)
-  }, [])
-  return escuro
-}
 
 function corDoPercentual(p: number) {
   if (p >= 80) return 'bg-emerald-500'
