@@ -7,11 +7,13 @@ import { conferirPagamentoInfinitePay, criarLinkInfinitePay, rotuloMetodo, UUID 
 import { decifrarAcesso } from '@/lib/tarefix/extrafixCifra'
 import { pixCopiaECola } from '@/lib/tarefixModulo/pixCopiaECola'
 import { SITE } from '@/lib/tarefix/extrafixEntrega'
-import { PRODUTO, ehProdutoCompra, esconderEmail, reaisCompletos, validarPedidoCompra, type DadosPedidoCompra, type PedidoLimpo, type ProdutoCompra } from './produtos'
+import { bloqueioDaUnidade } from '@/lib/tarefix/unidadesServidor'
+import { PRODUTO, PRODUTOS_COMPRA, ehProdutoCompra, esconderEmail, reaisCompletos, validarPedidoCompra, type DadosPedidoCompra, type DetalhesUnidade, type PedidoLimpo, type ProdutoCompra } from './produtos'
 import { liberarPedidoPago, URL_ADMIN_VENDAS } from './liberar'
 
 /**
- * CHECKOUT PRÓPRIO · pedido e pagamento (Tarefix, BarberMeta e Plus).
+ * CHECKOUT PRÓPRIO · pedido e pagamento (Tarefix, BarberMeta, Plus e a
+ * unidade extra do Tarefix).
  * 1. "Ir para o pagamento": o pedido nasce pendente (ou o pendente do mesmo
  *    e-mail é reaproveitado) e a InfinitePay cria o link (order_nsu = id).
  * 2. Pagou: o webhook e a volta para /comprar/obrigado conferem na
@@ -64,8 +66,27 @@ export async function contaParaCompra(user: { id: string; email?: string | null;
   return conta
 }
 
-/** A conta já tem o produto? (devolve o recado, para não pagar duas vezes) */
-export async function jaTemProduto(produto: ProdutoCompra, email: string, conta: ContaCompra | null): Promise<string | null> {
+/** Dono do Tarefix/Extrafix desta conta (pelo login; senão, pelo e-mail). */
+async function donoDaConta(email: string, conta: ContaCompra | null): Promise<{ id: string; empresa_id: string } | null> {
+  const db = createTarefixAdmin()
+  if (conta?.id) {
+    const { data } = await db.from('donos').select('id, empresa_id').eq('id', conta.id).maybeSingle()
+    if (data) return data as { id: string; empresa_id: string }
+  }
+  const { data } = await db.from('donos').select('id, empresa_id').eq('email', email).maybeSingle()
+  return (data as { id: string; empresa_id: string } | null) ?? null
+}
+
+/**
+ * A conta já tem o produto? (devolve o recado, para não pagar duas vezes)
+ * Na unidade extra: só para quem já é dono, abaixo do limite e com nome novo.
+ */
+export async function jaTemProduto(produto: ProdutoCompra, email: string, conta: ContaCompra | null, dados?: PedidoLimpo): Promise<string | null> {
+  if (produto === 'unidade') {
+    const dono = await donoDaConta(email, conta).catch(() => null)
+    if (!dono) return 'A unidade extra é para quem já usa o Tarefix ou o Extrafix. Entre com a conta da sua barbearia.'
+    return bloqueioDaUnidade(dono.empresa_id, dados?.detalhes?.unidade ?? dados?.empresa ?? '').catch(() => null)
+  }
   try {
     if (produto === 'barbermeta') {
       let tipo = conta?.tipoAcesso ?? null
@@ -97,6 +118,7 @@ export async function jaTemProduto(produto: ProdutoCompra, email: string, conta:
 /**
  * Pedido pendente do mesmo e-mail (reaproveita) ou um novo. Quem já pagou
  * (pago e ainda pendente, ou liberado nos últimos 30 dias) não paga de novo.
+ * A unidade extra pode ser comprada várias vezes: a liberada não conta.
  */
 async function pedidoPendente(
   produto: ProdutoCompra,
@@ -117,7 +139,8 @@ async function pedidoPendente(
     .limit(5)
   const lista = (ultimas ?? []) as { id: string; status: string; pago_em: string | null; criado_em: string }[]
   const trintaDias = new Date(agora.getTime() - 30 * 24 * 3600_000).toISOString()
-  const paga = lista.find((x) => x.pago_em && (x.status === 'pendente' || x.pago_em >= trintaDias))
+  const varias = produto === 'unidade'
+  const paga = lista.find((x) => x.pago_em && (x.status === 'pendente' || (!varias && x.pago_em >= trintaDias)))
   if (paga) return { ok: true, id: paga.id, jaPago: true }
   const campos = {
     nome: dados.nome,
@@ -131,6 +154,8 @@ async function pedidoPendente(
     payer_name: dados.payer,
     user_id: userId,
     simulado: false,
+    // só a unidade grava os detalhes (os outros produtos seguem sem a coluna)
+    ...(produto === 'unidade' && dados.detalhes ? { detalhes: dados.detalhes } : {}),
   }
   const aberta = lista.find((x) => x.status === 'pendente' && !x.pago_em)
   if (aberta) {
@@ -167,7 +192,7 @@ export async function abrirCheckoutCompra(
   if (d.site) return { ok: false, erro: 'Não deu certo. Tente de novo.' } // campo-isca
   const v = validarPedidoCompra(produto, d, conta)
   if (!v.ok) return v
-  const bloqueio = await jaTemProduto(produto, v.dados.email, conta)
+  const bloqueio = await jaTemProduto(produto, v.dados.email, conta, v.dados)
   if (bloqueio) return { ok: false, erro: bloqueio }
   const cfg = await lerConfigExtrafix()
   if (!cfg.infinitepay) return { ok: false, semCheckout: true }
@@ -223,7 +248,7 @@ export async function registrarPixCompra(
   if (d.site) return { ok: true } // campo-isca: robô "consegue", nada é gravado
   const v = validarPedidoCompra(produto, d, conta)
   if (!v.ok) return v
-  const bloqueio = await jaTemProduto(produto, v.dados.email, conta)
+  const bloqueio = await jaTemProduto(produto, v.dados.email, conta, v.dados)
   if (bloqueio) return { ok: false, erro: bloqueio }
   const p = await pedidoPendente(produto, v.dados, conta?.id ?? null, 'pix', agora, podeCadastrar)
   if (!p.ok) return p
@@ -257,9 +282,11 @@ export type PedidoCompra = {
   pagoAgora: boolean
   /** recibo da InfinitePay */
   comprovante: string | null
+  /** unidade extra: o nome e, depois de liberada, o id (para abrir) */
+  unidade: { nome: string; id: string | null } | null
 }
 
-const CAMPOS = 'id, produto, email, status, pago_em, pago_metodo, pago_parcelas, checkout_url, transacao_nsu, fatura_slug, acesso_cifrado, email_acesso_em, comprovante_url'
+const CAMPOS = 'id, produto, email, empresa, status, pago_em, pago_metodo, pago_parcelas, checkout_url, transacao_nsu, fatura_slug, acesso_cifrado, email_acesso_em, comprovante_url'
 type Linha = Record<string, unknown>
 
 function montarPedido(v: Linha, revelar: { transactionNsu: string; slug: string } | null, agora: Date): PedidoCompra {
@@ -277,11 +304,21 @@ function montarPedido(v: Linha, revelar: { transactionNsu: string; slug: string 
     acesso: v.status === 'liberada' && confere && dentroDoPrazo ? decifrarAcesso(v.acesso_cifrado as string | null) : null,
     pagoAgora: pagoEm !== null && agora.getTime() - pagoEm < 3 * 60_000,
     comprovante: typeof v.comprovante_url === 'string' && /^https:\/\//.test(v.comprovante_url) ? v.comprovante_url : null,
+    unidade: v.produto === 'unidade' ? unidadeDoPedido(v) : null,
   }
 }
 
+function unidadeDoPedido(v: Linha): { nome: string; id: string | null } {
+  const d = (v.detalhes ?? null) as DetalhesUnidade | null
+  const id = d?.empresa_id && UUID.test(d.empresa_id) ? d.empresa_id : null
+  return { nome: String(d?.unidade || v.empresa || 'Nova unidade'), id }
+}
+
 async function lerPedido(id: string): Promise<Linha | null> {
-  const { data } = await createTarefixAdmin().from('vendas').select(CAMPOS).eq('id', id).in('produto', ['tarefix', 'barbermeta', 'plus']).maybeSingle()
+  const db = createTarefixAdmin()
+  const com = await db.from('vendas').select(`${CAMPOS}, detalhes`).eq('id', id).in('produto', PRODUTOS_COMPRA).maybeSingle()
+  // banco ainda sem a coluna detalhes (migração 039): lê sem ela
+  const data = com.error ? (await db.from('vendas').select(CAMPOS).eq('id', id).in('produto', PRODUTOS_COMPRA).maybeSingle()).data : com.data
   return (data as Linha | null) ?? null
 }
 
@@ -334,9 +371,10 @@ export async function confirmarPagamentoCompra(
     if (conf.valorCentavos !== null && conf.valorCentavos < pedidoCentavos) {
       // pagou menos que o pedido: não libera sozinho, o admin confere
       const nome = PRODUTO[v.produto as ProdutoCompra].nome
+      const pago = v.produto === 'unidade' ? 'paga' : 'pago'
       const forma = rotuloMetodo(conf.metodo, conf.parcelas)
-      await avisarAdminTarefix(`${nome} pago com valor menor: ${venda?.empresa} · ${reaisCompletos(conf.valorCentavos)} (pedido era ${reaisCompletos(pedidoCentavos)}) · ${forma}. Confira e aprove.`, {
-        titulo: `💰 ${nome} pago com valor menor`,
+      await avisarAdminTarefix(`${nome} ${pago} com valor menor: ${venda?.empresa} · ${reaisCompletos(conf.valorCentavos)} (pedido era ${reaisCompletos(pedidoCentavos)}) · ${forma}. Confira e aprove.`, {
+        titulo: `💰 ${nome} ${pago} com valor menor`,
         corpo: `${venda?.empresa} · ${reaisCompletos(conf.valorCentavos)} (pedido era ${reaisCompletos(pedidoCentavos)}) · ${forma}. Confira e aprove no painel.`,
         url: URL_ADMIN_VENDAS,
         tag: `compra-paga:${orderNsu}`,

@@ -1,9 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Erro, Modal, Titulo, useAcao } from '@/components/tarefix/ui'
-import { urlDaUnidade } from '@/lib/tarefix/unidades'
+import FormCheckout from '@/components/comprar/FormCheckout'
+import { PRODUTO } from '@/lib/compra/produtos'
+import { urlDaUnidade, validarNomeUnidade } from '@/lib/tarefix/unidades'
 import { adicionarUnidade, renomearUnidade } from './acoes'
 
 export type ResumoUnidade = {
@@ -19,6 +21,22 @@ export type ResumoUnidade = {
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
+const UNIDADE = PRODUTO.unidade
+
+/** O painel segue o tema do celular: o checkout acompanha. */
+function useEscuro() {
+  const [escuro, setEscuro] = useState(false)
+  useEffect(() => {
+    const m = window.matchMedia?.('(prefers-color-scheme: dark)')
+    if (!m) return
+    setEscuro(m.matches)
+    const mudou = (e: MediaQueryListEvent) => setEscuro(e.matches)
+    m.addEventListener?.('change', mudou)
+    return () => m.removeEventListener?.('change', mudou)
+  }, [])
+  return escuro
+}
+
 function corDoPercentual(p: number) {
   if (p >= 80) return 'bg-emerald-500'
   if (p >= 50) return 'bg-amber-500'
@@ -31,12 +49,15 @@ export function UnidadesCliente({
   abrirNova,
   temTarefix,
   temExtrafix,
+  admin = false,
 }: {
   resumos: ResumoUnidade[]
   abertaNome: string
   abrirNova: boolean
   temTarefix: boolean
   temExtrafix: boolean
+  /** o administrador cria sem pagar */
+  admin?: boolean
 }) {
   const router = useRouter()
   const [nova, setNova] = useState(abrirNova)
@@ -46,6 +67,9 @@ export function UnidadesCliente({
   const [novoNome, setNovoNome] = useState('')
   const acao = useAcao()
   const acaoNome = useAcao()
+  const escuro = useEscuro()
+  const abertaId = resumos.find((r) => r.aberta)?.id ?? null
+  const nomeOk = validarNomeUnidade(nome).ok
   const varias = resumos.length > 1
   const comVendas = resumos.filter((r) => r.vendas)
   const soma = comVendas.reduce((s, r) => ({ hoje: s.hoje + r.vendas!.hoje, hojeR: s.hojeR + r.vendas!.hojeR, mes: s.mes + r.vendas!.mes, mesR: s.mesR + r.vendas!.mesR }), { hoje: 0, hojeR: 0, mes: 0, mesR: 0 })
@@ -56,8 +80,8 @@ export function UnidadesCliente({
     if (abrirNova) router.replace('/tarefix/painel/unidades')
   }
 
-  function criar(e: React.FormEvent) {
-    e.preventDefault()
+  /** Só o admin: cria sem pagar. */
+  function criar() {
     let id = ''
     acao.rodar(
       async () => {
@@ -99,7 +123,7 @@ export function UnidadesCliente({
           <p className="text-lg font-extrabold">Tem mais de uma barbearia?</p>
           <p className="mt-1 text-tf-suave">
             Adicione cada unidade aqui. Cada uma tem a <b className="text-tf-texto">própria equipe, tarefas, vendas e avisos</b>, tudo separado, e você
-            troca de uma para outra pelo nome da barbearia no topo do app. É grátis para quem já tem o app.
+            troca de uma para outra pelo nome da barbearia no topo do app. Cada unidade extra custa {UNIDADE.rotulo}, pagamento único.
           </p>
           <button type="button" className="tf-botao mt-4 w-full sm:w-auto" onClick={() => setNova(true)}>
             + Adicionar unidade
@@ -200,7 +224,7 @@ export function UnidadesCliente({
       </ul>
 
       <Modal aberto={nova} aoFechar={fecharNova} titulo="Adicionar unidade">
-        <form onSubmit={criar} className="space-y-4">
+        <div className="space-y-4">
           <div>
             <label htmlFor="u-nome" className="tf-rotulo">
               Nome da unidade
@@ -214,14 +238,39 @@ export function UnidadesCliente({
               <span className="block text-sm text-tf-suave">Atendimento, Limpeza… e os serviços e produtos com preço e comissão. Dá para mudar depois.</span>
             </span>
           </label>
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-tf-marca-clara px-4 py-3">
+            <div>
+              <p className="font-extrabold text-tf-marca-texto">Unidade extra</p>
+              <p className="text-sm text-tf-suave">{UNIDADE.resumo}</p>
+            </div>
+            <p className="shrink-0 text-2xl font-extrabold text-tf-marca-texto">{UNIDADE.rotulo}</p>
+          </div>
           <p className="text-sm text-tf-suave">
-            A unidade nasce vazia de equipe e tarefas: você cadastra quem trabalha lá logo em seguida. Ela tem os mesmos apps da sua conta, sem pagar nada a mais.
+            Ela tem os mesmos apps da sua conta. Pagou, a unidade é criada na hora e você já cadastra a equipe dela: tarefas, vendas e avisos ficam separados.
           </p>
-          <Erro texto={acao.erro} />
-          <button type="submit" className="tf-botao w-full" disabled={acao.pendente}>
-            {acao.pendente ? 'Criando…' : 'Criar unidade'}
-          </button>
-        </form>
+          {nomeOk ? (
+            <FormCheckout
+              produto="unidade"
+              tema={escuro ? 'escuro' : 'claro'}
+              soBotao
+              botao={`Pagar ${UNIDADE.rotulo} e criar a unidade`}
+              extras={{ unidade: nome, copiar, copiarDe: abertaId }}
+              origem="painel-unidades"
+            />
+          ) : (
+            <button type="button" className="tf-botao w-full" disabled>
+              {`Pagar ${UNIDADE.rotulo} e criar a unidade`}
+            </button>
+          )}
+          {admin && (
+            <div className="border-t border-tf-borda pt-3">
+              <Erro texto={acao.erro} />
+              <button type="button" className="tf-botao2 w-full" disabled={acao.pendente || !nomeOk} onClick={criar}>
+                {acao.pendente ? 'Criando…' : 'Criar sem pagar (admin)'}
+              </button>
+            </div>
+          )}
+        </div>
       </Modal>
 
       <Modal aberto={Boolean(renomear)} aoFechar={() => setRenomear(null)} titulo="Renomear">

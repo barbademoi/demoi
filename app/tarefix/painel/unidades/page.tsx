@@ -1,4 +1,5 @@
 import { exigirDono } from '@/lib/tarefix/dono'
+import { ehAdmin } from '@/lib/tarefix/acessos'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { carregarPainelHoje } from '@/lib/tarefix/painelHoje'
 import { carregarVendasDia, temPlanoVendas } from '@/lib/tarefix/vendasPainel'
@@ -40,6 +41,7 @@ export default async function Unidades({ searchParams }: { searchParams: { nova?
   const { data } = await createTarefixAdmin().from('empresas').select('*').in('id', ids)
   const porId = new Map(((data ?? []) as Empresa[]).map((e) => [e.id, e]))
   const hoje = hojeSP()
+  const admin = await ehAdmin(s.userId).catch(() => false)
   const resumos: ResumoUnidade[] = await Promise.all(
     s.unidades
       .map((u) => porId.get(u.id))
@@ -53,6 +55,7 @@ export default async function Unidades({ searchParams }: { searchParams: { nova?
       abrirNova={searchParams.nova === '1'}
       temTarefix={tarefixLiberado(s.empresa)}
       temExtrafix={extrafixLiberado(s.empresa)}
+      admin={admin}
     />
   )
 }

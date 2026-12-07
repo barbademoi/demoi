@@ -6,7 +6,7 @@ import { liberarPedidoCompra, type Liberado } from '@/lib/compra/liberar'
 import { ehProdutoCompra } from '@/lib/compra/produtos'
 
 /**
- * Vendas pelo site (Tarefix, BarberMeta, Plus e Extrafix): a lista do painel
+ * Vendas pelo site (Tarefix, unidade extra, BarberMeta, Plus e Extrafix): a lista do painel
  * do admin e a liberação à mão (quando o pagamento não liberou sozinho).
  * Os pedidos nascem no checkout próprio (lib/compra) e no do Extrafix.
  * Só o servidor usa este módulo.
@@ -34,7 +34,7 @@ export type Venda = {
   email_acesso_erro?: string | null
 }
 
-export type Produto = 'tarefix' | 'extrafix' | 'barbermeta' | 'plus'
+export type Produto = 'tarefix' | 'extrafix' | 'barbermeta' | 'plus' | 'unidade'
 
 export async function listarVendas(): Promise<Venda[]> {
   const { data } = await createTarefixAdmin().from('vendas').select('*').order('criado_em', { ascending: false }).limit(200)

@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { PRODUTO, type ProdutoCompra } from '@/lib/compra/produtos'
 
 /**
- * FORMULÁRIO DO CHECKOUT PRÓPRIO (Tarefix, BarberMeta e Plus).
+ * FORMULÁRIO DO CHECKOUT PRÓPRIO (Tarefix, unidade extra, BarberMeta e Plus).
  * "Ir para o pagamento" abre o checkout da InfinitePay (Pix ou cartão);
  * pagou, o acesso é liberado sozinho e aparece na volta. Se o checkout não
  * abrir, mostra o Pix com o valor certo e o "Já fiz o Pix" (o admin libera).
@@ -21,8 +21,10 @@ type Props = {
   /** conta logada: o acesso vai para este e-mail */
   emailFixo?: string | null
   origem?: string
-  /** Plus: só o botão (os dados vêm da conta) */
+  /** Plus e unidade extra: só o botão (os dados vêm da conta) */
   soBotao?: boolean
+  /** campos a mais do pedido (unidade extra: nome, copiar, copiarDe) */
+  extras?: Record<string, unknown>
   className?: string
 }
 
@@ -45,7 +47,7 @@ const PALETA: Record<Tema, { caixa: CSSProperties; texto: string; suave: string;
 
 type Pix = { rotulo: string; copiaECola: string; qr: string; recebedor: string }
 
-export default function FormCheckout({ produto, tema, botao, campoEmpresa, inicial, emailFixo, origem, soBotao = false, className = '' }: Props) {
+export default function FormCheckout({ produto, tema, botao, campoEmpresa, inicial, emailFixo, origem, soBotao = false, extras, className = '' }: Props) {
   const p = PRODUTO[produto]
   const c = PALETA[tema]
   const [d, setD] = useState({ nome: inicial?.nome ?? '', empresa: inicial?.empresa ?? '', whatsapp: inicial?.whatsapp ?? '', email: emailFixo ?? '', payer: '', site: '' })
@@ -64,7 +66,8 @@ export default function FormCheckout({ produto, tema, botao, campoEmpresa, inici
     if (v) setO(v)
   }, [origem])
 
-  const dados = () => ({ ...d, email: emailFixo ?? d.email, origem: o })
+  const dados = () => ({ ...d, ...extras, email: emailFixo ?? d.email, origem: o })
+  const ehUnidade = produto === 'unidade'
   const botaoPrincipal: CSSProperties = { background: p.cor, color: p.corTexto }
 
   async function postar<T>(url: string, corpo: unknown): Promise<T> {
@@ -137,7 +140,7 @@ export default function FormCheckout({ produto, tema, botao, campoEmpresa, inici
         </p>
         <h3 className="mt-3 text-2xl font-extrabold">Pedido recebido!</h3>
         <p className="mt-2 leading-relaxed" style={{ color: c.suave }}>
-          Assim que eu conferir o Pix, o acesso é liberado e chega no seu e-mail{d.whatsapp ? ' e no seu WhatsApp' : ''}.
+          {ehUnidade ? 'Assim que eu conferir o Pix, a unidade é criada na sua conta e o aviso chega no seu e-mail.' : `Assim que eu conferir o Pix, o acesso é liberado e chega no seu e-mail${d.whatsapp ? ' e no seu WhatsApp' : ''}.`}
         </p>
       </div>
     )
@@ -182,7 +185,7 @@ export default function FormCheckout({ produto, tema, botao, campoEmpresa, inici
         </details>
         {msgErro}
         <button type="button" onClick={jaFizPix} disabled={indo} className="flex min-h-[54px] w-full items-center justify-center rounded-2xl px-4 text-base font-extrabold transition hover:brightness-105 disabled:opacity-60" style={botaoPrincipal}>
-          {indo ? 'Enviando…' : 'Já fiz o Pix: quero meu acesso'}
+          {indo ? 'Enviando…' : ehUnidade ? 'Já fiz o Pix: criar a unidade' : 'Já fiz o Pix: quero meu acesso'}
         </button>
       </div>
     )

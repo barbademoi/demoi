@@ -1,13 +1,16 @@
+import { validarNomeUnidade } from '@/lib/tarefix/unidades'
+
 /**
  * CHECKOUT PRÓPRIO · os produtos vendidos fora da Hotmart.
  * O Extrafix tem o módulo dele (lib/tarefix/extrafixCheckout, preço pela
- * data do lançamento). Aqui ficam o Tarefix, o BarberMeta e o Plus, que usam
- * a MESMA InfinitePay (Pix ou cartão) e a mesma tabela de vendas.
+ * data do lançamento). Aqui ficam o Tarefix, o BarberMeta, o Plus e a
+ * unidade extra do Tarefix, que usam a MESMA InfinitePay (Pix ou cartão) e
+ * a mesma tabela de vendas.
  * Regras puras: o formulário e o servidor usam as mesmas.
  */
 
-export type ProdutoCompra = 'tarefix' | 'barbermeta' | 'plus'
-export const PRODUTOS_COMPRA: ProdutoCompra[] = ['tarefix', 'barbermeta', 'plus']
+export type ProdutoCompra = 'tarefix' | 'barbermeta' | 'plus' | 'unidade'
+export const PRODUTOS_COMPRA: ProdutoCompra[] = ['tarefix', 'barbermeta', 'plus', 'unidade']
 
 export type InfoProduto = {
   nome: string
@@ -65,7 +68,22 @@ export const PRODUTO: Record<ProdutoCompra, InfoProduto> = {
     entrar: '/dashboard/financeiro',
     abrir: 'Abrir o Financeiro',
   },
+  unidade: {
+    nome: 'Unidade extra',
+    centavos: 4700,
+    rotulo: 'R$ 47',
+    descricao: 'Tarefix · unidade extra (pagamento único)',
+    resumo: 'pagamento único, sem mensalidade',
+    cor: '#6E56FF',
+    corTexto: '#FFFFFF',
+    fundo: '#110D26',
+    entrar: '/tarefix/painel/unidades',
+    abrir: 'Abrir minhas unidades',
+  },
 }
+
+/** Produtos do Tarefix (marca e assinatura "tarefix" na tela e no e-mail). */
+export const ehDoTarefix = (p: ProdutoCompra) => p === 'tarefix' || p === 'unidade'
 
 export function ehProdutoCompra(v: unknown): v is ProdutoCompra {
   return typeof v === 'string' && (PRODUTOS_COMPRA as string[]).includes(v)
@@ -88,9 +106,18 @@ export type DadosPedidoCompra = {
   payer?: string
   /** campo-isca para robôs */
   site?: string
+  /** unidade extra: o nome da unidade nova */
+  unidade?: string
+  /** unidade extra: copiar funções e catálogo */
+  copiar?: boolean
+  /** unidade extra: de qual barbearia do dono copiar (a aberta na hora da compra) */
+  copiarDe?: string | null
 }
 
-export type PedidoLimpo = { nome: string; empresa: string; whatsapp: string; email: string; origem: string | null; payer: string | null }
+/** O que o pedido da unidade extra guarda (vendas.detalhes). */
+export type DetalhesUnidade = { unidade: string; copiar: boolean; copiar_de: string | null; empresa_id?: string }
+
+export type PedidoLimpo = { nome: string; empresa: string; whatsapp: string; email: string; origem: string | null; payer: string | null; detalhes?: DetalhesUnidade }
 
 /** WhatsApp só com dígitos (10 a 13, com ou sem o 55). */
 export function digitosZap(v: string | null | undefined): string | null {
@@ -116,6 +143,26 @@ export function validarPedidoCompra(
   conta: { email: string; nome?: string | null; empresa?: string | null; whatsapp?: string | null; clienteBarbermeta?: boolean } | null
 ): { ok: true; dados: PedidoLimpo } | { ok: false; erro: string } {
   const limpa = (v: string | null | undefined, max = 80) => (v ?? '').trim().replace(/\s+/g, ' ').slice(0, max)
+  if (produto === 'unidade') {
+    // a unidade entra na conta logada (o dono que já usa o Tarefix ou o Extrafix)
+    if (!conta) return { ok: false, erro: 'Entre na sua conta do Tarefix para adicionar uma unidade.' }
+    const n = validarNomeUnidade(d.unidade)
+    if (!n.ok) return n
+    const email = conta.email.trim().toLowerCase()
+    const copiarDe = typeof d.copiarDe === 'string' && /^[0-9a-f-]{36}$/i.test(d.copiarDe) ? d.copiarDe.toLowerCase() : null
+    return {
+      ok: true,
+      dados: {
+        nome: limpa(d.nome) || limpa(conta.nome) || email.split('@')[0],
+        empresa: n.nome,
+        whatsapp: digitosZap(d.whatsapp) ?? digitosZap(conta.whatsapp) ?? '',
+        email,
+        origem: limparOrigemCompra(d.origem),
+        payer: limpa(d.payer, 120) || null,
+        detalhes: { unidade: n.nome, copiar: d.copiar !== false, copiar_de: copiarDe },
+      },
+    }
+  }
   if (produto === 'plus') {
     if (!conta) return { ok: false, erro: 'Entre na sua conta do BarberMeta para desbloquear o Plus.' }
     if (conta.clienteBarbermeta === false) return { ok: false, erro: 'O Plus é um complemento do BarberMeta: primeiro ative o BarberMeta na sua conta.' }
