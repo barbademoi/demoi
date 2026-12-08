@@ -7,6 +7,7 @@ import MeusApps from '@/components/apps/MeusApps'
 import { IconeUnidades } from '@/components/tarefix/CartaoNovaUnidade'
 import { PRECO_UNIDADE, reaisUnidade } from '@/lib/tarefix/unidades'
 import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
+import { CAMPANHA_ATIVA as DEPOIMENTO_ATIVO, VAGAS } from '@/lib/depoimentos/regras'
 
 export const metadata = { title: 'Mais' }
 
@@ -47,6 +48,21 @@ export default async function Mais() {
       <div className="tf-cartao mb-5 p-3">
         <MeusApps onde="tarefix" tema="tf" tem={apps} variante="completa" />
       </div>
+      {/* Depoimento premiado: 10 depoimentos ganham 1 ano de qualquer app */}
+      {DEPOIMENTO_ATIVO && (
+        <Link href="/tarefix/painel/depoimento" className="mb-5 flex min-h-[72px] items-center gap-4 rounded-2xl border border-tf-marca/40 bg-tf-marca-clara px-5 py-4 transition hover:brightness-[0.98]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-tf-marca text-white">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z" />
+            </svg>
+          </span>
+          <span className="flex-1">
+            <span className="block font-bold">Ganhe 1 ano de qualquer app</span>
+            <span className="block text-sm text-tf-suave">Escreva o seu depoimento. Os {VAGAS} melhores ganham 1 ano de BarberMeta, Tarefix ou Extrafix.</span>
+          </span>
+          <span className="text-xl font-black text-tf-marca-texto" aria-hidden>›</span>
+        </Link>
+      )}
       {/* Unidades em destaque: quem tem uma barbearia só vê que pode adicionar outra */}
       <Link
         href={umaSo ? '/tarefix/painel/unidades?nova=1' : '/tarefix/painel/unidades'}

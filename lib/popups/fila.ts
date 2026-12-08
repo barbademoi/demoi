@@ -47,6 +47,8 @@ export const PRIORIDADE = {
   'assinatura': 0,
   'lembrete-meta': 1,
   'brindoleta-lancamento': 2,
+  /** Depoimento premiado (10 vagas, 1 ano de app): a cada 3 dias, até 5 vezes, some depois do envio. */
+  'depoimento': 2.5,
   'brindoleta-oferta': 3,
   /** Oferta cruzada dos apps (BarberMeta, Tarefix, Extrafix): o que a conta ainda não tem. */
   'oferta-apps': 3.1,

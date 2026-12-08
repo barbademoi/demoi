@@ -8,6 +8,7 @@ import { LogoExtrafix } from '@/components/extrafix/Logo'
 import MeusApps from '@/components/apps/MeusApps'
 import type { AppsDaConta } from '@/lib/apps/regras'
 import { SeletorUnidade, type UnidadeMenu } from './SeletorUnidade'
+import { CAMPANHA_ATIVA as DEPOIMENTO_ATIVO } from '@/lib/depoimentos/regras'
 
 const I_HOJE = { href: '/tarefix/painel', rotulo: 'Hoje', icone: 'M4 12l8-8 8 8M6 10v10h12V10' }
 const I_MES = { href: '/tarefix/painel/mes', rotulo: 'Mês', icone: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z' }
@@ -21,6 +22,9 @@ const I_VENDAS = { href: '/tarefix/painel/vendas', rotulo: 'EXTRAFIX', icone: 'M
 /** EXTRAFIX bloqueado (sem liberação do admin): cadeado no lugar do gráfico. */
 const I_VENDAS_BLOQUEADO = { ...I_VENDAS, icone: 'M6 11h12a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6a2 2 0 012-2zM8 11V7a4 4 0 018 0v4' }
 const I_UNIDADES = { href: '/tarefix/painel/unidades', rotulo: 'Unidades', icone: 'M3 21V10l5-4 5 4v11M6 21v-5h4v5M13 21h8V9l-4-3-2.5 2M16 13h2M16 17h2' }
+/** Depoimento premiado (lib/depoimentos): some do menu quando a campanha for desligada. */
+const I_DEPOIMENTO = { href: '/tarefix/painel/depoimento', rotulo: 'Ganhe 1 ano grátis', icone: 'M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z' }
+const DEPOIMENTO = DEPOIMENTO_ATIVO ? [I_DEPOIMENTO] : []
 const I_MAIS = { href: '/tarefix/painel/mais', rotulo: 'Mais', icone: 'M5 12h.01M12 12h.01M19 12h.01' }
 // Conta só EXTRAFIX (comprou só o plano de vendas): menu só do Extrafix
 const X_HOJE = { href: '/tarefix/painel/vendas', rotulo: 'Hoje', icone: 'M4 12l8-8 8 8M6 10v10h12V10' }
@@ -51,7 +55,7 @@ function Icone({ d }: { d: string }) {
 const ITENS_CELULAR = [I_HOJE, I_MEU_DIA, ITENS[3], ITENS[4], I_MAIS]
 // Sem equipe (uso pessoal): Meu dia em primeiro, sem as telas de acompanhar equipe
 const ITENS_CELULAR_SOLO = [I_MEU_DIA, ITENS[4], ITENS[3], I_MAIS]
-const DENTRO_DE_MAIS = ['/tarefix/painel/mais', '/tarefix/painel/mes', '/tarefix/painel/historico', '/tarefix/painel/funcoes', '/tarefix/painel/configuracoes', '/tarefix/painel/avisos', '/tarefix/painel/mentoria', '/tarefix/painel/como-usar', '/tarefix/painel/plano-vendas', '/tarefix/painel/vendas', '/tarefix/painel/unidades']
+const DENTRO_DE_MAIS = ['/tarefix/painel/mais', '/tarefix/painel/depoimento', '/tarefix/painel/mes', '/tarefix/painel/historico', '/tarefix/painel/funcoes', '/tarefix/painel/configuracoes', '/tarefix/painel/avisos', '/tarefix/painel/mentoria', '/tarefix/painel/como-usar', '/tarefix/painel/plano-vendas', '/tarefix/painel/vendas', '/tarefix/painel/unidades']
 
 function ativo(pathname: string, href: string, soExtrafix = false) {
   if (soExtrafix) return href === X_HOJE.href ? pathname === href : pathname.startsWith(href)
@@ -108,7 +112,7 @@ export function Nav({
 }) {
   const pathname = usePathname() ?? ''
   const base = equipe ? [ITENS[0], I_MEU_DIA, ...ITENS.slice(1, 5), extrafix ? I_VENDAS : I_VENDAS_BLOQUEADO, ITENS[5], I_UNIDADES, ITENS[6]] : [I_MEU_DIA, ITENS[4], ITENS[3], I_UNIDADES, ITENS[6]]
-  const itens = soExtrafix ? [X_HOJE, X_MES, X_PLANOS, X_CATALOGO, X_COMO, ITENS[3], I_UNIDADES, ITENS[6]] : [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA]
+  const itens = soExtrafix ? [X_HOJE, X_MES, X_PLANOS, X_CATALOGO, X_COMO, ITENS[3], I_UNIDADES, ITENS[6], ...DEPOIMENTO] : [...base, ...(admin ? [I_MENTORIA, I_MENTORADOS] : []), I_AJUDA, ...DEPOIMENTO]
   // Unidades no menu: "+ nova" para quem tem uma barbearia só; o total para quem tem várias
   const totalUnidades = unidades?.length ?? 0
   const celular = soExtrafix ? [X_HOJE, X_PLANOS, X_CATALOGO, ITENS[3], ITENS[6]] : equipe ? ITENS_CELULAR : ITENS_CELULAR_SOLO
