@@ -14,7 +14,7 @@ export const MARCA_FIRE = 'fire:app'
 export const PARAM_APP_FIRE = 'app'
 export const VALOR_APP_FIRE = 'fire'
 export const START_URL_FIRE = '/admin/vendas?app=fire'
-export const LINK_INSTALAR_FIRE = 'barbermeta.com.br/fire'
+export const LINK_INSTALAR_FIRE = 'www.barbermeta.com.br/fire'
 
 export type OndeEstou =
   /** dentro do app Demôi Fire (tela de início) */

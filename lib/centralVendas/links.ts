@@ -19,7 +19,8 @@ export const COOKIE_LINK = 'dm_link'
 export const COOKIE_VISITANTE = 'dm_vis'
 export const DIAS_COOKIE_LINK = 30
 /** O endereço curto que vai na bio e nos posts (o www abre o mesmo caminho). */
-export const DOMINIO_CURTO = 'barbermeta.com.br'
+// com www: o endereço sem www depende do DNS do domínio raiz e não abriu em todo celular
+export const DOMINIO_CURTO = 'www.barbermeta.com.br'
 
 export function linkCurto(codigo: string, comProtocolo = false): string {
   return `${comProtocolo ? 'https://' : ''}${DOMINIO_CURTO}/l/${codigo}`

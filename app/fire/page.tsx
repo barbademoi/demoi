@@ -3,7 +3,7 @@ import Chama from '@/components/fire/Chama'
 import InstalarFire from './InstalarFire'
 
 /**
- * Demôi Fire · página pública de instalar o app (barbermeta.com.br/fire).
+ * Demôi Fire · página pública de instalar o app (www.barbermeta.com.br/fire).
  *
  * Aponta para o manifesto do Fire: "Adicionar à Tela de Início" aqui cria o
  * app Demôi Fire, separado do BarberMeta. Aberta pelo ícone (sem endereço de
