@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 function AguardandoContent() {
   const searchParams = useSearchParams()
@@ -33,8 +34,8 @@ function AguardandoContent() {
     <main className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm animate-fade-in text-center">
         <div className="text-center mb-8">
-          <h1 className="font-serif text-4xl text-text mb-1">
-            Barber<span className="metal-text-gold">Meta</span>
+          <h1 className="mb-3 flex justify-center">
+            <LogoBarberMeta altura={42} />
           </h1>
         </div>
 

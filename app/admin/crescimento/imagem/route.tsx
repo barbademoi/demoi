@@ -59,10 +59,11 @@ export async function GET(req: NextRequest) {
     return new Response('Sem dado confiável pra gerar imagem desta barbearia.', { status: 422 })
   }
 
-  // Logo do próprio projeto, embutida em base64 (o Satori não busca URL relativa).
+  // Símbolo do BarberMeta (o ícone quadrado; o nome vai em texto ao lado),
+  // embutido em base64 (o Satori não busca URL relativa).
   let logo: string | null = null
   try {
-    const bytes = await readFile(path.join(process.cwd(), 'public', 'logo-barbermeta.png'))
+    const bytes = await readFile(path.join(process.cwd(), 'public', 'icone-512.png'))
     logo = `data:image/png;base64,${bytes.toString('base64')}`
   } catch {
     // Sem o arquivo, cai no logotipo em texto — o card não deixa de sair.

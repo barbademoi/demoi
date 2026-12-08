@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 export const metadata = {
   title: 'Página não encontrada — BarberMeta',
@@ -11,8 +12,8 @@ export default function NotFound() {
 
         {/* Marca */}
         <div className="mb-10">
-          <h1 className="font-serif text-3xl text-text">
-            Barber<span className="metal-text-gold">Meta</span>
+          <h1 className="flex justify-center">
+            <LogoBarberMeta altura={38} />
           </h1>
         </div>
 

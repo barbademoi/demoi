@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { login } from './actions'
 import Chama from '@/components/fire/Chama'
 import { proximoValido } from '@/lib/fire/app'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
@@ -43,8 +44,8 @@ export default function LoginPage() {
           </div>
         ) : (
           <div className="text-center mb-10">
-            <h1 className="font-serif text-4xl text-text mb-2">
-              Barber<span className="metal-text-gold">Meta</span>
+            <h1 className="mb-3 flex justify-center">
+              <LogoBarberMeta altura={44} />
             </h1>
             <p className="text-text-muted text-sm font-sans">
               Acesso do dono da barbearia

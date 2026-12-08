@@ -6,6 +6,7 @@ import { ZAP_SUPORTE_COMPRA } from '@/lib/compra/email'
 import FormAvulso from './FormAvulso'
 import EventoPixel from '@/components/meta/EventoPixel'
 import { compraDaVenda, dadosDaCompra } from '@/lib/meta/eventos'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 /**
  * /comprar/p/[slug] · página de pagamento de um produto avulso (consultoria,
@@ -31,8 +32,8 @@ export default async function PaginaProdutoAvulso({ params }: { params: { slug: 
     <main className="min-h-dvh px-4 py-10 text-white" style={{ background: '#07111F' }}>
       <EventoPixel evento="ViewContent" dados={dadosDaCompra(compraDaVenda({ produto: 'avulso', valor_centavos: p.preco_centavos, detalhes: { nome: p.nome, slug: p.slug } }))} />
       <div className="mx-auto flex max-w-md flex-col gap-8">
-        <p className="text-center text-2xl font-bold tracking-[-0.02em]">
-          Barber<span style={{ color: '#F4B942' }}>Meta</span>
+        <p className="flex justify-center">
+          <LogoBarberMeta altura={36} />
         </p>
         <section className="space-y-6 rounded-3xl border border-white/12 bg-white/[0.04] p-6 sm:p-7">
           <div>

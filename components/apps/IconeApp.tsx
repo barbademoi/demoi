@@ -6,19 +6,22 @@ export function IconeApp({ app, tamanho = 28 }: { app: AppId; tamanho?: number }
   if (app === 'extrafix') return <IconeExtrafix tamanho={tamanho} />
   if (app === 'tarefix')
     return (
-      <svg width={tamanho} height={tamanho} viewBox="0 0 32 32" aria-hidden className="shrink-0">
-        <rect width="32" height="32" rx="8" fill="#5B3DF5" />
-        <path d="M9.5 16.5l4.2 4.2 8.8-9.2" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <svg width={tamanho} height={tamanho} viewBox="0 0 512 512" aria-hidden className="shrink-0">
+        <rect width="512" height="512" rx="112" fill="#5B3DF5" />
+        <rect x="210" y="226" width="92" height="194" rx="46" fill="#fff" />
+        <circle cx="256" cy="140" r="66" fill="#fff" />
+        <path d="M222 140l24 23 44-46" fill="none" stroke="#5B3DF5" strokeWidth="20" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     )
+  // BarberMeta: o B dentro do anel de meta (80% cheio). Sem gradiente nem
+  // listras aqui de propósito: neste tamanho não aparecem, e um <defs> com id
+  // repetiria o mesmo id várias vezes na página.
   return (
-    <svg width={tamanho} height={tamanho} viewBox="0 0 32 32" fill="none" aria-hidden className="shrink-0">
-      <rect width="32" height="32" rx="8" fill="#111318" />
-      <circle cx="10" cy="22" r="3" stroke="#C5A028" strokeWidth="1.8" />
-      <circle cx="22" cy="22" r="3" stroke="#C5A028" strokeWidth="1.8" />
-      <line x1="12.5" y1="20" x2="19.5" y2="12" stroke="#C5A028" strokeWidth="1.8" strokeLinecap="round" />
-      <line x1="19.5" y1="20" x2="12.5" y2="12" stroke="#C5A028" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="16" cy="10" r="2" fill="#C5A028" />
+    <svg width={tamanho} height={tamanho} viewBox="0 0 512 512" aria-hidden className="shrink-0">
+      <rect width="512" height="512" rx="112" fill="#16120D" />
+      <circle cx="256" cy="256" r="168" fill="none" stroke="#3A2F21" strokeWidth="36" />
+      <circle cx="256" cy="256" r="168" fill="none" stroke="#F0B429" strokeWidth="36" strokeLinecap="round" strokeDasharray="844.5 1055.6" transform="rotate(-90 256 256)" />
+      <path fillRule="evenodd" fill="#F6EFE3" d="M184 166Q184 158 192 158H268C309 158 333 180 333 213C333 233 322 248 305 255C328 263 343 282 343 308C343 343 315 366 273 366H192Q184 366 184 358ZM225 192H263C282 192 292 200 292 215C292 230 282 238 263 238H225ZM225 270H269C290 270 302 280 302 297C302 314 290 324 269 324H225Z" />
     </svg>
   )
 }

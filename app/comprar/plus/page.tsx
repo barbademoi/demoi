@@ -7,6 +7,7 @@ import FormCheckout from '@/components/comprar/FormCheckout'
 import { PRODUTO } from '@/lib/compra/produtos'
 import EventoPixel from '@/components/meta/EventoPixel'
 import { compraDaVenda, dadosDaCompra } from '@/lib/meta/eventos'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 /**
  * /comprar/plus · CHECKOUT PRÓPRIO DO PLUS (Financeiro + Feedback Premiado,
@@ -40,8 +41,8 @@ export default async function ComprarPlus() {
           <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#B8C3D1] hover:text-white">
             ← Voltar
           </Link>
-          <p className="text-lg font-bold tracking-[-0.02em]">
-            Barber<span className="text-[#F4B942]">Meta</span> <span className="text-[#D4A85A]">Plus</span>
+          <p className="flex items-center gap-2 text-lg font-bold tracking-[-0.02em]">
+            <LogoBarberMeta altura={28} /> <span className="text-[#D4A85A]">Plus</span>
           </p>
           <span className="w-14" aria-hidden />
         </div>

@@ -4,6 +4,7 @@ import { reais } from '@/lib/centralVendas/regras'
 import { ZAP_SUPORTE_COMPRA } from '@/lib/compra/email'
 import EventoPixel from '@/components/meta/EventoPixel'
 import { dadosDaCompra, idDoEvento } from '@/lib/meta/eventos'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Pagamento', robots: { index: false, follow: false } }
@@ -37,8 +38,8 @@ export default async function ObrigadoAvulso({ params, searchParams }: { params:
   return (
     <main className="min-h-dvh px-4 py-10 text-white" style={{ background: '#07111F' }}>
       <div className="mx-auto flex max-w-md flex-col gap-8">
-        <p className="text-center text-2xl font-bold tracking-[-0.02em]">
-          Barber<span style={{ color: '#F4B942' }}>Meta</span>
+        <p className="flex justify-center">
+          <LogoBarberMeta altura={36} />
         </p>
         {r.estado === 'pago' && p?.pixel && (
           <EventoPixel evento="Purchase" dados={dadosDaCompra(p.pixel)} eventId={idDoEvento('Purchase', p.id)} umaVezSo={idDoEvento('Purchase', p.id)} />
