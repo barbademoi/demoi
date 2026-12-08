@@ -15,6 +15,7 @@ import { BotaoSair } from '@/components/tarefix/BotaoSair'
 import { CartaoNovaUnidade } from '@/components/tarefix/CartaoNovaUnidade'
 import { hojeSP } from '@/lib/tarefix/datas'
 import OfertaAppsPopup from '@/components/apps/OfertaAppsPopup'
+import DepoimentoPopup from '@/components/depoimento/DepoimentoPopup'
 import MeusApps from '@/components/apps/MeusApps'
 import { appsDaConta } from '@/lib/apps/conta'
 import { metadataExtrafix } from '@/lib/tarefix/metadataExtrafix'
@@ -59,6 +60,8 @@ export default async function PainelLayout({ children }: { children: React.React
       <SincronizarPushDono />
       {/* oferta cruzada: o app que a conta ainda não tem (BarberMeta, Tarefix ou Extrafix) */}
       <OfertaAppsPopup onde={onde} paginas={['/tarefix/painel', '/tarefix/painel/*']} tem={apps} />
+      {/* depoimento premiado: 10 vagas, 1 ano de qualquer app */}
+      <DepoimentoPopup onde={onde} paginas={['/tarefix/painel', '/tarefix/painel/*']} href="/tarefix/painel/depoimento" />
       <header className="flex items-center justify-between px-4 pt-5 lg:hidden">
         {onde === 'tarefix' ? <Logo className="text-2xl" /> : <LogoExtrafix tamanho={22} sobre="claro" />}
         <div className="flex min-w-0 items-center gap-2">

@@ -16,6 +16,8 @@ import BrindoletaLaunchModal from './BrindoletaLaunchModal'
 import MeusApps from '@/components/apps/MeusApps'
 import TrocaUnidade from './TrocaUnidade'
 import OfertaAppsPopup from '@/components/apps/OfertaAppsPopup'
+import DepoimentoPopup from '@/components/depoimento/DepoimentoPopup'
+import { CAMPANHA_ATIVA as DEPOIMENTO_ATIVO } from '@/lib/depoimentos/regras'
 
 const COMPORTAMENTO_HREF = '/dashboard/comportamento'
 
@@ -111,6 +113,21 @@ const navItems: NavItem[] = [
       </svg>
     ),
   },
+  // Depoimento premiado: 10 depoimentos ganham 1 ano de qualquer app (lib/depoimentos).
+  ...(DEPOIMENTO_ATIVO
+    ? [
+        {
+          href: '/dashboard/depoimento',
+          label: 'Ganhe 1 ano grátis',
+          badge: 'PRÊMIO',
+          icon: (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
+              <path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
+            </svg>
+          ),
+        },
+      ]
+    : []),
   {
     href: '/dashboard/lancamento-diario',
     label: 'Lançamento diário',
@@ -474,6 +491,7 @@ export default function Sidebar({ barbeariaNome, onFerramentasClick, showFerrame
 
       <BrindoletaLaunchModal status={brindoletaStatus} />
       <OfertaAppsPopup onde="barbermeta" paginas={['/dashboard', '/dashboard/*']} />
+      <DepoimentoPopup onde="barbermeta" paginas={['/dashboard', '/dashboard/*']} href="/dashboard/depoimento" />
       <PreviewPlusModal open={showPreview} onClose={() => setShowPreview(false)} />
     </>
   )
