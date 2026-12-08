@@ -20,6 +20,7 @@ import {
   type AppId,
   type AppsDaConta,
 } from '@/lib/apps/regras'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 /**
  * POPUP DE OFERTA CRUZADA, igual em todos os apps: oferece o que a conta
@@ -57,11 +58,7 @@ const TEMA: Record<AppId, { caixa: string; brilho: string; botao: string; marca:
     caixa: 'border-[#F4B942]/35 bg-[#07111F]',
     brilho: 'bg-[radial-gradient(circle_at_top_right,rgba(244,185,66,0.24),transparent_60%)]',
     botao: 'bg-[#F4B942] text-[#101828] shadow-[0_12px_30px_rgba(244,185,66,.22)]',
-    marca: (
-      <span className="text-xl font-bold tracking-[-0.02em] text-white">
-        Barber<span className="text-[#F4B942]">Meta</span>
-      </span>
-    ),
+    marca: <LogoBarberMeta altura={30} />,
   },
 }
 

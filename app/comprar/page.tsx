@@ -8,6 +8,7 @@ import EventoPixel from '@/components/meta/EventoPixel'
 import { compraDaVenda, dadosDaCompra } from '@/lib/meta/eventos'
 import FormCheckout from '@/components/comprar/FormCheckout'
 import AvisoVincularUnidade from '@/components/comprar/AvisoVincularUnidade'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 /**
  * /comprar · CHECKOUT PRÓPRIO DO BARBERMETA (1 ano por R$ 97).
@@ -66,9 +67,7 @@ export default async function ComprarBarberMeta() {
           <Link href={conta ? '/dashboard' : '/oferta'} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#B8C3D1] hover:text-white">
             ← Voltar
           </Link>
-          <p className="text-lg font-bold tracking-[-0.02em]">
-            Barber<span className="text-[#F4B942]">Meta</span>
-          </p>
+          <LogoBarberMeta altura={28} />
           {conta ? (
             <span className="w-14" aria-hidden />
           ) : (

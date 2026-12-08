@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { solicitarCodigo, verificarCodigo } from './actions'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 type Etapa = 'email' | 'codigo'
 
@@ -72,8 +73,8 @@ export default function EsqueciSenhaPage() {
       <div className="w-full max-w-sm animate-fade-in">
 
         <div className="text-center mb-10">
-          <h1 className="font-serif text-4xl text-text mb-2">
-            Barber<span className="metal-text-gold">Meta</span>
+          <h1 className="mb-3 flex justify-center">
+            <LogoBarberMeta altura={42} />
           </h1>
           <p className="text-text-muted text-sm font-sans">
             Recuperação de senha

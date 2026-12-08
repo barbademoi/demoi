@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { redefinirSenha } from './actions'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 export default function RedefinirSenhaPage() {
   const [erro, setErro] = useState<string | null>(null)
@@ -23,8 +24,8 @@ export default function RedefinirSenhaPage() {
       <div className="w-full max-w-sm animate-fade-in">
 
         <div className="text-center mb-10">
-          <h1 className="font-serif text-4xl text-text mb-2">
-            Barber<span className="metal-text-gold">Meta</span>
+          <h1 className="mb-3 flex justify-center">
+            <LogoBarberMeta altura={42} />
           </h1>
           <p className="text-text-muted text-sm font-sans">
             Crie sua nova senha

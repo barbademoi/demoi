@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import BoasVindasFormMP from './BoasVindasFormMP'
 import BoasVindasForm from './BoasVindasForm'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 interface Props {
   searchParams: {
@@ -88,8 +89,8 @@ function Layout({ children }: { children: React.ReactNode }) {
     <main className="bm-theme min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm animate-fade-in">
         <div className="text-center mb-10">
-          <h1 className="font-serif text-4xl text-text mb-2">
-            Barber<span className="metal-text-gold">Meta</span>
+          <h1 className="mb-3 flex justify-center">
+            <LogoBarberMeta altura={42} />
           </h1>
         </div>
         {children}

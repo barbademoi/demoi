@@ -24,7 +24,7 @@ export function GET() {
     description: 'Metas, ranking e comissão da sua barbearia, dia a dia.',
     start_url: '/dashboard',
     display: 'standalone',
-    background_color: '#0A0A0C',
+    background_color: '#16120D',
     theme_color: '#0A0A0C',
     orientation: 'portrait',
     lang: 'pt-BR',
@@ -32,9 +32,9 @@ export function GET() {
       { src: '/icone-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
       // `maskable` deixa o Android recortar no formato do sistema (círculo,
-      // quadrado arredondado) sem comer o desenho: a logo ocupa 78% da arte,
-      // então sobra margem pra qualquer recorte.
-      { src: '/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      // quadrado arredondado) sem comer o desenho: arte própria, sem cantos
+      // arredondados e com o símbolo dentro da zona segura (80% do centro).
+      { src: '/icone-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   }
   return new Response(JSON.stringify(manifesto), {

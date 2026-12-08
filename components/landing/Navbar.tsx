@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import CTAButton from './CTAButton'
+import { SimboloBarberMeta } from '@/components/marca/BarberMeta'
 
 export default function Navbar() {
   return (
@@ -11,18 +12,9 @@ export default function Navbar() {
           aria-label="BarberMeta — início"
           className="gtm-link-anchor flex shrink-0 items-center gap-2"
         >
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <rect x="4" y="16" width="5" height="9" rx="1" fill="url(#g1)" />
-            <rect x="11.5" y="10" width="5" height="15" rx="1" fill="url(#g2)" />
-            <rect x="19" y="4" width="5" height="21" rx="1" fill="url(#g3)" />
-            <defs>
-              <linearGradient id="g1" x1="6.5" y1="16" x2="6.5" y2="25"><stop stopColor="#C8973A" /><stop offset="1" stopColor="#F0C060" /></linearGradient>
-              <linearGradient id="g2" x1="14" y1="10" x2="14" y2="25"><stop stopColor="#C8973A" /><stop offset="1" stopColor="#F0C060" /></linearGradient>
-              <linearGradient id="g3" x1="21.5" y1="4" x2="21.5" y2="25"><stop stopColor="#C8973A" /><stop offset="1" stopColor="#F0C060" /></linearGradient>
-            </defs>
-          </svg>
+          <SimboloBarberMeta tamanho={28} />
           <span className="text-lg font-bold tracking-tight max-[350px]:hidden">
-            <span className="text-white">Barber</span><span className="text-[#F4B942]">Meta</span>
+            <span className="text-white">Barber</span><span className="text-[#F0B429]">Meta</span>
           </span>
         </Link>
 

@@ -7,6 +7,7 @@ import { ZAP_SUPORTE_COMPRA } from '@/lib/compra/email'
 import { Suporte, TelaPagoCompra } from './TelaPagoCompra'
 import EventoPixel from '@/components/meta/EventoPixel'
 import { dadosDaCompra, idDoEvento } from '@/lib/meta/eventos'
+import { LogoBarberMeta } from '@/components/marca/BarberMeta'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Pagamento', robots: { index: false, follow: false } }
@@ -51,9 +52,7 @@ export default async function ObrigadoCompra({ searchParams }: { searchParams: B
           ) : marca === 'tarefix' ? (
             'tarefix'
           ) : (
-            <>
-              Barber<span style={{ color: '#F4B942' }}>Meta</span>
-            </>
+            <LogoBarberMeta altura={34} />
           )}
         </p>
         {r.estado === 'pago' && p?.pixel && (
