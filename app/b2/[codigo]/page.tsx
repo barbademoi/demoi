@@ -1,0 +1,12 @@
+import { notFound, redirect } from 'next/navigation'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { carregarTelaBarbeiro } from '@/lib/bm2/barbeiro'
+import TelaBarbeiroV2 from './TelaBarbeiroV2'
+
+export default async function PaginaBarbeiroV2({ params }: { params: { codigo: string } }) {
+  const r = await carregarTelaBarbeiro(createAdminClient(), params.codigo)
+  if (r.tipo === 'nao_existe') notFound()
+  // Barbearia sem o 2.0: segue para a tela de sempre.
+  if (r.tipo === 'sem_bm2') redirect(`/b/${encodeURIComponent(r.codigo)}`)
+  return <TelaBarbeiroV2 t={r.tela} />
+}

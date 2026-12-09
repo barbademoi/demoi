@@ -15,6 +15,12 @@ const I = (d: React.ReactNode) => (
 
 const GRUPOS: { titulo: string; itens: Ferramenta[] }[] = [
   {
+    titulo: 'BarberMeta 2.0',
+    itens: [
+      { href: '/admin/vendas/bm2', nome: 'Admin 2 (BarberMeta 2.0)', desc: 'O login que abre no 2.0 com os números da sua barbearia, e os links novos dos barbeiros.', icone: I(<><path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 14.4 7.2 16.9l.9-5.4L4.2 7.7l5.4-.8z" /><path d="M8 21h8" /></>) },
+    ],
+  },
+  {
     titulo: 'Acessos e pagamentos (telas antigas)',
     itens: [
       { href: '/admin/cortesias', nome: 'Conceder acesso ao BarberMeta', desc: 'Cortesia vitalícia e Plus para qualquer conta.', icone: I(<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></>) },

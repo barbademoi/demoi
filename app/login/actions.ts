@@ -5,10 +5,12 @@ import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { proximoValido } from '@/lib/fire/app'
+import { loginEhBm2 } from '@/lib/bm2/acesso'
 
 export async function login(formData: FormData) {
   let senhaTemporaria = false
   let onboardingPendente = false
+  let abreNo2 = false
 
   try {
     const supabase = createClient()
@@ -21,6 +23,7 @@ export async function login(formData: FormData) {
     }
 
     if (data.user) {
+      abreNo2 = loginEhBm2(data.user)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: usuarioRaw } = await (supabase as any)
         .from('usuarios')
@@ -48,7 +51,8 @@ export async function login(formData: FormData) {
   }
 
   // veio do app Demôi Fire: volta para a Central
-  redirect(proximoValido(formData.get('proximo') as string | null) ?? '/dashboard')
+  // o login do BarberMeta 2.0 (admin 2) começa no /v2
+  redirect(proximoValido(formData.get('proximo') as string | null) ?? (abreNo2 ? '/v2' : '/dashboard'))
 }
 
 export async function logout() {

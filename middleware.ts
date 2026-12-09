@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { proximoValido } from '@/lib/fire/app'
+import { loginEhBm2 } from '@/lib/bm2/acesso'
 
 /**
  * O MIDDLEWARE — quem pode ver o quê, antes da página existir.
@@ -75,7 +76,9 @@ export function classificar(pathname: string): Rota {
     pathname.startsWith('/comprar/') ||
     pathname === '/aguardando' ||
     // Link do barbeiro: sem conta e sem senha, é o token no endereço que vale.
+    // /b2/ é a mesma coisa na tela do BarberMeta 2.0.
     pathname.startsWith('/b/') ||
+    pathname.startsWith('/b2/') ||
     // Avaliação do cliente.
     pathname.startsWith('/c/') ||
     // Roleta pública (o cliente escaneia o QR). NÃO cobre /dashboard/brindoleta
@@ -185,7 +188,13 @@ export async function middleware(request: NextRequest) {
     if (user && rota.login) {
       // quem veio da Central (o app Demôi Fire) volta para ela
       const proximo = proximoValido(request.nextUrl.searchParams.get('proximo'))
-      return NextResponse.redirect(new URL(proximo ?? '/dashboard', request.url))
+      return NextResponse.redirect(new URL(proximo ?? (loginEhBm2(user) ? '/v2' : '/dashboard'), request.url))
+    }
+    // BarberMeta 2.0: o login do 2.0 (admin 2) tem o /v2 como início. Só a
+    // tela inicial do painel redireciona; as outras telas do 1.0 continuam
+    // abrindo (o menu Mais do 2.0 leva até elas). `?v1=1` abre o 1.0 mesmo.
+    if (user && pathname === '/dashboard' && loginEhBm2(user) && !request.nextUrl.searchParams.has('v1')) {
+      return NextResponse.redirect(new URL('/v2', request.url))
     }
 
     // Onboarding pelo cookie, sem consultar o banco.
