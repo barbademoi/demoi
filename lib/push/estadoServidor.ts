@@ -68,16 +68,19 @@ export async function carregarEstado(
 
   // ── Quem é de qual barbearia ──
   const { data: usuariosRaw } = await admin
-    .from('usuarios').select('id, barbearia_id')
+    .from('usuarios').select('id, barbearia_id, origem')
     .in('id', Array.from(donosInscritos))
   const { data: barbeirosRaw } = await admin
     .from('barbeiros')
     .select('id, barbearia_id, link_codigo, ativo, tipo')
     .in('id', Array.from(barbeirosInscritos))
 
-  type U = { id: string; barbearia_id: string }
+  type U = { id: string; barbearia_id: string; origem?: string | null }
   type B = { id: string; barbearia_id: string; link_codigo: string; ativo: boolean; tipo: string }
-  const usuarios = (usuariosRaw ?? []) as U[]
+  // O login do 2.0 (admin 2) fica por último: com os dois inscritos, os
+  // lembretes do 1.0 seguem indo para o login de sempre do dono.
+  const usuarios = ((usuariosRaw ?? []) as U[])
+    .sort((a, b) => Number(a.origem === 'bm2_admin2') - Number(b.origem === 'bm2_admin2'))
   const barbeiros = ((barbeirosRaw ?? []) as B[]).filter((b) => b.ativo)
 
   const ids = Array.from(new Set([
@@ -194,6 +197,7 @@ export async function carregarEstado(
   for (const u of usuarios) {
     const alvo = porBarbearia.get(u.barbearia_id)
     if (!alvo) continue
+    if (alvo.dono && u.origem === 'bm2_admin2') continue
     const ciclo = alvo.ciclo
     const proximoMes = ciclo.mesRef === 12 ? 1 : ciclo.mesRef + 1
     const proximoAno = ciclo.mesRef === 12 ? ciclo.anoRef + 1 : ciclo.anoRef

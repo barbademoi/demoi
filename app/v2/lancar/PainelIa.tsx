@@ -1,0 +1,336 @@
+'use client'
+
+/* eslint-disable @next/next/no-img-element */
+import { useEffect, useRef, useState } from 'react'
+import { reais } from '@/lib/bm2/formato'
+import Avatar from '@/components/bm2/Avatar'
+import Icone from '@/components/bm2/Icone'
+import type { LeituraLancamento } from '@/lib/bm2/ia'
+
+export type ComoSomar = 'dia' | 'mes'
+
+interface PessoaPainel {
+  id: string
+  nome: string
+  foto: string | null
+  /** O que está no campo agora (antes de aplicar). */
+  atual: { fat: number; com: number; atend: number }
+}
+
+const CHAVE_COMO = 'bm2-ia-como'
+
+// ── Reconhecimento de voz do navegador (Chrome/Android e Safari/iOS) ──
+interface ResultadoVoz { isFinal: boolean; 0: { transcript: string } }
+interface EventoVoz { resultIndex: number; results: ArrayLike<ResultadoVoz> }
+interface Reconhecedor {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  onresult: ((e: EventoVoz) => void) | null
+  onerror: ((e: { error: string }) => void) | null
+  onend: (() => void) | null
+  start(): void
+  stop(): void
+}
+type ConstrutorVoz = new () => Reconhecedor
+
+function construtorDeVoz(): ConstrutorVoz | null {
+  if (typeof window === 'undefined') return null
+  const w = window as unknown as { SpeechRecognition?: ConstrutorVoz; webkitSpeechRecognition?: ConstrutorVoz }
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
+}
+
+/** Reduz a foto no próprio aparelho: lado maior até 1600 px, JPEG. */
+async function reduzirFoto(arquivo: File): Promise<{ base64: string; tipo: 'image/jpeg' }> {
+  const url = URL.createObjectURL(arquivo)
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, falha) => {
+      const i = new Image()
+      i.onload = () => ok(i)
+      i.onerror = () => falha(new Error('foto'))
+      i.src = url
+    })
+    const max = 1600
+    const escala = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight))
+    const w = Math.max(1, Math.round(img.naturalWidth * escala))
+    const h = Math.max(1, Math.round(img.naturalHeight * escala))
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('canvas')
+    ctx.drawImage(img, 0, 0, w, h)
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.82)
+    return { base64: dataUrl.split(',')[1] ?? '', tipo: 'image/jpeg' }
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export default function PainelIa({
+  modo, pessoas, exibeFat, exibeCom, lancouHojeTexto, aoAplicar,
+}: {
+  modo: 'falar' | 'foto'
+  pessoas: PessoaPainel[]
+  exibeFat: boolean
+  exibeCom: boolean
+  /** "hoje às 14:32" quando já houve lançamento hoje (para avisar no modo "do dia"). */
+  lancouHojeTexto: string | null
+  aoAplicar: (leitura: LeituraLancamento, como: ComoSomar) => void
+}) {
+  const [como, setComo] = useState<ComoSomar>('dia')
+  const [texto, setTexto] = useState('')
+  const [ouvindo, setOuvindo] = useState(false)
+  const [temVoz, setTemVoz] = useState(false)
+  const [foto, setFoto] = useState<{ base64: string; tipo: 'image/jpeg'; preview: string } | null>(null)
+  const [lendo, setLendo] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const [leitura, setLeitura] = useState<LeituraLancamento | null>(null)
+  const reconhecedor = useRef<Reconhecedor | null>(null)
+  const finalRef = useRef('')
+
+  useEffect(() => {
+    setTemVoz(!!construtorDeVoz())
+    try {
+      const salvo = window.localStorage.getItem(CHAVE_COMO)
+      if (salvo === 'dia' || salvo === 'mes') setComo(salvo)
+    } catch { /* sem storage: fica o padrão */ }
+    return () => reconhecedor.current?.stop()
+  }, [])
+
+  // Trocar de modo começa do zero.
+  useEffect(() => {
+    setLeitura(null)
+    setErro(null)
+  }, [modo])
+
+  function escolherComo(c: ComoSomar) {
+    setComo(c)
+    try { window.localStorage.setItem(CHAVE_COMO, c) } catch { /* ok */ }
+  }
+
+  function alternarMicrofone() {
+    setErro(null)
+    if (ouvindo) {
+      reconhecedor.current?.stop()
+      return
+    }
+    const C = construtorDeVoz()
+    if (!C) return
+    const r = new C()
+    r.lang = 'pt-BR'
+    r.continuous = true
+    r.interimResults = true
+    finalRef.current = texto ? `${texto.trim()} ` : ''
+    r.onresult = (e) => {
+      let parcial = ''
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i]
+        if (res.isFinal) finalRef.current += `${res[0].transcript} `
+        else parcial += res[0].transcript
+      }
+      setTexto(`${finalRef.current}${parcial}`.replace(/\s+/g, ' ').trimStart())
+    }
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        setErro('O navegador não deixou usar o microfone. Libere nas configurações ou use o microfone do teclado.')
+      } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+        setErro('O microfone parou. Toque de novo para continuar.')
+      }
+    }
+    r.onend = () => setOuvindo(false)
+    reconhecedor.current = r
+    try {
+      r.start()
+      setOuvindo(true)
+    } catch {
+      setErro('Não deu para abrir o microfone agora.')
+    }
+  }
+
+  async function escolherFoto(arquivo: File | undefined) {
+    setErro(null)
+    setLeitura(null)
+    if (!arquivo) return
+    try {
+      const f = await reduzirFoto(arquivo)
+      setFoto({ ...f, preview: `data:image/jpeg;base64,${f.base64}` })
+    } catch {
+      setErro('Não deu para abrir esta foto. Tente outra.')
+    }
+  }
+
+  async function ler() {
+    setErro(null)
+    setLeitura(null)
+    reconhecedor.current?.stop()
+    setLendo(true)
+    try {
+      const corpo = modo === 'foto'
+        ? { tipo: 'foto', imagem: foto ? { base64: foto.base64, tipo: foto.tipo } : null }
+        : { tipo: 'texto', texto }
+      const r = await fetch('/api/bm2/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) {
+        setErro(j.error ?? 'Não deu para ler agora. Tente de novo.')
+        return
+      }
+      setLeitura(j.leitura as LeituraLancamento)
+    } catch {
+      setErro('Sem conexão. Tente de novo.')
+    } finally {
+      setLendo(false)
+    }
+  }
+
+  const pessoaPor = new Map(pessoas.map((p) => [p.id, p]))
+  const podeLer = !lendo && (modo === 'foto' ? !!foto : texto.trim().length >= 3)
+
+  return (
+    <section className="b2-cartao space-y-4 p-4" aria-label={modo === 'foto' ? 'Lançar por foto' : 'Lançar falando'}>
+      <div>
+        <p className="mb-2 text-[13px] font-semibold text-b2-suave">Esses números são</p>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Esses números são">
+          {([['dia', 'Do dia', 'somam no mês'], ['mes', 'Total do mês', 'trocam o que está']] as const).map(([v, t, s]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={como === v}
+              onClick={() => escolherComo(v)}
+              className={`rounded-xl border px-3 py-2.5 text-left ${como === v ? 'border-b2-ouro bg-b2-ouro/10' : 'border-b2-borda bg-b2-sup2'}`}
+            >
+              <span className="block text-[14px] font-semibold">{t}</span>
+              <span className="block text-[12px] text-b2-suave">{s}</span>
+            </button>
+          ))}
+        </div>
+        {como === 'dia' && lancouHojeTexto && (
+          <p className="mt-2 flex items-start gap-1.5 text-[12px] text-b2-alerta-texto">
+            <Icone nome="alerta" tamanho={14} className="mt-0.5 shrink-0" />
+            Já teve lançamento {lancouHojeTexto}. Se esses números já estavam nele, use &quot;Total do mês&quot; para não contar duas vezes.
+          </p>
+        )}
+      </div>
+
+      {modo === 'falar' ? (
+        <div className="space-y-3">
+          {temVoz ? (
+            <button
+              type="button"
+              onClick={alternarMicrofone}
+              className={`flex w-full items-center justify-center gap-3 rounded-2xl px-4 py-5 text-[16px] font-semibold ${ouvindo ? 'b2-pulsar bg-b2-alerta text-white' : 'bg-b2-ouro text-b2-sobre-ouro'}`}
+              aria-pressed={ouvindo}
+            >
+              <Icone nome="microfone" tamanho={24} />
+              {ouvindo ? 'Ouvindo… toque para parar' : texto ? 'Continuar falando' : 'Toque e fale os números'}
+            </button>
+          ) : (
+            <p className="rounded-xl bg-b2-sup2 px-3 py-2.5 text-[13px] text-b2-suave">
+              Toque no campo abaixo e use o <strong className="text-b2-texto">microfone do teclado</strong> para falar, ou digite.
+            </p>
+          )}
+          <label className="block">
+            <span className="mb-1 block text-[12px] font-semibold text-b2-suave">O que foi entendido (dá para corrigir)</span>
+            <textarea
+              value={texto}
+              onChange={(e) => { setTexto(e.target.value); setLeitura(null) }}
+              rows={4}
+              placeholder={`Ex.: Pedro ${exibeFat ? '820' : '410'}, Rafael 640 e 12 atendimentos, Lucas 510`}
+              className="b2-campo min-h-[104px] resize-y text-[15px] leading-snug"
+            />
+          </label>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <label className="b2-botao cursor-pointer">
+              <Icone nome="camera" tamanho={18} />Tirar foto
+              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { void escolherFoto(e.target.files?.[0]); e.target.value = '' }} />
+            </label>
+            <label className="b2-botao-2 cursor-pointer">
+              <Icone nome="imagem" tamanho={18} />Da galeria
+              <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void escolherFoto(e.target.files?.[0]); e.target.value = '' }} />
+            </label>
+          </div>
+          {foto ? (
+            <img src={foto.preview} alt="Foto para ler" className="max-h-72 w-full rounded-xl border border-b2-borda object-contain" />
+          ) : (
+            <p className="text-[13px] leading-snug text-b2-suave">
+              Fotografe o caderno, o fechamento do caixa ou o relatório do sistema. Folha inteira na tela e com luz.
+            </p>
+          )}
+        </div>
+      )}
+
+      <button type="button" className="b2-botao w-full" disabled={!podeLer} onClick={ler}>
+        {lendo ? (
+          <><span className="b2-girar inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent" aria-hidden />Lendo os números…</>
+        ) : (
+          <><Icone nome="brilho" tamanho={18} />{modo === 'foto' ? 'Ler a foto' : 'Entender os números'}</>
+        )}
+      </button>
+
+      {erro && (
+        <p role="alert" className="flex items-start gap-2 rounded-xl bg-b2-alerta/15 px-3 py-2.5 text-[14px] text-b2-alerta-texto">
+          <Icone nome="alerta" tamanho={18} className="mt-0.5 shrink-0" />{erro}
+        </p>
+      )}
+
+      {leitura && (
+        <div className="space-y-3" aria-live="polite">
+          <h3 className="text-[15px] font-bold">Confira o que a IA entendeu</h3>
+          {leitura.itens.length === 0 ? (
+            <p className="text-[14px] text-b2-suave">Não achei números de ninguém da equipe. Tente falar o nome e o valor, um de cada vez.</p>
+          ) : (
+            <ul className="space-y-2">
+              {leitura.itens.map((it) => {
+                const p = pessoaPor.get(it.barbeiro_id)
+                if (!p) return null
+                const linhas: string[] = []
+                const conta = (rot: string, lido: number | null, atual: number, dinheiro: boolean) => {
+                  if (lido == null) return
+                  const novo = como === 'dia' ? atual + lido : lido
+                  const f = (v: number) => (dinheiro ? reais(v) : String(v))
+                  linhas.push(`${rot}: ${f(lido)}${como === 'dia' && atual > 0 ? ` → mês ${f(novo)}` : ''}`)
+                }
+                if (exibeFat) conta('Faturamento', it.faturamento, p.atual.fat, true)
+                if (exibeCom) conta('Comissão', it.comissao, p.atual.com, true)
+                conta('Atendimentos', it.atendimentos, p.atual.atend, false)
+                return (
+                  <li key={it.barbeiro_id} className="flex gap-3 rounded-xl bg-b2-sup2 p-3">
+                    <Avatar nome={p.nome} foto={p.foto} tamanho={36} />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">{p.nome}{it.nome_lido && it.nome_lido.toLowerCase() !== p.nome.toLowerCase() ? <span className="font-normal text-b2-suave"> · lido &quot;{it.nome_lido}&quot;</span> : null}</p>
+                      {linhas.map((l) => <p key={l} className="b2-num text-[14px]">{l}</p>)}
+                      {it.como && <p className="mt-0.5 text-[12px] text-b2-fraco">{it.como}</p>}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {(leitura.casa.faturamento != null || leitura.casa.atendimentos != null) && (
+            <p className="rounded-xl bg-b2-sup2 px-3 py-2.5 text-[14px]">
+              Total da casa: {leitura.casa.faturamento != null && <span className="b2-num font-semibold">{reais(leitura.casa.faturamento)}</span>}
+              {leitura.casa.atendimentos != null && <span className="b2-num"> · {leitura.casa.atendimentos} atendimentos</span>}
+            </p>
+          )}
+          {leitura.nao_entendi.length > 0 && (
+            <p className="text-[13px] text-b2-alerta-texto">Não achei na equipe: {leitura.nao_entendi.map((n) => `"${n}"`).join(', ')}. Confira e digite esses à mão.</p>
+          )}
+          {leitura.aviso && <p className="text-[13px] text-b2-suave">{leitura.aviso}</p>}
+          {leitura.itens.length > 0 && (
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <button type="button" className="b2-botao" onClick={() => aoAplicar(leitura, como)}>
+                <Icone nome="ok" tamanho={18} />Colocar no lançamento
+              </button>
+              <button type="button" className="b2-botao-2 px-4" onClick={() => setLeitura(null)}>Descartar</button>
+            </div>
+          )}
+          <p className="text-[12px] text-b2-fraco">Nada é salvo ainda. Você confere os campos e toca em Salvar.</p>
+        </div>
+      )}
+    </section>
+  )
+}

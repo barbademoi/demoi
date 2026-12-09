@@ -9,6 +9,15 @@ import Avatar from '@/components/bm2/Avatar'
 import BotaoCopiar from '@/components/bm2/BotaoCopiar'
 import Icone, { type NomeIcone } from '@/components/bm2/Icone'
 import TrocarTema from '@/components/bm2/TrocarTema'
+import { createAdminClient } from '@/lib/supabase/admin'
+import CartaoTv from './CartaoTv'
+import AtivarAvisos from '@/components/bm2/AtivarAvisos'
+
+const NOVIDADES: { href: string; rotulo: string; detalhe: string; icone: NomeIcone }[] = [
+  { href: '/v2/pergunte', rotulo: 'Pergunte ao BarberMeta', detalhe: 'Respostas com os números da casa', icone: 'conversa' },
+  { href: '/v2/retrospectiva', rotulo: 'Retrospectiva', detalhe: 'O mês e o ano em números, para os stories', icone: 'filme' },
+  { href: '/v2/equipe?aba=niveis', rotulo: 'Níveis e missões', detalhe: 'Júnior, pleno e sênior de cada barbeiro', icone: 'nivel' },
+]
 
 const ATALHOS: { href: string; rotulo: string; icone: NomeIcone }[] = [
   { href: '/dashboard/metas', rotulo: 'Editar metas', icone: 'metas' },
@@ -20,14 +29,6 @@ const ATALHOS: { href: string; rotulo: string; icone: NomeIcone }[] = [
   { href: '/dashboard/fechar-mes', rotulo: 'Fechar o mês', icone: 'ok' },
 ]
 
-const VEM_AI = [
-  'Lançar falando: você fala o total de cada um e o app preenche',
-  'Foto do caderno: tira a foto e o app lê os números',
-  'Pergunte ao BarberMeta: "quem mais cresceu este mês?"',
-  'Modo TV: o ranking na tela da barbearia',
-  'Missões da semana e níveis do barbeiro',
-  'Retrospectiva do mês para mandar no grupo',
-]
 
 export default async function MaisV2() {
   const supabase = createClient()
@@ -42,6 +43,10 @@ export default async function MaisV2() {
     .eq('barbearia_id', b.id)
     .eq('ativo', true)
     .order('nome')
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin: any = createAdminClient()
+  const { data: cfg } = await admin.from('bm2_barbearias').select('tv_token, tv_mostrar_valores').eq('barbearia_id', b.id).maybeSingle()
+
   const barbeiros = ((barbeirosRaw ?? []) as { id: string; nome: string; foto_url: string | null; link_codigo: string | null; tipo: string | null }[])
     .filter((x) => x.tipo !== 'recepcionista' && x.link_codigo)
 
@@ -49,6 +54,14 @@ export default async function MaisV2() {
     <main className="b2-entra">
       <Cabecalho titulo="Mais" subtitulo={b.nome} />
       <div className="space-y-4 px-4">
+        <AtivarAvisos
+          alvo="dono"
+          itens={[
+            'Entre o dia 10 e o 20: quem está bem abaixo do ritmo da meta.',
+            'No início do mês: a retrospectiva do mês que fechou.',
+          ]}
+        />
+
         <section className="b2-cartao p-4" aria-labelledby="t-aparencia">
           <h2 id="t-aparencia" className="mb-3 font-semibold">Aparência</h2>
           <TrocarTema />
@@ -93,11 +106,22 @@ export default async function MaisV2() {
           </section>
         )}
 
-        <section className="b2-cartao p-4" aria-labelledby="t-vem">
-          <h2 id="t-vem" className="font-semibold">O que vem aí no 2.0</h2>
-          <ul className="mt-2 space-y-1.5 text-[13px] text-b2-suave">
-            {VEM_AI.map((t) => (
-              <li key={t} className="flex gap-2"><span className="text-b2-ouro-texto" aria-hidden>•</span>{t}</li>
+        <CartaoTv site={SITE} tokenInicial={cfg?.tv_token ?? null} valoresInicial={!!cfg?.tv_mostrar_valores} />
+
+        <section className="b2-cartao overflow-hidden" aria-labelledby="t-novo">
+          <h2 id="t-novo" className="px-4 pb-1 pt-4 font-semibold">Do 2.0</h2>
+          <ul className="divide-y divide-b2-borda">
+            {NOVIDADES.map((a) => (
+              <li key={a.href}>
+                <Link href={a.href} className="flex min-h-[52px] items-center gap-3 px-4 py-3 text-[14px]">
+                  <Icone nome={a.icone} tamanho={20} className="text-b2-ouro-texto" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{a.rotulo}</span>
+                    <span className="block text-[12px] text-b2-suave">{a.detalhe}</span>
+                  </span>
+                  <Icone nome="seta" tamanho={18} className="text-b2-fraco" />
+                </Link>
+              </li>
             ))}
           </ul>
         </section>

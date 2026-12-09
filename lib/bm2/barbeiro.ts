@@ -18,6 +18,7 @@ import { lerExcecoesCalendario } from '@/lib/operacao/excecoes'
 import { valorBase } from '@/lib/modoMeta'
 import type { MetaIndividual } from '@/types/database'
 import { barbeariaTemBm2 } from './acesso'
+import { carregarMesesPassados, nivelEMissoes, type ResumoNivel, type Missao } from './conquistas'
 import { montarCalendario, lerFotos, type Calendario, type ProjecaoResumo } from './dono'
 import {
   situacaoFaixa, porDia, curvaAcumulada, retaDaMeta, sequenciaNoRitmo, ritmoAteHoje,
@@ -30,7 +31,7 @@ type Db = any
 export interface TelaBarbeiro {
   barbeiro: { id: string; nome: string; foto: string | null; codigo: string; recepcao: boolean }
   barbearia: { nome: string; logoUrl: string | null }
-  ciclo: { label: string }
+  ciclo: { label: string; mes: number; ano: number }
   rotuloBase: 'comissão' | 'faturamento'
   calendario: Calendario
   valor: number
@@ -61,6 +62,8 @@ export interface TelaBarbeiro {
   }
   pontos: { meus: number; posicao: number; total: number; minimo: number; podeLancar: boolean } | null
   premio: { jaGarantido: number; proximo: { faixa: string; valor: number; falta: number } | null } | null
+  nivel: ResumoNivel
+  missoes: Missao[]
 }
 
 export type ResultadoTelaBarbeiro =
@@ -111,11 +114,12 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
   const valor = meuItem?.comissao ?? 0
 
   const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
-  const [gam, fotos, { data: fotoHoje }, historico] = await Promise.all([
+  const [gam, fotos, { data: fotoHoje }, historico, passadosPor] = await Promise.all([
     carregarGamificacao(db, { barbeariaId: b.id, mes, ano, ciclo, ehPeriodoAtual: true, hoje, barbeiros, ranking, garantirCampanha: false }),
     lerFotos(db, b.id, [eu.id], ciclo),
     db.from('lancamentos_diarios').select('id').eq('barbearia_id', b.id).eq('data', hojeIso).limit(1),
     buscarHistoricoMeses(db, eu.id, mes, ano, 4, diaFechamento),
+    carregarMesesPassados(db, b.id, mes, ano, 6, eu.id),
   ])
 
   const lancouHoje = ((fotoHoje ?? []) as unknown[]).length > 0
@@ -199,17 +203,30 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
     : null
 
   const nomesFaixa: Record<string, string> = { bronze: 'Bronze', prata: 'Prata', ouro: 'Ouro' }
+  const anterior = comparativo.porBarbeiro[eu.id]?.anterior ?? 0
+  const sequencia = alvoReta > 0 ? sequenciaNoRitmo(curva, reta, marcas) : 0
+  const atendimentos = meuItem?.atendimentosMes ?? 0
+  const { nivel, missoes } = nivelEMissoes({
+    passados: passadosPor.get(eu.id) ?? [],
+    valor,
+    situacao,
+    anterior,
+    atendimentos,
+    atendimentosMesPassado: historico.length >= 2 ? historico[historico.length - 2].atendimentos : null,
+    sequencia,
+    rotuloBase: base === 'faturamento' ? 'faturamento' : 'comissão',
+  })
 
   return {
     tipo: 'ok',
     tela: {
       barbeiro: { id: eu.id, nome: eu.nome, foto: eu.foto_url ?? null, codigo: eu.link_codigo, recepcao: ehRecepcao },
       barbearia: { nome: b.nome, logoUrl: b.logo_url ?? null },
-      ciclo: { label: ciclo.label },
+      ciclo: { label: ciclo.label, mes, ano },
       rotuloBase: base === 'faturamento' ? 'faturamento' : 'comissão',
       calendario,
       valor,
-      atendimentos: meuItem?.atendimentosMes ?? 0,
+      atendimentos,
       situacao,
       trabalho,
       porDia: porDia(situacao.falta, trabalho.restantes),
@@ -217,12 +234,12 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
       projecao: p && p.temProjecao
         ? { esperado: p.esperado, conservador: p.faixa?.conservador ?? null, otimista: p.faixa?.otimista ?? null, confianca: p.confianca, cicloFechado: p.cicloFechado }
         : null,
-      anterior: comparativo.porBarbeiro[eu.id]?.anterior ?? 0,
+      anterior,
       labelAnterior: comparativo.labelAnterior,
       hoje: ganhoHoje,
       curva,
       reta,
-      sequencia: alvoReta > 0 ? sequenciaNoRitmo(curva, reta, marcas) : 0,
+      sequencia,
       historico,
       rival,
       casa: autonomo
@@ -239,6 +256,8 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
           },
       pontos,
       premio,
+      nivel,
+      missoes,
     },
   }
 }

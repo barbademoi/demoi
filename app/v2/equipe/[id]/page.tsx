@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { carregarPainelDono } from '@/lib/bm2/dono'
+import { carregarMesesPassados, nivelEMissoes } from '@/lib/bm2/conquistas'
 import TelaBarbeiroDono from './TelaBarbeiroDono'
 
 export default async function BarbeiroV2({ params }: { params: { id: string } }) {
@@ -11,5 +12,16 @@ export default async function BarbeiroV2({ params }: { params: { id: string } })
   if (!p) redirect('/dashboard?v1=1')
   const b = p.equipe.find((x) => x.id === params.id)
   if (!b) notFound()
-  return <TelaBarbeiroDono p={p} b={b} />
+  const passados = await carregarMesesPassados(supabase, p.barbearia.id, p.ciclo.mes, p.ciclo.ano, 6, b.id)
+  const conquistas = nivelEMissoes({
+    passados: passados.get(b.id) ?? [],
+    valor: b.valor,
+    situacao: b.situacao,
+    anterior: b.anterior,
+    atendimentos: b.atendimentos,
+    atendimentosMesPassado: b.historico.length >= 2 ? b.historico[b.historico.length - 2].atendimentos : null,
+    sequencia: b.sequencia,
+    rotuloBase: p.modo.rotuloBase,
+  })
+  return <TelaBarbeiroDono p={p} b={b} conquistas={conquistas} />
 }

@@ -8,6 +8,9 @@ import Historico from '@/components/bm2/Historico'
 import Avatar from '@/components/bm2/Avatar'
 import Icone from '@/components/bm2/Icone'
 import TrocarTema from '@/components/bm2/TrocarTema'
+import AtivarAvisos from '@/components/bm2/AtivarAvisos'
+import { CartaoNivel, CartaoMissoes } from '@/components/bm2/Conquistas'
+import { nomeMes } from '@/lib/bm2/retrospectiva'
 import type { TelaBarbeiro } from '@/lib/bm2/barbeiro'
 
 export default function TelaBarbeiroV2({ t }: { t: TelaBarbeiro }) {
@@ -126,6 +129,22 @@ export default function TelaBarbeiroV2({ t }: { t: TelaBarbeiro }) {
           </p>
         )}
 
+        {/* ── Retrospectiva (primeira semana do mês) ── */}
+        {t.calendario.indiceHoje >= 0 && t.calendario.indiceHoje <= 6 && (
+          <Link href={`/b2/${encodeURIComponent(t.barbeiro.codigo)}/retrospectiva`} className="b2-cartao flex items-center gap-3 p-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome="filme" tamanho={22} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">Seu {nomeMes(t.ciclo.mes - 1)} em resumo</span>
+              <span className="block text-[13px] text-b2-suave">Veja e poste nos stories</span>
+            </span>
+            <Icone nome="seta" tamanho={18} className="text-b2-fraco" />
+          </Link>
+        )}
+
+        {/* ── Missões e nível ── */}
+        <CartaoMissoes missoes={t.missoes} />
+        <CartaoNivel n={t.nivel} />
+
         {/* ── Prêmio ── */}
         {t.premio && (t.premio.jaGarantido > 0 || t.premio.proximo) && (
           <section className="b2-cartao p-4" aria-labelledby="t-premio">
@@ -193,6 +212,20 @@ export default function TelaBarbeiroV2({ t }: { t: TelaBarbeiro }) {
             </p>
           </section>
         )}
+
+        <AtivarAvisos
+          alvo="barbeiro"
+          codigo={t.barbeiro.codigo}
+          itens={[
+            'Toda manhã de trabalho: quanto falta e quanto é por dia.',
+            'Na hora em que você bate uma faixa.',
+            'No início do mês: a sua retrospectiva.',
+          ]}
+        />
+
+        <Link href={`/b2/${encodeURIComponent(t.barbeiro.codigo)}/retrospectiva`} className="b2-botao-2 w-full">
+          <Icone nome="filme" tamanho={18} />Retrospectiva do mês passado
+        </Link>
 
         <section className="b2-cartao p-4">
           <h2 className="mb-3 text-[15px] font-semibold">Aparência</h2>

@@ -158,14 +158,16 @@ export async function lerFotos(db: Db, barbeariaId: string, ids: string[], ciclo
   return fotos
 }
 
+export interface BarbeariaPainel {
+  id: string; nome: string; logo_url: string | null; dia_fechamento: number | null
+  mostrar_ticket_medio: boolean | null; mostrar_faturamento_geral: boolean | null
+  dias_trabalho_padrao: number | null; dias_trabalhados: { dia: string; ativo: boolean }[] | null
+  modo_meta: ModoMeta | null; base_meta: BaseMeta | null
+}
+
 type UsuarioBarbearia = {
   barbearia_id: string
-  barbearias: {
-    id: string; nome: string; logo_url: string | null; dia_fechamento: number | null
-    mostrar_ticket_medio: boolean | null; mostrar_faturamento_geral: boolean | null
-    dias_trabalho_padrao: number | null; dias_trabalhados: { dia: string; ativo: boolean }[] | null
-    modo_meta: ModoMeta | null; base_meta: BaseMeta | null
-  } | null
+  barbearias: BarbeariaPainel | null
 }
 
 export async function lerBarbeariaDoUsuario(db: Db, userId: string): Promise<UsuarioBarbearia['barbearias']> {
@@ -177,12 +179,27 @@ export async function lerBarbeariaDoUsuario(db: Db, userId: string): Promise<Usu
   return ((data as UsuarioBarbearia | null)?.barbearias) ?? null
 }
 
+const COLUNAS_BARBEARIA = 'id, nome, logo_url, dia_fechamento, mostrar_ticket_medio, mostrar_faturamento_geral, dias_trabalho_padrao, dias_trabalhados, modo_meta, base_meta'
+
+/** A mesma linha de lerBarbeariaDoUsuario, pelo id (Modo TV, agendador). */
+export async function lerBarbeariaPorId(db: Db, barbeariaId: string): Promise<BarbeariaPainel | null> {
+  const { data } = await db.from('barbearias').select(COLUNAS_BARBEARIA).eq('id', barbeariaId).maybeSingle()
+  return (data as BarbeariaPainel | null) ?? null
+}
+
 /** Tudo o que a tela Hoje e a Equipe precisam, do ciclo corrente. */
 export async function carregarPainelDono(db: Db, userId: string): Promise<PainelDono | null> {
   const b = await lerBarbeariaDoUsuario(db, userId)
   if (!b) return null
+  return carregarPainelDaBarbearia(db, b)
+}
 
-  const hoje = hojeBrasil()
+/**
+ * O painel a partir da linha da barbearia. Com o cliente do dono, vale o RLS;
+ * com o cliente de serviço (TV, agendador), quem chama já conferiu o acesso.
+ */
+export async function carregarPainelDaBarbearia(db: Db, b: BarbeariaPainel, hojeFixo?: Date): Promise<PainelDono> {
+  const hoje = hojeFixo ?? hojeBrasil()
   const diaFechamento = b.dia_fechamento ?? 1
   const ciclo = cicloAtual(diaFechamento, hoje)
   const mes = ciclo.mesRef

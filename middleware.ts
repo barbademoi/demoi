@@ -64,6 +64,7 @@ export function classificar(pathname: string): Rota {
     pathname === '/' ||
     // manifesto do app (o Safari busca antes do login, ao adicionar à tela de início)
     pathname === '/manifest.webmanifest' ||
+    pathname === '/v2/manifest.webmanifest' ||
     // Demôi Fire: página de instalar, manifesto e service worker dos avisos
     // (a Central em si fica em /admin/vendas e segue protegida)
     pathname === '/fire' ||
@@ -79,6 +80,8 @@ export function classificar(pathname: string): Rota {
     // /b2/ é a mesma coisa na tela do BarberMeta 2.0.
     pathname.startsWith('/b/') ||
     pathname.startsWith('/b2/') ||
+    // Modo TV do 2.0: tela da barbearia, o token no endereço é o segredo.
+    pathname.startsWith('/tv/') ||
     // Avaliação do cliente.
     pathname.startsWith('/c/') ||
     // Roleta pública (o cliente escaneia o QR). NÃO cobre /dashboard/brindoleta

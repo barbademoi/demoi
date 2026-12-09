@@ -9,8 +9,10 @@ import Historico from '@/components/bm2/Historico'
 import BotaoCopiar from '@/components/bm2/BotaoCopiar'
 import Icone from '@/components/bm2/Icone'
 import type { PainelDono, BarbeiroPainel } from '@/lib/bm2/dono'
+import type { ResumoNivel, Missao } from '@/lib/bm2/conquistas'
+import { CartaoNivel, CartaoMissoes } from '@/components/bm2/Conquistas'
 
-export default function TelaBarbeiroDono({ p, b }: { p: PainelDono; b: BarbeiroPainel }) {
+export default function TelaBarbeiroDono({ p, b, conquistas }: { p: PainelDono; b: BarbeiroPainel; conquistas: { nivel: ResumoNivel; missoes: Missao[] } }) {
 
   const s = b.situacao
   const posicao = p.equipe.findIndex((x) => x.id === b.id) + 1
@@ -74,6 +76,9 @@ export default function TelaBarbeiroDono({ p, b }: { p: PainelDono; b: BarbeiroP
             />
           </section>
         )}
+
+        <CartaoMissoes missoes={conquistas.missoes} titulo="Missões dele no mês" />
+        <CartaoNivel n={conquistas.nivel} titulo="Nível" />
 
         {b.historico.length > 1 && (
           <section className="b2-cartao p-4">

@@ -6,6 +6,8 @@ import { NOMES_FAIXA, type NomeFaixa } from '@/lib/bm2/numeros'
 import { reais, variacao, primeiroNome, pct } from '@/lib/bm2/formato'
 import Avatar from '@/components/bm2/Avatar'
 import Icone from '@/components/bm2/Icone'
+import { SeloNivel } from '@/components/bm2/Conquistas'
+import type { Nivel } from '@/lib/bm2/conquistas'
 
 export interface LinhaEquipeV2 {
   id: string
@@ -24,17 +26,24 @@ export interface LinhaEquipeV2 {
   temRitmo: boolean
   sequencia: number
   pontos: number
+  nivel: Nivel
+  nivelMedia: number
+  missoesFeitas: number
+  missoesTotal: number
+  proximoNivel: string | null
 }
 
-type Aba = 'meta' | 'evolucao' | 'ritmo' | 'pontos'
+export type Aba = 'meta' | 'evolucao' | 'ritmo' | 'niveis' | 'pontos'
+const PESO_NIVEL: Record<Nivel, number> = { senior: 3, pleno: 2, junior: 1, novo: 0 }
 
 /** As quatro visões da equipe. Trocar de aba só reordena: a cor segue a pessoa. */
-export default function AbasEquipe({ linhas, temCampanha, labelAnterior }: { linhas: LinhaEquipeV2[]; temCampanha: boolean; labelAnterior: string }) {
-  const [aba, setAba] = useState<Aba>('meta')
+export default function AbasEquipe({ linhas, temCampanha, labelAnterior, abaInicial = 'meta' }: { linhas: LinhaEquipeV2[]; temCampanha: boolean; labelAnterior: string; abaInicial?: Aba }) {
+  const [aba, setAba] = useState<Aba>(abaInicial === 'pontos' && !temCampanha ? 'meta' : abaInicial)
   const abas: { id: Aba; rotulo: string }[] = [
     { id: 'meta', rotulo: 'Meta' },
     { id: 'evolucao', rotulo: 'Evolução' },
     { id: 'ritmo', rotulo: 'Ritmo' },
+    { id: 'niveis', rotulo: 'Níveis' },
     ...(temCampanha ? [{ id: 'pontos' as Aba, rotulo: 'Pontos' }] : []),
   ]
 
@@ -44,6 +53,7 @@ export default function AbasEquipe({ linhas, temCampanha, labelAnterior }: { lin
     if (aba === 'evolucao') l.sort((a, b) => evol(b) - evol(a))
     if (aba === 'ritmo') l.sort((a, b) => (a.temRitmo ? a.razao : 9) - (b.temRitmo ? b.razao : 9))
     if (aba === 'pontos') l.sort((a, b) => b.pontos - a.pontos)
+    if (aba === 'niveis') l.sort((a, b) => PESO_NIVEL[b.nivel] - PESO_NIVEL[a.nivel] || b.nivelMedia - a.nivelMedia || b.missoesFeitas - a.missoesFeitas)
     return l
   }, [linhas, aba])
 
@@ -57,7 +67,7 @@ export default function AbasEquipe({ linhas, temCampanha, labelAnterior }: { lin
             type="button"
             aria-selected={aba === a.id}
             onClick={() => setAba(a.id)}
-            className={`min-h-[40px] rounded-xl text-[13px] font-semibold transition ${aba === a.id ? 'bg-b2-sup text-b2-texto shadow' : 'text-b2-suave'}`}
+            className={`min-h-[40px] rounded-xl text-[12px] font-semibold transition ${aba === a.id ? 'bg-b2-sup text-b2-texto shadow' : 'text-b2-suave'}`}
           >
             {a.rotulo}
           </button>
@@ -69,6 +79,7 @@ export default function AbasEquipe({ linhas, temCampanha, labelAnterior }: { lin
         {aba === 'evolucao' && `Comparado ao mesmo ponto ${labelAnterior ? `de ${labelAnterior}` : 'do mês passado'}.`}
         {aba === 'ritmo' && 'Quem está mais atrás do ritmo da primeira faixa aparece primeiro.'}
         {aba === 'pontos' && 'Pontos da campanha do mês.'}
+        {aba === 'niveis' && 'Nível pelos últimos 6 meses (quantas vezes bateu a meta) e missões deste mês.'}
       </p>
 
       <ol className="space-y-2" role="tabpanel">
@@ -121,6 +132,7 @@ function Destaque({ b, aba }: { b: LinhaEquipeV2; aba: Aba }) {
     )
   }
   if (aba === 'pontos') return <span className="b2-num text-[15px] font-semibold">{b.pontos} pts</span>
+  if (aba === 'niveis') return <SeloNivel nivel={b.nivel} />
   return <span className="b2-num text-[15px] font-semibold">{reais(b.valor)}</span>
 }
 
@@ -145,6 +157,14 @@ function Detalhe({ b, aba }: { b: LinhaEquipeV2; aba: Aba }) {
       <p className="mt-0.5 text-[12px] text-b2-suave">
         {b.proxima ? <>Precisa de <span className="b2-num text-b2-texto">{reais(b.porDia)}</span> por dia para o {NOMES_FAIXA[b.proxima.nome]}</> : b.temMeta ? 'Bateu todas as faixas' : 'Sem meta cadastrada'}
         {b.sequencia >= 2 ? ` · ${b.sequencia} lançamentos no ritmo` : ''}
+      </p>
+    )
+  }
+  if (aba === 'niveis') {
+    return (
+      <p className="mt-0.5 text-[12px] text-b2-suave">
+        Missões: <span className="b2-num text-b2-texto">{b.missoesFeitas}/{b.missoesTotal}</span>
+        {b.proximoNivel ? ` · ${b.proximoNivel}` : ' · no topo'}
       </p>
     )
   }

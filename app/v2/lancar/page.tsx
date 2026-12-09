@@ -4,6 +4,7 @@ import { cicloAtual, hojeBrasil } from '@/lib/ciclo'
 import { estaFechado } from '@/lib/mesFechado'
 import { valorBase, mostraFaturamento, mostraComissao } from '@/lib/modoMeta'
 import { lerBarbeariaDoUsuario } from '@/lib/bm2/dono'
+import { temIa } from '@/lib/bm2/ia'
 import Cabecalho from '@/components/bm2/Cabecalho'
 import LancarCliente, { type BarbeiroLancar } from './LancarCliente'
 
@@ -22,13 +23,13 @@ export default async function LancarV2() {
   const [{ data: barbeirosRaw }, { data: lancRaw }, { data: metaRaw }, trava] = await Promise.all([
     supabase.from('barbeiros').select('id, nome, foto_url, tipo').eq('barbearia_id', b.id).eq('ativo', true).order('nome'),
     supabase.from('lancamentos')
-      .select('barbeiro_id, comissao_acumulada, valor_faturamento, valor_comissao, numero_atendimentos')
+      .select('barbeiro_id, comissao_acumulada, valor_faturamento, valor_comissao, numero_atendimentos, updated_at')
       .eq('barbearia_id', b.id).eq('mes', mes).eq('ano', ano),
     supabase.from('metas').select('id, faturamento_acumulado, numero_atendimentos').eq('barbearia_id', b.id).eq('mes', mes).eq('ano', ano).maybeSingle(),
     estaFechado(supabase, b.id, mes, ano),
   ])
 
-  type L = { barbeiro_id: string; comissao_acumulada: number | null; valor_faturamento: number | null; valor_comissao: number | null; numero_atendimentos: number | null }
+  type L = { barbeiro_id: string; comissao_acumulada: number | null; valor_faturamento: number | null; valor_comissao: number | null; numero_atendimentos: number | null; updated_at: string | null }
   const lanc = new Map<string, L>(((lancRaw ?? []) as L[]).map((l) => [l.barbeiro_id, l]))
 
   // Mesma leitura do lançamento do 1.0: sem a coluna própria, o espelho vale
@@ -50,6 +51,13 @@ export default async function LancarV2() {
     })
     .sort((a, z) => Number(a.recepcao) - Number(z.recepcao))
 
+  // Último lançamento de hoje (horário de Brasília), para o aviso do "do dia".
+  const ultimo = ((lancRaw ?? []) as L[]).reduce<string | null>((m, l) => (l.updated_at && (!m || l.updated_at > m) ? l.updated_at : m), null)
+  const diaSP = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+  const lancouHojeTexto = ultimo && diaSP(new Date(ultimo)) === diaSP(new Date())
+    ? `hoje às ${new Date(ultimo).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}`
+    : null
+
   const meta = metaRaw as { id: string; faturamento_acumulado: number | null; numero_atendimentos: number | null } | null
 
   return (
@@ -66,6 +74,8 @@ export default async function LancarV2() {
         barbeiros={barbeiros}
         faturamentoCasa={Number(meta?.faturamento_acumulado) || 0}
         atendimentosCasa={Number(meta?.numero_atendimentos) || 0}
+        lancouHojeTexto={lancouHojeTexto}
+        iaLigada={temIa()}
       />
     </main>
   )

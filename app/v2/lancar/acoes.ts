@@ -1,0 +1,61 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { definirAcumuladoMes } from '@/app/dashboard/lancamento-diario/actions'
+import { valorBase } from '@/lib/modoMeta'
+import { quemEhDonoBm2 } from '@/lib/bm2/servidor'
+import { lerFaixasDoMes, novasConquistas, textoConquista } from '@/lib/bm2/conquistasLancamento'
+import { avisarConquistas } from '@/lib/bm2/avisosServidor'
+
+type Item = {
+  barbeiro_id: string
+  valor_faturamento: number | null
+  valor_comissao: number | null
+  numero_atendimentos: number
+}
+
+export type ResultadoSalvarV2 =
+  | { error: string }
+  | { ok: true; preservados: number; comemoracoes: string[] }
+
+/**
+ * Salva o lançamento do 2.0 pela MESMA ação do 1.0 (definirAcumuladoMes) e,
+ * depois, vê quem subiu de faixa: vira a comemoração na tela e o aviso no
+ * celular do barbeiro (só nos aparelhos que ativaram os avisos pelo 2.0).
+ */
+export async function salvarLancamentoV2(
+  itens: Item[],
+  faturamentoCasa: number,
+  atendimentosCasa: number,
+  mes: number,
+  ano: number,
+): Promise<ResultadoSalvarV2> {
+  const quem = await quemEhDonoBm2()
+  if (!quem.ok) return { error: quem.erro }
+  const { db, barbearia: b } = quem
+
+  const antes = await lerFaixasDoMes(db, b.id, mes, ano)
+  const res = await definirAcumuladoMes(itens, faturamentoCasa, atendimentosCasa, mes, ano)
+  if (res && 'error' in res && res.error) return { error: res.error }
+
+  const depois = await lerFaixasDoMes(db, b.id, mes, ano)
+  const conquistas = novasConquistas(antes, depois)
+
+  let comemoracoes: string[] = []
+  if (conquistas.length > 0) {
+    const { data: nomesRaw } = await db.from('barbeiros').select('id, nome').eq('barbearia_id', b.id)
+    const nomePor = new Map(((nomesRaw ?? []) as { id: string; nome: string }[]).map((x) => [x.id, x.nome]))
+    comemoracoes = conquistas.map((c) => textoConquista(c, c.barbeiroId ? nomePor.get(c.barbeiroId) ?? null : null))
+    await avisarConquistas({
+      barbeariaId: b.id,
+      mes,
+      ano,
+      rotuloBase: valorBase(b.modo_meta, b.base_meta) === 'faturamento' ? 'faturamento' : 'comissão',
+      conquistas,
+    })
+  }
+
+  revalidatePath('/v2')
+  revalidatePath('/v2/equipe')
+  return { ok: true, preservados: (res as { preservados?: number })?.preservados ?? 0, comemoracoes }
+}

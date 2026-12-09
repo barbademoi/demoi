@@ -1,12 +1,14 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useMemo, useRef, useState, useTransition, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { definirAcumuladoMes } from '@/app/dashboard/lancamento-diario/actions'
 import { lerReais, reais } from '@/lib/bm2/formato'
 import Avatar from '@/components/bm2/Avatar'
-import Icone from '@/components/bm2/Icone'
+import Icone, { type NomeIcone } from '@/components/bm2/Icone'
+import type { LeituraLancamento } from '@/lib/bm2/ia'
+import { salvarLancamentoV2 } from './acoes'
+import PainelIa, { type ComoSomar } from './PainelIa'
 
 export interface BarbeiroLancar {
   id: string
@@ -19,6 +21,13 @@ export interface BarbeiroLancar {
 }
 
 type Campos = { fat: string; com: string; atend: string }
+type Modo = 'digitar' | 'falar' | 'foto'
+
+const MODOS: { id: Modo; rotulo: string; icone: NomeIcone }[] = [
+  { id: 'digitar', rotulo: 'Digitar', icone: 'teclado' },
+  { id: 'falar', rotulo: 'Falar', icone: 'microfone' },
+  { id: 'foto', rotulo: 'Foto', icone: 'camera' },
+]
 
 const NUM = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
 const paraCampo = (v: number) => (v > 0 ? NUM.format(v) : '')
@@ -28,13 +37,14 @@ const lerInteiro = (t: string) => {
 }
 
 /**
- * Lançamento do 2.0: o dono copia do sistema dele o TOTAL do mês de cada um.
- * Grava pela mesma ação do lançamento do 1.0 (definirAcumuladoMes), com a
- * mesma proteção contra zerar quem já tinha valor e a mesma foto do dia.
- * O BarberMeta não calcula comissão: ele só guarda o que o dono digitou.
+ * Lançamento do 2.0: o dono copia do sistema dele o TOTAL do mês de cada um,
+ * ou fala/fotografa e a IA preenche os campos para ele conferir.
+ * Grava pela mesma ação do lançamento do 1.0 (definirAcumuladoMes, via
+ * salvarLancamentoV2), com a mesma proteção contra zerar quem já tinha valor.
+ * O BarberMeta não calcula comissão: ele só guarda o que o dono confirmou.
  */
 export default function LancarCliente({
-  mes, ano, fechado, temMeta, exibeFat, exibeCom, base, barbeiros, faturamentoCasa, atendimentosCasa,
+  mes, ano, fechado, temMeta, exibeFat, exibeCom, base, barbeiros, faturamentoCasa, atendimentosCasa, lancouHojeTexto, iaLigada,
 }: {
   mes: number
   ano: number
@@ -46,8 +56,14 @@ export default function LancarCliente({
   barbeiros: BarbeiroLancar[]
   faturamentoCasa: number
   atendimentosCasa: number
+  lancouHojeTexto: string | null
+  iaLigada: boolean
 }) {
   const router = useRouter()
+  const [modo, setModo] = useState<Modo>('digitar')
+  const [daIa, setDaIa] = useState<Set<string>>(new Set())
+  const [festa, setFesta] = useState<string[]>([])
+  const listaRef = useRef<HTMLUListElement>(null)
   const [salvando, iniciar] = useTransition()
   const [campos, setCampos] = useState<Record<string, Campos>>(() =>
     Object.fromEntries(barbeiros.map((b) => [b.id, { fat: paraCampo(b.faturamento), com: paraCampo(b.comissao), atend: b.atendimentos > 0 ? String(b.atendimentos) : '' }])),
@@ -82,6 +98,54 @@ export default function LancarCliente({
     setCampos((c) => ({ ...c, [id]: { ...c[id], [campo]: valor } }))
   }
 
+  /** Põe nos campos o que a IA leu. "dia" soma no que já está; "mes" troca. */
+  function aplicarLeitura(l: LeituraLancamento, como: ComoSomar) {
+    const tocados = new Set<string>()
+    let somaFatLido = 0, somaAtendLido = 0
+    setCampos((atual) => {
+      const novo = { ...atual }
+      for (const it of l.itens) {
+        const c = novo[it.barbeiro_id]
+        if (!c) continue
+        tocados.add(it.barbeiro_id)
+        const junta = (txt: string, lido: number | null, inteiro: boolean) => {
+          if (lido == null) return txt
+          const antes = inteiro ? lerInteiro(txt) : (lerReais(txt) ?? 0)
+          const v = como === 'dia' ? antes + lido : lido
+          return inteiro ? (v > 0 ? String(Math.round(v)) : '') : paraCampo(Math.round(v * 100) / 100)
+        }
+        if (it.faturamento != null) somaFatLido += it.faturamento
+        if (it.atendimentos != null) somaAtendLido += it.atendimentos
+        novo[it.barbeiro_id] = {
+          fat: exibeFat ? junta(c.fat, it.faturamento, false) : c.fat,
+          com: exibeCom ? junta(c.com, it.comissao, false) : c.com,
+          atend: junta(c.atend, it.atendimentos, true),
+        }
+      }
+      return novo
+    })
+    // Total da casa: o lido manda; sem ele, a casa segue a soma da equipe
+    // (e, se o dono já tinha mexido, no "do dia" soma o que entrou agora).
+    if (l.casa.faturamento != null) {
+      const antes = lerReais(fatCasaMostrado) ?? 0
+      setFatCasa(paraCampo(como === 'dia' ? antes + l.casa.faturamento : l.casa.faturamento))
+      setFatCasaTocado(true)
+    } else if (fatCasaTocado && como === 'dia' && somaFatLido > 0) {
+      setFatCasa(paraCampo((lerReais(fatCasa) ?? 0) + somaFatLido))
+    }
+    if (l.casa.atendimentos != null) {
+      const antes = lerInteiro(atendCasaMostrado)
+      setAtendCasa(String(como === 'dia' ? antes + l.casa.atendimentos : l.casa.atendimentos))
+      setAtendCasaTocado(true)
+    } else if (atendCasaTocado && como === 'dia' && somaAtendLido > 0) {
+      setAtendCasa(String(lerInteiro(atendCasa) + somaAtendLido))
+    }
+    setDaIa(tocados)
+    setModo('digitar')
+    setMsg({ ok: true, texto: `Preenchi ${tocados.size} ${tocados.size === 1 ? 'pessoa' : 'pessoas'} (marcadas com ✦). Confira os campos e toque em Salvar.` })
+    requestAnimationFrame(() => listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+
   function salvar() {
     setMsg(null)
     const itens = barbeiros.map((b) => {
@@ -96,12 +160,14 @@ export default function LancarCliente({
     const fatNum = lerReais(fatCasaMostrado) ?? 0
     const atendNum = lerInteiro(atendCasaMostrado)
     iniciar(async () => {
-      const res = await definirAcumuladoMes(itens, fatNum, atendNum, mes, ano)
-      if (res && 'error' in res && res.error) {
+      const res = await salvarLancamentoV2(itens, fatNum, atendNum, mes, ano)
+      if ('error' in res) {
         setMsg({ ok: false, texto: res.error })
         return
       }
-      const preservados = (res as { preservados?: number })?.preservados ?? 0
+      const preservados = res.preservados
+      setDaIa(new Set())
+      if (res.comemoracoes.length > 0) setFesta(res.comemoracoes)
       setMsg({
         ok: true,
         texto: preservados > 0
@@ -117,15 +183,47 @@ export default function LancarCliente({
 
   return (
     <div className="space-y-4 px-4">
-      <div className="flex gap-2" role="group" aria-label="Jeito de lançar">
-        <span className="whitespace-nowrap rounded-full bg-b2-ouro px-3 py-1.5 text-[13px] font-semibold text-b2-sobre-ouro">Digitar</span>
-        <span className="whitespace-nowrap rounded-full bg-b2-sup2 px-3 py-1.5 text-[13px] text-b2-fraco">Falar · em breve</span>
-        <span className="whitespace-nowrap rounded-full bg-b2-sup2 px-3 py-1.5 text-[13px] text-b2-fraco">Foto · em breve</span>
+      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-b2-sup2 p-1" role="tablist" aria-label="Jeito de lançar">
+        {MODOS.map((m) => {
+          const bloqueado = m.id !== 'digitar' && (!iaLigada || fechado)
+          return (
+            <button
+              key={m.id}
+              type="button"
+              role="tab"
+              aria-selected={modo === m.id}
+              disabled={bloqueado}
+              onClick={() => { setModo(m.id); setMsg(null) }}
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[14px] font-semibold transition ${modo === m.id ? 'bg-b2-ouro text-b2-sobre-ouro' : 'text-b2-suave'} disabled:opacity-40`}
+            >
+              <Icone nome={m.icone} tamanho={17} />{m.rotulo}
+            </button>
+          )
+        })}
       </div>
 
-      <p className="text-[13px] leading-snug text-b2-suave">
-        Copie do seu sistema o <strong className="text-b2-texto">total do mês até agora</strong> de cada um. O BarberMeta não calcula comissão: ele guarda o que você digitar.
-      </p>
+      {modo === 'digitar' ? (
+        <p className="text-[13px] leading-snug text-b2-suave">
+          Copie do seu sistema o <strong className="text-b2-texto">total do mês até agora</strong> de cada um. O BarberMeta não calcula comissão: ele guarda o que você digitar.
+        </p>
+      ) : (
+        <PainelIa
+          modo={modo}
+          pessoas={barbeiros.map((b) => ({
+            id: b.id,
+            nome: b.nome,
+            foto: b.foto,
+            atual: { fat: lerReais(campos[b.id]?.fat ?? '') ?? 0, com: lerReais(campos[b.id]?.com ?? '') ?? 0, atend: lerInteiro(campos[b.id]?.atend ?? '') },
+          }))}
+          exibeFat={exibeFat}
+          exibeCom={exibeCom}
+          lancouHojeTexto={lancouHojeTexto}
+          aoAplicar={aplicarLeitura}
+        />
+      )}
+      {!iaLigada && (
+        <p className="text-[12px] text-b2-fraco">Falar e Foto ficam disponíveis quando a leitura por IA estiver ligada.</p>
+      )}
 
       {fechado && (
         <p className="flex items-center gap-2 rounded-xl bg-b2-alerta/15 px-3 py-2.5 text-[14px] text-b2-alerta-texto">
@@ -134,18 +232,21 @@ export default function LancarCliente({
         </p>
       )}
 
-      <ul className="space-y-3">
+      <ul ref={listaRef} className="scroll-mt-4 space-y-3">
         {barbeiros.map((b) => {
           const c = campos[b.id]
           const novo = lerReais(base === 'faturamento' ? c.fat : c.com) ?? 0
           const antes = base === 'faturamento' ? b.faturamento : b.comissao
           const d = novo - antes
           return (
-            <li key={b.id} className="b2-cartao p-4">
+            <li key={b.id} className={`b2-cartao p-4 ${daIa.has(b.id) ? 'ring-1 ring-b2-ouro' : ''}`}>
               <div className="flex items-center gap-3">
                 <Avatar nome={b.nome} foto={b.foto} tamanho={40} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{b.nome}</p>
+                  <p className="truncate font-semibold">
+                    {daIa.has(b.id) && <span className="mr-1 text-b2-ouro-texto" title="Preenchido pela IA">✦</span>}
+                    {b.nome}
+                  </p>
                   <p className="text-[12px] text-b2-suave">
                     {b.recepcao ? 'Recepção · ' : ''}
                     {antes > 0 ? `Antes: ${reais(antes)}` : 'Ainda sem lançamento no mês'}
@@ -214,6 +315,8 @@ export default function LancarCliente({
         </div>
       )}
 
+      {festa.length > 0 && <Comemoracao textos={festa} aoFechar={() => setFesta([])} />}
+
       <div className="sticky bottom-[calc(88px+env(safe-area-inset-bottom,0px))] z-30 rounded-2xl border border-b2-borda bg-b2-sup/95 p-3 backdrop-blur">
         <div className="mb-2 flex items-baseline justify-between text-[13px]">
           <span className="text-b2-suave">Equipe ({rotuloBase})</span>
@@ -275,3 +378,34 @@ function Campo({
   )
 }
 
+
+const CORES_CONFETE = ['rgb(var(--b2-ouro))', 'rgb(var(--b2-bom))', 'rgb(var(--b2-bronze))', 'rgb(var(--b2-prata))', 'rgb(var(--b2-texto))']
+
+/** Faixa batida no lançamento: confete e a lista de quem subiu. */
+function Comemoracao({ textos, aoFechar }: { textos: string[]; aoFechar: () => void }) {
+  const pedacos = useMemo(
+    () => Array.from({ length: 36 }, (_, i) => ({
+      x: `${(i * 37) % 100}%`,
+      c: CORES_CONFETE[i % CORES_CONFETE.length],
+      d: `${2 + ((i * 13) % 10) / 10}s`,
+      a: `${((i * 7) % 10) / 20}s`,
+    })),
+    [],
+  )
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-6" role="dialog" aria-modal="true" aria-labelledby="t-festa" onClick={aoFechar}>
+      <div className="b2-confete" aria-hidden>
+        {pedacos.map((p, i) => <i key={i} style={{ '--x': p.x, '--c': p.c, '--d': p.d, '--a': p.a } as CSSProperties} />)}
+      </div>
+      <div className="b2-festa b2-cartao w-full max-w-sm p-6 text-center" onClick={(e) => e.stopPropagation()}>
+        <span className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome="trofeu" tamanho={28} /></span>
+        <h2 id="t-festa" className="b2-titulo text-[22px] font-bold">Bateu meta!</h2>
+        <ul className="mt-3 space-y-1.5 text-[15px]">
+          {textos.map((t) => <li key={t}>{t}</li>)}
+        </ul>
+        <p className="mt-3 text-[12px] text-b2-suave">Quem tem o app 2.0 com avisos ligados já recebeu no celular.</p>
+        <button type="button" className="b2-botao mt-4 w-full" onClick={aoFechar}>Fechar</button>
+      </div>
+    </div>
+  )
+}
