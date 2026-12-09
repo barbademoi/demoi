@@ -150,3 +150,25 @@ export function clubeDaEmpresa(e: { clube?: boolean | null; clube_desconto_pct?:
   if (e.clube === false) return { ativo: false, descontoPct: 0, descontoProdutosPct: null }
   return null
 }
+
+/**
+ * Item novo do catálogo → linhas para os planos da equipe. Entra no plano de
+ * cada barbeiro (ativo, não dono) que já tem plano com alguma venda ativa,
+ * com meta de 1 no mês, no fim da lista. Fica de fora: quem não tem plano
+ * (o "Montar com o catálogo" já pega tudo), quem foi tirado das vendas (todos
+ * os itens pausados) e quem já tem o item.
+ */
+export function linhasParaPlanos(
+  item: Pick<ItemCatalogo, 'id' | 'nome' | 'natureza' | 'preco' | 'comissao_pct' | 'comissao' | 'rapido' | 'frase' | 'ativo'>,
+  empresaId: string,
+  colaboradores: string[],
+  doPlano: { colaborador_id: string; catalogo_id: string | null; ativo: boolean; ordem: number | null }[],
+) {
+  if (!item.ativo) return []
+  return colaboradores.flatMap((id) => {
+    const dele = doPlano.filter((i) => i.colaborador_id === id)
+    if (!dele.some((i) => i.ativo) || dele.some((i) => i.catalogo_id === item.id)) return []
+    const ordem = Math.max(-1, ...dele.map((i) => i.ordem ?? 0)) + 1
+    return [{ ...camposParaPlano(item as ItemCatalogo), empresa_id: empresaId, colaborador_id: id, catalogo_id: item.id, tipo: 'mes' as const, dias_semana: [] as number[], meta_mes: 1, ativo: true, ordem }]
+  })
+}

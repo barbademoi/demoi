@@ -67,6 +67,8 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje, catal
   }
 
   const foraDasVendas = itens.length > 0 && itens.every((i) => !i.ativo)
+  // itens ativos do catálogo que ainda não estão no plano dele (o barbeiro não vê na tela)
+  const foraDoPlano = itens.length > 0 && !foraDasVendas ? catalogo.filter((c) => !itens.some((i) => i.catalogo_id === c.id)) : []
 
   return (
     <div className="space-y-5">
@@ -95,6 +97,24 @@ export function EditorPlano({ colaborador, itens, config, registros, hoje, catal
       )}
       <Roteiro key={itens.map((i) => i.id).join()} colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} clube={clube} catalogo={catalogo} aoAplicar={() => router.refresh()} />
       <AjusteQuantidades key={itens.map((i) => `${i.id}:${i.meta_mes}:${i.ativo}`).join()} colaboradorId={colaborador.id} primeiro={primeiro} itens={itens} config={config} hoje={hoje} ctx={{ clube, pctAssinantes: config.pct_assinantes ?? null }} aoSalvar={() => router.refresh()} />
+
+      {foraDoPlano.length > 0 && (
+        <section className="tf-cartao space-y-3 border-2 border-[#0E7A3B]/40 p-4">
+          <div>
+            <h2 className="font-extrabold">
+              {foraDoPlano.length === 1 ? '1 item do catálogo não está' : `${foraDoPlano.length} itens do catálogo não estão`} no plano de {primeiro}
+            </h2>
+            <p className="mt-1 text-sm text-tf-suave">
+              Ele não vê {foraDoPlano.length === 1 ? 'este item' : 'estes itens'} na tela dele, então não consegue marcar a venda: {foraDoPlano.map((c) => c.nome).join(', ')}.
+            </p>
+          </div>
+          <button type="button" className="tf-botao w-full !bg-[#0E7A3B]" disabled={montar.pendente} onClick={() => montar.rodar(() => montarPlanoDoCatalogo(colaborador.id), () => router.refresh())}>
+            {montar.pendente ? 'Colocando…' : `Colocar no plano de ${primeiro}`}
+          </button>
+          <p className="text-xs text-tf-suave">Entra com meta de 1 venda no mês. Se ele não vende algum, toque em Editar e em Tirar do plano.</p>
+          <Erro texto={montar.erro} />
+        </section>
+      )}
 
       <section className="tf-cartao overflow-hidden">
         <div className="px-4 pb-2 pt-4">
