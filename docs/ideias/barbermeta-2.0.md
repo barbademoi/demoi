@@ -104,21 +104,22 @@ Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais es
   - Imagens dos stories com números, barras e pódio.
   - Medalhas do barbeiro e temas prontos no Pergunte.
 
-## Fase 3 (proposta, em ordem)
+## Fase 3 (no ar)
 
-1. Meta dos sonhos do barbeiro (o que ele quer juntar e o bônus que o dono define).
-2. Temporadas da equipe (desafio de 4 semanas com prêmio).
-3. Diagnóstico da semana pela IA, toda segunda de manhã.
-4. Saúde do clube de assinatura (quem está para cancelar, quem não volta).
-5. Ticket e produto por atendimento de cada barbeiro.
-6. Mesmo mês do ano passado em todas as telas.
-7. Meta sugerida para o mês que vem, a partir do histórico.
-8. Lançar por print do sistema de gestão (começando pela Agenda Serviço).
-9. Placar único dos 3 apps (BarberMeta, Tarefix e Extrafix).
-10. Elogio entre colegas e termômetro da equipe.
-11. Loja de prêmios com os pontos.
-12. Visão da rede e comparativo entre barbearias (para quem tem unidades).
-13. Indique e ganhe entre donos.
-14. Corrigir o Feedback Premiado (oferecer o Google para todos).
-15. Assinatura mensal e liberar o 2.0 para os assinantes.
-16. Talvez: botão de transmitir no celular (precisa registrar um app no Google Cast e não funciona no iPhone).
+- **Meta dos sonhos:** o barbeiro escolhe o que quer juntar e quanto guarda por mês. O dono vê e pode deixar um recado ou o bônus que ele define. Nada calcula comissão.
+- **Temporadas:** desafio de 2 a 4 semanas, por valor ou por evolução, com prêmio e ranking próprio.
+- **Diagnóstico da semana:** toda segunda às 9h05, 3 fatos e 1 ação. Usa a IA e, se ela falhar, as regras. Avisa o dono no celular.
+- **Saúde do clube:** cadastro dos assinantes, quem está há 30 dias sem vir e quem cancelou.
+- **Ticket e produto:** aba Ticket na Equipe, com quanto cada um ganharia subindo o ticket ao da equipe e os produtos por atendimento (do Extrafix).
+- **Ano passado:** o mesmo mês do ano anterior no Hoje e no Metas, comparando só números do mesmo tipo.
+- **Meta sugerida:** para o mês que vem, a partir dos últimos 3 meses e do mesmo mês do ano passado.
+- **Lançar por print:** foto da tela do sistema de gestão. A IA copia os números e o dono confere.
+- **Placar dos 3 apps:** BarberMeta, Tarefix e Extrafix numa tabela só, com o vínculo de cada barbeiro.
+- **Elogio e termômetro:** o barbeiro elogia um colega e responde "como foi sua semana". O dono só vê a média, com 3 respostas ou mais.
+- **Loja de prêmios:** o dono cadastra prêmios em pontos, o barbeiro pede e o dono entrega ou recusa.
+- **Rede:** comparação entre as unidades de quem tem mais de uma.
+- **Indique e ganhe:** link do dono. Cada compra pelo link aparece na Central, e o prêmio (1 ano de BarberMeta) é dado com um toque. Não vale para quem já é vitalício.
+- **Feedback Premiado:** o Google agora é oferecido para todos os clientes, com qualquer nota.
+- **Liberar o 2.0:** na Central, pelo e-mail do dono, sem preço por enquanto.
+- **Tela do barbeiro (/b2):** menu de baixo com Lançar o dia, Conferência, Regras, Feedbacks, Recados, Brindoleta, Elogiar, Loja e Meta dos sonhos.
+- **Ficou de fora:** o botão de transmitir no celular. Precisa registrar um app pago no Google Cast e não funciona no iPhone.

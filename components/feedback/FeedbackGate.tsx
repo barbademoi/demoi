@@ -49,7 +49,7 @@ export default function FeedbackGate({ children, checkoutUrl }: Props) {
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary mt-0.5">✓</span>
-                <span className="text-text"><strong>Feedback Premiado</strong> — link público pra avaliação, brindes sorteados e direcionamento pro Google</span>
+                <span className="text-text"><strong>Feedback Premiado</strong> — link público pra avaliação, brindes sorteados e convite para avaliar no Google</span>
               </li>
             </ul>
 

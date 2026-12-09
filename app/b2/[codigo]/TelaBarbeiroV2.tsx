@@ -7,18 +7,21 @@ import GraficoMes from '@/components/bm2/GraficoMes'
 import Historico from '@/components/bm2/Historico'
 import Avatar from '@/components/bm2/Avatar'
 import Icone from '@/components/bm2/Icone'
-import TrocarTema from '@/components/bm2/TrocarTema'
 import AtivarAvisos from '@/components/bm2/AtivarAvisos'
 import { CartaoNivel, CartaoMissoes, CartaoMedalhas } from '@/components/bm2/Conquistas'
 import { nomeMes } from '@/lib/bm2/retrospectiva'
 import type { TelaBarbeiro } from '@/lib/bm2/barbeiro'
+import type { ExtrasBarbeiro } from '@/lib/bm2/extrasBarbeiro'
+import {
+  CartaoSonhoBarbeiro, CartaoTemporadaBarbeiro, CartaoElogiosBarbeiro, CartaoTermometroBarbeiro, LinhaAnoPassado, CartaoLojaBarbeiro,
+} from '@/components/bm2/Fase3Barbeiro'
 
-export default function TelaBarbeiroV2({ t }: { t: TelaBarbeiro }) {
+export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBarbeiro }) {
   const s = t.situacao
   const nome = primeiroNome(t.barbeiro.nome)
   const delta = variacao(t.valor, t.anterior)
   const sobe = t.valor >= t.anterior
-  const linkCompleto = `/b/${encodeURIComponent(t.barbeiro.codigo)}`
+  const raiz = `/b2/${encodeURIComponent(t.barbeiro.codigo)}`
   const atrasoRitmo = t.ritmo.esperado > 0 ? t.ritmo.esperado - t.valor : 0
 
   return (
@@ -123,15 +126,20 @@ export default function TelaBarbeiroV2({ t }: { t: TelaBarbeiro }) {
           </section>
         )}
 
+        <CartaoTemporadaBarbeiro x={x} rotulo={t.rotuloBase} />
+
         {t.projecao && !t.projecao.cicloFechado && t.projecao.esperado > 0 && (
           <p className="b2-cartao p-4 text-[14px] text-b2-suave">
             No seu ritmo de agora, você fecha o mês perto de <strong className="b2-num text-b2-texto">{reais(t.projecao.esperado)}</strong>. É uma estimativa: cada dia bom muda esse número.
           </p>
         )}
 
+        <LinhaAnoPassado x={x} rotulo={t.rotuloBase} />
+        <CartaoTermometroBarbeiro x={x} codigo={t.barbeiro.codigo} />
+
         {/* ── Retrospectiva (primeira semana do mês) ── */}
         {t.calendario.indiceHoje >= 0 && t.calendario.indiceHoje <= 6 && (
-          <Link href={`/b2/${encodeURIComponent(t.barbeiro.codigo)}/retrospectiva`} className="b2-cartao flex items-center gap-3 p-4">
+          <Link href={`${raiz}/retrospectiva`} className="b2-cartao flex items-center gap-3 p-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome="filme" tamanho={22} /></span>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">Seu {nomeMes(t.ciclo.mes - 1)} em resumo</span>
@@ -145,6 +153,10 @@ export default function TelaBarbeiroV2({ t }: { t: TelaBarbeiro }) {
         <CartaoMissoes missoes={t.missoes} />
         <CartaoNivel n={t.nivel} />
         <CartaoMedalhas medalhas={t.medalhas} titulo="Suas medalhas" />
+
+        {/* ── Sonho e equipe ── */}
+        <CartaoSonhoBarbeiro x={x} raiz={raiz} />
+        <CartaoElogiosBarbeiro x={x} raiz={raiz} />
 
         {/* ── Prêmio ── */}
         {t.premio && (t.premio.jaGarantido > 0 || t.premio.proximo) && (
@@ -174,10 +186,12 @@ export default function TelaBarbeiroV2({ t }: { t: TelaBarbeiro }) {
               <p className="text-[13px] text-b2-suave">Faltam <span className="b2-num">{t.pontos.minimo - t.pontos.meus}</span> pontos para entrar na premiação.</p>
             )}
             {t.pontos.podeLancar && (
-              <Link href={linkCompleto} className="b2-botao mt-3 w-full"><Icone nome="somar" tamanho={18} />Lançar meus serviços</Link>
+              <Link href={`${raiz}/lancar`} className="b2-botao mt-3 w-full"><Icone nome="somar" tamanho={18} />Lançar meus serviços</Link>
             )}
           </section>
         )}
+
+        <CartaoLojaBarbeiro x={x} raiz={raiz} />
 
         {/* ── Gráfico e histórico ── */}
         {t.calendario.dias.length > 1 && t.curva.length > 0 && (
@@ -224,19 +238,6 @@ export default function TelaBarbeiroV2({ t }: { t: TelaBarbeiro }) {
           ]}
         />
 
-        <Link href={`/b2/${encodeURIComponent(t.barbeiro.codigo)}/retrospectiva`} className="b2-botao-2 w-full">
-          <Icone nome="filme" tamanho={18} />Retrospectiva do mês passado
-        </Link>
-
-        <section className="b2-cartao p-4">
-          <h2 className="mb-3 text-[15px] font-semibold">Aparência</h2>
-          <TrocarTema />
-        </section>
-
-        <Link href={linkCompleto} className="b2-botao-2 w-full">
-          Ver a versão completa
-        </Link>
-        <p className="-mt-2 text-center text-[12px] text-b2-fraco">Feedbacks dos clientes, regras e tudo o que já existia.</p>
         <p className="pb-2 text-center text-[12px] text-b2-fraco">BarberMeta 2.0 · {t.ciclo.label} · {t.atendimentos} atendimentos no mês</p>
       </div>
     </main>

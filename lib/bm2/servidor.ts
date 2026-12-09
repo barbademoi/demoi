@@ -33,9 +33,9 @@ export async function quemEhDonoBm2(): Promise<QuemEh> {
 }
 
 /** Chamadas por dia, por barbearia. Folgado para o uso real, curto para abuso. */
-export const LIMITE_DIARIO = { leitura: 40, pergunta: 40 } as const
+export const LIMITE_DIARIO = { leitura: 40, pergunta: 40, diagnostico: 4 } as const
 type Grupo = keyof typeof LIMITE_DIARIO
-const TIPOS: Record<Grupo, string[]> = { leitura: ['ler_texto', 'ler_foto'], pergunta: ['pergunta'] }
+const TIPOS: Record<Grupo, string[]> = { leitura: ['ler_texto', 'ler_foto'], pergunta: ['pergunta'], diagnostico: ['diagnostico'] }
 
 /** Início do dia de hoje em Brasília (UTC−3, sem horário de verão), em ISO UTC. */
 export function inicioDoDiaBrasilia(agora = new Date()): string {
@@ -57,8 +57,8 @@ export async function usosHoje(barbeariaId: string, grupo: Grupo): Promise<numbe
 
 export async function registrarUsoIa(opts: {
   barbeariaId: string
-  usuarioId: string
-  tipo: 'ler_texto' | 'ler_foto' | 'pergunta'
+  usuarioId: string | null
+  tipo: 'ler_texto' | 'ler_foto' | 'pergunta' | 'diagnostico'
   uso: UsoIa | null
   ok: boolean
 }): Promise<void> {

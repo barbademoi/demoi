@@ -29,7 +29,8 @@ interface ResultadoFeedback {
  *   - brinde sorteado + código de resgate (NUNCA outros brindes nem
  *     probabilidades)
  *   - mensagem pós cadastrada
- *   - flag ehPositivo + url do Google (só se positivo)
+ *   - flag ehPositivo + url do Google (para TODAS as notas: a política do
+ *     Google proíbe pedir avaliação só para quem gostou — "review gating")
  *
  * Usa admin client porque a tela é anon — RLS de INSERT é validada via
  * o filtro de slug ativo na query inicial (autorizarSlug).
@@ -98,7 +99,7 @@ export async function enviarFeedback(input: EnviarFeedbackInput): Promise<{ erro
       codigo_resgate: codigoRes,
       brinde_atribuido_em: brinde ? new Date().toISOString() : null,
       brinde_validade_dias: brinde ? validadeDias : null,
-      foi_redirecionado_google: ehPositivo && !!barb.feedback_google_review_url,
+      foi_redirecionado_google: !!barb.feedback_google_review_url,
       data,
     })
     .select('id')
@@ -141,7 +142,8 @@ export async function enviarFeedback(input: EnviarFeedbackInput): Promise<{ erro
     } : null,
     mensagemPos: barb.feedback_mensagem_pos,
     ehPositivo,
-    googleReviewUrl: ehPositivo ? barb.feedback_google_review_url : null,
+    // Todo cliente vê o convite do Google, seja qual for a nota.
+    googleReviewUrl: barb.feedback_google_review_url,
   }
 }
 

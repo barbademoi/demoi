@@ -67,6 +67,15 @@ async function reduzirFoto(arquivo: File): Promise<{ base64: string; tipo: 'imag
   }
 }
 
+const SISTEMAS = ['Agenda Serviço', 'AppBarber', 'Cash Barber', 'Outro'] as const
+
+const DICA_SISTEMA: Record<(typeof SISTEMAS)[number], string> = {
+  'Agenda Serviço': 'No Agenda Serviço: Relatórios → Comissões (ou Faturamento por profissional), do dia 1 até hoje. Print da lista com o nome e o total de cada um.',
+  AppBarber: 'No AppBarber: Relatórios → Profissionais, período do mês. Print da lista com o total de cada profissional.',
+  'Cash Barber': 'No Cash Barber: Relatórios → Comissões, período do mês. Print da lista com o total de cada barbeiro.',
+  Outro: 'Abra o relatório por profissional do mês e tire o print da lista com o nome e o total de cada um.',
+}
+
 export default function PainelIa({
   modo, pessoas, exibeFat, exibeCom, lancouHojeTexto, aoAplicar,
 }: {
@@ -83,6 +92,8 @@ export default function PainelIa({
   const [ouvindo, setOuvindo] = useState(false)
   const [temVoz, setTemVoz] = useState(false)
   const [foto, setFoto] = useState<{ base64: string; tipo: 'image/jpeg'; preview: string } | null>(null)
+  const [origemFoto, setOrigemFoto] = useState<'caderno' | 'print'>('caderno')
+  const [sistema, setSistema] = useState<(typeof SISTEMAS)[number]>('Agenda Serviço')
   const [lendo, setLendo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [leitura, setLeitura] = useState<LeituraLancamento | null>(null)
@@ -167,7 +178,7 @@ export default function PainelIa({
     setLendo(true)
     try {
       const corpo = modo === 'foto'
-        ? { tipo: 'foto', imagem: foto ? { base64: foto.base64, tipo: foto.tipo } : null }
+        ? { tipo: 'foto', imagem: foto ? { base64: foto.base64, tipo: foto.tipo } : null, ...(origemFoto === 'print' ? { origem: 'print', sistema } : {}) }
         : { tipo: 'texto', texto }
       const r = await fetch('/api/bm2/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
       const j = await r.json().catch(() => ({}))
@@ -243,6 +254,39 @@ export default function PainelIa({
         </div>
       ) : (
         <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-b2-sup2 p-1" role="radiogroup" aria-label="O que é a foto">
+            {([['caderno', 'Caderno ou caixa'], ['print', 'Print do sistema']] as const).map(([v, t]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={origemFoto === v}
+                onClick={() => { setOrigemFoto(v); setLeitura(null); if (v === 'print') escolherComo('mes') }}
+                className={`min-h-[40px] rounded-lg px-2 text-[13px] font-semibold ${origemFoto === v ? 'bg-b2-sup3 text-b2-texto' : 'text-b2-suave'}`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          {origemFoto === 'print' && (
+            <div className="space-y-2 rounded-xl border border-b2-borda p-3">
+              <p className="text-[13px] font-semibold">Qual sistema?</p>
+              <div className="flex flex-wrap gap-1.5">
+                {SISTEMAS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={sistema === n}
+                    onClick={() => setSistema(n)}
+                    className={`min-h-[36px] rounded-full border px-3 text-[13px] ${sistema === n ? 'border-b2-ouro bg-b2-ouro/10 font-semibold' : 'border-b2-borda text-b2-suave'}`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[12px] leading-snug text-b2-suave">{DICA_SISTEMA[sistema]}</p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <label className="b2-botao cursor-pointer">
               <Icone nome="camera" tamanho={18} />Tirar foto
@@ -257,7 +301,9 @@ export default function PainelIa({
             <img src={foto.preview} alt="Foto para ler" className="max-h-72 w-full rounded-xl border border-b2-borda object-contain" />
           ) : (
             <p className="text-[13px] leading-snug text-b2-suave">
-              Fotografe o caderno, o fechamento do caixa ou o relatório do sistema. Folha inteira na tela e com luz.
+              {origemFoto === 'print'
+                ? 'Tire o print da tela do relatório e escolha em "Da galeria". Cada barbeiro com o total dele.'
+                : 'Fotografe o caderno ou o fechamento do caixa. Folha inteira na tela e com luz.'}
             </p>
           )}
         </div>
@@ -267,7 +313,7 @@ export default function PainelIa({
         {lendo ? (
           <><span className="b2-girar inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent" aria-hidden />Lendo os números…</>
         ) : (
-          <><Icone nome="brilho" tamanho={18} />{modo === 'foto' ? 'Ler a foto' : 'Entender os números'}</>
+          <><Icone nome="brilho" tamanho={18} />{modo === 'foto' ? (origemFoto === 'print' ? 'Ler o print' : 'Ler a foto') : 'Entender os números'}</>
         )}
       </button>
 

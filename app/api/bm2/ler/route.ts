@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const quem = await quemEhDonoBm2()
   if (!quem.ok) return NextResponse.json({ error: quem.erro }, { status: quem.status })
 
-  let corpo: { tipo?: string; texto?: string; imagem?: { base64?: string; tipo?: string } }
+  let corpo: { tipo?: string; texto?: string; imagem?: { base64?: string; tipo?: string }; origem?: string; sistema?: string }
   try {
     corpo = await request.json()
   } catch {
@@ -63,7 +63,10 @@ export async function POST(request: Request) {
       equipe,
       campos,
       ...(ehFoto
-        ? { imagem: { base64, tipo: tipoImagem as 'image/jpeg' | 'image/png' | 'image/webp' } }
+        ? {
+            imagem: { base64, tipo: tipoImagem as 'image/jpeg' | 'image/png' | 'image/webp' },
+            ...(corpo.origem === 'print' ? { print: { sistema: String(corpo.sistema ?? '').slice(0, 40) } } : {}),
+          }
         : { texto }),
     })
     uso = r.uso

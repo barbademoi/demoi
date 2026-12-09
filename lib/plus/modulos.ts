@@ -57,7 +57,7 @@ export const MODULOS_PLUS: readonly ModuloPlus[] = [
   {
     id: 'feedback',
     label: 'Feedback Premiado',
-    resumo: 'Link público de avaliação, brindes sorteados e direcionamento pro Google',
+    resumo: 'Link público de avaliação, brindes sorteados e convite para avaliar no Google',
     outrasVias: ['grant por e-mail', 'conta criada antes de 14/06/2026 (grandfather)'],
   },
   {

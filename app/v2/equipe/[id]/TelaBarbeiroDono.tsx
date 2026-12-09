@@ -11,8 +11,18 @@ import Icone from '@/components/bm2/Icone'
 import type { PainelDono, BarbeiroPainel } from '@/lib/bm2/dono'
 import type { ResumoNivel, Missao, Medalha } from '@/lib/bm2/conquistas'
 import { CartaoNivel, CartaoMissoes, CartaoMedalhas } from '@/components/bm2/Conquistas'
+import type { Sonho, ProjecaoSonho } from '@/lib/bm2/sonho'
+import type { Elogio } from '@/lib/bm2/fase3'
+import ApoioSonho from './ApoioSonho'
 
-export default function TelaBarbeiroDono({ p, b, conquistas }: { p: PainelDono; b: BarbeiroPainel; conquistas: { nivel: ResumoNivel; missoes: Missao[]; medalhas: Medalha[] } }) {
+export default function TelaBarbeiroDono({ p, b, conquistas, sonho = null, elogios = [], totalElogios = 0 }: {
+  p: PainelDono
+  b: BarbeiroPainel
+  conquistas: { nivel: ResumoNivel; missoes: Missao[]; medalhas: Medalha[] }
+  sonho?: (Sonho & { projecao: ProjecaoSonho }) | null
+  elogios?: (Elogio & { deNome: string })[]
+  totalElogios?: number
+}) {
 
   const s = b.situacao
   const posicao = p.equipe.findIndex((x) => x.id === b.id) + 1
@@ -80,6 +90,41 @@ export default function TelaBarbeiroDono({ p, b, conquistas }: { p: PainelDono; 
         <CartaoMissoes missoes={conquistas.missoes} titulo="Missões dele no mês" />
         <CartaoNivel n={conquistas.nivel} titulo="Nível" />
         <CartaoMedalhas medalhas={conquistas.medalhas} />
+
+        {sonho && (
+          <section className="b2-cartao p-4">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-b2-ouro-texto">Meta dos sonhos</p>
+            <h2 className="b2-titulo mt-1 text-[18px] font-bold">{sonho.titulo}</h2>
+            <div className="mt-3 h-2 rounded-full bg-b2-sup3"><div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${sonho.projecao.pct}%` }} /></div>
+            <p className="mt-2 text-[13px] text-b2-suave">
+              {sonho.projecao.completo
+                ? 'Chegou lá! 🎉'
+                : <>Guardou <span className="b2-num text-b2-texto">{reais(sonho.guardado)}</span> de <span className="b2-num text-b2-texto">{reais(sonho.valorAlvo)}</span> ({sonho.projecao.pct}%){sonho.projecao.quando ? ` · no ritmo dele, chega em ${sonho.projecao.quando}` : ''}.</>}
+            </p>
+            <p className="mt-2 text-[12px] text-b2-fraco">Ele escolheu mostrar para você. O BarberMeta não calcula comissão: o valor guardado é o que ele mesmo anota.</p>
+            <ApoioSonho barbeiroId={b.id} inicial={sonho.apoioDono} nome={b.nome.split(' ')[0]} />
+          </section>
+        )}
+
+        <section className="b2-cartao p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="b2-titulo text-[17px] font-bold">Elogios dos colegas</h2>
+            <span className="b2-num text-[13px] text-b2-suave">{totalElogios} em 60 dias</span>
+          </div>
+          {elogios.length === 0 ? (
+            <p className="mt-2 text-[13px] text-b2-suave">Nenhum elogio ainda. Os barbeiros elogiam uns aos outros pela tela deles (até 3 por semana).</p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {elogios.map((e) => (
+                <li key={e.id} className="rounded-xl bg-b2-sup2 px-3 py-2.5">
+                  <p className="text-[14px] font-semibold">{e.motivo}</p>
+                  {e.texto && <p className="mt-0.5 text-[13px] text-b2-suave">“{e.texto}”</p>}
+                  <p className="mt-1 text-[12px] text-b2-fraco">de {e.deNome} · {new Date(e.criadoEm).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', timeZone: 'America/Sao_Paulo' })}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         {b.historico.length > 1 && (
           <section className="b2-cartao p-4">

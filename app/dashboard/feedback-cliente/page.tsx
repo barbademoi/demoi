@@ -54,7 +54,7 @@ export default async function FeedbackClientePage() {
               <div>
                 <h1 className="font-serif text-2xl sm:text-3xl text-text">Feedback de Cliente</h1>
                 <p className="text-text-muted text-sm font-sans mt-1">
-                  Colete avaliações de clientes em um link público, sorteie brindes e direcione 4★+ para o Google.
+                  Colete avaliações de clientes em um link público, sorteie brindes e convide todos a avaliar no Google.
                 </p>
               </div>
               <a href="/dashboard/feedback-cliente/painel" className="btn-ghost text-xs py-2 px-3 border border-border whitespace-nowrap shrink-0">

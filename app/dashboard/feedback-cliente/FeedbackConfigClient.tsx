@@ -216,14 +216,14 @@ export default function FeedbackConfigClient({ barbearia, brindes }: Props) {
             </div>
 
             <div>
-              <label htmlFor="nmin" className="label">Nota mínima para positivo (1–5)</label>
+              <label htmlFor="nmin" className="label">Nota mínima para dar pontos (1–5)</label>
               <input
                 id="nmin" type="number" min={1} max={5} value={notaMin}
                 onChange={e => setNotaMin(parseInt(e.target.value) || 4)}
                 className="input w-24 text-center"
               />
               <p className="text-text-muted text-[11px] font-sans mt-1">
-                Feedbacks ≥ {notaMin}★ aparecem com botão pra avaliar no Google. Abaixo, ficam internos.
+                Feedbacks com {notaMin}★ ou mais contam como positivos e podem dar pontos ao barbeiro. O botão de avaliar no Google aparece para todos os clientes, seja qual for a nota: o Google proíbe convidar só quem gostou.
               </p>
             </div>
 

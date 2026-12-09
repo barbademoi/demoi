@@ -8,8 +8,16 @@ import Avatar from '@/components/bm2/Avatar'
 import Icone from '@/components/bm2/Icone'
 import type { PainelDono, BarbeiroPainel } from '@/lib/bm2/dono'
 import { nomeMes } from '@/lib/bm2/retrospectiva'
+import type { AnoPassado, DiagnosticoSalvo, TemporadaComRanking } from '@/lib/bm2/fase3'
+import { CartaoDiagnostico, CartaoAnoPassado, CartaoTemporadaDono } from '@/components/bm2/Fase3Dono'
 
-export default function TelaHoje({ p }: { p: PainelDono }) {
+export interface ExtrasHoje {
+  diagnostico: DiagnosticoSalvo | null
+  anoPassado: AnoPassado | null
+  temporada: TemporadaComRanking | null
+}
+
+export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
 
   const { casa, calendario, equipe, modo } = p
   const sit = casa.situacao
@@ -96,6 +104,8 @@ export default function TelaHoje({ p }: { p: PainelDono }) {
           </Link>
         </section>
 
+        <CartaoDiagnostico d={x.diagnostico} />
+
         {/* ── Retrospectiva (primeira semana do mês) ── */}
         {calendario.indiceHoje >= 0 && calendario.indiceHoje <= 6 && (
           <Link href="/v2/retrospectiva" className="b2-cartao b2-brilho flex items-center gap-3 p-4">
@@ -107,6 +117,8 @@ export default function TelaHoje({ p }: { p: PainelDono }) {
             <Icone nome="seta" tamanho={18} className="text-b2-fraco" />
           </Link>
         )}
+
+        <CartaoTemporadaDono r={x.temporada} />
 
         {/* ── Pergunte ── */}
         <section className="b2-cartao p-4" aria-labelledby="t-pergunte">
@@ -140,6 +152,8 @@ export default function TelaHoje({ p }: { p: PainelDono }) {
             />
           </section>
         )}
+
+        <CartaoAnoPassado a={x.anoPassado} rotulo={modo.rotuloBase} />
 
         {/* ── Atenção ── */}
         {atrasados.length > 0 && (

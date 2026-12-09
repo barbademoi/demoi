@@ -134,7 +134,7 @@ const ferramentas: Ferramenta[] = [
     nome: 'Feedback Premiado',
     categoria: 'Vendas',
     chamada: 'Ouça o cliente e descubra o que está funcionando.',
-    descricao: 'O cliente deixa a opinião por um link ou QR Code e pode receber um brinde. Avaliações positivas recebem a opção de ir ao Google; as outras ficam só para o dono.',
+    descricao: 'O cliente deixa a opinião por um link ou QR Code e pode receber um brinde. No fim, todos recebem o convite para avaliar no Google, e os comentários ficam com o dono.',
     recursos: [
       'Brindes com chance, validade e código para usar',
       'Lista de opiniões e controle dos brindes usados',

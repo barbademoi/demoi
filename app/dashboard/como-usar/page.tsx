@@ -176,7 +176,7 @@ export default async function ComoUsarPage() {
               <li>Cadastre os brindes (ex: &ldquo;10% off na hidratação&rdquo;, &ldquo;limpeza de pele grátis&rdquo;). Para cada um, ajuste o <strong>peso</strong> (mais peso = mais comum no sorteio)</li>
               <li>Escolha a validade do brinde (15 / 30 / 60 / 90 dias)</li>
               <li>Escolha um <strong>brinde mínimo garantido</strong> (cliente nunca sai sem nada)</li>
-              <li>Cole o link de avaliação do Google da sua barbearia (opcional). Quem dá 5 estrelas com comentário vai ser convidado a publicar no Google</li>
+              <li>Cole o link de avaliação do Google da sua barbearia (opcional). Todo cliente que responder vai ser convidado a avaliar no Google, seja qual for a nota (é a regra do Google)</li>
               <li>Salvar</li>
             </Passos>
 
