@@ -21,7 +21,7 @@ export default async function Catalogo() {
   return (
     <>
       <CabecalhoVendas aba="catalogo" />
-      <p className="-mt-1 mb-5 text-tf-suave">Cadastre cada serviço extra e produto com o preço e a comissão do barbeiro. Os planos e as frases de venda usam estes valores.</p>
+      <p className="-mt-1 mb-5 text-tf-suave">Cadastre cada serviço extra e produto com o preço e a comissão do barbeiro. Os planos e as frases de venda usam estes valores. Item novo entra sozinho no plano dos barbeiros que já têm plano (meta de 1 no mês); para tirar de alguém, vá em Planos.</p>
       <ClubeCatalogo clube={clubeDaEmpresa(empresa)} catalogo={(itens ?? []) as ItemCatalogo[]} />
       <EditorCatalogo itens={(itens ?? []) as ItemCatalogo[]} usos={usos} />
     </>

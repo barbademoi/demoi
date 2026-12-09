@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { donoOuErro, type Resultado } from '@/lib/tarefix/dono'
 import { extrafixLiberado, motivoBloqueio } from '@/lib/tarefix/extrafix'
-import { camposParaPlano, validarCatalogo, type DadosCatalogo } from '@/lib/tarefix/catalogoRegras'
+import { camposParaPlano, linhasParaPlanos, validarCatalogo, type DadosCatalogo, type ItemCatalogo } from '@/lib/tarefix/catalogoRegras'
 
 async function donoComExtrafix() {
   const s = await donoOuErro()
@@ -11,6 +11,25 @@ async function donoComExtrafix() {
   if (!extrafixLiberado(s.empresa)) return { ok: false as const, erro: motivoBloqueio(s.empresa) }
   return s
 }
+
+/** Põe um item novo do catálogo no plano de cada barbeiro que já tem plano ativo. */
+async function colocarNosPlanos(db: SessaoDb, empresaId: string, item: ItemCatalogo): Promise<boolean> {
+  const [{ data: colabs, error: e1 }, { data: doPlano, error: e2 }] = await Promise.all([
+    db.from('colaboradores').select('id').eq('empresa_id', empresaId).eq('ativo', true).eq('eh_dono', false),
+    db.from('plano_vendas_itens').select('colaborador_id, catalogo_id, ativo, ordem').eq('empresa_id', empresaId).limit(5000),
+  ])
+  if (e1 || e2) {
+    console.error('[extrafix catálogo] ler planos', e1 ?? e2)
+    return false
+  }
+  const linhas = linhasParaPlanos(item, empresaId, (colabs ?? []).map((c) => c.id as string), (doPlano ?? []) as Parameters<typeof linhasParaPlanos>[3])
+  if (!linhas.length) return true
+  const { error } = await db.from('plano_vendas_itens').insert(linhas)
+  if (error) console.error('[extrafix catálogo] colocar nos planos', error)
+  return !error
+}
+
+type SessaoDb = Extract<Awaited<ReturnType<typeof donoOuErro>>, { db: unknown }>['db']
 
 function revalidar() {
   revalidatePath('/tarefix/painel/vendas/catalogo')
@@ -46,10 +65,15 @@ export async function salvarItemCatalogo(d: DadosCatalogo): Promise<Resultado> {
   } else {
     const { count } = await tabela().select('*', { count: 'exact', head: true }).eq('empresa_id', s.empresa.id)
     if ((count ?? 0) >= 60) return { ok: false, erro: 'O catálogo chegou ao limite de 60 itens.' }
-    const { error } = await tabela().insert({ ...v.linha, empresa_id: s.empresa.id, ordem: count ?? 0 })
-    if (error) {
+    const { data: novo, error } = await tabela().insert({ ...v.linha, empresa_id: s.empresa.id, ordem: count ?? 0 }).select('*').single()
+    if (error || !novo) {
       console.error('[extrafix catálogo] cadastrar', error)
       return { ok: false, erro: 'Não consegui salvar.' }
+    }
+    // item novo já aparece para quem tem plano: sem isso ele ficava só no catálogo
+    if (!(await colocarNosPlanos(s.db, s.empresa.id, novo as ItemCatalogo))) {
+      revalidar()
+      return { ok: false, erro: 'Salvei no catálogo, mas não consegui colocar no plano dos barbeiros. Vá em Planos e toque em "Colocar no plano".' }
     }
   }
   revalidar()
