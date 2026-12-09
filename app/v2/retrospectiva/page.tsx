@@ -231,7 +231,7 @@ export default async function RetrospectivaV2({ searchParams }: { searchParams: 
                       </p>
                       {x.pctMeta != null && <div className="mt-1"><BarraMeta pct={x.pctMeta} faixa={x.faixa} /></div>}
                     </div>
-                    <span className="text-right">
+                    <span className="min-w-[82px] shrink-0 text-right">
                       <span className="b2-num block font-semibold">{reais(x.valor)}</span>
                       {vx != null && <span className={`b2-num block text-[11px] ${vx >= 0 ? 'text-b2-bom-texto' : 'text-b2-alerta-texto'}`}>{vx >= 0 ? '▲' : '▼'} {Math.abs(vx)}%</span>}
                     </span>

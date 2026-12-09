@@ -84,7 +84,8 @@ export default function TelaTv({ dados, token }: { dados: DadosTv; token: string
   const duasColunas = n > 7
   const mostrarDestaques = n <= 6
   const hora = agora?.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }) ?? ''
-  const data = agora?.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' }) ?? ''
+  const dataCrua = agora?.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' }) ?? ''
+  const data = dataCrua.charAt(0).toUpperCase() + dataCrua.slice(1)
   const frases = frasesDoLetreiro(dados)
   const r = dados.resumo
 
@@ -104,7 +105,7 @@ export default function TelaTv({ dados, token }: { dados: DadosTv; token: string
         </div>
         <div className="text-right">
           <p className="b2-num font-bold leading-none tabular-nums" style={{ fontSize: '5.4vh' }} suppressHydrationWarning>{hora}</p>
-          <p className="capitalize text-b2-suave" style={{ fontSize: '1.7vh' }} suppressHydrationWarning>{data}</p>
+          <p className="text-b2-suave" style={{ fontSize: '1.7vh' }} suppressHydrationWarning>{data}</p>
         </div>
         <button type="button" onClick={telaCheia} className="grid h-[5vh] w-[5vh] place-items-center rounded-full bg-b2-sup2 text-b2-suave" aria-label="Tela cheia">
           <Icone nome="telaCheia" tamanho={22} />
@@ -254,17 +255,23 @@ function DestaqueTv({ icone, titulo, texto, detalhe }: { icone: NomeIcone; titul
 function BarraTv({ pct, faixa, marcas, rotulos = false }: { pct: number; faixa: NomeFaixa | null; marcas: MarcaTv[]; rotulos?: boolean }) {
   const largura = Math.min(100, Math.max(0, pct))
   return (
-    <div className={`w-full ${rotulos ? 'pb-[2.6vh]' : ''}`}>
+    <div className="w-full">
       <div className="relative h-[1.2vh] rounded-full bg-b2-sup3">
         <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${largura}%`, background: faixa ? COR[faixa] : 'rgb(var(--b2-ouro-dado))' }} />
         {marcas.map((m) => (
-          <span key={m.nome} className="absolute top-1/2 h-[2.2vh] w-[0.35vh] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${Math.min(99.6, m.pct)}%`, background: COR[m.nome], boxShadow: '0 0 0 0.25vh rgb(var(--b2-sup))' }} aria-hidden>
-            {rotulos && (
-              <span className="absolute left-1/2 top-[2.6vh] -translate-x-1/2 whitespace-nowrap text-b2-suave" style={{ fontSize: '1.5vh' }}>{NOMES_FAIXA[m.nome]}</span>
-            )}
-          </span>
+          <span key={m.nome} className="absolute top-1/2 h-[2.2vh] w-[0.35vh] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${Math.min(99.6, m.pct)}%`, background: COR[m.nome], boxShadow: '0 0 0 0.25vh rgb(var(--b2-sup))' }} aria-hidden />
         ))}
       </div>
+      {rotulos && (
+        <p className="mt-[1.2vh] flex flex-wrap items-center justify-center gap-x-[1.2vw] gap-y-[0.4vh] text-b2-suave" style={{ fontSize: '1.5vh' }}>
+          {marcas.map((m) => (
+            <span key={m.nome} className="flex items-center gap-[0.4vw]">
+              <i className="inline-block h-[0.9vh] w-[0.9vh] rounded-full" style={{ background: COR[m.nome] }} aria-hidden />
+              {NOMES_FAIXA[m.nome]}
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   )
 }

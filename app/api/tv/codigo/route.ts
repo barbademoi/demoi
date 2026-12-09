@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     for (let tentativa = 0; tentativa < 5; tentativa++) {
       const codigo = novoCodigoTv()
       const chave = novaChaveTv()
-      const { error } = await admin.from('bm2_tv_pareamento').insert({ codigo, chave_hash: hashChaveTv(chave) })
+      const { error } = await admin.from('bm2_tv_pareamento').insert({ codigo, chave_hash: hashChaveTv(chave), criado_em: new Date().toISOString() })
       if (!error) {
         const destino = `${new URL(request.url).origin}/v2/mais?tv=${codigo}#tv`
         const qr = await QRCode.toDataURL(destino, { margin: 1, width: 360, errorCorrectionLevel: 'M' }).catch(() => null)

@@ -115,10 +115,10 @@ export async function respostaImagemRetro(c: CartaoRetro, origem: string): Promi
             <div style={{ ...cartao, marginTop: 24, padding: '30px 36px' }}>
               <div style={{ fontSize: 29, color: C.suave }}>{c.podio.titulo}</div>
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: 20, marginTop: 16 }}>
-                {ordem.map((x, i) => (
+                {ordem.map((x, i) => !x ? (
+                  <div key={i} style={{ display: 'flex', flex: 1 }} />
+                ) : (
                   <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1 }}>
-                    {x && (
-                      <>
                         <div style={{ width: i === 1 ? 92 : 78, height: i === 1 ? 92 : 78, borderRadius: 999, background: i === 1 ? C.ouro : C.sup2, color: i === 1 ? '#17120C' : C.texto, border: `3px solid ${i === 1 ? C.ouro : C.borda}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: i === 1 ? 40 : 34, fontWeight: 800 }}>
                           {iniciais(x.nome)}
                         </div>
@@ -127,8 +127,6 @@ export async function respostaImagemRetro(c: CartaoRetro, origem: string): Promi
                         <div style={{ width: '100%', height: alturas[i], marginTop: 10, borderRadius: '18px 18px 0 0', background: i === 1 ? 'rgba(240,180,41,0.28)' : C.sup2, display: 'flex', justifyContent: 'center', paddingTop: 12, fontSize: 40, fontWeight: 800, color: i === 1 ? C.ouroTexto : C.suave }}>
                           {i === 1 ? '1º' : i === 0 ? '2º' : '3º'}
                         </div>
-                      </>
-                    )}
                   </div>
                 ))}
               </div>

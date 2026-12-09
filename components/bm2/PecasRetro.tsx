@@ -54,15 +54,20 @@ export function BarrasDias({ dias, rotulo = 'Ganho de cada dia' }: { dias: { iso
 /** Barras de alguns meses, com o valor em cima. O mês atual em destaque. */
 export function BarrasMeses({ meses, altura = 'h-40' }: { meses: { mes: number; ano?: number; valor: number; atual?: boolean }[]; altura?: string }) {
   const max = Math.max(1, ...meses.map((m) => m.valor))
+  // Com o ano inteiro (12 barras) só o mês atual e o maior levam o valor em cima, para caber no celular.
+  const muitos = meses.length > 8
   return (
-    <div className={`flex ${altura} items-end gap-2`} role="img" aria-label={meses.map((m) => `${mes3(m.mes)}: ${reais(m.valor)}`).join(', ')}>
-      {meses.map((m) => (
-        <div key={`${m.ano ?? ''}-${m.mes}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${mes3(m.mes)}${m.ano ? `/${m.ano}` : ''}: ${reais(m.valor)}`}>
-          <span className={`b2-num whitespace-nowrap text-[10px] ${m.atual ? 'font-bold text-b2-texto' : 'text-b2-suave'}`}>{m.valor > 0 ? reaisCurto(m.valor).replace('R$ ', '') : '—'}</span>
-          <div className={`w-full rounded-t-[4px] ${m.atual ? 'bg-b2-ouro' : 'bg-b2-ouro-dado/70'}`} style={{ height: m.valor > 0 ? `${Math.max(4, (m.valor / max) * 78)}%` : '2px' }} />
-          <span className={`text-[11px] ${m.atual ? 'font-semibold text-b2-texto' : 'text-b2-fraco'}`}>{mes3(m.mes)}</span>
-        </div>
-      ))}
+    <div className={`flex ${altura} items-end ${muitos ? 'gap-1' : 'gap-2'}`} role="img" aria-label={meses.map((m) => `${mes3(m.mes)}: ${reais(m.valor)}`).join(', ')}>
+      {meses.map((m) => {
+        const comValor = m.valor > 0 && (!muitos || m.atual || m.valor === max)
+        return (
+          <div key={`${m.ano ?? ''}-${m.mes}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${mes3(m.mes)}${m.ano ? `/${m.ano}` : ''}: ${reais(m.valor)}`}>
+            <span className={`b2-num whitespace-nowrap ${muitos ? 'text-[9px]' : 'text-[10px]'} ${m.atual ? 'font-bold text-b2-texto' : 'text-b2-suave'}`}>{comValor ? reaisCurto(m.valor).replace('R$ ', '') : m.valor > 0 ? '\u00a0' : '—'}</span>
+            <div className={`w-full rounded-t-[4px] ${m.atual ? 'bg-b2-ouro' : 'bg-b2-ouro-dado/70'}`} style={{ height: m.valor > 0 ? `${Math.max(4, (m.valor / max) * 78)}%` : '2px' }} />
+            <span className={`${muitos ? 'text-[10px]' : 'text-[11px]'} ${m.atual ? 'font-semibold text-b2-texto' : 'text-b2-fraco'}`}>{mes3(m.mes)}</span>
+          </div>
+        )
+      })}
     </div>
   )
 }

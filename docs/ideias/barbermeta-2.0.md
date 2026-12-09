@@ -96,3 +96,29 @@ Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais es
   - Retrospectiva do mês e do ano, com imagem para os stories.
   - Avisos no celular do 2.0: faixa batida, ritmo da manhã, alerta de ritmo e retrospectiva pronta.
 - **Limites da IA:** 40 leituras e 40 perguntas por dia por barbearia. O modelo se troca pela variável BM2_MODELO_IA.
+- **Fase 2, segunda parte (no ar):**
+  - TV por código: a TV abre barbermeta.com.br/tv, mostra um código e um QR, e o dono conecta pelo celular em Mais → Modo TV. A TV lembra depois.
+  - Botão Transmitir para Chromecast, só no Chrome do computador.
+  - Modo TV com mais informação: gráfico do mês, quem está no ritmo, quem subiu hoje, sequências e letreiro.
+  - Retrospectiva com dia a dia, melhor semana, dia mais forte, pódio, metas, últimos 6 meses e comparação com o ano anterior.
+  - Imagens dos stories com números, barras e pódio.
+  - Medalhas do barbeiro e temas prontos no Pergunte.
+
+## Fase 3 (proposta, em ordem)
+
+1. Meta dos sonhos do barbeiro (o que ele quer juntar e o bônus que o dono define).
+2. Temporadas da equipe (desafio de 4 semanas com prêmio).
+3. Diagnóstico da semana pela IA, toda segunda de manhã.
+4. Saúde do clube de assinatura (quem está para cancelar, quem não volta).
+5. Ticket e produto por atendimento de cada barbeiro.
+6. Mesmo mês do ano passado em todas as telas.
+7. Meta sugerida para o mês que vem, a partir do histórico.
+8. Lançar por print do sistema de gestão (começando pela Agenda Serviço).
+9. Placar único dos 3 apps (BarberMeta, Tarefix e Extrafix).
+10. Elogio entre colegas e termômetro da equipe.
+11. Loja de prêmios com os pontos.
+12. Visão da rede e comparativo entre barbearias (para quem tem unidades).
+13. Indique e ganhe entre donos.
+14. Corrigir o Feedback Premiado (oferecer o Google para todos).
+15. Assinatura mensal e liberar o 2.0 para os assinantes.
+16. Talvez: botão de transmitir no celular (precisa registrar um app no Google Cast e não funciona no iPhone).

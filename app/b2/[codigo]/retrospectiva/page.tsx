@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { carregarRetroDoBarbeiro } from '@/lib/bm2/retroBarbeiro'
 import { lerMesParam, nomeMes, melhorSemanaDe, diaForteDe } from '@/lib/bm2/retrospectiva'
 import { NOMES_NIVEL } from '@/lib/bm2/conquistas'
-import { BarrasDias, BarrasMeses, BarraMeta, Mini, Podio, mes3 } from '@/components/bm2/PecasRetro'
+import { BarrasDias, BarrasMeses, BarraMeta, Mini, Podio } from '@/components/bm2/PecasRetro'
 import { textoVariacao, diaCurto } from '@/lib/bm2/textosRetro'
 import { NOMES_FAIXA } from '@/lib/bm2/numeros'
 import { reais, primeiroNome, dataCurta } from '@/lib/bm2/formato'
@@ -145,7 +145,7 @@ function fraseMeses(meses: { mes: number; valor: number; atual: boolean }[]): st
   if (atual.valor >= melhor.valor) return 'Seu melhor mês do período! 🏆'
   const media = antes.reduce((t, m) => t + m.valor, 0) / antes.length
   const d = Math.round(((atual.valor - media) / media) * 100)
-  return d >= 0 ? `${d}% acima da sua média. Seu melhor foi ${mes3(melhor.mes)}.` : `Seu melhor foi ${mes3(melhor.mes)}: ${reais(melhor.valor)}. Dá para chegar lá de novo.`
+  return d >= 0 ? `${d}% acima da sua média. Seu melhor foi ${nomeMes(melhor.mes)}.` : `Seu melhor foi ${nomeMes(melhor.mes)}: ${reais(melhor.valor)}. Dá para chegar lá de novo.`
 }
 
 function Item({ icone, titulo, texto }: { icone: NomeIcone; titulo: string; texto: string }) {
