@@ -99,13 +99,14 @@ export default function FeedbackClienteForm({ slug, barbeiros }: { slug: string;
           </p>
         )}
 
-        {/* Passo OPCIONAL separado: avaliar no Google (sem prometer brinde
-            em troca — política do Google proíbe review incentivado, e o
-            brinde já foi entregue acima pelo comentário interno). */}
-        {sucesso.ehPositivo && sucesso.googleReviewUrl && (
+        {/* Passo OPCIONAL separado: avaliar no Google. Aparece para TODA nota
+            (a política do Google proíbe convidar só quem gostou) e sem
+            prometer brinde em troca (review incentivado também é proibido;
+            o brinde já foi entregue acima pelo comentário interno). */}
+        {sucesso.googleReviewUrl && (
           <div className="border-t border-border pt-4 space-y-2 text-center">
             <p className="text-text-muted text-xs font-sans">
-              Quer dar uma força extra pra barbearia?
+              {sucesso.ehPositivo ? 'Quer dar uma força extra pra barbearia?' : 'Se quiser, você também pode deixar sua avaliação no Google.'}
             </p>
             <a
               href={sucesso.googleReviewUrl}

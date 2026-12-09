@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { exigirAdminCentral } from '@/lib/centralVendas/acesso'
 import { ORIGEM_ADMIN2 } from '@/lib/bm2/acesso'
+import { lerIndicacao, donosReais, PREMIO_INDICACAO } from '@/lib/bm2/fase3'
+import { mudarAppAcao } from '@/app/admin/vendas/acessos/acoes'
 
 export type EstadoAdmin2 = { ok: boolean; msg: string } | null
 
@@ -99,4 +101,105 @@ export async function trocarSenhaAdmin2(_: EstadoAdmin2, fd: FormData): Promise<
   const { error } = await db.auth.admin.updateUserById(admin2.id, { password: senha, app_metadata: { bm2: true } })
   if (error) return { ok: false, msg: 'Não consegui trocar a senha. Tente de novo.' }
   return { ok: true, msg: 'Senha trocada.' }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LIGAR O 2.0 PARA UM ASSINANTE (sem preço: só libera)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export type RespostaBm2 = { ok: true; msg?: string } | { ok: false; erro: string }
+
+/** Liga ou desliga a chave `bm2` do login (o resto do app_metadata fica). */
+async function marcarLogin(db: Db, userId: string, ligado: boolean): Promise<boolean> {
+  const { data } = await db.auth.admin.getUserById(userId)
+  if (!data?.user) return false
+  const meta = { ...(data.user.app_metadata ?? {}), bm2: ligado }
+  const { error } = await db.auth.admin.updateUserById(userId, { app_metadata: meta })
+  return !error
+}
+
+/** Logins de dono da barbearia (todos, menos o admin 2). */
+async function loginsDeDono(db: Db, barbeariaId: string): Promise<{ id: string; email: string | null }[]> {
+  const { data } = await db.from('usuarios').select('id, email, origem').eq('barbearia_id', barbeariaId)
+  return ((data ?? []) as { id: string; email: string | null; origem: string | null }[])
+    .filter((u) => u.origem !== ORIGEM_ADMIN2)
+    .map((u) => ({ id: u.id, email: u.email }))
+}
+
+/**
+ * Liga o 2.0 para a barbearia do e-mail informado: o login do dono passa a
+ * abrir no 2.0 e os barbeiros ganham a tela /b2. A sua barbearia fica de fora
+ * (o seu login continua no 1.0; para ela existe o admin 2).
+ */
+export async function ligarBm2(_: EstadoAdmin2, fd: FormData): Promise<EstadoAdmin2> {
+  const eu = await exigirAdminCentral()
+  const db = createAdminClient()
+  const email = String(fd.get('email') ?? '').trim().toLowerCase()
+  if (!EMAIL_OK.test(email)) return { ok: false, msg: 'Digite um e-mail válido.' }
+  const { data: u } = await db.from('usuarios').select('id, barbearia_id, origem').ilike('email', email).maybeSingle()
+  if (!u?.barbearia_id) return { ok: false, msg: 'Não achei uma barbearia com esse e-mail de login.' }
+  if (u.origem === ORIGEM_ADMIN2) return { ok: false, msg: 'Esse e-mail é de um admin 2: ele já abre no 2.0.' }
+  const minha = await minhaBarbearia(db, eu.id)
+  if (minha && minha.barbeariaId === u.barbearia_id) return { ok: false, msg: 'Essa é a sua barbearia. O seu login fica no 1.0; para ela use o admin 2 acima.' }
+
+  const { error } = await db.from('bm2_barbearias').upsert(
+    { barbearia_id: u.barbearia_id, ativado_por: eu.id },
+    { onConflict: 'barbearia_id', ignoreDuplicates: true },
+  )
+  if (error) return { ok: false, msg: 'Não consegui ligar agora. Tente de novo.' }
+  const logins = await loginsDeDono(db, u.barbearia_id)
+  let marcados = 0
+  for (const l of logins) if (await marcarLogin(db, l.id, true)) marcados++
+  revalidatePath('/admin/vendas/bm2')
+  return {
+    ok: true,
+    msg: `2.0 ligado. ${marcados === 1 ? 'O login do dono abre' : `${marcados} logins abrem`} no 2.0 a partir do próximo acesso (se já estiver aberto, em até 1 hora ou saindo e entrando de novo).`,
+  }
+}
+
+/** Desliga o 2.0: os logins do dono voltam ao 1.0. Se a barbearia tem admin 2, a tela /b2 continua. */
+export async function desligarBm2(barbeariaId: string): Promise<RespostaBm2> {
+  const eu = await exigirAdminCentral()
+  const db = createAdminClient()
+  if (!/^[0-9a-f-]{36}$/i.test(barbeariaId)) return { ok: false, erro: 'Pedido inválido.' }
+  const logins = await loginsDeDono(db, barbeariaId)
+  for (const l of logins) await marcarLogin(db, l.id, false)
+  const { data: admin2 } = await db.from('usuarios').select('id').eq('barbearia_id', barbeariaId).eq('origem', ORIGEM_ADMIN2).maybeSingle()
+  if (!admin2) await db.from('bm2_barbearias').delete().eq('barbearia_id', barbeariaId)
+  void eu
+  revalidatePath('/admin/vendas/bm2')
+  return { ok: true, msg: admin2 ? 'Os logins do dono voltaram ao 1.0. O admin 2 continua no 2.0.' : 'Desligado. Os logins voltam ao 1.0 no próximo acesso.' }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// INDIQUE E GANHE: dar o prêmio ao dono que indicou
+// ═══════════════════════════════════════════════════════════════════════════
+
+export async function darPremioIndicacao(barbeariaId: string, vendaId: string): Promise<RespostaBm2> {
+  const eu = await exigirAdminCentral()
+  const db = createAdminClient()
+  if (!/^[0-9a-f-]{36}$/i.test(barbeariaId) || !/^[ve]:[0-9a-zA-Z-]{1,64}$/.test(vendaId)) return { ok: false, erro: 'Pedido inválido.' }
+  const { data: barb } = await db.from('barbearias').select('nome').eq('id', barbeariaId).maybeSingle()
+  const ind = await lerIndicacao(db, barbeariaId, String(barb?.nome ?? ''), false)
+  const compra = ind?.compras.find((c) => c.id === vendaId)
+  if (!ind || !compra) return { ok: false, erro: 'Essa compra não veio do link dessa barbearia.' }
+  if (compra.premiada) return { ok: true, msg: 'Esse prêmio já foi dado.' }
+
+  const donos = await donosReais(db, barbeariaId)
+  if (donos.length === 0) return { ok: false, erro: 'Não achei o login do dono dessa barbearia.' }
+  const dono = donos[0]
+  const { data: u } = await db.from('usuarios').select('tipo_acesso').eq('id', dono).maybeSingle()
+  // +1 ano num acesso sem prazo trocaria o sem prazo por uma validade.
+  if (u?.tipo_acesso === 'vitalicio') return { ok: false, erro: 'Esse dono já tem o BarberMeta sem prazo. Combine outro prêmio com ele (por exemplo, o Tarefix pela aba Acessos).' }
+
+  // Reserva primeiro (a chave é a venda): dois cliques não dão dois prêmios.
+  const { error: eRes } = await db.from('bm2_indicacoes_premios').insert({ venda_id: vendaId, barbearia_id: barbeariaId, concedido_por: eu.id })
+  if (eRes) return eRes.code === '23505' ? { ok: true, msg: 'Esse prêmio já foi dado.' } : { ok: false, erro: 'Não consegui registrar o prêmio.' }
+  const r = await mudarAppAcao(dono, 'barbermeta', 'mais-um-ano', String(barb?.nome ?? ''))
+  if (!r.ok || r.aviso) {
+    await db.from('bm2_indicacoes_premios').delete().eq('venda_id', vendaId)
+    return { ok: false, erro: `Não consegui liberar: ${r.ok ? r.aviso : r.erro}` }
+  }
+  revalidatePath('/admin/vendas/bm2')
+  return { ok: true, msg: `${PREMIO_INDICACAO} liberado para ${String(barb?.nome ?? 'o dono')}.` }
 }

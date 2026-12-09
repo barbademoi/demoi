@@ -53,7 +53,7 @@ export default function FinanceiroGate({ children, checkoutUrl }: Props) {
               </li>
               <li style={{ color: C.ink }}>
                 <span style={{ color: C.primary, marginRight: 6 }}>✓</span>
-                <strong>Feedback Premiado</strong> — <span style={{ color: C.inkSoft }}>link público pra avaliação, brindes sorteados e direcionamento pro Google</span>
+                <strong>Feedback Premiado</strong> — <span style={{ color: C.inkSoft }}>link público pra avaliação, brindes sorteados e convite para avaliar no Google</span>
               </li>
             </ul>
 

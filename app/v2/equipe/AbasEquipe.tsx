@@ -33,18 +33,25 @@ export interface LinhaEquipeV2 {
   medalhas: number
   medalhasTotal: number
   proximoNivel: string | null
+  /** Faturamento ÷ atendimentos. */
+  ticket: number | null
+  /** Quanto entraria a mais no mês com o ticket da equipe (0 se já está acima). */
+  ganhoTicket: number
+  /** Produtos vendidos no Extrafix este mês (null = sem Extrafix ligado a ele). */
+  produtos: number | null
 }
 
-export type Aba = 'meta' | 'evolucao' | 'ritmo' | 'niveis' | 'pontos'
+export type Aba = 'meta' | 'evolucao' | 'ritmo' | 'ticket' | 'niveis' | 'pontos'
 const PESO_NIVEL: Record<Nivel, number> = { senior: 3, pleno: 2, junior: 1, novo: 0 }
 
-/** As quatro visões da equipe. Trocar de aba só reordena: a cor segue a pessoa. */
-export default function AbasEquipe({ linhas, temCampanha, labelAnterior, abaInicial = 'meta' }: { linhas: LinhaEquipeV2[]; temCampanha: boolean; labelAnterior: string; abaInicial?: Aba }) {
+/** As visões da equipe. Trocar de aba só reordena: a cor segue a pessoa. */
+export default function AbasEquipe({ linhas, temCampanha, labelAnterior, abaInicial = 'meta', ticketEquipe = null }: { linhas: LinhaEquipeV2[]; temCampanha: boolean; labelAnterior: string; abaInicial?: Aba; ticketEquipe?: number | null }) {
   const [aba, setAba] = useState<Aba>(abaInicial === 'pontos' && !temCampanha ? 'meta' : abaInicial)
   const abas: { id: Aba; rotulo: string }[] = [
     { id: 'meta', rotulo: 'Meta' },
     { id: 'evolucao', rotulo: 'Evolução' },
     { id: 'ritmo', rotulo: 'Ritmo' },
+    { id: 'ticket', rotulo: 'Ticket' },
     { id: 'niveis', rotulo: 'Níveis' },
     ...(temCampanha ? [{ id: 'pontos' as Aba, rotulo: 'Pontos' }] : []),
   ]
@@ -55,6 +62,7 @@ export default function AbasEquipe({ linhas, temCampanha, labelAnterior, abaInic
     if (aba === 'evolucao') l.sort((a, b) => evol(b) - evol(a))
     if (aba === 'ritmo') l.sort((a, b) => (a.temRitmo ? a.razao : 9) - (b.temRitmo ? b.razao : 9))
     if (aba === 'pontos') l.sort((a, b) => b.pontos - a.pontos)
+    if (aba === 'ticket') l.sort((a, b) => (b.ticket ?? -1) - (a.ticket ?? -1))
     if (aba === 'niveis') l.sort((a, b) => PESO_NIVEL[b.nivel] - PESO_NIVEL[a.nivel] || b.nivelMedia - a.nivelMedia || b.missoesFeitas - a.missoesFeitas)
     return l
   }, [linhas, aba])
@@ -69,7 +77,7 @@ export default function AbasEquipe({ linhas, temCampanha, labelAnterior, abaInic
             type="button"
             aria-selected={aba === a.id}
             onClick={() => setAba(a.id)}
-            className={`min-h-[40px] rounded-xl text-[12px] font-semibold transition ${aba === a.id ? 'bg-b2-sup text-b2-texto shadow' : 'text-b2-suave'}`}
+            className={`min-h-[40px] rounded-xl ${abas.length > 5 ? 'text-[11px]' : 'text-[12px]'} font-semibold transition ${aba === a.id ? 'bg-b2-sup text-b2-texto shadow' : 'text-b2-suave'}`}
           >
             {a.rotulo}
           </button>
@@ -81,6 +89,9 @@ export default function AbasEquipe({ linhas, temCampanha, labelAnterior, abaInic
         {aba === 'evolucao' && `Comparado ao mesmo ponto ${labelAnterior ? `de ${labelAnterior}` : 'do mês passado'}.`}
         {aba === 'ritmo' && 'Quem está mais atrás do ritmo da primeira faixa aparece primeiro.'}
         {aba === 'pontos' && 'Pontos da campanha do mês.'}
+        {aba === 'ticket' && (ticketEquipe != null
+          ? <>Ticket = faturamento ÷ atendimentos. O da equipe está em <span className="b2-num font-semibold text-b2-texto">{reais(ticketEquipe)}</span>. Para quem está abaixo, aparece quanto entraria a mais no mês com o ticket da equipe.</>
+          : 'Ticket = faturamento ÷ atendimentos. Lance o faturamento e os atendimentos de cada um para ver aqui.')}
         {aba === 'niveis' && 'Nível pelos últimos 6 meses (quantas vezes bateu a meta), missões deste mês e medalhas. Toque no nome para ver tudo.'}
       </p>
 
@@ -95,7 +106,7 @@ export default function AbasEquipe({ linhas, temCampanha, labelAnterior, abaInic
                   <span className="truncate font-semibold">{primeiroNome(b.nome)}</span>
                   <Destaque b={b} aba={aba} />
                 </div>
-                <Detalhe b={b} aba={aba} />
+                <Detalhe b={b} aba={aba} ticketEquipe={ticketEquipe} />
               </div>
               <Icone nome="seta" tamanho={18} className="shrink-0 text-b2-fraco" />
             </Link>
@@ -135,10 +146,11 @@ function Destaque({ b, aba }: { b: LinhaEquipeV2; aba: Aba }) {
   }
   if (aba === 'pontos') return <span className="b2-num text-[15px] font-semibold">{b.pontos} pts</span>
   if (aba === 'niveis') return <SeloNivel nivel={b.nivel} />
+  if (aba === 'ticket') return b.ticket != null ? <span className="b2-num text-[15px] font-semibold">{reais(b.ticket)}</span> : <span className="text-[13px] text-b2-fraco">—</span>
   return <span className="b2-num text-[15px] font-semibold">{reais(b.valor)}</span>
 }
 
-function Detalhe({ b, aba }: { b: LinhaEquipeV2; aba: Aba }) {
+function Detalhe({ b, aba, ticketEquipe = null }: { b: LinhaEquipeV2; aba: Aba; ticketEquipe?: number | null }) {
   if (aba === 'meta') {
     const w = b.topo > 0 ? Math.min(100, (b.valor / b.topo) * 100) : 0
     return (
@@ -168,6 +180,19 @@ function Detalhe({ b, aba }: { b: LinhaEquipeV2; aba: Aba }) {
         Missões: <span className="b2-num text-b2-texto">{b.missoesFeitas}/{b.missoesTotal}</span>
         {' · '}Medalhas: <span className="b2-num text-b2-texto">{b.medalhas}/{b.medalhasTotal}</span>
         {b.proximoNivel ? ` · ${b.proximoNivel}` : ' · no topo'}
+      </p>
+    )
+  }
+  if (aba === 'ticket') {
+    const porAt = b.produtos != null && b.atendimentos > 0 ? b.produtos / b.atendimentos : null
+    return (
+      <p className="mt-0.5 text-[12px] text-b2-suave">
+        {b.ticket == null
+          ? 'Falta faturamento ou atendimentos'
+          : b.ganhoTicket > 0
+            ? <>Com o ticket da equipe: <span className="b2-num text-b2-texto">+{reais(b.ganhoTicket)}</span> no mês</>
+            : <>{b.atendimentos} atendimentos · {ticketEquipe != null && b.ticket > ticketEquipe ? 'acima do' : 'igual ao'} ticket da equipe</>}
+        {b.produtos != null && <> · {b.produtos} {b.produtos === 1 ? 'produto' : 'produtos'}{porAt != null ? ` (${porAt.toFixed(2).replace('.', ',')} por atendimento)` : ''}</>}
       </p>
     )
   }

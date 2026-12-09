@@ -6,8 +6,9 @@ import BarraFaixas from '@/components/bm2/BarraFaixas'
 import Icone from '@/components/bm2/Icone'
 import Simulador from './Simulador'
 import type { PainelDono } from '@/lib/bm2/dono'
+import MetaSugerida, { type SugestaoMetas } from '@/components/bm2/MetaSugerida'
 
-export default function TelaMetas({ p }: { p: PainelDono }) {
+export default function TelaMetas({ p, sugestao }: { p: PainelDono; sugestao: SugestaoMetas }) {
 
   const { casa, calendario } = p
   const faturamento = casa.fonte === 'faturamento'
@@ -80,6 +81,8 @@ export default function TelaMetas({ p }: { p: PainelDono }) {
             ))}
           </ul>
         </section>
+
+        <MetaSugerida x={sugestao} rotulo={p.modo.rotuloBase} />
       </div>
     </main>
   )
