@@ -84,3 +84,15 @@ Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais es
 
 - **Feedback Premiado e o Google.** Hoje o cliente só é levado para avaliar no Google se der a nota mínima ou mais (`app/c/[slug]/actions.ts`). Filtrar quem vai para o Google pela nota ("review gating") vai contra as regras do Google e pode derrubar avaliações. Antes de lançar o 2.0: oferecer o Google para todos, ou tirar a escolha pela nota.
 - **Confiança nos números.** Qualquer automação de lançamento tem que mostrar de onde veio cada número e deixar o dono conferir antes de valer.
+
+## Andamento
+
+- **Fase 1 (no ar):** login Admin 2, telas Hoje, Lançar, Equipe, Metas e Mais, e a tela nova do barbeiro (/b2).
+- **Fase 2 (no ar):**
+  - Lançar falando, por foto do caderno ou digitando. A IA só copia números e o dono confere antes de salvar.
+  - Pergunte ao BarberMeta.
+  - Modo TV.
+  - Níveis e missões.
+  - Retrospectiva do mês e do ano, com imagem para os stories.
+  - Avisos no celular do 2.0: faixa batida, ritmo da manhã, alerta de ritmo e retrospectiva pronta.
+- **Limites da IA:** 40 leituras e 40 perguntas por dia por barbearia. O modelo se troca pela variável BM2_MODELO_IA.

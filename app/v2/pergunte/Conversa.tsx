@@ -146,7 +146,7 @@ export default function Conversa({ ligado, inicial }: { ligado: boolean; inicial
             aria-label="Sua pergunta"
             className="b2-campo flex-1 text-[15px]"
           />
-          <button type="submit" className="b2-botao aspect-square px-0" style={{ width: 48 }} disabled={!!pensando || texto.trim().length < 3} aria-label="Perguntar">
+          <button type="submit" className="b2-botao aspect-square !px-0" style={{ width: 48 }} disabled={!!pensando || texto.trim().length < 3} aria-label="Perguntar">
             <Icone nome="enviar" tamanho={20} />
           </button>
         </form>

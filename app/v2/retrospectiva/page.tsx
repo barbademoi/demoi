@@ -38,7 +38,7 @@ export default async function RetrospectivaV2({ searchParams }: { searchParams: 
             <Slide destaque>
               <p className="text-[14px] font-semibold text-b2-ouro-texto">Retrospectiva {r.ano}</p>
               <h2 className="b2-titulo text-[28px] font-bold leading-tight">O ano da {b.nome}</h2>
-              <p className="text-[14px] text-b2-suave">{r.rotuloBase === 'faturamento' ? 'Faturamento no ano' : 'Total da equipe no ano'}</p>
+              <p className="text-[14px] text-b2-suave">{r.fonte === 'faturamento' ? 'Faturamento da casa no ano' : `Total da equipe no ano (${r.rotuloBase})`}</p>
               <p className="b2-num text-[44px] font-extrabold leading-none">{reais(r.total)}</p>
               <p className="text-[14px] text-b2-suave">{r.meses.length} {r.meses.length === 1 ? 'mês' : 'meses'} com lançamento</p>
             </Slide>
@@ -111,7 +111,7 @@ export default async function RetrospectivaV2({ searchParams }: { searchParams: 
           <Slide destaque>
             <p className="text-[14px] font-semibold text-b2-ouro-texto">Retrospectiva de {nomeMes(r.mes)}</p>
             <h2 className="b2-titulo text-[28px] font-bold leading-tight">{r.casa.faixa ? `A casa bateu o ${NOMES_FAIXA[r.casa.faixa]}!` : 'O mês da equipe'}</h2>
-            <p className="text-[14px] text-b2-suave">{r.rotuloBase === 'faturamento' ? 'Faturamento da casa' : 'Total da equipe'}</p>
+            <p className="text-[14px] text-b2-suave">{r.casa.fonte === 'faturamento' ? 'Faturamento da casa' : `Total da equipe (${r.rotuloBase})`}</p>
             <p className="b2-num text-[44px] font-extrabold leading-none">{reais(r.casa.valor)}</p>
             {v && <p className={`inline-flex items-center gap-1 text-[15px] font-semibold ${v.sobe ? 'text-b2-bom-texto' : 'text-b2-alerta-texto'}`}><Icone nome={v.sobe ? 'subiu' : 'desceu'} tamanho={16} />{v.texto}</p>}
             <div className="grid grid-cols-2 gap-2 pt-2">

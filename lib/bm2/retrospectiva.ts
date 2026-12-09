@@ -35,7 +35,8 @@ export interface EntradaRetroMes {
   lancAnterior: Map<string, number>
   faixas: Map<string, Faixas>
   casa: { faturamento: number | null; atendimentos: number | null; faixas: Faixas | null }
-  casaAnterior: number
+  /** Mês anterior: faturamento lançado da casa e soma da equipe (compara só o que é igual). */
+  casaAnterior: { faturamento: number | null; soma: number }
   /** Fotos diárias do acumulado (lancamentos_diarios.valor), do mês. */
   diarios: { barbeiro_id: string; data: string; valor: number }[]
 }
@@ -58,7 +59,7 @@ export interface RetroMes {
   mes: number
   ano: number
   rotuloBase: 'comissão' | 'faturamento'
-  casa: { valor: number; anterior: number; variacao: number | null; faixa: NomeFaixa | null; atendimentos: number; ticket: number | null }
+  casa: { valor: number; fonte: 'faturamento' | 'equipe'; anterior: number; variacao: number | null; faixa: NomeFaixa | null; atendimentos: number; ticket: number | null }
   ranking: LinhaRetro[]
   campeao: LinhaRetro | null
   maisEvoluiu: LinhaRetro | null
@@ -122,7 +123,10 @@ export function montarRetroMes(e: EntradaRetroMes): RetroMes {
   linhas.forEach((l, i) => { l.posicao = i + 1 })
 
   const soma = linhas.reduce((s, l) => s + l.valor, 0)
-  const valorCasa = (e.casa.faturamento ?? 0) > 0 ? (e.casa.faturamento as number) : soma
+  const usaFat = (e.casa.faturamento ?? 0) > 0
+  const valorCasa = usaFat ? (e.casa.faturamento as number) : soma
+  // Faturamento só compara com faturamento; soma da equipe, com soma da equipe.
+  const anteriorCasa = usaFat ? Math.max(0, e.casaAnterior.faturamento ?? 0) : e.casaAnterior.soma
   const atendCasa = (e.casa.atendimentos ?? 0) > 0 ? (e.casa.atendimentos as number) : linhas.reduce((s, l) => s + l.atendimentos, 0)
   const ticketCasa = e.mostrarTicket && (e.casa.faturamento ?? 0) > 0 && atendCasa > 0 ? (e.casa.faturamento as number) / atendCasa : null
 
@@ -158,8 +162,9 @@ export function montarRetroMes(e: EntradaRetroMes): RetroMes {
     rotuloBase: e.rotuloBase,
     casa: {
       valor: valorCasa,
-      anterior: e.casaAnterior,
-      variacao: valorCasa > 0 ? variacao(valorCasa, e.casaAnterior) : null,
+      fonte: usaFat ? 'faturamento' : 'equipe',
+      anterior: anteriorCasa,
+      variacao: valorCasa > 0 ? variacao(valorCasa, anteriorCasa) : null,
       faixa: situacaoFaixa(valorCasa, e.casa.faixas).atingida,
       atendimentos: atendCasa,
       ticket: ticketCasa,
@@ -195,6 +200,7 @@ export interface RetroAno {
   ano: number
   rotuloBase: 'comissão' | 'faturamento'
   total: number
+  fonte: 'faturamento' | 'equipe'
   meses: { mes: number; valor: number }[]
   melhorMes: { mes: number; valor: number } | null
   ranking: { id: string; nome: string; foto: string | null; total: number; meses: number; faixas: number; ouros: number }[]
@@ -204,14 +210,19 @@ export interface RetroAno {
 }
 
 export function montarRetroAno(e: EntradaRetroAno): RetroAno {
-  const meses: RetroAno['meses'] = []
-  for (let m = 1; m <= 12; m++) {
-    const v = e.valores.get(m)
+  // Uma base só no ano inteiro: o faturamento da casa só vale se todo mês com
+  // número tiver o faturamento lançado; senão, a soma da equipe em todos.
+  const porMes = Array.from({ length: 12 }, (_, i) => {
+    const v = e.valores.get(i + 1)
     const soma = v ? Array.from(v.values()).reduce((s, x) => s + x, 0) : 0
-    const fat = e.casa.get(m) ?? 0
-    const valor = fat && fat > 0 ? fat : soma
-    if (valor > 0) meses.push({ mes: m, valor })
-  }
+    const fat = Number(e.casa.get(i + 1) ?? 0) || 0
+    return { mes: i + 1, soma, fat }
+  })
+  const comDados = porMes.filter((x) => x.soma > 0 || x.fat > 0)
+  const usaFat = comDados.length > 0 && comDados.every((x) => x.fat > 0)
+  const meses: RetroAno['meses'] = comDados
+    .map((x) => ({ mes: x.mes, valor: usaFat ? x.fat : x.soma }))
+    .filter((x) => x.valor > 0)
   const total = meses.reduce((s, x) => s + x.valor, 0)
   const melhorMes = meses.reduce<RetroAno['melhorMes']>((m, x) => (!m || x.valor > m.valor ? x : m), null)
 
@@ -235,7 +246,7 @@ export function montarRetroAno(e: EntradaRetroAno): RetroAno {
 
   const maisFaixas = ranking.reduce<RetroAno['maisFaixas']>((m, r) => (r.faixas > 0 && (!m || r.faixas > m.faixas || (r.faixas === m.faixas && r.ouros > m.ouros)) ? r : m), null)
 
-  return { ano: e.ano, rotuloBase: e.rotuloBase, total, meses, melhorMes, ranking, campeao: ranking[0] ?? null, maisFaixas, temDados: total > 0 }
+  return { ano: e.ano, rotuloBase: e.rotuloBase, total, fonte: usaFat ? 'faturamento' : 'equipe', meses, melhorMes, ranking, campeao: ranking[0] ?? null, maisFaixas, temDados: total > 0 }
 }
 
 // ── Carregadores ─────────────────────────────────────────────────────────────
@@ -322,7 +333,7 @@ export async function carregarRetroMes(db: Db, b: BarbeariaRetro, mes: number, a
       atendimentos: Number(meta?.numero_atendimentos) || null,
       faixas: meta ? { bronze: Number(meta.meta_coletiva_bronze) || 0, prata: Number(meta.meta_coletiva_prata) || 0, ouro: Number(meta.meta_coletiva) || 0 } : null,
     },
-    casaAnterior: fatAnt > 0 ? fatAnt : somaAnt,
+    casaAnterior: { faturamento: fatAnt > 0 ? fatAnt : null, soma: somaAnt },
     diarios: ((diarios ?? []) as { barbeiro_id: string; data: string; valor: number | null }[]).map((d) => ({ barbeiro_id: d.barbeiro_id, data: d.data, valor: Number(d.valor) || 0 })),
   })
 }
