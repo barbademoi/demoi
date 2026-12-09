@@ -54,6 +54,32 @@ O que o dono mais reclama é ter que alimentar o sistema, e isso pesa mais em qu
 - **Indique e ganhe entre donos.** Quem indica outra barbearia ganha 1 mês. Cresce pela confiança entre donos.
 - **Depoimentos dentro do app** (já no ar desde dez/2026: Depoimento premiado). Os 10 melhores alimentam as páginas de venda do 2.0.
 
+## Ideias novas da pesquisa de 09/12
+
+- **Lançar falando ou por foto do caderno.** O dono fala "Pedro 820, Rafael 640…" ou fotografa o caderno, ou o fechamento do caixa, e a IA preenche o lançamento para ele conferir e salvar. Ataca a maior dor sem depender de cada sistema de gestão. Continua valendo a regra: só os números que o dono passou, nunca cálculo de comissão.
+- **Pergunte ao BarberMeta.** O dono pergunta em português ("quem mais cresceu em produto este mês?") e a IA responde com os números e de onde eles vieram. É o que os sistemas grandes de salão estão lançando.
+- **Onde está escapando dinheiro.** A IA aponta a diferença em reais: "o Lucas vende metade do produto por atendimento da equipe, são uns R$ 900 por mês".
+- **Produto por atendimento** como indicador fixo, por barbeiro. Referências de fornecedores (só para ter noção): salão saudável vende em produto de 10% a 15% do que fatura em serviço, e a maioria fica entre 4% e 6%.
+- **Placar único dos 3 apps.** Meta do BarberMeta, tarefas do Tarefix e vendas do Extrafix somando pontos num placar só, valendo também o comportamento (lançou em dia, fez as tarefas, ofereceu produto), não só o faturamento.
+- **Elogio entre colegas ("salve").** Cada barbeiro manda até 3 por semana para um colega, com o motivo. Pesquisa de RH (Strategic HR Review, 2024) liga o reconhecimento entre colegas a mais engajamento.
+- **Loja de prêmios.** Pontos trocados por prêmios que o dono escolhe (folga, produto, curso, giro na Brindoleta). Ponto que não troca por nada frustra mais do que motiva.
+- **Termômetro da equipe.** Uma pergunta por mês, de um toque e anônima ("como foi o seu mês?"), para avisar o dono cedo de quem pode estar querendo sair. Trocar barbeiro é o custo mais caro da barbearia.
+- **Meta sugerida do mês.** O BarberMeta sugere a meta de cada barbeiro pelo histórico e pela época do ano (dezembro forte, janeiro fraco). O dono só ajusta.
+- **Visão da rede.** Para quem tem unidades: ranking entre as unidades e a soma da rede numa tela.
+- **Ranking do clube por barbeiro.** Quem mais vende assinatura, ligado ao "+1 assinante" do Extrafix.
+
+## Rebranding: exemplo
+
+Exemplo visual em `docs/ideias/rebranding/` (é ilustração, não tela do app):
+
+- `guia.webp`: cores, letras, botões e selos.
+- `dono.webp`: a tela Hoje do dono (faturamento com o ritmo do dia, projeção, botão de lançar, semana em 1 minuto com IA, gráfico do mês contra o ritmo da meta, equipe, ticket, produto por corte, clube e temporada).
+- `barbeiro.webp`: a tela do barbeiro (anel da meta, quanto falta por dia, rival, sequência, meta dos sonhos, missões e conquistas).
+- `story.webp`: a retrospectiva do ano pronta para os stories.
+- `exemplo.html`: o mesmo exemplo para abrir no navegador.
+
+Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais escuro nos gráficos, verde só para "bateu/subiu", laranja só para atenção. Títulos e números em Bricolage Grotesque, textos em Inter. A meta dos sonhos usa o que o barbeiro guarda e o bônus que o dono definiu, nunca comissão calculada.
+
 ## Riscos para resolver antes do 2.0
 
 - **Feedback Premiado e o Google.** Hoje o cliente só é levado para avaliar no Google se der a nota mínima ou mais (`app/c/[slug]/actions.ts`). Filtrar quem vai para o Google pela nota ("review gating") vai contra as regras do Google e pode derrubar avaliações. Antes de lançar o 2.0: oferecer o Google para todos, ou tirar a escolha pela nota.
