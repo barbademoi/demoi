@@ -33,6 +33,31 @@ const config: Config = {
           amarelo: '#B8780C',
           verde: '#0E7A3B',
         },
+        // ── BarberMeta 2.0 (/v2 e /b2) ──────────────────────────────────
+        // Valores em components/bm2/bm2.css (escuro padrão, claro opcional).
+        // ouro = ação e marca; ouro-dado = série dos gráficos; bom = bateu;
+        // alerta = atenção. Texto nunca na cor da série.
+        b2: {
+          fundo: 'rgb(var(--b2-fundo) / <alpha-value>)',
+          sup: 'rgb(var(--b2-sup) / <alpha-value>)',
+          sup2: 'rgb(var(--b2-sup2) / <alpha-value>)',
+          sup3: 'rgb(var(--b2-sup3) / <alpha-value>)',
+          borda: 'rgb(var(--b2-borda) / <alpha-value>)',
+          texto: 'rgb(var(--b2-texto) / <alpha-value>)',
+          suave: 'rgb(var(--b2-suave) / <alpha-value>)',
+          fraco: 'rgb(var(--b2-fraco) / <alpha-value>)',
+          ouro: 'rgb(var(--b2-ouro) / <alpha-value>)',
+          'ouro-texto': 'rgb(var(--b2-ouro-texto) / <alpha-value>)',
+          'ouro-dado': 'rgb(var(--b2-ouro-dado) / <alpha-value>)',
+          'sobre-ouro': 'rgb(var(--b2-sobre-ouro) / <alpha-value>)',
+          bom: 'rgb(var(--b2-bom) / <alpha-value>)',
+          'bom-texto': 'rgb(var(--b2-bom-texto) / <alpha-value>)',
+          alerta: 'rgb(var(--b2-alerta) / <alpha-value>)',
+          'alerta-texto': 'rgb(var(--b2-alerta-texto) / <alpha-value>)',
+          bronze: 'rgb(var(--b2-bronze) / <alpha-value>)',
+          prata: 'rgb(var(--b2-prata) / <alpha-value>)',
+          'ouro-faixa': 'rgb(var(--b2-ouro-faixa) / <alpha-value>)',
+        },
         // ── Demôi Fire (central do admin, /admin/vendas) ──────────────────
         // Quase preto quente, laranja de fogo na marca e nos botões (texto
         // escuro por cima), verde SÓ para dinheiro que sobra (lucro, alta) e

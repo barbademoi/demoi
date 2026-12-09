@@ -1,0 +1,165 @@
+/*
+ * BarberMeta 2.0 — estilos isolados. Tudo vive dentro de .bm2 (casca do /v2 e
+ * do /b2) e usa o prefixo b2-, para não encostar no 1.0.
+ *
+ * Escolhas (docs/ideias/barbermeta-2.0.md, "Rebranding"):
+ *   - fundo espresso; ouro SÓ para ação e marca; um ouro mais escuro nos
+ *     gráficos; verde SÓ para "bateu/subiu"; laranja SÓ para atenção.
+ *   - escuro é o padrão (é a cara do 2.0); o claro é escolha da pessoa, no Mais.
+ * Valores em RGB para o Tailwind aplicar transparência (bg-b2-ouro/15).
+ */
+
+.bm2 {
+  --b2-fundo: 14 12 9;        /* #0E0C09 */
+  --b2-sup: 23 20 15;         /* #17140F */
+  --b2-sup2: 32 27 21;        /* #201B15 */
+  --b2-sup3: 42 35 27;        /* #2A231B */
+  --b2-borda: 44 37 28;       /* #2C251C */
+  --b2-texto: 246 239 227;    /* #F6EFE3 */
+  --b2-suave: 181 170 152;    /* #B5AA98 */
+  --b2-fraco: 143 132 113;    /* #8F8471 */
+  --b2-ouro: 240 180 41;      /* #F0B429 — botão e marca (texto escuro por cima) */
+  --b2-ouro-texto: 255 207 102; /* ouro como TEXTO sobre o espresso */
+  --b2-ouro-dado: 199 143 16; /* #C78F10 — série dos gráficos */
+  --b2-sobre-ouro: 23 18 12;  /* texto em cima do botão de ouro */
+  --b2-bom: 52 164 105;       /* #34A469 */
+  --b2-bom-texto: 111 211 154;
+  --b2-alerta: 232 131 58;    /* #E8833A */
+  --b2-alerta-texto: 243 162 102;
+  --b2-bronze: 205 138 82;
+  --b2-prata: 192 196 204;
+  --b2-ouro-faixa: 240 180 41;
+  color-scheme: dark;
+  background: rgb(var(--b2-fundo));
+  color: rgb(var(--b2-texto));
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-b2-tema='claro'] .bm2 {
+  --b2-fundo: 246 240 230;    /* #F6F0E6 */
+  --b2-sup: 255 253 248;      /* #FFFDF8 */
+  --b2-sup2: 241 233 219;
+  --b2-sup3: 232 221 203;
+  --b2-borda: 226 213 191;
+  --b2-texto: 28 22 15;       /* #1C160F */
+  --b2-suave: 107 94 76;
+  --b2-fraco: 128 116 98;
+  --b2-ouro: 240 180 41;
+  --b2-ouro-texto: 138 90 6;  /* #8A5A06 */
+  --b2-ouro-dado: 168 115 10; /* #A8730A */
+  --b2-sobre-ouro: 23 18 12;
+  --b2-bom: 31 138 80;
+  --b2-bom-texto: 23 114 63;
+  --b2-alerta: 196 98 27;
+  --b2-alerta-texto: 166 82 26;
+  --b2-bronze: 166 98 42;
+  --b2-prata: 110 116 128;
+  --b2-ouro-faixa: 184 130 10;
+  color-scheme: light;
+}
+
+/* Títulos e números: Bricolage Grotesque, algarismos de mesma largura. */
+.bm2 .b2-titulo {
+  font-family: var(--b2-fonte-titulo), var(--font-inter), system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+.bm2 .b2-num {
+  font-family: var(--b2-fonte-titulo), var(--font-inter), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.bm2 .b2-cartao {
+  background: rgb(var(--b2-sup));
+  border: 1px solid rgb(var(--b2-borda));
+  border-radius: 20px;
+}
+
+/* brilho quente no topo das telas (só decoração) */
+.bm2 .b2-brilho {
+  position: relative;
+  isolation: isolate;
+}
+.bm2 .b2-brilho::before {
+  content: '';
+  position: absolute;
+  right: -110px;
+  top: -170px;
+  width: 380px;
+  height: 380px;
+  background: radial-gradient(circle, rgb(var(--b2-ouro) / 0.13), transparent 62%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.bm2 .b2-botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 14px;
+  background: rgb(var(--b2-ouro));
+  color: rgb(var(--b2-sobre-ouro));
+  font-weight: 700;
+  font-size: 15px;
+  transition: filter 0.15s, transform 0.15s;
+}
+.bm2 .b2-botao:hover { filter: brightness(1.06); }
+.bm2 .b2-botao:active { transform: scale(0.98); }
+.bm2 .b2-botao:disabled { opacity: 0.6; }
+
+.bm2 .b2-botao-2 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid rgb(var(--b2-borda));
+  background: rgb(var(--b2-sup2));
+  color: rgb(var(--b2-texto));
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.bm2 .b2-campo {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--b2-borda));
+  background: rgb(var(--b2-sup2));
+  color: rgb(var(--b2-texto));
+  padding: 0 14px;
+  font-size: 17px;
+  outline: none;
+}
+.bm2 .b2-campo:focus { border-color: rgb(var(--b2-ouro)); box-shadow: 0 0 0 1px rgb(var(--b2-ouro) / 0.4); }
+.bm2 .b2-campo::placeholder { color: rgb(var(--b2-fraco)); }
+
+.bm2 :focus-visible { outline: 2px solid rgb(var(--b2-ouro)); outline-offset: 2px; }
+
+/* Barra de baixo: respeita a área segura do iPhone. */
+.bm2 .b2-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: rgb(var(--b2-sup) / 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.bm2 .b2-sob-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bm2 .b2-entra { animation: b2-entra 0.35s ease-out both; }
+}
+@keyframes b2-entra {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Peças que trocam com o tema (ex.: a logo). */
+.bm2 .b2-so-claro { display: none; }
+html[data-b2-tema='claro'] .bm2 .b2-so-claro { display: inline-block; }
+html[data-b2-tema='claro'] .bm2 .b2-so-escuro { display: none; }

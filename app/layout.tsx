@@ -47,7 +47,9 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="pt-BR" className={`${dmSerif.variable} ${dmSans.variable} ${inter.variable}`}>
+    // suppressHydrationWarning: o tema do Tarefix e do 2.0 é aplicado no <html>
+    // antes da hidratação (data-tf-tema / data-b2-tema), de propósito.
+    <html lang="pt-BR" className={`${dmSerif.variable} ${dmSans.variable} ${inter.variable}`} suppressHydrationWarning>
       <body className="font-sans bg-background text-text antialiased min-h-screen">
         <MetaPixel />
         {children}

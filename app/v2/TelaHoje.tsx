@@ -1,0 +1,270 @@
+import Link from 'next/link'
+import { NOMES_FAIXA } from '@/lib/bm2/numeros'
+import { reais, variacao, primeiroNome, dataPorExtenso, quandoFoi, pct } from '@/lib/bm2/formato'
+import Cabecalho from '@/components/bm2/Cabecalho'
+import BarraFaixas from '@/components/bm2/BarraFaixas'
+import GraficoMes from '@/components/bm2/GraficoMes'
+import Avatar from '@/components/bm2/Avatar'
+import Icone from '@/components/bm2/Icone'
+import type { PainelDono, BarbeiroPainel } from '@/lib/bm2/dono'
+
+export default function TelaHoje({ p }: { p: PainelDono }) {
+
+  const { casa, calendario, equipe, modo } = p
+  const sit = casa.situacao
+  const delta = variacao(casa.valor, casa.anterior)
+  const subiu = casa.valor >= casa.anterior
+  const hojeAberto = calendario.indiceHoje >= 0 && calendario.dias[calendario.indiceHoje]?.aberto
+  const quando = quandoFoi(casa.ultimoLancamento)
+
+  // Quem está bem atrás do ritmo da 1ª faixa, depois de alguns dias de trabalho.
+  const atrasados = equipe
+    .filter((b) => b.situacao.temMeta && b.trabalho.feitos >= 3 && b.ritmo.esperado > 0 && b.ritmo.razao < 0.8)
+    .sort((a, b) => a.ritmo.razao - b.ritmo.razao)
+    .slice(0, 3)
+  const subiramHoje = equipe.filter((b) => b.hoje > 0).sort((a, b) => b.hoje - a.hoje).slice(0, 3)
+  const emSequencia = equipe.filter((b) => b.sequencia >= 3).sort((a, b) => b.sequencia - a.sequencia).slice(0, 3)
+
+  return (
+    <main className="b2-entra">
+      <Cabecalho titulo={p.barbearia.nome} subtitulo={`${capitalizar(dataPorExtenso(calendario.hojeIso))} · ${p.ciclo.label}`} />
+
+      <div className="space-y-4 px-4">
+        {/* ── O mês da casa ── */}
+        <section className="b2-cartao b2-brilho overflow-hidden p-5" aria-labelledby="t-casa">
+          <h2 id="t-casa" className="text-[13px] font-semibold text-b2-suave">
+            {casa.fonte === 'faturamento' ? 'Faturamento da casa no mês' : `Total da equipe no mês (${modo.rotuloBase})`}
+          </h2>
+          <p className="b2-num mt-1 text-[40px] font-extrabold leading-none">{reais(casa.valor)}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+            {delta && (
+              <span className={`inline-flex items-center gap-1 font-semibold ${subiu ? 'text-b2-bom-texto' : 'text-b2-alerta-texto'}`}>
+                <Icone nome={subiu ? 'subiu' : 'desceu'} tamanho={16} />
+                {delta} vs o mesmo ponto {casa.labelAnterior ? `de ${casa.labelAnterior}` : 'do mês passado'}
+              </span>
+            )}
+            {casa.hoje > 0 && <span className="text-b2-suave">+{reais(casa.hoje)} hoje</span>}
+          </div>
+
+          {sit.temMeta ? (
+            <div className="mt-5">
+              <BarraFaixas valor={casa.valor} situacao={sit} />
+              <RitmoDoDia
+                falta={sit.falta}
+                porDia={casa.porDia}
+                restantes={calendario.trabalho.restantes}
+                proxima={sit.proxima ? NOMES_FAIXA[sit.proxima.nome] : null}
+                bateuTopo={!sit.proxima && !!sit.topo}
+              />
+            </div>
+          ) : (
+            <Link href="/dashboard/metas" className="b2-botao-2 mt-4 w-full">Cadastrar as metas do mês</Link>
+          )}
+
+          {casa.projecao && !casa.projecao.cicloFechado && casa.projecao.esperado > 0 && (
+            <p className="mt-4 border-t border-b2-borda pt-3 text-[13px] text-b2-suave">
+              No ritmo de agora, o mês fecha perto de{' '}
+              <strong className="b2-num text-b2-texto">{reais(casa.projecao.esperado)}</strong>
+              {casa.projecao.conservador != null && casa.projecao.otimista != null && (
+                <> (entre {reais(casa.projecao.conservador)} e {reais(casa.projecao.otimista)})</>
+              )}
+              . É uma estimativa{casa.projecao.confianca === 'baixa' ? ' ainda com poucos dias' : ''}.
+            </p>
+          )}
+        </section>
+
+        {/* ── Lançar ── */}
+        <section className="b2-cartao flex items-center gap-3 p-4">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">
+              {calendario.lancouHoje ? 'Lançamento de hoje feito' : hojeAberto ? 'Falta lançar hoje' : 'Hoje a casa está fechada'}
+            </p>
+            <p className="text-[13px] text-b2-suave">{quando ? `Último: ${quando}` : 'Nenhum lançamento neste mês ainda'}</p>
+          </div>
+          <Link href="/v2/lancar" className="b2-botao shrink-0">
+            <Icone nome="somar" tamanho={18} />
+            Lançar
+          </Link>
+        </section>
+
+        {/* ── Gráfico ── */}
+        {calendario.dias.length > 1 && casa.curva.length > 0 && (
+          <section className="b2-cartao p-4" aria-labelledby="t-grafico">
+            <h2 id="t-grafico" className="b2-titulo mb-3 text-[17px] font-bold">Como o mês está andando</h2>
+            <GraficoMes
+              dias={calendario.dias.map((d) => d.iso)}
+              curva={casa.curva}
+              reta={casa.reta}
+              nomeReta={casa.alvoReta ? NOMES_FAIXA[casa.alvoReta.nome] : null}
+              estimativa={casa.curvaMedida && casa.fonte === 'faturamento'}
+              titulo={casa.fonte === 'faturamento' ? 'Faturamento acumulado' : 'Acumulado da equipe'}
+            />
+          </section>
+        )}
+
+        {/* ── Atenção ── */}
+        {atrasados.length > 0 && (
+          <section className="b2-cartao p-4" aria-labelledby="t-atencao">
+            <h2 id="t-atencao" className="flex items-center gap-2 text-[15px] font-bold text-b2-alerta-texto">
+              <Icone nome="alerta" tamanho={18} />
+              Precisam de uma conversa
+            </h2>
+            <ul className="mt-3 space-y-2">
+              {atrasados.map((b) => (
+                <li key={b.id}>
+                  <Link href={`/v2/equipe/${b.id}`} className="flex items-center gap-3 rounded-xl bg-b2-sup2 p-3">
+                    <Avatar nome={b.nome} foto={b.foto} tamanho={36} />
+                    <div className="min-w-0 flex-1 text-[13px]">
+                      <p className="font-semibold text-b2-texto">
+                        {b.valor > 0 ? `${primeiroNome(b.nome)} está ${pct((1 - b.ritmo.razao) * 100)} atrás do ritmo` : `${primeiroNome(b.nome)} ainda não tem lançamento no mês`}
+                      </p>
+                      <p className="text-b2-suave">
+                        {b.situacao.proxima
+                          ? <>Precisa de <span className="b2-num">{reais(b.porDia)}</span> por dia para o {NOMES_FAIXA[b.situacao.proxima.nome]}</>
+                          : 'Já bateu a última faixa'}
+                      </p>
+                    </div>
+                    <Icone nome="seta" tamanho={18} className="text-b2-fraco" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* ── Destaques ── */}
+        {(subiramHoje.length > 0 || emSequencia.length > 0) && (
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {subiramHoje.length > 0 && (
+              <div className="b2-cartao p-4">
+                <h2 className="flex items-center gap-2 text-[15px] font-bold"><Icone nome="subiu" tamanho={18} className="text-b2-bom-texto" />Quem mais subiu hoje</h2>
+                <ul className="mt-3 space-y-2 text-[14px]">
+                  {subiramHoje.map((b) => (
+                    <li key={b.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{primeiroNome(b.nome)}</span>
+                      <span className="b2-num font-semibold">+{reais(b.hoje)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {emSequencia.length > 0 && (
+              <div className="b2-cartao p-4">
+                <h2 className="flex items-center gap-2 text-[15px] font-bold"><Icone nome="fogo" tamanho={18} className="text-b2-ouro-texto" />No ritmo seguido</h2>
+                <ul className="mt-3 space-y-2 text-[14px]">
+                  {emSequencia.map((b) => (
+                    <li key={b.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{primeiroNome(b.nome)}</span>
+                      <span className="text-b2-suave"><span className="b2-num font-semibold text-b2-texto">{b.sequencia}</span> lançamentos</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ── Equipe ── */}
+        {equipe.length > 0 && (
+          <section className="b2-cartao p-4" aria-labelledby="t-equipe">
+            <div className="flex items-center justify-between">
+              <h2 id="t-equipe" className="b2-titulo text-[17px] font-bold">Equipe</h2>
+              <Link href="/v2/equipe" className="text-[13px] font-semibold text-b2-ouro-texto">Ver todos</Link>
+            </div>
+            <ol className="mt-3 space-y-3">
+              {equipe.slice(0, 5).map((b, i) => (
+                <LinhaEquipe key={b.id} b={b} posicao={i + 1} />
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {/* ── Campanha e prêmios ── */}
+        {(p.campanha || p.premiacao) && (
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {p.campanha && p.campanha.ranking.length > 0 && (
+              <div className="b2-cartao p-4">
+                <h2 className="flex items-center gap-2 text-[15px] font-bold"><Icone nome="trofeu" tamanho={18} className="text-b2-ouro-texto" />Campanha de pontos</h2>
+                <ol className="mt-3 space-y-2 text-[14px]">
+                  {p.campanha.ranking.slice(0, 3).map((r, i) => (
+                    <li key={r.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate"><span className="text-b2-fraco">{i + 1}º</span> {primeiroNome(r.nome)}</span>
+                      <span className="b2-num font-semibold">{r.pontos} pts</span>
+                    </li>
+                  ))}
+                </ol>
+                <Link href="/dashboard/campanha" className="mt-3 inline-block text-[13px] font-semibold text-b2-ouro-texto">Abrir a campanha</Link>
+              </div>
+            )}
+            {p.premiacao && p.premiacao.jaGarantido > 0 && (
+              <div className="b2-cartao p-4">
+                <h2 className="flex items-center gap-2 text-[15px] font-bold"><Icone nome="presente" tamanho={18} className="text-b2-ouro-texto" />Prêmios já garantidos</h2>
+                <p className="b2-num mt-2 text-[26px] font-extrabold">{reais(p.premiacao.jaGarantido)}</p>
+                <p className="text-[13px] text-b2-suave">Somando os prêmios que você definiu e que a equipe já conquistou neste mês.</p>
+              </div>
+            )}
+          </section>
+        )}
+
+        <p className="pb-2 pt-1 text-center text-[12px] text-b2-fraco">
+          BarberMeta 2.0 · os mesmos números do seu painel de sempre
+        </p>
+      </div>
+    </main>
+  )
+}
+
+function RitmoDoDia({ falta, porDia, restantes, proxima, bateuTopo }: { falta: number; porDia: number; restantes: number; proxima: string | null; bateuTopo: boolean }) {
+  if (bateuTopo) {
+    return (
+      <p className="mt-3 flex items-center gap-2 rounded-xl bg-b2-bom/15 px-3 py-2.5 text-[14px] font-semibold text-b2-bom-texto">
+        <Icone nome="ok" tamanho={18} />
+        Bateram a maior faixa do mês!
+      </p>
+    )
+  }
+  if (!proxima) return null
+  return (
+    <div className="mt-3 rounded-xl bg-b2-sup2 px-3 py-3">
+      <p className="text-[13px] text-b2-suave">Ritmo do dia</p>
+      <p className="mt-0.5 text-[15px] leading-snug">
+        Faltam <strong className="b2-num">{reais(falta)}</strong> para o {proxima}.
+        {restantes > 0 ? (
+          <> São <strong className="b2-num text-b2-ouro-texto">{reais(porDia)}</strong> por dia de trabalho ({Math.round(restantes)} {Math.round(restantes) === 1 ? 'dia' : 'dias'}).</>
+        ) : (
+          <> Não há mais dias de trabalho no mês.</>
+        )}
+      </p>
+    </div>
+  )
+}
+
+function LinhaEquipe({ b, posicao }: { b: BarbeiroPainel; posicao: number }) {
+  const s = b.situacao
+  const pctBarra = s.topo ? Math.min(100, (b.valor / s.topo.alvo) * 100) : 0
+  return (
+    <li>
+      <Link href={`/v2/equipe/${b.id}`} className="flex items-center gap-3">
+        <span className="b2-num w-5 text-center text-[13px] text-b2-fraco">{posicao}</span>
+        <Avatar nome={b.nome} foto={b.foto} tamanho={36} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="truncate text-[14px] font-semibold">{primeiroNome(b.nome)}</span>
+            <span className="b2-num text-[14px] font-semibold">{reais(b.valor)}</span>
+          </div>
+          <div className="mt-1.5 h-1.5 rounded-full bg-b2-sup3">
+            <div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${pctBarra}%` }} />
+          </div>
+          <p className="mt-1 text-[12px] text-b2-suave">
+            {s.atingida ? `${NOMES_FAIXA[s.atingida]} ✓` : s.temMeta ? 'Nenhuma faixa ainda' : 'Sem meta'}
+            {s.proxima ? ` · faltam ${reais(s.falta)} para o ${NOMES_FAIXA[s.proxima.nome]}` : ''}
+          </p>
+        </div>
+      </Link>
+    </li>
+  )
+}
+
+function capitalizar(t: string) {
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
