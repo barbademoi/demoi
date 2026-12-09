@@ -7,6 +7,7 @@ import GraficoMes from '@/components/bm2/GraficoMes'
 import Avatar from '@/components/bm2/Avatar'
 import Icone from '@/components/bm2/Icone'
 import type { PainelDono, BarbeiroPainel } from '@/lib/bm2/dono'
+import { nomeMes } from '@/lib/bm2/retrospectiva'
 
 export default function TelaHoje({ p }: { p: PainelDono }) {
 
@@ -27,7 +28,15 @@ export default function TelaHoje({ p }: { p: PainelDono }) {
 
   return (
     <main className="b2-entra">
-      <Cabecalho titulo={p.barbearia.nome} subtitulo={`${capitalizar(dataPorExtenso(calendario.hojeIso))} · ${p.ciclo.label}`} />
+      <Cabecalho
+        titulo={p.barbearia.nome}
+        subtitulo={`${capitalizar(dataPorExtenso(calendario.hojeIso))} · ${p.ciclo.label}`}
+        direita={
+          <Link href="/v2/pergunte" aria-label="Pergunte ao BarberMeta" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-b2-sup2 text-b2-ouro-texto ring-1 ring-b2-borda">
+            <Icone nome="conversa" />
+          </Link>
+        }
+      />
 
       <div className="space-y-4 px-4">
         {/* ── O mês da casa ── */}
@@ -85,6 +94,36 @@ export default function TelaHoje({ p }: { p: PainelDono }) {
             <Icone nome="somar" tamanho={18} />
             Lançar
           </Link>
+        </section>
+
+        {/* ── Retrospectiva (primeira semana do mês) ── */}
+        {calendario.indiceHoje >= 0 && calendario.indiceHoje <= 6 && (
+          <Link href="/v2/retrospectiva" className="b2-cartao b2-brilho flex items-center gap-3 p-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome="filme" tamanho={22} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">Retrospectiva de {nomeMes(p.ciclo.mes - 1)} pronta</span>
+              <span className="block text-[13px] text-b2-suave">Os destaques do mês para mandar no grupo</span>
+            </span>
+            <Icone nome="seta" tamanho={18} className="text-b2-fraco" />
+          </Link>
+        )}
+
+        {/* ── Pergunte ── */}
+        <section className="b2-cartao p-4" aria-labelledby="t-pergunte">
+          <div className="mb-3 flex items-center gap-2">
+            <Icone nome="brilho" tamanho={18} className="text-b2-ouro-texto" />
+            <h2 id="t-pergunte" className="font-semibold">Pergunte ao BarberMeta</h2>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Link href={`/v2/pergunte?q=${encodeURIComponent('Resumo da semana em 1 minuto')}`} className="rounded-xl bg-b2-sup2 px-3 py-3 text-[14px] font-semibold leading-tight">
+              Semana em 1 minuto
+              <span className="mt-0.5 block text-[12px] font-normal text-b2-suave">3 fatos e 1 ação</span>
+            </Link>
+            <Link href={`/v2/pergunte?q=${encodeURIComponent('Onde está escapando dinheiro?')}`} className="rounded-xl bg-b2-sup2 px-3 py-3 text-[14px] font-semibold leading-tight">
+              Onde escapa dinheiro?
+              <span className="mt-0.5 block text-[12px] font-normal text-b2-suave">ticket de cada um</span>
+            </Link>
+          </div>
         </section>
 
         {/* ── Gráfico ── */}

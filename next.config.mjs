@@ -1,5 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // As imagens da Retrospectiva (next/og) leem a fonte do disco.
+  experimental: {
+    outputFileTracingIncludes: {
+      '/v2/retrospectiva/imagem': ['./public/fontes/*.ttf'],
+      '/b2/[codigo]/retrospectiva/imagem': ['./public/fontes/*.ttf'],
+    },
+  },
   images: {
     remotePatterns: [
       {
@@ -36,6 +43,10 @@ const nextConfig = {
       { source: '/treinamentos/:path*',         headers: NO_CACHE },
       { source: '/admin/:path*',                headers: NO_CACHE },
       { source: '/b/:path*',                    headers: NO_CACHE },
+      { source: '/b2/:path*',                   headers: NO_CACHE },
+      { source: '/v2/:path*',                   headers: NO_CACHE },
+      { source: '/v2',                          headers: NO_CACHE },
+      { source: '/tv/:path*',                   headers: NO_CACHE },
       { source: '/onboarding/:path*',           headers: NO_CACHE },
       { source: '/boas-vindas',                 headers: NO_CACHE },
       { source: '/comprar',                     headers: NO_CACHE },

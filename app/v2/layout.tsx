@@ -17,6 +17,7 @@ export const preferredRegion = 'pdx1'
 
 export const metadata: Metadata = {
   title: 'BarberMeta 2.0',
+  manifest: '/v2/manifest.webmanifest',
   robots: { index: false, follow: false },
 }
 

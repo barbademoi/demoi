@@ -1,7 +1,12 @@
+import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { carregarTelaBarbeiro } from '@/lib/bm2/barbeiro'
 import TelaBarbeiroV2 from './TelaBarbeiroV2'
+
+export function generateMetadata({ params }: { params: { codigo: string } }): Metadata {
+  return { manifest: `/b2/${encodeURIComponent(params.codigo)}/manifest.webmanifest` }
+}
 
 export default async function PaginaBarbeiroV2({ params }: { params: { codigo: string } }) {
   const r = await carregarTelaBarbeiro(createAdminClient(), params.codigo)

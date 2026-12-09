@@ -56,9 +56,9 @@ export default function Simulador({
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] text-b2-suave">Dias de trabalho que faltam</span>
         <div className="flex items-center gap-2">
-          <button type="button" aria-label="Menos um dia" className="b2-botao-2 h-10 min-h-0 w-10 px-0" onClick={() => setDias((d) => Math.max(0, d - 1))}>−</button>
+          <button type="button" aria-label="Menos um dia" className="b2-botao-2 h-10 !min-h-0 w-10 !px-0" onClick={() => setDias((d) => Math.max(0, d - 1))}>−</button>
           <span className="b2-num w-8 text-center text-[17px] font-bold">{dias}</span>
-          <button type="button" aria-label="Mais um dia" className="b2-botao-2 h-10 min-h-0 w-10 px-0" onClick={() => setDias((d) => Math.min(31, d + 1))}>+</button>
+          <button type="button" aria-label="Mais um dia" className="b2-botao-2 h-10 !min-h-0 w-10 !px-0" onClick={() => setDias((d) => Math.min(31, d + 1))}>+</button>
         </div>
       </div>
 
