@@ -206,8 +206,12 @@ export async function excluirAvulsa(id: string): Promise<Resultado> {
   return { ok: true }
 }
 
+/** Campos de um modelo que vão junto quando ele é copiado para outra pessoa. */
+const CAMPOS_COPIA = 'id, titulo, descricao, dias_semana, horario_inicio, horario_limite, tempo_estimado_min, continua, peso, exige_foto, checklist, repeticao, prazo_dias'
+
 /**
- * Copia sugestões (tarefas da barbearia de referência) para um colaborador.
+ * Copia sugestões (tarefas da barbearia de referência, as fixas e as que o
+ * dono já criou para outros da equipe) para um colaborador.
  * Pula as que ele já tem com o mesmo título. Depois, cada uma é editável normalmente.
  */
 export async function adicionarSugestoes(colaboradorId: string, ids: string[]): Promise<{ ok: true; adicionadas: number } | { ok: false; erro: string }> {
@@ -220,14 +224,24 @@ export async function adicionarSugestoes(colaboradorId: string, ids: string[]): 
   const { data: cats } = colab.eh_dono ? await s.db.from('categorias').select('id, nome') : { data: [] as { id: string; nome: string }[] }
   const categoriaDo = (grupo?: string) => (cats ?? []).find((c) => c.nome === grupo)?.id ?? null
   const fixas = [...ROTINA_DONO.grupos.flatMap((g) => g.itens), ...SUGESTOES_MENSAIS].filter((x) => ids.includes(x.id))
-  const origem = [...fixas, ...(await modelosParaCopiar(ids.filter((id) => !id.startsWith('rotina-'))))]
+  const idsBanco = ids.filter((id) => !id.startsWith('rotina-')).slice(0, 200)
+  // do banco: da barbearia de referência e das tarefas que o dono já criou para a própria equipe (RLS: só a empresa dele)
+  const [daReferencia, daEquipe] = await Promise.all([
+    modelosParaCopiar(idsBanco),
+    idsBanco.length ? s.db.from('tarefas_modelo').select(CAMPOS_COPIA).in('id', idsBanco).then((r) => r.data ?? []) : Promise.resolve([]),
+  ])
+  const vistos = new Set<string>()
+  const origem = [...fixas, ...daReferencia, ...daEquipe].filter((m) => !vistos.has(m.id) && Boolean(vistos.add(m.id)))
   if (origem.length === 0) return { ok: false, erro: 'Escolha pelo menos uma sugestão.' }
 
   const { data: atuais } = await s.db.from('tarefas_modelo').select('titulo, ordem').eq('colaborador_id', colaboradorId)
   let ordem = Math.max(-1, ...(atuais ?? []).map((t) => t.ordem ?? 0))
   const ordemPedida = new Map(ids.map((id, i) => [id, i]))
+  const titulosNovos: string[] = []
   const novas = origem
     .filter((m) => !(atuais ?? []).some((t) => mesmoTitulo(t.titulo, m.titulo)))
+    // a mesma tarefa marcada em dois grupos entra uma vez só
+    .filter((m) => !titulosNovos.some((t) => mesmoTitulo(t, m.titulo)) && Boolean(titulosNovos.push(m.titulo)))
     .sort((a, b) => (ordemPedida.get(a.id) ?? 0) - (ordemPedida.get(b.id) ?? 0))
     .map((m) => ({
       empresa_id: s.empresa.id,
@@ -252,4 +266,92 @@ export async function adicionarSugestoes(colaboradorId: string, ids: string[]): 
   if (error) return { ok: false, erro: (falha(error) as { erro: string }).erro }
   revalidar()
   return { ok: true, adicionadas: novas.length }
+}
+
+/**
+ * "Copiar para outros da equipe": copia uma tarefa (como está salva) para as
+ * pessoas escolhidas. Recorrente: pula quem já tem uma com o mesmo título.
+ * Avulsa: pula quem já tem a mesma no mesmo dia. A categoria (só do Meu dia) não vai junto.
+ */
+export async function copiarParaEquipe(
+  tipo: 'modelo' | 'avulsa',
+  id: string,
+  destinos: string[]
+): Promise<{ ok: true; copiadas: string[]; jaTinham: string[] } | { ok: false; erro: string }> {
+  const s = await donoOuErro()
+  if ('ok' in s) return s
+  const pedidos = Array.from(new Set(destinos)).slice(0, 50)
+  if (pedidos.length === 0) return { ok: false, erro: 'Escolha pelo menos uma pessoa.' }
+  // RLS: só a equipe da própria empresa; o "Eu" do dono não recebe cópia por aqui
+  const { data: colabs } = await s.db.from('colaboradores').select('id, nome').in('id', pedidos).eq('eh_dono', false)
+  const alvo = (colabs ?? []) as { id: string; nome: string }[]
+  if (alvo.length === 0) return { ok: false, erro: 'Colaborador não encontrado.' }
+  const nome = (cid: string) => alvo.find((c) => c.id === cid)?.nome.split(' ')[0] ?? ''
+
+  if (tipo === 'modelo') {
+    const { data: m } = await s.db.from('tarefas_modelo').select(`${CAMPOS_COPIA}, ativo, inicio, fim`).eq('id', id).maybeSingle()
+    if (!m) return { ok: false, erro: 'Tarefa não encontrada.' }
+    const { data: existentes } = await s.db.from('tarefas_modelo').select('colaborador_id, titulo, ordem').in('colaborador_id', alvo.map((c) => c.id))
+    const jaTinham: string[] = []
+    const novas = []
+    for (const c of alvo) {
+      const deles = (existentes ?? []).filter((e) => e.colaborador_id === c.id)
+      if (deles.some((e) => mesmoTitulo(e.titulo, m.titulo))) {
+        jaTinham.push(nome(c.id))
+        continue
+      }
+      novas.push({
+        empresa_id: s.empresa.id,
+        colaborador_id: c.id,
+        titulo: m.titulo,
+        descricao: m.descricao,
+        dias_semana: m.dias_semana,
+        horario_inicio: m.horario_inicio,
+        horario_limite: m.horario_limite,
+        tempo_estimado_min: m.tempo_estimado_min,
+        continua: Boolean(m.continua),
+        peso: m.peso || 1,
+        exige_foto: Boolean(m.exige_foto),
+        checklist: m.checklist ?? [],
+        repeticao: m.repeticao ?? null, // quinzenal mantém a mesma semana de referência: cai junto com a original
+        prazo_dias: m.prazo_dias ?? 0,
+        inicio: m.inicio,
+        fim: m.fim,
+        ativo: m.ativo !== false,
+        categoria_id: null,
+        ordem: Math.max(-1, ...deles.map((e) => e.ordem ?? 0)) + 1,
+      })
+    }
+    if (novas.length > 0) {
+      const { error } = await s.db.from('tarefas_modelo').insert(novas)
+      if (error) return { ok: false, erro: (falha(error) as { erro: string }).erro }
+      revalidar()
+    }
+    return { ok: true, copiadas: novas.map((n) => nome(n.colaborador_id)), jaTinham }
+  }
+
+  const { data: a } = await s.db
+    .from('tarefas_avulsas')
+    .select('titulo, descricao, data, exige_foto, horario_inicio, horario_limite, tempo_estimado_min, continua, peso, checklist')
+    .eq('id', id)
+    .maybeSingle()
+  if (!a) return { ok: false, erro: 'Tarefa não encontrada.' }
+  const doDia = a.data
+    ? await s.db.from('tarefas_avulsas').select('colaborador_id, titulo').in('colaborador_id', alvo.map((c) => c.id)).eq('data', a.data)
+    : { data: [] as { colaborador_id: string; titulo: string }[] }
+  const jaTinham: string[] = []
+  const novas = []
+  for (const c of alvo) {
+    if ((doDia.data ?? []).some((e) => e.colaborador_id === c.id && mesmoTitulo(e.titulo, a.titulo))) {
+      jaTinham.push(nome(c.id))
+      continue
+    }
+    novas.push({ ...a, checklist: a.checklist ?? [], categoria_id: null, empresa_id: s.empresa.id, colaborador_id: c.id })
+  }
+  if (novas.length > 0) {
+    const { error } = await s.db.from('tarefas_avulsas').insert(novas)
+    if (error) return { ok: false, erro: (falha(error) as { erro: string }).erro }
+    revalidar()
+  }
+  return { ok: true, copiadas: novas.map((n) => nome(n.colaborador_id)), jaTinham }
 }

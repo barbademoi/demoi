@@ -9,6 +9,7 @@ import { listarSugestoes } from '@/lib/tarefix/sugestoes'
 import { garantirEu } from '@/lib/tarefix/meuDia'
 import { ROTINA_DONO } from '@/lib/tarefix/rotinaDono'
 import { comSugestoesMensais } from '@/lib/tarefix/sugestoesMensais'
+import { comGrupoDaEquipe, grupoDaEquipe, type ModeloDaEquipe } from '@/lib/tarefix/sugestoesEquipe'
 import type { Categoria } from '@/lib/tarefix/tipos'
 
 export const metadata = { title: 'Tarefas' }
@@ -45,7 +46,7 @@ export default async function Tarefas({ searchParams }: { searchParams: { c?: st
   const atual = lista.find((c) => c.id === searchParams.c) ?? lista.slice(eu ? 1 : 0).find((c) => c.ativo) ?? lista[0]
   const hoje = hojeSP()
   const ehEu = atual.id === eu?.id
-  const [{ data: modelos }, { data: avulsas }, sugestoesEquipe, { data: categorias }] = await Promise.all([
+  const [{ data: modelos }, { data: avulsas }, sugestoesEquipe, { data: categorias }, { data: daEquipe }] = await Promise.all([
     db.from('tarefas_modelo').select('*').eq('colaborador_id', atual.id).order('ordem').order('criado_em'),
     db
       .from('tarefas_avulsas')
@@ -56,8 +57,25 @@ export default async function Tarefas({ searchParams }: { searchParams: { c?: st
       .order('criado_em'),
     ehEu ? Promise.resolve(null) : listarSugestoes(),
     db.from('categorias').select('id, empresa_id, nome, cor, ordem').order('ordem').order('criado_em'),
+    // tarefas que o dono já criou para os outros da equipe: viram opção para este colaborador
+    ehEu
+      ? Promise.resolve({ data: [] as ModeloDaEquipe[] })
+      : db
+          .from('tarefas_modelo')
+          .select('id, colaborador_id, titulo, descricao, dias_semana, horario_inicio, horario_limite, tempo_estimado_min, continua, peso, exige_foto, checklist, repeticao, prazo_dias, ativo')
+          .neq('colaborador_id', atual.id)
+          .eq('ativo', true)
+          .order('ordem')
+          .order('criado_em'),
   ])
-  const sugestoes = ehEu ? ROTINA_DONO : comSugestoesMensais(sugestoesEquipe)
+  const referencia = !ehEu && sugestoesEquipe?.empresaId === empresa.id
+  // nomes só da equipe (o "Eu" do dono não entra); quem já saiu continua valendo como modelo
+  const nomes = Object.fromEntries((colaboradores ?? []).map((c) => [c.id, c.nome.split(' ')[0]]))
+  // na barbearia de referência as sugestões já são as tarefas da própria equipe
+  const daSuaEquipe = ehEu || referencia ? [] : grupoDaEquipe((daEquipe ?? []) as ModeloDaEquipe[], nomes, atual.id)
+  const sugestoes = ehEu ? ROTINA_DONO : comGrupoDaEquipe(comSugestoesMensais(sugestoesEquipe), daSuaEquipe)
+  // para "Copiar para outros da equipe" (só quem está ativo)
+  const equipe = (colaboradores ?? []).filter((c) => c.ativo && c.id !== atual.id).map((c) => ({ id: c.id, nome: c.nome }))
 
   return (
     <>
@@ -84,7 +102,8 @@ export default async function Tarefas({ searchParams }: { searchParams: { c?: st
         avulsas={(avulsas ?? []) as TarefaAvulsa[]}
         hoje={hoje}
         sugestoes={sugestoes && { ...sugestoes, empresaId: '' }}
-        referencia={!ehEu && sugestoes?.empresaId === empresa.id}
+        referencia={referencia}
+        equipe={equipe}
       />
     </>
   )

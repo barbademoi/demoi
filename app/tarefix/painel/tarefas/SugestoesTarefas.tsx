@@ -6,6 +6,7 @@ import { duracao, janela } from '@/lib/tarefix/prazo'
 import { Erro, Modal, useAcao } from '@/components/tarefix/ui'
 import { resumoRepeticao } from '@/lib/tarefix/repeticao'
 import { GRUPO_MENSAIS } from '@/lib/tarefix/sugestoesMensais'
+import { GRUPO_EQUIPE } from '@/lib/tarefix/sugestoesEquipe'
 import { adicionarSugestoes } from './acoes'
 
 const norm = (t: string) =>
@@ -83,6 +84,7 @@ export function useSugestoes({ sugestoes, colaborador, titulosAtuais, referencia
   const primeiroId = sugestoes.grupos[0]?.itens[0]?.id ?? ''
   const rotinaDono = primeiroId.startsWith('rotina-') && !primeiroId.startsWith('rotina-mensal-')
   const soMensais = sugestoes.grupos.length > 0 && sugestoes.grupos.every((g) => g.nome === GRUPO_MENSAIS)
+  const temEquipe = sugestoes.grupos.some((g) => g.nome === GRUPO_EQUIPE)
 
   const modal = (
     <Modal aberto={aberto} aoFechar={() => !acao.pendente && setAberto(false)} titulo="Sugestões prontas">
@@ -90,6 +92,10 @@ export function useSugestoes({ sugestoes, colaborador, titulosAtuais, referencia
         <p className="text-tf-suave">
           {rotinaDono ? (
             <>Rotina pronta para dono de barbearia: agenda, caixa, equipe, conteúdo e saúde. Marque o que serve para você e ajuste os horários.</>
+          ) : temEquipe ? (
+            <>
+              Tarefas que você já criou para a equipe e sugestões prontas. Marque as que servem para {primeiroNome}, adicione e depois ajuste horários e dias do seu jeito.
+            </>
           ) : soMensais ? (
             <>Tarefas do mês e da quinzena que quase toda barbearia precisa. Marque as que servem para {primeiroNome} e depois ajuste do seu jeito.</>
           ) : referencia ? (
@@ -148,6 +154,7 @@ export function useSugestoes({ sugestoes, colaborador, titulosAtuais, referencia
                             {tem && <span className="ml-2 rounded-full bg-tf-borda px-2 py-0.5 align-middle text-[11px] font-extrabold">{primeiroNome} já tem</span>}
                           </button>
                           <p className="text-sm text-tf-suave">{resumo(s)}</p>
+                          {s.quem && <p className="text-sm font-semibold text-tf-marca-texto">Usada por {s.quem}</p>}
                           {s.descricao && (
                             <>
                               <button

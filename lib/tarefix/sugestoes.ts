@@ -22,6 +22,8 @@ export type Sugestao = {
   /** Quinzenal/mensal (lib/tarefix/repeticao.ts); vazio = toda semana. */
   repeticao?: unknown
   prazo_dias?: number
+  /** Só no grupo "Da sua equipe": quem já tem a tarefa ("Pedro e Ana"). */
+  quem?: string
 }
 
 export type Sugestoes = { origem: string; empresaId: string; grupos: { nome: string; itens: Sugestao[] }[]; total: number }

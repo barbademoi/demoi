@@ -14,6 +14,8 @@ import type { Categoria } from '@/lib/tarefix/tipos'
 import { EditorChecklist, SeletorCategoria } from './CamposExtras'
 import { textoPeriodo } from '@/lib/tarefix/periodo'
 import { useSugestoes } from './SugestoesTarefas'
+import { CopiarParaEquipe } from './CopiarParaEquipe'
+import { GRUPO_EQUIPE } from '@/lib/tarefix/sugestoesEquipe'
 import { excluirAvulsa, excluirModelo, reordenarModelos, salvarAvulsa, salvarModelo, type DadosAvulsa, type DadosModelo } from './acoes'
 
 type Props = {
@@ -26,6 +28,8 @@ type Props = {
   referencia?: boolean
   /** Só no Meu dia: categorias para escolher. */
   categorias?: Categoria[]
+  /** Outros da equipe (ativos), para "Usar também para outros da equipe". */
+  equipe?: { id: string; nome: string }[]
 }
 
 const SEM_SUGESTOES: Sugestoes = { origem: '', empresaId: '', grupos: [], total: 0 }
@@ -39,7 +43,7 @@ function IconeCamera() {
   )
 }
 
-export function EditorTarefas({ colaborador, modelos, avulsas, hoje, sugestoes, referencia = false, categorias = [] }: Props) {
+export function EditorTarefas({ colaborador, modelos, avulsas, hoje, sugestoes, referencia = false, categorias = [], equipe = [] }: Props) {
   const primeiroNome = colaborador.nome.split(' ')[0]
   const aviso = useAviso()
   const sug = useSugestoes({
@@ -50,6 +54,7 @@ export function EditorTarefas({ colaborador, modelos, avulsas, hoje, sugestoes, 
     aoAdicionar: (n) => aviso.mostrar(n ? `${n} tarefa${n > 1 ? 's' : ''} adicionada${n > 1 ? 's' : ''}` : 'Essas tarefas já estavam na lista'),
   })
   const temSugestoes = sug.total > 0
+  const daEquipe = sugestoes?.grupos.find((g) => g.nome === GRUPO_EQUIPE)?.itens.length ?? 0
 
   /* ----------------------------- recorrentes ----------------------------- */
   const [itens, setItens] = useState(modelos)
@@ -195,7 +200,9 @@ export function EditorTarefas({ colaborador, modelos, avulsas, hoje, sugestoes, 
               <p className="text-3xl" aria-hidden>✨</p>
               <p className="text-lg font-extrabold">Comece pelas tarefas que já funcionam</p>
               <p className="text-tf-suave">
-                {sugestoes!.origem === 'Rotina do dono'
+                {daEquipe > 0
+                  ? `Você já criou ${daEquipe} tarefa${daEquipe > 1 ? 's' : ''} para a equipe. Escolha as que servem para ${primeiroNome}, junto com as sugestões prontas, e ajuste do seu jeito.`
+                  : sugestoes!.origem === 'Rotina do dono'
                   ? `São ${sug.total} tarefas de rotina de dono de barbearia (agenda, caixa, equipe, saúde). Escolha as suas e ajuste do seu jeito.`
                   : `${sugestoes!.origem} usa ${sug.total} tarefas no dia a dia. Escolha as que servem para ${primeiroNome} e ajuste do seu jeito: assim nada fica esquecido.`}
               </p>
@@ -406,6 +413,17 @@ export function EditorTarefas({ colaborador, modelos, avulsas, hoje, sugestoes, 
               {acaoModelo.pendente ? 'Salvando…' : 'Salvar'}
             </button>
             {modelo.id && (
+              <CopiarParaEquipe
+                tipo="modelo"
+                id={modelo.id}
+                equipe={equipe}
+                aoCopiar={(msg) => {
+                  setModelo(null)
+                  aviso.mostrar(msg)
+                }}
+              />
+            )}
+            {modelo.id && (
               <button
                 type="button"
                 className="tf-botao2 w-full"
@@ -519,6 +537,17 @@ export function EditorTarefas({ colaborador, modelos, avulsas, hoje, sugestoes, 
             <button type="submit" className="tf-botao w-full" disabled={acaoAvulsa.pendente}>
               {acaoAvulsa.pendente ? 'Salvando…' : 'Salvar'}
             </button>
+            {avulsa.id && (
+              <CopiarParaEquipe
+                tipo="avulsa"
+                id={avulsa.id}
+                equipe={equipe}
+                aoCopiar={(msg) => {
+                  setAvulsa(null)
+                  aviso.mostrar(msg)
+                }}
+              />
+            )}
             {avulsa.id && (
               <button
                 type="button"
