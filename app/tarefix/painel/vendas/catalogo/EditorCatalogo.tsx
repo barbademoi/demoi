@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Erro, Interruptor, Modal, useAcao } from '@/components/tarefix/ui'
-import { comissaoDoCatalogo, rapidoPeloNome, SUGESTOES_CATALOGO, type DadosCatalogo, type ItemCatalogo, type Natureza } from '@/lib/tarefix/catalogoRegras'
+import { comissaoDoCatalogo, lerValor, rapidoPeloNome, SUGESTOES_CATALOGO, valorParaTexto, type DadosCatalogo, type ItemCatalogo, type Natureza } from '@/lib/tarefix/catalogoRegras'
 import { frasesDoItem } from '@/lib/tarefix/frasesVenda'
 import { excluirItemCatalogo, salvarItemCatalogo } from './acoes'
 
@@ -159,7 +159,7 @@ function FormItem({ inicial, usos, aoFechar, aoSalvar }: { inicial: DadosCatalog
           <label className="tf-rotulo" htmlFor="cat-preco">Preço para o cliente</label>
           <div className="flex items-center gap-2">
             <span className="font-bold text-tf-suave">R$</span>
-            <input id="cat-preco" type="number" min={0} step="0.5" inputMode="decimal" className="tf-campo max-w-[160px]" value={d.preco ?? ''} onChange={(e) => setD({ ...d, preco: e.target.value ? Number(e.target.value) : null })} placeholder="15" />
+            <CampoNumero id="cat-preco" reais className="tf-campo max-w-[160px]" valor={d.preco} aoMudar={(v) => setD({ ...d, preco: v })} placeholder="49,90" />
           </div>
         </div>
         <div>
@@ -179,7 +179,7 @@ function FormItem({ inicial, usos, aoFechar, aoSalvar }: { inicial: DadosCatalog
             </div>
             <div className="flex items-center gap-2">
               {d.modo === 'valor' && <span className="font-bold text-tf-suave">R$</span>}
-              <input type="number" min={0} step={d.modo === 'pct' ? 1 : 0.5} inputMode="decimal" aria-label={d.modo === 'pct' ? 'Comissão em %' : 'Comissão em R$'} className="tf-campo w-[110px]" value={d.comissao ?? ''} onChange={(e) => setD({ ...d, comissao: e.target.value ? Number(e.target.value) : null })} />
+              <CampoNumero reais={d.modo === 'valor'} aria-label={d.modo === 'pct' ? 'Comissão em %' : 'Comissão em R$'} className="tf-campo w-[110px]" valor={d.comissao} aoMudar={(v) => setD({ ...d, comissao: v })} />
               {d.modo === 'pct' && <span className="font-bold text-tf-suave">%</span>}
             </div>
           </div>
@@ -231,5 +231,34 @@ function FormItem({ inicial, usos, aoFechar, aoSalvar }: { inicial: DadosCatalog
         )}
       </form>
     </Modal>
+  )
+}
+
+/**
+ * Campo de número em texto: o type="number" do navegador barrava preço com
+ * centavos (step de R$ 0,50) e, em alguns celulares, a vírgula. Aqui o dono
+ * digita "49,90", "49.90" ou "R$ 49,90" e o formulário recebe 49.9.
+ */
+function CampoNumero({ valor, aoMudar, reais = false, ...resto }: { valor: number | null; aoMudar: (v: number | null) => void; reais?: boolean; id?: string; className?: string; placeholder?: string; 'aria-label'?: string }) {
+  const [texto, setTexto] = useState(() => valorParaTexto(valor, reais))
+  const [anterior, setAnterior] = useState(valor)
+  // valor mudado por fora (ex.: trocar para Produto põe 15%): mostra o novo
+  if (valor !== anterior) {
+    setAnterior(valor)
+    if (lerValor(texto) !== valor) setTexto(valorParaTexto(valor, reais))
+  }
+  return (
+    <input
+      {...resto}
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      value={texto}
+      onChange={(e) => {
+        const t = e.target.value.replace(/[^\d.,R$%\s]/gi, '')
+        setTexto(t)
+        aoMudar(lerValor(t))
+      }}
+    />
   )
 }

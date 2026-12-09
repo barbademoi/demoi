@@ -32,7 +32,10 @@ export async function salvarItemCatalogo(d: DadosCatalogo): Promise<Resultado> {
     const { data: antes } = await tabela().select('id, ativo').eq('id', d.id).eq('empresa_id', s.empresa.id).maybeSingle()
     if (!antes) return { ok: false, erro: 'Item não encontrado.' }
     const { error } = await tabela().update(v.linha).eq('id', d.id).eq('empresa_id', s.empresa.id)
-    if (error) return { ok: false, erro: 'Não consegui salvar.' }
+    if (error) {
+      console.error('[extrafix catálogo] alterar', error)
+      return { ok: false, erro: 'Não consegui salvar.' }
+    }
     const mudouAtivo = antes.ativo !== v.linha.ativo
     const { error: e2 } = await s.db
       .from('plano_vendas_itens')
@@ -44,7 +47,10 @@ export async function salvarItemCatalogo(d: DadosCatalogo): Promise<Resultado> {
     const { count } = await tabela().select('*', { count: 'exact', head: true }).eq('empresa_id', s.empresa.id)
     if ((count ?? 0) >= 60) return { ok: false, erro: 'O catálogo chegou ao limite de 60 itens.' }
     const { error } = await tabela().insert({ ...v.linha, empresa_id: s.empresa.id, ordem: count ?? 0 })
-    if (error) return { ok: false, erro: 'Não consegui salvar.' }
+    if (error) {
+      console.error('[extrafix catálogo] cadastrar', error)
+      return { ok: false, erro: 'Não consegui salvar.' }
+    }
   }
   revalidar()
   return { ok: true }
