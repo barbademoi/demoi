@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { carregarPainelDaBarbearia, lerBarbeariaPorId } from '@/lib/bm2/dono'
 import { montarDadosTv, tokenTvValido } from '@/lib/bm2/tv'
 import TelaTv from './TelaTv'
+import TvDesligada from './TvDesligada'
 
 /**
  * Modo TV. Lê com o cliente de serviço (não há login na TV): o token do
@@ -18,9 +19,10 @@ export default async function PaginaTv({ params }: { params: { token: string } }
     .select('barbearia_id, tv_mostrar_valores')
     .eq('tv_token', params.token)
     .maybeSingle()
-  if (!cfg) notFound()
+  // Link trocado ou desligado: a TV mostra como conectar de novo (e esquece o link antigo).
+  if (!cfg) return <TvDesligada />
   const b = await lerBarbeariaPorId(admin, cfg.barbearia_id)
-  if (!b) notFound()
+  if (!b) return <TvDesligada />
   const painel = await carregarPainelDaBarbearia(admin, b)
-  return <TelaTv dados={montarDadosTv(painel, !!cfg.tv_mostrar_valores)} />
+  return <TelaTv token={params.token} dados={montarDadosTv(painel, !!cfg.tv_mostrar_valores)} />
 }

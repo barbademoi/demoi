@@ -50,6 +50,8 @@ export default async function EquipeV2({ searchParams }: { searchParams: { aba?:
     nivelMedia: nm.nivel.media,
     missoesFeitas: nm.missoes.filter((m) => m.feita).length,
     missoesTotal: nm.missoes.length,
+    medalhas: nm.medalhas.filter((m) => m.ganhou).length,
+    medalhasTotal: nm.medalhas.length,
     proximoNivel: nm.nivel.proximo,
   }})
 

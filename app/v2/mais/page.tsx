@@ -30,10 +30,11 @@ const ATALHOS: { href: string; rotulo: string; icone: NomeIcone }[] = [
 ]
 
 
-export default async function MaisV2() {
+export default async function MaisV2({ searchParams }: { searchParams: { tv?: string } }) {
+  const codigoTv = /^[A-Za-z0-9]{6}$/.test(searchParams.tv ?? '') ? String(searchParams.tv).toUpperCase() : null
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login?proximo=/v2/mais')
+  if (!user) redirect(`/login?proximo=${encodeURIComponent(codigoTv ? `/v2/mais?tv=${codigoTv}` : '/v2/mais')}`)
   const b = await lerBarbeariaDoUsuario(supabase, user.id)
   if (!b) redirect('/dashboard?v1=1')
 
@@ -106,7 +107,7 @@ export default async function MaisV2() {
           </section>
         )}
 
-        <CartaoTv site={SITE} tokenInicial={cfg?.tv_token ?? null} valoresInicial={!!cfg?.tv_mostrar_valores} />
+        <CartaoTv site={SITE} tokenInicial={cfg?.tv_token ?? null} valoresInicial={!!cfg?.tv_mostrar_valores} codigoInicial={codigoTv} />
 
         <section className="b2-cartao overflow-hidden" aria-labelledby="t-novo">
           <h2 id="t-novo" className="px-4 pb-1 pt-4 font-semibold">Do 2.0</h2>

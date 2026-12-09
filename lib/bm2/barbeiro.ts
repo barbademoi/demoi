@@ -18,7 +18,7 @@ import { lerExcecoesCalendario } from '@/lib/operacao/excecoes'
 import { valorBase } from '@/lib/modoMeta'
 import type { MetaIndividual } from '@/types/database'
 import { barbeariaTemBm2 } from './acesso'
-import { carregarMesesPassados, nivelEMissoes, type ResumoNivel, type Missao } from './conquistas'
+import { carregarMesesPassados, nivelEMissoes, type ResumoNivel, type Missao, type Medalha } from './conquistas'
 import { montarCalendario, lerFotos, type Calendario, type ProjecaoResumo } from './dono'
 import {
   situacaoFaixa, porDia, curvaAcumulada, retaDaMeta, sequenciaNoRitmo, ritmoAteHoje,
@@ -64,6 +64,7 @@ export interface TelaBarbeiro {
   premio: { jaGarantido: number; proximo: { faixa: string; valor: number; falta: number } | null } | null
   nivel: ResumoNivel
   missoes: Missao[]
+  medalhas: Medalha[]
 }
 
 export type ResultadoTelaBarbeiro =
@@ -206,7 +207,7 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
   const anterior = comparativo.porBarbeiro[eu.id]?.anterior ?? 0
   const sequencia = alvoReta > 0 ? sequenciaNoRitmo(curva, reta, marcas) : 0
   const atendimentos = meuItem?.atendimentosMes ?? 0
-  const { nivel, missoes } = nivelEMissoes({
+  const { nivel, missoes, medalhas } = nivelEMissoes({
     passados: passadosPor.get(eu.id) ?? [],
     valor,
     situacao,
@@ -258,6 +259,7 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
       premio,
       nivel,
       missoes,
+      medalhas,
     },
   }
 }

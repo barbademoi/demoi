@@ -7,6 +7,13 @@ interface Troca { pergunta: string; resposta: string; fontes: string[] }
 
 const CHAVE = 'bm2-pergunte'
 
+const TEMAS: { titulo: string; icone: 'hoje' | 'equipe' | 'metas' | 'grafico'; perguntas: string[] }[] = [
+  { titulo: 'O dia e a semana', icone: 'hoje', perguntas: ['Resumo da semana em 1 minuto', 'Como foi ontem comparado à média?', 'Qual o melhor dia da semana aqui?'] },
+  { titulo: 'Equipe', icone: 'equipe', perguntas: ['Quem está atrás do ritmo?', 'Quem mais cresceu este mês?', 'Quem está mais perto de subir de faixa?'] },
+  { titulo: 'Metas', icone: 'metas', perguntas: ['Vamos bater a meta da casa?', 'Quanto falta por dia para o Ouro?', 'Que meta faz sentido para o mês que vem?'] },
+  { titulo: 'Dinheiro na mesa', icone: 'grafico', perguntas: ['Onde está escapando dinheiro?', 'Qual o ticket médio de cada um?', 'Este mês está melhor que o anterior?'] },
+]
+
 export const SUGESTOES = [
   'Resumo da semana em 1 minuto',
   'Onde está escapando dinheiro?',
@@ -20,7 +27,7 @@ export const SUGESTOES = [
  * Conversa do Pergunte. A IA responde com os números que o servidor monta; o
  * histórico fica só nesta aba do navegador (some ao fechar).
  */
-export default function Conversa({ ligado, inicial }: { ligado: boolean; inicial: string }) {
+export default function Conversa({ ligado, inicial, restantes = null }: { ligado: boolean; inicial: string; restantes?: number | null }) {
   const [trocas, setTrocas] = useState<Troca[]>([])
   const [texto, setTexto] = useState('')
   const [pensando, setPensando] = useState<string | null>(null)
@@ -87,13 +94,55 @@ export default function Conversa({ ligado, inicial }: { ligado: boolean; inicial
     <div className="flex min-h-[calc(100dvh-180px)] flex-col px-4">
       <div className="flex-1 space-y-4 pb-4">
         {trocas.length === 0 && !pensando && (
-          <div className="b2-cartao b2-brilho p-5">
-            <span className="mb-3 grid h-11 w-11 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome="brilho" tamanho={22} /></span>
-            <h2 className="b2-titulo text-[18px] font-bold">Pergunte como falaria com um sócio</h2>
-            <p className="mt-1 text-[14px] leading-snug text-b2-suave">
-              Eu leio os mesmos números do Hoje (lançamentos, metas e histórico) e respondo em poucas linhas, dizendo de onde tirei.
-            </p>
-          </div>
+          <>
+            <div className="b2-cartao b2-brilho p-5">
+              <span className="mb-3 grid h-11 w-11 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome="brilho" tamanho={22} /></span>
+              <h2 className="b2-titulo text-[18px] font-bold">Pergunte como falaria com um sócio</h2>
+              <p className="mt-1 text-[14px] leading-snug text-b2-suave">
+                Eu leio os mesmos números do Hoje e respondo em poucas linhas, sempre dizendo de onde tirei.
+              </p>
+              {restantes != null && <p className="mt-3 text-[12px] text-b2-fraco">Hoje ainda dá para fazer {restantes} {restantes === 1 ? 'pergunta' : 'perguntas'}.</p>}
+            </div>
+
+            {TEMAS.map((t) => (
+              <section key={t.titulo} className="b2-cartao p-4" aria-label={t.titulo}>
+                <h3 className="mb-2 flex items-center gap-2 text-[14px] font-semibold">
+                  <Icone nome={t.icone} tamanho={18} className="text-b2-ouro-texto" />{t.titulo}
+                </h3>
+                <ul className="divide-y divide-b2-borda">
+                  {t.perguntas.map((q) => (
+                    <li key={q}>
+                      <button type="button" onClick={() => perguntar(q)} className="flex min-h-[46px] w-full items-center gap-2 py-2 text-left text-[14px]">
+                        <span className="flex-1">{q}</span>
+                        <Icone nome="seta" tamanho={16} className="text-b2-fraco" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+
+            <section className="grid grid-cols-2 gap-2" aria-label="O que eu olho">
+              <div className="rounded-2xl bg-b2-sup2 p-3">
+                <p className="mb-1.5 text-[13px] font-semibold">O que eu olho</p>
+                <ul className="space-y-1 text-[12px] leading-snug text-b2-suave">
+                  <li>Lançamentos do mês</li>
+                  <li>Metas e faixas de cada um</li>
+                  <li>Ritmo e dias que faltam</li>
+                  <li>Os últimos meses de cada um</li>
+                </ul>
+              </div>
+              <div className="rounded-2xl bg-b2-sup2 p-3">
+                <p className="mb-1.5 text-[13px] font-semibold">O que eu não faço</p>
+                <ul className="space-y-1 text-[12px] leading-snug text-b2-suave">
+                  <li>Não calculo comissão</li>
+                  <li>Não invento número</li>
+                  <li>Não mudo nada no app</li>
+                  <li>A conversa some ao fechar</li>
+                </ul>
+              </div>
+            </section>
+          </>
         )}
 
         {trocas.map((t, i) => (

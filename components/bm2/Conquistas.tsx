@@ -1,5 +1,5 @@
 import Icone from './Icone'
-import { NOMES_NIVEL, type ResumoNivel, type Missao, type Nivel } from '@/lib/bm2/conquistas'
+import { NOMES_NIVEL, type ResumoNivel, type Missao, type Nivel, type Medalha } from '@/lib/bm2/conquistas'
 import { NOMES_FAIXA, type NomeFaixa } from '@/lib/bm2/numeros'
 
 const COR_FAIXA: Record<NomeFaixa, string> = {
@@ -85,6 +85,30 @@ export function CartaoMissoes({ missoes, titulo = 'Missões do mês' }: { missoe
                 </div>
               )}
             </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Medalhas: as ganhas acesas, as que faltam apagadas (com o que falta). */
+export function CartaoMedalhas({ medalhas, titulo = 'Medalhas' }: { medalhas: Medalha[]; titulo?: string }) {
+  const ganhas = medalhas.filter((m) => m.ganhou).length
+  return (
+    <section className="b2-cartao p-4" aria-label={titulo}>
+      <div className="mb-3 flex items-baseline justify-between">
+        <h2 className="font-semibold">{titulo}</h2>
+        <span className="b2-num text-[13px] text-b2-suave">{ganhas} de {medalhas.length}</span>
+      </div>
+      <ul className="grid grid-cols-3 gap-2">
+        {medalhas.map((m) => (
+          <li key={m.id} className={`flex flex-col items-center rounded-xl px-1 py-3 text-center ${m.ganhou ? 'bg-b2-ouro/10' : 'bg-b2-sup2'}`}>
+            <span className={`mb-1.5 grid h-11 w-11 place-items-center rounded-full ${m.ganhou ? 'bg-b2-ouro text-[rgb(var(--b2-sobre-ouro))]' : 'bg-b2-sup3 text-b2-fraco'}`}>
+              <Icone nome={m.icone} tamanho={20} />
+            </span>
+            <p className={`text-[12px] font-semibold leading-tight ${m.ganhou ? 'text-b2-texto' : 'text-b2-suave'}`}>{m.titulo}</p>
+            <p className="mt-0.5 text-[11px] leading-tight text-b2-fraco">{m.detalhe}</p>
           </li>
         ))}
       </ul>
