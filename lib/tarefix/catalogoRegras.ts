@@ -43,6 +43,28 @@ const num = (v: unknown): number | null => {
   return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : n
 }
 
+/**
+ * Lê o número que o dono digitou num campo de texto: aceita vírgula ou ponto
+ * nos centavos ("49,90", "49.90"), "R$" e "%" na frente/atrás e milhar com
+ * ponto ("1.500" ou "1.234,56"). Vazio ou inválido → null.
+ */
+export function lerValor(texto: string): number | null {
+  let t = (texto ?? '').replace(/R\$/gi, '').replace(/[\s%]/g, '')
+  if (!t) return null
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.')
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
+  if (!/^\d*\.?\d*$/.test(t) || t === '.') return null
+  const n = Number(t)
+  return Number.isFinite(n) ? n : null
+}
+
+/** Número para o campo de texto, no jeito brasileiro (49.9 → "49,90"; 50 → "50"; 12.5% → "12,5"). */
+export function valorParaTexto(v: number | null, reais = false): string {
+  if (v === null || !Number.isFinite(v)) return ''
+  const quebrado = Math.round(v * 100) % 100 !== 0
+  return v.toLocaleString('pt-BR', { useGrouping: false, minimumFractionDigits: reais && quebrado ? 2 : 0, maximumFractionDigits: 2 })
+}
+
 /** Comissão em R$ de uma venda do item do catálogo. */
 export function comissaoDoCatalogo(c: Pick<ItemCatalogo, 'preco' | 'comissao_pct' | 'comissao'>): number | null {
   return comissaoEmReais(num(c.preco), num(c.comissao_pct), num(c.comissao))
