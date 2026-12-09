@@ -189,3 +189,8 @@ html[data-b2-tema='claro'] .bm2 .b2-so-escuro { display: none; }
   position: absolute; top: 0; width: 8px; height: 12px; border-radius: 2px;
   left: var(--x, 50%); background: var(--c, rgb(var(--b2-ouro)));
 }
+
+/* Modo TV: frase do rodapé entra de baixo para cima. */
+@media (prefers-reduced-motion: no-preference) {
+  .bm2 .b2-letreiro { animation: b2-entra 0.6s ease-out both; }
+}

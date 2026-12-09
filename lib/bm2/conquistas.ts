@@ -238,9 +238,15 @@ export function nivelEMissoes(opts: {
   atendimentosMesPassado: number | null
   sequencia: number
   rotuloBase: string
-}): { nivel: ResumoNivel; missoes: Missao[] } {
+}): { nivel: ResumoNivel; missoes: Missao[]; medalhas: Medalha[] } {
+  const faixasAtuais = { bronze: 0, prata: 0, ouro: 0 }
+  for (const f of opts.situacao.lista) faixasAtuais[f.nome] = f.alvo
   return {
     nivel: calcularNivel(opts.passados),
+    medalhas: calcularMedalhas({
+      passados: opts.passados,
+      atual: { valor: opts.valor, faixas: opts.situacao.temMeta ? faixasAtuais : null, atendimentos: opts.atendimentos, sequencia: opts.sequencia },
+    }),
     missoes: calcularMissoes({
       valor: opts.valor,
       situacao: opts.situacao,
@@ -252,4 +258,57 @@ export function nivelEMissoes(opts: {
       rotuloBase: opts.rotuloBase,
     }),
   }
+}
+
+// ── Medalhas ─────────────────────────────────────────────────────────────────
+
+export interface Medalha {
+  id: 'primeira_meta' | 'ouro' | 'tres_seguidos' | 'recorde' | 'sequencia10' | 'cem_atendimentos'
+  titulo: string
+  detalhe: string
+  ganhou: boolean
+  icone: 'ok' | 'trofeu' | 'fogo' | 'subiu' | 'relogio' | 'equipe'
+}
+
+/**
+ * Medalhas dos últimos meses (as que dá para saber com o que já é lançado).
+ * `passados`: meses fechados, do mais antigo ao mais novo. `atual`: o mês
+ * em curso (ou o mês da retrospectiva). Nada aqui calcula comissão.
+ */
+export function calcularMedalhas(e: {
+  passados: MesPassado[]
+  atual: { valor: number; faixas: { bronze: number; prata: number; ouro: number } | null; atendimentos: number; sequencia: number | null } | null
+}): Medalha[] {
+  const meses = [...e.passados, ...(e.atual ? [{ mes: 0, ano: 0, valor: e.atual.valor, faixas: e.atual.faixas }] : [])]
+  const marcas = meses.map((m) => situacaoFaixa(m.valor, m.faixas).atingida)
+  const comMeta = marcas.filter(Boolean).length
+  const ouros = marcas.filter((f) => f === 'ouro').length
+
+  let seguidos = 0, melhorSeguidos = 0
+  for (const f of marcas) {
+    seguidos = f ? seguidos + 1 : 0
+    melhorSeguidos = Math.max(melhorSeguidos, seguidos)
+  }
+
+  // Recorde: algum mês passou todos os anteriores, com pelo menos 2 meses de história antes.
+  let recorde = false
+  let maior = 0
+  let comHistoria = 0
+  for (const m of meses) {
+    if (comHistoria >= 2 && m.valor > maior && m.valor > 0) recorde = true
+    if (m.valor > 0) comHistoria++
+    maior = Math.max(maior, m.valor)
+  }
+
+  const seq = e.atual?.sequencia ?? 0
+  const atend = e.atual?.atendimentos ?? 0
+
+  return [
+    { id: 'primeira_meta', icone: 'ok', titulo: 'Primeira meta', ganhou: comMeta > 0, detalhe: comMeta > 0 ? `Meta batida ${comMeta}x` : 'Bata o Bronze uma vez' },
+    { id: 'ouro', icone: 'trofeu', titulo: 'Ouro', ganhou: ouros > 0, detalhe: ouros > 0 ? `${ouros}x no Ouro` : 'Chegue no Ouro em um mês' },
+    { id: 'tres_seguidos', icone: 'fogo', titulo: '3 meses seguidos', ganhou: melhorSeguidos >= 3, detalhe: melhorSeguidos >= 3 ? `${melhorSeguidos} meses seguidos com meta` : `Agora: ${seguidos} de 3` },
+    { id: 'recorde', icone: 'subiu', titulo: 'Recorde pessoal', ganhou: recorde, detalhe: recorde ? 'Passou o próprio melhor mês' : 'Passe o seu melhor mês' },
+    { id: 'sequencia10', icone: 'relogio', titulo: '10 dias no ritmo', ganhou: seq >= 10, detalhe: seq >= 10 ? `${seq} dias seguidos` : `${seq} de 10 dias` },
+    { id: 'cem_atendimentos', icone: 'equipe', titulo: '100 atendimentos', ganhou: atend >= 100, detalhe: atend >= 100 ? `${atend} no mês` : `${atend} de 100 no mês` },
+  ]
 }

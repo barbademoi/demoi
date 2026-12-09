@@ -9,7 +9,7 @@ import Avatar from '@/components/bm2/Avatar'
 import Icone from '@/components/bm2/Icone'
 import TrocarTema from '@/components/bm2/TrocarTema'
 import AtivarAvisos from '@/components/bm2/AtivarAvisos'
-import { CartaoNivel, CartaoMissoes } from '@/components/bm2/Conquistas'
+import { CartaoNivel, CartaoMissoes, CartaoMedalhas } from '@/components/bm2/Conquistas'
 import { nomeMes } from '@/lib/bm2/retrospectiva'
 import type { TelaBarbeiro } from '@/lib/bm2/barbeiro'
 
@@ -144,6 +144,7 @@ export default function TelaBarbeiroV2({ t }: { t: TelaBarbeiro }) {
         {/* ── Missões e nível ── */}
         <CartaoMissoes missoes={t.missoes} />
         <CartaoNivel n={t.nivel} />
+        <CartaoMedalhas medalhas={t.medalhas} titulo="Suas medalhas" />
 
         {/* ── Prêmio ── */}
         {t.premio && (t.premio.jaGarantido > 0 || t.premio.proximo) && (

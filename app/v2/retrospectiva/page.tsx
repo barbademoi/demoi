@@ -5,15 +5,28 @@ import { lerBarbeariaDoUsuario } from '@/lib/bm2/dono'
 import { carregarRetroMes, carregarRetroAno, cicloAnterior, lerMesParam, nomeMes } from '@/lib/bm2/retrospectiva'
 import { textoVariacao, diaCurto } from '@/lib/bm2/textosRetro'
 import { NOMES_FAIXA, type NomeFaixa } from '@/lib/bm2/numeros'
-import { reais, primeiroNome } from '@/lib/bm2/formato'
+import { reais, primeiroNome, dataCurta } from '@/lib/bm2/formato'
 import { hojeBrasil } from '@/lib/ciclo'
 import Cabecalho from '@/components/bm2/Cabecalho'
 import Avatar from '@/components/bm2/Avatar'
-import Icone from '@/components/bm2/Icone'
+import Icone, { type NomeIcone } from '@/components/bm2/Icone'
 import Carrossel, { Slide } from '@/components/bm2/Carrossel'
+import { BarrasDias, BarrasMeses, Podio, Mini, BarraMeta, SeloFaixa, COR_FAIXA_TEXTO, mes3 } from '@/components/bm2/PecasRetro'
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-const COR: Record<NomeFaixa, string> = { ouro: 'text-[rgb(var(--b2-ouro-faixa))]', prata: 'text-[rgb(var(--b2-prata))]', bronze: 'text-[rgb(var(--b2-bronze))]' }
+
+/** Uma frase sobre os últimos meses: melhor do período, acima ou abaixo da média. */
+function fraseSeisMeses(meses: { mes: number; valor: number; atual: boolean }[]): string {
+  const atual = meses.find((m) => m.atual)
+  const antes = meses.filter((m) => !m.atual && m.valor > 0)
+  if (!atual || antes.length === 0) return ''
+  const media = antes.reduce((s, m) => s + m.valor, 0) / antes.length
+  if (atual.valor >= Math.max(...antes.map((m) => m.valor))) return `O melhor mês dos últimos ${antes.length + 1}. 🏆`
+  const d = Math.round(((atual.valor - media) / media) * 100)
+  if (d >= 0) return `${d}% acima da média dos meses anteriores.`
+  const melhor = antes.reduce((m, x) => (x.valor > m.valor ? x : m))
+  return `${Math.abs(d)}% abaixo da média. O melhor do período foi ${mes3(melhor.mes)}.`
+}
 
 export default async function RetrospectivaV2({ searchParams }: { searchParams: { m?: string; ano?: string } }) {
   const supabase = createClient()
@@ -28,7 +41,8 @@ export default async function RetrospectivaV2({ searchParams }: { searchParams: 
 
   if (Number.isInteger(anoParam) && anoParam >= 2020 && anoParam <= anoAtual) {
     const r = await carregarRetroAno(supabase, b, anoParam)
-    const maxMes = Math.max(1, ...r.meses.map((m) => m.valor))
+    const vAno = r.anterior?.variacao != null ? textoVariacao(r.anterior.variacao, 'o ano anterior') : null
+    const constantes = [...r.ranking].filter((x) => x.faixas > 0).sort((x, y) => y.faixas - x.faixas || y.ouros - x.ouros).slice(0, 6)
     return (
       <main className="b2-entra">
         <Cabecalho titulo={`Retrospectiva ${r.ano}`} subtitulo={b.nome} voltar="/v2/mais" />
@@ -40,47 +54,57 @@ export default async function RetrospectivaV2({ searchParams }: { searchParams: 
               <h2 className="b2-titulo text-[28px] font-bold leading-tight">O ano da {b.nome}</h2>
               <p className="text-[14px] text-b2-suave">{r.fonte === 'faturamento' ? 'Faturamento da casa no ano' : `Total da equipe no ano (${r.rotuloBase})`}</p>
               <p className="b2-num text-[44px] font-extrabold leading-none">{reais(r.total)}</p>
-              <p className="text-[14px] text-b2-suave">{r.meses.length} {r.meses.length === 1 ? 'mês' : 'meses'} com lançamento</p>
+              {vAno && <p className={`inline-flex items-center gap-1 text-[15px] font-semibold ${vAno.sobe ? 'text-b2-bom-texto' : 'text-b2-alerta-texto'}`}><Icone nome={vAno.sobe ? 'subiu' : 'desceu'} tamanho={16} />{vAno.texto}</p>}
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <Mini rotulo="Meses com lançamento" valor={String(r.meses.length)} />
+                {r.mediaMes != null && <Mini rotulo="Média por mês" valor={reais(r.mediaMes)} />}
+                <Mini rotulo="Metas batidas no ano" valor={String(r.metasNoAno)} sub="somando a equipe" />
+                <Mini rotulo="Vezes no Ouro" valor={String(r.ourosNoAno)} />
+              </div>
             </Slide>
             <Slide>
               <h2 className="b2-titulo text-[22px] font-bold">Mês a mês</h2>
               {r.melhorMes && <p className="text-[14px] text-b2-suave">O melhor foi {nomeMes(r.melhorMes.mes)}: <strong className="b2-num text-b2-texto">{reais(r.melhorMes.valor)}</strong></p>}
-              <div className="flex h-48 items-end gap-1.5" role="img" aria-label="Valor de cada mês do ano">
-                {Array.from({ length: 12 }, (_, i) => {
-                  const m = r.meses.find((x) => x.mes === i + 1)
-                  const h = m ? Math.max(4, (m.valor / maxMes) * 100) : 0
-                  const melhor = r.melhorMes?.mes === i + 1
-                  return (
-                    <div key={i} className="flex flex-1 flex-col items-center gap-1">
-                      <div className={`w-full rounded-t-[4px] ${melhor ? 'bg-b2-ouro' : 'bg-b2-ouro-dado/70'}`} style={{ height: `${h}%` }} title={m ? `${cap(nomeMes(i + 1))}: ${reais(m.valor)}` : undefined} />
-                      <span className="text-[10px] text-b2-fraco">{nomeMes(i + 1).slice(0, 1).toUpperCase()}</span>
-                    </div>
-                  )
-                })}
-              </div>
+              <BarrasMeses altura="h-52" meses={Array.from({ length: 12 }, (_, i) => ({ mes: i + 1, valor: r.meses.find((x) => x.mes === i + 1)?.valor ?? 0, atual: r.melhorMes?.mes === i + 1 }))} />
+              {r.mediaMes != null && <p className="text-[13px] text-b2-suave">Média de {reais(r.mediaMes)} por mês com lançamento.</p>}
             </Slide>
-            {r.campeao && (
+            {r.ranking.length > 0 && (
               <Slide>
-                <p className="text-[14px] font-semibold text-b2-ouro-texto">Campeão do ano</p>
-                <div className="flex items-center gap-4">
-                  <Avatar nome={r.campeao.nome} foto={r.campeao.foto} tamanho={72} />
-                  <div>
-                    <p className="b2-titulo text-[26px] font-bold">{r.campeao.nome}</p>
-                    <p className="b2-num text-[18px]">{reais(r.campeao.total)}</p>
-                  </div>
-                </div>
-                {r.maisFaixas && <p className="text-[15px] text-b2-suave">Quem mais bateu meta: <strong className="text-b2-texto">{primeiroNome(r.maisFaixas.nome)}</strong>, {r.maisFaixas.faixas} {r.maisFaixas.faixas === 1 ? 'vez' : 'vezes'}{r.maisFaixas.ouros > 0 ? ` (${r.maisFaixas.ouros} no Ouro)` : ''}.</p>}
+                <p className="text-[14px] font-semibold text-b2-ouro-texto">Pódio do ano</p>
+                <Podio itens={r.ranking.slice(0, 3).map((x) => ({ id: x.id, nome: x.nome, foto: x.foto, valor: x.total }))} />
+                {r.campeao?.melhorMes && <p className="text-[14px] text-b2-suave">{primeiroNome(r.campeao.nome)} teve o melhor mês em {nomeMes(r.campeao.melhorMes.mes)}: <strong className="b2-num text-b2-texto">{reais(r.campeao.melhorMes.valor)}</strong>.</p>}
+              </Slide>
+            )}
+            {constantes.length > 0 && (
+              <Slide>
+                <h2 className="b2-titulo text-[22px] font-bold">Quem mais bateu meta</h2>
+                <p className="text-[14px] text-b2-suave">Meses com pelo menos o Bronze, no ano.</p>
+                <ol className="space-y-3">
+                  {constantes.map((x, i) => (
+                    <li key={x.id} className="flex items-center gap-3">
+                      <span className="b2-num w-6 text-center text-b2-fraco">{i + 1}º</span>
+                      <Avatar nome={x.nome} foto={x.foto} tamanho={36} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold">{primeiroNome(x.nome)}</p>
+                        <BarraMeta pct={(x.faixas / Math.max(1, x.meses)) * 100} faixa={x.ouros > 0 ? 'ouro' : 'bronze'} />
+                      </div>
+                      <span className="b2-num text-right text-[13px]"><strong>{x.faixas}</strong> de {x.meses}{x.ouros > 0 ? <span className="block text-[11px] text-b2-ouro-texto">{x.ouros}x Ouro</span> : null}</span>
+                    </li>
+                  ))}
+                </ol>
               </Slide>
             )}
             <Slide>
               <h2 className="b2-titulo text-[22px] font-bold">A equipe no ano</h2>
-              <ol className="space-y-2">
-                {r.ranking.slice(0, 8).map((x, i) => (
+              <ol className="space-y-2.5">
+                {r.ranking.slice(0, 10).map((x, i) => (
                   <li key={x.id} className="flex items-center gap-3">
                     <span className="b2-num w-6 text-center text-b2-fraco">{i + 1}º</span>
                     <Avatar nome={x.nome} foto={x.foto} tamanho={32} />
-                    <span className="flex-1 truncate">{primeiroNome(x.nome)}</span>
-                    <span className="text-[12px] text-b2-suave">{x.faixas > 0 ? `${x.faixas} metas` : ''}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate">{primeiroNome(x.nome)}</p>
+                      <p className="text-[11px] text-b2-suave">{x.meses} {x.meses === 1 ? 'mês' : 'meses'}{x.faixas > 0 ? ` · ${x.faixas} ${x.faixas === 1 ? 'meta' : 'metas'}` : ''}</p>
+                    </div>
                     <span className="b2-num font-semibold">{reais(x.total)}</span>
                   </li>
                 ))}
@@ -101,6 +125,7 @@ export default async function RetrospectivaV2({ searchParams }: { searchParams: 
   const podeProx = prox.ano < atualRef.anoRef || (prox.ano === atualRef.anoRef && prox.mes <= atualRef.mesRef + 1)
   const v = textoVariacao(r.casa.variacao)
   const nFaixa = r.faixas.ouro.length + r.faixas.prata.length + r.faixas.bronze.length
+  const recordes = r.ranking.filter((x) => x.recorde)
 
   return (
     <main className="b2-entra">
@@ -117,29 +142,53 @@ export default async function RetrospectivaV2({ searchParams }: { searchParams: 
             <div className="grid grid-cols-2 gap-2 pt-2">
               {r.casa.atendimentos > 0 && <Mini rotulo="Atendimentos" valor={String(r.casa.atendimentos)} />}
               {r.casa.ticket && <Mini rotulo="Ticket médio" valor={reais(r.casa.ticket)} />}
+              {r.metas.comMeta > 0 && <Mini rotulo="Bateram meta" valor={`${r.metas.bateram} de ${r.metas.comMeta}`} />}
+              {r.mediaPorDia != null && <Mini rotulo="Média por dia (equipe)" valor={reais(r.mediaPorDia)} sub={`${r.diasLancados} dias lançados`} />}
             </div>
           </Slide>
 
-          {r.campeao && (
+          {r.dias.some((d) => d.valor > 0) && (
             <Slide>
-              <p className="text-[14px] font-semibold text-b2-ouro-texto">Campeão do mês</p>
-              <div className="flex items-center gap-4">
-                <Avatar nome={r.campeao.nome} foto={r.campeao.foto} tamanho={80} />
-                <div>
-                  <p className="b2-titulo text-[26px] font-bold leading-tight">{r.campeao.nome}</p>
-                  <p className="b2-num text-[20px]">{reais(r.campeao.valor)}</p>
-                  {r.campeao.faixa && <p className={`text-[14px] font-semibold ${COR[r.campeao.faixa]}`}>{NOMES_FAIXA[r.campeao.faixa]}</p>}
-                </div>
-              </div>
+              <h2 className="b2-titulo text-[22px] font-bold">Dia a dia</h2>
+              <p className="text-[13px] text-b2-suave">Quanto a equipe somou em cada dia ({r.rotuloBase}).</p>
+              <BarrasDias dias={r.dias} />
+              <ul className="space-y-3 pt-1">
+                {r.melhorDia && <Destaque icone="calendario" titulo="Melhor dia" texto={`${diaCurto(r.melhorDia.iso)} · ${reais(r.melhorDia.valor)}`} />}
+                {r.melhorSemana && <Destaque icone="grafico" titulo="Melhor semana" texto={`${dataCurta(r.melhorSemana.inicio)} a ${dataCurta(r.melhorSemana.fim)} · ${reais(r.melhorSemana.valor)}`} />}
+                {r.diaForte && <Destaque icone="fogo" titulo="Dia da semana mais forte" texto={`${cap(r.diaForte.nome)} · ${Math.round(r.diaForte.pct * 100)}% do mês`} />}
+              </ul>
+            </Slide>
+          )}
+
+          {r.ranking.length > 0 && (
+            <Slide>
+              <p className="text-[14px] font-semibold text-b2-ouro-texto">Pódio do mês</p>
+              <Podio itens={r.ranking.slice(0, 3).map((x) => ({ id: x.id, nome: x.nome, foto: x.foto, valor: x.valor, faixa: x.faixa }))} />
+              {r.campeao && r.melhorDiaPor[r.campeao.id] && (
+                <p className="text-[14px] text-b2-suave">O melhor dia de {primeiroNome(r.campeao.nome)} foi {diaCurto(r.melhorDiaPor[r.campeao.id].iso)}: <strong className="b2-num text-b2-texto">{reais(r.melhorDiaPor[r.campeao.id].valor)}</strong>.</p>
+              )}
             </Slide>
           )}
 
           <Slide>
             <h2 className="b2-titulo text-[22px] font-bold">{nFaixa > 0 ? `${nFaixa} ${nFaixa === 1 ? 'bateu' : 'bateram'} meta` : 'Metas do mês'}</h2>
+            {r.metas.comMeta > 0 && (
+              <div>
+                <BarraMeta pct={(r.metas.bateram / r.metas.comMeta) * 100} faixa={r.faixas.ouro.length ? 'ouro' : r.faixas.prata.length ? 'prata' : r.faixas.bronze.length ? 'bronze' : null} />
+                <p className="mt-1 text-[12px] text-b2-suave">{r.metas.bateram} de {r.metas.comMeta} com meta cadastrada</p>
+              </div>
+            )}
             {(['ouro', 'prata', 'bronze'] as NomeFaixa[]).map((f) => r.faixas[f].length > 0 && (
               <div key={f}>
-                <p className={`text-[14px] font-bold ${COR[f]}`}>{NOMES_FAIXA[f]}</p>
-                <p className="text-[16px]">{r.faixas[f].map(primeiroNome).join(', ')}</p>
+                <p className={`mb-1.5 text-[14px] font-bold ${COR_FAIXA_TEXTO[f]}`}>{NOMES_FAIXA[f]}</p>
+                <div className="flex flex-wrap gap-3">
+                  {r.ranking.filter((x) => x.faixa === f).map((x) => (
+                    <div key={x.id} className="flex w-16 flex-col items-center gap-1 text-center">
+                      <Avatar nome={x.nome} foto={x.foto} tamanho={44} />
+                      <span className="w-full truncate text-[12px]">{primeiroNome(x.nome)}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
             {nFaixa === 0 && <p className="text-[15px] text-b2-suave">Ninguém chegou no Bronze neste mês. Bora pro próximo!</p>}
@@ -149,23 +198,46 @@ export default async function RetrospectivaV2({ searchParams }: { searchParams: 
             <h2 className="b2-titulo text-[22px] font-bold">Destaques</h2>
             <ul className="space-y-3">
               {r.maisEvoluiu && <Destaque icone="subiu" titulo="Quem mais cresceu" texto={`${primeiroNome(r.maisEvoluiu.nome)} · +${Math.round((r.maisEvoluiu.variacao ?? 0) * 100)}% vs o mês anterior`} />}
+              {recordes.length > 0 && <Destaque icone="trofeu" titulo={recordes.length === 1 ? 'Recorde pessoal' : 'Recordes pessoais'} texto={recordes.map((x) => primeiroNome(x.nome)).join(', ')} />}
               {r.maisAtendimentos && <Destaque icone="equipe" titulo="Mais atendimentos" texto={`${primeiroNome(r.maisAtendimentos.nome)} · ${r.maisAtendimentos.atendimentos}`} />}
               {r.melhorTicket?.ticket && <Destaque icone="estrela" titulo="Maior ticket médio" texto={`${primeiroNome(r.melhorTicket.nome)} · ${reais(r.melhorTicket.ticket)}`} />}
               {r.melhorDia && <Destaque icone="calendario" titulo="Melhor dia da casa" texto={`${diaCurto(r.melhorDia.iso)} · ${reais(r.melhorDia.valor)}`} />}
             </ul>
           </Slide>
 
+          {r.seisMeses.filter((m) => m.valor > 0).length >= 2 && (
+            <Slide>
+              <h2 className="b2-titulo text-[22px] font-bold">Últimos 6 meses</h2>
+              <p className="text-[13px] text-b2-suave">{r.seisMesesFonte === 'faturamento' ? 'Faturamento da casa' : `Total da equipe (${r.rotuloBase})`} em cada mês.</p>
+              <BarrasMeses meses={r.seisMeses} />
+              <p className="text-[14px]">{fraseSeisMeses(r.seisMeses)}</p>
+            </Slide>
+          )}
+
           <Slide>
             <h2 className="b2-titulo text-[22px] font-bold">Ranking do mês</h2>
-            <ol className="space-y-2">
-              {r.ranking.slice(0, 8).map((x) => (
-                <li key={x.id} className="flex items-center gap-3">
-                  <span className="b2-num w-6 text-center text-b2-fraco">{x.posicao}º</span>
-                  <Avatar nome={x.nome} foto={x.foto} tamanho={32} />
-                  <span className="flex-1 truncate">{primeiroNome(x.nome)}{x.faixa ? <span className={`ml-1.5 text-[12px] font-semibold ${COR[x.faixa]}`}>{NOMES_FAIXA[x.faixa]}</span> : null}</span>
-                  <span className="b2-num font-semibold">{reais(x.valor)}</span>
-                </li>
-              ))}
+            <ol className="space-y-3">
+              {r.ranking.slice(0, 10).map((x) => {
+                const vx = x.variacao != null ? Math.round(x.variacao * 100) : null
+                return (
+                  <li key={x.id} className="flex items-center gap-3">
+                    <span className="b2-num w-6 text-center text-b2-fraco">{x.posicao}º</span>
+                    <Avatar nome={x.nome} foto={x.foto} tamanho={34} />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1.5 truncate">
+                        <span className="truncate">{primeiroNome(x.nome)}</span>
+                        {x.faixa && <SeloFaixa faixa={x.faixa} />}
+                        {x.recorde && <span className="text-[11px] font-semibold text-b2-ouro-texto">recorde</span>}
+                      </p>
+                      {x.pctMeta != null && <div className="mt-1"><BarraMeta pct={x.pctMeta} faixa={x.faixa} /></div>}
+                    </div>
+                    <span className="text-right">
+                      <span className="b2-num block font-semibold">{reais(x.valor)}</span>
+                      {vx != null && <span className={`b2-num block text-[11px] ${vx >= 0 ? 'text-b2-bom-texto' : 'text-b2-alerta-texto'}`}>{vx >= 0 ? '▲' : '▼'} {Math.abs(vx)}%</span>}
+                    </span>
+                  </li>
+                )
+              })}
             </ol>
             <p className="text-[12px] text-b2-fraco">Cada barbeiro tem a retrospectiva dele no link da tela 2.0.</p>
           </Slide>
@@ -197,16 +269,7 @@ function Seletor({ ano, anoAtual, modo, ant, prox }: { ano: number; anoAtual: nu
   )
 }
 
-function Mini({ rotulo, valor }: { rotulo: string; valor: string }) {
-  return (
-    <div className="rounded-xl bg-b2-sup2 px-3 py-2.5">
-      <p className="text-[12px] text-b2-suave">{rotulo}</p>
-      <p className="b2-num text-[18px] font-bold">{valor}</p>
-    </div>
-  )
-}
-
-function Destaque({ icone, titulo, texto }: { icone: 'subiu' | 'equipe' | 'estrela' | 'calendario'; titulo: string; texto: string }) {
+function Destaque({ icone, titulo, texto }: { icone: NomeIcone; titulo: string; texto: string }) {
   return (
     <li className="flex gap-3">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome={icone} tamanho={18} /></span>

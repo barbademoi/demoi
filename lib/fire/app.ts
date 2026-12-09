@@ -46,9 +46,11 @@ export function veioDoAtalhoFire(search: string): boolean {
  */
 export function proximoValido(p: string | null | undefined): string | null {
   if (!p || typeof p !== 'string' || p.length > 300) return null
-  if (!p.startsWith('/admin/vendas')) return null
   if (p.startsWith('//') || p.includes('\\') || /[\r\n]/.test(p)) return null
-  const resto = p.slice('/admin/vendas'.length)
+  // Só estes destinos: a Central de vendas e o Mais do 2.0 (conectar a TV pelo QR).
+  const base = ['/admin/vendas', '/v2/mais'].find((b) => p.startsWith(b))
+  if (!base) return null
+  const resto = p.slice(base.length)
   if (resto && !/^[/?#]/.test(resto)) return null
   return p
 }

@@ -30,6 +30,8 @@ export interface LinhaEquipeV2 {
   nivelMedia: number
   missoesFeitas: number
   missoesTotal: number
+  medalhas: number
+  medalhasTotal: number
   proximoNivel: string | null
 }
 
@@ -79,7 +81,7 @@ export default function AbasEquipe({ linhas, temCampanha, labelAnterior, abaInic
         {aba === 'evolucao' && `Comparado ao mesmo ponto ${labelAnterior ? `de ${labelAnterior}` : 'do mês passado'}.`}
         {aba === 'ritmo' && 'Quem está mais atrás do ritmo da primeira faixa aparece primeiro.'}
         {aba === 'pontos' && 'Pontos da campanha do mês.'}
-        {aba === 'niveis' && 'Nível pelos últimos 6 meses (quantas vezes bateu a meta) e missões deste mês.'}
+        {aba === 'niveis' && 'Nível pelos últimos 6 meses (quantas vezes bateu a meta), missões deste mês e medalhas. Toque no nome para ver tudo.'}
       </p>
 
       <ol className="space-y-2" role="tabpanel">
@@ -164,6 +166,7 @@ function Detalhe({ b, aba }: { b: LinhaEquipeV2; aba: Aba }) {
     return (
       <p className="mt-0.5 text-[12px] text-b2-suave">
         Missões: <span className="b2-num text-b2-texto">{b.missoesFeitas}/{b.missoesTotal}</span>
+        {' · '}Medalhas: <span className="b2-num text-b2-texto">{b.medalhas}/{b.medalhasTotal}</span>
         {b.proximoNivel ? ` · ${b.proximoNivel}` : ' · no topo'}
       </p>
     )

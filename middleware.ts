@@ -81,6 +81,8 @@ export function classificar(pathname: string): Rota {
     pathname.startsWith('/b/') ||
     pathname.startsWith('/b2/') ||
     // Modo TV do 2.0: tela da barbearia, o token no endereço é o segredo.
+    // /tv sozinho é a página que mostra o código para conectar a TV.
+    pathname === '/tv' ||
     pathname.startsWith('/tv/') ||
     // Avaliação do cliente.
     pathname.startsWith('/c/') ||

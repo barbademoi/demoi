@@ -12,6 +12,8 @@ export default function LoginPage() {
   const [isPending, startTransition] = useTransition()
   // veio do app Demôi Fire (a Central do admin): entra e volta para lá
   const [proximo, setProximo] = useState<string | null>(null)
+  // Tema do Demôi Fire só quando volta para a Central (o Mais do 2.0 segue no tema de sempre).
+  const fire = !!proximo && proximo.startsWith('/admin/vendas')
 
   useEffect(() => {
     setProximo(proximoValido(new URLSearchParams(window.location.search).get('proximo')))
@@ -30,11 +32,11 @@ export default function LoginPage() {
   }
 
   return (
-    <main className={`${proximo ? 'fire-theme fire-fundo' : 'bm-theme'} min-h-screen flex items-center justify-center px-4`}>
+    <main className={`${fire ? 'fire-theme fire-fundo' : 'bm-theme'} min-h-screen flex items-center justify-center px-4`}>
       <div className="w-full max-w-sm animate-fade-in">
 
         {/* Logo / título */}
-        {proximo ? (
+        {fire ? (
           <div className="mb-10 flex flex-col items-center text-center">
             <Chama className="mb-3 h-14 w-14 drop-shadow-[0_0_18px_rgba(255,107,26,0.5)]" />
             <h1 className="text-3xl font-bold tracking-tight text-text">
@@ -65,7 +67,7 @@ export default function LoginPage() {
                 type="email"
                 autoComplete="email"
                 required
-                placeholder={proximo ? 'seu@email.com' : 'dono@barbearia.com'}
+                placeholder={fire ? 'seu@email.com' : 'dono@barbearia.com'}
                 className="input"
               />
             </div>
@@ -108,7 +110,7 @@ export default function LoginPage() {
           </form>
         </div>
 
-        {!proximo && (
+        {!fire && (
           <p className="text-center text-text-muted text-xs mt-6 font-sans">
             Barbeiro? Acesse pelo link que o dono te enviou.
           </p>
