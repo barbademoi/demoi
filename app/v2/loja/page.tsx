@@ -34,7 +34,7 @@ export default async function LojaV2() {
           <section className="b2-cartao p-4">
             <p className="font-semibold">A campanha de pontos não está ligada neste mês</p>
             <p className="mt-1 text-[13px] text-b2-suave">A loja usa os pontos da campanha. Ligue a campanha para a equipe começar a juntar pontos.</p>
-            <Link href="/dashboard/campanha" className="b2-botao-2 mt-3 w-full">Abrir a campanha de pontos</Link>
+            <Link href="/dashboard?v1=1" className="b2-botao-2 mt-3 w-full">Ligar no painel (Configurar metas)</Link>
           </section>
         )}
 
