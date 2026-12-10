@@ -178,7 +178,7 @@ function systemLeitura(equipe: PessoaEquipe[], campos: CamposUsados): string {
   ].filter(Boolean).join(', ')
   const principal = campos.principal === 'faturamento' ? 'faturamento' : 'comissão'
   const lista = equipe.map((p) => `- id ${p.id}: ${p.nome}`).join('\n')
-  return `Você ajuda o dono de uma barbearia brasileira a lançar os números do dia no BarberMeta. Você recebe o que ele falou, digitou ou fotografou (caderno, fechamento do caixa ou relatório do sistema) e devolve os números de cada barbeiro em JSON.
+  return `Você ajuda o dono de uma barbearia brasileira a lançar os números do dia no BarberMeta. Você recebe o que ele falou ou digitou, ou o relatório do sistema de gestão dele (print da tela, planilha ou PDF exportado), e devolve os números de cada barbeiro em JSON.
 
 Equipe desta barbearia (use só estes ids):
 ${lista}
@@ -254,15 +254,32 @@ export function limparLeitura(bruta: LeituraLancamento, equipe: PessoaEquipe[], 
 
 const SISTEMAS_CONHECIDOS = ['Agenda Serviço', 'AppBarber', 'Cash Barber']
 
-/** Instrução extra para print de relatório (uma linha por profissional, com colunas). */
-function textoPrint(sistema: string, campos: CamposUsados): string {
-  const nome = SISTEMAS_CONHECIDOS.includes(sistema) ? sistema : 'um sistema de gestão de barbearia'
-  const colunas = [
+function colunasDoRelatorio(campos: CamposUsados): string {
+  return [
     campos.faturamento ? '"faturamento" = a coluna de total vendido/serviços/bruto do profissional' : null,
     campos.comissao ? '"comissao" = a coluna de comissão que o próprio sistema mostra (copie, nunca calcule)' : null,
     '"atendimentos" = a coluna de quantidade de atendimentos, comandas ou serviços, se existir',
   ].filter(Boolean).join('; ')
+}
+
+function nomeDoSistema(sistema: string): string {
+  return SISTEMAS_CONHECIDOS.includes(sistema) ? sistema : 'um sistema de gestão de barbearia'
+}
+
+/** Instrução extra para print de relatório (uma linha por profissional, com colunas). */
+function textoPrint(sistema: string, campos: CamposUsados): string {
+  const nome = nomeDoSistema(sistema)
+  const colunas = colunasDoRelatorio(campos)
   return `Esta imagem é um print do relatório por profissional do ${nome}. Cada linha costuma ser um profissional com colunas de valores. Leia o total de cada profissional no período mostrado: ${colunas}. Ignore linhas de produtos soltos, descontos, taxas, gorjetas e a linha de total geral (ela vai em "casa", se estiver escrito total). Se o print mostrar um período que não é o mês corrente, diga isso em "aviso".`
+}
+
+/** Instrução extra para o arquivo exportado do sistema (planilha em texto ou PDF). */
+function textoArquivo(sistema: string, campos: CamposUsados, formato: 'tabela' | 'pdf'): string {
+  const nome = nomeDoSistema(sistema)
+  const onde = formato === 'pdf'
+    ? 'Este PDF é um relatório exportado'
+    : 'O conteúdo em <arquivo> é uma planilha exportada (cada linha do arquivo numa linha, colunas separadas por " | ")'
+  return `${onde} do ${nome}. Leia o total de cada profissional no período do relatório: ${colunasDoRelatorio(campos)}. Use os nomes das colunas do cabeçalho para saber o que é cada número. Se o relatório já tem uma linha de total por profissional, use essa linha e não some os detalhes de novo. Só some quando houver várias linhas do mesmo profissional sem total dele, e diga em "como" quantas linhas somou. Ignore linhas de produtos soltos, descontos, taxas, gorjetas e a linha de total geral (ela vai em "casa", se estiver escrito total). Se o período não for o mês corrente, diga isso em "aviso".`
 }
 
 export async function lerLancamento(opts: {
@@ -272,11 +289,18 @@ export async function lerLancamento(opts: {
   imagem?: { base64: string; tipo: 'image/jpeg' | 'image/png' | 'image/webp' }
   /** A imagem é um print do relatório do sistema de gestão. */
   print?: { sistema: string }
+  /** Arquivo exportado do sistema: planilha já em texto, ou o PDF. */
+  arquivo?: { sistema: string; tabela?: string; pdfBase64?: string }
 }): Promise<{ leitura: LeituraLancamento; uso: UsoIa }> {
   const conteudo: Conteudo[] = []
-  if (opts.imagem) {
+  if (opts.arquivo?.pdfBase64) {
+    conteudo.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: opts.arquivo.pdfBase64 } })
+    conteudo.push({ type: 'text', text: textoArquivo(opts.arquivo.sistema, opts.campos, 'pdf') })
+  } else if (opts.arquivo?.tabela) {
+    conteudo.push({ type: 'text', text: `<arquivo>\n${opts.arquivo.tabela.slice(0, 40_000)}\n</arquivo>\n\n${textoArquivo(opts.arquivo.sistema, opts.campos, 'tabela')}` })
+  } else if (opts.imagem) {
     conteudo.push({ type: 'image', source: { type: 'base64', media_type: opts.imagem.tipo, data: opts.imagem.base64 } })
-    conteudo.push({ type: 'text', text: opts.print ? textoPrint(opts.print.sistema, opts.campos) : 'Leia os números desta foto (caderno, fechamento do caixa ou relatório do sistema).' })
+    conteudo.push({ type: 'text', text: opts.print ? textoPrint(opts.print.sistema, opts.campos) : 'Leia os números desta imagem.' })
   } else {
     conteudo.push({ type: 'text', text: `O dono falou ou digitou:\n<lancamento>\n${(opts.texto ?? '').slice(0, 4000)}\n</lancamento>` })
   }

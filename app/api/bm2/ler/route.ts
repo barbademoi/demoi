@@ -2,24 +2,29 @@ import { NextResponse } from 'next/server'
 import { valorBase, mostraFaturamento, mostraComissao } from '@/lib/modoMeta'
 import { lerLancamento, ErroIa, type UsoIa } from '@/lib/bm2/ia'
 import { quemEhDonoBm2, usosHoje, registrarUsoIa, LIMITE_DIARIO } from '@/lib/bm2/servidor'
+import { lerArquivoDoSistema, type ArquivoLido } from '@/lib/bm2/arquivoSistema'
 
 /**
- * BarberMeta 2.0 · lê o que o dono falou, digitou ou fotografou e devolve os
- * números por barbeiro. NÃO grava nada: a tela mostra o que foi lido, o dono
+ * BarberMeta 2.0 · lê o que o dono falou ou digitou, o print do sistema ou o
+ * arquivo exportado dele (Excel, CSV ou PDF) e devolve os números por barbeiro. NÃO grava nada: a tela mostra o que foi lido, o dono
  * confere e salva pelo lançamento de sempre.
  */
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 export const preferredRegion = 'pdx1'
 
-/** Foto já reduzida no aparelho cabe folgada; acima disso é engano ou abuso. */
+/** Foto já reduzida no aparelho cabe folgada; acima disso é engano ou abuso.
+ *  Para arquivo, dá uns 2,6 MB: relatório por profissional fica bem abaixo. */
 const MAX_BASE64 = 3_500_000
 
 export async function POST(request: Request) {
   const quem = await quemEhDonoBm2()
   if (!quem.ok) return NextResponse.json({ error: quem.erro }, { status: quem.status })
 
-  let corpo: { tipo?: string; texto?: string; imagem?: { base64?: string; tipo?: string }; origem?: string; sistema?: string }
+  let corpo: {
+    tipo?: string; texto?: string; imagem?: { base64?: string; tipo?: string }; origem?: string; sistema?: string
+    arquivo?: { base64?: string; nome?: string }
+  }
   try {
     corpo = await request.json()
   } catch {
@@ -27,10 +32,22 @@ export async function POST(request: Request) {
   }
 
   const ehFoto = corpo.tipo === 'foto'
+  const ehArquivo = corpo.tipo === 'arquivo'
   const texto = String(corpo.texto ?? '').trim()
+  const sistema = String(corpo.sistema ?? '').slice(0, 40)
+  let arquivo: Exclude<ArquivoLido, { tipo: 'erro' }> | null = null
   const base64 = String(corpo.imagem?.base64 ?? '').replace(/^data:[^,]+,/, '')
   const tipoImagem = corpo.imagem?.tipo
-  if (ehFoto) {
+  if (ehArquivo) {
+    const b64 = String(corpo.arquivo?.base64 ?? '').replace(/^data:[^,]+,/, '')
+    if (!b64) return NextResponse.json({ error: 'Faltou o arquivo.' }, { status: 400 })
+    if (b64.length > MAX_BASE64) {
+      return NextResponse.json({ error: 'O arquivo é grande demais. Exporte só o relatório por profissional do mês, ou mande o print.' }, { status: 413 })
+    }
+    const lido = lerArquivoDoSistema(Buffer.from(b64, 'base64'))
+    if (lido.tipo === 'erro') return NextResponse.json({ error: lido.mensagem }, { status: 400 })
+    arquivo = lido
+  } else if (ehFoto) {
     if (!base64) return NextResponse.json({ error: 'Faltou a foto.' }, { status: 400 })
     if (base64.length > MAX_BASE64) return NextResponse.json({ error: 'A foto ficou grande demais. Tente de novo.' }, { status: 413 })
     if (tipoImagem !== 'image/jpeg' && tipoImagem !== 'image/png' && tipoImagem !== 'image/webp') {
@@ -57,28 +74,33 @@ export async function POST(request: Request) {
     principal: valorBase(b.modo_meta, b.base_meta),
   }
 
+  const tipoUso = ehArquivo ? 'ler_arquivo' : ehFoto ? 'ler_foto' : 'ler_texto'
   let uso: UsoIa | null = null
   try {
     const r = await lerLancamento({
       equipe,
       campos,
-      ...(ehFoto
+      ...(arquivo
+        ? { arquivo: arquivo.tipo === 'pdf' ? { sistema, pdfBase64: arquivo.base64 } : { sistema, tabela: arquivo.texto } }
+        : ehFoto
         ? {
             imagem: { base64, tipo: tipoImagem as 'image/jpeg' | 'image/png' | 'image/webp' },
-            ...(corpo.origem === 'print' ? { print: { sistema: String(corpo.sistema ?? '').slice(0, 40) } } : {}),
+            ...(corpo.origem === 'print' ? { print: { sistema } } : {}),
           }
         : { texto }),
     })
     uso = r.uso
-    await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: ehFoto ? 'ler_foto' : 'ler_texto', uso, ok: true })
+    await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: tipoUso, uso, ok: true })
     return NextResponse.json({ leitura: r.leitura })
   } catch (e) {
-    await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: ehFoto ? 'ler_foto' : 'ler_texto', uso, ok: false })
+    await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: tipoUso, uso, ok: false })
     if (e instanceof ErroIa) {
       const msg = e.motivo === 'sem_chave'
         ? 'A leitura por IA não está ligada. Digite os números.'
-        : ehFoto
-          ? 'Não deu pra ler esta foto. Tente com mais luz, a folha inteira na tela, ou digite.'
+        : ehArquivo
+          ? 'Não deu pra ler este arquivo. Confira se é o relatório por profissional do mês, ou mande o print.'
+          : ehFoto
+          ? 'Não deu pra ler este print. Confira se a lista aparece inteira, ou digite.'
           : 'Não deu pra entender agora. Tente de novo ou digite os números.'
       return NextResponse.json({ error: msg }, { status: 502 })
     }
