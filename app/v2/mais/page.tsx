@@ -108,6 +108,7 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
           itens={[
             'Entre o dia 10 e o 20: quem está bem abaixo do ritmo da meta.',
             'No início do mês: a retrospectiva do mês que fechou.',
+            ...(fire ? ['Demôi Fire: cada venda paga, Pix para aprovar, depoimento novo e o fechamento das 8h.'] : []),
           ]}
         />
 

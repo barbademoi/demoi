@@ -26,7 +26,7 @@
 // Import NOMEADO, e não default: `web-push` é CommonJS e não expõe default
 // na interoperabilidade do Next — `import webpush from` compila e quebra em
 // produção, no primeiro envio.
-import { setVapidDetails, sendNotification } from 'web-push'
+import { sendNotification, type VapidKeys } from 'web-push'
 import type { Mensagem } from './mensagens'
 import type { ConfigPush } from './config'
 
@@ -44,27 +44,19 @@ export interface Inscricao {
   falhas: number
 }
 
-let assinadaCom: string | null = null
-
 /**
- * Arma a assinatura VAPID com as chaves que vieram do banco.
+ * A assinatura VAPID de CADA envio, passada junto com ele.
  *
- * `setVapidDetails` é estado global do módulo `web-push`, então só vale chamar
- * de novo quando a chave muda — e guardar qual está armada evita refazer isso
- * em cada mensagem de uma mesma execução.
+ * NUNCA `setVapidDetails`: é estado global do módulo `web-push`, e o Tarefix
+ * (outra chave) roda no mesmo servidor. Com os dois ao mesmo tempo, o aviso
+ * do BarberMeta saía assinado com a chave do Tarefix e a Apple (400), o
+ * Google (403) e o Windows (401) recusavam todos de uma vez.
  */
-function armarVapid(cfg: ConfigPush): void {
-  if (assinadaCom === cfg.publica) return
+export function assinaturaVapid(cfg: ConfigPush): { subject: string } & Pick<VapidKeys, 'publicKey' | 'privateKey'> {
   // O "subject" é o contato que o push service usa pra reclamar com a gente
   // se o remetente se comportar mal. Precisa ser mailto: ou https:.
   const contato = process.env.VAPID_SUBJECT ?? 'mailto:barbeariademoi@gmail.com'
-  setVapidDetails(contato, cfg.publica, cfg.privada)
-  assinadaCom = cfg.publica
-}
-
-/** Para quem manda por outra lista de aparelhos (o Demôi Fire): arma as chaves do mesmo jeito. */
-export function prepararVapid(cfg: ConfigPush): void {
-  armarVapid(cfg)
+  return { subject: contato, publicKey: cfg.publica, privateKey: cfg.privada }
 }
 
 export interface ResultadoEnvio {
@@ -89,7 +81,7 @@ export async function enviarPara(
   if (inscricoes.length === 0) {
     return { entregues: 0, removidas: 0, falhas: 0 }
   }
-  armarVapid(cfg)
+  const vapidDetails = assinaturaVapid(cfg)
 
   const carga = JSON.stringify({
     titulo: mensagem.titulo,
@@ -111,7 +103,7 @@ export async function enviarPara(
         // TTL de 6 horas: um lembrete das 18h entregue às 3 da manhã não é
         // lembrete, é incômodo. Se o aparelho ficou offline a noite toda, que
         // o aviso morra — amanhã sai um novo, com o texto da hora certa.
-        { TTL: 6 * 60 * 60 },
+        { TTL: 6 * 60 * 60, vapidDetails },
       )
       entregues++
       await admin.from('push_inscricoes')

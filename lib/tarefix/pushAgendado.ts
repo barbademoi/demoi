@@ -15,6 +15,7 @@ import { lerEntregas, proximaReuniao, type Mentorado } from '@/lib/tarefix/mento
 import { carregarPlano, escolherLembrete, horaDoLembrete, pendentes, type ConfigPlano } from '@/lib/tarefix/planoVendas'
 import { FRASES_MARKETING, dicasDoLembrete, fraseDaVez } from '@/lib/tarefix/frasesVenda'
 import { comecamNoDia, textoVespera } from '@/lib/tarefix/repeticao'
+import { emParalelo } from '@/lib/tarefix/paralelo'
 
 /**
  * Rodado a cada ~5 min pelo agendador do Supabase (pg_cron → /tarefix/api/push/tick).
@@ -37,12 +38,22 @@ const HORA_MARKETING = 3 // plano de vendas: 4ª hora da janela do lembrete
 const JANELA_VESPERA_MIN = 120
 const HORA_AVISO_UNIDADE = 10
 
+// Velocidade: barbearias e barbeiros ao mesmo tempo (uma por vez passava de
+// 60 s na virada da hora, quando saem os lembretes de venda, e a rodada era
+// cortada no meio). O orçamento deixa folga para a faxina e a resposta: o que
+// ficar para trás sai na rodada seguinte (5 min), dentro da tolerância.
+const LIMITE_EMPRESAS = 6
+const LIMITE_PESSOAS = 4
+const ORCAMENTO_MS = 45_000
+
 type Db = ReturnType<typeof createTarefixAdmin>
 type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string; colaborador_id: string | null; dono_id: string | null; mentorado_id?: string | null; app?: string | null; ultimo_enviado_em?: string | null; ultimo_recebido_em?: string | null }
 
-export type ResultadoTick = { empresas: number; enviados: number; detalhes: string[] }
+export type ResultadoTick = { empresas: number; enviados: number; detalhes: string[]; ms?: number; semTempo?: number }
 
-export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAdmin()): Promise<ResultadoTick> {
+export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAdmin(), orcamentoMs: number = ORCAMENTO_MS): Promise<ResultadoTick> {
+  const inicio = Date.now()
+  const estourou = () => Date.now() - inicio > orcamentoMs
   const agora = agoraSP(ref)
   const hoje = agora.data
   const res: ResultadoTick = { empresas: 0, enviados: 0, detalhes: [] }
@@ -51,10 +62,9 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
   // dono com várias barbearias (principal + unidades): os avisos dele dizem de qual unidade são
   const comUnidades = new Set(((empresas ?? []) as Empresa[]).map((e) => e.matriz_id).filter(Boolean) as string[])
   const CAMPOS = 'id, endpoint, p256dh, auth, colaborador_id, dono_id, mentorado_id, app, ultimo_enviado_em, ultimo_recebido_em'
-  for (const empresa of (empresas ?? []) as Empresa[]) {
-    if (empresa.ativo === false) continue // suspensa
+  const umaEmpresa = async (empresa: Empresa): Promise<void> => {
     if (empresa.unidade_ate && agora.minutosDoDia >= HORA_AVISO_UNIDADE * 60) await avisoVencimentoUnidade(empresa, hoje, db, res)
-    if (unidadeVencida(empresa, hoje)) continue // unidade vencida: para até renovar
+    if (unidadeVencida(empresa, hoje)) return // unidade vencida: para até renovar
     // Tarefix anual (só a principal avisa: as unidades seguem a validade dela)
     if (empresa.tarefix_ate && !empresa.matriz_id && agora.minutosDoDia >= HORA_AVISO_UNIDADE * 60) await avisoVencimentoTarefix(empresa, hoje, db, res)
     // Tarefix vencido (passou a tolerância): os avisos de tarefas param; as vendas seguem se tiver o Extrafix
@@ -70,7 +80,16 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     }
     const unidade = empresa.matriz_id || comUnidades.has(empresa.id) ? empresa.nome : null
     const doDono = <M extends Mensagem>(m: M) => mensagemDaUnidade(m, empresa.id, unidade)
-    if (inscricoes.length === 0) continue
+    if (inscricoes.length === 0) return
+
+    /* ------- rede de segurança: venda que não chegou no dono (vem primeiro) ------- */
+    if (extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id)) {
+      const n = await garantirVendasPendentes(empresa.id, inscricoes.filter((i) => i.dono_id), ref, db, doDono)
+      if (n) {
+        res.enviados += n
+        res.detalhes.push(`vendas reenviadas ao dono ${empresa.nome} (${n})`)
+      }
+    }
 
     /* ----------------------------- colaboradores ----------------------------- */
     const porColab: Record<string, Inscricao[]> = {}
@@ -84,12 +103,13 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
       ])
       const emFolga = new Set((folgas ?? []).map((f) => f.colaborador_id))
 
-      for (const c of colabs ?? []) {
+      await emParalelo(colabs ?? [], LIMITE_PESSOAS, async (c) => {
+        if (estourou()) return // fica para a rodada seguinte
         // véspera: depois do fechamento (vale também para quem está de folga hoje)
         if (diaFechado(hoje, empresa.horario_fechamento, ref) && -minutosParaFechamento(empresa.horario_fechamento, ref) <= JANELA_VESPERA_MIN) {
           await lembreteVespera(c.id, `vespera:${c.id}`, porColab[c.id], `/tarefix/c/${c.token_acesso}`, hoje, empresa.id, db, res)
         }
-        if (emFolga.has(c.id)) continue
+        if (emFolga.has(c.id)) return
         await gerarTarefasDoDia(c, empresa, hoje, db)
         const tarefas = await lerDia(c.id, hoje, db)
         const url = `/tarefix/c/${c.token_acesso}`
@@ -128,20 +148,11 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
             res.detalhes.push(`fechamento ${c.nome} (${n})`)
           }
         }
-      }
+      }, '[tarefix tick] colaborador')
     }
 
     /* ---------------------------- plano de vendas ---------------------------- */
-    if (idsColab.length && extrafixLiberado(empresa)) await lembretesPlanoVendas(empresa, porColab, ref, db, res)
-
-    /* ------------- rede de segurança: venda que não chegou no dono ------------- */
-    if (extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id)) {
-      const n = await garantirVendasPendentes(empresa.id, inscricoes.filter((i) => i.dono_id), ref, db, doDono)
-      if (n) {
-        res.enviados += n
-        res.detalhes.push(`vendas reenviadas ao dono ${empresa.nome} (${n})`)
-      }
-    }
+    if (idsColab.length && extrafixLiberado(empresa)) await lembretesPlanoVendas(empresa, porColab, ref, db, res, estourou)
 
     /* ------------------- fechamento do Extrafix (20h, dono) ------------------- */
     if (agora.minutosDoDia >= HORA_FECHAMENTO_VENDAS && agora.minutosDoDia < HORA_FECHAMENTO_VENDAS + TOLERANCIA_INICIO_MIN && extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id)) {
@@ -181,9 +192,31 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     }
   }
 
+  // primeiro as barbearias com o Extrafix (a venda avisada ao dono tem pressa)
+  const lista = ((empresas ?? []) as Empresa[]).filter((e) => e.ativo !== false) // suspensa fica de fora
+  lista.sort((a, b) => Number(extrafixLiberado(b)) - Number(extrafixLiberado(a)))
+  const tempos: { id: string; ms: number }[] = []
+  let semTempo = 0
+  await emParalelo(lista, LIMITE_EMPRESAS, async (empresa) => {
+    if (estourou()) {
+      semTempo++
+      return
+    }
+    const t0 = Date.now()
+    try {
+      await umaEmpresa(empresa)
+    } finally {
+      tempos.push({ id: empresa.id.slice(0, 8), ms: Date.now() - t0 })
+    }
+  }, '[tarefix tick] barbearia')
+
   // faxina: o registro de enviados só precisa dos últimos dias
   await db.from('push_enviados').delete().lt('enviado_em', `${somarDias(hoje, -3)}T00:00:00Z`)
   await db.from('push_envios').delete().lt('enviado_em', `${somarDias(hoje, -7)}T00:00:00Z`)
+  res.ms = Date.now() - inicio
+  res.semTempo = semTempo
+  // para conferir no log da Vercel quanto a rodada levou e quem pesou
+  console.log('[tarefix tick]', JSON.stringify({ ms: res.ms, empresas: res.empresas, enviados: res.enviados, semTempo, lentas: tempos.sort((a, b) => b.ms - a.ms).slice(0, 3) }))
   return res
 }
 
@@ -419,7 +452,7 @@ async function lembretesMentoria(empresa: Empresa, inscricoes: Inscricao[], ref:
 /* Plano de vendas: de hora em hora, o próximo serviço a oferecer          */
 /* ====================================================================== */
 
-async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, Inscricao[]>, ref: Date, db: Db, res: ResultadoTick) {
+async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, Inscricao[]>, ref: Date, db: Db, res: ResultadoTick, estourou: () => boolean = () => false) {
   const agora = agoraSP(ref)
   const hoje = agora.data
   const { data: cfgs } = await db.from('plano_vendas_config').select('*').eq('empresa_id', empresa.id).eq('lembrete_ativo', true).in('colaborador_id', Object.keys(porColab))
@@ -432,9 +465,10 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
   ])
   const emFolga = new Set((folgas ?? []).map((f) => f.colaborador_id))
   const diaDoMes = Number(hoje.slice(8, 10))
-  for (const { c, h } of naHora) {
+  await emParalelo(naHora, LIMITE_PESSOAS, async ({ c, h }) => {
+    if (estourou()) return // fica para a rodada seguinte (a janela de 10 min pega a próxima)
     const colab = (colabs ?? []).find((x) => x.id === c.colaborador_id)
-    if (!colab || emFolga.has(colab.id)) continue
+    if (!colab || emFolga.has(colab.id)) return
     const url = `/tarefix/c/${colab.token_acesso}`
 
     // reforço diário de marketing: uma vez por dia, na 4ª hora da janela (ex.: 12h se começa às 9h)
@@ -447,8 +481,8 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
 
     const lista = pendentes(await carregarPlano(colab.id, hoje, db))
     const item = escolherLembrete(lista, h as number)
-    if (!item) continue
-    if (!(await marcarEnviado(`pv:${colab.id}:${hoje}:${h}`, empresa.id, db))) continue
+    if (!item) return
+    if (!(await marcarEnviado(`pv:${colab.id}:${hoje}:${h}`, empresa.id, db))) return
     const falta = item.tipo === 'mes' ? ` (faltam ${item.meta - item.feitas} no mês)` : ''
     // dica de venda geral (vale para qualquer extra), alternando com a frase do dono; muda com a hora e o dia
     const frase = fraseDaVez(dicasDoLembrete(item), (h as number) + diaDoMes)
@@ -461,7 +495,7 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
     }, db)
     res.enviados += n
     res.detalhes.push(`plano de vendas ${colab.nome}: ${item.titulo} (${n})`)
-  }
+  }, '[tarefix tick] plano de vendas')
 }
 
 /**
