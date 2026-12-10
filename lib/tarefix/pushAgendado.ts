@@ -62,7 +62,7 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
   // dono com várias barbearias (principal + unidades): os avisos dele dizem de qual unidade são
   const comUnidades = new Set(((empresas ?? []) as Empresa[]).map((e) => e.matriz_id).filter(Boolean) as string[])
   const CAMPOS = 'id, endpoint, p256dh, auth, colaborador_id, dono_id, mentorado_id, app, ultimo_enviado_em, ultimo_recebido_em'
-  const umaEmpresa = async (empresa: Empresa): Promise<void> => {
+  const umaEmpresa = async (empresa: Empresa, secoes: Record<string, number>): Promise<void> => {
     if (empresa.unidade_ate && agora.minutosDoDia >= HORA_AVISO_UNIDADE * 60) await avisoVencimentoUnidade(empresa, hoje, db, res)
     if (unidadeVencida(empresa, hoje)) return // unidade vencida: para até renovar
     // Tarefix anual (só a principal avisa: as unidades seguem a validade dela)
@@ -81,14 +81,27 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     const unidade = empresa.matriz_id || comUnidades.has(empresa.id) ? empresa.nome : null
     const doDono = <M extends Mensagem>(m: M) => mensagemDaUnidade(m, empresa.id, unidade)
     if (inscricoes.length === 0) return
+    // cada parte roda sozinha: o erro de uma não pula as outras, e o tempo de cada uma vai para o log
+    const medir = async (nome: string, parte: () => Promise<unknown>) => {
+      const t0 = Date.now()
+      try {
+        await parte()
+      } catch (e) {
+        console.error('[tarefix tick] parte', nome, empresa.id.slice(0, 8), e)
+      } finally {
+        secoes[nome] = Date.now() - t0
+      }
+    }
 
     /* ------- rede de segurança: venda que não chegou no dono (vem primeiro) ------- */
     if (extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id)) {
-      const n = await garantirVendasPendentes(empresa.id, inscricoes.filter((i) => i.dono_id), ref, db, doDono)
-      if (n) {
-        res.enviados += n
-        res.detalhes.push(`vendas reenviadas ao dono ${empresa.nome} (${n})`)
-      }
+      await medir('garantia', async () => {
+        const n = await garantirVendasPendentes(empresa.id, inscricoes.filter((i) => i.dono_id), ref, db, doDono)
+        if (n) {
+          res.enviados += n
+          res.detalhes.push(`vendas reenviadas ao dono ${empresa.nome} (${n})`)
+        }
+      })
     }
 
     /* ----------------------------- colaboradores ----------------------------- */
@@ -96,7 +109,8 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     for (const i of inscricoes) if (i.colaborador_id) (porColab[i.colaborador_id] ??= []).push(i)
     const idsColab = Object.keys(porColab)
 
-    if (comTarefas && idsColab.length && (tipos.inicio || tipos.fechamento)) {
+    const parteColaboradores = async () => {
+      if (!(comTarefas && idsColab.length && (tipos.inicio || tipos.fechamento))) return
       const [{ data: colabs }, { data: folgas }] = await Promise.all([
         db.from('colaboradores').select('id, empresa_id, nome, token_acesso, ativo, criado_em').in('id', idsColab).eq('ativo', true),
         db.from('folgas').select('colaborador_id').eq('empresa_id', empresa.id).eq('data', hoje),
@@ -152,10 +166,13 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     }
 
     /* ---------------------------- plano de vendas ---------------------------- */
-    if (idsColab.length && extrafixLiberado(empresa)) await lembretesPlanoVendas(empresa, porColab, ref, db, res, estourou)
+    const partePlano = async () => {
+      if (idsColab.length && extrafixLiberado(empresa)) await lembretesPlanoVendas(empresa, porColab, ref, db, res, estourou)
+    }
 
     /* ------------------- fechamento do Extrafix (20h, dono) ------------------- */
-    if (agora.minutosDoDia >= HORA_FECHAMENTO_VENDAS && agora.minutosDoDia < HORA_FECHAMENTO_VENDAS + TOLERANCIA_INICIO_MIN && extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id)) {
+    const parteFechamentoVendas = async () => {
+      if (!(agora.minutosDoDia >= HORA_FECHAMENTO_VENDAS && agora.minutosDoDia < HORA_FECHAMENTO_VENDAS + TOLERANCIA_INICIO_MIN && extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id))) return
       const f = await enviarFechamentoVendas(empresa, { ref }, db)
       if (f.enviado) {
         res.enviados += 2 * (f.aparelhos ?? 1)
@@ -168,34 +185,45 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     const donos = alvosDoDono(inscricoes.filter((i) => i.dono_id), 'tarefix')
 
     /* ------------------------------- Mentoria ------------------------------- */
-    await lembretesMentoria(empresa, inscricoes, ref, db, res)
+    const parteMentoria = () => lembretesMentoria(empresa, inscricoes, ref, db, res)
 
     /* -------------------------- Meu dia (pessoal) -------------------------- */
-    if (comTarefas && donos.length) {
-      const { data: eus } = await db.from('colaboradores').select('id, empresa_id, nome, criado_em, dono_id, eh_dono').eq('empresa_id', empresa.id).eq('eh_dono', true).eq('ativo', true)
-      for (const eu of eus ?? []) {
-        const alvo = donos.filter((i) => i.dono_id === eu.dono_id)
-        if (alvo.length) await lembretesPessoais(eu, empresa, alvo, ref, db, res)
+    const parteDono = async () => {
+      if (comTarefas && donos.length) {
+        const { data: eus } = await db.from('colaboradores').select('id, empresa_id, nome, criado_em, dono_id, eh_dono').eq('empresa_id', empresa.id).eq('eh_dono', true).eq('ativo', true)
+        for (const eu of eus ?? []) {
+          const alvo = donos.filter((i) => i.dono_id === eu.dono_id)
+          if (alvo.length) await lembretesPessoais(eu, empresa, alvo, ref, db, res)
+        }
       }
-    }
-    if (comTarefas && donos.length && tipos.resumo && diaFechado(hoje, empresa.horario_fechamento, ref)) {
-      const passou = -minutosParaFechamento(empresa.horario_fechamento, ref)
-      if (passou >= 0 && passou <= JANELA_RESUMO_MIN) {
-        await garantirResumoDiario(empresa)
-        const { data: aviso } = await db.from('avisos').select('texto').eq('empresa_id', empresa.id).eq('chave', `fechamento:${hoje}`).maybeSingle()
-        if (aviso && (await marcarEnviado(`resumo:${empresa.id}:${hoje}`, empresa.id, db))) {
-          const n = await enviar(donos, doDono({ titulo: `Fechamento ${dataCurta(hoje)}`, corpo: aviso.texto.replace(/^Fechamento \d\d\/\d\d: /, ''), url: '/tarefix/painel', tag: `resumo-${hoje}` }), db)
-          res.enviados += n
-          res.detalhes.push(`resumo ${empresa.nome} (${n})`)
+      if (comTarefas && donos.length && tipos.resumo && diaFechado(hoje, empresa.horario_fechamento, ref)) {
+        const passou = -minutosParaFechamento(empresa.horario_fechamento, ref)
+        if (passou >= 0 && passou <= JANELA_RESUMO_MIN) {
+          await garantirResumoDiario(empresa)
+          const { data: aviso } = await db.from('avisos').select('texto').eq('empresa_id', empresa.id).eq('chave', `fechamento:${hoje}`).maybeSingle()
+          if (aviso && (await marcarEnviado(`resumo:${empresa.id}:${hoje}`, empresa.id, db))) {
+            const n = await enviar(donos, doDono({ titulo: `Fechamento ${dataCurta(hoje)}`, corpo: aviso.texto.replace(/^Fechamento \d\d\/\d\d: /, ''), url: '/tarefix/painel', tag: `resumo-${hoje}` }), db)
+            res.enviados += n
+            res.detalhes.push(`resumo ${empresa.nome} (${n})`)
+          }
         }
       }
     }
+
+    // as partes não dependem uma da outra (cada uma mexe com pessoas e chaves diferentes): rodam juntas
+    await Promise.all([
+      medir('colaboradores', parteColaboradores),
+      medir('plano', partePlano),
+      medir('fechamentoVendas', parteFechamentoVendas),
+      medir('mentoria', parteMentoria),
+      medir('dono', parteDono),
+    ])
   }
 
   // primeiro as barbearias com o Extrafix (a venda avisada ao dono tem pressa)
   const lista = ((empresas ?? []) as Empresa[]).filter((e) => e.ativo !== false) // suspensa fica de fora
   lista.sort((a, b) => Number(extrafixLiberado(b)) - Number(extrafixLiberado(a)))
-  const tempos: { id: string; ms: number }[] = []
+  const tempos: { id: string; ms: number; partes: Record<string, number> }[] = []
   let semTempo = 0
   await emParalelo(lista, LIMITE_EMPRESAS, async (empresa) => {
     if (estourou()) {
@@ -203,10 +231,11 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
       return
     }
     const t0 = Date.now()
+    const partes: Record<string, number> = {}
     try {
-      await umaEmpresa(empresa)
+      await umaEmpresa(empresa, partes)
     } finally {
-      tempos.push({ id: empresa.id.slice(0, 8), ms: Date.now() - t0 })
+      tempos.push({ id: empresa.id.slice(0, 8), ms: Date.now() - t0, partes })
     }
   }, '[tarefix tick] barbearia')
 
