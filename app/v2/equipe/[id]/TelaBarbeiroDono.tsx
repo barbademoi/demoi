@@ -33,7 +33,7 @@ export default function TelaBarbeiroDono({ p, b, conquistas, sonho = null, elogi
   return (
     <main className="b2-entra">
       <Cabecalho titulo={b.nome} subtitulo={`${posicao}º de ${p.equipe.length} · ${p.ciclo.label}`} voltar="/v2/equipe" />
-      <div className="space-y-4 px-4">
+      <div className="space-y-4 px-4 b2-colunas">
         <section className="b2-cartao b2-brilho flex flex-col items-center overflow-hidden p-5 text-center">
           <Anel valor={b.valor} situacao={s} tamanho={184}>
             <div>

@@ -42,7 +42,7 @@ export default async function ClubeV2() {
   return (
     <main className="b2-entra">
       <Cabecalho titulo="Saúde do clube" subtitulo="Quem está em dia, quem está sumindo e quem saiu" voltar="/v2/mais" />
-      <div className="space-y-4 px-4">
+      <div className="space-y-4 px-4 b2-colunas">
         <section className="b2-cartao b2-brilho p-5" aria-labelledby="t-clube">
           <h2 id="t-clube" className="text-[13px] font-semibold text-b2-suave">Receita do clube por mês</h2>
           <p className="b2-num mt-1 text-[34px] font-extrabold leading-none">{reais(r.receitaMes)}</p>

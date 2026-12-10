@@ -22,7 +22,7 @@ export default async function RedeV2() {
   const maior = Math.max(1, ...comPainel.map((u) => u.painel?.casa.valor ?? 0))
 
   return (
-    <main className="b2-entra">
+    <main className="b2-entra b2-leitura">
       <Cabecalho titulo="Rede" subtitulo="Suas unidades lado a lado" voltar="/v2/mais" />
       <div className="space-y-4 px-4">
         {unidades.length <= 1 ? (

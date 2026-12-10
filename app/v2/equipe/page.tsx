@@ -77,7 +77,7 @@ export default async function EquipeV2({ searchParams }: { searchParams: { aba?:
   }})
 
   return (
-    <main className="b2-entra">
+    <main className="b2-entra b2-leitura">
       <Cabecalho titulo="Equipe" subtitulo={`${p.equipe.length} na equipe · ${p.ciclo.label} · por ${p.modo.rotuloBase}`} />
       <AbasEquipe linhas={linhas} temCampanha={!!p.campanha} labelAnterior={p.casa.labelAnterior} abaInicial={abaInicial} ticketEquipe={ticketEquipe} />
     </main>

@@ -151,6 +151,24 @@ html[data-b2-tema='claro'] .bm2 {
 }
 .bm2 .b2-sob-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 
+/*
+ * Computador (lg): menu lateral fixo à esquerda e as telas usando a largura.
+ *   .b2-colunas  cartões em 2 colunas (cada cartão inteiro numa coluna)
+ *   .b2-duas     duas colunas montadas pela própria tela (Hoje)
+ *   .b2-leitura  telas de uma coluna só (formulários, listas, conversa)
+ */
+.bm2 .b2-lateral { background: rgb(var(--b2-sup)); }
+@media (min-width: 1024px) {
+  .bm2 .b2-com-lateral { padding-left: 248px; }
+  .bm2 .b2-com-lateral .b2-logo-topo { display: none; }
+  .bm2 .b2-sob-nav { padding-bottom: 48px; padding-top: 8px; }
+  .bm2 .b2-colunas { columns: 2; column-gap: 16px; }
+  .bm2 .b2-colunas > * { break-inside: avoid; margin-top: 0 !important; margin-bottom: 16px; }
+  .bm2 .b2-duas { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .bm2 .b2-duas > * { margin-top: 0 !important; }
+  .bm2 .b2-leitura { max-width: 820px; margin-inline: auto; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .bm2 .b2-entra { animation: b2-entra 0.35s ease-out both; }
 }

@@ -25,7 +25,7 @@ export default async function IndiqueV2() {
   return (
     <main className="b2-entra">
       <Cabecalho titulo="Indique e ganhe" subtitulo="Indique o BarberMeta para outro dono de barbearia" voltar="/v2/mais" />
-      <div className="space-y-4 px-4">
+      <div className="space-y-4 px-4 b2-colunas">
         <section className="b2-cartao b2-brilho p-5 text-center">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome="presente" tamanho={28} /></span>
           <p className="mt-3 text-[20px] font-extrabold">Ganhe {PREMIO_INDICACAO}</p>

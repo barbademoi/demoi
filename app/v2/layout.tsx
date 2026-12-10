@@ -54,7 +54,9 @@ export default async function LayoutV2({ children }: { children: React.ReactNode
   return (
     <div className={`bm2 ${fonteTitulo.variable} min-h-dvh`}>
       <ScriptTema />
-      <div className="mx-auto w-full max-w-[560px] b2-sob-nav">{children}</div>
+      <div className="b2-com-lateral">
+        <div className="mx-auto w-full max-w-[560px] lg:max-w-[1160px] lg:px-4 b2-sob-nav">{children}</div>
+      </div>
       <NavDono />
     </div>
   )

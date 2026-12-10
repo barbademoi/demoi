@@ -44,7 +44,7 @@ export default async function RetrospectivaV2({ searchParams }: { searchParams: 
     const vAno = r.anterior?.variacao != null ? textoVariacao(r.anterior.variacao, 'o ano anterior') : null
     const constantes = [...r.ranking].filter((x) => x.faixas > 0).sort((x, y) => y.faixas - x.faixas || y.ouros - x.ouros).slice(0, 6)
     return (
-      <main className="b2-entra">
+      <main className="b2-entra b2-leitura">
         <Cabecalho titulo={`Retrospectiva ${r.ano}`} subtitulo={b.nome} voltar="/v2/mais" />
         <Seletor ano={r.ano} anoAtual={anoAtual} modo="ano" />
         {!r.temDados ? <Vazio /> : (
@@ -128,7 +128,7 @@ export default async function RetrospectivaV2({ searchParams }: { searchParams: 
   const recordes = r.ranking.filter((x) => x.recorde)
 
   return (
-    <main className="b2-entra">
+    <main className="b2-entra b2-leitura">
       <Cabecalho titulo={`Retrospectiva de ${nomeMes(r.mes)}`} subtitulo={`${b.nome} · ${r.label}`} voltar="/v2/mais" />
       <Seletor ano={ref.ano} anoAtual={anoAtual} modo="mes" ant={`${ant.ano}-${ant.mes}`} prox={podeProx ? `${prox.ano}-${prox.mes}` : null} />
       {!r.temDados ? <Vazio /> : (

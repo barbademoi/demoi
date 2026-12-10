@@ -38,7 +38,7 @@ export default async function ClimaV2() {
   return (
     <main className="b2-entra">
       <Cabecalho titulo="Clima da equipe" subtitulo="Elogios entre colegas e o termômetro da semana" voltar="/v2/mais" />
-      <div className="space-y-4 px-4">
+      <div className="space-y-4 px-4 b2-colunas">
         <section className="b2-cartao b2-brilho p-5" aria-labelledby="t-termo">
           <h2 id="t-termo" className="text-[15px] font-bold">Termômetro da equipe</h2>
           <p className="mt-0.5 text-[12px] text-b2-suave">Toda semana cada barbeiro responde &quot;como foi sua semana?&quot; na tela dele. Você só vê a média, e só com {TERMOMETRO_MINIMO} respostas ou mais.</p>
