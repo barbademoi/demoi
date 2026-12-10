@@ -4,6 +4,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import Icone, { type NomeIcone } from './Icone'
+import MeusApps from '@/components/apps/MeusApps'
 
 type Aba = { href: string; rotulo: string; icone: NomeIcone; centro?: boolean }
 
@@ -124,6 +125,10 @@ export default function NavDono() {
               </ul>
             </div>
           ))}
+          {/* Meus apps: BarberMeta, Tarefix e Extrafix com o mesmo login (como no 1.0). */}
+          <div className="mt-5">
+            <MeusApps onde="barbermeta" tema="b2" />
+          </div>
         </div>
       </nav>
     </>

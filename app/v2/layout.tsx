@@ -8,6 +8,7 @@ import { barbeariaTemBm2, loginEhBm2 } from '@/lib/bm2/acesso'
 import { fonteTitulo } from '@/components/bm2/fontes'
 import { ScriptTema } from '@/components/bm2/ScriptTema'
 import NavDono from '@/components/bm2/NavDono'
+import OfertaAppsPopup from '@/components/apps/OfertaAppsPopup'
 import '@/components/bm2/bm2.css'
 
 // A trava lê a sessão a cada request.
@@ -58,6 +59,7 @@ export default async function LayoutV2({ children }: { children: React.ReactNode
         <div className="mx-auto w-full max-w-[560px] lg:max-w-[1160px] lg:px-4 b2-sob-nav">{children}</div>
       </div>
       <NavDono />
+      <OfertaAppsPopup onde="barbermeta" paginas={['/v2', '/v2/*']} />
     </div>
   )
 }

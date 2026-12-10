@@ -6,6 +6,7 @@ import { exigirAdminCentral } from '@/lib/centralVendas/acesso'
 import { ORIGEM_ADMIN2 } from '@/lib/bm2/acesso'
 import { lerIndicacao, donosReais, PREMIO_INDICACAO } from '@/lib/bm2/fase3'
 import { mudarAppAcao } from '@/app/admin/vendas/acessos/acoes'
+import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 
 export type EstadoAdmin2 = { ok: boolean; msg: string } | null
 
@@ -19,6 +20,22 @@ async function minhaBarbearia(db: Db, adminId: string): Promise<{ barbeariaId: s
   const { data } = await db.from('usuarios').select('barbearia_id, whatsapp').eq('id', adminId).maybeSingle()
   if (!data?.barbearia_id) return null
   return { barbeariaId: data.barbearia_id as string, whatsapp: (data.whatsapp as string | null) ?? null }
+}
+
+/**
+ * Liga o admin 2 ao MESMO Tarefix/Extrafix do dono: vira mais um dono da
+ * empresa do dono (tarefix.donos aceita vários por empresa). Assim o "Meus
+ * apps" do 2.0 abre o Tarefix e o Extrafix com o login do admin 2, como no
+ * 1.0. Sem Tarefix no dono, não faz nada.
+ */
+async function ligarTarefixAoAdmin2(db: Db, barbeariaId: string, userId: string, email: string): Promise<void> {
+  const donos = await donosReais(db, barbeariaId)
+  if (donos.length === 0) return
+  const tf = createTarefixAdmin()
+  const { data: doDono } = await tf.from('donos').select('empresa_id').in('id', donos).limit(1)
+  const empresaId = (doDono?.[0] as { empresa_id?: string } | undefined)?.empresa_id
+  if (!empresaId) return
+  await tf.from('donos').upsert({ id: userId, empresa_id: empresaId, nome: 'Admin 2', email }, { onConflict: 'id', ignoreDuplicates: true })
 }
 
 function conferirSenha(fd: FormData): string | { erro: string } {
@@ -83,6 +100,8 @@ export async function criarAdmin2(_: EstadoAdmin2, fd: FormData): Promise<Estado
     { barbearia_id: minha.barbeariaId, ativado_por: eu.id },
     { onConflict: 'barbearia_id', ignoreDuplicates: true },
   )
+  // Tarefix e Extrafix do dono também no admin 2 (falhar aqui não desfaz o login).
+  await ligarTarefixAoAdmin2(db, minha.barbeariaId, userId, email).catch(() => {})
 
   revalidatePath('/admin/vendas/bm2')
   return { ok: true, msg: 'Admin 2 criado. Saia do seu login e entre com o e-mail e a senha novos.' }
