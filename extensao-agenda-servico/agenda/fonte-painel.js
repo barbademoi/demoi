@@ -333,10 +333,45 @@
   // e a hora no <th scope="row"> (junto de um checkbox de seleção, que NÃO é
   // tocado). Ler por aqui é mais seguro que pela forma do texto: o onclick
   // diz o barbeiro, a hora e o dia de cada linha.
-  const RX_ONCLICK = /toggleModal\w*\(\s*this\s*,\s*'([^']*)'\s*,\s*'(\d{1,2}:\d{2})(?::\d{2})?'\s*,\s*'(\d{4}-\d{2}-\d{2})'\s*,\s*'([^']*)'/
+  //
+  // Ações vistas no painel (diagnóstico de 14/12/2026):
+  //   'agendar'     → livre. Só esta abre o formulário de agendamento.
+  //   'agendado'    → ocupado. 5º argumento = id do agendamento.
+  //   'desbloqueio' → bloqueado. Argumentos: id do bloqueio, início, FIM,
+  //                   barbeiro e NOME do bloqueio ('REUNIAO', '' …).
+  //                   Clicar abriria o desbloqueio: NUNCA é clicada.
+  // O tipo da linha manda; a cor (rosa = rgb(252,179,179)) é só conferência.
   function lerOnclick(tr) {
-    const m = String(tr.getAttribute('onclick') || '').match(RX_ONCLICK)
-    return m ? { idBarbeiro: m[1], hora: m[2].padStart(5, '0'), dia: m[3], acao: m[4] } : null
+    const m = String(tr.getAttribute('onclick') || '').match(/toggleModal\w*\(\s*this\s*,(.*)\)/)
+    if (!m) return null
+    const a = [...m[1].matchAll(/'([^']*)'/g)].map((x) => x[1])
+    const hm = (a[1] || '').match(/^(\d{1,2}):(\d{2})/)
+    if (!hm || !/^\d{4}-\d{2}-\d{2}$/.test(a[2] || '')) return null
+    const hhmm = (t) => { const x = String(t || '').match(/^(\d{1,2}):(\d{2})/); return x ? `${x[1].padStart(2, '0')}:${x[2]}` : null }
+    return { idBarbeiro: a[0], hora: `${hm[1].padStart(2, '0')}:${hm[2]}`, dia: a[2], acao: a[3] || '',
+      idRegistro: a[4] || null, inicio: hhmm(a[5]), fim: hhmm(a[6]), nomeBloqueio: (a[8] || '').trim() }
+  }
+
+  function classificarLinha(tr, hora, oc) {
+    const h = classificar({ slot: tr, hora, acao: '' })
+    const base = { hora, fim: h.fim || null }
+    const acao = oc?.acao || ''
+    if (acao === 'desbloqueio' || tr.classList.contains('blocked')) {
+      return { ...base, estado: 'bloqueado', nome: oc?.nomeBloqueio || (h.estado === 'bloqueado' ? h.nome : '') || '', fim: oc?.fim || base.fim }
+    }
+    if (acao === 'agendado' || tr.classList.contains('agendado')) {
+      if (h.estado === 'ocupado') return { ...h, servico: (h.servico || '').replace(/^[-–\s]+/, '') }
+      return { ...base, estado: 'ocupado', nome: h.nome || '', telefone: null, servico: '' }
+    }
+    if (acao === 'agendar') {
+      // Livre pelo tipo da linha — sem olhar cor (a linha livre tem cores de
+      // hover que confundiam a leitura). Se houver texto de cliente, não é livre.
+      const resto = (tr.innerText || '').replace(RX_HORA, '').replace(/\s+/g, ' ').trim()
+      if (!resto) return { ...base, estado: 'livre' }
+      if (h.estado === 'ocupado') return h
+      return { ...base, estado: 'desconhecido', nome: resto.slice(0, 40) }
+    }
+    return { ...base, estado: 'desconhecido', nome: acao ? `(linha "${acao}")` : '(linha sem tipo)' }
   }
   function horaDoTh(th) {
     // Só o texto direto do <th>: dentro da linha pode haver outras horas
@@ -381,7 +416,7 @@
         if (!hora) continue
         const oc = lerOnclick(tr)
         if (oc?.idBarbeiro) idBarbeiro = idBarbeiro || oc.idBarbeiro
-        const h = classificar({ slot: tr, hora, acao: oc?.acao || '' })
+        const h = classificarLinha(tr, hora, oc)
         if (oc) { h.onclick = oc }
         horarios.push(h)
         mapa.set(`${R.normNome(nome)}|${hora}`, tr)
