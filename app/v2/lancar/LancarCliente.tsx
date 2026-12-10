@@ -26,7 +26,7 @@ type Modo = 'digitar' | 'falar' | 'foto'
 const MODOS: { id: Modo; rotulo: string; icone: NomeIcone }[] = [
   { id: 'digitar', rotulo: 'Digitar', icone: 'teclado' },
   { id: 'falar', rotulo: 'Falar', icone: 'microfone' },
-  { id: 'foto', rotulo: 'Foto', icone: 'camera' },
+  { id: 'foto', rotulo: 'Print', icone: 'imagem' },
 ]
 
 const NUM = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
@@ -38,7 +38,7 @@ const lerInteiro = (t: string) => {
 
 /**
  * Lançamento do 2.0: o dono copia do sistema dele o TOTAL do mês de cada um,
- * ou fala/fotografa e a IA preenche os campos para ele conferir.
+ * ou fala / manda o print do sistema e a IA preenche os campos para ele conferir.
  * Grava pela mesma ação do lançamento do 1.0 (definirAcumuladoMes, via
  * salvarLancamentoV2), com a mesma proteção contra zerar quem já tinha valor.
  * O BarberMeta não calcula comissão: ele só guarda o que o dono confirmou.
@@ -222,7 +222,7 @@ export default function LancarCliente({
         />
       )}
       {!iaLigada && (
-        <p className="text-[12px] text-b2-fraco">Falar e Foto ficam disponíveis quando a leitura por IA estiver ligada.</p>
+        <p className="text-[12px] text-b2-fraco">Falar e Print ficam disponíveis quando a leitura por IA estiver ligada.</p>
       )}
 
       {fechado && (
