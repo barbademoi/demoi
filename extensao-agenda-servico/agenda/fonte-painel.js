@@ -216,12 +216,20 @@
   function classificar(x) {
     const linhas = (x.slot.innerText || '').split('\n').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean)
     // Tira a hora (e o fim) do texto.
+    let fim = x.fim || null
+    for (const l of linhas) {
+      const m = l.match(RX_HORA)
+      if (m && m[3] && !fim) fim = `${m[3].padStart(2, '0')}:${m[4]}`
+    }
     const resto = linhas.map((l) => l.replace(RX_HORA, '').trim()).filter((l) => l && !/^(-|–|às|até)$/i.test(l))
     const juntos = resto.join(' ')
     const classes = [x.slot, ...x.slot.querySelectorAll('*')].map((e) => String(e.className?.baseVal ?? e.className ?? '')).join(' ')
-    const rosa = ehRosa(x.slot)
-    const marcaBloqueio = /bloq|block|lock|indispon/i.test(classes)
-    const base = { hora: x.hora, fim: x.fim || null }
+    // Cuidado: o painel usa Tailwind, e "block" lá é só display:block.
+    // Bloqueio é "bloq…", "indispon…" ou o ícone de cadeado.
+    const rosa = ehRosa(x.slot) || /\bbg-(pink|rose)-/.test(classes)
+    const marcaBloqueio = /bloq|indispon|\bfa-lock\b|\bbi-lock/i.test(classes)
+    const acao = x.acao || ''
+    const base = { hora: x.hora, fim }
 
     const tel = juntos.match(RX_TEL)
     if (tel) {
@@ -233,10 +241,14 @@
         nome = (antes || '').trim()
         servico = (depois || '').trim()
       }
+      servico = servico.replace(/\|?\s*R\$\s*[\d.,]+/g, '').replace(/[\s|]+$/, '').trim()
       return { ...base, estado: 'ocupado', nome: nome.replace(/[-–|•]+$/, '').trim(), telefone: tel[0].trim(), servico }
     }
     if (!juntos || /^(livre|dispon[ií]vel|\+|agendar)$/i.test(juntos)) {
       if (rosa || marcaBloqueio) return { ...base, estado: 'bloqueado', nome: '' }
+      // Na tabela do painel, a linha livre chama toggleModalAgendar(..., 'agendar').
+      // Linha vazia com outra ação não dá pra afirmar que está livre.
+      if (acao && acao !== 'agendar') return { ...base, estado: 'desconhecido', nome: `(ação ${acao})` }
       return { ...base, estado: 'livre' }
     }
     if (rosa || marcaBloqueio || /bloque|almo|avulso|folga|indispon|fechad|ausen/i.test(juntos)) {
@@ -315,10 +327,80 @@
     return colunas
   }
 
+  // ── Layout real do painel (visto no diagnóstico de 14/12/2026) ───────────
+  // Cada barbeiro é uma <table>. Cada horário é um <tr> com
+  //   onclick="toggleModalAgendar(this, 'ID_BARBEIRO', 'HH:MM:SS', 'YYYY-MM-DD', 'agendar')"
+  // e a hora no <th scope="row"> (junto de um checkbox de seleção, que NÃO é
+  // tocado). Ler por aqui é mais seguro que pela forma do texto: o onclick
+  // diz o barbeiro, a hora e o dia de cada linha.
+  const RX_ONCLICK = /toggleModal\w*\(\s*this\s*,\s*'([^']*)'\s*,\s*'(\d{1,2}:\d{2})(?::\d{2})?'\s*,\s*'(\d{4}-\d{2}-\d{2})'\s*,\s*'([^']*)'/
+  function lerOnclick(tr) {
+    const m = String(tr.getAttribute('onclick') || '').match(RX_ONCLICK)
+    return m ? { idBarbeiro: m[1], hora: m[2].padStart(5, '0'), dia: m[3], acao: m[4] } : null
+  }
+  function horaDoTh(th) {
+    // Só o texto direto do <th>: dentro da linha pode haver outras horas
+    // (início/fim do atendimento).
+    for (const n of th.childNodes) {
+      if (n.nodeType === 3) { const m = n.nodeValue.match(RX_HORA); if (m) return `${m[1].padStart(2, '0')}:${m[2]}` }
+    }
+    const m = txt(th).match(RX_HORA)
+    return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null
+  }
+  function tabelasDaAgenda() {
+    return Array.from(document.querySelectorAll('table')).filter((t) => {
+      if (!visivel(t) || t.closest('.modal, [role=dialog]')) return false
+      const linhas = Array.from(t.querySelectorAll(':scope > tbody > tr, :scope > tr'))
+      return linhas.filter((tr) => tr.querySelector(':scope > th, :scope > td') && horaDoTh(tr.querySelector(':scope > th, :scope > td'))).length >= 3
+    })
+  }
+  function nomeDaTabela(tabela, todas) {
+    const thead = tabela.querySelector('thead')
+    if (thead && /[a-zA-ZÀ-ÿ]{2}/.test(txt(thead)) && txt(thead).length <= 40) return txt(thead)
+    let col = tabela
+    while (col.parentElement && col.parentElement !== document.body && todas.filter((t) => col.parentElement.contains(t)).length === 1) col = col.parentElement
+    const w = document.createTreeWalker(col, NodeFilter.SHOW_TEXT)
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const t = n.nodeValue.replace(/\s+/g, ' ').trim()
+      if (!t || !/[a-zA-ZÀ-ÿ]{2}/.test(t) || t.length > 40 || tabela.contains(n) || !visivel(n.parentElement)) continue
+      return t
+    }
+    return ''
+  }
+  function lerPorTabelas() {
+    const tabelas = tabelasDaAgenda()
+    if (!tabelas.length) return null
+    const mapa = new Map()
+    const barbeiros = tabelas.map((tabela, i) => {
+      const nome = nomeDaTabela(tabela, tabelas) || `Coluna ${i + 1}`
+      let idBarbeiro = null
+      const horarios = []
+      for (const tr of tabela.querySelectorAll(':scope > tbody > tr, :scope > tr')) {
+        const th = tr.querySelector(':scope > th, :scope > td')
+        const hora = th && horaDoTh(th)
+        if (!hora) continue
+        const oc = lerOnclick(tr)
+        if (oc?.idBarbeiro) idBarbeiro = idBarbeiro || oc.idBarbeiro
+        const h = classificar({ slot: tr, hora, acao: oc?.acao || '' })
+        if (oc) { h.onclick = oc }
+        horarios.push(h)
+        mapa.set(`${R.normNome(nome)}|${hora}`, tr)
+      }
+      horarios.sort((a, b) => R.paraMin(a.hora) - R.paraMin(b.hora))
+      return { nome, idBarbeiro, horarios }
+    })
+    return { barbeiros, mapa }
+  }
+
   let ultimoMapa = new Map() // "barbeiro|hora" → elemento do horário
   let ultimaLeitura = null
 
   function lerAgendaAtual() {
+    const porTabela = lerPorTabelas()
+    if (porTabela) {
+      ultimoMapa = porTabela.mapa
+      return porTabela.barbeiros
+    }
     const nos = encontrarHorarios()
     const colunas = agruparColunas(nos)
     const mapa = new Map()
@@ -564,6 +646,16 @@
     const h = barb.horarios.find((x) => x.hora === pedido.hora)
     if (!h || h.estado !== 'livre') throw new ErroFonte(`O horário ${pedido.hora} não está livre.`, 'recusado')
     const slot = ultimoMapa.get(`${R.normNome(barb.nome)}|${pedido.hora}`)
+    if (!slot) throw new ErroFonte(`Não achei a linha do horário ${pedido.hora} na tela.`)
+    const oc = slot.matches('tr') ? lerOnclick(slot) : null
+    if (slot.matches('tr[onclick]')) {
+      if (!oc) throw new ErroFonte('A linha do horário tem um clique que não reconheço. Não vou clicar.', 'seguranca')
+      if (oc.acao !== 'agendar') throw new ErroFonte(`A linha das ${pedido.hora} abre "${oc.acao}", não "agendar". Não vou clicar.`, 'seguranca')
+      if (oc.dia !== pedido.dia || oc.hora !== pedido.hora) {
+        throw new ErroFonte(`A linha clicável é de ${oc.dia} ${oc.hora}, não de ${pedido.dia} ${pedido.hora}.`)
+      }
+      if (barb.idBarbeiro && oc.idBarbeiro !== barb.idBarbeiro) throw new ErroFonte('A linha é de outro barbeiro.')
+    }
 
     clicar(slot, `o horário ${pedido.hora} de ${barb.nome}`)
     let form = await esperarAte(acharFormulario, 4000)
@@ -683,6 +775,20 @@
     L.push('=== DIAGNÓSTICO DA AGENDA ===', 'url: ' + location.pathname, 'conexão duplicada na tela: ' + conexaoDuplicada())
     const c = campoData()
     L.push(c ? `campo de data: type=${c.type} id=${c.id} name=${c.name} valor=${c.value}` : 'campo de data: NÃO ACHADO')
+    const tabs = tabelasDaAgenda()
+    L.push(`tabelas de agenda: ${tabs.length}` + (tabs.length ? ' (lendo por tabela)' : ' (lendo pela forma do texto)'))
+    for (const t of tabs.slice(0, 10)) {
+      const trs = Array.from(t.querySelectorAll(':scope > tbody > tr, :scope > tr'))
+      const acoes = {}
+      for (const tr of trs) { const a = lerOnclick(tr)?.acao || (tr.getAttribute('onclick') ? 'outro' : 'sem onclick'); acoes[a] = (acoes[a] || 0) + 1 }
+      L.push(`  tabela "${corta(nomeDaTabela(t, tabs), 30)}" linhas=${trs.length} ações=${JSON.stringify(acoes)}`)
+      const naoLivres = trs.filter((tr) => { const a = lerOnclick(tr)?.acao; return a !== 'agendar' || txt(tr).length > 6 }).slice(0, 3)
+      for (const tr of naoLivres) {
+        L.push(`     linha: class=${corta(tr.className, 60)} onclick=${corta(tr.getAttribute('onclick'), 90)}`)
+        L.push(`       fundos: ${[tr, ...tr.querySelectorAll('th, td, div')].slice(0, 5).map((e) => getComputedStyle(e).backgroundColor).join(' ')}`)
+        L.push(`       html: ${corta(tr.outerHTML, 260)}`)
+      }
+    }
     const nos = encontrarHorarios()
     L.push(`horários achados: ${nos.length}`)
     let barbeiros = []
