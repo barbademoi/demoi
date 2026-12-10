@@ -56,6 +56,7 @@ $('ler').addEventListener('click', async () => {
     mostrarAgenda(r)
     await chrome.storage.local.set({ agTesteUltimaAgenda: { dia: r.dia, barbeiros: r.barbeiros.map((b) => b.nome) } })
     sugerirBarbeiros(r.barbeiros.map((b) => b.nome))
+    await aprenderServicos(r.barbeiros.flatMap((b) => b.horarios.filter((h) => h.estado === 'ocupado' && h.servico).map((h) => h.servico)))
     $('agDia').value = r.dia
   } catch (e) {
     msg('lerMsg', 'Não consegui ler a página: ' + (e?.message || e), 'err')
@@ -88,6 +89,31 @@ function mostrarAgenda(r) {
     grupo('Bloqueados', bloq, (h) => `${h.hora}${h.nome ? ' ' + h.nome : ''}`)
     if (outros.length) grupo('Não reconhecidos (contam como ocupados)', outros, (h) => `${h.hora} ${h.nome}`)
     box.appendChild(div)
+  }
+}
+
+// Sugestões do campo Serviço: os do clube + os que já apareceram no painel
+// (nos agendamentos lidos e na lista "Adicionar serviço"). O campo aceita
+// qualquer nome digitado; a lista é só atalho.
+async function aprenderServicos(nomes) {
+  const { agTesteServicos = [] } = await chrome.storage.local.get('agTesteServicos')
+  const vistos = new Set(agTesteServicos.map(R.normServico))
+  for (const n of nomes) {
+    const t = String(n || '').replace(/\s+/g, ' ').trim()
+    if (t && t.length <= 60 && !vistos.has(R.normServico(t))) { agTesteServicos.push(t); vistos.add(R.normServico(t)) }
+  }
+  await chrome.storage.local.set({ agTesteServicos: agTesteServicos.slice(-300) })
+  sugerirServicos(agTesteServicos)
+}
+function sugerirServicos(lista) {
+  const dl = $('listaServicos')
+  dl.innerHTML = ''
+  const vistos = new Set()
+  for (const n of [...R.SERVICOS_CLUBE, ...lista.slice().sort((a, b) => a.localeCompare(b, 'pt-BR'))]) {
+    const k = R.normServico(n)
+    if (vistos.has(k)) continue
+    vistos.add(k)
+    const o = document.createElement('option'); o.value = n; dl.appendChild(o)
   }
 }
 
@@ -154,6 +180,7 @@ chrome.storage.onChanged.addListener((mud) => {
     if (s.fim) carregarHistorico()
   }
   if (mud.agTesteHistorico) carregarHistorico()
+  if (mud.agTesteServicos?.newValue) sugerirServicos(mud.agTesteServicos.newValue)
 })
 
 // ── Telefones de teste ─────────────────────────────────────────────────────
@@ -228,8 +255,9 @@ $('diag').addEventListener('click', async () => {
   try {
     $('lerDia').value = hojeBR()
     $('agDia').value = hojeBR()
-    const { agTesteTelefones = [], agTesteForm, agTesteUltimaAgenda, agTesteStatus } =
-      await chrome.storage.local.get(['agTesteTelefones', 'agTesteForm', 'agTesteUltimaAgenda', 'agTesteStatus'])
+    const { agTesteTelefones = [], agTesteForm, agTesteUltimaAgenda, agTesteStatus, agTesteServicos = [] } =
+      await chrome.storage.local.get(['agTesteTelefones', 'agTesteForm', 'agTesteUltimaAgenda', 'agTesteStatus', 'agTesteServicos'])
+    sugerirServicos(agTesteServicos)
     $('telefones').value = agTesteTelefones.join('\n')
     if (agTesteForm) {
       for (const [k, id] of [['barbeiro', 'agBarbeiro'], ['servico', 'agServico'], ['adicional', 'agAdicional'], ['nome', 'agNome'], ['telefone', 'agTelefone']]) {

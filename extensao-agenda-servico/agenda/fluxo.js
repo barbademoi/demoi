@@ -37,6 +37,16 @@
     await store.set({ agTesteHistorico: agTesteHistorico.slice(0, 200) })
   }
 
+  // Serviços vistos no painel viram sugestão no campo "Serviço" do popup.
+  async function guardarServicos(nomes) {
+    const limpos = (nomes || []).map((n) => String(n || '').replace(/\s+/g, ' ').trim()).filter((n) => n && n.length <= 60)
+    if (!limpos.length) return
+    const { agTesteServicos = [] } = await store.get('agTesteServicos')
+    const vistos = new Set(agTesteServicos.map(R.normServico))
+    for (const n of limpos) if (!vistos.has(R.normServico(n))) { agTesteServicos.push(n); vistos.add(R.normServico(n)) }
+    await store.set({ agTesteServicos: agTesteServicos.slice(-300) })
+  }
+
   function fonte() {
     if (!globalThis.FonteAgenda) throw new Error('Módulo da agenda não carregou.')
     return globalThis.FonteAgenda
@@ -142,6 +152,7 @@
       passo('abrir formulário e ler duração', 'Abrindo o formulário e lendo a duração dos serviços…')
       const prep = await F.prepararAgendamento({ ...pedido, servicos }, checar)
       sessao = prep.sessao
+      guardarServicos(prep.catalogo).catch(() => {})
       const total = servicos.reduce((s, x) => s + (prep.duracoes[R.normServico(x)] || 0), 0)
       detalhes = `duração ${servicos.map((x) => `${x}=${prep.duracoes[R.normServico(x)]}min`).join(' + ')} = ${total}min`
 
