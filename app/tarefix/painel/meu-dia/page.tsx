@@ -7,6 +7,7 @@ import { montarEstado } from '@/lib/tarefix/estadoHoje'
 import { horarioCurto } from '@/lib/tarefix/datas'
 import { TelaHoje } from '@/app/tarefix/c/[token]/TelaHoje'
 import { caminhoAgenda } from '@/lib/tarefix/agenda'
+import { rotaPainel } from '@/lib/tarefix/rotaPainel'
 
 export const metadata = { title: 'Meu dia' }
 export const dynamic = 'force-dynamic'
@@ -15,7 +16,7 @@ export default async function MeuDia() {
   const s = await exigirDono()
   const { dono, empresa } = s
   // o Meu dia é um só, na barbearia principal: numa unidade, abre a principal
-  if (ehUnidade(s)) redirect(urlDaUnidade(s.principalId, '/tarefix/painel/meu-dia'))
+  if (ehUnidade(s)) redirect(urlDaUnidade(s.principalId, rotaPainel('/tarefix/painel/meu-dia')))
   exigirTarefix(empresa)
   const eu = await garantirEu(dono, empresa)
   const emp = empresaPessoal(empresa)

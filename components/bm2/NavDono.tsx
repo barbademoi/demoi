@@ -106,33 +106,38 @@ export default function NavDono({ fire = false }: { fire?: boolean }) {
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-6">
           {grupos.map((g, i) => (
-            <div key={i} className={i > 0 ? 'mt-5' : ''}>
-              {g.titulo && <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-b2-fraco">{g.titulo}</p>}
-              <ul className="space-y-0.5">
-                {g.itens.map((a) => {
-                  const on = ativa(pathname, a.href)
-                  return (
-                    <li key={a.href}>
-                      <Link
-                        href={a.href}
-                        aria-current={on ? 'page' : undefined}
-                        className={`flex min-h-[42px] items-center gap-3 rounded-xl px-3 text-[14px] font-semibold transition-colors ${
-                          on ? 'bg-b2-ouro/10 text-b2-ouro-texto' : 'text-b2-suave hover:bg-b2-sup2 hover:text-b2-texto'
-                        }`}
-                      >
-                        <Icone nome={a.icone} tamanho={19} />
-                        {a.rotulo}
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
+            <div key={i}>
+              {/* Meus apps logo depois do principal: Tarefix e Extrafix abrem aqui dentro;
+                  o que a conta não tem aparece com cadeado. */}
+              {i === 1 && (
+                <div className="mt-5">
+                  <MeusApps onde="barbermeta" tema="b2" />
+                </div>
+              )}
+              <div className={i > 0 ? 'mt-5' : ''}>
+                {g.titulo && <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-b2-fraco">{g.titulo}</p>}
+                <ul className="space-y-0.5">
+                  {g.itens.map((a) => {
+                    const on = ativa(pathname, a.href)
+                    return (
+                      <li key={a.href}>
+                        <Link
+                          href={a.href}
+                          aria-current={on ? 'page' : undefined}
+                          className={`flex min-h-[42px] items-center gap-3 rounded-xl px-3 text-[14px] font-semibold transition-colors ${
+                            on ? 'bg-b2-ouro/10 text-b2-ouro-texto' : 'text-b2-suave hover:bg-b2-sup2 hover:text-b2-texto'
+                          }`}
+                        >
+                          <Icone nome={a.icone} tamanho={19} />
+                          {a.rotulo}
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
             </div>
           ))}
-          {/* Meus apps: BarberMeta, Tarefix e Extrafix com o mesmo login (como no 1.0). */}
-          <div className="mt-5">
-            <MeusApps onde="barbermeta" tema="b2" />
-          </div>
         </div>
       </nav>
     </>

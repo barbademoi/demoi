@@ -8,6 +8,7 @@ import { criarMentorado } from './acoes'
 import { EditorMissao } from './EditorMissao'
 import { SelosEngajamento } from './Engajamento'
 import type { Engajamento } from '@/lib/tarefix/mentoria'
+import { noPainelAtual } from '@/lib/tarefix/rotaV2'
 
 export type CartaoMentorado = {
   id: string
@@ -113,7 +114,7 @@ export function ListaMentoria({ cartoes, hoje }: { cartoes: CartaoMentorado[]; h
             e.preventDefault()
             acao.rodar(async () => {
               const r = await criarMentorado(f)
-              if (r.ok) router.push(`/tarefix/painel/mentoria/${r.id}?novo=1`)
+              if (r.ok) router.push(noPainelAtual(`/tarefix/painel/mentoria/${r.id}?novo=1`))
               return r
             })
           }}

@@ -29,6 +29,7 @@ function lerPrazo(d: { horario_inicio: string; horario_limite: string; tempo_est
 
 function revalidar() {
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
 }
 
 export type DadosModelo = {

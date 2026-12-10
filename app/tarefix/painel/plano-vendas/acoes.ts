@@ -41,6 +41,7 @@ export async function salvarItemPlano(colaboradorId: string, d: DadosItem): Prom
     const { error } = await r.s.db.from('plano_vendas_itens').update({ tipo: 'mes', dias_semana: [], meta_mes: meta, ativo: d.ativo !== false }).eq('id', d.id).eq('colaborador_id', colaboradorId)
     if (error) return { ok: false, erro: 'Não consegui salvar.' }
     revalidatePath('/tarefix/painel/plano-vendas')
+    revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
     return { ok: true }
   }
   const linha = {
@@ -60,6 +61,7 @@ export async function salvarItemPlano(colaboradorId: string, d: DadosItem): Prom
   // primeiro item: cria a configuração do lembrete com o padrão
   await r.s.db.from('plano_vendas_config').upsert({ colaborador_id: colaboradorId, empresa_id: r.s.empresa.id, ...CONFIG_PADRAO }, { onConflict: 'colaborador_id', ignoreDuplicates: true })
   revalidatePath('/tarefix/painel/plano-vendas')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -80,6 +82,7 @@ export async function montarPlanoDoCatalogo(colaboradorId: string): Promise<Resu
   if (error) return { ok: false, erro: 'Não consegui montar o plano.' }
   await r.s.db.from('plano_vendas_config').upsert({ colaborador_id: colaboradorId, empresa_id: r.s.empresa.id, ...CONFIG_PADRAO }, { onConflict: 'colaborador_id', ignoreDuplicates: true })
   revalidatePath('/tarefix/painel/plano-vendas')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -89,6 +92,7 @@ export async function excluirItemPlano(colaboradorId: string, itemId: string): P
   const { error } = await r.s.db.from('plano_vendas_itens').delete().eq('id', itemId).eq('colaborador_id', colaboradorId)
   if (error) return { ok: false, erro: 'Não consegui excluir.' }
   revalidatePath('/tarefix/painel/plano-vendas')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -102,6 +106,7 @@ export async function salvarLembretePlano(colaboradorId: string, d: { lembrete_a
     .upsert({ colaborador_id: colaboradorId, empresa_id: r.s.empresa.id, lembrete_ativo: Boolean(d.lembrete_ativo), hora_inicio: d.hora_inicio, hora_fim: d.hora_fim, dias_semana: diasValidos(d.dias_semana), lembrete_marketing: d.lembrete_marketing !== false }, { onConflict: 'colaborador_id' })
   if (error) return { ok: false, erro: 'Não consegui salvar o lembrete.' }
   revalidatePath('/tarefix/painel/plano-vendas')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -197,6 +202,7 @@ export async function aplicarRoteiro(colaboradorId: string, d: DadosRoteiro): Pr
   )
   if (error) return { ok: false, erro: 'Não consegui salvar o plano.' }
   revalidatePath('/tarefix/painel/plano-vendas')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -214,6 +220,7 @@ export async function salvarMetasPlano(colaboradorId: string, metas: { id: strin
   }
   await r.s.db.from('plano_vendas_config').update({ nivel: null }).eq('colaborador_id', colaboradorId)
   revalidatePath('/tarefix/painel/plano-vendas')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -221,6 +228,7 @@ function revalidarVendas() {
   revalidatePath('/tarefix/painel/plano-vendas')
   revalidatePath('/tarefix/painel/vendas')
   revalidatePath('/tarefix/painel/vendas/mes')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
 }
 
 /**
@@ -270,6 +278,7 @@ export async function salvarSemBonus(colaboradorId: string, semBonus: boolean): 
   if (error) return { ok: false, erro: 'Não consegui salvar.' }
   revalidatePath('/tarefix/painel/plano-vendas')
   revalidatePath('/tarefix/painel/mes')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -296,5 +305,6 @@ export async function salvarBonusVendas(d: { ativo: boolean; niveis: { percentua
   if (error) return { ok: false, erro: 'Não consegui salvar o bônus.' }
   revalidatePath('/tarefix/painel/plano-vendas')
   revalidatePath('/tarefix/painel/vendas/mes')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }

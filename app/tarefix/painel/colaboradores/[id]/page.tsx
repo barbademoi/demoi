@@ -11,6 +11,7 @@ import { CalendarioFolgas } from './CalendarioFolgas'
 import { StatusColaborador } from './StatusColaborador'
 import { Dica } from '@/components/tarefix/Dica'
 import { DICAS } from '@/components/tarefix/dicas'
+import { rotaPainel } from '@/lib/tarefix/rotaPainel'
 
 export const metadata = { title: 'Colaborador' }
 
@@ -22,7 +23,7 @@ export default async function Colaborador({ params, searchParams }: { params: { 
     .eq('id', params.id)
     .maybeSingle()
   if (!c) notFound()
-  if (c.eh_dono) redirect('/tarefix/painel/meu-dia') // o "colaborador" do Meu dia não é da equipe
+  if (c.eh_dono) redirect(rotaPainel('/tarefix/painel/meu-dia')) // o "colaborador" do Meu dia não é da equipe
 
   const [{ data: funcoes }, { data: folgas }, { count: qtdTarefas }] = await Promise.all([
     db.from('funcoes').select('id, nome, ativo').order('nome'),

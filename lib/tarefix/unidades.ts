@@ -5,6 +5,7 @@
  */
 
 import { hojeSP, somarDias } from '@/lib/tarefix/datas'
+import { painelParaV2, v2ParaPainel } from '@/lib/tarefix/rotaV2'
 
 /** Até quantas barbearias (principal + unidades) um dono pode ter. */
 export const LIMITE_UNIDADES = 20
@@ -14,7 +15,9 @@ const PAINEL = '/tarefix/painel'
 /** Destino interno seguro depois da troca (nada de outro site nem de sair do Tarefix). */
 export function destinoSeguro(para: string | null | undefined): string {
   const p = String(para ?? '')
-  if (!p.startsWith('/tarefix/') || p.startsWith('//') || p.includes('\\') || p.includes('..') || /[\s<>"']/.test(p)) return PAINEL
+  // dentro do BarberMeta 2.0 o painel mora em /v2/tarefix e /v2/extrafix
+  const doPainel = p.startsWith('/tarefix/') || p === '/v2/tarefix' || p.startsWith('/v2/tarefix/') || p.startsWith('/v2/tarefix?') || p === '/v2/extrafix' || p.startsWith('/v2/extrafix/') || p.startsWith('/v2/extrafix?')
+  if (!doPainel || p.startsWith('//') || p.includes('\\') || p.includes('..') || /[\s<>"']/.test(p)) return PAINEL
   return p
 }
 
@@ -26,6 +29,9 @@ const pareceId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s) || /^[0-9a-
  * da principal, então quem troca de lá cai no Hoje da outra.
  */
 export function paraDaTroca(pathname: string | null | undefined): string {
+  // no 2.0: a mesma regra sobre o endereço do painel, e volta para o 2.0
+  const doV2 = v2ParaPainel(String(pathname ?? ''))
+  if (doV2) return painelParaV2(paraDaTroca(doV2)) ?? PAINEL
   const partes = String(pathname ?? '').split(/[?#]/)[0].split('/').filter(Boolean)
   if (partes[0] !== 'tarefix' || partes[1] !== 'painel') return PAINEL
   const resto = partes.slice(2)

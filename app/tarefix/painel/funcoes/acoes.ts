@@ -14,6 +14,7 @@ export async function salvarFuncao(dados: { id?: string; nome: string; descricao
     : await s.db.from('funcoes').insert({ ...linha, empresa_id: s.empresa.id })
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -23,5 +24,6 @@ export async function excluirFuncao(id: string): Promise<Resultado> {
   const { error } = await s.db.from('funcoes').delete().eq('id', id)
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }

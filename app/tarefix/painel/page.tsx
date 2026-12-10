@@ -12,6 +12,7 @@ import { lerConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
 import { BoasVindasExtrafix } from '@/components/extrafix/BoasVindasExtrafix'
 import OfertaAppsCard from '@/components/apps/OfertaAppsCard'
 import { appsDaConta } from '@/lib/apps/conta'
+import { rotaPainel } from '@/lib/tarefix/rotaPainel'
 
 export const metadata = { title: 'Hoje' }
 
@@ -31,7 +32,7 @@ export default async function PainelHoje({ searchParams }: { searchParams: { c?:
   ]
   // Sem equipe: o Tarefix é de uso pessoal → abre direto no Meu dia (sem ?d= de dia anterior)
   // (numa unidade não: o Meu dia fica na principal, e a unidade nova mostra os passos)
-  if ((colaboradores.count ?? 0) === 0 && !searchParams.d && !ehUnidade(sessao)) redirect('/tarefix/painel/meu-dia')
+  if ((colaboradores.count ?? 0) === 0 && !searchParams.d && !ehUnidade(sessao)) redirect(rotaPainel('/tarefix/painel/meu-dia'))
   const configurado = passos.every((p) => p.feito)
   const primeiroNome = dono.nome.split(' ')[0]
 

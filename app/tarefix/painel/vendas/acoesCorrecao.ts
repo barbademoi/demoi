@@ -29,6 +29,7 @@ async function avisarBarbeiro(colaboradorId: string, msg: { titulo: string; corp
 function atualizarTelas() {
   revalidatePath('/tarefix/painel/vendas')
   revalidatePath('/tarefix/painel/vendas/mes')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
 }
 
 /** Dono tira uma venda (marcada por engano). */
