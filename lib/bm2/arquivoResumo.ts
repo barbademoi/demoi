@@ -11,6 +11,8 @@
  * Às vezes é o único lugar com a receita das assinaturas: nas linhas de
  * atendimento, a visita do cliente do clube aparece sem valor.
  *
+ * Em planilha, CSV ou HTML o quadro já vem em células (`tabelasDasCelulas`).
+ *
  * Puro: roda no servidor e nos testes.
  * O BarberMeta nunca calcula comissão: só copia a que o quadro mostra.
  */
@@ -35,9 +37,11 @@ export const PAGINAS_RESUMO = 3
 export function campoDoRotulo(s: string): CampoResumo | null {
   const n = normalizar(s)
   if (!n) return null
+  // "Comissão (%)", "% comissão": é a porcentagem, não o valor.
+  if (/%/.test(s) || /percent|porcent/.test(n)) return null
   if (/liquid/.test(n)) return 'liquido'
   if (/comiss/.test(n)) return 'comissao'
-  if (/taxa|desconto|gorjeta|estorno|ticket|media|percent/.test(n)) return null
+  if (/taxa|desconto|gorjeta|estorno|ticket|media/.test(n)) return null
   if (/atendiment|comanda|^(qtd|quantidade|numero|n de|no de)\b|clientes atendidos/.test(n)) return 'atendimentos'
   if (/servic/.test(n)) return 'servicos'
   if (/produt/.test(n)) return 'produtos'
@@ -48,8 +52,8 @@ export function campoDoRotulo(s: string): CampoResumo | null {
 
 const ehNomeDeTotal = (s: string) => /^(total|totais|geral|total geral|casa|todos|soma)$/.test(normalizar(s))
 
-/** "R$", "R$ 721,50", "1.750,10", "45". Porcentagem não. */
-const NUMERO = /^(R\$\s*)?-?\d[\d.]*(,\d{1,2})?$|^R\$$/
+/** "R$", "R$ 721,50", "1.750,10", "1750.1", "1,750.10", "45". Porcentagem não. */
+const NUMERO = /^(R\$\s*)?-?(\d[\d.]*(,\d{1,2})?|\d{1,3}(,\d{3})+(\.\d{1,2})?)$|^R\$$/
 const ehNumero = (s: string) => NUMERO.test(s)
 const ehData = (s: string) => /\d{1,2}[/.-]\d{1,2}/.test(s) || /\d{1,2}:\d{2}/.test(s)
 
@@ -153,35 +157,82 @@ function tabelasDaPagina(itens: ItemPdf[]): TabelaResumo[] {
       })
     }
 
-    const camposLinha = rotulos.map((r) => campoDoRotulo(r.texto))
-    const camposCol = cols.map((c) => campoDoRotulo(c.texto))
-    const conta = (cs: (CampoResumo | null)[]) => cs.filter((c) => c && c !== 'liquido').length
-    const nLinha = conta(camposLinha)
-    const nCol = conta(camposCol)
-
-    const tabela: TabelaResumo = { entidades: [], total: null }
-    const guardar = (nome: string, valores: ValoresResumo) => {
-      if (Object.keys(valores).length === 0) return
-      if (ehNomeDeTotal(nome)) tabela.total = valores
-      else tabela.entidades.push({ nome: nome.slice(0, 60), valores })
-    }
-    if (nLinha >= 2 && nLinha >= nCol) {
-      // Deitado: um profissional por coluna, uma medida por linha.
-      cols.forEach((c, j) => {
-        const v: ValoresResumo = {}
-        camposLinha.forEach((campo, i) => { if (campo && celulas[i][j] != null && v[campo] == null) v[campo] = celulas[i][j]! })
-        guardar(c.texto, v)
-      })
-    } else if (nCol >= 2) {
-      // Em pé: um profissional por linha, uma medida por coluna.
-      rotulos.forEach((r, i) => {
-        const v: ValoresResumo = {}
-        camposCol.forEach((campo, j) => { if (campo && celulas[i][j] != null && v[campo] == null) v[campo] = celulas[i][j]! })
-        guardar(r.texto, v)
-      })
-    } else continue
-    if (tabela.entidades.length) out.push(tabela)
+    const tabela = montarTabela(rotulos.map((r) => r.texto), cols.map((c) => c.texto), celulas)
+    if (!tabela) continue
+    out.push(tabela)
     h = k - 1
+  }
+  return out
+}
+
+/**
+ * Rótulos das linhas, cabeçalhos das colunas e os números de cada célula →
+ * quadro. Decide se está deitado (uma medida por linha) ou em pé (uma
+ * medida por coluna) pelo lado que tem mais rótulos de medida.
+ */
+function montarTabela(rotulos: string[], cols: string[], celulas: (number | null)[][]): TabelaResumo | null {
+  const camposLinha = rotulos.map((r) => campoDoRotulo(r))
+  const camposCol = cols.map((c) => campoDoRotulo(c))
+  const conta = (cs: (CampoResumo | null)[]) => cs.filter((c) => c && c !== 'liquido').length
+  const nLinha = conta(camposLinha)
+  const nCol = conta(camposCol)
+
+  const tabela: TabelaResumo = { entidades: [], total: null }
+  const guardar = (nome: string, valores: ValoresResumo) => {
+    if (!nome.trim() || Object.keys(valores).length === 0) return
+    if (ehNomeDeTotal(nome)) tabela.total = valores
+    else tabela.entidades.push({ nome: nome.trim().slice(0, 60), valores })
+  }
+  if (nLinha >= 2 && nLinha >= nCol) {
+    // Deitado: um profissional por coluna, uma medida por linha.
+    cols.forEach((c, j) => {
+      const v: ValoresResumo = {}
+      camposLinha.forEach((campo, i) => { if (campo && celulas[i]?.[j] != null && v[campo] == null) v[campo] = celulas[i][j]! })
+      guardar(c, v)
+    })
+  } else if (nCol >= 2) {
+    // Em pé: um profissional por linha, uma medida por coluna.
+    rotulos.forEach((r, i) => {
+      const v: ValoresResumo = {}
+      camposCol.forEach((campo, j) => { if (campo && celulas[i]?.[j] != null && v[campo] == null) v[campo] = celulas[i][j]! })
+      guardar(r, v)
+    })
+  } else return null
+  return tabela.entidades.length ? tabela : null
+}
+
+/**
+ * Planilha, CSV ou HTML: o quadro já vem em células, então basta achar o
+ * cabeçalho (só texto) e as linhas logo abaixo com rótulo + números.
+ */
+export function tabelasDasCelulas(linhas: string[][]): TabelaResumo[] {
+  const out: TabelaResumo[] = []
+  const limpa = (l: string[]) => {
+    const c = (l ?? []).map((x) => String(x ?? '').replace(/\s+/g, ' ').trim())
+    while (c.length && !c[c.length - 1]) c.pop()
+    return c
+  }
+  const ate = Math.min(linhas.length, 400)
+  for (let h = 0; h < ate; h++) {
+    const cab = limpa(linhas[h])
+    const cheias = cab.filter(Boolean)
+    if (cheias.length < 3 || cheias.some((c) => ehNumero(c) || ehData(c))) continue
+    const cols = cab.slice(1)
+    const rotulos: string[] = []
+    const celulas: (number | null)[][] = []
+    let k = h + 1
+    for (; k < linhas.length; k++) {
+      const l = limpa(linhas[k])
+      const rot = l[0] ?? ''
+      if (!rot || ehNumero(rot) || ehData(rot)) break
+      const resto = l.slice(1, cab.length)
+      if (resto.some((c) => c && !ehNumero(c))) break
+      if (!resto.some((c) => c && c !== 'R$')) break
+      rotulos.push(rot)
+      celulas.push(cols.map((_, j) => lerDinheiro(resto[j])))
+    }
+    const t = rotulos.length ? montarTabela(rotulos, cols, celulas) : null
+    if (t) { out.push(t); h = k - 1 }
   }
   return out
 }
