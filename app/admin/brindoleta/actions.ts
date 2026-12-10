@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import type { BrindoletaStatus } from '@/lib/brindoleta/config'
 
 type AdminClient = ReturnType<typeof createAdminClient>
@@ -23,7 +23,7 @@ export type BrindoletaOrder = {
 async function assertAdmin() {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) return null
+  if (!user || !(await usuarioEhAdminFire(user))) return null
   return user
 }
 
@@ -137,7 +137,7 @@ export async function salvarMidiaPopup(
 ): Promise<{ ok?: true; error?: string }> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) return { error: 'Sem permissão.' }
+  if (!user || !(await usuarioEhAdminFire(user))) return { error: 'Sem permissão.' }
 
   const limpa = String(url ?? '').trim().slice(0, 600)
   // Vazio limpa a mídia e devolve o placeholder — é como se desfaz.

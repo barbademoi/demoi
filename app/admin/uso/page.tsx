@@ -1,9 +1,10 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { listarUsoBarbearias } from './actions'
 import UsoClient from './UsoClient'
+import { trocarBaseFire } from '@/lib/centralVendas/rota'
 
 export const metadata = { title: 'Admin — Uso das barbearias' }
 export const dynamic = 'force-dynamic'
@@ -18,7 +19,7 @@ export default async function AdminUsoPage({
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  if (!emailEhAdminCortesia(user.email)) redirect('/dashboard')
+  if (!(await usuarioEhAdminFire(user))) redirect('/dashboard')
 
   const pedido = parseInt(searchParams?.dias ?? '', 10)
   const dias = JANELAS.includes(pedido) ? pedido : 30
@@ -28,7 +29,7 @@ export default async function AdminUsoPage({
   return (
     <main className="bm-theme min-h-screen px-4 py-8 sm:py-10">
       <div className="mx-auto max-w-4xl">
-        <Link href="/admin/vendas/ferramentas" className="text-sm text-text-muted hover:text-text">← Voltar para o Demôi Fire</Link>
+        <Link href={trocarBaseFire('/admin/vendas/ferramentas')} className="text-sm text-text-muted hover:text-text">← Voltar para o Demôi Fire</Link>
 
         <div className="mb-8 mt-5">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Administração</p>
@@ -42,7 +43,7 @@ export default async function AdminUsoPage({
             {JANELAS.map((j) => (
               <Link
                 key={j}
-                href={`/admin/uso?dias=${j}`}
+                href={trocarBaseFire(`/admin/uso?dias=${j}`)}
                 className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                   j === dias
                     ? 'border-primary/60 bg-primary/10 text-text'

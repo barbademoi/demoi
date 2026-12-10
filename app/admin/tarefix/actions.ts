@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import type { TarefixLicencaStatus } from '@/lib/tarefixModulo/config'
 import { garantirTarefixDoDono, suspenderTarefixDoDono } from '@/lib/tarefixModulo/liberacao'
 import { liberarVenda, listarVendas, mensagemAcesso, recusarVenda, type Venda } from '@/lib/tarefixModulo/vendas'
@@ -33,7 +33,7 @@ export type TarefixPedido = {
 async function assertAdmin() {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) return null
+  if (!user || !(await usuarioEhAdminFire(user))) return null
   return user
 }
 

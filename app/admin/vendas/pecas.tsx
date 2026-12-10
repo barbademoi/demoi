@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { NOME_CANAL, haQuanto, reais, reaisCurto, variacao, type LinhaGrupo, type VendaCentral } from '@/lib/centralVendas/regras'
 import type { Lucro } from '@/lib/centralVendas/lucro'
+import { rotaFire } from '@/lib/centralVendas/rota'
 
 /** Peças da Central (sem estado): título, cartões, cascata do lucro, grupos e o ao vivo. */
 
@@ -68,12 +69,12 @@ export function Minilinha({ valores, rotulo }: { valores: number[]; rotulo: stri
     <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="h-10 w-full" role="img" aria-label={rotulo}>
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#FF6B1A" stopOpacity="0.28" />
-          <stop offset="1" stopColor="#FF6B1A" stopOpacity="0" />
+          <stop offset="0" style={{ stopColor: 'rgb(var(--fire-marca))' }} stopOpacity="0.28" />
+          <stop offset="1" style={{ stopColor: 'rgb(var(--fire-marca))' }} stopOpacity="0" />
         </linearGradient>
       </defs>
       <polygon points={`0,28 ${pts.join(' ')} 100,28`} fill={`url(#${id})`} />
-      <polyline points={pts.join(' ')} fill="none" stroke="#FF8A3D" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <polyline points={pts.join(' ')} fill="none" style={{ stroke: 'rgb(var(--fire-marca-texto))' }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }
@@ -88,7 +89,7 @@ function LinhaCascata({ sinal, nome, centavos, total, cor, forte = false }: { si
         </span>
         <span className={`shrink-0 tabular-nums ${forte ? 'font-bold text-fire-texto' : 'text-fire-texto'}`}>{reais(centavos)}</span>
       </div>
-      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/[0.04]">
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-fire-texto/[0.06]">
         <div className={`h-full rounded-full ${cor}`} style={{ width: `${centavos === 0 ? 0 : Math.max(pct, 1.5)}%` }} />
       </div>
     </li>
@@ -100,8 +101,8 @@ export function Cascata({ l }: { l: Lucro }) {
   return (
     <ul className="space-y-3" aria-label="Do faturamento bruto ao lucro líquido">
       <LinhaCascata sinal="" nome="Faturamento bruto" centavos={l.brutoCentavos} total={l.brutoCentavos} cor="bg-gradient-to-r from-fire-marca-forte to-fire-marca-clara" />
-      <LinhaCascata sinal="−" nome="Taxas de pagamento" centavos={l.taxasCentavos} total={l.brutoCentavos} cor="bg-[#8A8178]" />
-      {l.custos && <LinhaCascata sinal="−" nome="Custos lançados" centavos={l.custos.totalCentavos} total={l.brutoCentavos} cor="bg-[#8A8178]" />}
+      <LinhaCascata sinal="−" nome="Taxas de pagamento" centavos={l.taxasCentavos} total={l.brutoCentavos} cor="bg-[rgb(var(--fire-barra-neutra))]" />
+      {l.custos && <LinhaCascata sinal="−" nome="Custos lançados" centavos={l.custos.totalCentavos} total={l.brutoCentavos} cor="bg-[rgb(var(--fire-barra-neutra))]" />}
       <LinhaCascata
         sinal="="
         nome={l.lucroCentavos < 0 ? 'Prejuízo' : 'Lucro líquido'}
@@ -136,7 +137,7 @@ export function CartaoLucro({ l, rotuloAnterior, className = '' }: { l: Lucro; r
       </div>
       <p className="mt-4 text-xs leading-relaxed text-fire-suave">
         {l.custos
-          ? <>Taxas: Hotmart pelo líquido de cada venda, checkout pela sua tabela. <Link href="/admin/vendas/custos" className="font-semibold text-fire-texto underline decoration-fire-marca/60 underline-offset-2 hover:decoration-fire-marca">Lançar custo ou ajustar taxas</Link></>
+          ? <>Taxas: Hotmart pelo líquido de cada venda, checkout pela sua tabela. <Link href={rotaFire('/custos')} className="font-semibold text-fire-texto underline decoration-fire-marca/60 underline-offset-2 hover:decoration-fire-marca">Lançar custo ou ajustar taxas</Link></>
           : 'Com filtro de produto ou canal, o lucro é o das vendas filtradas menos as taxas (custos não são de um produto só).'}
       </p>
     </div>
@@ -160,7 +161,7 @@ export function Grupo({ titulo, linhas, total }: { titulo: string; linhas: Linha
                   <span className="shrink-0 tabular-nums text-fire-texto">{reaisCurto(l.totalCentavos)}</span>
                 </div>
                 <div className="mt-1 flex items-center gap-2">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.04]">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-fire-texto/[0.06]">
                     <div className="h-full rounded-full bg-gradient-to-r from-fire-marca-forte to-fire-marca" style={{ width: `${Math.max(pct, 1)}%` }} />
                   </div>
                   <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-fire-suave">

@@ -57,11 +57,11 @@ function Formulario({ p, aoFechar }: { p?: ProdutoAvulso; aoFechar: () => void }
         <input name="descricao" defaultValue={p?.descricao} placeholder="O que a pessoa recebe" className="input mt-1 w-full" />
       </label>
       <label className="flex items-center gap-2 text-sm text-text">
-        <input type="checkbox" name="checkout" defaultChecked={p?.checkout ?? true} className="h-4 w-4 accent-[#2563EB]" />
+        <input type="checkbox" name="checkout" defaultChecked={p?.checkout ?? true} className="h-4 w-4 accent-[rgb(var(--fire-marca))]" />
         Página de pagamento (Pix ou cartão pela InfinitePay)
       </label>
       <label className="flex items-center gap-2 text-sm text-text">
-        <input type="checkbox" name="ativo" defaultChecked={p?.ativo ?? true} className="h-4 w-4 accent-[#2563EB]" />
+        <input type="checkbox" name="ativo" defaultChecked={p?.ativo ?? true} className="h-4 w-4 accent-[rgb(var(--fire-marca))]" />
         Ativo (desmarque para arquivar: sai da venda e do Registrar venda)
       </label>
       {erro && <p className="text-sm text-red-300">{erro}</p>}

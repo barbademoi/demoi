@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 
 export type NivelUso = 'diaria' | 'frequente' | 'esporadica' | 'inativa'
 
@@ -31,7 +31,7 @@ export async function listarUsoBarbearias(dias = 30): Promise<{
 }> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) return { rows: [], error: 'Sem permissão.' }
+  if (!user || !(await usuarioEhAdminFire(user))) return { rows: [], error: 'Sem permissão.' }
 
   const janela = Number.isFinite(dias) && dias >= 7 && dias <= 180 ? Math.round(dias) : 30
 

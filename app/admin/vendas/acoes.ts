@@ -38,6 +38,7 @@ export async function registrarVendaManual(dados: {
   const { error } = await createTarefixAdmin().from('vendas_externas').insert({ origem: 'manual', ...r.venda })
   if (error) return { ok: false, erro: 'Não consegui salvar. Tente de novo.' }
   revalidatePath('/admin/vendas', 'layout')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true }
 }
 
@@ -52,6 +53,7 @@ export async function mudarStatusVenda(id: string, status: StatusVenda): Promise
   const { error } = await createTarefixAdmin().from('vendas_externas').update({ status }).eq('id', real)
   if (error) return { ok: false, erro: 'Não consegui salvar.' }
   revalidatePath('/admin/vendas', 'layout')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true }
 }
 
@@ -64,6 +66,7 @@ export async function excluirVendaManual(id: string): Promise<Resposta> {
   if (error) return { ok: false, erro: 'Não consegui apagar.' }
   if (!data?.length) return { ok: false, erro: 'Só dá para apagar venda registrada à mão.' }
   revalidatePath('/admin/vendas', 'layout')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true }
 }
 
@@ -83,6 +86,7 @@ export async function salvarProdutoAvulso(dados: {
     return { ok: false, erro: 'Não consegui salvar o produto.' }
   }
   revalidatePath('/admin/vendas', 'layout')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true }
 }
 
@@ -100,6 +104,7 @@ export async function salvarTaxas(dados: Partial<Record<keyof Taxas, string>>): 
   const { error } = await createTarefixAdmin().from('central_config').upsert(linha, { onConflict: 'id' })
   if (error) return { ok: false, erro: 'Não consegui salvar as taxas.' }
   revalidatePath('/admin/vendas', 'layout')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true }
 }
 
@@ -115,6 +120,7 @@ export async function salvarCusto(dados: {
     : await db.from('custos').insert(r.linha)
   if (error) return { ok: false, erro: 'Não consegui salvar o custo.' }
   revalidatePath('/admin/vendas', 'layout')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true }
 }
 
@@ -140,5 +146,6 @@ export async function excluirCusto(id: string, modo: 'apagar' | 'encerrar' = 'ap
     if (error) return { ok: false, erro: 'Não consegui apagar.' }
   }
   revalidatePath('/admin/vendas', 'layout')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true }
 }

@@ -52,6 +52,7 @@ export async function enviarDepoimentoAcao(entrada: Partial<EntradaDepoimento>, 
     console.error('[depoimento] aviso fire:', (e as Error).message)
   }
   revalidatePath('/admin/vendas/depoimentos')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true, novo: !atual }
 }
 

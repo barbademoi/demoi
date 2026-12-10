@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import ListaWhatsapps, { type LinhaWhatsapp } from './ListaWhatsapps'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Admin — WhatsApps' }
@@ -27,7 +28,7 @@ export default async function AdminWhatsappsPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: eu } = await (supabase as any)
     .from('usuarios').select('role').eq('id', user.id).maybeSingle()
-  if ((eu as { role?: string } | null)?.role !== 'admin') redirect('/dashboard')
+  if ((eu as { role?: string } | null)?.role !== 'admin' && !(await usuarioEhAdminFire(user))) redirect('/dashboard')
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin: any = createAdminClient()

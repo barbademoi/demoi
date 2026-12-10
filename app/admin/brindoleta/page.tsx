@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { listarPedidosBrindoleta } from './actions'
 import AdminBrindoletaClient from './AdminBrindoletaClient'
 import MidiaPopupForm from './MidiaPopupForm'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { trocarBaseFire } from '@/lib/centralVendas/rota'
 
 export const metadata = { title: 'Admin — Pagamentos da Brindoleta' }
 export const dynamic = 'force-dynamic'
@@ -14,7 +15,7 @@ export default async function AdminBrindoletaPage() {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  if (!emailEhAdminCortesia(user.email)) redirect('/dashboard')
+  if (!(await usuarioEhAdminFire(user))) redirect('/dashboard')
 
   const { orders } = await listarPedidosBrindoleta()
 
@@ -25,7 +26,7 @@ export default async function AdminBrindoletaPage() {
   return (
     <main className="bm-theme min-h-screen px-4 py-8 sm:py-10">
       <div className="mx-auto max-w-4xl">
-        <Link href="/dashboard/brindoleta" className="text-sm text-text-muted hover:text-text">← Voltar para Brindoleta</Link>
+        <Link href={trocarBaseFire('/dashboard/brindoleta')} className="text-sm text-text-muted hover:text-text">← Voltar para Brindoleta</Link>
         <div className="mb-8 mt-5">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Administração</p>
           <h1 className="mt-2 font-serif text-3xl text-text">Pagamentos da Brindoleta</h1>

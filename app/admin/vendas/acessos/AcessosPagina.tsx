@@ -7,6 +7,7 @@ import { Chip } from '../filtros'
 import { Cartao, Titulo } from '../pecas'
 import ConcederAcesso from './ConcederAcesso'
 import PessoaCartao from './PessoaCartao'
+import { rotaFire } from '@/lib/centralVendas/rota'
 
 export type BuscaAcessos = { f?: string; q?: string; n?: string }
 const POR_PAGINA = 60
@@ -17,7 +18,7 @@ function link(b: { f: Filtro; q: string; n?: number }) {
   if (b.q) p.set('q', b.q)
   if (b.n) p.set('n', String(b.n))
   const s = p.toString()
-  return s ? `/admin/vendas/acessos?${s}` : '/admin/vendas/acessos'
+  return s ? `${rotaFire('/acessos')}?${s}` : rotaFire('/acessos')
 }
 
 /** A aba Acessos: todas as pessoas (um login = os 3 apps), quem usou e o que cada uma tem. */
@@ -73,7 +74,7 @@ export default function AcessosPagina({ pessoas, erro, searchParams, agora, euId
           </div>
 
           <div className="fire-painel mb-4 space-y-3 p-4">
-            <form action="/admin/vendas/acessos" method="get" className="flex gap-2">
+            <form action={rotaFire('/acessos')} method="get" className="flex gap-2">
               {filtro !== 'todos' && <input type="hidden" name="f" value={filtro} />}
               <input type="search" name="q" defaultValue={q} placeholder="Buscar por nome, e-mail, barbearia ou WhatsApp" className="input h-10 min-w-0 flex-1 px-3 text-sm" />
               <button type="submit" className="rounded-xl border border-fire-borda px-4 text-sm font-semibold text-fire-texto hover:border-fire-marca/50">Buscar</button>

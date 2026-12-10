@@ -38,7 +38,7 @@ export type CompraTela = {
 type Config = { video: string; pix_chave: string; pix_nome: string; pix_cidade: string; link_cartao: string; infinitepay_tag: string }
 
 /** verde do dinheiro da Demôi Fire (pago, valor) */
-const VERDE = '#34D399'
+const VERDE = 'rgb(var(--fire-verde))'
 
 const zapBonito = (v: string) => {
   const d = v.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
@@ -161,7 +161,7 @@ export function ComprasExtrafix({ compras, config, erroCheckout }: { compras: Co
                     <p className="text-2xl font-black" style={{ color: VERDE }}>
                       {reaisDeCentavos(c.valor_centavos)}
                     </p>
-                    <p className="text-sm font-bold" style={c.pago ? { color: VERDE } : c.forma === 'checkout' ? { color: '#FBBF24' } : undefined}>
+                    <p className="text-sm font-bold" style={c.pago ? { color: VERDE } : c.forma === 'checkout' ? { color: 'rgb(var(--fire-alerta))' } : undefined}>
                       {c.pago ? `✅ Pago · ${formaDe(c)}` : c.forma === 'checkout' ? '⏳ Não pagou ainda' : c.forma === 'cartao' ? '💳 Cartão' : 'Pix'}
                     </p>
                   </div>

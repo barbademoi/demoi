@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { TIPOS_COM_VALIDADE } from '@/lib/assinatura/acesso'
 import {
   estadoDosModulos, previaConcessao, previaRevogacao, plusManualValido,
@@ -42,7 +42,7 @@ interface AdminLogado { id: string; email: string }
 async function assertAdmin(): Promise<AdminLogado | null> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) return null
+  if (!user || !(await usuarioEhAdminFire(user))) return null
   return { id: user.id, email: (user.email ?? '').toLowerCase() }
 }
 

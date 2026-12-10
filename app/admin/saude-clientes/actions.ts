@@ -1,6 +1,6 @@
 'use server'
 
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { classificarSaude } from './criterios'
@@ -45,7 +45,7 @@ export async function listarSaudeClientes(): Promise<{
 }> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) {
+  if (!user || !(await usuarioEhAdminFire(user))) {
     return { rows: [], error: 'Sem permissão para acessar este painel.' }
   }
 

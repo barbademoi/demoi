@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 
 async function assertAdmin() {
   const supabase = createClient()
@@ -13,7 +14,7 @@ async function assertAdmin() {
     .select('role')
     .eq('id', user.id)
     .single()
-  return data?.role === 'admin'
+  return data?.role === 'admin' || (await usuarioEhAdminFire(user))
 }
 
 // Procura um usuário no Auth pelo email (a API admin não tem getByEmail,

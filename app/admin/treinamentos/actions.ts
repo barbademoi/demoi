@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { extractYouTubeId } from '@/lib/youtube'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 
 async function assertAdmin() {
   const supabase = createClient()
@@ -15,7 +16,7 @@ async function assertAdmin() {
     .select('role')
     .eq('id', user.id)
     .single()
-  return data?.role === 'admin'
+  return data?.role === 'admin' || (await usuarioEhAdminFire(user))
 }
 
 export async function salvarTreinamento(

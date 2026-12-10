@@ -42,6 +42,7 @@ async function admin(): Promise<Admin | null> {
 
 function atualizar() {
   revalidatePath('/admin/vendas', 'layout')
+  revalidatePath('/v2/fire', 'layout')
   revalidatePath('/tarefix/painel', 'layout')
 }
 

@@ -56,7 +56,7 @@ export function Chip({ href, ativo, children }: { href: string; ativo: boolean; 
       scroll={false}
       className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition ${
         ativo
-          ? 'border-fire-marca/60 bg-fire-marca/15 text-fire-texto shadow-[0_0_14px_-4px_rgba(255,107,26,0.7)]'
+          ? 'border-fire-marca/60 bg-fire-marca/15 text-fire-texto shadow-[0_0_14px_-4px_rgb(var(--fire-marca)/0.7)]'
           : 'border-fire-borda bg-fire-painel/60 text-fire-suave hover:border-fire-suave/30 hover:text-fire-texto'
       }`}
     >

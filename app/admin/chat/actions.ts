@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { validarComunicado, renderizarComunicado, type ContextoChat } from '@/lib/chat/marcadores'
 
 export type Resultado = { ok?: true; error?: string }
@@ -37,7 +37,7 @@ const LIMITE = 4000
 async function assertAdmin() {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) return null
+  if (!user || !(await usuarioEhAdminFire(user))) return null
   return user
 }
 

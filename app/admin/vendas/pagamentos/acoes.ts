@@ -14,5 +14,6 @@ export async function descartarAbertoAcao(id: string): Promise<{ ok: true } | { 
   if (!UUID.test(id)) return { ok: false, erro: 'Pedido inválido.' }
   const r = await recusarVenda(id, 'checkout não pago (descartado na Demôi Fire)')
   revalidatePath('/admin/vendas', 'layout')
+  revalidatePath('/v2/fire', 'layout')
   return r
 }

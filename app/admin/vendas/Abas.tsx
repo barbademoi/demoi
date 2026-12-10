@@ -35,7 +35,7 @@ export default function Abas({ caminho: forcado }: { caminho?: string }) {
               >
                 {a.rotulo}
                 {ativa && (
-                  <span className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-fire-marca-forte via-fire-marca to-fire-marca-clara shadow-[0_0_12px_rgba(255,107,26,0.8)]" />
+                  <span className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-fire-marca-forte via-fire-marca to-fire-marca-clara shadow-[0_0_12px_rgb(var(--fire-marca)/0.8)]" />
                 )}
               </Link>
             </li>

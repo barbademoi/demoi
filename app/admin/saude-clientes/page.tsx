@@ -1,9 +1,10 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { createClient } from '@/lib/supabase/server'
 import { listarSaudeClientes } from './actions'
 import SaudeClientesClient from './SaudeClientesClient'
+import { trocarBaseFire } from '@/lib/centralVendas/rota'
 
 export const metadata = { title: 'Admin — Saúde dos Clientes' }
 export const dynamic = 'force-dynamic'
@@ -12,14 +13,14 @@ export default async function SaudeClientesPage() {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  if (!emailEhAdminCortesia(user.email)) redirect('/dashboard')
+  if (!(await usuarioEhAdminFire(user))) redirect('/dashboard')
 
   const { rows, error } = await listarSaudeClientes()
 
   return (
     <main className="bm-theme min-h-screen px-4 py-7 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-[1500px]">
-        <Link href="/admin/vendas/ferramentas" className="text-sm text-text-muted transition hover:text-text">
+        <Link href={trocarBaseFire('/admin/vendas/ferramentas')} className="text-sm text-text-muted transition hover:text-text">
           ← Voltar para o Demôi Fire
         </Link>
 

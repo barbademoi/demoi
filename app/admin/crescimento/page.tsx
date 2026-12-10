@@ -1,10 +1,11 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { listarCrescimentoBarbearias } from './actions'
 import { FILTROS_PADRAO } from './filtros'
 import CrescimentoClient from './CrescimentoClient'
+import { trocarBaseFire } from '@/lib/centralVendas/rota'
 
 export const metadata = { title: 'Admin — Crescimento das barbearias' }
 export const dynamic = 'force-dynamic'
@@ -37,7 +38,7 @@ function Chips({
         return (
           <Link
             key={v}
-            href={`/admin/crescimento?${params.toString()}`}
+            href={trocarBaseFire(`/admin/crescimento?${params.toString()}`)}
             className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
               v === atual
                 ? 'border-primary/60 bg-primary/10 text-text'
@@ -60,7 +61,7 @@ export default async function AdminCrescimentoPage({
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  if (!emailEhAdminCortesia(user.email)) redirect('/dashboard')
+  if (!(await usuarioEhAdminFire(user))) redirect('/dashboard')
 
   const { rows, filtros, error } = await listarCrescimentoBarbearias({
     ciclos:       Number(searchParams?.ciclos),
@@ -88,7 +89,7 @@ export default async function AdminCrescimentoPage({
   return (
     <main className="bm-theme min-h-screen px-4 py-8 sm:py-10">
       <div className="mx-auto max-w-5xl">
-        <Link href="/admin/vendas/ferramentas" className="text-sm text-text-muted hover:text-text">← Voltar para o Demôi Fire</Link>
+        <Link href={trocarBaseFire('/admin/vendas/ferramentas')} className="text-sm text-text-muted hover:text-text">← Voltar para o Demôi Fire</Link>
 
         <div className="mb-6 mt-5">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Administração</p>
@@ -109,7 +110,7 @@ export default async function AdminCrescimentoPage({
           <Chips label="Janela" atual={filtros.ciclos} opcoes={OPCOES.ciclos} chave="ciclos" base={base}
                  fmt={(v) => `${v} ciclos`} />
           {!padrao && (
-            <Link href="/admin/crescimento" className="inline-block text-xs text-text-muted underline hover:text-text">
+            <Link href={trocarBaseFire('/admin/crescimento')} className="inline-block text-xs text-text-muted underline hover:text-text">
               Voltar aos padrões (R$ {FILTROS_PADRAO.piso.toLocaleString('pt-BR')} · {FILTROS_PADRAO.diasMinimos} dias · {FILTROS_PADRAO.mesesMinimos} meses)
             </Link>
           )}

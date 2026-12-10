@@ -6,6 +6,7 @@ import AcoesLink from './AcoesLink'
 import { BotaoCopiar, NovoLink } from './FormLink'
 import GraficoCliques from './GraficoCliques'
 import PaginasVenda from './PaginasVenda'
+import { rotaFire } from '@/lib/centralVendas/rota'
 
 const n = (v: number) => v.toLocaleString('pt-BR')
 const pct = (v: number | null) => (v === null ? '—' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`)
@@ -86,7 +87,7 @@ export default function LinksPagina({ resumo, todas, erro, paginas, searchParams
           <RotuloPeriodo f={f} />
         </div>
       </div>
-      <BarraFiltros caminho="/admin/vendas/links" f={f} soPeriodo />
+      <BarraFiltros caminho={rotaFire('/links')} f={f} soPeriodo />
       {erro && <div className="mb-5 rounded-xl border border-fire-vermelho/30 bg-fire-vermelho/[0.08] p-4 text-sm text-red-200">{erro}</div>}
 
       {nenhum ? (

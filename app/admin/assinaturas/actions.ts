@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { avaliarAcesso, type EstadoAcesso } from '@/lib/assinatura/acesso'
 
 export type LinhaAssinante = {
@@ -24,7 +24,7 @@ export type AcaoAssinatura = 'estender' | 'liberar' | 'bloquear' | 'vitalicio'
 async function assertAdmin() {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) return null
+  if (!user || !(await usuarioEhAdminFire(user))) return null
   return user
 }
 

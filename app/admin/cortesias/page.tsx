@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { listarCortesias, listarPlusManual } from './actions'
 import AdminCortesiasClient from './AdminCortesiasClient'
 
@@ -14,7 +14,7 @@ export default async function AdminCortesiasPage() {
   if (!user) redirect('/login')
   // Proteção no servidor: só o e-mail admin acessa a página (e as actions
   // re-checam por conta própria).
-  if (!emailEhAdminCortesia(user.email)) redirect('/dashboard')
+  if (!(await usuarioEhAdminFire(user))) redirect('/dashboard')
 
   const [{ cortesias }, { contas: plus }] = await Promise.all([
     listarCortesias(),
