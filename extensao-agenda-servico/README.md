@@ -165,3 +165,43 @@ A importação **nunca falha inteira** por causa de um nome: quem casa entra, qu
 | "○ Ignorado por ter sido EXCLUÍDO do BarberMeta: Fulano" | Ele foi apagado de vez. Se voltou, cadastre de novo. |
 | "○ Falta confirmar o de-para de: Fulano" | Abra **Importar relatório** no BarberMeta e diga uma vez quem é esse nome. Depois disso ele entra sozinho em toda importação — sem precisar renomear ninguém. Se o nome não for uma pessoa (linha de total, serviço avulso), marque "Não é ninguém" e ele para de aparecer. |
 | "Nenhum barbeiro foi importado…" | Nenhum nome do relatório casou com a equipe. A extensão mostra isso em vermelho — não é sucesso. |
+
+---
+
+## Teste de agendamento pelo painel (1.6.0)
+
+Tela separada, aberta pelo link **"Teste de agendamento (painel) →"** no rodapé
+do popup. Não mexe no "Atualizar infos".
+
+**Arquivos**
+
+| Arquivo | O que faz |
+|---|---|
+| `agenda/fonte-painel.js` | Único arquivo que conhece a tela do Agenda Serviço: lê a agenda, abre o formulário, lê a duração na lista "Adicionar serviço", preenche e clica em Agendar. **Quando sair a API, troque só este** por um `fonte-api.js` com os mesmos métodos (lista no topo do arquivo). |
+| `agenda/regras.js` | Telefone (DDD + 8 últimos), "cabe até as 19h", limite do clube, comparação de serviços. |
+| `agenda/fluxo.js` | Passo a passo, prazo de 2 min, histórico, parada por "conexões diferentes". |
+| `agendamento.html/js` | A tela do popup. |
+
+**Como roda:** a extensão acha a aba da Agenda que já está aberta (não abre
+outra; recusa se houver duas) e roda o teste dentro dela, com a sessão de quem
+estiver logado. Trocar de usuário é só entrar com outro login no painel.
+O teste continua mesmo se o popup fechar.
+
+**Ordem do teste:** confere o telefone de teste → (clube) conta os horários do
+clube desse telefone de hoje até daqui 6 dias, para no 3º → relê o dia → clica no
+horário livre → lê a duração do serviço e do adicional **desse barbeiro** na
+lista → confere se cabe sem invadir ocupado, bloqueio ou as 19h → tira o serviço
+pré-marcado → preenche nome/telefone, desliga Recorrente → confere tudo → clica
+em Agendar **uma vez** → relê a agenda e confere nome, telefone, barbeiro,
+horário e serviços.
+
+**Resultados:** Agendado · Não confirmado (clicou e não deu pra confirmar, ou
+apareceu "conexões diferentes") · Recusado (regra) · Cancelado (passou de 2 min,
+parado, ou falhou antes de clicar; nada foi marcado).
+
+**Nunca clica** em Bloquear horário, Encaixe, Editar, Excluir nem "Atualizar a
+página". Não cancela testes: isso é feito à mão.
+
+**Se a leitura der errado:** "Diagnóstico da agenda" copia a estrutura da tela
+(telefones mascarados). Com o formulário ou a lista de serviços aberta, descreve
+eles também.

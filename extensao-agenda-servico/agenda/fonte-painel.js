@@ -1,0 +1,737 @@
+/* ============================================================================
+ * FONTE "PAINEL" — único arquivo que conhece a tela do Agenda Serviço.
+ *
+ * Roda DENTRO da aba do painel já aberta e logada (injetado pela extensão),
+ * então usa a sessão de quem estiver logado. Não pede nem guarda senha, e
+ * trocar de usuário no painel não exige mudar nada aqui.
+ *
+ * QUANDO O AGENDA SERVIÇO LIBERAR A API: escreva um `fonte-api.js` que defina
+ * `globalThis.FonteAgenda` com os MESMOS métodos abaixo e injete ele no lugar
+ * deste. Regras (regras.js) e fluxo (fluxo.js) não mudam.
+ *
+ *   verificar()                         → { ok, motivo? }
+ *   conexaoDuplicada()                  → boolean
+ *   lerAgenda(dia 'YYYY-MM-DD')         → { dia, barbeiros:[{ nome, horarios:[
+ *                                            { hora, estado, nome?, telefone?, servico?, fim? }] }] }
+ *                                          estado: livre | ocupado | bloqueado | desconhecido
+ *   prepararAgendamento(pedido, checar) → { duracoes:{ SERVIÇO: min }, catalogo:[...], sessao }
+ *   confirmarAgendamento(sessao, pedido, checar) → { clicou:true }  (clica UMA vez)
+ *   desistir(sessao)                    → fecha o formulário sem salvar
+ *   diagnosticar()                      → texto pra suporte
+ *
+ * SEGURANÇA: todo clique passa por `clicar()`, que recusa qualquer coisa com
+ * cara de Bloquear, Encaixe, Editar, Excluir ou "Atualizar a página".
+ *
+ * A estrutura da tela foi descrita, não inspecionada. Os leitores procuram a
+ * FORMA (hora no começo do bloco, botão "Agendar", lista "Adicionar serviço")
+ * em vez de classes. Se algo não for achado, o pedido para ANTES de agendar e o
+ * botão "Diagnóstico da agenda" mostra como a página está montada.
+ * ==========================================================================*/
+;(function () {
+  const R = globalThis.RegrasAgenda
+
+  class ErroFonte extends Error {
+    constructor(msg, codigo) { super(msg); this.codigo = codigo || 'fonte' }
+  }
+
+  const PROIBIDO = /bloque|encaix|editar|excluir|deletar|apagar|atualizar a p|recarregar/i
+  const RX_HORA = /^\s*(\d{1,2}):(\d{2})(?:\s*(?:-|–|às|as|até|ate|a)\s*(\d{1,2}):(\d{2}))?/
+  const RX_TEL = /(?:\+?55\s*)?\(?\d{2}\)?[\s.-]*9?[\s.-]*\d{4}[\s.-]*\d{4}/
+
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
+  const txt = (el) => (el?.innerText ?? el?.textContent ?? '').replace(/\s+/g, ' ').trim()
+  const norm = (t) => R.semAcento(t).toLowerCase().replace(/\s+/g, ' ').trim()
+
+  function visivel(el) {
+    if (!el || !el.isConnected) return false
+    if (!(el.offsetWidth || el.offsetHeight || el.getClientRects().length)) return false
+    const s = getComputedStyle(el)
+    return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) !== 0
+  }
+
+  // ── "Existem conexões diferentes abertas" ────────────────────────────────
+  function conexaoDuplicada() {
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      if (/conex(o|õ)es diferentes abertas/i.test(n.nodeValue) && visivel(n.parentElement)) return true
+    }
+    return false
+  }
+  function checarConexao() {
+    if (conexaoDuplicada()) throw new ErroFonte('Apareceu "Existem conexões diferentes abertas".', 'conexao_duplicada')
+  }
+
+  async function esperarAte(fn, timeout = 5000, passo = 150) {
+    const fim = Date.now() + timeout
+    for (;;) {
+      checarConexao()
+      const v = fn()
+      if (v) return v
+      if (Date.now() > fim) return null
+      await esperar(passo)
+    }
+  }
+
+  // Espera a página parar de mudar (fim do carregamento por AJAX).
+  async function esperarQuieto(quieto = 700, max = 10000) {
+    let ultima = Date.now()
+    const obs = new MutationObserver(() => { ultima = Date.now() })
+    obs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true })
+    const ini = Date.now()
+    try {
+      while (Date.now() - ultima < quieto && Date.now() - ini < max) {
+        checarConexao()
+        await esperar(100)
+      }
+    } finally { obs.disconnect() }
+  }
+
+  // ── Clique com trava de segurança ────────────────────────────────────────
+  function rotulo(el) {
+    if (!el) return ''
+    return [txt(el).slice(0, 60), el.getAttribute('title'), el.getAttribute('aria-label'),
+      el.getAttribute('data-original-title'), el.getAttribute('value'), el.getAttribute('name')]
+      .filter(Boolean).join(' ')
+  }
+  function clicar(el, oQue) {
+    if (!el) throw new ErroFonte(`Não achei ${oQue}.`)
+    const alvos = [el]
+    const botao = el.closest('button, a, [role=button], label')
+    if (botao && botao !== el && txt(botao).length < 40) alvos.push(botao)
+    for (const a of alvos) {
+      const r = rotulo(a)
+      if (PROIBIDO.test(r)) throw new ErroFonte(`Clique recusado por segurança em ${oQue} ("${r.slice(0, 40)}").`, 'seguranca')
+    }
+    checarConexao()
+    el.scrollIntoView({ block: 'center', inline: 'center' })
+    el.click()
+  }
+
+  // Valor em campo controlado por jQuery/React/máscara: setter nativo + eventos.
+  function preencher(input, valor) {
+    const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    const set = Object.getOwnPropertyDescriptor(proto, 'value').set
+    input.focus()
+    set.call(input, valor)
+    for (const tipo of ['input', 'keyup', 'change']) {
+      const ev = tipo === 'keyup' ? new KeyboardEvent('keyup', { bubbles: true, key: 'Process' }) : new Event(tipo, { bubbles: true })
+      input.dispatchEvent(ev)
+    }
+    input.dispatchEvent(new Event('blur', { bubbles: true }))
+  }
+
+  // ── Campo de data ────────────────────────────────────────────────────────
+  function campoData() {
+    const ins = Array.from(document.querySelectorAll('input')).filter((i) => visivel(i) && !i.closest('.modal, [role=dialog]'))
+    return ins.find((i) => i.type === 'date')
+      || ins.find((i) => /^\d{2}\/\d{2}\/\d{4}$/.test(i.value) || /^\d{4}-\d{2}-\d{2}$/.test(i.value))
+      || ins.find((i) => /data|date/i.test(`${i.id} ${i.name} ${i.className} ${i.placeholder}`))
+      || null
+  }
+  function valorParaCampo(input, dia) {
+    const [y, m, d] = dia.split('-')
+    return input.type === 'date' || /^\d{4}-/.test(input.value) ? dia : `${d}/${m}/${y}`
+  }
+  function diaDoCampo(input) {
+    const v = input?.value || ''
+    let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`
+    m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})/)
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`
+    return null
+  }
+
+  async function definirData(dia, forcar = false) {
+    const campo = campoData()
+    if (!campo) throw new ErroFonte('Não achei o campo de data da agenda.')
+    if (diaDoCampo(campo) === dia && !forcar) return
+    const antes = assinaturaAgenda()
+    preencher(campo, valorParaCampo(campo, dia))
+    await esperar(300)
+    await esperarQuieto(700, 10000)
+    if (diaDoCampo(campoData()) !== dia) throw new ErroFonte(`O painel não aceitou o dia ${dia} no campo de data.`)
+    // Alguns painéis só recarregam com um botão de busca ao lado da data.
+    if (!forcar && assinaturaAgenda() === antes) {
+      const busca = Array.from((campo.closest('form, .row, .card, div') || document).querySelectorAll('button, a'))
+        .find((b) => visivel(b) && /^(buscar|filtrar|pesquisar|ok|ir)$/i.test(txt(b)))
+      if (busca) { clicar(busca, 'o botão de busca da data'); await esperar(300); await esperarQuieto(700, 10000) }
+    }
+  }
+
+  function assinaturaAgenda() {
+    return encontrarHorarios().map((h) => txt(h.slot)).join('|').slice(0, 5000)
+  }
+
+  // ── Leitura da agenda ────────────────────────────────────────────────────
+  // Cada horário da agenda começa com a hora. O "bloco do horário" é o maior
+  // ancestral que contém UMA hora só.
+  function encontrarHorarios() {
+    const nos = []
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    let anteriorTexto = ''
+    let anteriorEraHora = false
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const v = n.nodeValue
+      if (!v || !v.trim()) continue
+      const pai = n.parentElement
+      const m = v.match(RX_HORA)
+      const ehHora = !!m && !!pai && !pai.closest('script, style, select, option, input, textarea, .modal, [role=dialog], nav, header')
+        && visivel(pai)
+      if (ehHora) {
+        // "09:00" "-" "10:00" em nós separados: o segundo é o FIM do primeiro,
+        // não um horário livre.
+        if (anteriorEraHora && /(-|–|às|as|até|ate|\ba)\s*$/i.test(anteriorTexto) && nos.length) {
+          nos[nos.length - 1].fim = `${m[1].padStart(2, '0')}:${m[2]}`
+        } else {
+          nos.push({ no: n, hora: `${m[1].padStart(2, '0')}:${m[2]}`, fim: m[3] ? `${m[3].padStart(2, '0')}:${m[4]}` : null })
+        }
+        anteriorEraHora = true
+        anteriorTexto = ''
+      } else {
+        if (/^\s*(-|–|às|as|até|ate|a)\s*$/i.test(v)) { anteriorTexto = v; continue }
+        anteriorEraHora = false
+        anteriorTexto = v
+      }
+    }
+    const conta = (el) => { let c = 0; for (const x of nos) if (el.contains(x.no)) c++; return c }
+    for (const x of nos) {
+      let slot = x.no.parentElement
+      while (slot.parentElement && slot.parentElement !== document.body && conta(slot.parentElement) === 1) slot = slot.parentElement
+      x.slot = slot
+    }
+    return nos
+  }
+
+  function ehRosa(el) {
+    for (let e = el, i = 0; e && i < 3; e = e.firstElementChild, i++) {
+      const m = getComputedStyle(e).backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/)
+      if (!m) continue
+      const [r, g, b, a] = [Number(m[1]), Number(m[2]), Number(m[3]), m[4] == null ? 1 : Number(m[4])]
+      if (a < 0.2) continue
+      if (r > 150 && r - g > 20 && r - b > 5 && b >= g - 10) return true
+    }
+    return false
+  }
+
+  function classificar(x) {
+    const linhas = (x.slot.innerText || '').split('\n').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean)
+    // Tira a hora (e o fim) do texto.
+    const resto = linhas.map((l) => l.replace(RX_HORA, '').trim()).filter((l) => l && !/^(-|–|às|até)$/i.test(l))
+    const juntos = resto.join(' ')
+    const classes = [x.slot, ...x.slot.querySelectorAll('*')].map((e) => String(e.className?.baseVal ?? e.className ?? '')).join(' ')
+    const rosa = ehRosa(x.slot)
+    const marcaBloqueio = /bloq|block|lock|indispon/i.test(classes)
+    const base = { hora: x.hora, fim: x.fim || null }
+
+    const tel = juntos.match(RX_TEL)
+    if (tel) {
+      const semTel = resto.map((l) => l.replace(RX_TEL, '').trim()).filter(Boolean)
+      let nome = semTel[0] || ''
+      let servico = semTel.slice(1).join(' | ')
+      if (resto.length === 1) {
+        const [antes, depois] = juntos.split(tel[0])
+        nome = (antes || '').trim()
+        servico = (depois || '').trim()
+      }
+      return { ...base, estado: 'ocupado', nome: nome.replace(/[-–|•]+$/, '').trim(), telefone: tel[0].trim(), servico }
+    }
+    if (!juntos || /^(livre|dispon[ií]vel|\+|agendar)$/i.test(juntos)) {
+      if (rosa || marcaBloqueio) return { ...base, estado: 'bloqueado', nome: '' }
+      return { ...base, estado: 'livre' }
+    }
+    if (rosa || marcaBloqueio || /bloque|almo|avulso|folga|indispon|fechad|ausen/i.test(juntos)) {
+      return { ...base, estado: 'bloqueado', nome: juntos.replace(/bloqueado:?/i, '').trim() || juntos }
+    }
+    // Tem texto, sem telefone e sem cara de bloqueio: não é livre, e não dá pra
+    // dizer o que é. Na conta de "cabe", isso conta como ocupado.
+    return { ...base, estado: 'desconhecido', nome: juntos }
+  }
+
+  function nomeDoCabecalho(col, slots) {
+    // 1) Texto da coluna que não pertence a nenhum horário.
+    const w = document.createTreeWalker(col, NodeFilter.SHOW_TEXT)
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const t = n.nodeValue.replace(/\s+/g, ' ').trim()
+      if (!t || !/[a-zA-ZÀ-ÿ]/.test(t) || t.length > 40) continue
+      if (slots.some((s) => s.contains(n))) continue
+      if (!visivel(n.parentElement)) continue
+      return t
+    }
+    // 2) O texto visível logo acima da coluna, alinhado com ela.
+    const r = slots[0].getBoundingClientRect()
+    const meio = (r.left + r.right) / 2
+    let melhor = null
+    for (const el of document.querySelectorAll('th, td, div, span, h1, h2, h3, h4, h5, h6, p, strong, b')) {
+      if (el.children.length) continue
+      const t = txt(el)
+      if (!t || !/[a-zA-ZÀ-ÿ]/.test(t) || t.length > 40 || RX_HORA.test(t) || !visivel(el)) continue
+      const e = el.getBoundingClientRect()
+      if (e.bottom > r.top + 2 || meio < e.left || meio > e.right) continue
+      if (!melhor || e.bottom > melhor.b) melhor = { t, b: e.bottom }
+    }
+    return melhor?.t || ''
+  }
+
+  // Agrupa os horários em colunas (uma por barbeiro).
+  function agruparColunas(nos) {
+    const grupos = new Map()
+    const add = (chave, x, nomeFn) => {
+      if (!grupos.has(chave)) grupos.set(chave, { nomeFn, itens: [] })
+      grupos.get(chave).itens.push(x)
+    }
+    const slotsDe = (el) => nos.filter((x) => el.contains(x.slot))
+    const horasUnicas = (lista) => new Set(lista.map((x) => x.hora)).size === lista.length
+
+    for (const x of nos) {
+      const td = x.slot.closest('td, th')
+      if (td) {
+        const tabela = td.closest('table')
+        const idx = td.cellIndex
+        add(`t:${idx}:${[...document.querySelectorAll('table')].indexOf(tabela)}`, x, () => {
+          const cab = tabela.querySelector('thead tr') || tabela.querySelector('tr')
+          return txt(cab?.children[idx]) || ''
+        })
+        continue
+      }
+      let col = x.slot
+      while (col.parentElement && col.parentElement !== document.body && horasUnicas(slotsDe(col.parentElement))) col = col.parentElement
+      add(col, x, () => nomeDoCabecalho(col, slotsDe(col).map((s) => s.slot)))
+    }
+
+    let colunas = [...grupos.values()]
+    // Se cada horário virou uma coluna, as linhas são por HORA (não por
+    // barbeiro). Aí as colunas saem da posição na tela.
+    if (colunas.length > 1 && colunas.every((c) => c.itens.length === 1)) {
+      const porX = []
+      for (const x of nos) {
+        const r = x.slot.getBoundingClientRect()
+        let g = porX.find((p) => Math.abs(p.x - r.left) < 10)
+        if (!g) { g = { x: r.left, itens: [] }; porX.push(g) }
+        g.itens.push(x)
+      }
+      porX.sort((a, b) => a.x - b.x)
+      colunas = porX.map((g) => ({ itens: g.itens, nomeFn: () => nomeDoCabecalho(document.body, g.itens.map((s) => s.slot)) }))
+    }
+    return colunas
+  }
+
+  let ultimoMapa = new Map() // "barbeiro|hora" → elemento do horário
+  let ultimaLeitura = null
+
+  function lerAgendaAtual() {
+    const nos = encontrarHorarios()
+    const colunas = agruparColunas(nos)
+    const mapa = new Map()
+    const barbeiros = colunas.map((c, i) => {
+      const nome = (c.nomeFn() || `Coluna ${i + 1}`).trim()
+      const horarios = c.itens.map((x) => {
+        mapa.set(`${R.normNome(nome)}|${x.hora}`, x.slot)
+        return classificar(x)
+      }).sort((a, b) => R.paraMin(a.hora) - R.paraMin(b.hora))
+      return { nome, horarios }
+    })
+    ultimoMapa = mapa
+    return barbeiros
+  }
+
+  async function lerAgenda(dia) {
+    checarConexao()
+    await definirData(dia)
+    const barbeiros = lerAgendaAtual()
+    ultimaLeitura = { dia, barbeiros }
+    return { dia, barbeiros }
+  }
+
+  async function recarregarDia(dia) {
+    await definirData(dia, true)
+    const barbeiros = lerAgendaAtual()
+    ultimaLeitura = { dia, barbeiros }
+    return { dia, barbeiros }
+  }
+
+  function acharBarbeiro(barbeiros, nome) {
+    const alvo = R.normNome(nome)
+    const iguais = barbeiros.filter((b) => R.normNome(b.nome) === alvo)
+    if (iguais.length === 1) return iguais[0]
+    const parecidos = barbeiros.filter((b) => R.normNome(b.nome).includes(alvo) || alvo.includes(R.normNome(b.nome)))
+    return parecidos.length === 1 ? parecidos[0] : null
+  }
+
+  function verificar() {
+    if (!/agendas\.link$/.test(location.hostname)) return { ok: false, motivo: 'Esta aba não é o Agenda Serviço.' }
+    if (!/\/agenda\//.test(location.pathname)) return { ok: false, motivo: 'Abra a tela da Agenda (agenda.php) nesta aba.' }
+    if (conexaoDuplicada()) return { ok: false, motivo: 'Apareceu "Existem conexões diferentes abertas".', codigo: 'conexao_duplicada' }
+    if (!campoData()) return { ok: false, motivo: 'Não achei o campo de data. A sessão está logada e na tela da agenda?' }
+    return { ok: true }
+  }
+
+  // ── Formulário de agendamento ────────────────────────────────────────────
+  function botaoAgendarVisivel() {
+    return Array.from(document.querySelectorAll('button, a, input[type=submit], input[type=button], [role=button]'))
+      .find((b) => visivel(b) && norm(txt(b) || b.value) === 'agendar') || null
+  }
+  function acharFormulario() {
+    const botao = botaoAgendarVisivel()
+    if (!botao) return null
+    let raiz = botao.closest('.modal-content, .modal, [role=dialog], .swal2-popup, form')
+    if (!raiz) {
+      raiz = botao.parentElement
+      while (raiz && raiz !== document.body && raiz.querySelectorAll('input').length < 2) raiz = raiz.parentElement
+    }
+    return raiz && raiz !== document.body ? { raiz, botao } : null
+  }
+
+  function rotuloDoCampo(input) {
+    const partes = [input.name, input.id, input.placeholder, input.getAttribute('aria-label')]
+    if (input.id) {
+      const lab = document.querySelector(`label[for="${CSS.escape(input.id)}"]`)
+      if (lab) partes.push(txt(lab))
+    }
+    const lab = input.closest('label')
+    if (lab) partes.push(txt(lab))
+    const anterior = input.previousElementSibling
+    if (anterior && !anterior.matches('input')) partes.push(txt(anterior))
+    const grupo = input.closest('.form-group, .input-group, .col, [class*=col-]')
+    const labGrupo = grupo?.querySelector('label')
+    if (labGrupo) partes.push(txt(labGrupo))
+    return norm(partes.filter(Boolean).join(' '))
+  }
+  function campoTexto(raiz, rx, evitar) {
+    return Array.from(raiz.querySelectorAll('input, textarea'))
+      .filter((i) => visivel(i) && !/^(checkbox|radio|hidden|submit|button|date)$/i.test(i.type))
+      .find((i) => { const r = rotuloDoCampo(i); return rx.test(r) && !(evitar && evitar.test(r)) }) || null
+  }
+
+  function interruptor(raiz, rxRotulo) {
+    const rotulos = Array.from(raiz.querySelectorAll('label, span, div, p, small, strong'))
+      .filter((el) => visivel(el) && rxRotulo.test(norm(txt(el))) && txt(el).length < 40)
+    for (const r of rotulos) {
+      const alvo = (r.matches('label') && r.control)
+        || r.querySelector('input[type=checkbox]')
+        || r.parentElement?.querySelector('input[type=checkbox]')
+        || r.parentElement?.parentElement?.querySelector('input[type=checkbox]')
+      if (alvo) return { input: alvo, rotulo: r }
+      const sw = r.parentElement?.querySelector('[role=switch], [aria-checked]')
+      if (sw) return { input: sw, rotulo: r }
+    }
+    return null
+  }
+  const ligado = (x) => x.input.matches('input') ? x.input.checked : x.input.getAttribute('aria-checked') === 'true'
+
+  // Lista "Adicionar serviço"
+  function acharLista() {
+    const titulo = Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6, div, span, p, strong, label'))
+      .find((el) => visivel(el) && el.children.length <= 1 && norm(txt(el)) === 'adicionar servico')
+    if (!titulo) return null
+    let raiz = titulo.parentElement
+    while (raiz && raiz !== document.body && !(raiz.querySelector('input') && /R\$/.test(raiz.textContent))) raiz = raiz.parentElement
+    return raiz && raiz !== document.body ? raiz : null
+  }
+
+  // Linhas da lista: menor bloco que tem um preço (R$) e um nome.
+  function linhasDaLista(lista) {
+    const precos = Array.from(lista.querySelectorAll('*')).filter((el) => el.children.length === 0 && /R\$\s*\d/.test(el.textContent) && visivel(el))
+    const linhas = []
+    for (const p of precos) {
+      let linha = p.parentElement
+      while (linha && linha !== lista && !temNome(linha, p)) linha = linha.parentElement
+      if (!linha || linha === lista) continue
+      if (linhas.some((l) => l.el === linha)) continue
+      const folhas = Array.from(linha.querySelectorAll('*')).filter((e) => e.children.length === 0 && visivel(e)).map(txt).filter(Boolean)
+      const nome = folhas.find((t) => /[a-zA-ZÀ-ÿ]{2}/.test(t) && !/R\$/.test(t) && R.duracaoEmMin(t) == null)
+      const durTxt = folhas.find((t) => !/R\$/.test(t) && R.duracaoEmMin(t) != null && t !== nome)
+      linhas.push({ el: linha, nome: nome || '', duracao: durTxt ? R.duracaoEmMin(durTxt) : null })
+    }
+    return linhas
+  }
+  function temNome(el, preco) {
+    return Array.from(el.querySelectorAll('*')).some((e) => e !== preco && e.children.length === 0
+      && /[a-zA-ZÀ-ÿ]{2}/.test(e.textContent) && !/R\$/.test(e.textContent) && R.duracaoEmMin(e.textContent) == null)
+  }
+
+  function botaoMais(raiz) {
+    return Array.from(raiz.querySelectorAll('button, a, [role=button], span, i'))
+      .filter(visivel)
+      .find((b) => txt(b) === '+'
+        || /adicionar servi/i.test(`${b.title} ${b.getAttribute('aria-label') || ''}`)
+        || (/(fa|bi|mdi|icon)-?plus/i.test(String(b.className)) && txt(b).length <= 2)) || null
+  }
+
+  // Serviços que estão no formulário agora (com base no catálogo lido da lista).
+  // O texto do chip pode vir com duração/preço/"x" grudados: "CABELO - 30min ×".
+  const RX_SOBRA_CHIP = /^[\s\-–|•()×x✕]*((\d[\d:,.]*\s*(min|h|m)?)|(R\$\s*[\d.,]+)|[\s\-–|•()×x✕])*$/i
+  function nomeDoChip(texto, nomes) {
+    const t = R.normServico(texto)
+    let melhor = null
+    for (const n of nomes) {
+      if ((t === n || (t.startsWith(n) && RX_SOBRA_CHIP.test(t.slice(n.length)))) && (!melhor || n.length > melhor.length)) melhor = n
+    }
+    return melhor
+  }
+
+  function servicosNoFormulario(raiz, catalogo) {
+    const nomes = catalogo.map(R.normServico)
+    const lista = acharLista()
+    const fora = (el) => !(lista && lista.contains(el)) && !el.closest('input, select, textarea, option')
+    const achados = []
+    for (const el of raiz.querySelectorAll('*')) {
+      if (el.children.length !== 0 || !visivel(el) || !fora(el)) continue
+      const n = nomeDoChip(txt(el), nomes)
+      if (n) achados.push({ nome: n, el })
+    }
+    // Um serviço pré-marcado que não apareceu na lista não seria reconhecido
+    // pelo nome. Os "irmãos" de um chip conhecido (mesma tag, mesmo pai) são
+    // chips também: entram com o texto que tiverem, e aí não batem com o pedido.
+    const vistos = new Set(achados.map((a) => a.el))
+    for (const a of achados.slice()) {
+      let chip = a.el
+      while (chip.parentElement && chip.parentElement !== raiz && txt(chip.parentElement).length <= 80
+        && chip.parentElement.querySelectorAll('input').length === 0) chip = chip.parentElement
+      const pai = chip.parentElement
+      if (!pai) continue
+      for (const irmao of pai.children) {
+        if (irmao === chip || irmao.tagName !== chip.tagName || !visivel(irmao) || !fora(irmao)) continue
+        if ([...vistos].some((v) => irmao.contains(v))) continue
+        if (irmao.querySelector('input, select, textarea')) continue
+        const t = txt(irmao).replace(/[×✕]\s*$/, '').trim()
+        if (!t || !/[a-zA-ZÀ-ÿ]{3}/.test(t) || t.length > 80) continue
+        if (/^(servicos?|servico\(s\)|nome|telefone|recorrente|bloquear horario|agendar|adicionar servico|cliente)\s*:?$/.test(norm(t))) continue
+        const folha = Array.from(irmao.querySelectorAll('*')).find((e) => e.children.length === 0 && /[a-zA-ZÀ-ÿ]{3}/.test(e.textContent)) || irmao
+        vistos.add(folha)
+        achados.push({ nome: nomeDoChip(t, nomes) || R.normServico(t), el: folha })
+      }
+    }
+    return achados
+  }
+
+  function controleRemover(chip) {
+    let no = chip
+    for (let i = 0; i < 3 && no && no.parentElement; i++, no = no.parentElement) {
+      if (txt(no.parentElement).length > 120) break
+      const c = Array.from(no.parentElement.querySelectorAll('button, a, span, i, [role=button]')).find((b) => visivel(b) && (
+        /^(×|x|✕|✖)$/i.test(txt(b))
+        || /(close|remove|times|xmark|fa-x\b|btn-remove)/i.test(String(b.className))
+        || /remover|tirar/i.test(`${b.title} ${b.getAttribute('aria-label') || ''}`)))
+      if (c) return c
+    }
+    return null
+  }
+
+  async function fecharLista() {
+    const lista = acharLista()
+    if (!lista) return
+    const fechar = Array.from(lista.querySelectorAll('button, a, span, [role=button]')).find((b) => visivel(b) && (
+      /^(×|fechar|voltar|cancelar)$/i.test(txt(b)) || /close/i.test(String(b.className)) || /fechar|close/i.test(b.getAttribute('aria-label') || '')))
+    if (fechar) clicar(fechar, 'o botão de fechar a lista de serviços')
+    await esperarAte(() => !acharLista(), 3000)
+  }
+
+  async function escolherServico(form, servico, checar) {
+    checar()
+    const mais = botaoMais(form.raiz)
+    clicar(mais, 'o botão "+" de adicionar serviço')
+    const lista = await esperarAte(acharLista, 5000)
+    if (!lista) throw new ErroFonte('A lista "Adicionar serviço" não abriu.')
+    await esperarQuieto(400, 4000)
+
+    const catalogo = linhasDaLista(lista).map((l) => l.nome).filter(Boolean)
+    const busca = Array.from(lista.querySelectorAll('input')).find((i) => visivel(i) && !/checkbox|radio|hidden/.test(i.type))
+    if (busca) { preencher(busca, servico); await esperar(250); await esperarQuieto(400, 4000) }
+
+    const alvo = R.normServico(servico)
+    const linhas = linhasDaLista(lista).filter((l) => R.normServico(l.nome) === alvo)
+    if (linhas.length === 0) { await fecharLista(); throw new ErroFonte(`O serviço "${servico}" não está na lista desse barbeiro.`, 'recusado') }
+    const durs = new Set(linhas.map((l) => l.duracao))
+    if (durs.size > 1) { await fecharLista(); throw new ErroFonte(`A lista tem "${servico}" com durações diferentes; não sei qual escolher.`) }
+    const duracao = linhas[0].duracao
+    if (!(duracao > 0)) { await fecharLista(); throw new ErroFonte(`Não consegui ler a duração de "${servico}" na lista.`) }
+
+    checar()
+    clicar(linhas[0].el, `o serviço "${servico}" na lista`)
+    await esperarAte(() => !acharLista(), 4000)
+    if (acharLista()) await fecharLista()
+    await esperarQuieto(400, 3000)
+    return { duracao, catalogo: [...new Set([...catalogo, linhas[0].nome])] }
+  }
+
+  async function prepararAgendamento(pedido, checar = () => {}) {
+    checar()
+    if (acharFormulario()) throw new ErroFonte('Já existe um formulário aberto no painel. Feche ele e peça de novo.')
+    const leitura = ultimaLeitura
+    if (!leitura || leitura.dia !== pedido.dia) throw new ErroFonte('Agenda do dia não lida antes de abrir o formulário.')
+    const barb = acharBarbeiro(leitura.barbeiros, pedido.barbeiro)
+    if (!barb) throw new ErroFonte(`Não achei o barbeiro "${pedido.barbeiro}" na agenda.`, 'recusado')
+    const h = barb.horarios.find((x) => x.hora === pedido.hora)
+    if (!h || h.estado !== 'livre') throw new ErroFonte(`O horário ${pedido.hora} não está livre.`, 'recusado')
+    const slot = ultimoMapa.get(`${R.normNome(barb.nome)}|${pedido.hora}`)
+
+    clicar(slot, `o horário ${pedido.hora} de ${barb.nome}`)
+    let form = await esperarAte(acharFormulario, 4000)
+    if (!form) {
+      // Alguns painéis escutam o clique só no texto da hora.
+      const alvo = Array.from(slot.querySelectorAll('*')).find((e) => e.children.length === 0 && RX_HORA.test(e.textContent)) || slot
+      for (const tipo of ['mousedown', 'mouseup']) alvo.dispatchEvent(new MouseEvent(tipo, { bubbles: true }))
+      clicar(alvo, `o horário ${pedido.hora}`)
+      form = await esperarAte(acharFormulario, 4000)
+    }
+    if (!form) throw new ErroFonte('O formulário de agendamento não abriu ao clicar no horário.')
+
+    // Se o formulário mostra o nome de OUTRO barbeiro e não o escolhido, para.
+    const tf = norm(txt(form.raiz))
+    const outros = leitura.barbeiros.filter((b) => b !== barb && b.nome.length > 2 && tf.includes(norm(b.nome)))
+    if (outros.length && !tf.includes(norm(barb.nome))) {
+      const sessao = { form }
+      await desistir(sessao)
+      throw new ErroFonte(`O formulário abriu para ${outros[0].nome}, não para ${barb.nome}.`)
+    }
+
+    const sessao = { form, barbeiro: barb.nome, catalogo: [] }
+    const duracoes = {}
+    for (const s of pedido.servicos) {
+      const r = await escolherServico(form, s, checar)
+      duracoes[R.normServico(s)] = r.duracao
+      sessao.catalogo = [...new Set([...sessao.catalogo, ...r.catalogo])]
+    }
+
+    // Tira o que veio marcado e não foi pedido (ex.: LIMPEZA DE PELE PROFUNDA).
+    const pedidos = pedido.servicos.map(R.normServico)
+    for (let volta = 0; volta < 5; volta++) {
+      const agora = servicosNoFormulario(form.raiz, sessao.catalogo)
+      const contagem = {}
+      const sobra = agora.find((c) => {
+        contagem[c.nome] = (contagem[c.nome] || 0) + 1
+        return !pedidos.includes(c.nome) || contagem[c.nome] > 1
+      })
+      if (!sobra) break
+      checar()
+      const x = controleRemover(sobra.el)
+      if (!x) throw new ErroFonte(`Não consegui tirar o serviço "${sobra.nome}" do formulário.`)
+      clicar(x, `o "x" do serviço ${sobra.nome}`)
+      await esperar(300)
+      await esperarQuieto(400, 3000)
+    }
+    const naTela = servicosNoFormulario(form.raiz, sessao.catalogo).map((c) => c.nome)
+    if (!R.mesmosServicos(naTela, pedidos)) {
+      throw new ErroFonte(`Serviços no formulário (${naTela.join(', ') || 'nenhum'}) não batem com o pedido (${pedidos.join(', ')}).`)
+    }
+    return { duracoes, catalogo: sessao.catalogo, sessao }
+  }
+
+  async function confirmarAgendamento(sessao, pedido, checar = () => {}) {
+    const form = acharFormulario()
+    if (!form || form.raiz !== sessao.form.raiz) throw new ErroFonte('O formulário fechou antes de agendar.')
+    checar()
+
+    const tel = campoTexto(form.raiz, /telefone|celular|fone|whats/)
+    const nome = campoTexto(form.raiz, /nome|cliente/, /telefone|celular|fone|whats|servi/)
+    if (!tel) throw new ErroFonte('Não achei o campo Telefone.')
+    if (!nome) throw new ErroFonte('Não achei o campo Nome.')
+    // Telefone primeiro: se o painel completar o nome pelo cadastro, o nome
+    // digitado depois prevalece.
+    preencher(tel, pedido.telefone)
+    await esperar(800)
+    await esperarQuieto(400, 3000)
+    preencher(nome, pedido.nome)
+    await esperar(300)
+    if (R.normNome(nome.value) !== R.normNome(pedido.nome)) throw new ErroFonte(`O campo Nome ficou "${nome.value}".`)
+    if (!R.mesmoTelefone(tel.value, pedido.telefone)) throw new ErroFonte(`O campo Telefone ficou "${tel.value}".`)
+
+    const rec = interruptor(form.raiz, /^recorrente$/)
+    if (!rec) throw new ErroFonte('Não achei o "Recorrente" pra conferir se está desligado.')
+    if (ligado(rec)) {
+      clicar(rec.input.matches('input') && !visivel(rec.input) ? rec.rotulo : rec.input, 'o "Recorrente" (pra desligar)')
+      await esperar(300)
+      if (ligado(rec)) throw new ErroFonte('O "Recorrente" continua ligado.')
+    }
+    const bloq = interruptor(form.raiz, /^bloquear horario$/)
+    if (bloq && ligado(bloq)) throw new ErroFonte('"Bloquear horário" está marcado no formulário. Não vou mexer nele.')
+
+    const naTela = servicosNoFormulario(form.raiz, sessao.catalogo).map((c) => c.nome)
+    if (!R.mesmosServicos(naTela, pedido.servicos)) throw new ErroFonte('Os serviços do formulário mudaram depois de preencher.')
+
+    // Última checagem (prazo, parada, conexão) e UM clique.
+    checar()
+    checarConexao()
+    const botao = form.botao
+    if (PROIBIDO.test(rotulo(botao))) throw new ErroFonte('Botão Agendar com rótulo inesperado.', 'seguranca')
+    botao.scrollIntoView({ block: 'center' })
+    botao.click()
+    return { clicou: true }
+  }
+
+  async function desistir(sessao) {
+    await fecharLista().catch(() => {})
+    const form = acharFormulario()
+    if (!form) return true
+    const fechar = Array.from(form.raiz.querySelectorAll('button, a, span, [role=button], [data-dismiss], [data-bs-dismiss]'))
+      .find((b) => visivel(b) && (
+        b.matches('[data-dismiss=modal], [data-bs-dismiss=modal], .close, .btn-close')
+        || /^(×|fechar|cancelar)$/i.test(txt(b))
+        || /fechar|close/i.test(b.getAttribute('aria-label') || '')))
+    try {
+      if (fechar) clicar(fechar, 'o botão de fechar o formulário')
+      else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    } catch { /* segurança recusou: deixa aberto */ }
+    return !!(await esperarAte(() => !acharFormulario(), 3000))
+  }
+
+  // ── Diagnóstico (estrutura, com telefones mascarados) ────────────────────
+  function diagnosticar() {
+    const mascara = (s) => String(s || '').replace(/\d{4,}/g, (d) => '•'.repeat(d.length - 2) + d.slice(-2))
+    const corta = (s, n = 80) => { const t = mascara(String(s || '').replace(/\s+/g, ' ').trim()); return t.length > n ? t.slice(0, n) + '…' : t }
+    const L = []
+    L.push('=== DIAGNÓSTICO DA AGENDA ===', 'url: ' + location.pathname, 'conexão duplicada na tela: ' + conexaoDuplicada())
+    const c = campoData()
+    L.push(c ? `campo de data: type=${c.type} id=${c.id} name=${c.name} valor=${c.value}` : 'campo de data: NÃO ACHADO')
+    const nos = encontrarHorarios()
+    L.push(`horários achados: ${nos.length}`)
+    let barbeiros = []
+    try { barbeiros = lerAgendaAtual() } catch (e) { L.push('erro lendo: ' + e.message) }
+    L.push(`colunas: ${barbeiros.length}`)
+    for (const b of barbeiros.slice(0, 10)) {
+      const cont = {}
+      for (const h of b.horarios) cont[h.estado] = (cont[h.estado] || 0) + 1
+      L.push(`  [${corta(b.nome, 30)}] ${b.horarios.length} horários ${JSON.stringify(cont)}`)
+      for (const h of b.horarios.filter((x) => x.estado !== 'livre').slice(0, 4)) {
+        L.push(`     ${h.hora} ${h.estado}: ${corta([h.nome, h.telefone, h.servico].filter(Boolean).join(' / '), 70)}`)
+      }
+    }
+    if (nos[0]) {
+      const s = nos[0].slot
+      L.push('', 'exemplo de horário:', `  tag=${s.tagName} class=${corta(s.className, 80)} fundo=${getComputedStyle(s).backgroundColor}`)
+      L.push(`  pai: tag=${s.parentElement?.tagName} class=${corta(s.parentElement?.className, 80)} filhos=${s.parentElement?.children.length}`)
+      L.push(`  html: ${corta(s.outerHTML, 300)}`)
+    }
+    const form = acharFormulario()
+    L.push('', 'formulário aberto: ' + !!form)
+    if (form) {
+      for (const i of form.raiz.querySelectorAll('input, select, textarea')) {
+        if (!visivel(i) && i.type !== 'checkbox') continue
+        L.push(`  campo ${i.tagName.toLowerCase()} type=${i.type} rótulo="${corta(rotuloDoCampo(i), 50)}" checked=${i.checked}`)
+      }
+      for (const b of form.raiz.querySelectorAll('button, a, [role=button]')) {
+        if (visivel(b)) L.push(`  botão "${corta(txt(b) || b.title || b.className, 40)}"`)
+      }
+      L.push(`  texto: ${corta(txt(form.raiz), 300)}`)
+    }
+    const lista = acharLista()
+    L.push('', 'lista "Adicionar serviço" aberta: ' + !!lista)
+    if (lista) for (const l of linhasDaLista(lista).slice(0, 10)) L.push(`  ${corta(l.nome, 40)} | duração=${l.duracao}`)
+    return L.join('\n')
+  }
+
+  globalThis.FonteAgenda = {
+    nome: 'painel',
+    ErroFonte,
+    verificar,
+    conexaoDuplicada,
+    lerAgenda,
+    recarregarDia,
+    acharBarbeiro,
+    prepararAgendamento,
+    confirmarAgendamento,
+    desistir,
+    formularioAberto: () => !!acharFormulario(),
+    diagnosticar,
+  }
+})()

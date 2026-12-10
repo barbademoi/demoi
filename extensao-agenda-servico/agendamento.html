@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    :root { color-scheme: dark; }
+    body { width: 380px; margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0F1117; color: #EEF0F6; }
+    .wrap { padding: 14px 16px 18px; }
+    h1 { font-size: 15px; margin: 0 0 2px; }
+    h2 { font-size: 13px; margin: 0 0 8px; }
+    p.sub { font-size: 12px; color: #8B8FA8; margin: 0 0 12px; line-height: 1.4; }
+    a.voltar { color: #8B8FA8; font-size: 12px; text-decoration: none; display: inline-block; margin-bottom: 8px; }
+    section { border: 1px solid #1E2028; border-radius: 12px; padding: 12px; margin-top: 12px; }
+    label { display: block; font-size: 11px; color: #8B8FA8; margin: 8px 0 3px; }
+    input, select, textarea { width: 100%; box-sizing: border-box; padding: 8px; border-radius: 8px; border: 1px solid #1E2028; background: #161820; color: #EEF0F6; font-size: 12px; font-family: inherit; }
+    .linha { display: flex; gap: 8px; } .linha > div { flex: 1; }
+    button { width: 100%; border: 0; border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+    button:disabled { opacity: .5; cursor: default; }
+    .prim { background: #D4A85A; color: #0F1117; }
+    .sec { background: #1E2028; color: #EEF0F6; }
+    .msg { margin-top: 10px; font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
+    .ok { color: #22C55E; } .err { color: #F87171; } .muted { color: #8B8FA8; }
+    .barb { margin-top: 10px; font-size: 12px; line-height: 1.5; }
+    .barb b { color: #D4A85A; }
+    .item { color: #C9CCDA; }
+    .hist { font-size: 11px; line-height: 1.45; border-top: 1px solid #1E2028; padding-top: 6px; margin-top: 6px; }
+    details summary { font-size: 12px; color: #8B8FA8; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="voltar" href="popup.html">← Voltar</a>
+    <h1>Teste de agendamento (painel)</h1>
+    <p class="sub">Usa a aba da <b>Agenda</b> do Agenda Serviço que já está aberta e logada.
+      Não abre outra aba e não guarda senha. Só aceita os telefones de teste cadastrados aqui.</p>
+    <div id="aba" class="msg muted">Procurando a aba do painel…</div>
+
+    <section>
+      <h2>Ler agenda</h2>
+      <label>Dia</label>
+      <input id="lerDia" type="date" />
+      <button class="sec" id="ler" type="button">Ler agenda</button>
+      <div id="lerMsg" class="msg muted"></div>
+      <div id="agenda"></div>
+    </section>
+
+    <section>
+      <h2>Agendar teste</h2>
+      <div class="linha">
+        <div><label>Dia</label><input id="agDia" type="date" /></div>
+        <div><label>Horário</label><input id="agHora" type="time" step="300" /></div>
+      </div>
+      <label>Barbeiro</label>
+      <input id="agBarbeiro" list="listaBarbeiros" placeholder="leia a agenda pra sugerir" />
+      <datalist id="listaBarbeiros"></datalist>
+      <label>Serviço</label>
+      <input id="agServico" list="listaServicos" placeholder="ex.: CABELO CLUBE" />
+      <label>Adicional (opcional)</label>
+      <input id="agAdicional" list="listaServicos" placeholder="deixe em branco se não tiver" />
+      <datalist id="listaServicos">
+        <option value="CABELO CLUBE"></option>
+        <option value="BARBA CLUBE"></option>
+        <option value="CABELO + BARBA CLUBE"></option>
+      </datalist>
+      <div class="linha">
+        <div><label>Nome</label><input id="agNome" /></div>
+        <div><label>Telefone</label><input id="agTelefone" inputmode="tel" placeholder="(11) 98888-7777" /></div>
+      </div>
+      <button class="prim" id="agendar" type="button">Agendar teste</button>
+      <button class="sec" id="parar" type="button" hidden>Parar (só antes de clicar em Agendar)</button>
+      <div id="agMsg" class="msg muted">O pedido vale 2 minutos a partir do clique.</div>
+    </section>
+
+    <section>
+      <h2>Telefones de teste</h2>
+      <p class="sub">Um por linha. Só esses podem ser usados no teste.</p>
+      <textarea id="telefones" rows="3" placeholder="(11) 98888-7777"></textarea>
+      <button class="sec" id="salvarTel" type="button">Salvar telefones</button>
+      <div id="telMsg" class="msg muted"></div>
+    </section>
+
+    <section>
+      <h2>Histórico</h2>
+      <button class="sec" id="copiarHist" type="button">Copiar tudo</button>
+      <textarea id="histTexto" hidden rows="6" style="margin-top:8px;font-family:monospace;font-size:10px"></textarea>
+      <div id="histMsg" class="msg muted"></div>
+      <div id="hist"></div>
+    </section>
+
+    <section>
+      <details>
+        <summary>Diagnóstico da agenda</summary>
+        <p class="sub" style="margin-top:8px">Se a leitura der errado: copie e mande pro suporte. Descreve como a
+          tela está montada (com os telefones mascarados). Com o formulário ou a lista de serviços aberta, descreve eles também.</p>
+        <button class="sec" id="diag" type="button">Copiar diagnóstico da agenda</button>
+        <textarea id="diagTexto" hidden rows="6" style="margin-top:8px;font-family:monospace;font-size:10px"></textarea>
+        <div id="diagMsg" class="msg muted"></div>
+      </details>
+    </section>
+  </div>
+  <script src="agenda/regras.js"></script>
+  <script src="agendamento.js"></script>
+</body>
+</html>
