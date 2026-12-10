@@ -15,7 +15,7 @@ import AtivarAvisos from '@/components/bm2/AtivarAvisos'
 import MeusApps from '@/components/apps/MeusApps'
 import { appsDaConta } from '@/lib/apps/conta'
 
-type ItemNovo = { href: string; rotulo: string; detalhe: string; icone: NomeIcone; chave?: 'resgates' }
+type ItemNovo = { href: string; rotulo: string; detalhe: string; icone: NomeIcone }
 
 const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
   {
@@ -30,9 +30,6 @@ const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
   {
     titulo: 'Equipe',
     itens: [
-      { href: '/v2/temporadas', rotulo: 'Temporadas', detalhe: 'Desafio de 2 a 4 semanas com prêmio', icone: 'trofeu' },
-      { href: '/v2/loja', rotulo: 'Loja de prêmios', detalhe: 'Os barbeiros trocam pontos por prêmios', icone: 'presente', chave: 'resgates' },
-      { href: '/v2/clima', rotulo: 'Clima da equipe', detalhe: 'Termômetro da semana e elogios entre colegas', icone: 'sol' },
       { href: '/v2/equipe?aba=niveis', rotulo: 'Níveis e missões', detalhe: 'Júnior, pleno e sênior de cada barbeiro', icone: 'nivel' },
       { href: '/v2/equipe?aba=ticket', rotulo: 'Ticket e produtos', detalhe: 'Ticket de cada um contra o da equipe', icone: 'grafico' },
     ],
@@ -40,7 +37,6 @@ const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
   {
     titulo: 'Negócio',
     itens: [
-      { href: '/v2/clube', rotulo: 'Saúde do clube', detalhe: 'Quem está para cancelar e quem sumiu', icone: 'estrela' },
       { href: '/v2/placar', rotulo: 'Placar dos 3 apps', detalhe: 'Meta, tarefas e vendas de cada barbeiro', icone: 'missao' },
       { href: '/v2/rede', rotulo: 'Rede', detalhe: 'Compare as suas unidades', icone: 'equipe' },
       { href: '/v2/pergunte', rotulo: 'Pergunte ao BarberMeta', detalhe: 'Respostas com os números da casa', icone: 'conversa' },
@@ -76,12 +72,10 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
     .order('nome')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin: any = createAdminClient()
-  const [{ data: cfg }, { count: resgatesPendentes }, apps] = await Promise.all([
+  const [{ data: cfg }, apps] = await Promise.all([
     admin.from('bm2_barbearias').select('tv_token, tv_mostrar_valores').eq('barbearia_id', b.id).maybeSingle(),
-    admin.from('bm2_resgates').select('id', { count: 'exact', head: true }).eq('barbearia_id', b.id).eq('status', 'pedido'),
     appsDaConta(user.id).catch(() => null),
   ])
-  const contagens: Record<string, number> = { resgates: Number(resgatesPendentes) || 0 }
 
   const barbeiros = ((barbeirosRaw ?? []) as { id: string; nome: string; foto_url: string | null; link_codigo: string | null; tipo: string | null }[])
     .filter((x) => x.tipo !== 'recepcionista' && x.link_codigo)
@@ -107,22 +101,18 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
           <section key={g.titulo} className="b2-cartao overflow-hidden" aria-label={g.titulo}>
             <h2 className="px-4 pb-1 pt-4 font-semibold">{g.titulo}</h2>
             <ul className="divide-y divide-b2-borda">
-              {g.itens.map((a) => {
-                const n = a.chave ? contagens[a.chave] : 0
-                return (
-                  <li key={a.href}>
-                    <Link href={a.href} className="flex min-h-[56px] items-center gap-3 px-4 py-3 text-[14px]">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-b2-ouro/10 text-b2-ouro-texto"><Icone nome={a.icone} tamanho={18} /></span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium">{a.rotulo}</span>
-                        <span className="block text-[12px] text-b2-suave">{a.detalhe}</span>
-                      </span>
-                      {n > 0 && <span className="b2-num rounded-full bg-b2-ouro px-2 py-0.5 text-[12px] font-bold text-b2-sobre-ouro" aria-label={`${n} pedidos esperando`}>{n}</span>}
-                      <Icone nome="seta" tamanho={18} className="text-b2-fraco" />
-                    </Link>
-                  </li>
-                )
-              })}
+              {g.itens.map((a) => (
+                <li key={a.href}>
+                  <Link href={a.href} className="flex min-h-[56px] items-center gap-3 px-4 py-3 text-[14px]">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-b2-ouro/10 text-b2-ouro-texto"><Icone nome={a.icone} tamanho={18} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{a.rotulo}</span>
+                      <span className="block text-[12px] text-b2-suave">{a.detalhe}</span>
+                    </span>
+                    <Icone nome="seta" tamanho={18} className="text-b2-fraco" />
+                  </Link>
+                </li>
+              ))}
             </ul>
           </section>
         ))}

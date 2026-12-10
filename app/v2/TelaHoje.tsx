@@ -8,8 +8,8 @@ import Avatar from '@/components/bm2/Avatar'
 import Icone from '@/components/bm2/Icone'
 import type { PainelDono, BarbeiroPainel } from '@/lib/bm2/dono'
 import { nomeMes } from '@/lib/bm2/retrospectiva'
-import type { AnoPassado, DiagnosticoSalvo, TemporadaComRanking } from '@/lib/bm2/fase3'
-import { CartaoDiagnostico, CartaoAnoPassado, CartaoTemporadaDono } from '@/components/bm2/Fase3Dono'
+import type { AnoPassado, DiagnosticoSalvo } from '@/lib/bm2/fase3'
+import { CartaoDiagnostico, CartaoAnoPassado } from '@/components/bm2/Fase3Dono'
 import OfertaAppsCard from '@/components/apps/OfertaAppsCard'
 import CartaoPrimeirosPassos from '@/components/bm2/CartaoPrimeirosPassos'
 import type { ResumoPassos } from '@/lib/bm2/passos'
@@ -17,7 +17,6 @@ import type { ResumoPassos } from '@/lib/bm2/passos'
 export interface ExtrasHoje {
   diagnostico: DiagnosticoSalvo | null
   anoPassado: AnoPassado | null
-  temporada: TemporadaComRanking | null
   passos: ResumoPassos | null
 }
 
@@ -184,7 +183,6 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
           </Link>
         )}
 
-        <div className="order-5 lg:order-none"><CartaoTemporadaDono r={x.temporada} /></div>
         {/* ── Pergunte ── */}
         <section className="order-6 lg:order-none b2-cartao p-4" aria-labelledby="t-pergunte">
           <div className="mb-3 flex items-center gap-2">

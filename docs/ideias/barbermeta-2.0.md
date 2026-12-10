@@ -26,12 +26,12 @@ O que o dono mais reclama é ter que alimentar o sistema, e isso pesa mais em qu
 
 - **Comparativo entre barbearias.** "Sua barbearia está entre as 20% que mais vendem produto por atendimento." Anônimo, por faixa de tamanho da equipe.
 - **Missões, sequências e ranking de quem mais evoluiu.** Não só quem fatura mais: quem mais cresceu contra ele mesmo. Dá chance para o barbeiro novo.
-- **Temporadas da equipe.** Ciclos de 4 a 6 semanas com tema, placar zerado e prêmio no fim. Renova o interesse.
+- **Temporadas da equipe.** *Cortado em dez/2026.* Ciclos de 4 a 6 semanas com tema, placar zerado e prêmio no fim. Renova o interesse.
 - **Comemoração automática no celular.** Bateu a meta, recorde do mês ou sequência: aviso na hora para o barbeiro e para o dono.
 - **Meta dos sonhos.** O barbeiro escolhe um objetivo pessoal (moto, viagem, curso) com valor. A projeção que já existe mostra quanto falta e em quantos meses ele chega, no ritmo atual.
 - **Retrospectiva para compartilhar ("Wrapped").** Fim do mês e fim do ano, em imagem pronta para os stories: recorde, evolução, melhor semana. Cada post é propaganda do BarberMeta.
 - **Diagnóstico semanal com IA.** Toda segunda: 3 fatos da semana e 1 ação. Curto, no celular.
-- **Saúde do clube de assinatura.** Lançamento mensal simples: quantos assinantes, quantos entraram, quantos saíram e o valor. Mostra a tendência e o alerta de queda.
+- **Saúde do clube de assinatura.** *Cortado em dez/2026.* Lançamento mensal simples: quantos assinantes, quantos entraram, quantos saíram e o valor. Mostra a tendência e o alerta de queda.
 - **Ticket médio por barbeiro.** Quem atende muito e vende pouco, e quem vende bem e atende pouco.
 - QR Code e dados de cliente ficam de fora: quase não usamos QR, e os dados dos clientes já moram no sistema de gestão.
 
@@ -61,9 +61,9 @@ O que o dono mais reclama é ter que alimentar o sistema, e isso pesa mais em qu
 - **Onde está escapando dinheiro.** A IA aponta a diferença em reais: "o Lucas vende metade do produto por atendimento da equipe, são uns R$ 900 por mês".
 - **Produto por atendimento** como indicador fixo, por barbeiro. Referências de fornecedores (só para ter noção): salão saudável vende em produto de 10% a 15% do que fatura em serviço, e a maioria fica entre 4% e 6%.
 - **Placar único dos 3 apps.** Meta do BarberMeta, tarefas do Tarefix e vendas do Extrafix somando pontos num placar só, valendo também o comportamento (lançou em dia, fez as tarefas, ofereceu produto), não só o faturamento.
-- **Elogio entre colegas ("salve").** Cada barbeiro manda até 3 por semana para um colega, com o motivo. Pesquisa de RH (Strategic HR Review, 2024) liga o reconhecimento entre colegas a mais engajamento.
-- **Loja de prêmios.** Pontos trocados por prêmios que o dono escolhe (folga, produto, curso, giro na Brindoleta). Ponto que não troca por nada frustra mais do que motiva.
-- **Termômetro da equipe.** Uma pergunta por mês, de um toque e anônima ("como foi o seu mês?"), para avisar o dono cedo de quem pode estar querendo sair. Trocar barbeiro é o custo mais caro da barbearia.
+- **Elogio entre colegas ("salve").** *Cortado em dez/2026.* Cada barbeiro manda até 3 por semana para um colega, com o motivo. Pesquisa de RH (Strategic HR Review, 2024) liga o reconhecimento entre colegas a mais engajamento.
+- **Loja de prêmios.** *Cortado em dez/2026.* Pontos trocados por prêmios que o dono escolhe (folga, produto, curso, giro na Brindoleta). Ponto que não troca por nada frustra mais do que motiva.
+- **Termômetro da equipe.** *Cortado em dez/2026.* Uma pergunta por mês, de um toque e anônima ("como foi o seu mês?"), para avisar o dono cedo de quem pode estar querendo sair. Trocar barbeiro é o custo mais caro da barbearia.
 - **Meta sugerida do mês.** O BarberMeta sugere a meta de cada barbeiro pelo histórico e pela época do ano (dezembro forte, janeiro fraco). O dono só ajusta.
 - **Visão da rede.** Para quem tem unidades: ranking entre as unidades e a soma da rede numa tela.
 - **Ranking do clube por barbeiro.** Quem mais vende assinatura, ligado ao "+1 assinante" do Extrafix.
@@ -107,9 +107,9 @@ Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais es
 ## Fase 3 (no ar)
 
 - **Meta dos sonhos:** o barbeiro escolhe o que quer juntar e quanto guarda por mês. O dono vê e pode deixar um recado ou o bônus que ele define. Nada calcula comissão.
-- **Temporadas:** desafio de 2 a 4 semanas, por valor ou por evolução, com prêmio e ranking próprio.
+- **Temporadas:** *Cortado em dez/2026.* Desafio de 2 a 4 semanas, por valor ou por evolução, com prêmio e ranking próprio.
 - **Diagnóstico da semana:** toda segunda às 9h05, 3 fatos e 1 ação. Usa a IA e, se ela falhar, as regras. Avisa o dono no celular.
-- **Saúde do clube:** cadastro dos assinantes, quem está há 30 dias sem vir e quem cancelou.
+- **Saúde do clube:** *Cortado em dez/2026.* Cadastro dos assinantes, quem está há 30 dias sem vir e quem cancelou.
 - **Ticket e produto:** aba Ticket na Equipe, com quanto cada um ganharia subindo o ticket ao da equipe e os produtos por atendimento (do Extrafix).
 - **Ano passado:** o mesmo mês do ano anterior no Hoje e no Metas, comparando só números do mesmo tipo.
 - **Meta sugerida:** para o mês que vem, a partir dos últimos 3 meses e do mesmo mês do ano passado.
@@ -124,14 +124,23 @@ Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais es
   - **Quando a receita não serve** (linhas sem colunas fixas ou menos de 95% das linhas com valor lidas), cai na leitura em partes: o arquivo é cortado em pedaços de ~170 linhas, a tela manda cada um para `/api/bm2/ler-parte` (3 por vez), a IA copia os valores e o código soma (`lib/bm2/arquivoPartes.ts`). Custa uns R$ 0,03 por pedaço (uns R$ 0,30 num arquivo de 40 páginas), com teto de 200 pedaços por dia (tipo `ler_parte`). No teste, a lista corrida errou 2 de 6 pedaços (produto contado como serviço, linha pulada): por isso a receita vem primeiro.
   - **O que o arquivo longo traz a mais:** resumo por barbeiro (serviços, produtos, assinaturas, número de serviços, ticket e dias com movimento), a opção de somar ou não os produtos no faturamento, quem aparece no relatório e não está na equipe, e a curva do mês: ao salvar, o acumulado de cada dia vai para a foto do dia (`lancamentos_diarios`), só subindo e só dentro do mês.
 - **Placar dos 3 apps:** BarberMeta, Tarefix e Extrafix numa tabela só, com o vínculo de cada barbeiro.
-- **Elogio e termômetro:** o barbeiro elogia um colega e responde "como foi sua semana". O dono só vê a média, com 3 respostas ou mais.
-- **Loja de prêmios:** o dono cadastra prêmios em pontos, o barbeiro pede e o dono entrega ou recusa.
+- **Elogio e termômetro (clima da equipe):** *Cortado em dez/2026.* O barbeiro elogia um colega e responde "como foi sua semana". O dono só vê a média, com 3 respostas ou mais.
+- **Loja de prêmios:** *Cortado em dez/2026.* O dono cadastra prêmios em pontos, o barbeiro pede e o dono entrega ou recusa.
 - **Rede:** comparação entre as unidades de quem tem mais de uma.
 - **Indique e ganhe:** link do dono. Cada compra pelo link aparece na Central, e o prêmio (1 ano de BarberMeta) é dado com um toque. Não vale para quem já é vitalício.
 - **Feedback Premiado:** o Google agora é oferecido para todos os clientes, com qualquer nota.
 - **Liberar o 2.0:** na Central, pelo e-mail do dono, sem preço por enquanto.
-- **Tela do barbeiro (/b2):** menu de baixo com Lançar o dia, Conferência, Regras, Feedbacks, Recados, Brindoleta, Elogiar, Loja e Meta dos sonhos.
+- **Tela do barbeiro (/b2):** menu de baixo com Lançar o dia, Conferência, Regras, Feedbacks, Recados, Brindoleta e Meta dos sonhos. (Elogiar e Loja saíram com o corte de dez/2026.)
 - **Ficou de fora:** o botão de transmitir no celular. Precisa registrar um app pago no Google Cast e não funciona no iPhone.
+
+## Cortado em dez/2026
+
+O dono do produto decidiu tirar quatro funcionalidades da fase 3. Saíram das telas (dono e barbeiro), dos menus, do guia Como usar, das ações do servidor e das leituras; nenhum aviso, rotina agendada ou prompt da IA lê essas tabelas. As tabelas continuam no banco, sem uso (nada foi apagado).
+
+- **Temporadas** (`bm2_temporadas`): o desafio de 2 a 4 semanas, a tela /v2/temporadas e o cartão no Hoje e na tela do barbeiro.
+- **Loja de prêmios** (`bm2_loja_premios`, `bm2_resgates`): /v2/loja, /b2/…/loja e o número de pedidos esperando no Mais.
+- **Clima da equipe** (`bm2_elogios`, `bm2_termometro`): /v2/clima, /b2/…/elogiar, a pergunta "como foi sua semana", os elogios na tela do barbeiro e na ficha do barbeiro.
+- **Saúde do clube** (`bm2_clube`): /v2/clube. A pergunta "Tem clube de assinatura?" das Configurações (`tem_assinatura`, do painel de sempre) continua.
 
 ## Para usar sem o painel de sempre (no ar desde 10/12)
 

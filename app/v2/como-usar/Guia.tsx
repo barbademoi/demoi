@@ -145,7 +145,7 @@ export default function GuiaComoUsar() {
                 <><b>Previsão:</b> onde o mês deve fechar se o ritmo continuar igual.</>,
                 <><b>Gráfico do mês:</b> passe o dedo (ou o mouse) para ver o valor de cada dia.</>,
                 <><b>Quem está atrás:</b> os barbeiros abaixo do ritmo da meta, para você agir antes do fim do mês.</>,
-                <><b>Ranking da equipe</b>, diagnóstico da semana pela IA, temporada em andamento e o mesmo mês do ano passado.</>,
+                <><b>Ranking da equipe</b>, diagnóstico da semana pela IA e o mesmo mês do ano passado.</>,
               ]}
             />
           </Bloco>
@@ -208,7 +208,7 @@ export default function GuiaComoUsar() {
                 <><b>Início:</b> anel da meta, quanto falta por dia, posição no ranking, sequência no ritmo e prêmio.</>,
                 <><b>Feedbacks</b> dos clientes e <b>Recados</b> que você manda.</>,
                 <><b>Lançar:</b> aparece quando o barbeiro lança o próprio dia.</>,
-                <><b>Mais:</b> regras da casa, conferência, loja de prêmios, meta dos sonhos, elogio a colegas e retrospectiva.</>,
+                <><b>Mais:</b> regras da casa, conferência, meta dos sonhos e retrospectiva.</>,
               ]}
             />
             <p>
@@ -226,10 +226,6 @@ export default function GuiaComoUsar() {
             <p>Em <b>Mais</b> ficam as ferramentas que você não usa todo dia:</p>
             <Lista
               itens={[
-                <><b>Temporadas:</b> desafio de 2 a 4 semanas com prêmio.</>,
-                <><b>Loja de prêmios:</b> os barbeiros trocam pontos por prêmios e você entrega ou recusa.</>,
-                <><b>Clima da equipe:</b> termômetro da semana e elogios entre colegas. A média só aparece com 3 respostas ou mais.</>,
-                <><b>Saúde do clube:</b> assinantes que sumiram há 30 dias e quem cancelou.</>,
                 <><b>Placar dos 3 apps:</b> meta, tarefas e vendas de cada barbeiro numa tabela só.</>,
                 <><b>Rede:</b> compara as suas unidades.</>,
                 <><b>Retrospectiva:</b> o mês e o ano em números, com imagem pronta para os stories.</>,
