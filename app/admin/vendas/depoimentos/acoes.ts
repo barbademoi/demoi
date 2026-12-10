@@ -33,6 +33,7 @@ async function linha(id: string) {
 
 function atualizar() {
   revalidatePath('/admin/vendas/depoimentos')
+  revalidatePath('/v2/fire', 'layout')
 }
 
 /** Escolhe o depoimento e libera 1 ano do app que a pessoa pediu. */

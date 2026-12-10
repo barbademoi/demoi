@@ -160,7 +160,7 @@ export default function ConcederAcesso() {
                   </div>
                 </fieldset>
                 <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-fire-borda px-3 py-2.5">
-                  <input type="checkbox" checked={mentorado} onChange={(e) => setMentorado(e.target.checked)} className="h-4 w-4 accent-[#FF6B1A]" />
+                  <input type="checkbox" checked={mentorado} onChange={(e) => setMentorado(e.target.checked)} className="h-4 w-4 accent-[rgb(var(--fire-marca))]" />
                   <span>
                     <span className="block text-sm font-bold text-fire-texto">É mentorado</span>
                     <span className="block text-[11px] text-fire-suave">Aparece no filtro Mentorados</span>

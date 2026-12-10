@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { sanearFiltros, type FiltrosCrescimento } from './filtros'
 
 export type MotivoInconfiavel =
@@ -73,7 +73,7 @@ export async function listarCrescimentoBarbearias(filtros: Partial<FiltrosCresci
 
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) return { rows: [], filtros: f, error: 'Sem permissão.' }
+  if (!user || !(await usuarioEhAdminFire(user))) return { rows: [], filtros: f, error: 'Sem permissão.' }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (createAdminClient() as any)

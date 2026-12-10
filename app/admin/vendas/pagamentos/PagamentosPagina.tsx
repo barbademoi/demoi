@@ -6,6 +6,7 @@ import AdminVendasClient from '../../tarefix/AdminVendasClient'
 import { Cartao, Titulo } from '../pecas'
 import Abertos from './Abertos'
 import { ComprasExtrafix, type CompraTela } from './ComprasExtrafix'
+import { trocarBaseFire } from '@/lib/centralVendas/rota'
 
 const dataBR = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' }).format(new Date(iso))
 
@@ -109,7 +110,7 @@ export default function PagamentosPagina({ todas, central, tela, config, erroChe
       <AdminVendasClient inicial={vendasSite} />
 
       <p className="mt-8 text-xs text-fire-suave">
-        Pedidos antigos por Pix (clientes do BarberMeta) e Brindoleta: <Link href="/admin/tarefix" className="underline hover:text-fire-texto">Pagamentos do Tarefix</Link> · <Link href="/admin/brindoleta" className="underline hover:text-fire-texto">Brindoleta</Link>
+        Pedidos antigos por Pix (clientes do BarberMeta) e Brindoleta: <Link href={trocarBaseFire('/admin/tarefix')} className="underline hover:text-fire-texto">Pagamentos do Tarefix</Link> · <Link href="/admin/brindoleta" className="underline hover:text-fire-texto">Brindoleta</Link>
       </p>
     </>
   )

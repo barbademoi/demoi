@@ -4,6 +4,7 @@ import RegistrarVenda from '../RegistrarVenda'
 import type { ProdutoAvulso } from '../Produtos'
 import { BarraFiltros, Chip, RotuloPeriodo, lerBusca, montarLink, type Busca } from '../filtros'
 import { Titulo } from '../pecas'
+import { rotaFire } from '@/lib/centralVendas/rota'
 
 const STATUS: StatusVenda[] = ['pago', 'pendente', 'reembolsado', 'cancelado', 'teste']
 const PLURAL: Record<StatusVenda, string> = { pago: 'Pagas', pendente: 'Aguardando', reembolsado: 'Reembolsadas', cancelado: 'Canceladas', teste: 'Teste' }
@@ -33,17 +34,17 @@ export default function ListaPagina({ todas, erro, listaAvulsos, searchParams, a
       <Titulo titulo="Vendas" acao={<RegistrarVenda sugestoes={sugestoes} avulsos={ativos} />}>
         <RotuloPeriodo f={f} />
       </Titulo>
-      <BarraFiltros caminho="/admin/vendas/lista" f={f} extra={{ status: status ?? undefined }} />
+      <BarraFiltros caminho={rotaFire('/lista')} f={f} extra={{ status: status ?? undefined }} />
       {erro ? (
         <div className="rounded-xl border border-fire-vermelho/30 bg-fire-vermelho/[0.08] p-4 text-sm text-red-200">{erro}</div>
       ) : (
         <>
           <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap">
-            <Chip href={montarLink('/admin/vendas/lista', base, { status: undefined })} ativo={!status}>Todas · {doPeriodo.length}</Chip>
+            <Chip href={montarLink(rotaFire('/lista'), base, { status: undefined })} ativo={!status}>Todas · {doPeriodo.length}</Chip>
             {STATUS.map((s) => {
               const n = conta(s).length
               if (!n && s !== 'pago' && s !== 'pendente') return null
-              return <Chip key={s} href={montarLink('/admin/vendas/lista', base, { status: s })} ativo={status === s}>{PLURAL[s]} · {n}</Chip>
+              return <Chip key={s} href={montarLink(rotaFire('/lista'), base, { status: s })} ativo={status === s}>{PLURAL[s]} · {n}</Chip>
             })}
           </div>
           <p className="mb-3 text-xs text-fire-suave">

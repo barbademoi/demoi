@@ -109,7 +109,7 @@ export default function Pendencias({
       )}
 
       {extrafix.length > 0 && (
-        <Grupo icone="presente" titulo="Compras do Extrafix" qtd={extrafix.length} href="/admin/vendas/pagamentos#compras-extrafix">
+        <Grupo icone="presente" titulo="Compras do Extrafix" qtd={extrafix.length} href="/v2/fire/pagamentos#compras-extrafix">
           {extrafix.slice(0, 4).map((c) => (
             <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
               <div className="min-w-[240px] flex-1">
@@ -130,7 +130,7 @@ export default function Pendencias({
       )}
 
       {totalAbertos > 0 && (
-        <Grupo icone="relogio" titulo="Abriu o checkout e não pagou" qtd={totalAbertos} href="/admin/vendas/pagamentos">
+        <Grupo icone="relogio" titulo="Abriu o checkout e não pagou" qtd={totalAbertos} href="/v2/fire/pagamentos">
           {abertos.slice(0, 4).map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
               <div className="min-w-[200px] flex-1">
@@ -153,10 +153,10 @@ export default function Pendencias({
       )}
 
       {totalDepoimentos > 0 && (
-        <Grupo icone="estrela" titulo="Depoimentos para avaliar" qtd={totalDepoimentos} href="/admin/vendas/depoimentos">
+        <Grupo icone="estrela" titulo="Depoimentos para avaliar" qtd={totalDepoimentos} href="/v2/fire/depoimentos">
           {depoimentos.slice(0, 3).map((d) => (
             <li key={d.id}>
-              <Link href="/admin/vendas/depoimentos" className="flex items-center gap-3 px-4 py-3">
+              <Link href="/v2/fire/depoimentos" className="flex items-center gap-3 px-4 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-semibold">{d.nome}<span className="font-normal text-b2-suave"> · {d.barbearia}</span></span>
                   <span className="block text-[12px] text-b2-suave">Força {d.forca} · pediu {d.premio}</span>

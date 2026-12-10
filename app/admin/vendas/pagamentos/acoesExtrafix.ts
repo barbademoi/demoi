@@ -26,6 +26,7 @@ async function soAdmin(): Promise<{ userId: string } | Erro> {
 
 function atualizar() {
   revalidatePath('/admin/vendas', 'layout')
+  revalidatePath('/v2/fire', 'layout')
 }
 
 function site(): string {

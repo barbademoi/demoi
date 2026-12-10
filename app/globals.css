@@ -322,49 +322,83 @@
    então hover:/focus: continuam ganhando. Vem depois do .bm-theme de
    propósito (empate de especificidade → vale a ordem).
    ===================================================================== */
+:root {
+  /* Cores base do BarberMeta 1.0 (tailwind background, surface, primary...).
+     Por variável para as telas antigas vestirem o metal dentro do 2.0 (.fire-v2). */
+  --cor-background: 8 9 13;    /* #08090D */
+  --cor-surface: 15 17 23;    /* #0F1117 */
+  --cor-surface-2: 22 24 32;    /* #161820 */
+  --cor-border: 30 32 40;    /* #1E2028 */
+  --cor-primary: 37 99 235;    /* #2563EB */
+  --cor-primary-hover: 29 78 216;    /* #1D4ED8 */
+  --cor-text: 238 240 246;    /* #EEF0F6 */
+  --cor-text-muted: 139 143 168;    /* #8B8FA8 */
+  /* Cores da Demôi Fire (tailwind fire-*). O 2.0 troca por metal em .fire-v2. */
+  --fire-fundo: 10 9 8;            /* #0A0908 */
+  --fire-painel: 18 17 16;         /* #121110 */
+  --fire-painel2: 26 24 22;        /* #1A1816 */
+  --fire-borda: 39 35 32;          /* #272320 */
+  --fire-borda-campo: 46 42 38;    /* #2E2A26 */
+  --fire-texto: 247 243 238;       /* #F7F3EE */
+  --fire-suave: 181 173 163;       /* #B5ADA3 */
+  --fire-fraco: 143 135 125;       /* #8F877D */
+  --fire-marca: 255 107 26;        /* #FF6B1A */
+  --fire-marca-forte: 255 77 13;   /* #FF4D0D */
+  --fire-marca-clara: 255 162 58;  /* #FFA23A */
+  --fire-marca-texto: 255 138 61;  /* #FF8A3D */
+  --fire-marca-brilho: 255 194 122; /* #FFC27A */
+  --fire-sobre-marca: 26 10 2;     /* texto em cima do botão */
+  --fire-verde: 52 211 153;        /* #34D399 */
+  --fire-vermelho: 248 113 113;    /* #F87171 */
+  --fire-alerta: 251 191 36;       /* #FBBF24 */
+  --fire-barra-neutra: 138 129 120; /* #8A8178 */
+  --fire-botao: linear-gradient(180deg, #FF7A2E, #FF5A12);
+  --fire-botao-hover: linear-gradient(180deg, #FF8A45, #FF6B1A);
+  --fire-botao-sombra: 0 0 0 1px rgba(255, 140, 60, 0.35), 0 8px 24px -10px rgba(255, 90, 18, 0.7);
+}
 :where(.fire-theme) {
   font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
-  background-color: #0A0908;
-  color: #F7F3EE;
+  background-color: rgb(var(--fire-fundo));
+  color: rgb(var(--fire-texto));
   -webkit-font-smoothing: antialiased;
 }
 :where(.fire-theme) .font-sans { font-family: var(--font-inter), system-ui, -apple-system, sans-serif; }
 :where(.fire-theme) .card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0.008)), #121110;
-  border-color: #272320;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0.008)), rgb(var(--fire-painel));
+  border-color: rgb(var(--fire-borda));
 }
-:where(.fire-theme) .text-text { color: #F7F3EE; }
-:where(.fire-theme) .text-text-muted { color: #B5ADA3; }
-:where(.fire-theme) .placeholder\:text-text-muted::placeholder { color: #8F877D; }
-:where(.fire-theme) .bg-surface { background-color: #121110; }
-:where(.fire-theme) .bg-surface-2 { background-color: #1A1816; }
-:where(.fire-theme) .border-border { border-color: #272320; }
-:where(.fire-theme) .divide-border\/60 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(39, 35, 32, 0.9); }
-:where(.fire-theme) .bg-primary { background-color: #FF6B1A; }
-:where(.fire-theme) .text-primary { color: #FF8A3D; }
-:where(.fire-theme) .border-primary\/60 { border-color: rgba(255, 107, 26, 0.6); }
-:where(.fire-theme) .bg-primary\/10 { background-color: rgba(255, 107, 26, 0.1); }
+:where(.fire-theme) .text-text { color: rgb(var(--fire-texto)); }
+:where(.fire-theme) .text-text-muted { color: rgb(var(--fire-suave)); }
+:where(.fire-theme) .placeholder\:text-text-muted::placeholder { color: rgb(var(--fire-fraco)); }
+:where(.fire-theme) .bg-surface { background-color: rgb(var(--fire-painel)); }
+:where(.fire-theme) .bg-surface-2 { background-color: rgb(var(--fire-painel2)); }
+:where(.fire-theme) .border-border { border-color: rgb(var(--fire-borda)); }
+:where(.fire-theme) .divide-border\/60 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(var(--fire-borda) / 0.9); }
+:where(.fire-theme) .bg-primary { background-color: rgb(var(--fire-marca)); }
+:where(.fire-theme) .text-primary { color: rgb(var(--fire-marca-texto)); }
+:where(.fire-theme) .border-primary\/60 { border-color: rgb(var(--fire-marca) / 0.6); }
+:where(.fire-theme) .bg-primary\/10 { background-color: rgb(var(--fire-marca) / 0.1); }
 :where(.fire-theme) .input {
-  background-color: #1A1816;
-  border-color: #2E2A26;
-  color: #F7F3EE;
+  background-color: rgb(var(--fire-painel2));
+  border-color: rgb(var(--fire-borda-campo));
+  color: rgb(var(--fire-texto));
 }
-:where(.fire-theme) .input:focus { border-color: #FF6B1A; box-shadow: 0 0 0 1px rgba(255, 107, 26, 0.35); }
+:where(.fire-theme) .input:focus { border-color: rgb(var(--fire-marca)); box-shadow: 0 0 0 1px rgb(var(--fire-marca) / 0.35); }
 :where(.fire-theme) .btn-primary {
-  background: linear-gradient(180deg, #FF7A2E, #FF5A12);
-  color: #1A0A02;
-  box-shadow: 0 0 0 1px rgba(255, 140, 60, 0.35), 0 8px 24px -10px rgba(255, 90, 18, 0.7);
+  background: var(--fire-botao);
+  color: rgb(var(--fire-sobre-marca));
+  box-shadow: var(--fire-botao-sombra);
 }
-:where(.fire-theme) .btn-primary:hover { background: linear-gradient(180deg, #FF8A45, #FF6B1A); }
-:where(.fire-theme) .btn-ghost { color: #B5ADA3; }
-:where(.fire-theme) .btn-ghost:hover { background-color: #1A1816; color: #F7F3EE; }
+:where(.fire-theme) .btn-primary:hover { background: var(--fire-botao-hover); }
+:where(.fire-theme) .btn-ghost { color: rgb(var(--fire-suave)); }
+:where(.fire-theme) .btn-ghost:hover { background-color: rgb(var(--fire-painel2)); color: rgb(var(--fire-texto)); }
 .fire-theme a:focus-visible,
 .fire-theme button:focus-visible,
 .fire-theme input:focus-visible,
 .fire-theme select:focus-visible,
 .fire-theme textarea:focus-visible,
 .fire-theme summary:focus-visible {
-  outline: 2px solid #FF8A3D;
+  outline: 2px solid rgb(var(--fire-marca-texto));
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -381,32 +415,32 @@
 /* Painel com vidro discreto e um fio de luz na borda de cima. */
 .fire-painel {
   position: relative;
-  border: 1px solid #272320;
+  border: 1px solid rgb(var(--fire-borda));
   border-radius: 1.25rem;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), #121110;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), rgb(var(--fire-painel));
 }
 .fire-painel::before {
   content: '';
   position: absolute;
   inset: 0 1.25rem auto;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 162, 58, 0.35), transparent);
+  background: linear-gradient(90deg, transparent, rgb(var(--fire-marca-clara) / 0.35), transparent);
   pointer-events: none;
 }
 .fire-painel-lucro {
-  border-color: rgba(52, 211, 153, 0.28);
+  border-color: rgb(var(--fire-verde) / 0.28);
   background:
-    radial-gradient(40rem 18rem at 0% 0%, rgba(52, 211, 153, 0.10), transparent 60%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), #111312;
+    radial-gradient(40rem 18rem at 0% 0%, rgb(var(--fire-verde) / 0.10), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), rgb(var(--fire-painel));
 }
-.fire-painel-lucro::before { background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.45), transparent); }
+.fire-painel-lucro::before { background: linear-gradient(90deg, transparent, rgb(var(--fire-verde) / 0.45), transparent); }
 .fire-painel-prejuizo {
-  border-color: rgba(248, 113, 113, 0.3);
+  border-color: rgb(var(--fire-vermelho) / 0.3);
   background:
-    radial-gradient(40rem 18rem at 0% 0%, rgba(248, 113, 113, 0.09), transparent 60%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), #141110;
+    radial-gradient(40rem 18rem at 0% 0%, rgb(var(--fire-vermelho) / 0.09), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), rgb(var(--fire-painel));
 }
-.fire-painel-prejuizo::before { background: linear-gradient(90deg, transparent, rgba(248, 113, 113, 0.45), transparent); }
+.fire-painel-prejuizo::before { background: linear-gradient(90deg, transparent, rgb(var(--fire-vermelho) / 0.45), transparent); }
 @keyframes fire-pulso {
   0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
   70% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
@@ -420,15 +454,15 @@
 /* Peças do Tarefix dentro da Demôi Fire (aprovações do Extrafix na aba Pagamentos):
    as variáveis tf- ganham as cores da Fire. */
 .fire-theme {
-  --tf-fundo: 10 9 8;
-  --tf-card: 18 17 16;
-  --tf-texto: 247 243 238;
-  --tf-suave: 181 173 163;
-  --tf-borda: 39 35 32;
-  --tf-marca: 255 107 26;
-  --tf-marca-forte: 255 77 13;
+  --tf-fundo: var(--fire-fundo);
+  --tf-card: var(--fire-painel);
+  --tf-texto: var(--fire-texto);
+  --tf-suave: var(--fire-suave);
+  --tf-borda: var(--fire-borda);
+  --tf-marca: var(--fire-marca);
+  --tf-marca-forte: var(--fire-marca-forte);
   --tf-marca-clara: 46 26 14;
-  --tf-marca-texto: 255 162 58;
+  --tf-marca-texto: var(--fire-marca-clara);
 }
 .fire-theme .tf-botao { color: #0A0908; }
 /* telas antigas (Vendas pelo site) dentro da Fire: título sem a serifa do BarberMeta */

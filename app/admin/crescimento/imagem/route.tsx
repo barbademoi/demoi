@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { listarCrescimentoBarbearias } from '../actions'
 import { CardCrescimento, type LogoBarbearia } from './Card'
 import { dimensoesDaImagem, encaixar } from '@/lib/imagem/dimensoes'
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
   // Mesma trava da página: só a conta de admin.
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) {
+  if (!user || !(await usuarioEhAdminFire(user))) {
     return new Response('Sem permissão.', { status: 403 })
   }
 

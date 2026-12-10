@@ -308,3 +308,95 @@ html[data-b2-tema='claro'] .bm2 .b2-so-escuro { display: none; }
   .bm2 .b2-anel-arco { animation: b2-desenha 1.1s cubic-bezier(.2,.8,.2,1) both; }
 }
 @keyframes b2-desenha { from { stroke-dasharray: 0 9999; } }
+
+/*
+ * ── Demôi Fire dentro do 2.0 (.fire-v2) ─────────────────────────────────
+ * As abas da Central (/admin/vendas) usam as cores fire-* por variável.
+ * Aqui elas viram os tokens do 2.0: grafite, o metal da barbearia e o tema
+ * claro. As mesmas telas seguem laranjas no app Demôi Fire.
+ */
+.bm2 .fire-v2 {
+  --fire-fundo: var(--b2-fundo);
+  --fire-painel: var(--b2-sup);
+  --fire-painel2: var(--b2-sup2);
+  --fire-borda: var(--b2-borda);
+  --fire-borda-campo: var(--b2-borda);
+  --fire-texto: var(--b2-texto);
+  --fire-suave: var(--b2-suave);
+  --fire-fraco: var(--b2-fraco);
+  --fire-marca: var(--b2-ouro);
+  --fire-marca-forte: var(--b2-ouro-dado);
+  --fire-marca-clara: var(--b2-ouro-texto);
+  --fire-marca-texto: var(--b2-ouro-texto);
+  --fire-marca-brilho: var(--b2-ouro-texto);
+  --fire-sobre-marca: var(--b2-sobre-ouro);
+  --fire-verde: var(--b2-bom-texto);
+  --fire-vermelho: 240 113 113;
+  --fire-alerta: var(--b2-alerta-texto);
+  --fire-barra-neutra: var(--b2-fraco);
+  --fire-botao: linear-gradient(180deg, var(--b2-m1) 0%, var(--b2-m2) 44%, var(--b2-m2) 60%, var(--b2-m3) 100%);
+  --fire-botao-hover: linear-gradient(180deg, var(--b2-m1) 0%, var(--b2-m2) 50%, var(--b2-m2) 70%, var(--b2-m3) 100%);
+  --fire-botao-sombra: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 8px 22px -6px rgb(var(--b2-ouro) / 0.35);
+  --tf-marca-clara: var(--b2-sup3);
+  /* telas antigas do BarberMeta (bg-surface, text-text, primary...) */
+  --cor-background: var(--b2-fundo);
+  --cor-surface: var(--b2-sup);
+  --cor-surface-2: var(--b2-sup2);
+  --cor-border: var(--b2-borda);
+  --cor-primary: var(--b2-ouro);
+  --cor-primary-hover: var(--b2-ouro-dado);
+  --cor-text: var(--b2-texto);
+  --cor-text-muted: var(--b2-suave);
+  background-color: transparent;
+}
+html[data-b2-tema='claro'] .bm2 .fire-v2 { --fire-vermelho: 190 38 48; }
+
+/* Painéis e cartões antigos com a cara do b2-cartao. */
+.bm2 .fire-v2 .fire-painel,
+.bm2 .fire-v2 .card {
+  border-color: rgb(var(--b2-borda));
+  background:
+    linear-gradient(90deg, transparent 12%, rgb(var(--b2-fio) / 0.16) 50%, transparent 88%) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgb(var(--b2-cartao-1)), rgb(var(--b2-cartao-2)));
+  box-shadow: inset 0 1px 0 rgb(var(--b2-fio) / 0.03), 0 10px 30px -18px rgb(0 0 0 / 0.6);
+}
+.bm2 .fire-v2 .fire-painel { border-radius: 20px; }
+.bm2 .fire-v2 .fire-painel::before { display: none; }
+html[data-b2-tema='claro'] .bm2 .fire-v2 .fire-painel,
+html[data-b2-tema='claro'] .bm2 .fire-v2 .card { box-shadow: 0 1px 2px rgb(17 20 26 / 0.05), 0 8px 24px -16px rgb(17 20 26 / 0.18); }
+.bm2 .fire-v2 .fire-painel-lucro {
+  border-color: rgb(var(--b2-bom) / 0.35);
+  background:
+    radial-gradient(40rem 18rem at 0% 0%, rgb(var(--b2-bom) / 0.12), transparent 60%),
+    linear-gradient(180deg, rgb(var(--b2-cartao-1)), rgb(var(--b2-cartao-2)));
+}
+.bm2 .fire-v2 .fire-painel-prejuizo {
+  border-color: rgb(var(--fire-vermelho) / 0.35);
+  background:
+    radial-gradient(40rem 18rem at 0% 0%, rgb(var(--fire-vermelho) / 0.10), transparent 60%),
+    linear-gradient(180deg, rgb(var(--b2-cartao-1)), rgb(var(--b2-cartao-2)));
+}
+.bm2 .fire-v2 .btn-primary:hover { filter: brightness(1.06); }
+.bm2 .fire-v2 .tf-botao { background: var(--fire-botao); color: rgb(var(--b2-sobre-ouro)); box-shadow: var(--fire-botao-sombra); }
+.bm2 .fire-v2 .input { border-radius: 12px; }
+
+/* Cores fixas das telas antigas que somem no tema claro. */
+html[data-b2-tema='claro'] .bm2 .fire-v2 :is(.text-red-100, .text-red-200, .text-red-300, .text-red-400, .text-rose-200, .text-pink-200) { color: rgb(var(--fire-vermelho)); }
+html[data-b2-tema='claro'] .bm2 .fire-v2 :is(.text-amber-100, .text-amber-200, .text-amber-300, .text-amber-400, .text-yellow-300, .text-yellow-400, .text-orange-200, .text-orange-300) { color: rgb(var(--b2-alerta-texto)); }
+html[data-b2-tema='claro'] .bm2 .fire-v2 :is(.text-emerald-100, .text-emerald-200, .text-emerald-300, .text-emerald-400, .text-green-300, .text-green-400) { color: rgb(var(--b2-bom-texto)); }
+html[data-b2-tema='claro'] .bm2 .fire-v2 :is(.text-sky-200, .text-sky-300, .text-sky-400, .text-blue-300, .text-blue-400) { color: rgb(34 80 158); }
+html[data-b2-tema='claro'] .bm2 .fire-v2 :is(.text-violet-200, .text-violet-300) { color: rgb(91 72 214); }
+html[data-b2-tema='claro'] .bm2 .fire-v2 :is(.btn-primary, .tf-botao, .b2-botao) { color: rgb(var(--b2-sobre-ouro)); }
+
+/* Telas antigas (.bm-theme) dentro do 2.0: sem fundo próprio nem altura de tela cheia. */
+.bm2 .fire-v2 .bm-theme {
+  background-color: transparent;
+  min-height: 0;
+  padding: 0 0 1rem;
+}
+.bm2 .fire-v2 .label { color: rgb(var(--b2-suave)); }
+.bm2 .fire-v2 .input { color: rgb(var(--b2-texto)); }
+.bm2 .fire-v2 h1 { font-family: var(--b2-fonte-titulo), var(--font-inter), system-ui, sans-serif; letter-spacing: -0.02em; }
+.bm2 .fire-v2 .bm-theme :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline-color: rgb(var(--b2-ouro-texto)); }
+/* "vence" (âmbar) não pode se confundir com "ligado" quando o metal é ouro. */
+.bm2 .fire-v2 :is(.bg-amber-300, .bg-amber-400) { background-color: rgb(var(--b2-alerta)); }

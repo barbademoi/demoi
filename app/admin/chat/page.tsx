@@ -2,8 +2,9 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { avaliarAcesso } from '@/lib/assinatura/acesso'
+import { trocarBaseFire } from '@/lib/centralVendas/rota'
 import ChatAdminClient, {
   type ComunicadoAdmin,
   type ConversaResumo,
@@ -17,7 +18,7 @@ export default async function AdminChatPage() {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  if (!emailEhAdminCortesia(user.email)) redirect('/dashboard')
+  if (!(await usuarioEhAdminFire(user))) redirect('/dashboard')
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db: any = createAdminClient()
@@ -92,7 +93,7 @@ export default async function AdminChatPage() {
   return (
     <main className="bm-theme min-h-screen px-4 py-8 sm:py-10">
       <div className="mx-auto max-w-5xl">
-        <Link href="/admin/vendas/ferramentas" className="text-sm text-text-muted hover:text-text">← Voltar para o Demôi Fire</Link>
+        <Link href={trocarBaseFire('/admin/vendas/ferramentas')} className="text-sm text-text-muted hover:text-text">← Voltar para o Demôi Fire</Link>
 
         <div className="mb-6 mt-5">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Administração</p>

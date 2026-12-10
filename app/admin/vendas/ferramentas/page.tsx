@@ -3,6 +3,7 @@ import { exigirAdminCentral } from '@/lib/centralVendas/acesso'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { Titulo } from '../pecas'
 import Fechamento from './Fechamento'
+import { trocarBaseFire } from '@/lib/centralVendas/rota'
 
 export const metadata = { title: 'Ferramentas' }
 export const dynamic = 'force-dynamic'
@@ -70,8 +71,8 @@ export default async function FerramentasPage() {
             <h2 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-fire-suave">{g.titulo}</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {g.itens.map((t) => (
-                <Link key={t.href} href={t.href} className="fire-painel group flex items-start gap-3 p-4 transition hover:border-fire-marca/45">
-                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-fire-marca/30 bg-fire-marca/10 text-fire-marca-clara transition group-hover:shadow-[0_0_16px_-2px_rgba(255,107,26,0.6)]">
+                <Link key={t.href} href={trocarBaseFire(t.href)} className="fire-painel group flex items-start gap-3 p-4 transition hover:border-fire-marca/45">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-fire-marca/30 bg-fire-marca/10 text-fire-marca-clara transition group-hover:shadow-[0_0_16px_-2px_rgb(var(--fire-marca)/0.6)]">
                     {t.icone}
                   </span>
                   <span className="min-w-0">

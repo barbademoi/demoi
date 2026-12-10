@@ -63,18 +63,20 @@ const config: Config = {
         // escuro por cima), verde SÓ para dinheiro que sobra (lucro, alta) e
         // vermelho para o que cai. Texto sempre em texto/suave, nunca na cor
         // da série.
+        // As cores vêm de variáveis (padrão laranja em :root, no globals.css)
+        // para as mesmas abas vestirem o metal do 2.0 dentro de .fire-v2.
         fire: {
-          fundo: '#0A0908',
-          painel: '#121110',
-          painel2: '#1A1816',
-          borda: '#272320',
-          texto: '#F7F3EE',
-          suave: '#B5ADA3',
-          marca: '#FF6B1A',
-          'marca-forte': '#FF4D0D',
-          'marca-clara': '#FFA23A',
-          verde: '#34D399',
-          vermelho: '#F87171',
+          fundo: 'rgb(var(--fire-fundo) / <alpha-value>)',
+          painel: 'rgb(var(--fire-painel) / <alpha-value>)',
+          painel2: 'rgb(var(--fire-painel2) / <alpha-value>)',
+          borda: 'rgb(var(--fire-borda) / <alpha-value>)',
+          texto: 'rgb(var(--fire-texto) / <alpha-value>)',
+          suave: 'rgb(var(--fire-suave) / <alpha-value>)',
+          marca: 'rgb(var(--fire-marca) / <alpha-value>)',
+          'marca-forte': 'rgb(var(--fire-marca-forte) / <alpha-value>)',
+          'marca-clara': 'rgb(var(--fire-marca-clara) / <alpha-value>)',
+          verde: 'rgb(var(--fire-verde) / <alpha-value>)',
+          vermelho: 'rgb(var(--fire-vermelho) / <alpha-value>)',
         },
         // ── Paleta da landing ─────────────────────────────────────────────
         // Contraste SELETIVO: o grosso da página é carvão + latão. O verde só
@@ -90,14 +92,14 @@ const config: Config = {
         // é o próprio carvão, que dá o mesmo contraste no sentido inverso.
         'verde-acao': '#22C55E',
         'verde-acao-hover': '#3DDC7A',
-        background: '#08090D',
-        surface: '#0F1117',
-        'surface-2': '#161820',
-        border: '#1E2028',
-        primary: '#2563EB',
-        'primary-hover': '#1D4ED8',
-        text: '#EEF0F6',
-        'text-muted': '#8B8FA8',
+        background: 'rgb(var(--cor-background) / <alpha-value>)',
+        surface: 'rgb(var(--cor-surface) / <alpha-value>)',
+        'surface-2': 'rgb(var(--cor-surface-2) / <alpha-value>)',
+        border: 'rgb(var(--cor-border) / <alpha-value>)',
+        primary: 'rgb(var(--cor-primary) / <alpha-value>)',
+        'primary-hover': 'rgb(var(--cor-primary-hover) / <alpha-value>)',
+        text: 'rgb(var(--cor-text) / <alpha-value>)',
+        'text-muted': 'rgb(var(--cor-text-muted) / <alpha-value>)',
         bronze: '#CD7F32',
         silver: '#A8A9AD',
         gold: '#FFD700',

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import AdminContasClient from './AdminContasClient'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 
 export const metadata = {
   title: 'Admin — Contas',
@@ -18,7 +19,7 @@ export default async function AdminContasPage() {
     .eq('id', user.id)
     .single()
 
-  if (usuarioRaw?.role !== 'admin') redirect('/dashboard')
+  if (usuarioRaw?.role !== 'admin' && !(await usuarioEhAdminFire(user))) redirect('/dashboard')
 
   return <AdminContasClient />
 }

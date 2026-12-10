@@ -5,6 +5,7 @@ import RegistrarVenda from './RegistrarVenda'
 import type { ProdutoAvulso } from './Produtos'
 import { BarraFiltros, RotuloPeriodo, lerBusca, montarLink, type Busca } from './filtros'
 import { AoVivo, Cartao, CartaoLucro, Delta, Grupo, Minilinha, Titulo } from './pecas'
+import { rotaFire, rotaVisaoGeral } from '@/lib/centralVendas/rota'
 
 /** A Visão geral inteira, sem buscar nada: a página passa os dados (e a prévia passa exemplos). */
 export default function VisaoGeral({ todas, taxas, custos, erro, listaAvulsos, searchParams, agora }: {
@@ -31,7 +32,7 @@ export default function VisaoGeral({ todas, taxas, custos, erro, listaAvulsos, s
         <RotuloPeriodo f={f} />
       </Titulo>
 
-      <BarraFiltros caminho="/admin/vendas" f={f} />
+      <BarraFiltros caminho={rotaVisaoGeral()} f={f} />
 
       {erro ? (
         <div className="rounded-xl border border-fire-vermelho/30 bg-fire-vermelho/[0.08] p-4 text-sm text-red-200">{erro}</div>
@@ -46,13 +47,13 @@ export default function VisaoGeral({ todas, taxas, custos, erro, listaAvulsos, s
               {r.anterior && <Delta atual={r.vendas} anterior={r.anterior.vendas} rotulo={rotuloAnterior} />}
               <p className="mt-1 text-xs text-fire-suave">ticket médio {r.vendas ? reaisCurto(r.ticketCentavos) : '—'}</p>
             </Cartao>
-            <Cartao rotulo="Taxas de pagamento" valor={reais(l.taxasCentavos)} href="/admin/vendas/custos">
+            <Cartao rotulo="Taxas de pagamento" valor={reais(l.taxasCentavos)} href={rotaFire('/custos')}>
               <p className="mt-1 text-xs text-fire-suave">{pctTaxas.toLocaleString('pt-BR')}% do bruto</p>
             </Cartao>
             <Cartao
               rotulo="Aguardando pagamento"
               valor={r.pendentes.vendas}
-              href={montarLink('/admin/vendas/lista', f.base, { status: 'pendente' })}
+              href={montarLink(rotaFire('/lista'), f.base, { status: 'pendente' })}
             >
               <p className="mt-1 text-xs text-fire-suave">
                 {r.pendentes.vendas ? `${reaisCurto(r.pendentes.totalCentavos)} em pedidos abertos` : 'nenhum pedido aberto'}

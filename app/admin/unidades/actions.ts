@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { vincularContaComoUnidadeBM, type VinculoBM } from '@/lib/unidadesBM/servidor'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 
 async function assertAdmin(): Promise<boolean> {
   const supabase = createClient()
@@ -11,7 +12,7 @@ async function assertAdmin(): Promise<boolean> {
   if (!user) return false
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data } = await (supabase as any).from('usuarios').select('role').eq('id', user.id).single()
-  return data?.role === 'admin'
+  return data?.role === 'admin' || (await usuarioEhAdminFire(user))
 }
 
 /** Junta a barbearia de outra conta no login principal (lib/unidadesBM/servidor). */

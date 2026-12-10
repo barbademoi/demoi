@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import Cabecalho from '@/components/bm2/Cabecalho'
 import AneisTriplos from '@/components/bm2/AneisTriplos'
 import CartoesKpi, { type Kpi } from '@/components/bm2/CartoesKpi'
 import GraficoMes from '@/components/bm2/GraficoMes'
@@ -11,14 +10,14 @@ import MetaFire from './MetaFire'
 import Pendencias, { type AbertoFire, type DepoimentoFire, type ExtrafixPendente } from './Pendencias'
 
 const CENTRAL: { href: string; rotulo: string; icone: NomeIcone }[] = [
-  { href: '/admin/vendas/lista', rotulo: 'Vendas', icone: 'grafico' },
-  { href: '/admin/vendas/pagamentos', rotulo: 'Pagamentos', icone: 'ok' },
-  { href: '/admin/vendas/acessos', rotulo: 'Acessos', icone: 'equipe' },
-  { href: '/admin/vendas/depoimentos', rotulo: 'Depoimentos', icone: 'estrela' },
-  { href: '/admin/vendas/links', rotulo: 'Links', icone: 'link' },
-  { href: '/admin/vendas/custos', rotulo: 'Lucro e custos', icone: 'metas' },
-  { href: '/admin/vendas/produtos', rotulo: 'Produtos', icone: 'loja' },
-  { href: '/admin/vendas/ferramentas', rotulo: 'Ferramentas', icone: 'ajustes' },
+  { href: '/v2/fire/lista', rotulo: 'Vendas', icone: 'grafico' },
+  { href: '/v2/fire/pagamentos', rotulo: 'Pagamentos', icone: 'ok' },
+  { href: '/v2/fire/acessos', rotulo: 'Acessos', icone: 'equipe' },
+  { href: '/v2/fire/depoimentos', rotulo: 'Depoimentos', icone: 'estrela' },
+  { href: '/v2/fire/links', rotulo: 'Links', icone: 'link' },
+  { href: '/v2/fire/custos', rotulo: 'Lucro e custos', icone: 'metas' },
+  { href: '/v2/fire/produtos', rotulo: 'Produtos', icone: 'loja' },
+  { href: '/v2/fire/ferramentas', rotulo: 'Ferramentas', icone: 'ajustes' },
 ]
 
 function Delta({ v, rotulo }: { v: number | null; rotulo?: string | null }) {
@@ -56,17 +55,8 @@ export default function TelaFire({
   /** "há 5 min" de cada venda ao vivo, pela id (calculado no servidor) */
   quandoAoVivo: Record<string, string>
 }) {
-  const cabecalho = (
-    <Cabecalho
-      titulo="Demôi Fire"
-      subtitulo="Vendas, lucro e o que fazer agora"
-      direita={
-        <Link href="/admin/vendas" aria-label="Abrir a Central completa" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-b2-sup2 text-b2-ouro-texto ring-1 ring-b2-borda">
-          <Icone nome="fogo" />
-        </Link>
-      }
-    />
-  )
+  // a marca e as abas ficam no layout da Demôi Fire (app/v2/fire/layout.tsx)
+  const cabecalho = <h1 className="sr-only">Demôi Fire: painel de vendas e lucro</h1>
 
   if (!dados) {
     return (
@@ -267,8 +257,8 @@ export default function TelaFire({
           )}
 
           <section className="order-8 lg:order-none b2-cartao p-4" aria-labelledby="t-fire-central">
-            <h2 id="t-fire-central" className="b2-titulo text-[17px] font-bold">Central completa</h2>
-            <p className="mb-3 text-[12px] text-b2-suave">Abre no Demôi Fire, com o mesmo login.</p>
+            <h2 id="t-fire-central" className="b2-titulo text-[17px] font-bold">Todas as abas</h2>
+            <p className="mb-3 text-[12px] text-b2-suave">Cada uma abre aqui mesmo, no 2.0.</p>
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {CENTRAL.map((c) => (
                 <li key={c.href}>

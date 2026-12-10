@@ -5,6 +5,7 @@ import { todosOsDepoimentos, type LinhaDepoimento } from '@/lib/depoimentos/serv
 import { CAMPANHA_ATIVA, VAGAS } from '@/lib/depoimentos/regras'
 import { Titulo } from '../pecas'
 import DepoimentoCartao from './DepoimentoCartao'
+import { rotaFire } from '@/lib/centralVendas/rota'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Depoimentos' }
@@ -60,7 +61,7 @@ export default async function Page({ searchParams }: { searchParams?: { s?: stri
         {FILTROS.map((f) => (
           <Link
             key={f.s}
-            href={`/admin/vendas/depoimentos?s=${f.s}`}
+            href={`${rotaFire('/depoimentos')}?s=${f.s}`}
             aria-current={filtro === f.s ? 'page' : undefined}
             className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${filtro === f.s ? 'border-fire-marca/60 bg-fire-marca/15 text-fire-texto' : 'border-fire-borda text-fire-suave hover:text-fire-texto'}`}
           >

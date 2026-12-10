@@ -61,7 +61,7 @@ export default function GraficoVendas({ serie, granularidade }: { serie: PontoSe
         <div className="min-w-0 flex-1">
           <div className="relative border-b border-border" style={{ height: ALTURA }} onMouseLeave={() => setFoco(null)}>
             {linhas.map((v) => (
-              <div key={v} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-white/[0.06]" style={{ bottom: `${(v / teto) * 100}%` }} aria-hidden />
+              <div key={v} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-fire-texto/[0.06]" style={{ bottom: `${(v / teto) * 100}%` }} aria-hidden />
             ))}
             <div className="absolute inset-0 flex items-stretch gap-[2px]">
               {serie.map((p, i) => {
@@ -75,12 +75,12 @@ export default function GraficoVendas({ serie, granularidade }: { serie: PontoSe
                     onFocus={() => setFoco(i)}
                     onBlur={() => setFoco(null)}
                     onClick={() => setFoco(ativo ? null : i)}
-                    className={`relative flex min-w-0 flex-1 items-end justify-center rounded-sm outline-none transition-colors ${ativo ? 'bg-white/[0.05]' : ''} focus-visible:ring-1 focus-visible:ring-fire-marca`}
+                    className={`relative flex min-w-0 flex-1 items-end justify-center rounded-sm outline-none transition-colors ${ativo ? 'bg-fire-texto/[0.05]' : ''} focus-visible:ring-1 focus-visible:ring-fire-marca`}
                     aria-label={`${p.rotulo}: ${p.vendas ? `${p.vendas} ${p.vendas === 1 ? 'venda' : 'vendas'}, ${reais(p.totalCentavos)}` : 'nenhuma venda'}`}
                   >
                     {p.totalCentavos > 0 && (
                       <span
-                        className={`block w-full max-w-[24px] rounded-t-[4px] bg-gradient-to-t ${ativo ? 'from-fire-marca to-[#FFC27A] shadow-[0_0_16px_rgba(255,107,26,0.6)]' : 'from-fire-marca-forte to-fire-marca-clara'}`}
+                        className={`block w-full max-w-[24px] rounded-t-[4px] bg-gradient-to-t ${ativo ? 'from-fire-marca to-[rgb(var(--fire-marca-brilho))] shadow-[0_0_16px_rgb(var(--fire-marca)/0.6)]' : 'from-fire-marca-forte to-fire-marca-clara'}`}
                         style={{ height: `${Math.max(h, 1.5)}%` }}
                       />
                     )}

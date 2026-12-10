@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import AdminTreinamentosClient from './AdminTreinamentosClient'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 
 export const metadata = {
   title: 'Admin — Treinamentos',
@@ -33,7 +34,7 @@ export default async function AdminTreinamentosPage() {
     .eq('id', user.id)
     .single()
 
-  if (usuarioRaw?.role !== 'admin') redirect('/dashboard')
+  if (usuarioRaw?.role !== 'admin' && !(await usuarioEhAdminFire(user))) redirect('/dashboard')
 
   const admin = createAdminClient()
 

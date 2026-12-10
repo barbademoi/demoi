@@ -9,7 +9,7 @@ const SIGLA: Record<App, string> = { barbermeta: 'BM', tarefix: 'TF', extrafix: 
 
 /** Cor do estado: laranja = ligado, âmbar = vencendo, vermelho = vencido/suspenso, apagado = sem. Sempre com o texto junto. */
 const PONTO: Record<AcessoApp['estado'], string> = {
-  ativo: 'bg-fire-marca shadow-[0_0_8px_rgba(255,107,26,0.8)]',
+  ativo: 'bg-fire-marca shadow-[0_0_8px_rgb(var(--fire-marca)/0.8)]',
   vence: 'bg-amber-300',
   vencido: 'bg-fire-vermelho',
   suspenso: 'bg-fire-vermelho',

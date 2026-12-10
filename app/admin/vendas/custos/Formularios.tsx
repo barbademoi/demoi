@@ -61,7 +61,7 @@ export function NovoCusto({ hoje }: { hoje: string }) {
         </label>
       </div>
       <label className="flex cursor-pointer items-center gap-2 text-sm text-fire-texto">
-        <input type="checkbox" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} className="h-4 w-4 accent-[#FF6B1A]" />
+        <input type="checkbox" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} className="h-4 w-4 accent-[rgb(var(--fire-marca))]" />
         Repete todo mês (assinatura, salário, mensalidade)
       </label>
       {recorrente && (

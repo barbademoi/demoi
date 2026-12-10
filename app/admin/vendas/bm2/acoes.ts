@@ -104,6 +104,7 @@ export async function criarAdmin2(_: EstadoAdmin2, fd: FormData): Promise<Estado
   await ligarTarefixAoAdmin2(db, minha.barbeariaId, userId, email).catch(() => {})
 
   revalidatePath('/admin/vendas/bm2')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true, msg: 'Admin 2 criado. Saia do seu login e entre com o e-mail e a senha novos.' }
 }
 
@@ -170,6 +171,7 @@ export async function ligarBm2(_: EstadoAdmin2, fd: FormData): Promise<EstadoAdm
   let marcados = 0
   for (const l of logins) if (await marcarLogin(db, l.id, true)) marcados++
   revalidatePath('/admin/vendas/bm2')
+  revalidatePath('/v2/fire', 'layout')
   return {
     ok: true,
     msg: `2.0 ligado. ${marcados === 1 ? 'O login do dono abre' : `${marcados} logins abrem`} no 2.0 a partir do próximo acesso (se já estiver aberto, em até 1 hora ou saindo e entrando de novo).`,
@@ -187,6 +189,7 @@ export async function desligarBm2(barbeariaId: string): Promise<RespostaBm2> {
   if (!admin2) await db.from('bm2_barbearias').delete().eq('barbearia_id', barbeariaId)
   void eu
   revalidatePath('/admin/vendas/bm2')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true, msg: admin2 ? 'Os logins do dono voltaram ao 1.0. O admin 2 continua no 2.0.' : 'Desligado. Os logins voltam ao 1.0 no próximo acesso.' }
 }
 
@@ -220,5 +223,6 @@ export async function darPremioIndicacao(barbeariaId: string, vendaId: string): 
     return { ok: false, erro: `Não consegui liberar: ${r.ok ? r.aviso : r.erro}` }
   }
   revalidatePath('/admin/vendas/bm2')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true, msg: `${PREMIO_INDICACAO} liberado para ${String(barb?.nome ?? 'o dono')}.` }
 }

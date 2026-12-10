@@ -27,6 +27,7 @@ export async function criarLinkAcao(d: { nome: string; codigo: string; destino: 
     return { ok: false, erro: 'Não consegui criar o link. Tente de novo.' }
   }
   revalidatePath('/admin/vendas/links')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true, codigo: v.dados.codigo }
 }
 
@@ -43,6 +44,7 @@ export async function editarLinkAcao(id: string, d: { nome: string; destino: str
     return { ok: false, erro: 'Não consegui salvar. Tente de novo.' }
   }
   revalidatePath('/admin/vendas/links')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true }
 }
 
@@ -53,5 +55,6 @@ export async function arquivarLinkAcao(id: string, ativo: boolean): Promise<Resp
   const { error } = await createTarefixAdmin().from('links').update({ ativo }).eq('id', id)
   if (error) return { ok: false, erro: 'Não consegui salvar. Tente de novo.' }
   revalidatePath('/admin/vendas/links')
+  revalidatePath('/v2/fire', 'layout')
   return { ok: true }
 }
