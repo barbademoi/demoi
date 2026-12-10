@@ -17,6 +17,9 @@
  *   prepararAgendamento(pedido, checar) → { duracoes:{ SERVIÇO: min }, catalogo:[...], sessao }
  *   confirmarAgendamento(sessao, pedido, checar) → { clicou:true }  (clica UMA vez)
  *   desistir(sessao)                    → fecha o formulário sem salvar
+ *   lerAgendamento(dia, barbeiro, hora, catalogo) → { ok, servicos, texto }  (só leitura)
+ *   textoDoHorario(dia, barbeiro, hora) → texto da tela nesse horário (sem clicar)
+ *   planoAtivo(telefone)                → { conferido, ativo, achados }  (Assinatura > Contratos)
  *   diagnosticar()                      → texto pra suporte
  *
  * SEGURANÇA: todo clique passa por `clicar()`, que recusa qualquer coisa com
@@ -889,6 +892,235 @@
     return !!(await esperarAte(() => !acharFormulario(), 3000))
   }
 
+  // ── Agendamento aberto SÓ PRA LER (conferência depois do clique) ─────────
+  // Clica numa linha 'agendado' (nunca 'agendar'/'desbloqueio'), lê o que
+  // abriu e fecha pelo botão de fechar. Nunca clica em Editar, Excluir,
+  // Cancelar, Salvar ou qualquer outro botão da janela.
+  const RX_NAO_FECHAR = /cancel|desmarc|exclu|remov|edit|alter|finaliz|conclu|pag|comanda|encaix|bloq|whats|confirm|salv|agendar|reagend|atualiz|recarreg|lembr|enviar/i
+  const SEL_JANELA = '.modal, [role=dialog], .swal2-popup, .ag-sheet, .offcanvas, .drawer'
+  function janelasVisiveis() {
+    return Array.from(document.querySelectorAll(SEL_JANELA)).filter((j) => visivel(j) && txt(j).length > 2
+      && !(j.matches('.ag-sheet') && !j.classList.contains('ativo'))
+      && !(j.matches('.modal') && !j.matches('.show, .in') && getComputedStyle(j).display !== 'block')
+      && !j.closest('table') && !j.querySelector('table.agenda, tr[onclick*="toggleModal"]'))
+  }
+  function botaoFecharJanela(j) {
+    return Array.from(j.querySelectorAll('button, a, span, i, [role=button], [data-dismiss], [data-bs-dismiss]')).find((b) => {
+      if (!visivel(b)) return false
+      const t = txt(b)
+      const r = `${t} ${b.title || ''} ${b.getAttribute('aria-label') || ''}`
+      if (RX_NAO_FECHAR.test(r)) return false
+      return b.matches('[data-dismiss=modal], [data-bs-dismiss=modal], .btn-close, .close, [data-fechar-sheet]')
+        || /^(×|x|✕|fechar|voltar)$/i.test(t)
+        || /^(fechar|close)$/i.test((b.getAttribute('aria-label') || '').trim())
+    }) || null
+  }
+  async function fecharJanela(j) {
+    if (!j || !visivel(j)) return true
+    const x = botaoFecharJanela(j)
+    try {
+      if (x) clicar(x, 'o botão de fechar a janela do agendamento')
+      else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    } catch { /* segurança recusou */ }
+    return !!(await esperarAte(() => !visivel(j), 3000))
+  }
+
+  /**
+   * Abre o agendamento do horário pedido só pra ler os serviços.
+   * → { ok, servicos:[nomes], texto, fechou, motivo? }
+   */
+  async function lerAgendamento(dia, barbeiro, hora, catalogo) {
+    checarConexao()
+    const leitura = ultimaLeitura
+    if (!leitura || leitura.dia !== dia) return { ok: false, motivo: 'agenda do dia não lida', servicos: [] }
+    const barb = acharBarbeiro(leitura.barbeiros, barbeiro)
+    if (!barb) return { ok: false, motivo: 'barbeiro não achado', servicos: [] }
+    const linha = ultimoMapa.get(`${R.normNome(barb.nome)}|${hora}`)
+    const oc = linha && linha.matches('tr[onclick]') ? lerOnclick(linha) : null
+    if (!oc) return { ok: false, motivo: 'a linha do horário não é reconhecida', servicos: [] }
+    if (!['agendado', 'realizado'].includes(oc.acao)) return { ok: false, motivo: `a linha abre "${oc.acao}", não um agendamento`, servicos: [] }
+    if (oc.dia !== dia || oc.hora !== hora) return { ok: false, motivo: `a linha é de ${oc.dia} ${oc.hora}`, servicos: [] }
+    if (barb.idBarbeiro && oc.idBarbeiro !== barb.idBarbeiro) return { ok: false, motivo: 'a linha é de outro barbeiro', servicos: [] }
+    if (janelasVisiveis().length) return { ok: false, motivo: 'já havia uma janela aberta no painel', servicos: [] }
+
+    clicar(linha, `o agendamento das ${hora} (só pra ler)`)
+    const janela = await esperarAte(() => janelasVisiveis()[0], 5000)
+    if (!janela) return { ok: false, motivo: 'o agendamento não abriu', servicos: [] }
+    await esperar(400)
+    await esperarQuieto(400, 4000)
+    const atual = janelasVisiveis()[0] || janela
+    const texto = (atual.innerText || '').replace(/\s+\n/g, '\n').trim()
+    const servicos = [...new Set(servicosNoFormulario(atual, catalogo || []).map((s) => s.nome))]
+    const fechou = await fecharJanela(atual)
+    return { ok: true, servicos, texto, fechou }
+  }
+
+  /** Texto que está na tela, AGORA, no horário (sem clicar nem trocar o dia). */
+  function textoDoHorario(dia, barbeiro, hora) {
+    try {
+      const mostrado = [...diasNasLinhas()].join(', ') || diaDoCampo(campoData()) || '?'
+      const barbeiros = lerAgendaAtual(null)
+      const barb = acharBarbeiro(barbeiros, barbeiro)
+      if (!barb) return `dia na tela: ${mostrado}; barbeiro ${barbeiro} não aparece`
+      const linha = ultimoMapa.get(`${R.normNome(barb.nome)}|${hora}`)
+      if (!linha) return `dia na tela: ${mostrado}; ${barb.nome} ${hora} não aparece`
+      const oc = linha.matches('tr[onclick]') ? lerOnclick(linha) : null
+      const t = (linha.innerText || '').replace(/\s+/g, ' ').trim()
+      return `dia na tela: ${mostrado}; ${barb.nome} ${hora}${oc ? ` (tipo "${oc.acao}")` : ''}: ${t || '(vazio)'}`
+    } catch (e) {
+      return `não consegui ler a tela: ${e.message}`
+    }
+  }
+
+  // ── Assinatura > Contratos (só leitura) ──────────────────────────────────
+  // Baixa a página de contratos com a sessão já logada (fetch, sem abrir aba
+  // nem sair da agenda) e procura o telefone nos itens com data-status.
+  const RX_STATUS_ATIVO = /^(ativo|ativa|active|1|true|sim|vigente|em dia|adimplente)$/
+  const RX_SIM = /^(1|true|sim|s|yes|y)$/
+  async function baixarPagina(url) {
+    const r = await fetch(url, { credentials: 'include', redirect: 'follow', cache: 'no-store' })
+    if (!r.ok) throw new ErroFonte(`a página ${new URL(url, location.href).pathname} respondeu ${r.status}`)
+    const html = await r.text()
+    return { url: r.url || url, doc: new DOMParser().parseFromString(html, 'text/html') }
+  }
+  function linkPorTexto(doc, rx, base) {
+    for (const a of doc.querySelectorAll('a[href]')) {
+      const t = (a.textContent || '').replace(/\s+/g, ' ').trim()
+      const h = a.getAttribute('href') || ''
+      if (!rx.test(t) || /^(#|javascript:)/i.test(h)) continue
+      try { return new URL(h, base).href } catch { /* ignora */ }
+    }
+    return null
+  }
+  function telefonesDoItem(el) {
+    const tels = new Set()
+    const texto = el.textContent || ''
+    for (const m of texto.matchAll(/(?:\+?55\s*)?\(?\d{2}\)?[\s.-]*9?\s*\d{4}[\s.-]?\d{4}/g)) tels.add(m[0])
+    for (const e of [el, ...el.querySelectorAll('*')]) {
+      for (const at of e.attributes) {
+        const d = at.value.replace(/\D/g, '')
+        if (d.length >= 10 && d.length <= 13 && /tel|fone|phone|cel|whats|numero|contato/i.test(at.name + ' ' + at.value)) tels.add(at.value)
+      }
+    }
+    return [...tels]
+  }
+  function contratosDoDoc(doc) {
+    return Array.from(doc.querySelectorAll('[data-status]')).map((el) => ({
+      status: norm(el.getAttribute('data-status') || ''),
+      excluido: norm(el.getAttribute('data-excluido') ?? ''),
+      telefones: telefonesDoItem(el),
+      el,
+    }))
+  }
+  function paginasSeguintes(doc, base, vistas) {
+    const atual = new URL(base)
+    const out = []
+    for (const a of doc.querySelectorAll('a[href]')) {
+      let u
+      try { u = new URL(a.getAttribute('href'), base) } catch { continue }
+      if (u.origin !== atual.origin || u.pathname !== atual.pathname) continue
+      if (![...u.searchParams.keys()].some((k) => /^(page|pagina|pag|p|pg|offset|start)$/i.test(k))) continue
+      u.hash = ''
+      if (!vistas.has(u.href)) out.push(u.href)
+    }
+    return out
+  }
+  /** Lê todos os contratos. → { contratos, urls } (lança ErroFonte se não achar a página) */
+  async function lerContratos() {
+    const urls = []
+    let url = linkPorTexto(document, /^contratos?$/i, location.href)
+    if (!url) {
+      const assin = linkPorTexto(document, /^assinaturas?$/i, location.href)
+      if (!assin) throw new ErroFonte('não achei o link "Assinatura" no menu do painel')
+      const p = await baixarPagina(assin)
+      urls.push(p.url)
+      if (contratosDoDoc(p.doc).length) return { contratos: contratosDoDoc(p.doc), urls, doc: p.doc }
+      url = linkPorTexto(p.doc, /^contratos?$/i, p.url)
+      if (!url) throw new ErroFonte('não achei "Contratos" dentro de Assinatura')
+    }
+    const vistas = new Set()
+    const fila = [url]
+    const contratos = []
+    let primeiro = null
+    while (fila.length && vistas.size < 30) {
+      checarConexao()
+      const u = fila.shift()
+      if (vistas.has(u)) continue
+      vistas.add(u)
+      const p = await baixarPagina(u)
+      urls.push(p.url)
+      primeiro = primeiro || p.doc
+      contratos.push(...contratosDoDoc(p.doc))
+      fila.push(...paginasSeguintes(p.doc, p.url, vistas))
+    }
+    return { contratos, urls, doc: primeiro }
+  }
+  /**
+   * O telefone tem contrato ativo e não excluído?
+   * → { conferido, ativo, achados:[{status, excluido}], motivo? }
+   */
+  async function planoAtivo(telefone) {
+    checarConexao()
+    let r
+    try { r = await lerContratos() } catch (e) {
+      if (e?.codigo === 'conexao_duplicada') throw e
+      return { conferido: false, ativo: false, achados: [], motivo: e.message }
+    }
+    checarConexao()
+    if (!r.contratos.length) return { conferido: false, ativo: false, achados: [], motivo: 'a página de contratos não trouxe nenhum item com data-status' }
+    const meus = r.contratos.filter((c) => c.telefones.some((t) => R.mesmoTelefone(t, telefone)))
+    const achados = meus.map((c) => ({ status: c.status || '(vazio)', excluido: c.excluido || '(vazio)' }))
+    const ativo = meus.some((c) => RX_STATUS_ATIVO.test(c.status) && !RX_SIM.test(c.excluido))
+    return { conferido: true, ativo, achados, total: r.contratos.length }
+  }
+
+  async function diagnosticarContratos(telefone) {
+    const mascara = (s) => String(s || '').replace(/\d{4,}/g, (d) => '•'.repeat(d.length - 2) + d.slice(-2))
+    const corta = (s, n = 80) => { const t = mascara(String(s || '').replace(/\s+/g, ' ').trim()); return t.length > n ? t.slice(0, n) + '…' : t }
+    const L = ['=== DIAGNÓSTICO DE CONTRATOS ===']
+    L.push(`link "Assinatura" no menu: ${corta(linkPorTexto(document, /^assinaturas?$/i, location.href) || 'não achei', 120)}`)
+    L.push(`link "Contratos" no menu: ${corta(linkPorTexto(document, /^contratos?$/i, location.href) || 'não achei', 120)}`)
+    let r
+    try { r = await lerContratos() } catch (e) { L.push('erro: ' + e.message); return L.join('\n') }
+    L.push(`páginas lidas: ${r.urls.map((u) => corta(new URL(u).pathname + new URL(u).search, 100)).join(' | ')}`)
+    L.push(`itens com data-status: ${r.contratos.length}`)
+    const cont = (k) => { const o = {}; for (const c of r.contratos) o[c[k] || '(vazio)'] = (o[c[k] || '(vazio)'] || 0) + 1; return JSON.stringify(o) }
+    L.push(`valores de data-status: ${cont('status')}`)
+    L.push(`valores de data-excluido: ${cont('excluido')}`)
+    L.push(`itens com telefone achado: ${r.contratos.filter((c) => c.telefones.length).length}`)
+    for (const c of r.contratos.slice(0, 3)) L.push(`  exemplo: <${c.el.tagName.toLowerCase()}> ${corta(c.el.outerHTML, 700)}`)
+    if (!r.contratos.length && r.doc) {
+      const links = Array.from(r.doc.querySelectorAll('a[href]')).map((a) => `${corta(a.textContent, 30)} → ${corta(a.getAttribute('href'), 60)}`).filter((x) => /contrat|assinat|plano/i.test(x))
+      L.push(`links sobre contratos na página: ${links.slice(0, 15).join(' ; ') || 'nenhum'}`)
+      const scripts = Array.from(r.doc.querySelectorAll('script')).map((s) => s.src || s.textContent).join(' ')
+      const ajax = [...new Set((scripts.match(/[\w./-]*(contrat|assinat)[\w./-]*\.php/gi) || []))]
+      L.push(`endereços nos scripts: ${ajax.slice(0, 15).map((x) => corta(x, 80)).join(' ; ') || 'nenhum'}`)
+      L.push(`texto da página: ${corta(r.doc.body?.textContent, 600)}`)
+    }
+    if (telefone) {
+      const p = await planoAtivo(telefone)
+      L.push('', `telefone pedido: ${corta(telefone)} → ${p.conferido ? (p.ativo ? 'PLANO ATIVO' : 'sem plano ativo') : 'não conferido: ' + p.motivo}`)
+      if (p.achados.length) L.push(`  contratos desse telefone: ${JSON.stringify(p.achados)}`)
+    }
+    return L.join('\n')
+  }
+
+  /** Diagnóstico da janela do agendamento (abre um agendamento só pra ler). */
+  async function diagnosticarAgendamento(dia, barbeiro, hora) {
+    const mascara = (s) => String(s || '').replace(/\d{4,}/g, (d) => '•'.repeat(d.length - 2) + d.slice(-2))
+    const corta = (s, n = 80) => { const t = mascara(String(s || '').replace(/\s+/g, ' ').trim()); return t.length > n ? t.slice(0, n) + '…' : t }
+    const L = ['=== DIAGNÓSTICO DO AGENDAMENTO (só leitura) ===']
+    if (!dia || !barbeiro || !hora) return L.concat('Preencha dia, barbeiro e horário de um agendamento de TESTE em "Agendar teste".').join('\n')
+    try {
+      await lerAgenda(dia)
+      const r = await lerAgendamento(dia, barbeiro, hora, [])
+      if (!r.ok) return L.concat(`Não abri: ${r.motivo}.`).join('\n')
+      L.push(`texto da janela: ${corta(r.texto, 1500)}`)
+      L.push(r.fechou ? 'Janela fechada sem mexer em nada.' : 'ATENÇÃO: a janela não fechou. Feche à mão, sem editar nem excluir.')
+    } catch (e) { L.push('erro: ' + e.message) }
+    return L.join('\n')
+  }
+
   // ── Diagnóstico (estrutura, com telefones mascarados) ────────────────────
   /**
    * Diagnóstico do FORMULÁRIO: abre o formulário num horário livre, clica no
@@ -1102,5 +1334,10 @@
     formularioAberto: () => !!acharFormulario(),
     diagnosticar,
     diagnosticarFormulario,
+    lerAgendamento,
+    textoDoHorario,
+    planoAtivo,
+    diagnosticarContratos,
+    diagnosticarAgendamento,
   }
 })()

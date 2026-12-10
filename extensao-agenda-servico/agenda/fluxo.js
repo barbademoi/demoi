@@ -79,6 +79,7 @@
     let resultado = 'Cancelado'
     let motivo = ''
     let detalhes = ''
+    let painel = ''
     const F = fonte()
     const servicos = [pedido.servico, pedido.adicional].map((s) => String(s || '').trim()).filter(Boolean)
 
@@ -121,7 +122,22 @@
       }
       if (F.formularioAberto()) throw new Parada('Cancelado', 'Já existe um formulário aberto no painel. Feche ele e peça de novo.')
 
-      // 2. Limite do clube (hoje + 6 dias, nesse telefone)
+      // 2a. Clube só para assinante ativo (Assinatura > Contratos). Sem exceção.
+      if (servicos.some(R.ehClube)) {
+        checar()
+        passo('conferir plano', 'Conferindo o plano em Assinatura > Contratos…')
+        if (typeof F.planoAtivo !== 'function') throw new Parada('Cancelado', 'Não consigo conferir o plano nesta versão. Nada foi marcado.')
+        const p = await F.planoAtivo(pedido.telefone)
+        if (!p.conferido) throw new Parada('Cancelado', `Não consegui conferir o plano em Assinatura > Contratos (${p.motivo}). Nada foi marcado.`)
+        if (!p.ativo) {
+          detalhes = p.achados.length
+            ? `contratos desse número: ${p.achados.map((a) => `status=${a.status}, excluído=${a.excluido}`).join('; ')}`
+            : `nenhum dos ${p.total} contratos tem esse número`
+          throw new Parada('Recusado', 'Esse número não tem plano ativo')
+        }
+      }
+
+      // 2b. Limite do clube (hoje + 6 dias, nesse telefone)
       if (servicos.some(R.ehClube)) {
         const dias = R.proximosDias(agora.dia, R.DIAS_CLUBE)
         const agendas = []
@@ -171,8 +187,9 @@
       // 7. Depois do clique: só conferir
       passo('conferir resultado', 'Agendar clicado. Conferindo na agenda…')
       const conferido = await conferir(F, pedido, servicos, prep.catalogo, barb.nome)
-      resultado = conferido.ok ? 'Agendado' : 'Não confirmado'
+      resultado = conferido.resultado
       motivo = conferido.motivo || ''
+      if (conferido.painel) painel = conferido.painel
     } catch (e) {
       if (e && e.codigo === 'conexao_duplicada') {
         resultado = 'Não confirmado'
@@ -196,12 +213,17 @@
       globalThis.__bmTesteRodando = false
     }
 
+    // Todo "Não confirmado" guarda o que ficou na tela naquele horário (só lê).
+    if (resultado === 'Não confirmado' && !painel && typeof F.textoDoHorario === 'function') {
+      try { painel = F.textoDoHorario(pedido.dia, pedido.barbeiro, pedido.hora) } catch (e) { painel = 'não consegui ler: ' + e.message }
+    }
+
     const segundos = Math.round((Date.now() - inicio) / 100) / 10
     const entrada = {
       quando: new Date(inicio).toISOString(),
       pedido: { dia: pedido.dia, barbeiro: pedido.barbeiro, hora: pedido.hora, servico: pedido.servico,
         adicional: pedido.adicional || '', nome: pedido.nome, telefone: pedido.telefone },
-      resultado, motivo, etapa, detalhes, segundos, clicouAgendar: clicou,
+      resultado, motivo, etapa, detalhes, painel, segundos, clicouAgendar: clicou,
     }
     await salvarHistorico(entrada).catch(() => {})
     const classe = resultado === 'Agendado' ? 'ok' : 'err'
@@ -209,8 +231,10 @@
     return entrada
   }
 
-  // Relê a agenda até ver o horário ocupado (ou até o tempo acabar). Só lê:
-  // nunca clica em nada além de trocar/recarregar o dia.
+  // Relê a agenda até ver o horário ocupado (ou até o tempo acabar). Só lê.
+  // Se horário, barbeiro, nome e telefone baterem mas os serviços não
+  // aparecerem na linha, abre o agendamento SÓ PRA LER e compara a lista.
+  //   → { resultado: 'Agendado' | 'Confira os serviços' | 'Não confirmado', motivo, painel? }
   async function conferir(F, pedido, servicos, catalogo, nomeBarbeiro) {
     const fim = Date.now() + VERIFICAR_MS
     let recarregou = false
@@ -228,20 +252,45 @@
         if (h.estado !== 'ocupado') erros.push(`o horário aparece como ${h.estado}`)
         if (R.normNome(h.nome) !== R.normNome(pedido.nome)) erros.push(`nome na agenda: "${h.nome || '—'}"`)
         if (!R.mesmoTelefone(h.telefone, pedido.telefone)) erros.push(`telefone na agenda: "${h.telefone || '—'}"`)
-        let texto = R.normServico(h.servico)
-        for (const s of servicos) {
-          const n = R.normServico(s)
-          if (!texto.includes(n)) erros.push(`serviço "${s}" não aparece`)
-          texto = texto.split(n).join(' ')
+        if (erros.length) { ultimo = erros.join('; ') } else {
+          const linhaOk = servicosNaLinha(h.servico, servicos, catalogo)
+          const base = `${b.nome} ${pedido.hora}, ${h.nome}`
+          if (linhaOk.ok) return { resultado: 'Agendado', motivo: `Conferido na agenda: ${base}, ${servicos.join(' + ')}.` }
+          // Os serviços não estão todos na linha: abre o agendamento só pra ler.
+          let r = { ok: false, motivo: 'não sei abrir o agendamento nesta versão', servicos: [] }
+          if (typeof F.lerAgendamento === 'function') {
+            try { r = await F.lerAgendamento(pedido.dia, nomeBarbeiro, pedido.hora, catalogo) } catch (e) {
+              if (e?.codigo === 'conexao_duplicada') throw e
+              r = { ok: false, motivo: e.message, servicos: [] }
+            }
+          }
+          const fechou = r.ok && !r.fechou ? ' ATENÇÃO: a janela do agendamento não fechou; feche à mão sem editar.' : ''
+          if (r.ok && R.mesmosServicos(r.servicos, servicos)) {
+            return { resultado: 'Agendado', motivo: `Conferido no agendamento aberto: ${base}, ${servicos.join(' + ')}.${fechou}` }
+          }
+          const visto = r.ok ? `no agendamento aberto: ${r.servicos.join(' + ') || 'nenhum serviço reconhecido'}` : `não consegui abrir o agendamento (${r.motivo})`
+          return {
+            resultado: 'Confira os serviços',
+            motivo: `Horário, barbeiro, nome e telefone conferem, mas os serviços não: pedido ${servicos.join(' + ')}; na linha "${h.servico || '—'}"; ${visto}. Confira no painel.${fechou}`,
+            painel: r.ok && r.texto ? `linha: ${h.servico || '—'} | agendamento aberto: ${r.texto.replace(/\s+/g, ' ').slice(0, 600)}` : '',
+          }
         }
-        const extras = (catalogo || []).map(R.normServico).filter((n) => n.length > 3 && texto.includes(n))
-        if (extras.length) erros.push(`serviço a mais: ${extras.join(', ')}`)
-        if (!erros.length) return { ok: true, motivo: `Conferido na agenda: ${b.nome} ${pedido.hora}, ${h.nome}, ${servicos.join(' + ')}.` }
-        ultimo = erros.join('; ')
       }
       await new Promise((r) => setTimeout(r, 2000))
     }
-    return { ok: false, motivo: `Não deu pra confirmar: ${ultimo}. Confira no painel e cancele à mão se precisar.` }
+    return { resultado: 'Não confirmado', motivo: `Não deu pra confirmar: ${ultimo}. Confira no painel e cancele à mão se precisar.` }
+  }
+
+  // Os serviços pedidos aparecem no texto da linha, e nenhum outro do catálogo?
+  function servicosNaLinha(textoLinha, servicos, catalogo) {
+    let texto = R.normServicoTexto(textoLinha)
+    for (const s of servicos) {
+      const n = R.normServico(s)
+      if (!texto.includes(n)) return { ok: false }
+      texto = texto.split(n).join(' | ')
+    }
+    const extras = (catalogo || []).map(R.normServico).filter((n) => n.length > 3 && texto.includes(n))
+    return { ok: extras.length === 0 }
   }
 
   async function esperarFormFechar(F, ms) {

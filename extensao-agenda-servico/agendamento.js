@@ -200,6 +200,7 @@ function linhaHistorico(h) {
   return `${quando} | ${h.resultado} | ${h.segundos}s\n  Pedido: ${pedido}`
     + (h.motivo ? `\n  Motivo: ${h.motivo}` : '')
     + (h.detalhes ? `\n  Detalhes: ${h.detalhes}` : '')
+    + (h.painel ? `\n  No painel: ${h.painel}` : '')
     + `\n  Etapa: ${h.etapa} · clicou em Agendar: ${h.clicouAgendar ? 'sim' : 'não'}`
 }
 
@@ -211,7 +212,7 @@ async function carregarHistorico() {
   msg('histMsg', `${agTesteHistorico.length} registro(s)`)
   for (const h of agTesteHistorico.slice(0, 20)) {
     const d = document.createElement('div')
-    d.className = 'hist ' + (h.resultado === 'Agendado' ? 'ok' : h.resultado === 'Não confirmado' ? 'err' : 'item')
+    d.className = 'hist ' + (h.resultado === 'Agendado' ? 'ok' : (h.resultado === 'Não confirmado' || h.resultado === 'Confira os serviços') ? 'err' : 'item')
     d.style.whiteSpace = 'pre-wrap'
     d.textContent = linhaHistorico(h)
     box.appendChild(d)
@@ -272,6 +273,48 @@ $('diagForm').addEventListener('click', async () => {
   } finally {
     $('diagForm').disabled = false
   }
+})
+
+async function copiarDiag(botao, texto, rotulo) {
+  if (!texto) { msg('diagMsg', 'Não consegui ler a página.', 'err'); return }
+  const aviso = /ATENÇÃO/.test(texto) ? '\nATENÇÃO: feche a janela à mão no painel, sem editar nem excluir.' : ''
+  try {
+    await navigator.clipboard.writeText(texto)
+    msg('diagMsg', `✓ ${rotulo} copiado (${texto.length} caracteres).${aviso}`, aviso ? 'err' : 'ok')
+  } catch {
+    const caixa = $('diagTexto'); caixa.value = texto; caixa.hidden = false; caixa.select()
+    msg('diagMsg', 'Não consegui copiar sozinho. Selecione o texto acima e copie.' + aviso)
+  }
+}
+
+$('diagContratos').addEventListener('click', async () => {
+  msg('diagMsg', 'Lendo Assinatura > Contratos (só leitura)…')
+  $('diagContratos').disabled = true
+  try {
+    const { aba, erro } = await abaDoPainel()
+    if (erro) { msg('diagMsg', erro, 'err'); return }
+    const texto = await chamar(aba.id, (t) => globalThis.FonteAgenda.diagnosticarContratos(t), [$('agTelefone').value.trim() || null])
+    await copiarDiag($('diagContratos'), texto, 'Diagnóstico de contratos')
+  } catch (e) {
+    msg('diagMsg', 'Não consegui: ' + (e?.message || e), 'err')
+  } finally { $('diagContratos').disabled = false }
+})
+
+$('diagAgendamento').addEventListener('click', async () => {
+  msg('diagMsg', 'Abrindo o agendamento só pra ler (fecha sem mexer)…')
+  $('diagAgendamento').disabled = true
+  try {
+    const { aba, erro } = await abaDoPainel()
+    if (erro) { msg('diagMsg', erro, 'err'); return }
+    const args = [$('agDia').value || null, $('agBarbeiro').value.trim() || null, $('agHora').value || null]
+    const texto = await chamar(aba.id, async (d, b, h) => {
+      if (globalThis.BMTesteAgenda.rodando()) return 'Há um teste rodando nesta aba. Espere ele terminar.'
+      return globalThis.FonteAgenda.diagnosticarAgendamento(d, b, h)
+    }, args)
+    await copiarDiag($('diagAgendamento'), texto, 'Diagnóstico do agendamento')
+  } catch (e) {
+    msg('diagMsg', 'Não consegui: ' + (e?.message || e), 'err')
+  } finally { $('diagAgendamento').disabled = false }
 })
 
 // ── Início ─────────────────────────────────────────────────────────────────

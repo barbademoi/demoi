@@ -15,6 +15,9 @@
   // espaço dos dois lados ("CABELO+BARBA" = "CABELO + BARBA").
   // O painel tem nomes com "-" na frente ("-CORTE DE CABELO"): o traço não conta.
   const normServico = (t) => semAcento(t).toUpperCase().replace(/\s*\+\s*/g, ' + ').replace(/\s+/g, ' ').trim().replace(/^[-–\s]+/, '')
+  // Texto com vários serviços ("-CORTE DE CABELO + -BARBA"): tira hífen e
+  // espaço da frente de cada nome, não só do começo.
+  const normServicoTexto = (t) => normServico(t).replace(/(^|[\s,;|/])[-–]+(?=\S)/g, '$1')
   const normNome = (t) => semAcento(t).toLowerCase().replace(/\s+/g, ' ').trim()
 
   /**
@@ -182,7 +185,7 @@
 
   const api = {
     FECHAMENTO, LIMITE_CLUBE, DIAS_CLUBE, SERVICOS_CLUBE,
-    semAcento, normServico, normNome, chaveTelefone, mesmoTelefone,
+    semAcento, normServico, normServicoTexto, normNome, chaveTelefone, mesmoTelefone,
     paraMin, paraHora, duracaoEmMin, ehClube, textoTemClube,
     cabe, contarClube, mesmosServicos, proximosDias, agoraBR,
   }
