@@ -15,13 +15,17 @@
  * barbearia não usa.
  *
  * ── MODELO ──────────────────────────────────────────────────────────────────
- * Claude Sonnet 5.5 por padrão (metade do preço do Opus), com esforço baixo
- * (resposta rápida; o recomendado para extrair dados e conversar). Dá para
- * trocar pela variável BM2_MODELO_IA sem mexer no código.
+ * Claude Haiku 5.5 por padrão (uns 15x mais barato que o Sonnet no uso
+ * real), com esforço baixo (resposta rápida; o recomendado para extrair dados
+ * e conversar). Dá para trocar pela variável BM2_MODELO_IA sem mexer no
+ * código. O Haiku não tem fallback do servidor: com ele a chamada vai direta.
  */
 import Anthropic from '@anthropic-ai/sdk'
 
-export const MODELO_IA = process.env.BM2_MODELO_IA || 'claude-sonnet-5-5'
+export const MODELO_IA = process.env.BM2_MODELO_IA || 'claude-haiku-5-5'
+
+/** O Haiku não tem fallback do servidor (a API recusa a lista de modelos). */
+const TEM_FALLBACK = !/haiku/i.test(MODELO_IA)
 
 let cliente: Anthropic | null = null
 function ia(): Anthropic {
@@ -46,9 +50,9 @@ export class ErroIa extends Error {
 type Conteudo = Anthropic.Messages.ContentBlockParam
 
 /**
- * Uma chamada com saída em JSON (structured outputs). Liga o fallback do
- * servidor para o caso raro de recusa; se a API não aceitar o parâmetro,
- * tenta de novo sem ele.
+ * Uma chamada com saída em JSON (structured outputs). Fora do Haiku, liga o
+ * fallback do servidor para o caso raro de recusa; se a API não aceitar o
+ * parâmetro, tenta de novo sem ele.
  */
 async function chamarJson<T>(opts: {
   system: string
@@ -68,12 +72,16 @@ async function chamarJson<T>(opts: {
 
   let resp: Anthropic.Messages.Message
   try {
-    // O SDK instalado ainda não tipa `fallbacks`; a API aceita com o beta.
-    resp = await ia().beta.messages.create({
-      ...corpo,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-    } as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) as unknown as Anthropic.Messages.Message
+    if (!TEM_FALLBACK) {
+      resp = await ia().messages.create(corpo)
+    } else {
+      // O SDK instalado ainda não tipa `fallbacks`; a API aceita com o beta.
+      resp = await ia().beta.messages.create({
+        ...corpo,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+      } as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) as unknown as Anthropic.Messages.Message
+    }
   } catch (e) {
     if (e instanceof Anthropic.BadRequestError && /fallback/i.test(e.message)) {
       resp = await ia().messages.create(corpo)
@@ -308,7 +316,7 @@ export async function lerLancamento(opts: {
     system: systemLeitura(opts.equipe, opts.campos),
     conteudo,
     schema: schemaLeitura(opts.equipe.map((p) => p.id)),
-    maxTokens: 8000,
+    maxTokens: 12000,
   })
   return { leitura: limparLeitura(dado, opts.equipe, opts.campos), uso }
 }
@@ -357,7 +365,7 @@ export async function responderPergunta(opts: {
     system: SYSTEM_PERGUNTA,
     conteudo: [{ type: 'text', text: texto }],
     schema: SCHEMA_RESPOSTA,
-    maxTokens: 6000,
+    maxTokens: 9000,
   })
   return {
     resposta: {
@@ -399,7 +407,7 @@ export async function gerarDiagnostico(dados: unknown): Promise<{ diagnostico: {
     system: SYSTEM_DIAGNOSTICO,
     conteudo: [{ type: 'text', text: `<dados>\n${JSON.stringify(dados)}\n</dados>` }],
     schema: SCHEMA_DIAGNOSTICO,
-    maxTokens: 3000,
+    maxTokens: 4500,
   })
   const fatos = (dado.fatos ?? []).map((f) => String(f).trim().slice(0, 220)).filter(Boolean).slice(0, 3)
   const acao = String(dado.acao ?? '').trim().slice(0, 260)
