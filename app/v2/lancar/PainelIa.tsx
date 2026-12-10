@@ -92,7 +92,6 @@ export default function PainelIa({
   const [ouvindo, setOuvindo] = useState(false)
   const [temVoz, setTemVoz] = useState(false)
   const [foto, setFoto] = useState<{ base64: string; tipo: 'image/jpeg'; preview: string } | null>(null)
-  const [origemFoto, setOrigemFoto] = useState<'caderno' | 'print'>('caderno')
   const [sistema, setSistema] = useState<(typeof SISTEMAS)[number]>('Agenda Serviço')
   const [lendo, setLendo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -109,10 +108,19 @@ export default function PainelIa({
     return () => reconhecedor.current?.stop()
   }, [])
 
-  // Trocar de modo começa do zero.
+  // Trocar de modo começa do zero. Print de relatório costuma ser o total do
+  // mês; no "Falar" volta a escolha salva do dono.
   useEffect(() => {
     setLeitura(null)
     setErro(null)
+    if (modo === 'foto') {
+      setComo('mes')
+    } else {
+      try {
+        const salvo = window.localStorage.getItem(CHAVE_COMO)
+        if (salvo === 'dia' || salvo === 'mes') setComo(salvo)
+      } catch { /* sem storage: fica como está */ }
+    }
   }, [modo])
 
   function escolherComo(c: ComoSomar) {
@@ -167,7 +175,7 @@ export default function PainelIa({
       const f = await reduzirFoto(arquivo)
       setFoto({ ...f, preview: `data:image/jpeg;base64,${f.base64}` })
     } catch {
-      setErro('Não deu para abrir esta foto. Tente outra.')
+      setErro('Não deu para abrir esta imagem. Tente outra.')
     }
   }
 
@@ -178,7 +186,7 @@ export default function PainelIa({
     setLendo(true)
     try {
       const corpo = modo === 'foto'
-        ? { tipo: 'foto', imagem: foto ? { base64: foto.base64, tipo: foto.tipo } : null, ...(origemFoto === 'print' ? { origem: 'print', sistema } : {}) }
+        ? { tipo: 'foto', imagem: foto ? { base64: foto.base64, tipo: foto.tipo } : null, origem: 'print', sistema }
         : { tipo: 'texto', texto }
       const r = await fetch('/api/bm2/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
       const j = await r.json().catch(() => ({}))
@@ -198,7 +206,7 @@ export default function PainelIa({
   const podeLer = !lendo && (modo === 'foto' ? !!foto : texto.trim().length >= 3)
 
   return (
-    <section className="b2-cartao space-y-4 p-4" aria-label={modo === 'foto' ? 'Lançar por foto' : 'Lançar falando'}>
+    <section className="b2-cartao space-y-4 p-4" aria-label={modo === 'foto' ? 'Lançar por print do sistema' : 'Lançar falando'}>
       <div>
         <p className="mb-2 text-[13px] font-semibold text-b2-suave">Esses números são</p>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Esses números são">
@@ -254,56 +262,38 @@ export default function PainelIa({
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-b2-sup2 p-1" role="radiogroup" aria-label="O que é a foto">
-            {([['caderno', 'Caderno ou caixa'], ['print', 'Print do sistema']] as const).map(([v, t]) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={origemFoto === v}
-                onClick={() => { setOrigemFoto(v); setLeitura(null); if (v === 'print') escolherComo('mes') }}
-                className={`min-h-[40px] rounded-lg px-2 text-[13px] font-semibold ${origemFoto === v ? 'bg-b2-sup3 text-b2-texto' : 'text-b2-suave'}`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-          {origemFoto === 'print' && (
-            <div className="space-y-2 rounded-xl border border-b2-borda p-3">
-              <p className="text-[13px] font-semibold">Qual sistema?</p>
-              <div className="flex flex-wrap gap-1.5">
-                {SISTEMAS.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-pressed={sistema === n}
-                    onClick={() => setSistema(n)}
-                    className={`min-h-[36px] rounded-full border px-3 text-[13px] ${sistema === n ? 'border-b2-ouro bg-b2-ouro/10 font-semibold' : 'border-b2-borda text-b2-suave'}`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[12px] leading-snug text-b2-suave">{DICA_SISTEMA[sistema]}</p>
+          <div className="space-y-2 rounded-xl border border-b2-borda p-3">
+            <p className="text-[13px] font-semibold">Qual sistema?</p>
+            <div className="flex flex-wrap gap-1.5">
+              {SISTEMAS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={sistema === n}
+                  onClick={() => setSistema(n)}
+                  className={`min-h-[36px] rounded-full border px-3 text-[13px] ${sistema === n ? 'border-b2-ouro bg-b2-ouro/10 font-semibold' : 'border-b2-borda text-b2-suave'}`}
+                >
+                  {n}
+                </button>
+              ))}
             </div>
-          )}
+            <p className="text-[12px] leading-snug text-b2-suave">{DICA_SISTEMA[sistema]}</p>
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <label className="b2-botao cursor-pointer">
-              <Icone nome="camera" tamanho={18} />Tirar foto
-              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { void escolherFoto(e.target.files?.[0]); e.target.value = '' }} />
+              <Icone nome="imagem" tamanho={18} />Escolher print
+              <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void escolherFoto(e.target.files?.[0]); e.target.value = '' }} />
             </label>
             <label className="b2-botao-2 cursor-pointer">
-              <Icone nome="imagem" tamanho={18} />Da galeria
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void escolherFoto(e.target.files?.[0]); e.target.value = '' }} />
+              <Icone nome="camera" tamanho={18} />Fotografar a tela
+              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { void escolherFoto(e.target.files?.[0]); e.target.value = '' }} />
             </label>
           </div>
           {foto ? (
-            <img src={foto.preview} alt="Foto para ler" className="max-h-72 w-full rounded-xl border border-b2-borda object-contain" />
+            <img src={foto.preview} alt="Print para ler" className="max-h-72 w-full rounded-xl border border-b2-borda object-contain" />
           ) : (
             <p className="text-[13px] leading-snug text-b2-suave">
-              {origemFoto === 'print'
-                ? 'Tire o print da tela do relatório e escolha em "Da galeria". Cada barbeiro com o total dele.'
-                : 'Fotografe o caderno ou o fechamento do caixa. Folha inteira na tela e com luz.'}
+              Tire o print do relatório e toque em &quot;Escolher print&quot;, com cada barbeiro e o total dele. Se o sistema está no computador, use &quot;Fotografar a tela&quot;.
             </p>
           )}
         </div>
@@ -313,7 +303,7 @@ export default function PainelIa({
         {lendo ? (
           <><span className="b2-girar inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent" aria-hidden />Lendo os números…</>
         ) : (
-          <><Icone nome="brilho" tamanho={18} />{modo === 'foto' ? (origemFoto === 'print' ? 'Ler o print' : 'Ler a foto') : 'Entender os números'}</>
+          <><Icone nome="brilho" tamanho={18} />{modo === 'foto' ? 'Ler o print' : 'Entender os números'}</>
         )}
       </button>
 

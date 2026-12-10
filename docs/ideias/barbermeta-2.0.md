@@ -89,7 +89,7 @@ Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais es
 
 - **Fase 1 (no ar):** login Admin 2, telas Hoje, Lançar, Equipe, Metas e Mais, e a tela nova do barbeiro (/b2).
 - **Fase 2 (no ar):**
-  - Lançar falando, por foto do caderno ou digitando. A IA só copia números e o dono confere antes de salvar.
+  - Lançar falando, por print do sistema ou digitando. A IA só copia números e o dono confere antes de salvar. (A foto do caderno saiu em dezembro: o print do sistema é mais confiável e mais barato de ler.)
   - Pergunte ao BarberMeta.
   - Modo TV.
   - Níveis e missões.
