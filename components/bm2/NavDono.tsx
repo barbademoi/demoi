@@ -45,8 +45,12 @@ function ativa(pathname: string, href: string) {
  * Navegação do dono. No celular: barra de baixo com 4 abas e o Lançar dourado
  * no meio. No computador (lg): menu lateral fixo, com o Lançar no topo.
  */
-export default function NavDono() {
+export default function NavDono({ fire = false }: { fire?: boolean }) {
   const pathname = usePathname() ?? '/v2'
+  // Demôi Fire: só o admin da plataforma (o layout confere no servidor).
+  const grupos = fire
+    ? [LATERAL[0], { titulo: 'Demôi Fire', itens: [{ href: '/v2/fire', rotulo: 'Vendas e lucro', icone: 'fogo' as NomeIcone }] }, ...LATERAL.slice(1)]
+    : LATERAL
   return (
     <>
       <nav aria-label="Navegação" className="b2-nav fixed inset-x-0 bottom-0 z-40 border-t border-b2-borda lg:hidden">
@@ -101,7 +105,7 @@ export default function NavDono() {
           </Link>
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-6">
-          {LATERAL.map((g, i) => (
+          {grupos.map((g, i) => (
             <div key={i} className={i > 0 ? 'mt-5' : ''}>
               {g.titulo && <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-b2-fraco">{g.titulo}</p>}
               <ul className="space-y-0.5">

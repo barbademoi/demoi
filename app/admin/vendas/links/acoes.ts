@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { validarLink } from '@/lib/centralVendas/links'
 
@@ -12,7 +12,7 @@ export type Resposta = { ok: true; codigo?: string } | { ok: false; erro: string
 
 async function ehAdmin(): Promise<boolean> {
   const { data: { user } } = await createClient().auth.getUser()
-  return !!user && emailEhAdminCortesia(user.email)
+  return !!user && (await usuarioEhAdminFire(user))
 }
 
 /** Cria um link curto. O código não muda depois (já pode estar postado por aí). */

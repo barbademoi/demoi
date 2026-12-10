@@ -3,7 +3,7 @@
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { aprovarCompraExtrafix, cancelarAcessoExtrafix, descartarCompraExtrafix } from '@/lib/tarefix/extrafixCompra'
 import { linkWhatsapp, mensagemAcessoExtrafix } from '@/lib/tarefix/extrafixCompraRegras'
 import { lerConfigExtrafix, salvarConfigExtrafix } from '@/lib/tarefix/extrafixConfig'
@@ -20,7 +20,7 @@ type Erro = { ok: false; erro: string }
 /** Só o admin da Demôi Fire (a página redireciona, mas a ação pode ser chamada direto). */
 async function soAdmin(): Promise<{ userId: string } | Erro> {
   const { data: { user } } = await createClient().auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) return { ok: false, erro: 'Só o administrador pode fazer isso.' }
+  if (!user || !(await usuarioEhAdminFire(user))) return { ok: false, erro: 'Só o administrador pode fazer isso.' }
   return { userId: user.id }
 }
 
