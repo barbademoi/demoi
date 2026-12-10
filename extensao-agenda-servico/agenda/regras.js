@@ -131,21 +131,21 @@
    * aparecer em vários horários seguidos da mesma coluna: conta uma vez só.
    * agendas: [{ dia, barbeiros:[{ nome, horarios:[...] }] }]
    */
-  // Cada agendamento conta uma vez. No painel cada um é UMA linha, com o seu
-  // número (idAgendamento). Agendamentos seguidos do mesmo telefone são
-  // horários diferentes e contam separado (antes eram juntados como um só,
-  // e o terceiro do clube passava).
+  // Cada agendamento conta uma vez. No painel cada um tem o seu número
+  // (idAgendamento). Só junta linhas SEGUIDAS com o MESMO número (um
+  // agendamento que ocupa várias linhas). Agendamentos seguidos com números
+  // diferentes contam separado (antes eram juntados e o terceiro passava).
   function contarClube(agendas, telefone) {
     const achados = []
-    const vistos = new Set()
     for (const ag of agendas || []) {
       for (const b of ag.barbeiros || []) {
-        for (const h of b.horarios || []) {
-          if (!(h.estado === 'ocupado' && mesmoTelefone(h.telefone, telefone) && textoTemClube(h.servico))) continue
-          const chave = h.idAgendamento ? `id:${h.idAgendamento}` : `${ag.dia}|${b.nome}|${h.hora}`
-          if (vistos.has(chave)) continue
-          vistos.add(chave)
-          achados.push({ dia: ag.dia, barbeiro: b.nome, hora: h.hora, servico: h.servico })
+        let anterior = null
+        const ordenados = (b.horarios || []).slice().sort((x, y) => (paraMin(x.hora) || 0) - (paraMin(y.hora) || 0))
+        for (const h of ordenados) {
+          if (!(h.estado === 'ocupado' && mesmoTelefone(h.telefone, telefone) && textoTemClube(h.servico))) { anterior = null; continue }
+          const mesmo = anterior && h.idAgendamento && anterior.idAgendamento === h.idAgendamento
+          if (!mesmo) achados.push({ dia: ag.dia, barbeiro: b.nome, hora: h.hora, servico: h.servico })
+          anterior = h
         }
       }
     }
