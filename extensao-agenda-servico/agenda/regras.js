@@ -13,7 +13,8 @@
   const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   // Nome de serviço comparável: sem acento, maiúsculo, espaços únicos, "+" com
   // espaço dos dois lados ("CABELO+BARBA" = "CABELO + BARBA").
-  const normServico = (t) => semAcento(t).toUpperCase().replace(/\s*\+\s*/g, ' + ').replace(/\s+/g, ' ').trim()
+  // O painel tem nomes com "-" na frente ("-CORTE DE CABELO"): o traço não conta.
+  const normServico = (t) => semAcento(t).toUpperCase().replace(/\s*\+\s*/g, ' + ').replace(/\s+/g, ' ').trim().replace(/^[-–\s]+/, '')
   const normNome = (t) => semAcento(t).toLowerCase().replace(/\s+/g, ' ').trim()
 
   /**

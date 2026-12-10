@@ -498,6 +498,14 @@
     return raiz && raiz !== document.body ? { raiz, botao } : null
   }
 
+  // O painel redesenha o formulário ao escolher um serviço: o elemento guardado
+  // fica solto da página. Por isso cada passo busca o formulário de novo.
+  function formAtual() {
+    const f = acharFormulario()
+    if (!f) throw new ErroFonte('O formulário fechou no meio do preenchimento.')
+    return f
+  }
+
   function rotuloDoCampo(input) {
     const partes = [input.name, input.id, input.placeholder, input.getAttribute('aria-label')]
     if (input.id) {
@@ -537,6 +545,10 @@
 
   // Lista "Adicionar serviço"
   function acharLista() {
+    // No painel a lista é um "bottom sheet" que fica no HTML o tempo todo:
+    // aberto = classe "ativo". Sem olhar a classe, ele parecia sempre aberto.
+    const sheet = document.getElementById('bottomSheetServicoAgendar')
+    if (sheet) return sheet.classList.contains('ativo') && visivel(sheet) ? sheet : null
     const titulo = Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6, div, span, p, strong, label'))
       .find((el) => visivel(el) && el.children.length <= 1 && norm(txt(el)) === 'adicionar servico')
     if (!titulo) return null
@@ -637,15 +649,16 @@
   async function fecharLista() {
     const lista = acharLista()
     if (!lista) return
-    const fechar = Array.from(lista.querySelectorAll('button, a, span, [role=button]')).find((b) => visivel(b) && (
-      /^(×|fechar|voltar|cancelar)$/i.test(txt(b)) || /close/i.test(String(b.className)) || /fechar|close/i.test(b.getAttribute('aria-label') || '')))
+    const fechar = lista.querySelector('[data-fechar-sheet]')
+      || Array.from(lista.querySelectorAll('button, a, span, [role=button]')).find((b) => visivel(b) && (
+        /^(×|fechar|voltar|cancelar)$/i.test(txt(b)) || /close/i.test(String(b.className)) || /fechar|close/i.test(b.getAttribute('aria-label') || '')))
     if (fechar) clicar(fechar, 'o botão de fechar a lista de serviços')
     await esperarAte(() => !acharLista(), 3000)
   }
 
   async function escolherServico(form, servico, checar) {
     checar()
-    const mais = botaoMais(form.raiz)
+    const mais = botaoMais(formAtual().raiz)
     clicar(mais, 'o botão "+" de adicionar serviço')
     const lista = await esperarAte(acharLista, 5000)
     if (!lista) throw new ErroFonte('A lista "Adicionar serviço" não abriu.')
@@ -723,7 +736,7 @@
     // Tira o que veio marcado e não foi pedido (ex.: LIMPEZA DE PELE PROFUNDA).
     const pedidos = pedido.servicos.map(R.normServico)
     for (let volta = 0; volta < 5; volta++) {
-      const agora = servicosNoFormulario(form.raiz, sessao.catalogo)
+      const agora = servicosNoFormulario(formAtual().raiz, sessao.catalogo)
       const contagem = {}
       const sobra = agora.find((c) => {
         contagem[c.nome] = (contagem[c.nome] || 0) + 1
@@ -732,12 +745,24 @@
       if (!sobra) break
       checar()
       const x = controleRemover(sobra.el)
-      if (!x) throw new ErroFonte(`Não consegui tirar o serviço "${sobra.nome}" do formulário.`)
-      clicar(x, `o "x" do serviço ${sobra.nome}`)
+      if (x) {
+        clicar(x, `o "x" do serviço ${sobra.nome}`)
+      } else {
+        // No painel, clicar no serviço abre a lista com o botão "Remover"
+        // (remove o serviço do formulário ainda não salvo).
+        const chip = sobra.el.closest('button, a, [role=button], [onclick]') || sobra.el
+        clicar(chip, `o serviço ${sobra.nome}`)
+        const lista = await esperarAte(acharLista, 4000)
+        const remover = lista && Array.from(lista.querySelectorAll('button, a, [role=button]')).find((b) => visivel(b) && /^remover$/i.test(txt(b)))
+        if (!remover) { await fecharLista(); throw new ErroFonte(`Não consegui tirar o serviço "${sobra.nome}" do formulário.`) }
+        clicar(remover, `"Remover" do serviço ${sobra.nome}`)
+        await esperarAte(() => !acharLista(), 3000)
+        if (acharLista()) await fecharLista()
+      }
       await esperar(300)
       await esperarQuieto(400, 3000)
     }
-    const naTela = servicosNoFormulario(form.raiz, sessao.catalogo).map((c) => c.nome)
+    const naTela = servicosNoFormulario(formAtual().raiz, sessao.catalogo).map((c) => c.nome)
     if (!R.mesmosServicos(naTela, pedidos)) {
       throw new ErroFonte(`Serviços no formulário (${naTela.join(', ') || 'nenhum'}) não batem com o pedido (${pedidos.join(', ')}).`)
     }
@@ -745,8 +770,8 @@
   }
 
   async function confirmarAgendamento(sessao, pedido, checar = () => {}) {
-    const form = acharFormulario()
-    if (!form || form.raiz !== sessao.form.raiz) throw new ErroFonte('O formulário fechou antes de agendar.')
+    if (!acharFormulario()) throw new ErroFonte('O formulário fechou antes de agendar.')
+    let form = formAtual()
     checar()
 
     const tel = campoTexto(form.raiz, /telefone|celular|fone|whats/)
@@ -763,6 +788,7 @@
     if (R.normNome(nome.value) !== R.normNome(pedido.nome)) throw new ErroFonte(`O campo Nome ficou "${nome.value}".`)
     if (!R.mesmoTelefone(tel.value, pedido.telefone)) throw new ErroFonte(`O campo Telefone ficou "${tel.value}".`)
 
+    form = formAtual()
     const rec = interruptor(form.raiz, /^recorrente$/)
     if (!rec) throw new ErroFonte('Não achei o "Recorrente" pra conferir se está desligado.')
     if (ligado(rec)) {
@@ -773,6 +799,7 @@
     const bloq = interruptor(form.raiz, /^bloquear horario$/)
     if (bloq && ligado(bloq)) throw new ErroFonte('"Bloquear horário" está marcado no formulário. Não vou mexer nele.')
 
+    form = formAtual()
     const naTela = servicosNoFormulario(form.raiz, sessao.catalogo).map((c) => c.nome)
     if (!R.mesmosServicos(naTela, pedido.servicos)) throw new ErroFonte('Os serviços do formulário mudaram depois de preencher.')
 
@@ -790,7 +817,8 @@
     await fecharLista().catch(() => {})
     const form = acharFormulario()
     if (!form) return true
-    const fechar = Array.from(form.raiz.querySelectorAll('button, a, span, [role=button], [data-dismiss], [data-bs-dismiss]'))
+    const caixa = form.raiz.closest('.modal') || form.raiz
+    const fechar = Array.from(caixa.querySelectorAll('button, a, span, [role=button], [data-dismiss], [data-bs-dismiss]'))
       .find((b) => visivel(b) && (
         b.matches('[data-dismiss=modal], [data-bs-dismiss=modal], .close, .btn-close')
         || /^(×|fechar|cancelar)$/i.test(txt(b))
@@ -838,8 +866,22 @@
       }
     })
     obs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'open'] })
+    const descreverEl = (el, titulo) => {
+      L.push('', `${titulo}: [${el.tagName.toLowerCase()} id=${el.id} class=${corta(el.className, 70)}]`)
+      for (const i of Array.from(el.querySelectorAll('input, select, textarea')).slice(0, 30)) {
+        L.push(`    campo ${i.tagName.toLowerCase()} type=${i.type} id=${i.id} name=${i.name} placeholder="${corta(i.placeholder, 30)}" rótulo="${corta(rotuloDoCampo(i), 50)}" valor="${corta(i.value, 30)}" checked=${i.checked} visível=${visivel(i)}`)
+      }
+      for (const b of Array.from(el.querySelectorAll('button, a, [role=button], [onclick], label, [data-dismiss], [data-bs-dismiss]')).slice(0, 50)) {
+        if (!visivel(b)) continue
+        const dis = b.getAttribute('data-dismiss') || b.getAttribute('data-bs-dismiss')
+        L.push(`    <${b.tagName.toLowerCase()}> "${corta(txt(b) || b.title || b.getAttribute('aria-label') || '', 40)}" class=${corta(b.className, 60)} onclick=${corta(b.getAttribute('onclick'), 70)}${dis ? ' dismiss=' + dis : ''}`)
+      }
+      L.push(`    texto: ${corta(txt(el), 800)}`)
+      L.push(`    html: ${corta(el.outerHTML, 4000)}`)
+    }
     const descrever = (titulo) => {
-      const vis = [...mudados].filter((el) => el.isConnected && visivel(el) && !el.closest('table') && txt(el).length > 2)
+      const vis = [...mudados].filter((el) => el.isConnected && el !== document.body && el !== document.documentElement
+        && visivel(el) && !el.closest('table') && txt(el).length > 2 && !el.querySelector('table'))
       const topo = vis.filter((el) => !vis.some((o) => o !== el && o.contains(el)))
       L.push('', `${titulo}: ${topo.length} bloco(s) apareceram/mudaram`)
       for (const el of topo.slice(0, 5)) {
@@ -866,6 +908,7 @@
       abertos = descrever('depois de clicar no horário')
       const form = acharFormulario()
       L.push(`formulário reconhecido: ${!!form}` + (form ? ` (botão "${txt(form.botao)}")` : ''))
+      if (form) descreverEl(form.raiz.closest('.modal') || form.raiz, 'FORMULÁRIO')
       const raiz = form?.raiz || abertos[0]
       const mais = raiz && botaoMais(raiz)
       L.push(`botão "+" reconhecido: ${!!mais}` + (mais ? ` <${mais.tagName.toLowerCase()} class=${corta(mais.className, 50)}>` : ''))
@@ -890,7 +933,7 @@
     if (!fechou) fechou = await desistir({}).catch(() => false)
     if (!fechou || abertos.some((el) => el.isConnected && visivel(el))) {
       for (const el of abertos) {
-        if (!el.isConnected || !visivel(el)) continue
+        if (!el.isConnected || !visivel(el) || el === document.body || el.querySelector('table')) continue
         const x = Array.from(el.querySelectorAll('button, a, span, [role=button], [data-dismiss], [data-bs-dismiss]')).find((b) => visivel(b) && (
           b.matches('[data-dismiss=modal], [data-bs-dismiss=modal], .close, .btn-close') || /^(×|x|fechar|cancelar|voltar)$/i.test(txt(b)) || /fechar|close/i.test(b.getAttribute('aria-label') || '')))
         try { if (x) clicar(x, 'fechar') } catch { /* recusado */ }
@@ -899,7 +942,7 @@
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await esperar(500)
     }
-    const aindaAberto = !!acharFormulario() || abertos.some((el) => el.isConnected && visivel(el))
+    const aindaAberto = !!acharFormulario() || !!acharLista()
     L.push('', aindaAberto ? 'ATENÇÃO: não consegui fechar o formulário. Feche à mão no painel, SEM agendar.' : 'Formulário fechado sem agendar.')
     return L.join('\n')
   }
