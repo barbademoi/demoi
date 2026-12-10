@@ -1,6 +1,8 @@
 'use client'
 
 /* eslint-disable @next/next/no-img-element */
+import EscolherMetal from '@/components/bm2/EscolherMetal'
+import type { Metal } from '@/lib/bm2/metal'
 import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Cabecalho from '@/components/bm2/Cabecalho'
@@ -18,6 +20,7 @@ export interface BarbeariaAjustes {
   cidade: string
   logoUrl: string | null
   cor: string
+  metal: Metal
   diasTrabalhados: { dia: string; ativo: boolean }[] | null
   fechados: string[]
   abertos: string[]
@@ -149,11 +152,16 @@ function AbaBarbearia({ b }: { b: BarbeariaAjustes }) {
         <input name="cor_principal" type="color" defaultValue={b.cor} className="h-11 w-14 shrink-0 cursor-pointer rounded-lg border border-b2-borda bg-b2-sup2 p-1" />
         <span className="text-[13px]">
           <span className="block font-semibold">Cor da marca</span>
-          <span className="text-b2-suave">Usada nos cards e no painel de sempre. O 2.0 mantém o próprio visual.</span>
+          <span className="text-b2-suave">Usada nos cards e no painel de sempre. No 2.0, a cor é o metal escolhido abaixo.</span>
         </span>
       </label>
       <Recado erro={erro} ok={ok} />
       <button type="submit" disabled={pendente} className="b2-botao w-full">{pendente ? 'Salvando…' : 'Salvar dados'}</button>
+      <div className="border-t border-b2-borda pt-4">
+        <p className="mb-1 text-[13px] font-semibold">Metal do visual</p>
+        <p className="mb-3 text-[13px] text-b2-suave">A cor dos anéis, dos números grandes e dos botões. Troca na hora, sem precisar salvar.</p>
+        <EscolherMetal atual={b.metal} />
+      </div>
     </form>
   )
 }

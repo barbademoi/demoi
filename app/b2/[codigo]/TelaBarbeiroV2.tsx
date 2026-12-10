@@ -1,8 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link'
 import { NOMES_FAIXA } from '@/lib/bm2/numeros'
-import { reais, variacao, primeiroNome, dataPorExtenso, pct } from '@/lib/bm2/formato'
-import Anel from '@/components/bm2/Anel'
+import { reais, reaisCurto, variacao, primeiroNome, dataPorExtenso, pct } from '@/lib/bm2/formato'
+import AneisTriplos, { type InfoAnel } from '@/components/bm2/AneisTriplos'
+import BarraFaixas from '@/components/bm2/BarraFaixas'
 import GraficoMes from '@/components/bm2/GraficoMes'
 import Historico from '@/components/bm2/Historico'
 import Avatar from '@/components/bm2/Avatar'
@@ -21,6 +22,15 @@ export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBar
   const sobe = t.valor >= t.anterior
   const raiz = `/b2/${encodeURIComponent(t.barbeiro.codigo)}`
   const atrasoRitmo = t.ritmo.esperado > 0 ? t.ritmo.esperado - t.valor : 0
+  const aneisBarbeiro: InfoAnel[] = [
+    { rotulo: 'Mês', fracao: s.topo ? t.valor / s.topo.alvo : 0, texto: pct(s.pctTopo), detalhe: s.topo ? `do ${NOMES_FAIXA[s.topo.nome]}` : 'sem meta' },
+    t.porDia > 0
+      ? { rotulo: 'Hoje', fracao: t.hoje / t.porDia, texto: pct((t.hoje / t.porDia) * 100), detalhe: `de ${reaisCurto(t.porDia)}` }
+      : { rotulo: 'Hoje', fracao: t.hoje > 0 ? 1 : 0, texto: reaisCurto(t.hoje), detalhe: 'lançado' },
+    t.ritmo.esperado > 0
+      ? { rotulo: 'Ritmo', fracao: t.ritmo.razao, texto: pct(t.ritmo.razao * 100), detalhe: 'do esperado' }
+      : { rotulo: 'Sequência', fracao: Math.min(1, t.sequencia / 5), texto: String(t.sequencia), detalhe: 'no ritmo' },
+  ]
 
   return (
     <main className="b2-entra">
@@ -38,15 +48,22 @@ export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBar
         {/* ── Minha meta ── */}
         <section className="b2-cartao b2-brilho flex flex-col items-center overflow-hidden p-5 text-center" aria-labelledby="t-minha">
           <h2 id="t-minha" className="sr-only">Minha meta do mês</h2>
-          <Anel valor={t.valor} situacao={s} tamanho={196}>
-            <div>
-              <p className="text-[12px] text-b2-suave">Sua {t.rotuloBase} no mês</p>
-              <p className="b2-num text-[30px] font-extrabold leading-tight">{reais(t.valor)}</p>
-              <p className="text-[12px] font-semibold text-b2-ouro-texto">
-                {s.atingida ? `${NOMES_FAIXA[s.atingida]} ✓` : s.proxima ? `${pct(s.pctProxima)} do ${NOMES_FAIXA[s.proxima.nome]}` : 'Sem meta ainda'}
-              </p>
-            </div>
-          </Anel>
+          <AneisTriplos
+            id="barbeiro-aneis"
+            tamanho={252}
+            traco={15}
+            vertical
+            aneis={aneisBarbeiro}
+            centro={
+              <div className="max-w-[150px]">
+                <p className="text-[11px] leading-tight text-b2-suave">Sua {t.rotuloBase} no mês</p>
+                <p className="b2-num b2-metal text-[26px] font-extrabold leading-tight">{reais(t.valor)}</p>
+                <p className="text-[12px] font-semibold text-b2-ouro-texto">
+                  {s.atingida ? `${NOMES_FAIXA[s.atingida]} ✓` : s.proxima ? `${pct(s.pctProxima)} do ${NOMES_FAIXA[s.proxima.nome]}` : 'Sem meta ainda'}
+                </p>
+              </div>
+            }
+          />
 
           {delta && (
             <p className={`mt-3 inline-flex items-center gap-1 text-[13px] font-semibold ${sobe ? 'text-b2-bom-texto' : 'text-b2-alerta-texto'}`}>
@@ -55,6 +72,11 @@ export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBar
             </p>
           )}
           {t.hoje > 0 && <p className="mt-1 text-[13px] text-b2-suave">+{reais(t.hoje)} no lançamento de hoje</p>}
+          {s.temMeta && (
+            <div className="mt-4 w-full text-left">
+              <BarraFaixas valor={t.valor} situacao={s} />
+            </div>
+          )}
 
           {s.proxima ? (
             <div className="mt-4 w-full rounded-xl bg-b2-sup2 px-4 py-3 text-left">
@@ -211,7 +233,7 @@ export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBar
             <h2 id="t-casa-b" className="text-[15px] font-bold">Meta da barbearia</h2>
             {t.casa.valor != null && <p className="b2-num mt-1 text-[22px] font-extrabold">{reais(t.casa.valor)}</p>}
             <div className="mt-2 h-2.5 rounded-full bg-b2-sup3">
-              <div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${Math.min(100, t.casa.situacao.pctTopo)}%` }} />
+              <div className="h-full rounded-full b2-enche-x" style={{ width: `${Math.min(100, t.casa.situacao.pctTopo)}%` }} />
             </div>
             <p className="mt-2 text-[13px] text-b2-suave">
               {t.casa.situacao.atingida ? `${t.casa.situacao.atingida} ✓` : 'Nenhuma faixa ainda'}

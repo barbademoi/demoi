@@ -35,7 +35,7 @@ export default function NavBarbeiro({ codigo, menu }: { codigo: string; menu: Me
             return (
               <li key={a.href} className="-mt-5">
                 <Link href={a.href} aria-current={on ? 'page' : undefined} className="flex flex-col items-center gap-1 px-2 pb-2">
-                  <span className="grid h-14 w-14 place-items-center rounded-2xl bg-b2-ouro text-b2-sobre-ouro shadow-[0_8px_24px_-6px_rgb(var(--b2-ouro)/0.55)]">
+                  <span className="grid h-14 w-14 place-items-center rounded-2xl b2-metal-fundo text-b2-sobre-ouro">
                     <Icone nome={a.icone} tamanho={26} />
                   </span>
                   <span className={`text-[11px] font-semibold ${on ? 'text-b2-ouro-texto' : 'text-b2-suave'}`}>{a.rotulo}</span>

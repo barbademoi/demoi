@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0E0C09',
+  themeColor: '#080A0E',
 }
 
 /** Casca da tela 2.0 do barbeiro. Sem login: o link é o segredo (como o /b). */

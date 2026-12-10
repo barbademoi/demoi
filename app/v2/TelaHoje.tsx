@@ -1,10 +1,12 @@
 import Link from 'next/link'
 import { NOMES_FAIXA } from '@/lib/bm2/numeros'
-import { reais, variacao, primeiroNome, dataPorExtenso, quandoFoi, pct } from '@/lib/bm2/formato'
+import { reais, reaisCurto, variacao, primeiroNome, dataPorExtenso, quandoFoi, pct } from '@/lib/bm2/formato'
 import Cabecalho from '@/components/bm2/Cabecalho'
 import BarraFaixas from '@/components/bm2/BarraFaixas'
 import GraficoMes from '@/components/bm2/GraficoMes'
 import Avatar from '@/components/bm2/Avatar'
+import AneisTriplos, { type InfoAnel } from '@/components/bm2/AneisTriplos'
+import CartoesKpi, { porDiaDoAcumulado, type Kpi } from '@/components/bm2/CartoesKpi'
 import Icone from '@/components/bm2/Icone'
 import type { PainelDono, BarbeiroPainel } from '@/lib/bm2/dono'
 import { nomeMes } from '@/lib/bm2/retrospectiva'
@@ -37,6 +39,34 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
   const subiramHoje = equipe.filter((b) => b.hoje > 0).sort((a, b) => b.hoje - a.hoje).slice(0, 3)
   const emSequencia = equipe.filter((b) => b.sequencia >= 3).sort((a, b) => b.sequencia - a.sequencia).slice(0, 3)
 
+  // Os três anéis: mês da casa, hoje e equipe no ritmo.
+  const comRitmo = equipe.filter((b) => b.situacao.temMeta && b.ritmo.esperado > 0)
+  const noRitmo = comRitmo.filter((b) => b.ritmo.razao >= 1).length
+  const lancaramHoje = equipe.filter((b) => b.hoje > 0).length
+  const aneis: InfoAnel[] = [
+    {
+      rotulo: 'Mês da casa',
+      fracao: sit.topo ? casa.valor / sit.topo.alvo : 0,
+      texto: pct(sit.pctTopo),
+      detalhe: sit.topo ? `do ${NOMES_FAIXA[sit.topo.nome]}` : undefined,
+    },
+    casa.porDia > 0
+      ? { rotulo: 'Hoje', fracao: casa.hoje / casa.porDia, texto: pct((casa.hoje / casa.porDia) * 100), detalhe: `${reaisCurto(casa.hoje)} de ${reaisCurto(casa.porDia)}` }
+      : { rotulo: 'Hoje', fracao: casa.hoje > 0 ? 1 : 0, texto: reaisCurto(casa.hoje), detalhe: 'lançado hoje' },
+    comRitmo.length > 0
+      ? { rotulo: 'Equipe no ritmo', fracao: noRitmo / comRitmo.length, texto: `${noRitmo} de ${comRitmo.length}`, detalhe: 'barbeiros' }
+      : { rotulo: 'Lançaram hoje', fracao: equipe.length ? lancaramHoje / equipe.length : 0, texto: `${lancaramHoje} de ${equipe.length}`, detalhe: 'barbeiros' },
+  ]
+
+  // Cartões de número.
+  const diarios = porDiaDoAcumulado(casa.curva)
+  const feitos = Math.max(1, calendario.trabalho.feitos)
+  const kpis: Kpi[] = []
+  if (casa.valor > 0) kpis.push({ id: 'k-media', rotulo: 'Média por dia', valor: reais(casa.valor / feitos), detalhe: `${calendario.trabalho.feitos} dias de trabalho`, serie: diarios.slice(-14) })
+  if (sit.proxima && calendario.trabalho.restantes > 0) kpis.push({ id: 'k-falta', rotulo: 'Falta por dia', valor: reais(casa.porDia), detalhe: `para o ${NOMES_FAIXA[sit.proxima.nome]} · ${calendario.trabalho.restantes} dias` })
+  if (casa.fonte === 'faturamento' && casa.atendimentos > 0) kpis.push({ id: 'k-ticket', rotulo: 'Ticket médio', valor: reais(casa.valor / casa.atendimentos), detalhe: `${casa.atendimentos} atendimentos` })
+  if (casa.projecao && !casa.projecao.cicloFechado && casa.projecao.esperado > 0) kpis.push({ id: 'k-previsao', rotulo: 'Previsão do mês', valor: reaisCurto(casa.projecao.esperado), detalhe: casa.projecao.confianca === 'baixa' ? 'estimativa, poucos dias' : 'no ritmo de agora' })
+
   return (
     <main className="b2-entra">
       <Cabecalho
@@ -58,7 +88,7 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
           <h2 id="t-casa" className="text-[13px] font-semibold text-b2-suave">
             {casa.fonte === 'faturamento' ? 'Faturamento da casa no mês' : `Total da equipe no mês (${modo.rotuloBase})`}
           </h2>
-          <p className="b2-num mt-1 text-[40px] font-extrabold leading-none">{reais(casa.valor)}</p>
+          <p className="b2-num b2-metal mt-1 text-[40px] font-extrabold leading-none">{reais(casa.valor)}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
             {delta && (
               <span className={`inline-flex items-center gap-1 font-semibold ${subiu ? 'text-b2-bom-texto' : 'text-b2-alerta-texto'}`}>
@@ -71,6 +101,9 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
 
           {sit.temMeta ? (
             <div className="mt-5">
+              <div className="mb-5">
+                <AneisTriplos id="hoje-aneis" aneis={aneis} tamanho={136} />
+              </div>
               <BarraFaixas valor={casa.valor} situacao={sit} />
               <RitmoDoDia
                 falta={sit.falta}
@@ -95,6 +128,9 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
             </p>
           )}
         </section>
+
+        {/* ── Números do mês ── */}
+        {kpis.length > 0 && <CartoesKpi itens={kpis} className="order-3 lg:order-none" />}
 
         {/* ── Gráfico ── */}
         {calendario.dias.length > 1 && casa.curva.length > 0 && (
@@ -314,7 +350,7 @@ function LinhaEquipe({ b, posicao }: { b: BarbeiroPainel; posicao: number }) {
             <span className="b2-num text-[14px] font-semibold">{reais(b.valor)}</span>
           </div>
           <div className="mt-1.5 h-1.5 rounded-full bg-b2-sup3">
-            <div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${pctBarra}%` }} />
+            <div className="h-full rounded-full b2-enche-x" style={{ width: `${pctBarra}%` }} />
           </div>
           <p className="mt-1 text-[12px] text-b2-suave">
             {s.atingida ? `${NOMES_FAIXA[s.atingida]} ✓` : s.temMeta ? 'Nenhuma faixa ainda' : 'Sem meta'}

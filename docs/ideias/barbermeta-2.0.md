@@ -42,6 +42,8 @@ O que o dono mais reclama é ter que alimentar o sistema, e isso pesa mais em qu
 - **Celular primeiro.** O dono abre o BarberMeta no celular, entre um cliente e outro.
 - **Velocidade.** Telas que abrem na hora (dados em cache, carregamento por partes), sem tela branca.
 - Gráficos com um padrão só: cores fixas por série, rótulos diretos, toque para ver o valor e modo escuro de verdade.
+- **Visual premium (dez/2026, no ar):** fundo grafite, cartões com fio de luz no topo, metal polido nos números grandes, botões e barras, e os três anéis de volta (mês, hoje e equipe no ritmo; no barbeiro: mês, hoje e ritmo). Letra dos títulos: Urbanist.
+- **Metal escolhido pelo dono:** ouro, platina, rubi, cobre, rosé, esmeralda, safira ou violeta (`bm2_barbearias.metal`, `lib/bm2/metal.ts`). Vale para o dono, os barbeiros e a TV. Os anéis 2 e 3 usam metais escuros que combinam com o escolhido.
 
 ## Ideias novas da pesquisa (para conversar)
 

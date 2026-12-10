@@ -9,6 +9,8 @@ import Avatar from '@/components/bm2/Avatar'
 import BotaoCopiar from '@/components/bm2/BotaoCopiar'
 import Icone, { type NomeIcone } from '@/components/bm2/Icone'
 import TrocarTema from '@/components/bm2/TrocarTema'
+import EscolherMetal from '@/components/bm2/EscolherMetal'
+import { metalValido } from '@/lib/bm2/metal'
 import { createAdminClient } from '@/lib/supabase/admin'
 import CartaoTv from './CartaoTv'
 import AtivarAvisos from '@/components/bm2/AtivarAvisos'
@@ -73,7 +75,7 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin: any = createAdminClient()
   const [{ data: cfg }, apps] = await Promise.all([
-    admin.from('bm2_barbearias').select('tv_token, tv_mostrar_valores').eq('barbearia_id', b.id).maybeSingle(),
+    admin.from('bm2_barbearias').select('tv_token, tv_mostrar_valores, metal').eq('barbearia_id', b.id).maybeSingle(),
     appsDaConta(user.id).catch(() => null),
   ])
 
@@ -120,6 +122,8 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
         <section className="b2-cartao p-4" aria-labelledby="t-aparencia">
           <h2 id="t-aparencia" className="mb-3 font-semibold">Aparência</h2>
           <TrocarTema />
+          <h3 className="mb-2 mt-4 text-[13px] font-semibold text-b2-suave">Metal do visual</h3>
+          <EscolherMetal atual={metalValido(cfg?.metal)} />
         </section>
 
         <section className="b2-cartao overflow-hidden" aria-labelledby="t-ferramentas">

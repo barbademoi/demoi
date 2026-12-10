@@ -155,7 +155,7 @@ function Detalhe({ b, aba, ticketEquipe = null }: { b: LinhaEquipeV2; aba: Aba; 
     const w = b.topo > 0 ? Math.min(100, (b.valor / b.topo) * 100) : 0
     return (
       <>
-        <div className="mt-1.5 h-1.5 rounded-full bg-b2-sup3"><div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${w}%` }} /></div>
+        <div className="mt-1.5 h-1.5 rounded-full bg-b2-sup3"><div className="h-full rounded-full b2-enche-x" style={{ width: `${w}%` }} /></div>
         <p className="mt-1 text-[12px] text-b2-suave">
           {b.atingida ? `${NOMES_FAIXA[b.atingida]} ✓` : b.temMeta ? 'Nenhuma faixa ainda' : 'Sem meta cadastrada'}
           {b.proxima ? ` · faltam ${reais(b.falta)} para o ${NOMES_FAIXA[b.proxima.nome]}` : ''}

@@ -7,8 +7,8 @@ const COR_MARCA: Record<NomeFaixa, string> = {
 }
 
 /**
- * Anel da meta: quanto do caminho até a faixa mais alta já foi feito, com um
- * pontinho em cada faixa. O texto do meio vem de fora (children).
+ * Anel da meta (metal escolhido pelo dono): quanto do caminho até a faixa mais
+ * alta já foi feito, com um pontinho em cada faixa. O texto do meio vem de fora (children).
  */
 export default function Anel({ valor, situacao, tamanho = 168, children }: { valor: number; situacao: SituacaoFaixa; tamanho?: number; children?: React.ReactNode }) {
   const traco = 12
@@ -20,14 +20,23 @@ export default function Anel({ valor, situacao, tamanho = 168, children }: { val
   return (
     <div className="relative" style={{ width: tamanho, height: tamanho }}>
       <svg width={tamanho} height={tamanho} viewBox={`0 0 ${tamanho} ${tamanho}`} aria-hidden>
-        <circle cx={centro} cy={centro} r={r} fill="none" stroke="rgb(var(--b2-sup3))" strokeWidth={traco} />
+        <defs>
+          <linearGradient id="b2-anel-metal" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" style={{ stopColor: 'var(--b2-m1)' }} />
+            <stop offset="0.48" style={{ stopColor: 'var(--b2-m2)' }} />
+            <stop offset="0.55" style={{ stopColor: 'var(--b2-m3)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--b2-m2)' }} />
+          </linearGradient>
+        </defs>
+        <circle cx={centro} cy={centro} r={r} fill="none" strokeWidth={traco} style={{ stroke: 'var(--b2-m2)', strokeOpacity: 0.16 }} />
         {frac > 0 && (
           <circle
             cx={centro}
             cy={centro}
             r={r}
             fill="none"
-            stroke="rgb(var(--b2-ouro-dado))"
+            className="b2-anel-arco"
+            stroke="url(#b2-anel-metal)"
             strokeWidth={traco}
             strokeLinecap="round"
             strokeDasharray={`${Math.max(0.001, frac * c)} ${c}`}
