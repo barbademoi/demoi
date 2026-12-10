@@ -17,6 +17,15 @@ type ItemNovo = { href: string; rotulo: string; detalhe: string; icone: NomeIcon
 
 const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
   {
+    titulo: 'Sua barbearia',
+    itens: [
+      { href: '/v2/comecar', rotulo: 'Primeiros passos', detalhe: 'O que falta para o BarberMeta ficar pronto', icone: 'foguete' },
+      { href: '/v2/metas/editar', rotulo: 'Cadastrar metas', detalhe: 'Faixas da casa e de cada barbeiro', icone: 'metas' },
+      { href: '/v2/ajustes', rotulo: 'Configurações', detalhe: 'Dados, operação, equipe e senha', icone: 'ajustes' },
+      { href: '/v2/como-usar', rotulo: 'Como usar', detalhe: 'O guia de cada tela do 2.0', icone: 'ajuda' },
+    ],
+  },
+  {
     titulo: 'Equipe',
     itens: [
       { href: '/v2/temporadas', rotulo: 'Temporadas', detalhe: 'Desafio de 2 a 4 semanas com prêmio', icone: 'trofeu' },
@@ -40,7 +49,6 @@ const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
 ]
 
 const ATALHOS: { href: string; rotulo: string; icone: NomeIcone }[] = [
-  { href: '/dashboard/metas', rotulo: 'Editar metas', icone: 'metas' },
   { href: '/dashboard/campanha', rotulo: 'Campanha de pontos', icone: 'trofeu' },
   { href: '/dashboard/lancamento-diario', rotulo: 'Lançamento completo (comandas do dia)', icone: 'calendario' },
   { href: '/dashboard/feedback-cliente', rotulo: 'Feedback dos clientes', icone: 'estrela' },
@@ -78,7 +86,7 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
   return (
     <main className="b2-entra">
       <Cabecalho titulo="Mais" subtitulo={b.nome} />
-      <div className="space-y-4 px-4">
+      <div className="space-y-4 px-4 b2-colunas">
         <AtivarAvisos
           alvo="dono"
           itens={[
@@ -140,7 +148,7 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
         </section>
 
         {barbeiros.length > 0 && (
-          <section className="b2-cartao p-4" aria-labelledby="t-links">
+          <section id="links" className="b2-cartao scroll-mt-4 p-4" aria-labelledby="t-links">
             <h2 id="t-links" className="font-semibold">Tela 2.0 dos barbeiros</h2>
             <p className="mb-3 text-[12px] text-b2-suave">Mande o link para cada um. O link de sempre (/b/…) continua funcionando igual.</p>
             <ul className="space-y-2">

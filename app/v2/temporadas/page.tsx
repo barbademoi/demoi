@@ -33,7 +33,7 @@ export default async function TemporadasV2() {
   return (
     <main className="b2-entra">
       <Cabecalho titulo="Temporadas" subtitulo="Desafios curtos com prêmio para a equipe" voltar="/v2/mais" />
-      <div className="space-y-4 px-4">
+      <div className="space-y-4 px-4 b2-colunas">
         {comRanking.map(({ temporada: t, estado, ranking }) => (
           <section key={t.id} className={`b2-cartao p-4 ${estado.fase === 'rolando' ? 'b2-brilho' : ''}`} aria-label={t.nome}>
             <div className="flex items-start justify-between gap-3">

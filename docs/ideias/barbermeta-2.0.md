@@ -132,3 +132,11 @@ Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais es
 - **Liberar o 2.0:** na Central, pelo e-mail do dono, sem preço por enquanto.
 - **Tela do barbeiro (/b2):** menu de baixo com Lançar o dia, Conferência, Regras, Feedbacks, Recados, Brindoleta, Elogiar, Loja e Meta dos sonhos.
 - **Ficou de fora:** o botão de transmitir no celular. Precisa registrar um app pago no Google Cast e não funciona no iPhone.
+
+## Para usar sem o painel de sempre (no ar desde 10/12)
+
+- **Computador:** menu fixo à esquerda (Hoje, Equipe, Metas, Pergunte, Mais ferramentas e "Sua barbearia") e telas em duas colunas a partir de 1024 px. No celular continua o menu de baixo.
+- **Cadastrar metas no 2.0** (/v2/metas/editar): mês atual ou os próximos, o que a meta conta (faturamento, comissão ou os dois), bronze/prata/ouro da casa e de cada barbeiro, prêmios, "mesma meta para todos", copiar do mês anterior e usar a meta sugerida. Grava pela mesma ação do 1.0 (`salvarMetas`) e mantém o faturamento acumulado. Antes, todo botão de metas do 2.0 levava para /dashboard/metas, que não existe.
+- **Configurações** (/v2/ajustes): Barbearia (nome, cidade, cor e logo), Operação (dias que abre, horário, folgas e feriados no calendário, dia de fechamento, dias padrão, evolução mínima, modalidade, clube, quem vê o ranking, ticket e faturamento na tela do barbeiro), Equipe (cadastrar, editar nome e foto, dias, desativar e reativar, copiar o link /b2) e Conta (senha e sair). Usa as ações do 1.0; apagar de vez continua só no 1.0.
+- **Primeiros passos** (/v2/comecar e cartão no Hoje): 7 passos (dados, operação, equipe, metas do mês, primeiro lançamento, links, avisos). Os automáticos se marcam sozinhos; operação e links o dono marca. O cartão pode ser escondido. Coluna `bm2_barbearias.passos` (jsonb).
+- **Como usar** (/v2/como-usar): guia de cada tela, com índice fixo no computador e dúvidas comuns.

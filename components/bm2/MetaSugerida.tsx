@@ -35,8 +35,8 @@ export default function MetaSugerida({ x, rotulo }: { x: SugestaoMetas; rotulo: 
           </li>
         ))}
       </ul>
-      <Link href="/dashboard/metas" className="b2-botao-2 mt-3 w-full">Colocar as metas de {nomeMes(x.mes)}</Link>
-      <p className="mt-2 text-[11px] text-b2-fraco">É só uma sugestão: você decide e cadastra as metas no painel de metas.</p>
+      <Link href={`/v2/metas/editar?mes=${x.mes}&ano=${x.ano}&usar=sugestao`} className="b2-botao-2 mt-3 w-full">Colocar as metas de {nomeMes(x.mes)}</Link>
+      <p className="mt-2 text-[11px] text-b2-fraco">É só uma sugestão: o editor abre preenchido e você ajusta antes de salvar.</p>
     </section>
   )
 }

@@ -45,6 +45,11 @@ const CAMINHOS = {
   atualizar: 'M20 11a8 8 0 0 0-14.7-4.3L4 8M4 4v4h4M4 13a8 8 0 0 0 14.7 4.3L20 16M20 20v-4h-4',
   fechar: 'M6 6l12 12M18 6 6 18',
   filme: 'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4',
+  ajustes: 'M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4',
+  ajuda: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8M12 17h.01',
+  lapis: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  loja: 'M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-5h6v5',
+  foguete: 'M12 15l-3-3c1-4 4-8 10-9-1 6-5 9-9 10zM9 12l-4 1-2 3 4 1M12 15l-1 4 3 2 1-4M15 9h.01',
 } as const
 
 export type NomeIcone = keyof typeof CAMINHOS

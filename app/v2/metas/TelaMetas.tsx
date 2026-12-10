@@ -18,16 +18,19 @@ export default function TelaMetas({ p, sugestao }: { p: PainelDono; sugestao: Su
       <Cabecalho
         titulo="Metas"
         subtitulo={p.ciclo.label}
-        direita={<Link href="/dashboard/metas" className="b2-botao-2 shrink-0">Editar</Link>}
+        direita={<Link href="/v2/metas/editar" className="b2-botao-2 shrink-0"><Icone nome="lapis" tamanho={16} />{casa.situacao.temMeta ? 'Editar' : 'Cadastrar'}</Link>}
       />
-      <div className="space-y-4 px-4">
+      <div className="space-y-4 px-4 b2-colunas">
         <section className="b2-cartao p-5" aria-labelledby="t-meta-casa">
           <h2 id="t-meta-casa" className="text-[13px] font-semibold text-b2-suave">Meta da casa</h2>
           <p className="b2-num mt-1 text-[30px] font-extrabold leading-none">{reais(casa.valor)}</p>
           {casa.situacao.temMeta ? (
             <div className="mt-4"><BarraFaixas valor={casa.valor} situacao={casa.situacao} /></div>
           ) : (
-            <p className="mt-3 text-[14px] text-b2-suave">Ainda sem meta para este mês.</p>
+            <div className="mt-3">
+              <p className="text-[14px] text-b2-suave">Ainda sem meta para este mês.</p>
+              <Link href="/v2/metas/editar" className="b2-botao mt-3 w-full">Cadastrar as metas do mês</Link>
+            </div>
           )}
         </section>
 

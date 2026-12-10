@@ -29,7 +29,7 @@ export default async function LojaV2() {
   return (
     <main className="b2-entra">
       <Cabecalho titulo="Loja de prêmios" subtitulo="A equipe troca os pontos da campanha por prêmios" voltar="/v2/mais" />
-      <div className="space-y-4 px-4">
+      <div className="space-y-4 px-4 b2-colunas">
         {!p.campanha && (
           <section className="b2-cartao p-4">
             <p className="font-semibold">A campanha de pontos não está ligada neste mês</p>

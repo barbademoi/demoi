@@ -16,7 +16,7 @@ export default async function PergunteV2({ searchParams }: { searchParams: { q?:
   const ligado = temIa()
   const restantes = ligado ? Math.max(0, LIMITE_DIARIO.pergunta - (await usosHoje(b.id, 'pergunta').catch(() => 0))) : null
   return (
-    <main className="b2-entra">
+    <main className="b2-entra b2-leitura">
       <Cabecalho titulo="Pergunte" subtitulo="Respostas com os números da sua barbearia" voltar="/v2" />
       <Conversa ligado={ligado} inicial={inicial} restantes={restantes} />
     </main>

@@ -21,7 +21,7 @@ export default async function PlacarV2() {
   const temApps = !!placar.empresa && (placar.empresa.temTarefix || placar.empresa.temExtrafix)
 
   return (
-    <main className="b2-entra">
+    <main className="b2-entra b2-leitura">
       <Cabecalho titulo="Placar dos 3 apps" subtitulo="Meta, tarefas e vendas de cada barbeiro, num lugar só" voltar="/v2/mais" />
       <div className="space-y-4 px-4">
         {!temApps && (

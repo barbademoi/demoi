@@ -21,7 +21,7 @@ export default function Cabecalho({
           <Icone nome="voltar" />
         </Link>
       ) : (
-        <span className="grid h-10 w-10 shrink-0 place-items-center">
+        <span className="b2-logo-topo grid h-10 w-10 shrink-0 place-items-center">
           <img src="/marca/barbermeta-simbolo-fundo-escuro.svg" alt="BarberMeta" width={36} height={36} className="b2-so-escuro h-9 w-9" />
           <img src="/marca/barbermeta-simbolo-fundo-claro.svg" alt="BarberMeta" width={36} height={36} className="b2-so-claro h-9 w-9" />
         </span>

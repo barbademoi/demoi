@@ -62,7 +62,7 @@ export default async function LancarV2() {
   const meta = metaRaw as { id: string; faturamento_acumulado: number | null; numero_atendimentos: number | null } | null
 
   return (
-    <main className="b2-entra">
+    <main className="b2-entra b2-leitura">
       <Cabecalho titulo="Lançar" subtitulo={`Total do mês até agora · ${ciclo.label}`} voltar="/v2" />
       <LancarCliente
         mes={mes}

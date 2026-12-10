@@ -10,11 +10,14 @@ import type { PainelDono, BarbeiroPainel } from '@/lib/bm2/dono'
 import { nomeMes } from '@/lib/bm2/retrospectiva'
 import type { AnoPassado, DiagnosticoSalvo, TemporadaComRanking } from '@/lib/bm2/fase3'
 import { CartaoDiagnostico, CartaoAnoPassado, CartaoTemporadaDono } from '@/components/bm2/Fase3Dono'
+import CartaoPrimeirosPassos from '@/components/bm2/CartaoPrimeirosPassos'
+import type { ResumoPassos } from '@/lib/bm2/passos'
 
 export interface ExtrasHoje {
   diagnostico: DiagnosticoSalvo | null
   anoPassado: AnoPassado | null
   temporada: TemporadaComRanking | null
+  passos: ResumoPassos | null
 }
 
 export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
@@ -46,9 +49,12 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
         }
       />
 
-      <div className="space-y-4 px-4">
+      <div className="flex flex-col gap-4 px-4 b2-duas">
+        {/* No celular as duas colunas somem (display: contents) e cada cartão
+            segue a ordem de sempre (order-N). No computador viram duas colunas. */}
+        <div className="contents lg:block lg:space-y-4">
         {/* ── O mês da casa ── */}
-        <section className="b2-cartao b2-brilho overflow-hidden p-5" aria-labelledby="t-casa">
+        <section className="order-1 lg:order-none b2-cartao b2-brilho overflow-hidden p-5" aria-labelledby="t-casa">
           <h2 id="t-casa" className="text-[13px] font-semibold text-b2-suave">
             {casa.fonte === 'faturamento' ? 'Faturamento da casa no mês' : `Total da equipe no mês (${modo.rotuloBase})`}
           </h2>
@@ -75,7 +81,7 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
               />
             </div>
           ) : (
-            <Link href="/dashboard/metas" className="b2-botao-2 mt-4 w-full">Cadastrar as metas do mês</Link>
+            <Link href="/v2/metas/editar" className="b2-botao mt-4 w-full">Cadastrar as metas do mês</Link>
           )}
 
           {casa.projecao && !casa.projecao.cicloFechado && casa.projecao.esperado > 0 && (
@@ -90,8 +96,68 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
           )}
         </section>
 
+        {/* ── Gráfico ── */}
+        {calendario.dias.length > 1 && casa.curva.length > 0 && (
+          <section className="order-8 lg:order-none b2-cartao p-4" aria-labelledby="t-grafico">
+            <h2 id="t-grafico" className="b2-titulo mb-3 text-[17px] font-bold">Como o mês está andando</h2>
+            <GraficoMes
+              dias={calendario.dias.map((d) => d.iso)}
+              curva={casa.curva}
+              reta={casa.reta}
+              nomeReta={casa.alvoReta ? NOMES_FAIXA[casa.alvoReta.nome] : null}
+              estimativa={casa.curvaMedida && casa.fonte === 'faturamento'}
+              titulo={casa.fonte === 'faturamento' ? 'Faturamento acumulado' : 'Acumulado da equipe'}
+            />
+          </section>
+        )}
+
+        {/* ── Equipe ── */}
+        {equipe.length > 0 && (
+          <section className="order-12 lg:order-none b2-cartao p-4" aria-labelledby="t-equipe">
+            <div className="flex items-center justify-between">
+              <h2 id="t-equipe" className="b2-titulo text-[17px] font-bold">Equipe</h2>
+              <Link href="/v2/equipe" className="text-[13px] font-semibold text-b2-ouro-texto">Ver todos</Link>
+            </div>
+            <ol className="mt-3 space-y-3">
+              {equipe.slice(0, 5).map((b, i) => (
+                <LinhaEquipe key={b.id} b={b} posicao={i + 1} />
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {/* ── Campanha e prêmios ── */}
+        {((p.campanha && p.campanha.ranking.length > 0) || (p.premiacao && p.premiacao.jaGarantido > 0)) && (
+          <section className="order-[13] lg:order-none grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {p.campanha && p.campanha.ranking.length > 0 && (
+              <div className="b2-cartao p-4">
+                <h2 className="flex items-center gap-2 text-[15px] font-bold"><Icone nome="trofeu" tamanho={18} className="text-b2-ouro-texto" />Campanha de pontos</h2>
+                <ol className="mt-3 space-y-2 text-[14px]">
+                  {p.campanha.ranking.slice(0, 3).map((r, i) => (
+                    <li key={r.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate"><span className="text-b2-fraco">{i + 1}º</span> {primeiroNome(r.nome)}</span>
+                      <span className="b2-num font-semibold">{r.pontos} pts</span>
+                    </li>
+                  ))}
+                </ol>
+                <Link href="/dashboard/campanha" className="mt-3 inline-block text-[13px] font-semibold text-b2-ouro-texto">Abrir a campanha</Link>
+              </div>
+            )}
+            {p.premiacao && p.premiacao.jaGarantido > 0 && (
+              <div className="b2-cartao p-4">
+                <h2 className="flex items-center gap-2 text-[15px] font-bold"><Icone nome="presente" tamanho={18} className="text-b2-ouro-texto" />Prêmios já garantidos</h2>
+                <p className="b2-num mt-2 text-[26px] font-extrabold">{reais(p.premiacao.jaGarantido)}</p>
+                <p className="text-[13px] text-b2-suave">Somando os prêmios que você definiu e que a equipe já conquistou neste mês.</p>
+              </div>
+            )}
+          </section>
+        )}
+
+        </div>
+        <div className="contents lg:block lg:space-y-4">
+          <CartaoPrimeirosPassos passos={x.passos} className="order-first lg:order-none" />
         {/* ── Lançar ── */}
-        <section className="b2-cartao flex items-center gap-3 p-4">
+        <section className="order-2 lg:order-none b2-cartao flex items-center gap-3 p-4">
           <div className="min-w-0 flex-1">
             <p className="font-semibold">
               {calendario.lancouHoje ? 'Lançamento de hoje feito' : hojeAberto ? 'Falta lançar hoje' : 'Hoje a casa está fechada'}
@@ -104,11 +170,10 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
           </Link>
         </section>
 
-        <CartaoDiagnostico d={x.diagnostico} />
-
+        <div className="order-3 lg:order-none"><CartaoDiagnostico d={x.diagnostico} /></div>
         {/* ── Retrospectiva (primeira semana do mês) ── */}
         {calendario.indiceHoje >= 0 && calendario.indiceHoje <= 6 && (
-          <Link href="/v2/retrospectiva" className="b2-cartao b2-brilho flex items-center gap-3 p-4">
+          <Link href="/v2/retrospectiva" className="order-4 lg:order-none b2-cartao b2-brilho flex items-center gap-3 p-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome="filme" tamanho={22} /></span>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">Retrospectiva de {nomeMes(p.ciclo.mes - 1)} pronta</span>
@@ -118,10 +183,9 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
           </Link>
         )}
 
-        <CartaoTemporadaDono r={x.temporada} />
-
+        <div className="order-5 lg:order-none"><CartaoTemporadaDono r={x.temporada} /></div>
         {/* ── Pergunte ── */}
-        <section className="b2-cartao p-4" aria-labelledby="t-pergunte">
+        <section className="order-6 lg:order-none b2-cartao p-4" aria-labelledby="t-pergunte">
           <div className="mb-3 flex items-center gap-2">
             <Icone nome="brilho" tamanho={18} className="text-b2-ouro-texto" />
             <h2 id="t-pergunte" className="font-semibold">Pergunte ao BarberMeta</h2>
@@ -138,26 +202,10 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
           </div>
         </section>
 
-        {/* ── Gráfico ── */}
-        {calendario.dias.length > 1 && casa.curva.length > 0 && (
-          <section className="b2-cartao p-4" aria-labelledby="t-grafico">
-            <h2 id="t-grafico" className="b2-titulo mb-3 text-[17px] font-bold">Como o mês está andando</h2>
-            <GraficoMes
-              dias={calendario.dias.map((d) => d.iso)}
-              curva={casa.curva}
-              reta={casa.reta}
-              nomeReta={casa.alvoReta ? NOMES_FAIXA[casa.alvoReta.nome] : null}
-              estimativa={casa.curvaMedida && casa.fonte === 'faturamento'}
-              titulo={casa.fonte === 'faturamento' ? 'Faturamento acumulado' : 'Acumulado da equipe'}
-            />
-          </section>
-        )}
-
-        <CartaoAnoPassado a={x.anoPassado} rotulo={modo.rotuloBase} />
-
+        {x.anoPassado?.casa && <div className="order-9 lg:order-none"><CartaoAnoPassado a={x.anoPassado} rotulo={modo.rotuloBase} /></div>}
         {/* ── Atenção ── */}
         {atrasados.length > 0 && (
-          <section className="b2-cartao p-4" aria-labelledby="t-atencao">
+          <section className="order-10 lg:order-none b2-cartao p-4" aria-labelledby="t-atencao">
             <h2 id="t-atencao" className="flex items-center gap-2 text-[15px] font-bold text-b2-alerta-texto">
               <Icone nome="alerta" tamanho={18} />
               Precisam de uma conversa
@@ -187,7 +235,7 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
 
         {/* ── Destaques ── */}
         {(subiramHoje.length > 0 || emSequencia.length > 0) && (
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <section className="order-11 lg:order-none grid grid-cols-1 gap-4 sm:grid-cols-2">
             {subiramHoje.length > 0 && (
               <div className="b2-cartao p-4">
                 <h2 className="flex items-center gap-2 text-[15px] font-bold"><Icone nome="subiu" tamanho={18} className="text-b2-bom-texto" />Quem mais subiu hoje</h2>
@@ -217,49 +265,9 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
           </section>
         )}
 
-        {/* ── Equipe ── */}
-        {equipe.length > 0 && (
-          <section className="b2-cartao p-4" aria-labelledby="t-equipe">
-            <div className="flex items-center justify-between">
-              <h2 id="t-equipe" className="b2-titulo text-[17px] font-bold">Equipe</h2>
-              <Link href="/v2/equipe" className="text-[13px] font-semibold text-b2-ouro-texto">Ver todos</Link>
-            </div>
-            <ol className="mt-3 space-y-3">
-              {equipe.slice(0, 5).map((b, i) => (
-                <LinhaEquipe key={b.id} b={b} posicao={i + 1} />
-              ))}
-            </ol>
-          </section>
-        )}
+        </div>
 
-        {/* ── Campanha e prêmios ── */}
-        {(p.campanha || p.premiacao) && (
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {p.campanha && p.campanha.ranking.length > 0 && (
-              <div className="b2-cartao p-4">
-                <h2 className="flex items-center gap-2 text-[15px] font-bold"><Icone nome="trofeu" tamanho={18} className="text-b2-ouro-texto" />Campanha de pontos</h2>
-                <ol className="mt-3 space-y-2 text-[14px]">
-                  {p.campanha.ranking.slice(0, 3).map((r, i) => (
-                    <li key={r.id} className="flex items-center justify-between gap-2">
-                      <span className="truncate"><span className="text-b2-fraco">{i + 1}º</span> {primeiroNome(r.nome)}</span>
-                      <span className="b2-num font-semibold">{r.pontos} pts</span>
-                    </li>
-                  ))}
-                </ol>
-                <Link href="/dashboard/campanha" className="mt-3 inline-block text-[13px] font-semibold text-b2-ouro-texto">Abrir a campanha</Link>
-              </div>
-            )}
-            {p.premiacao && p.premiacao.jaGarantido > 0 && (
-              <div className="b2-cartao p-4">
-                <h2 className="flex items-center gap-2 text-[15px] font-bold"><Icone nome="presente" tamanho={18} className="text-b2-ouro-texto" />Prêmios já garantidos</h2>
-                <p className="b2-num mt-2 text-[26px] font-extrabold">{reais(p.premiacao.jaGarantido)}</p>
-                <p className="text-[13px] text-b2-suave">Somando os prêmios que você definiu e que a equipe já conquistou neste mês.</p>
-              </div>
-            )}
-          </section>
-        )}
-
-        <p className="pb-2 pt-1 text-center text-[12px] text-b2-fraco">
+        <p className="order-last pb-2 pt-1 text-center lg:col-span-2 text-[12px] text-b2-fraco">
           BarberMeta 2.0 · os mesmos números do seu painel de sempre
         </p>
       </div>
