@@ -634,24 +634,22 @@ export default function BarbeiroClient({
                       </p>
                     </div>
                   </div>
-                  {/* Projeção de fechamento — extrapola o ritmo atual sobre a base
-                      de dias. Usa dias de trabalho quando configurado. */}
+                  {/* Projeção de fechamento — o ritmo do ciclo estendido até o
+                      fim dele. Com poucos dias decorridos não aparece número:
+                      cair no `ritmo.projetado` aqui furaria essa trava, porque
+                      ele não tem mínimo de dias e no dia 1 devolve o primeiro
+                      dia multiplicado por vinte e poucos. */}
                   <div className="pt-1 border-t border-on-cream/10">
                     <div className="flex items-center justify-between">
                       <p className="text-on-cream-muted text-xs font-sans">Projeção de fechamento</p>
                       <p className="font-serif text-lg text-on-cream">
-                        {projecao && projecao.temProjecao ? formatBRL(projecao.esperado) : formatBRL(ritmo.projetado)}
+                        {projecao && projecao.temProjecao ? formatBRL(projecao.esperado) : '—'}
                       </p>
                     </div>
-                    {projecao?.faixa && (
-                      <p className="text-on-cream-muted text-[11px] font-sans mt-0.5">
-                        entre {formatBRL(projecao.faixa.conservador)} e {formatBRL(projecao.faixa.otimista)}
-                      </p>
-                    )}
                     <p className="text-on-cream-muted text-[11px] font-sans mt-0.5">
                       {projecao && projecao.temProjecao
                         ? `${projecao.descricaoMetodo} · não é garantia`
-                        : 'baseada no seu ritmo — não é garantia'}
+                        : 'ainda são poucos dias pra projetar'}
                     </p>
                   </div>
                   <div className={`text-xs font-sans px-3 py-2 rounded-xl ${

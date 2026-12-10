@@ -16,14 +16,22 @@
  * Só leitura. Fuso America/Sao_Paulo (o ciclo vem de `lib/ciclo`).
  */
 import { cicloDeData, type Ciclo } from '@/lib/ciclo'
-import { projetar, type CicloHistorico, type DiaDoCiclo, type Projecao } from '@/lib/projecao'
+import { projetar, type DiaDoCiclo, type Projecao } from '@/lib/projecao'
 import { calendarioDoPeriodo, type ConfigOperacao } from '@/lib/operacao/calendario'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Supa = any
 
-/** Quantos ciclos passados entram no padrão. 6 cobre meio ano. */
-const CICLOS_HISTORICO = 6
+/**
+ * Quantos ciclos passados carregar.
+ *
+ * Era 6, para alimentar o padrão e a tendência do modelo antigo. A projeção
+ * agora é só o ritmo do próprio ciclo e não olha para trás; o único número do
+ * passado que a tela ainda mostra é o total do ciclo anterior, no bloco da
+ * casa. Então 1 basta — e saem da frente seis meses de leitura de fotos
+ * diárias em toda carga do painel.
+ */
+const CICLOS_HISTORICO = 1
 
 export interface ProjecaoBarbeiro extends Projecao {
   barbeiroId: string
@@ -128,7 +136,7 @@ export async function carregarProjecao(
     .select('barbeiro_id, data, valor')
     .eq('barbearia_id', barbeariaId)
     .in('barbeiro_id', ids)
-    .gte('data', anteriores[0].inicioIso)
+    .gte('data', ciclo.inicioIso)
     .lte('data', ciclo.fimIso)
 
   const fotoPor = new Map<string, number>()           // `${barbeiroId}|${dataIso}` → R$ acumulado
@@ -181,21 +189,10 @@ export async function carregarProjecao(
   for (const b of barbeiros) {
     const fotoDe = (id: string) => (iso: string) => fotoPor.get(`${id}|${iso}`) ?? null
 
-    const historico: CicloHistorico[] = anteriores.map((c) => ({
-      mes: c.mesRef,
-      ano: c.anoRef,
-      total: totalPor.get(`${b.id}|${c.mesRef}-${c.anoRef}`) ?? 0,
-      dias: montarDias(c, fotoDe(b.id)),
-    }))
-    // Ciclo sem R$ nenhum não é histórico — é ausência. Deixá-lo entrar
-    // arrastaria a fração típica e o crescimento pra baixo.
-    const comDados = historico.filter((h) => h.total > 0)
-
     const projecao = projetar({
       atual: b.comissao,
       dias: montarDias(ciclo, fotoDe(b.id)),
       indiceHoje,
-      historico: comDados,
     })
 
     porBarbeiro[b.id] = { ...projecao, barbeiroId: b.id }
@@ -232,17 +229,10 @@ export async function carregarProjecao(
     return soma > 0 ? soma : null
   }
 
-  const historicoCasa = anteriores.map((c) => ({
-    mes: c.mesRef, ano: c.anoRef,
-    total: faturamentoDoCiclo(c.mesRef, c.anoRef),
-    dias: montarDias(c, fotoDaCasa),
-  })).filter((h) => h.total > 0)
-
   const projCasa = projetar({
     atual: faturamentoDoCiclo(ciclo.mesRef, ciclo.anoRef),
     dias: montarDias(ciclo, fotoDaCasa),
     indiceHoje,
-    historico: historicoCasa,
   })
 
   const anterior = anteriores[anteriores.length - 1]

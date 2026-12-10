@@ -288,13 +288,13 @@ export default function CardRanking({
                   {projecao.faixa && (
                     <span> ({formatBRL(projecao.faixa.conservador)} a {formatBRL(projecao.faixa.otimista)})</span>
                   )}
-                  {!projecao.cicloFechado && projecao.metodo !== 'historico' && (
-                    <span> · {projecao.metodo === 'tendencia' ? 'ritmo e tendência' : 'estimativa simples'}</span>
+                  {!projecao.cicloFechado && (
+                    <span> · se continuar no ritmo</span>
                   )}
                   {projecao.alerta && <span className="text-amber-400"> · {projecao.alerta}</span>}
                 </>
               ) : (
-                'Projeção: sem histórico ainda'
+                'Projeção: poucos dias ainda'
               )}
             </p>
           )}
