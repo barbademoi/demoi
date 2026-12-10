@@ -380,8 +380,9 @@
     }
     // 'realizado' = atendimento já feito (aparece em dia passado/hoje).
     if (acao === 'agendado' || acao === 'realizado' || tr.classList.contains('agendado')) {
-      if (h.estado === 'ocupado') return { ...h, servico: (h.servico || '').replace(/^[-–\s]+/, '') }
-      return { ...base, estado: 'ocupado', nome: h.nome || '', telefone: null, servico: '' }
+      const idAgendamento = oc?.idRegistro || tr.getAttribute('idagendamento') || null
+      if (h.estado === 'ocupado') return { ...h, idAgendamento, servico: (h.servico || '').replace(/^[-–\s]+/, '') }
+      return { ...base, estado: 'ocupado', idAgendamento, nome: h.nome || '', telefone: null, servico: '' }
     }
     if (acao === 'agendar') {
       // Livre pelo tipo da linha — sem olhar cor (a linha livre tem cores de
