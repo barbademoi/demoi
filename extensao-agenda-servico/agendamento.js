@@ -250,6 +250,30 @@ $('diag').addEventListener('click', async () => {
   }
 })
 
+$('diagForm').addEventListener('click', async () => {
+  msg('diagMsg', 'Abrindo o formulário no painel (fecha sem agendar)…')
+  $('diagForm').disabled = true
+  try {
+    const { aba, erro } = await abaDoPainel()
+    if (erro) { msg('diagMsg', erro, 'err'); return }
+    const args = [$('agDia').value || null, $('agBarbeiro').value.trim() || null, $('agHora').value || null]
+    const texto = await chamar(aba.id, (d, b, h) => globalThis.BMTesteAgenda.diagnosticarFormulario(d, b, h), args)
+    if (!texto) { msg('diagMsg', 'Não consegui ler a página.', 'err'); return }
+    const aviso = /ATENÇÃO/.test(texto) ? '\nATENÇÃO: feche o formulário à mão no painel, sem agendar.' : ''
+    try {
+      await navigator.clipboard.writeText(texto)
+      msg('diagMsg', `✓ Diagnóstico do formulário copiado (${texto.length} caracteres).${aviso}`, aviso ? 'err' : 'ok')
+    } catch {
+      const caixa = $('diagTexto'); caixa.value = texto; caixa.hidden = false; caixa.select()
+      msg('diagMsg', 'Não consegui copiar sozinho. Selecione o texto acima e copie.' + aviso)
+    }
+  } catch (e) {
+    msg('diagMsg', 'Não consegui: ' + (e?.message || e), 'err')
+  } finally {
+    $('diagForm').disabled = false
+  }
+})
+
 // ── Início ─────────────────────────────────────────────────────────────────
 ;(async () => {
   try {

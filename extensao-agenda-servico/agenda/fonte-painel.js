@@ -803,6 +803,107 @@
   }
 
   // ── Diagnóstico (estrutura, com telefones mascarados) ────────────────────
+  /**
+   * Diagnóstico do FORMULÁRIO: abre o formulário num horário livre, clica no
+   * "+", descreve tudo o que apareceu e fecha sem agendar. Só clica numa linha
+   * 'agendar', no "+" e em fechar. Nunca em Agendar, Bloquear, Encaixe,
+   * Editar ou Excluir.
+   */
+  async function diagnosticarFormulario(dia, barbeiro, hora) {
+    const mascara = (s) => String(s || '').replace(/\d{4,}/g, (d) => '•'.repeat(d.length - 2) + d.slice(-2))
+    const corta = (s, n = 80) => { const t = mascara(String(s || '').replace(/\s+/g, ' ').trim()); return t.length > n ? t.slice(0, n) + '…' : t }
+    const L = ['=== DIAGNÓSTICO DO FORMULÁRIO ===']
+    checarConexao()
+    if (dia) await definirData(dia)
+    const barbeiros = lerAgendaAtual()
+    ultimaLeitura = { dia: dia || diaDoCampo(campoData()), barbeiros }
+    let alvo = null
+    for (const b of barbeiros) {
+      if (barbeiro && R.normNome(b.nome) !== R.normNome(barbeiro)) continue
+      const h = b.horarios.find((x) => x.estado === 'livre' && (!hora || x.hora === hora))
+      if (h) { alvo = { b, h }; break }
+    }
+    if (!alvo) return L.concat('Não achei horário livre' + (barbeiro ? ` de ${barbeiro}` : '') + (hora ? ` às ${hora}` : '') + '.').join('\n')
+    const linha = ultimoMapa.get(`${R.normNome(alvo.b.nome)}|${alvo.h.hora}`)
+    const oc = linha && lerOnclick(linha)
+    if (!linha || (linha.matches('tr[onclick]') && oc?.acao !== 'agendar')) return L.concat('A linha escolhida não é de agendar. Parei.').join('\n')
+    L.push(`horário usado: ${alvo.b.nome} ${ultimaLeitura.dia} ${alvo.h.hora}`)
+
+    // Tudo o que aparecer ou mudar depois do clique.
+    const mudados = new Set()
+    const obs = new MutationObserver((ms) => {
+      for (const m of ms) {
+        if (m.type === 'childList') m.addedNodes.forEach((n) => { if (n.nodeType === 1) mudados.add(n) })
+        else if (m.target.nodeType === 1) mudados.add(m.target)
+      }
+    })
+    obs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'open'] })
+    const descrever = (titulo) => {
+      const vis = [...mudados].filter((el) => el.isConnected && visivel(el) && !el.closest('table') && txt(el).length > 2)
+      const topo = vis.filter((el) => !vis.some((o) => o !== el && o.contains(el)))
+      L.push('', `${titulo}: ${topo.length} bloco(s) apareceram/mudaram`)
+      for (const el of topo.slice(0, 5)) {
+        L.push(`  [${el.tagName.toLowerCase()} id=${el.id} class=${corta(el.className, 70)} position=${getComputedStyle(el).position}]`)
+        for (const i of Array.from(el.querySelectorAll('input, select, textarea')).slice(0, 25)) {
+          L.push(`    campo ${i.tagName.toLowerCase()} type=${i.type} id=${i.id} name=${i.name} placeholder="${corta(i.placeholder, 30)}" rótulo="${corta(rotuloDoCampo(i), 50)}" valor="${corta(i.value, 30)}" checked=${i.checked} visível=${visivel(i)}`)
+        }
+        for (const b of Array.from(el.querySelectorAll('button, a, [role=button], [onclick], label, i[class*=fa-], span[class*=icon]')).slice(0, 40)) {
+          if (!visivel(b)) continue
+          L.push(`    <${b.tagName.toLowerCase()}> "${corta(txt(b) || b.title || b.getAttribute('aria-label') || '', 40)}" class=${corta(b.className, 60)} onclick=${corta(b.getAttribute('onclick'), 70)}`)
+        }
+        L.push(`    texto: ${corta(txt(el), 600)}`)
+        L.push(`    html: ${corta(el.outerHTML, 1500)}`)
+      }
+      mudados.clear()
+      return topo
+    }
+
+    let abertos = []
+    try {
+      clicar(linha, `o horário ${alvo.h.hora}`)
+      await esperar(1500)
+      await esperarQuieto(600, 6000)
+      abertos = descrever('depois de clicar no horário')
+      const form = acharFormulario()
+      L.push(`formulário reconhecido: ${!!form}` + (form ? ` (botão "${txt(form.botao)}")` : ''))
+      const raiz = form?.raiz || abertos[0]
+      const mais = raiz && botaoMais(raiz)
+      L.push(`botão "+" reconhecido: ${!!mais}` + (mais ? ` <${mais.tagName.toLowerCase()} class=${corta(mais.className, 50)}>` : ''))
+      if (mais) {
+        clicar(mais, 'o botão "+"')
+        await esperar(1200)
+        await esperarQuieto(600, 5000)
+        descrever('depois de clicar no "+"')
+        const lista = acharLista()
+        L.push(`lista "Adicionar serviço" reconhecida: ${!!lista}`)
+        if (lista) for (const l of linhasDaLista(lista).slice(0, 15)) L.push(`  ${corta(l.nome, 40)} | duração=${l.duracao}`)
+      }
+    } catch (e) {
+      L.push('erro: ' + e.message)
+    } finally {
+      obs.disconnect()
+    }
+
+    // Fecha sem agendar.
+    await fecharLista().catch(() => {})
+    let fechou = !acharFormulario()
+    if (!fechou) fechou = await desistir({}).catch(() => false)
+    if (!fechou || abertos.some((el) => el.isConnected && visivel(el))) {
+      for (const el of abertos) {
+        if (!el.isConnected || !visivel(el)) continue
+        const x = Array.from(el.querySelectorAll('button, a, span, [role=button], [data-dismiss], [data-bs-dismiss]')).find((b) => visivel(b) && (
+          b.matches('[data-dismiss=modal], [data-bs-dismiss=modal], .close, .btn-close') || /^(×|x|fechar|cancelar|voltar)$/i.test(txt(b)) || /fechar|close/i.test(b.getAttribute('aria-label') || '')))
+        try { if (x) clicar(x, 'fechar') } catch { /* recusado */ }
+      }
+      await esperar(800)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await esperar(500)
+    }
+    const aindaAberto = !!acharFormulario() || abertos.some((el) => el.isConnected && visivel(el))
+    L.push('', aindaAberto ? 'ATENÇÃO: não consegui fechar o formulário. Feche à mão no painel, SEM agendar.' : 'Formulário fechado sem agendar.')
+    return L.join('\n')
+  }
+
   function diagnosticar() {
     const mascara = (s) => String(s || '').replace(/\d{4,}/g, (d) => '•'.repeat(d.length - 2) + d.slice(-2))
     const corta = (s, n = 80) => { const t = mascara(String(s || '').replace(/\s+/g, ' ').trim()); return t.length > n ? t.slice(0, n) + '…' : t }
@@ -898,5 +999,6 @@
     desistir,
     formularioAberto: () => !!acharFormulario(),
     diagnosticar,
+    diagnosticarFormulario,
   }
 })()

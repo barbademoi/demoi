@@ -256,6 +256,11 @@
     lerAgenda,
     agendarTeste,
     diagnosticar: () => fonte().diagnosticar(),
+    diagnosticarFormulario: async (dia, barbeiro, hora) => {
+      if (globalThis.__bmTesteRodando) return 'Há um teste rodando nesta aba. Espere ele terminar.'
+      globalThis.__bmTesteRodando = true
+      try { return await fonte().diagnosticarFormulario(dia, barbeiro, hora) } catch (e) { return 'Erro: ' + e.message } finally { globalThis.__bmTesteRodando = false }
+    },
     rodando: () => !!globalThis.__bmTesteRodando,
   }
 })()
