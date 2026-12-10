@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { verificarAssinatura } from '@/lib/assinatura/verificar'
 import { unidadeAbertaVencidaBM } from '@/lib/unidadesBM/servidor'
 import { barbeariaTemBm2, loginEhBm2 } from '@/lib/bm2/acesso'
+import { metalDaBarbearia } from '@/lib/bm2/metal'
 import { fonteTitulo } from '@/components/bm2/fontes'
 import { ScriptTema } from '@/components/bm2/ScriptTema'
 import NavDono from '@/components/bm2/NavDono'
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0E0C09',
+  themeColor: '#080A0E',
 }
 
 /**
@@ -52,8 +53,10 @@ export default async function LayoutV2({ children }: { children: React.ReactNode
     if (vencida) redirect('/unidades?vencida=1')
   }
 
+  const metal = await metalDaBarbearia(createAdminClient(), acesso.barbeariaId)
+
   return (
-    <div className={`bm2 ${fonteTitulo.variable} min-h-dvh`}>
+    <div className={`bm2 ${fonteTitulo.variable} min-h-dvh`} data-b2-metal={metal}>
       <ScriptTema />
       <div className="b2-com-lateral">
         <div className="mx-auto w-full max-w-[560px] lg:max-w-[1160px] lg:px-4 b2-sob-nav">{children}</div>

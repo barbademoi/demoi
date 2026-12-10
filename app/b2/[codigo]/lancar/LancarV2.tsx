@@ -174,7 +174,7 @@ export default function LancarV2({
           {minPontos > 0 && (
             <div className="mt-2">
               <div className="h-2 rounded-full bg-b2-sup3" role="progressbar" aria-valuenow={pctMin} aria-valuemin={0} aria-valuemax={100} aria-label="Pontos para entrar na premiação">
-                <div className={`h-full rounded-full ${pctMin >= 100 ? 'bg-b2-bom' : 'bg-b2-ouro-dado'}`} style={{ width: `${pctMin}%` }} />
+                <div className={`h-full rounded-full ${pctMin >= 100 ? 'bg-b2-bom' : 'b2-enche-x'}`} style={{ width: `${pctMin}%` }} />
               </div>
               <p className="mt-1 text-[12px] text-b2-suave">
                 {mesComHoje >= minPontos ? 'Você já entrou na premiação do mês.' : `Faltam ${minPontos - mesComHoje} pontos para entrar na premiação (mínimo ${minPontos}).`}
@@ -198,7 +198,7 @@ export default function LancarV2({
             {dias.slice(0, 7).map((d) => (
               <li key={d.data} className="flex items-center gap-3">
                 <span className="w-14 shrink-0 text-[12px] text-b2-suave">{d.data === hojeIso ? 'Hoje' : dataCurta(d.data)}</span>
-                <div className="h-2 flex-1 rounded-full bg-b2-sup3"><div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${Math.round((d.pontos / maxDia) * 100)}%` }} /></div>
+                <div className="h-2 flex-1 rounded-full bg-b2-sup3"><div className="h-full rounded-full b2-enche-x" style={{ width: `${Math.round((d.pontos / maxDia) * 100)}%` }} /></div>
                 <span className="b2-num w-16 shrink-0 text-right text-[13px] font-semibold">{d.pontos} pts</span>
               </li>
             ))}

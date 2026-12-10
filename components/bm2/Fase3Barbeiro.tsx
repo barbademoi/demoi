@@ -31,7 +31,7 @@ export function CartaoSonhoBarbeiro({ x, raiz }: { x: ExtrasBarbeiro; raiz: stri
         <span className="b2-num shrink-0 text-[22px] font-extrabold">{p.pct}%</span>
       </div>
       <div className="mt-2 h-2.5 rounded-full bg-b2-sup3">
-        <div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${Math.max(2, p.pct)}%` }} />
+        <div className="h-full rounded-full b2-enche-x" style={{ width: `${Math.max(2, p.pct)}%` }} />
       </div>
       <p className="mt-2 text-[13px] text-b2-suave">
         {p.completo

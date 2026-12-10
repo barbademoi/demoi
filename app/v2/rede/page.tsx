@@ -41,7 +41,7 @@ export default async function RedeV2() {
                 {comPainel.sort((a, c) => (c.painel?.casa.valor ?? 0) - (a.painel?.casa.valor ?? 0)).map((u) => (
                   <li key={u.id} className="flex items-center gap-3">
                     <span className="w-28 truncate text-[13px]">{u.nome}</span>
-                    <span className="h-2.5 flex-1 rounded-full bg-b2-sup3"><span className="block h-full rounded-full bg-b2-ouro-dado" style={{ width: `${((u.painel?.casa.valor ?? 0) / maior) * 100}%` }} /></span>
+                    <span className="h-2.5 flex-1 rounded-full bg-b2-sup3"><span className="block h-full rounded-full b2-enche-x" style={{ width: `${((u.painel?.casa.valor ?? 0) / maior) * 100}%` }} /></span>
                     <span className="b2-num w-20 text-right text-[13px] font-semibold">{reais(u.painel?.casa.valor ?? 0)}</span>
                   </li>
                 ))}

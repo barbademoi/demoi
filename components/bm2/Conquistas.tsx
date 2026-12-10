@@ -81,7 +81,7 @@ export function CartaoMissoes({ missoes, titulo = 'Missões do mês' }: { missoe
               <p className="text-[12px] text-b2-suave">{m.detalhe}</p>
               {!m.feita && (
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-b2-sup3">
-                  <div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${Math.round(m.progresso * 100)}%` }} />
+                  <div className="h-full rounded-full b2-enche-x" style={{ width: `${Math.round(m.progresso * 100)}%` }} />
                 </div>
               )}
             </div>

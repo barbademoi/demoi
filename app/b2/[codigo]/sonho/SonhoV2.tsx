@@ -51,7 +51,7 @@ export default function SonhoV2({ codigo, sonho }: { codigo: string; sonho: (Son
           <h2 id="t-sonho" className="mt-1 text-[22px] font-extrabold">{sonho.titulo}</h2>
           <p className="b2-num mt-3 text-[44px] font-extrabold leading-none">{p.pct}%</p>
           <div className="mx-auto mt-3 h-3 max-w-xs rounded-full bg-b2-sup3">
-            <div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${Math.max(2, p.pct)}%` }} />
+            <div className="h-full rounded-full b2-enche-x" style={{ width: `${Math.max(2, p.pct)}%` }} />
           </div>
           <p className="mt-3 text-[14px] text-b2-suave">
             <span className="b2-num text-b2-texto">{reais(sonho.guardado)}</span> de <span className="b2-num">{reais(sonho.valorAlvo)}</span>

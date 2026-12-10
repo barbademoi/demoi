@@ -18,7 +18,7 @@ export default function Historico({ meses, titulo = 'Últimos meses' }: { meses:
             <div key={`${m.label}-${i}`} role="listitem" className="flex h-full flex-1 flex-col items-center justify-end gap-1" aria-label={`${m.label}: ${reais(m.comissao)}${atual ? ' (até agora)' : ''}`}>
               <span className="b2-num text-[11px] text-b2-suave">{reaisCurto(m.comissao).replace('R$ ', '')}</span>
               <div
-                className={`w-full max-w-[44px] rounded-t-[4px] ${atual ? 'bg-b2-ouro-dado' : 'bg-b2-sup3'}`}
+                className={`w-full max-w-[44px] rounded-t-[4px] ${atual ? 'b2-enche' : 'bg-b2-sup3'}`}
                 style={{ height: `${h}%` }}
               />
               <span className={`text-[11px] ${atual ? 'font-semibold text-b2-texto' : 'text-b2-fraco'}`}>{m.label}{atual ? '*' : ''}</span>

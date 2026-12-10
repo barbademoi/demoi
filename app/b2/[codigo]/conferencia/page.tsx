@@ -38,7 +38,7 @@ export default async function ConferenciaBarbeiroV2({ params }: { params: { codi
                         <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{a.nome}</span>
                         <span className="b2-num text-[14px] font-bold">{a.pontosTotais} pts</span>
                       </div>
-                      <div className="mt-1 h-1.5 rounded-full bg-b2-sup3"><div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${Math.round((a.pontosTotais / max) * 100)}%` }} /></div>
+                      <div className="mt-1 h-1.5 rounded-full bg-b2-sup3"><div className="h-full rounded-full b2-enche-x" style={{ width: `${Math.round((a.pontosTotais / max) * 100)}%` }} /></div>
                       <p className="mt-0.5 text-[12px] text-b2-suave">{a.qtd} × {a.pontosUnit} {a.pontosUnit === 1 ? 'ponto' : 'pontos'}</p>
                     </li>
                   ))}

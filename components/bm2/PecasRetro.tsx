@@ -38,7 +38,7 @@ export function BarrasDias({ dias, rotulo = 'Ganho de cada dia' }: { dias: { iso
         {dias.map((d, i) => (
           <div key={d.iso} className="group relative flex h-full flex-1 items-end" title={`${dataCurta(d.iso)}: ${reais(d.valor)}`}>
             <div
-              className={`w-full rounded-t-[3px] ${i === melhor && d.valor > 0 ? 'bg-b2-ouro' : d.valor > 0 ? 'bg-b2-ouro-dado/75' : 'bg-b2-sup3'}`}
+              className={`w-full rounded-t-[3px] ${i === melhor && d.valor > 0 ? 'b2-enche' : d.valor > 0 ? 'bg-b2-ouro-dado/75' : 'bg-b2-sup3'}`}
               style={{ height: d.valor > 0 ? `${Math.max(3, (d.valor / max) * 100)}%` : '2px' }}
             />
           </div>
@@ -63,7 +63,7 @@ export function BarrasMeses({ meses, altura = 'h-40' }: { meses: { mes: number; 
         return (
           <div key={`${m.ano ?? ''}-${m.mes}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${mes3(m.mes)}${m.ano ? `/${m.ano}` : ''}: ${reais(m.valor)}`}>
             <span className={`b2-num whitespace-nowrap ${muitos ? 'text-[9px]' : 'text-[10px]'} ${m.atual ? 'font-bold text-b2-texto' : 'text-b2-suave'}`}>{comValor ? reaisCurto(m.valor).replace('R$ ', '') : m.valor > 0 ? '\u00a0' : '—'}</span>
-            <div className={`w-full rounded-t-[4px] ${m.atual ? 'bg-b2-ouro' : 'bg-b2-ouro-dado/70'}`} style={{ height: m.valor > 0 ? `${Math.max(4, (m.valor / max) * 78)}%` : '2px' }} />
+            <div className={`w-full rounded-t-[4px] ${m.atual ? 'b2-enche' : 'bg-b2-ouro-dado/70'}`} style={{ height: m.valor > 0 ? `${Math.max(4, (m.valor / max) * 78)}%` : '2px' }} />
             <span className={`${muitos ? 'text-[10px]' : 'text-[11px]'} ${m.atual ? 'font-semibold text-b2-texto' : 'text-b2-fraco'}`}>{mes3(m.mes)}</span>
           </div>
         )

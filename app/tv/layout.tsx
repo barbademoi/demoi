@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export const viewport: Viewport = { themeColor: '#0E0C09' }
+export const viewport: Viewport = { themeColor: '#080A0E' }
 
 /** Casca do Modo TV: sempre escura, tela inteira, sem login (o link é o segredo). */
 export default function LayoutTv({ children }: { children: React.ReactNode }) {

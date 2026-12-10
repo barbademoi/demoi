@@ -92,7 +92,7 @@ export default function TelaBarbeiroDono({ p, b, conquistas, sonho = null }: {
           <section className="b2-cartao p-4">
             <p className="text-[12px] font-semibold uppercase tracking-wide text-b2-ouro-texto">Meta dos sonhos</p>
             <h2 className="b2-titulo mt-1 text-[18px] font-bold">{sonho.titulo}</h2>
-            <div className="mt-3 h-2 rounded-full bg-b2-sup3"><div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${sonho.projecao.pct}%` }} /></div>
+            <div className="mt-3 h-2 rounded-full bg-b2-sup3"><div className="h-full rounded-full b2-enche-x" style={{ width: `${sonho.projecao.pct}%` }} /></div>
             <p className="mt-2 text-[13px] text-b2-suave">
               {sonho.projecao.completo
                 ? 'Chegou lá! 🎉'

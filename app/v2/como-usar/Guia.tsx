@@ -250,7 +250,7 @@ export default function GuiaComoUsar() {
           <Bloco secao={SECOES[9]}>
             <Lista
               itens={[
-                <><b>Barbearia:</b> nome, cidade, cor e logo.</>,
+                <><b>Barbearia:</b> nome, cidade, cor e logo, e o <b>metal do visual</b> (ouro, platina, rubi, cobre, rosé, esmeralda, safira ou violeta). O metal troca na hora e vale para as suas telas, as dos barbeiros e a TV. Também dá para trocar em Mais, em Aparência.</>,
                 <><b>Operação:</b> dias e horário de funcionamento, feriados e folgas no calendário, dia de fechamento do mês, dias de trabalho padrão, quem vê o ranking e o que aparece na tela do barbeiro.</>,
                 <><b>Equipe:</b> cadastrar, editar nome e foto, dias de trabalho, desativar e reativar, e copiar o link de cada um.</>,
                 <><b>Conta:</b> trocar a senha e sair.</>,

@@ -42,7 +42,7 @@ export default async function FeedbacksBarbeiroV2({ params }: { params: { codigo
                 {[5, 4, 3, 2, 1].map((e) => (
                   <li key={e} className="flex items-center gap-2 text-[12px]">
                     <span className="b2-num w-3 text-b2-suave">{e}</span>
-                    <div className="h-1.5 flex-1 rounded-full bg-b2-sup3"><div className="h-full rounded-full bg-b2-ouro-dado" style={{ width: `${Math.round((d.porEstrela[e - 1] / maxEstrela) * 100)}%` }} /></div>
+                    <div className="h-1.5 flex-1 rounded-full bg-b2-sup3"><div className="h-full rounded-full b2-enche-x" style={{ width: `${Math.round((d.porEstrela[e - 1] / maxEstrela) * 100)}%` }} /></div>
                     <span className="b2-num w-6 text-right text-b2-suave">{d.porEstrela[e - 1]}</span>
                   </li>
                 ))}

@@ -26,7 +26,7 @@ export default function BarraFaixas({ valor, situacao, mostrarValores = true }: 
         aria-valuenow={Math.round(valor)}
         aria-label={`Progresso até a faixa ${NOMES_FAIXA[situacao.topo.nome]}`}
       >
-        <div className="absolute inset-y-0 left-0 rounded-full bg-b2-ouro-dado" style={{ width: `${pctValor}%` }} />
+        <div className="b2-enche absolute inset-y-0 left-0 rounded-full" style={{ width: `${pctValor}%` }} />
         {situacao.lista.map((f) => {
           const x = Math.min(100, (f.alvo / max) * 100)
           return (

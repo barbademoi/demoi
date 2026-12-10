@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { lerExcecoesCalendario } from '@/lib/operacao/excecoes'
 import { SITE } from '@/lib/tarefix/extrafixEntrega'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { metalDaBarbearia } from '@/lib/bm2/metal'
 import TelaAjustes, { type AbaAjustes, type BarbeariaAjustes, type ProfissionalAjustes } from './TelaAjustes'
 
 export const metadata = { title: 'Configurações · BarberMeta 2.0' }
@@ -18,7 +20,7 @@ export default async function AjustesV2({ searchParams }: { searchParams: { aba?
   const { data: usuario } = await db.from('usuarios').select('barbearia_id').eq('id', user.id).maybeSingle()
   if (!usuario?.barbearia_id) redirect('/dashboard?v1=1')
 
-  const [{ data: b }, excecoes, { data: equipeRaw }] = await Promise.all([
+  const [{ data: b }, excecoes, { data: equipeRaw }, metal] = await Promise.all([
     db
       .from('barbearias')
       .select('nome, cidade, logo_url, cor_principal, dias_trabalhados, horario_abertura, horario_fechamento, modalidade, tem_assinatura, visibilidade_ranking, dia_fechamento, mostrar_ticket_medio, mostrar_faturamento_geral, dias_trabalho_padrao, evolucao_faturamento_minimo')
@@ -26,6 +28,7 @@ export default async function AjustesV2({ searchParams }: { searchParams: { aba?
       .single(),
     lerExcecoesCalendario(supabase, usuario.barbearia_id),
     db.from('barbeiros').select('id, nome, foto_url, tipo, ativo, link_codigo, dias_trabalho_mes').eq('barbearia_id', usuario.barbearia_id).order('nome'),
+    metalDaBarbearia(createAdminClient(), usuario.barbearia_id),
   ])
 
   const barbearia: BarbeariaAjustes = {
@@ -33,6 +36,7 @@ export default async function AjustesV2({ searchParams }: { searchParams: { aba?
     cidade: b?.cidade ?? '',
     logoUrl: b?.logo_url ?? null,
     cor: b?.cor_principal ?? '#C78F10',
+    metal,
     diasTrabalhados: b?.dias_trabalhados ?? null,
     fechados: excecoes.fechadosManuais,
     abertos: excecoes.abertosManuais,

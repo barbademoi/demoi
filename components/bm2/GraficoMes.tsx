@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { reais, reaisCurto, dataCurta } from '@/lib/bm2/formato'
 
 /**
- * Gráfico do mês: o acumulado (linha dourada) contra o ritmo da meta
+ * Gráfico do mês: o acumulado (linha e área hachurada no metal) contra o ritmo da meta
  * (tracejado neutro). Um eixo só, em R$. Passe o dedo para ver cada dia.
  *
  * Regras do 2.0 (docs/ideias/barbermeta-2.0.md): ouro escuro nos dados,
@@ -29,6 +29,7 @@ export default function GraficoMes({
   titulo?: string
 }) {
   const caixa = useRef<HTMLDivElement>(null)
+  const uid = useId().replace(/:/g, '')
   const [largura, setLargura] = useState(340)
   const [foco, setFoco] = useState<number | null>(null)
 
@@ -86,7 +87,7 @@ export default function GraficoMes({
     <figure className="m-0">
       <figcaption className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-b2-suave">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-[3px] w-4 rounded-full bg-b2-ouro-dado" aria-hidden />
+          <span className="b2-enche-x inline-block h-[3px] w-4 rounded-full" aria-hidden />
           {titulo}
         </span>
         {temReta && (
@@ -105,9 +106,17 @@ export default function GraficoMes({
       >
         <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${titulo}: ${reais(curva[ultimo] ?? 0)} até ${dataCurta(dias[Math.max(0, ultimo)])}`}>
           <defs>
-            <linearGradient id="b2-area" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="rgb(var(--b2-ouro-dado))" stopOpacity="0.22" />
-              <stop offset="1" stopColor="rgb(var(--b2-ouro-dado))" stopOpacity="0" />
+            <linearGradient id={`${uid}-area`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={{ stopColor: 'var(--b2-m2)', stopOpacity: 0.26 }} />
+              <stop offset="1" style={{ stopColor: 'var(--b2-m2)', stopOpacity: 0 }} />
+            </linearGradient>
+            <pattern id={`${uid}-hach`} width="5" height="5" patternUnits="userSpaceOnUse">
+              <rect width="1.6" height="5" style={{ fill: 'var(--b2-m2)' }} opacity="0.5" />
+            </pattern>
+            <linearGradient id={`${uid}-linha`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" style={{ stopColor: 'var(--b2-m3)' }} />
+              <stop offset="0.7" style={{ stopColor: 'var(--b2-m2)' }} />
+              <stop offset="1" style={{ stopColor: 'var(--b2-m1)' }} />
             </linearGradient>
           </defs>
           {ticks.map((t) => (
@@ -121,10 +130,14 @@ export default function GraficoMes({
           <text x={w - pad.r} y={h - 6} fontSize="11" textAnchor="end" fill="rgb(var(--b2-fraco))">{dataCurta(dias[n - 1])}</text>
 
           {temReta && <path d={linha(reta)} fill="none" stroke="rgb(var(--b2-fraco))" strokeWidth={2} strokeDasharray="5 4" />}
-          {area && <path d={area} fill="url(#b2-area)" />}
-          {curva.length > 1 && <path d={linha(curva)} fill="none" stroke="rgb(var(--b2-ouro-dado))" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
+          {area && <path d={area} fill={`url(#${uid}-area)`} />}
+          {area && <path d={area} fill={`url(#${uid}-hach)`} />}
+          {curva.length > 1 && <path d={linha(curva)} fill="none" stroke={`url(#${uid}-linha)`} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
           {ultimo >= 0 && (
-            <circle cx={x(ultimo)} cy={y(curva[ultimo])} r={5} fill="rgb(var(--b2-ouro-dado))" stroke="rgb(var(--b2-sup))" strokeWidth={2} />
+            <>
+              <line x1={x(ultimo)} x2={x(ultimo)} y1={y(curva[ultimo])} y2={y(0)} strokeWidth={1.5} style={{ stroke: 'var(--b2-m1)', strokeOpacity: 0.55 }} />
+              <circle cx={x(ultimo)} cy={y(curva[ultimo])} r={6} strokeWidth={3} style={{ fill: 'var(--b2-m1)', stroke: 'rgb(var(--b2-cartao-2))' }} />
+            </>
           )}
 
           {iFoco != null && (

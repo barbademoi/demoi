@@ -12,8 +12,8 @@ export function respostaManifesto(o: { nome: string; inicio: string; escopo: str
     start_url: o.inicio,
     scope: o.escopo,
     display: 'standalone',
-    background_color: '#0E0C09',
-    theme_color: '#0E0C09',
+    background_color: '#080A0E',
+    theme_color: '#080A0E',
     orientation: 'portrait',
     lang: 'pt-BR',
     icons: [
