@@ -2,47 +2,57 @@
  * BARBERMETA 2.0 · lê o arquivo que o dono exportou do sistema de gestão
  * (Agenda Serviço, AppBarber, Cash Barber…) para a IA copiar os números.
  *
- * Só roda no servidor, sem pacote extra:
- *   - PDF            → vai inteiro para a IA (ela lê o PDF).
+ * Só roda no servidor:
+ *   - PDF            → tira o texto de cada página aqui (linhas e colunas) e
+ *                      manda como texto. PDF escaneado (só imagem) e curto vai
+ *                      inteiro para a IA ler.
  *   - Excel (.xlsx)  → abre o zip e as abas aqui e manda como tabela de texto.
  *   - "Excel" em HTML (muitos sistemas exportam assim com .xls) → tabela.
  *   - CSV / TXT      → tabela (aceita ; , ou tab, UTF-8 ou Windows-1252).
  *   - .xls antigo (binário) não dá para abrir aqui: pede PDF, CSV ou print.
  *
- * Tabela de texto é bem mais barata para a IA do que imagem. O limite de
- * linhas existe porque relatório "por atendimento" (uma linha por serviço) é
- * longo e a IA erra ao somar centenas de linhas: o certo é o relatório por
- * profissional, um total por barbeiro.
+ * Texto é bem mais barato para a IA do que imagem. Relatório curto (o resumo
+ * por profissional) vai numa leitura só. Relatório longo (uma linha por
+ * atendimento, 30+ páginas) volta como `longo`: a tela manda em partes, a IA
+ * só copia os valores de cada parte e quem soma é o código (lib/bm2/arquivoPartes).
  */
 import { inflateRawSync } from 'zlib'
 
 export type ArquivoLido =
+  /** PDF escaneado e curto: a IA lê o PDF inteiro. */
   | { tipo: 'pdf'; base64: string }
-  | { tipo: 'tabela'; texto: string; linhas: number }
+  /** Cabe numa leitura só. */
+  | { tipo: 'tabela'; texto: string; linhas: number; paginas: number | null }
+  /**
+   * Longo: lido pela receita (lib/bm2/arquivoReceita) ou em partes
+   * (lib/bm2/arquivoPartes). `pdf`: as colunas vieram do espaço entre os
+   * textos (célula vazia some); em planilha a célula vazia fica no lugar.
+   */
+  | { tipo: 'longo'; linhas: string[]; paginas: number | null; pdf: boolean }
   | { tipo: 'erro'; mensagem: string }
 
-export const MAX_LINHAS_ARQUIVO = 300
-const MAX_CHARS = 40_000
-const MAX_PAGINAS_PDF = 15
+/** Até aqui vai numa leitura só (o resumo por profissional fica bem abaixo). */
+export const LINHAS_LEITURA_UNICA = 250
+const CHARS_LEITURA_UNICA = 30_000
+/** Teto do relatório longo: uns 150 páginas de atendimentos. */
+export const MAX_LINHAS_ARQUIVO = 8_000
+const MAX_CHARS = 700_000
+const MAX_PAGINAS_PDF = 200
+/** PDF sem texto (escaneado) só vai inteiro para a IA até aqui. */
+const MAX_PAGINAS_PDF_IMAGEM = 15
 /** Proteção contra zip que "explode" ao abrir. */
-const MAX_DESCOMPACTADO = 20_000_000
+const MAX_DESCOMPACTADO = 40_000_000
 
-const PEDIR_RESUMO = 'Exporte o relatório por profissional (um total por barbeiro) e tente de novo, ou mande o print.'
+const PEDIR_OUTRO = 'Exporte em Excel (.xlsx) ou CSV, ou mande o print do resumo por profissional.'
 
-export function lerArquivoDoSistema(buf: Buffer): ArquivoLido {
+export async function lerArquivoDoSistema(buf: Buffer): Promise<ArquivoLido> {
   if (buf.length < 4) return { tipo: 'erro', mensagem: 'O arquivo está vazio.' }
 
-  if (buf.subarray(0, 4).toString('latin1') === '%PDF') {
-    const paginas = (buf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length
-    if (paginas > MAX_PAGINAS_PDF) {
-      return { tipo: 'erro', mensagem: `Esse PDF tem ${paginas} páginas. ${PEDIR_RESUMO}` }
-    }
-    return { tipo: 'pdf', base64: buf.toString('base64') }
-  }
+  if (buf.subarray(0, 4).toString('latin1') === '%PDF') return lerPdf(buf)
 
   if (buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
     try {
-      return tabelaParaTexto(lerXlsx(buf))
+      return tabelaParaTexto(lerXlsx(buf), null)
     } catch {
       return { tipo: 'erro', mensagem: 'Não deu para abrir esta planilha. Exporte em PDF ou CSV, ou mande o print.' }
     }
@@ -56,19 +66,84 @@ export function lerArquivoDoSistema(buf: Buffer): ArquivoLido {
   }
 
   const texto = decodificar(buf)
-  if (/<table[\s>]/i.test(texto)) return tabelaParaTexto(lerTabelaHtml(texto))
+  if (/<table[\s>]/i.test(texto)) return tabelaParaTexto(lerTabelaHtml(texto), null)
   if (/[\u0000-\u0008\u000e-\u001f]/.test(texto.slice(0, 2000))) {
     return { tipo: 'erro', mensagem: 'Este tipo de arquivo não dá para ler. Mande em Excel (.xlsx), CSV ou PDF, ou o print.' }
   }
-  return tabelaParaTexto(lerCsv(texto))
+  return tabelaParaTexto(lerCsv(texto), null)
+}
+
+// ─── PDF: texto de cada página, em linhas e colunas ─────────────────────────
+
+interface ItemPdf { str: string; x: number; y: number; width: number; fontSize: number }
+
+async function lerPdf(buf: Buffer): Promise<ArquivoLido> {
+  let paginas: ItemPdf[][]
+  try {
+    const { extractTextItems } = await import('unpdf')
+    const r = await extractTextItems(new Uint8Array(buf))
+    paginas = r.items as unknown as ItemPdf[][]
+  } catch {
+    return { tipo: 'erro', mensagem: `Não deu para abrir este PDF. ${PEDIR_OUTRO}` }
+  }
+  const total = paginas.length
+  if (total > MAX_PAGINAS_PDF) {
+    return { tipo: 'erro', mensagem: `Esse PDF tem ${total} páginas, passa do que dá para ler (${MAX_PAGINAS_PDF}). Exporte um período menor.` }
+  }
+
+  const linhas: string[] = []
+  let letras = 0
+  for (const itens of paginas) {
+    for (const l of linhasDaPagina(itens)) {
+      linhas.push(l)
+      letras += l.length
+    }
+  }
+
+  // Quase sem texto: é imagem escaneada.
+  if (letras < 40 * Math.max(1, total)) {
+    if (total <= MAX_PAGINAS_PDF_IMAGEM) return { tipo: 'pdf', base64: buf.toString('base64') }
+    return { tipo: 'erro', mensagem: `Esse PDF é uma imagem escaneada de ${total} páginas, sem texto para ler. ${PEDIR_OUTRO}` }
+  }
+  return tabelaParaTexto([{ nome: 'PDF', linhas: linhas.map((l) => l.split(' | ')) }], total)
+}
+
+/**
+ * Junta os pedaços de texto da página em linhas (mesma altura) e separa as
+ * colunas por " | " quando o espaço entre dois pedaços é grande.
+ */
+export function linhasDaPagina(itens: ItemPdf[]): string[] {
+  const validos = itens.filter((i) => i.str && i.str.trim())
+  // De cima para baixo (y maior primeiro), depois da esquerda para a direita.
+  validos.sort((a, b) => (Math.abs(b.y - a.y) > 0.5 ? b.y - a.y : a.x - b.x))
+  const grupos: ItemPdf[][] = []
+  for (const it of validos) {
+    const g = grupos[grupos.length - 1]
+    const tol = Math.max(2, (it.fontSize || 8) * 0.45)
+    if (g && Math.abs(g[0].y - it.y) <= tol) g.push(it)
+    else grupos.push([it])
+  }
+  return grupos.map((g) => {
+    g.sort((a, b) => a.x - b.x)
+    let s = ''
+    let fim = -Infinity
+    for (const it of g) {
+      const fs = it.fontSize || 8
+      const vao = it.x - fim
+      if (s) s += vao > fs * 1.1 ? ' | ' : vao > fs * 0.12 ? ' ' : ''
+      s += it.str.trim()
+      fim = it.x + (it.width || it.str.length * fs * 0.5)
+    }
+    return s.replace(/\s+/g, ' ').trim()
+  }).filter(Boolean)
 }
 
 // ─── Saída ───────────────────────────────────────────────────────────────────
 
 type Abas = { nome: string; linhas: string[][] }[]
 
-function tabelaParaTexto(abas: Abas): ArquivoLido {
-  const partes: string[] = []
+function tabelaParaTexto(abas: Abas, paginas: number | null): ArquivoLido {
+  const saida: string[] = []
   let total = 0
   const varias = abas.filter((a) => a.linhas.length > 0).length > 1
   for (const aba of abas) {
@@ -81,16 +156,19 @@ function tabelaParaTexto(abas: Abas): ArquivoLido {
       .filter((l) => l.some(Boolean))
     if (linhas.length === 0) continue
     total += linhas.length
-    if (varias) partes.push(`# Aba: ${aba.nome}`)
-    partes.push(...linhas.map((l) => l.join(' | ')))
+    if (varias) saida.push(`# Aba: ${aba.nome}`)
+    saida.push(...linhas.map((l) => l.join(' | ')))
   }
   if (total === 0) return { tipo: 'erro', mensagem: 'Não achei nenhuma linha com dados neste arquivo.' }
   if (total > MAX_LINHAS_ARQUIVO) {
-    return { tipo: 'erro', mensagem: `Esse arquivo tem ${total} linhas, parece o relatório de cada atendimento. ${PEDIR_RESUMO}` }
+    return { tipo: 'erro', mensagem: `Esse arquivo tem ${total} linhas, passa do que dá para ler (${MAX_LINHAS_ARQUIVO}). Exporte um período menor.` }
   }
-  const texto = partes.join('\n')
-  if (texto.length > MAX_CHARS) return { tipo: 'erro', mensagem: `Esse arquivo é grande demais para ler. ${PEDIR_RESUMO}` }
-  return { tipo: 'tabela', texto, linhas: total }
+  const tamanho = saida.reduce((n, l) => n + l.length + 1, 0)
+  if (tamanho > MAX_CHARS) return { tipo: 'erro', mensagem: 'Esse arquivo é grande demais para ler. Exporte um período menor.' }
+  if (total <= LINHAS_LEITURA_UNICA && tamanho <= CHARS_LEITURA_UNICA) {
+    return { tipo: 'tabela', texto: saida.join('\n'), linhas: total, paginas }
+  }
+  return { tipo: 'longo', linhas: saida, paginas, pdf: abas.length === 1 && abas[0].nome === 'PDF' }
 }
 
 // ─── Texto: UTF-8 ou Windows-1252 ───────────────────────────────────────────
@@ -138,7 +216,7 @@ function lerCsv(texto: string): Abas {
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && texto[i + 1] === '\n') i++
       linha.push(campo); linhas.push(linha); linha = []; campo = ''
-      if (linhas.length > MAX_LINHAS_ARQUIVO * 4) break
+      if (linhas.length > MAX_LINHAS_ARQUIVO + 1) break
     } else campo += ch
   }
   if (campo || linha.length) { linha.push(campo); linhas.push(linha) }
@@ -153,7 +231,7 @@ function lerTabelaHtml(html: string): Abas {
   for (const tr of limpo.match(/<tr[\s\S]*?<\/tr>/gi) ?? []) {
     const celulas = tr.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/gi) ?? []
     linhas.push(celulas.map((c) => entidades(c.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ''))))
-    if (linhas.length > MAX_LINHAS_ARQUIVO * 4) break
+    if (linhas.length > MAX_LINHAS_ARQUIVO + 1) break
   }
   return [{ nome: 'Tabela', linhas }]
 }
@@ -248,7 +326,7 @@ function lerXlsx(buf: Buffer): Abas {
         linha[col] = valor
       }
       linhas.push(linha)
-      if (linhas.length > MAX_LINHAS_ARQUIVO * 4) break
+      if (linhas.length > MAX_LINHAS_ARQUIVO + 1) break
     }
     return { nome, linhas }
   })

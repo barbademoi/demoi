@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { cicloAtual, hojeBrasil } from '@/lib/ciclo'
+import { diaIso } from '@/lib/fotoDoDia'
 import { estaFechado } from '@/lib/mesFechado'
 import { valorBase, mostraFaturamento, mostraComissao } from '@/lib/modoMeta'
 import { lerBarbeariaDoUsuario } from '@/lib/bm2/dono'
@@ -66,6 +67,7 @@ export default async function LancarV2() {
       <LancarCliente
         mes={mes}
         ano={ano}
+        ciclo={{ inicioIso: ciclo.inicioIso, fimIso: ciclo.fimIso, anoRef: ano, hojeIso: diaIso(hojeBrasil()) }}
         fechado={trava.fechado}
         temMeta={!!meta}
         exibeFat={mostraFaturamento(b.modo_meta ?? 'comissao')}

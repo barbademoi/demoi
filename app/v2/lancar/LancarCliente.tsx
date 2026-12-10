@@ -9,6 +9,7 @@ import Icone, { type NomeIcone } from '@/components/bm2/Icone'
 import type { LeituraLancamento } from '@/lib/bm2/ia'
 import { salvarLancamentoV2 } from './acoes'
 import PainelIa, { type ComoSomar } from './PainelIa'
+import type { DiarioBarbeiro } from '@/lib/bm2/arquivoPartes'
 
 export interface BarbeiroLancar {
   id: string
@@ -44,10 +45,12 @@ const lerInteiro = (t: string) => {
  * O BarberMeta não calcula comissão: ele só guarda o que o dono confirmou.
  */
 export default function LancarCliente({
-  mes, ano, fechado, temMeta, exibeFat, exibeCom, base, barbeiros, faturamentoCasa, atendimentosCasa, lancouHojeTexto, iaLigada,
+  mes, ano, ciclo, fechado, temMeta, exibeFat, exibeCom, base, barbeiros, faturamentoCasa, atendimentosCasa, lancouHojeTexto, iaLigada,
 }: {
   mes: number
   ano: number
+  /** Mês do lançamento e hoje, para as datas do arquivo do sistema. */
+  ciclo: { inicioIso: string; fimIso: string; anoRef: number; hojeIso: string }
   fechado: boolean
   temMeta: boolean
   exibeFat: boolean
@@ -73,6 +76,8 @@ export default function LancarCliente({
   const [atendCasa, setAtendCasa] = useState(atendimentosCasa > 0 ? String(atendimentosCasa) : '')
   const [atendCasaTocado, setAtendCasaTocado] = useState(atendimentosCasa > 0)
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
+  /** Valor de cada dia que veio no arquivo do sistema: vai junto ao salvar (gráfico do mês). */
+  const [diario, setDiario] = useState<DiarioBarbeiro[] | null>(null)
 
   const somas = useMemo(() => {
     let fat = 0, com = 0, atend = 0, antes = 0, agora = 0
@@ -99,7 +104,8 @@ export default function LancarCliente({
   }
 
   /** Põe nos campos o que a IA leu. "dia" soma no que já está; "mes" troca. */
-  function aplicarLeitura(l: LeituraLancamento, como: ComoSomar) {
+  function aplicarLeitura(l: LeituraLancamento, como: ComoSomar, curva?: DiarioBarbeiro[]) {
+    setDiario(curva && curva.length ? curva : null)
     const tocados = new Set<string>()
     let somaFatLido = 0, somaAtendLido = 0
     setCampos((atual) => {
@@ -160,13 +166,14 @@ export default function LancarCliente({
     const fatNum = lerReais(fatCasaMostrado) ?? 0
     const atendNum = lerInteiro(atendCasaMostrado)
     iniciar(async () => {
-      const res = await salvarLancamentoV2(itens, fatNum, atendNum, mes, ano)
+      const res = await salvarLancamentoV2(itens, fatNum, atendNum, mes, ano, diario ?? undefined)
       if ('error' in res) {
         setMsg({ ok: false, texto: res.error })
         return
       }
       const preservados = res.preservados
       setDaIa(new Set())
+      setDiario(null)
       if (res.comemoracoes.length > 0) setFesta(res.comemoracoes)
       setMsg({
         ok: true,
@@ -217,6 +224,8 @@ export default function LancarCliente({
           }))}
           exibeFat={exibeFat}
           exibeCom={exibeCom}
+          base={base}
+          ciclo={ciclo}
           lancouHojeTexto={lancouHojeTexto}
           aoAplicar={aplicarLeitura}
         />
