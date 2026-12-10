@@ -23,9 +23,7 @@ import type { Projecao } from '@/lib/projecao'
  * não acusa ninguém; quem quiser melhorar lê o convite abaixo do número.
  */
 const METODO = {
-  historico: { cor: 'text-green-400', fundo: 'border-green-500/30 bg-green-500/5', rotulo: 'pelo histórico' },
-  tendencia: { cor: 'text-latao', fundo: 'border-latao/30 bg-latao/5', rotulo: 'ritmo e tendência' },
-  ritmo: { cor: 'text-text', fundo: 'border-border bg-surface-2/40', rotulo: 'estimativa simples' },
+  ritmo: { cor: 'text-text', fundo: 'border-border bg-surface-2/40', rotulo: 'se continuar no ritmo' },
 } as const
 
 export interface ProjecaoCasa {
