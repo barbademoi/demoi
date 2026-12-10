@@ -15,12 +15,13 @@
  * barbearia não usa.
  *
  * ── MODELO ──────────────────────────────────────────────────────────────────
- * Claude Opus 5.5 por padrão, com esforço baixo (resposta rápida). Dá para
+ * Claude Sonnet 5.5 por padrão (metade do preço do Opus), com esforço baixo
+ * (resposta rápida; o recomendado para extrair dados e conversar). Dá para
  * trocar pela variável BM2_MODELO_IA sem mexer no código.
  */
 import Anthropic from '@anthropic-ai/sdk'
 
-export const MODELO_IA = process.env.BM2_MODELO_IA || 'claude-opus-5-5'
+export const MODELO_IA = process.env.BM2_MODELO_IA || 'claude-sonnet-5-5'
 
 let cliente: Anthropic | null = null
 function ia(): Anthropic {

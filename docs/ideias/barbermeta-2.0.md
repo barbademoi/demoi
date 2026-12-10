@@ -95,7 +95,7 @@ Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais es
   - Níveis e missões.
   - Retrospectiva do mês e do ano, com imagem para os stories.
   - Avisos no celular do 2.0: faixa batida, ritmo da manhã, alerta de ritmo e retrospectiva pronta.
-- **Limites da IA:** 40 leituras e 40 perguntas por dia por barbearia. O modelo se troca pela variável BM2_MODELO_IA.
+- **Limites da IA:** 10 leituras e 10 perguntas por dia por barbearia (eram 40). O modelo padrão é o Claude Sonnet 5.5 (era o Opus 5.5, pelo dobro do preço) e se troca pela variável BM2_MODELO_IA.
 - **Fase 2, segunda parte (no ar):**
   - TV por código: a TV abre barbermeta.com.br/tv, mostra um código e um QR, e o dono conecta pelo celular em Mais → Modo TV. A TV lembra depois.
   - Botão Transmitir para Chromecast, só no Chrome do computador.
