@@ -141,21 +141,40 @@
     return null
   }
 
+  // Datas que as linhas da agenda trazem no onclick. É a prova de qual dia o
+  // painel está MOSTRANDO — o campo de data muda na hora, mas a agenda chega
+  // depois (no teste real, o campo dizia 14 e as linhas ainda eram do dia 16).
+  function diasNasLinhas() {
+    const dias = new Set()
+    for (const tr of document.querySelectorAll('tr[onclick*="toggleModal"]')) {
+      const oc = lerOnclick(tr)
+      if (oc?.dia) dias.add(oc.dia)
+    }
+    return dias
+  }
+  function carregando() {
+    const s = document.querySelector('.blurAllReload')
+    return !!(s && visivel(s))
+  }
+
   async function definirData(dia, forcar = false) {
     const campo = campoData()
     if (!campo) throw new ErroFonte('Não achei o campo de data da agenda.')
-    if (diaDoCampo(campo) === dia && !forcar) return
-    const antes = assinaturaAgenda()
-    preencher(campo, valorParaCampo(campo, dia))
-    await esperar(300)
-    await esperarQuieto(700, 10000)
+    const mostrando = () => { const d = diasNasLinhas(); return d.size === 1 && d.has(dia) }
+    if (diaDoCampo(campo) === dia && !forcar && mostrando() && !carregando()) return
+    if (diaDoCampo(campo) !== dia || forcar) preencher(campo, valorParaCampo(campo, dia))
+    await esperar(400)
     if (diaDoCampo(campoData()) !== dia) throw new ErroFonte(`O painel não aceitou o dia ${dia} no campo de data.`)
-    // Alguns painéis só recarregam com um botão de busca ao lado da data.
-    if (!forcar && assinaturaAgenda() === antes) {
-      const busca = Array.from((campo.closest('form, .row, .card, div') || document).querySelectorAll('button, a'))
-        .find((b) => visivel(b) && /^(buscar|filtrar|pesquisar|ok|ir)$/i.test(txt(b)))
-      if (busca) { clicar(busca, 'o botão de busca da data'); await esperar(300); await esperarQuieto(700, 10000) }
+    // Espera a agenda do dia chegar de verdade: linhas com a data pedida e sem
+    // o "carregando". Dia sem nenhuma linha (fechado) também vale, desde que
+    // as linhas do dia anterior tenham sumido.
+    const ok = await esperarAte(() => !carregando() && (mostrando() || diasNasLinhas().size === 0), 20000, 200)
+    if (!ok) {
+      const vistos = [...diasNasLinhas()].join(', ') || 'nenhum'
+      throw new ErroFonte(`O painel não mostrou a agenda de ${dia} (as linhas ainda são de ${vistos}).`)
     }
+    await esperarQuieto(500, 5000)
+    if (!(mostrando() || diasNasLinhas().size === 0)) throw new ErroFonte(`A agenda mudou de dia enquanto eu lia (${[...diasNasLinhas()].join(', ')}).`)
   }
 
   function assinaturaAgenda() {
@@ -359,7 +378,8 @@
     if (acao === 'desbloqueio' || tr.classList.contains('blocked')) {
       return { ...base, estado: 'bloqueado', nome: oc?.nomeBloqueio || (h.estado === 'bloqueado' ? h.nome : '') || '', fim: oc?.fim || base.fim }
     }
-    if (acao === 'agendado' || tr.classList.contains('agendado')) {
+    // 'realizado' = atendimento já feito (aparece em dia passado/hoje).
+    if (acao === 'agendado' || acao === 'realizado' || tr.classList.contains('agendado')) {
       if (h.estado === 'ocupado') return { ...h, servico: (h.servico || '').replace(/^[-–\s]+/, '') }
       return { ...base, estado: 'ocupado', nome: h.nome || '', telefone: null, servico: '' }
     }
@@ -402,7 +422,7 @@
     }
     return ''
   }
-  function lerPorTabelas() {
+  function lerPorTabelas(diaEsperado) {
     const tabelas = tabelasDaAgenda()
     if (!tabelas.length) return null
     const mapa = new Map()
@@ -415,6 +435,7 @@
         const hora = th && horaDoTh(th)
         if (!hora) continue
         const oc = lerOnclick(tr)
+        if (oc?.dia && diaEsperado && oc.dia !== diaEsperado) throw new ErroFonte(`A agenda na tela é de ${oc.dia}, não de ${diaEsperado}.`)
         if (oc?.idBarbeiro) idBarbeiro = idBarbeiro || oc.idBarbeiro
         const h = classificarLinha(tr, hora, oc)
         if (oc) { h.onclick = oc }
@@ -430,8 +451,8 @@
   let ultimoMapa = new Map() // "barbeiro|hora" → elemento do horário
   let ultimaLeitura = null
 
-  function lerAgendaAtual() {
-    const porTabela = lerPorTabelas()
+  function lerAgendaAtual(diaEsperado) {
+    const porTabela = lerPorTabelas(diaEsperado)
     if (porTabela) {
       ultimoMapa = porTabela.mapa
       return porTabela.barbeiros
@@ -454,14 +475,14 @@
   async function lerAgenda(dia) {
     checarConexao()
     await definirData(dia)
-    const barbeiros = lerAgendaAtual()
+    const barbeiros = lerAgendaAtual(dia)
     ultimaLeitura = { dia, barbeiros }
     return { dia, barbeiros }
   }
 
   async function recarregarDia(dia) {
     await definirData(dia, true)
-    const barbeiros = lerAgendaAtual()
+    const barbeiros = lerAgendaAtual(dia)
     ultimaLeitura = { dia, barbeiros }
     return { dia, barbeiros }
   }
@@ -843,7 +864,7 @@
     const L = ['=== DIAGNÓSTICO DO FORMULÁRIO ===']
     checarConexao()
     if (dia) await definirData(dia)
-    const barbeiros = lerAgendaAtual()
+    const barbeiros = lerAgendaAtual(dia || null)
     ultimaLeitura = { dia: dia || diaDoCampo(campoData()), barbeiros }
     let alvo = null
     for (const b of barbeiros) {
