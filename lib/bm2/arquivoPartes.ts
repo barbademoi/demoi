@@ -102,6 +102,8 @@ export interface GrupoParte {
   produtos: number[]
   assinaturas: number[]
   comissoes: number[]
+  /** Visitas diferentes (hora + cliente), contando as do clube sem valor. Só na receita. */
+  visitas?: number
 }
 
 export interface TotalParte {
@@ -110,12 +112,22 @@ export interface TotalParte {
   faturamento: number | null
   comissao: number | null
   atendimentos: number | null
+  /**
+   * 'resumo': veio do quadro de resumo do PDF (arquivoResumo), com o total
+   * separado em serviços, produtos e assinaturas. Vale mais que as linhas de
+   * total que a IA acha nas partes e que a soma das linhas.
+   */
+  fonte?: 'resumo'
+  servicos?: number | null
+  produtos?: number | null
+  assinaturas?: number | null
+  bruto?: number | null
 }
 
 export interface ParteLida {
   grupos: GrupoParte[]
   totais: TotalParte[]
-  total_geral: { faturamento: number | null; comissao: number | null; atendimentos: number | null }
+  total_geral: Omit<TotalParte, 'barbeiro_id' | 'nome'>
   periodo: string
   aviso: string
 }
@@ -128,10 +140,14 @@ export interface ResumoBarbeiro {
   servicos: number
   produtos: number
   assinaturas: number
-  /** Soma das comissões linha a linha (null se o relatório não tem comissão). */
+  /** A comissão que entra no lançamento (quadro, total ou soma das linhas). */
   comissao: number | null
-  /** Linhas de serviço (cada uma conta como um atendimento). */
+  /** Linhas de serviço com valor. */
   linhasServico: number
+  /** O faturamento que entra no lançamento. */
+  faturamento: number | null
+  /** Atendimentos que entram no lançamento (visitas, ou linhas de serviço). */
+  atendimentos: number | null
   /** Total que o próprio relatório escreve para ele, se houver. */
   totalEscrito: number | null
   /** Dias com movimento. */
@@ -149,6 +165,8 @@ export interface ResumoArquivo {
   /** Parte das linhas com data que caem fora do mês do lançamento (0 a 1). */
   foraDoMes: number
   somouProdutos: boolean
+  /** Faturamento e comissão saíram do quadro de resumo do PDF. */
+  doQuadro: boolean
 }
 
 export interface PontoDiario { data: string; acumulado: number }
@@ -198,6 +216,27 @@ export function resolverData(
   return { iso: iso(anoRef), dentro: false }
 }
 
+type Resumo = Omit<TotalParte, 'barbeiro_id' | 'nome'>
+
+/** Número do quadro de resumo: o zero vale (produtos R$ 0,00). */
+const numeroResumo = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 10_000_000 ? cent(v) : null
+
+/**
+ * Faturamento pelo quadro de resumo. Com produtos: o total bruto que o
+ * relatório escreve. Sem produtos: serviços + assinaturas.
+ */
+export function faturamentoDoResumo(r: Resumo, somarProdutos: boolean): number | null {
+  const serv = numeroResumo(r.servicos)
+  const prod = numeroResumo(r.produtos)
+  const assin = numeroResumo(r.assinaturas)
+  const bruto = numeroResumo(r.bruto)
+  if (somarProdutos && bruto != null) return bruto
+  if (serv != null || assin != null) return cent((serv ?? 0) + (assin ?? 0) + (somarProdutos ? prod ?? 0 : 0))
+  if (!somarProdutos && bruto != null && prod != null) return cent(bruto - prod)
+  return bruto
+}
+
 export function juntarPartes(
   partes: ParteLida[],
   opts: {
@@ -217,13 +256,19 @@ export function juntarPartes(
     servicos: number[]; produtos: number[]; assinaturas: number[]; comissoes: number[]
     porDia: Map<string, { fat: number; com: number }>
     totalFat: number | null; totalCom: number | null; totalAtend: number | null
+    visitas: number; temVisitas: boolean
+    /** Do quadro de resumo do PDF. */
+    res: Resumo | null
   }
   const acc = new Map<string, Acc>()
   const novo = (): Acc => ({
     servicos: [], produtos: [], assinaturas: [], comissoes: [],
     porDia: new Map(), totalFat: null, totalCom: null, totalAtend: null,
+    visitas: 0, temVisitas: false, res: null,
   })
-  const fora = new Map<string, number>()
+  // Quem não é da equipe, pela soma das linhas; o quadro de resumo substitui.
+  const fora = new Map<string, { nome: string; valor: number }>()
+  const foraResumo = new Map<string, { nome: string; valor: number }>()
   let foraServicos = 0
   let linhas = 0
   let comData = 0
@@ -231,6 +276,7 @@ export function juntarPartes(
   let totalGeralFat: number | null = null
   let totalGeralCom: number | null = null
   let totalGeralAtend: number | null = null
+  let geralResumo: Resumo | null = null
   const periodos: string[] = []
   const avisos: string[] = []
 
@@ -238,21 +284,28 @@ export function juntarPartes(
     if (parte.periodo?.trim()) periodos.push(parte.periodo.trim())
     if (parte.aviso?.trim()) avisos.push(parte.aviso.trim())
     const g = parte.total_geral
-    totalGeralFat = Math.max(totalGeralFat ?? 0, valorOuNulo(g?.faturamento) ?? 0) || null
-    totalGeralCom = Math.max(totalGeralCom ?? 0, valorOuNulo(g?.comissao) ?? 0) || null
-    totalGeralAtend = Math.max(totalGeralAtend ?? 0, valorOuNulo(g?.atendimentos) ?? 0) || null
+    if (g?.fonte === 'resumo') geralResumo = g
+    else {
+      totalGeralFat = Math.max(totalGeralFat ?? 0, valorOuNulo(g?.faturamento) ?? 0) || null
+      totalGeralCom = Math.max(totalGeralCom ?? 0, valorOuNulo(g?.comissao) ?? 0) || null
+      totalGeralAtend = Math.max(totalGeralAtend ?? 0, valorOuNulo(g?.atendimentos) ?? 0) || null
+    }
 
     for (const grp of parte.grupos ?? []) {
       const serv = positivos(grp.servicos)
       const prod = positivos(grp.produtos)
       const assin = positivos(grp.assinaturas)
       const com = positivos(grp.comissoes)
+      const visitas = typeof grp.visitas === 'number' && grp.visitas >= 0 ? Math.round(grp.visitas) : null
       const n = serv.length + prod.length + assin.length
       linhas += n
       if (!ids.has(grp.barbeiro_id)) {
         const nome = String(grp.nome ?? '').trim().slice(0, 60) || 'Sem nome'
-        fora.set(nome, cent((fora.get(nome) ?? 0) + soma(serv) + soma(prod) + soma(assin)))
-        foraServicos += serv.length
+        const k = normalizar(nome)
+        const f = fora.get(k) ?? { nome, valor: 0 }
+        f.valor = cent(f.valor + soma(serv) + soma(prod) + soma(assin))
+        fora.set(k, f)
+        foraServicos += visitas ?? serv.length
         continue
       }
       const a = acc.get(grp.barbeiro_id) ?? novo()
@@ -261,9 +314,10 @@ export function juntarPartes(
       a.produtos.push(...prod)
       a.assinaturas.push(...assin)
       a.comissoes.push(...com)
+      if (visitas != null) { a.visitas += visitas; a.temVisitas = true }
 
       const d = resolverData(grp.data, opts.ciclo, opts.anoRef)
-      if (d) {
+      if (d && n > 0) {
         comData += n
         if (!d.dentro) foraDoMes += n
         else {
@@ -276,6 +330,18 @@ export function juntarPartes(
     }
 
     for (const t of parte.totais ?? []) {
+      if (t.fonte === 'resumo') {
+        if (!ids.has(t.barbeiro_id)) {
+          const nome = String(t.nome ?? '').trim().slice(0, 60) || 'Sem nome'
+          const v = faturamentoDoResumo(t, opts.somarProdutos)
+          if (v) foraResumo.set(normalizar(nome), { nome, valor: v })
+          continue
+        }
+        const a = acc.get(t.barbeiro_id) ?? novo()
+        acc.set(t.barbeiro_id, a)
+        a.res = t
+        continue
+      }
       if (!ids.has(t.barbeiro_id)) continue
       const a = acc.get(t.barbeiro_id) ?? novo()
       acc.set(t.barbeiro_id, a)
@@ -289,11 +355,13 @@ export function juntarPartes(
       if (at != null) a.totalAtend = Math.max(a.totalAtend ?? 0, Math.round(at))
     }
   }
+  foraResumo.forEach((v, k) => fora.set(k, v))
 
   const resumoBarbeiros: ResumoBarbeiro[] = []
   const itens: ItemLido[] = []
   const diario: DiarioBarbeiro[] = []
   const alertas: string[] = []
+  const bate = (a: number, b: number) => Math.abs(a - b) <= Math.max(1, 0.02 * Math.max(a, b))
 
   for (const p of opts.equipe) {
     const a = acc.get(p.id)
@@ -304,12 +372,24 @@ export function juntarPartes(
     const comLinhas = a.comissoes.length ? soma(a.comissoes) : null
     const fatLinhas = cent(serv + assin + (opts.somarProdutos ? prod : 0))
     const nome = nomePor.get(p.id) ?? ''
+    const r = a.res
 
-    // Faturamento: o total que o relatório escreve vale mais que a soma (é o
-    // número do sistema). Só não dá para usar quando os produtos ficam de fora.
+    // Faturamento: o quadro de resumo vale mais que tudo; depois o total que
+    // o relatório escreve (é o número do sistema); por último a soma.
     let faturamento: number | null = fatLinhas > 0 ? fatLinhas : null
     let como = `somei ${a.servicos.length + a.assinaturas.length + (opts.somarProdutos ? a.produtos.length : 0)} linhas`
-    if (a.totalFat != null && opts.somarProdutos) {
+    const fatResumo = r ? faturamentoDoResumo(r, opts.somarProdutos) : null
+    if (fatResumo != null) {
+      faturamento = fatResumo
+      como = 'quadro de resumo do relatório'
+      // Confere os serviços com as linhas. Produto não: o quadro já vem com o
+      // desconto do clube e a linha mostra o preço cheio.
+      const rs = numeroResumo(r!.servicos)
+      if (rs != null && a.servicos.length && !bate(rs, serv)) {
+        como = `quadro de resumo; nas linhas, os serviços deram R$ ${brl(serv)}`
+        alertas.push(nome.split(' ')[0])
+      }
+    } else if (a.totalFat != null && opts.somarProdutos) {
       faturamento = a.totalFat
       const dif = fatLinhas > 0 ? Math.abs(a.totalFat - fatLinhas) / a.totalFat : 1
       como = 'total do relatório'
@@ -320,7 +400,11 @@ export function juntarPartes(
     }
     let comissao: number | null = comLinhas
     if (a.totalCom != null) comissao = a.totalCom
-    const atendimentos = a.totalAtend ?? (a.servicos.length || null)
+    const comResumo = r ? numeroResumo(r.comissao) : null
+    if (comResumo != null) comissao = comResumo
+    const atendResumo = r ? numeroResumo(r.atendimentos) : null
+    const atendimentos = atendResumo != null ? Math.round(atendResumo)
+      : a.totalAtend ?? (a.temVisitas && a.visitas > 0 ? a.visitas : a.servicos.length || null)
 
     itens.push({
       barbeiro_id: p.id,
@@ -334,18 +418,24 @@ export function juntarPartes(
     resumoBarbeiros.push({
       barbeiro_id: p.id,
       nome,
-      servicos: serv,
-      produtos: prod,
-      assinaturas: assin,
-      comissao: comLinhas,
+      servicos: (r && numeroResumo(r.servicos)) ?? serv,
+      produtos: (r && numeroResumo(r.produtos)) ?? prod,
+      assinaturas: (r && numeroResumo(r.assinaturas)) ?? assin,
+      comissao,
       linhasServico: a.servicos.length,
-      totalEscrito: a.totalFat,
+      faturamento,
+      atendimentos,
+      totalEscrito: fatResumo ?? a.totalFat,
       dias: a.porDia.size,
     })
 
-    // Curva do mês: acumulado do valor-base, dia a dia, só até hoje.
+    // Curva do mês: acumulado do valor-base, dia a dia, só até hoje. Só
+    // quando as linhas fecham com o número do lançamento (o quadro pode ter
+    // assinaturas que as linhas não mostram).
     const usaCom = opts.campos.principal === 'comissao'
-    if (!usaCom || a.comissoes.length) {
+    const somaLinhas = usaCom ? comLinhas ?? 0 : fatLinhas
+    const final = usaCom ? comissao : faturamento
+    if ((!usaCom || a.comissoes.length) && final != null && somaLinhas > 0 && bate(final, somaLinhas)) {
       let acumulado = 0
       const pontos: PontoDiario[] = []
       for (const [data, v] of Array.from(a.porDia.entries()).sort(([x], [y]) => (x < y ? -1 : 1))) {
@@ -357,9 +447,13 @@ export function juntarPartes(
     }
   }
 
-  const somaEquipe = cent(itens.reduce((t, i) => t + (i.faturamento ?? 0), 0) + Array.from(fora.values()).reduce((t, v) => t + v, 0))
-  const totalGeral = opts.somarProdutos ? totalGeralFat : null
-  const atendCasa = totalGeralAtend ?? (itens.reduce((t, i) => t + (i.atendimentos ?? 0), 0) + foraServicos || null)
+  const foraLista = Array.from(fora.values())
+  const somaEquipe = cent(itens.reduce((t, i) => t + (i.faturamento ?? 0), 0) + foraLista.reduce((t, v) => t + v.valor, 0))
+  const fatGeralResumo = geralResumo ? faturamentoDoResumo(geralResumo, opts.somarProdutos) : null
+  const totalGeral = fatGeralResumo ?? (opts.somarProdutos ? totalGeralFat : null)
+  const atendGeralResumo = geralResumo ? numeroResumo(geralResumo.atendimentos) : null
+  const atendCasa = atendGeralResumo ?? totalGeralAtend ??
+    (itens.reduce((t, i) => t + (i.atendimentos ?? 0), 0) + foraServicos || null)
 
   const fracaoFora = comData > 0 ? foraDoMes / comData : 0
   const periodo = periodos[0] ?? ''
@@ -373,10 +467,11 @@ export function juntarPartes(
     periodo,
     linhas,
     barbeiros: resumoBarbeiros,
-    fora: Array.from(fora.entries()).map(([nome, valor]) => ({ nome, valor })).sort((x, y) => y.valor - x.valor).slice(0, 10),
+    fora: foraLista.filter((f) => f.valor > 0).sort((x, y) => y.valor - x.valor).slice(0, 10),
     totalGeral,
     foraDoMes: Math.round(fracaoFora * 100) / 100,
     somouProdutos: opts.somarProdutos,
+    doQuadro: geralResumo != null || Array.from(acc.values()).some((a) => a.res != null),
   }
 
   return {

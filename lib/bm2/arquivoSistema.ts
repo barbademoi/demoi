@@ -17,18 +17,22 @@
  * só copia os valores de cada parte e quem soma é o código (lib/bm2/arquivoPartes).
  */
 import { inflateRawSync } from 'zlib'
+import { tabelasDeResumo, type ItemPdf, type TabelaResumo } from './arquivoResumo'
 
 export type ArquivoLido =
   /** PDF escaneado e curto: a IA lê o PDF inteiro. */
   | { tipo: 'pdf'; base64: string }
-  /** Cabe numa leitura só. */
-  | { tipo: 'tabela'; texto: string; linhas: number; paginas: number | null }
+  /**
+   * Cabe numa leitura só. `resumos`: quadros de resumo do começo do PDF,
+   * lidos pela posição na página (lib/bm2/arquivoResumo).
+   */
+  | { tipo: 'tabela'; texto: string; linhas: number; paginas: number | null; resumos?: TabelaResumo[] }
   /**
    * Longo: lido pela receita (lib/bm2/arquivoReceita) ou em partes
    * (lib/bm2/arquivoPartes). `pdf`: as colunas vieram do espaço entre os
    * textos (célula vazia some); em planilha a célula vazia fica no lugar.
    */
-  | { tipo: 'longo'; linhas: string[]; paginas: number | null; pdf: boolean }
+  | { tipo: 'longo'; linhas: string[]; paginas: number | null; pdf: boolean; resumos?: TabelaResumo[] }
   | { tipo: 'erro'; mensagem: string }
 
 /** Até aqui vai numa leitura só (o resumo por profissional fica bem abaixo). */
@@ -75,8 +79,6 @@ export async function lerArquivoDoSistema(buf: Buffer): Promise<ArquivoLido> {
 
 // ─── PDF: texto de cada página, em linhas e colunas ─────────────────────────
 
-interface ItemPdf { str: string; x: number; y: number; width: number; fontSize: number }
-
 async function lerPdf(buf: Buffer): Promise<ArquivoLido> {
   let paginas: ItemPdf[][]
   try {
@@ -105,7 +107,15 @@ async function lerPdf(buf: Buffer): Promise<ArquivoLido> {
     if (total <= MAX_PAGINAS_PDF_IMAGEM) return { tipo: 'pdf', base64: buf.toString('base64') }
     return { tipo: 'erro', mensagem: `Esse PDF é uma imagem escaneada de ${total} páginas, sem texto para ler. ${PEDIR_OUTRO}` }
   }
-  return tabelaParaTexto([{ nome: 'PDF', linhas: linhas.map((l) => l.split(' | ')) }], total)
+  const lido = tabelaParaTexto([{ nome: 'PDF', linhas: linhas.map((l) => l.split(' | ')) }], total)
+  if (lido.tipo !== 'tabela' && lido.tipo !== 'longo') return lido
+  let resumos: TabelaResumo[] = []
+  try {
+    resumos = tabelasDeResumo(paginas)
+  } catch {
+    // O quadro é um extra: sem ele, a leitura segue pelas linhas.
+  }
+  return resumos.length ? { ...lido, resumos } : lido
 }
 
 /**

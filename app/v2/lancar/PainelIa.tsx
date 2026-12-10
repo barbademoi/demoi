@@ -78,6 +78,8 @@ const PARTES_JUNTAS = 3
 interface ArquivoLongo {
   cabecalho: string
   partes: { texto: string; contexto: string }[]
+  /** Quadro de resumo do começo do PDF (entra na soma junto com as partes). */
+  resumo?: ParteLida | null
   paginas: number | null
   linhas: number
 }
@@ -279,7 +281,7 @@ export default function PainelIa({
     const lidas = resultados.filter((x): x is ParteLida => !!x)
     if (parar && lidas.length < total) { setErro(parar); return }
     if (lidas.length === 0) { setErro('Não deu para ler o arquivo agora. Tente de novo daqui a pouco.'); return }
-    setPartesLidas({ partes: lidas, falhas: total - lidas.length, total, paginas: longo.paginas })
+    setPartesLidas({ partes: longo.resumo ? [longo.resumo, ...lidas] : lidas, falhas: total - lidas.length, total, paginas: longo.paginas })
   }
 
   async function ler() {
@@ -301,8 +303,10 @@ export default function PainelIa({
         return
       }
       if (j.arquivoLido?.parte) {
-        // Lido pelo código com a receita da IA: uma parte só, já completa.
-        setPartesLidas({ partes: [j.arquivoLido.parte as ParteLida], falhas: 0, total: 1, paginas: j.arquivoLido.paginas ?? null })
+        // Lido pelo código com a receita: uma parte só, já completa (mais o
+        // quadro de resumo do PDF, quando há).
+        const partes = [j.arquivoLido.parte as ParteLida, ...(j.arquivoLido.resumo ? [j.arquivoLido.resumo as ParteLida] : [])]
+        setPartesLidas({ partes, falhas: 0, total: 1, paginas: j.arquivoLido.paginas ?? null })
         return
       }
       if (j.longo) {
@@ -510,14 +514,17 @@ export default function PainelIa({
                     </p>
                     <p className="b2-num text-[12px] leading-snug text-b2-suave">
                       {[
-                        x.linhasServico ? `${x.linhasServico} serviços` : null,
-                        x.linhasServico && x.servicos ? `ticket ${reais(x.servicos / x.linhasServico)}` : null,
+                        x.atendimentos ? `${x.atendimentos} atendimentos` : null,
+                        x.atendimentos && x.faturamento ? `ticket ${reais(x.faturamento / x.atendimentos)}` : null,
                         x.dias ? `${x.dias} ${x.dias === 1 ? 'dia' : 'dias'} com movimento` : null,
                       ].filter(Boolean).join(' · ')}
                     </p>
                   </li>
                 ))}
               </ul>
+              {resumo.doQuadro && (
+                <p className="text-[12px] text-b2-suave">Faturamento e comissão vieram do quadro de resumo do relatório (serviços, produtos e assinaturas de cada um).</p>
+              )}
               {(juntado?.diario.length ?? 0) > 0 && (
                 <p className="text-[12px] text-b2-suave">Ao salvar, o gráfico do mês também recebe o valor de cada dia que veio no arquivo.</p>
               )}
