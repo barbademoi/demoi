@@ -4,7 +4,11 @@ import { lerLancamento, lerReceitaDoArquivo, classificarItens, ErroIa, type UsoI
 import { quemEhDonoBm2, usosHoje, registrarUsoIa, LIMITE_DIARIO } from '@/lib/bm2/servidor'
 import { lerArquivoDoSistema, type ArquivoLido } from '@/lib/bm2/arquivoSistema'
 import { dividirEmPartes, MAX_PARTES, type ParteLida } from '@/lib/bm2/arquivoPartes'
-import { amostraDoArquivo, aplicarReceita, parteDaReceita, COBERTURA_MINIMA, LINHAS_MINIMAS, type TipoItem } from '@/lib/bm2/arquivoReceita'
+import {
+  amostraDoArquivo, aplicarReceita, parteDaReceita, receitaPeloCabecalho, periodoDoTexto,
+  COBERTURA_MINIMA, LINHAS_MINIMAS, type ReceitaArquivo, type TipoItem,
+} from '@/lib/bm2/arquivoReceita'
+import { parteDoResumo, textoDoResumo } from '@/lib/bm2/arquivoResumo'
 
 /**
  * BarberMeta 2.0 · lê o que o dono falou ou digitou, o print do sistema ou o
@@ -13,12 +17,15 @@ import { amostraDoArquivo, aplicarReceita, parteDaReceita, COBERTURA_MINIMA, LIN
  * salva pelo lançamento de sempre.
  *
  * Relatório longo (uma linha por atendimento, 30+ páginas):
- *   1. A IA olha uma amostra e diz onde fica cada coluna (a "receita"); o
- *      código lê todas as linhas com ela (arquivoReceita). Volta `arquivoLido`
- *      e a tela soma.
+ *   1. A receita diz onde fica cada coluna: primeiro pelo cabeçalho da
+ *      tabela, sem IA; se não der, a IA olha uma amostra. O código lê todas
+ *      as linhas com ela (arquivoReceita). Volta `arquivoLido` e a tela soma.
  *   2. Se a receita não cobrir quase todas as linhas com valor, volta
  *      dividido em partes (`longo`) e a tela manda cada uma para
  *      /api/bm2/ler-parte.
+ * Nos dois casos vai junto o quadro de resumo do começo do PDF, quando há
+ * (`resumo`, lido pela posição na página: arquivoResumo). É dele que saem o
+ * faturamento bruto (com as assinaturas) e a comissão de cada um.
  * O arquivo conta como uma leitura do dia.
  */
 export const dynamic = 'force-dynamic'
@@ -80,6 +87,11 @@ export async function POST(request: Request) {
   const equipe = ((equipeRaw ?? []) as { id: string; nome: string }[])
   if (equipe.length === 0) return NextResponse.json({ error: 'Nenhum barbeiro ativo.' }, { status: 400 })
 
+  // Quadro de resumo do começo do PDF (faturamento bruto e comissão de cada um).
+  const resumo = arquivo && arquivo.tipo !== 'pdf' && arquivo.resumos?.length
+    ? parteDoResumo(arquivo.resumos, equipe, arquivo.tipo === 'longo' ? periodoDoTexto(arquivo.linhas) : '')
+    : null
+
   // Relatório longo: primeiro pela receita; se não der, em partes.
   if (arquivo?.tipo === 'longo') {
     const gasto = { modelo: '', entrada: 0, saida: 0 }
@@ -90,7 +102,7 @@ export async function POST(request: Request) {
     if (pelaReceita) {
       await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: usoGasto(), ok: true })
       return NextResponse.json({
-        arquivoLido: { parte: pelaReceita, paginas: arquivo.paginas, linhas: arquivo.linhas.length },
+        arquivoLido: { parte: pelaReceita, resumo, paginas: arquivo.paginas, linhas: arquivo.linhas.length },
       })
     }
 
@@ -101,7 +113,7 @@ export async function POST(request: Request) {
     }
     await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: usoGasto(), ok: true })
     return NextResponse.json({
-      longo: { ...plano, paginas: arquivo.paginas, linhas: arquivo.linhas.length },
+      longo: { ...plano, resumo, paginas: arquivo.paginas, linhas: arquivo.linhas.length },
     })
   }
 
@@ -119,7 +131,11 @@ export async function POST(request: Request) {
       equipe,
       campos,
       ...(arquivo
-        ? { arquivo: arquivo.tipo === 'pdf' ? { sistema, pdfBase64: arquivo.base64 } : { sistema, tabela: arquivo.texto } }
+        ? {
+            arquivo: arquivo.tipo === 'pdf'
+              ? { sistema, pdfBase64: arquivo.base64 }
+              : { sistema, tabela: resumo ? `${textoDoResumo(resumo)}\n\n${arquivo.texto}` : arquivo.texto },
+          }
         : ehFoto
         ? {
             imagem: { base64, tipo: tipoImagem as 'image/jpeg' | 'image/png' | 'image/webp' },
@@ -148,7 +164,8 @@ export async function POST(request: Request) {
 }
 
 /**
- * Lê o relatório longo pela receita. Devolve null quando a receita não serve
+ * Lê o relatório longo pela receita: a do cabeçalho da tabela (sem IA) e,
+ * se ela não cobrir as linhas, a da IA. Devolve null quando nenhuma serve
  * (formato sem colunas fixas, ou cobertura baixa): aí vai em partes.
  */
 async function lerPelaReceita(
@@ -158,18 +175,28 @@ async function lerPelaReceita(
   sistema: string,
   somar: (u: UsoIa) => void,
 ): Promise<ParteLida | null> {
+  const serve = (r: ReceitaArquivo | null) => {
+    if (!r) return null
+    const res = aplicarReceita(linhas, r, { completarFim, equipe })
+    return res.linhas.filter((l) => l.valor !== 0).length >= LINHAS_MINIMAS && res.cobertura >= COBERTURA_MINIMA
+      ? { receita: r, res }
+      : null
+  }
   try {
-    const { receita, uso } = await lerReceitaDoArquivo({ sistema, amostra: amostraDoArquivo(linhas) })
-    somar(uso)
-    const res = aplicarReceita(linhas, receita, { completarFim })
-    if (res.linhas.length < LINHAS_MINIMAS || res.cobertura < COBERTURA_MINIMA) return null
+    let ok = serve(receitaPeloCabecalho(linhas))
+    if (!ok) {
+      const { receita, uso } = await lerReceitaDoArquivo({ sistema, amostra: amostraDoArquivo(linhas) })
+      somar(uso)
+      ok = serve(receita)
+    }
+    if (!ok) return null
     let tipos = new Map<string, TipoItem>()
-    if (res.itensSemTipo.length > 0) {
-      const c = await classificarItens(res.itensSemTipo)
+    if (ok.res.itensSemTipo.length > 0) {
+      const c = await classificarItens(ok.res.itensSemTipo)
       somar(c.uso)
       tipos = c.tipos
     }
-    return parteDaReceita(res, receita, equipe, tipos)
+    return parteDaReceita(ok.res, ok.receita, equipe, tipos)
   } catch (e) {
     if (!(e instanceof ErroIa)) console.error('[bm2] receita do arquivo:', e)
     return null

@@ -1,0 +1,261 @@
+/**
+ * BARBERMETA 2.0 · o quadro de resumo do relatório em PDF (começo do arquivo).
+ *
+ * Muitos sistemas abrem o relatório com um quadro por profissional: serviços,
+ * produtos, assinaturas, total bruto e comissão. Na Agenda Serviço ele vem
+ * deitado (um profissional por coluna) e o valor quebra em duas linhas ("R$"
+ * em cima, o número embaixo), então o texto corrido sai embaralhado. Aqui o
+ * quadro é lido pela posição de cada pedaço na página: a coluna é a do
+ * cabeçalho mais perto e a linha é a do rótulo mais perto.
+ *
+ * Às vezes é o único lugar com a receita das assinaturas: nas linhas de
+ * atendimento, a visita do cliente do clube aparece sem valor.
+ *
+ * Puro: roda no servidor e nos testes.
+ * O BarberMeta nunca calcula comissão: só copia a que o quadro mostra.
+ */
+import { normalizar, type ParteLida, type TotalParte } from './arquivoPartes'
+import { idDaEquipe, lerDinheiro } from './arquivoReceita'
+
+export interface ItemPdf { str: string; x: number; y: number; width: number; fontSize: number }
+
+export type CampoResumo = 'servicos' | 'produtos' | 'assinaturas' | 'bruto' | 'comissao' | 'atendimentos' | 'liquido'
+export type ValoresResumo = Partial<Record<CampoResumo, number>>
+
+export interface TabelaResumo {
+  entidades: { nome: string; valores: ValoresResumo }[]
+  /** A coluna (ou linha) "Total". */
+  total: ValoresResumo | null
+}
+
+/** Páginas do começo do PDF onde o quadro costuma ficar. */
+export const PAGINAS_RESUMO = 3
+
+/** Rótulo da linha (ou coluna) → o que ela mede. */
+export function campoDoRotulo(s: string): CampoResumo | null {
+  const n = normalizar(s)
+  if (!n) return null
+  if (/liquid/.test(n)) return 'liquido'
+  if (/comiss/.test(n)) return 'comissao'
+  if (/taxa|desconto|gorjeta|estorno|ticket|media|percent/.test(n)) return null
+  if (/atendiment|comanda|^(qtd|quantidade|numero|n de|no de)\b|clientes atendidos/.test(n)) return 'atendimentos'
+  if (/servic/.test(n)) return 'servicos'
+  if (/produt/.test(n)) return 'produtos'
+  if (/assinat|clube|plano|recorren|mensalidade/.test(n)) return 'assinaturas'
+  if (/bruto|faturamento|rendimento|receita|^total$|valor total|total geral|vendas/.test(n)) return 'bruto'
+  return null
+}
+
+const ehNomeDeTotal = (s: string) => /^(total|totais|geral|total geral|casa|todos|soma)$/.test(normalizar(s))
+
+/** "R$", "R$ 721,50", "1.750,10", "45". Porcentagem não. */
+const NUMERO = /^(R\$\s*)?-?\d[\d.]*(,\d{1,2})?$|^R\$$/
+const ehNumero = (s: string) => NUMERO.test(s)
+const ehData = (s: string) => /\d{1,2}[/.-]\d{1,2}/.test(s) || /\d{1,2}:\d{2}/.test(s)
+
+interface Pedaco { s: string; x: number; y: number; w: number; fs: number }
+interface Linha { y: number; itens: Pedaco[] }
+
+function linhasDe(itens: ItemPdf[]): Linha[] {
+  const ps: Pedaco[] = itens
+    .filter((i) => i.str && i.str.trim())
+    .map((i) => {
+      const fs = i.fontSize || 8
+      return { s: i.str.trim(), x: i.x, y: i.y, w: i.width || i.str.length * fs * 0.5, fs }
+    })
+  ps.sort((a, b) => (Math.abs(b.y - a.y) > 0.5 ? b.y - a.y : a.x - b.x))
+  const linhas: Linha[] = []
+  for (const p of ps) {
+    const l = linhas[linhas.length - 1]
+    if (l && Math.abs(l.y - p.y) <= Math.max(2, p.fs * 0.45)) l.itens.push(p)
+    else linhas.push({ y: p.y, itens: [p] })
+  }
+  for (const l of linhas) l.itens.sort((a, b) => a.x - b.x)
+  return linhas
+}
+
+/** Pedaços vizinhos do cabeçalho ("Carlos" "Demôi") viram uma coluna só. */
+function colunasDoCabecalho(itens: Pedaco[]): { texto: string; x: number; fim: number }[] {
+  const cols: { texto: string; x: number; fim: number }[] = []
+  for (const p of itens) {
+    const c = cols[cols.length - 1]
+    if (c && p.x - c.fim < p.fs * 0.6) { c.texto += ` ${p.s}`; c.fim = p.x + p.w }
+    else cols.push({ texto: p.s, x: p.x, fim: p.x + p.w })
+  }
+  return cols
+}
+
+const mediana = (xs: number[]) => {
+  const o = [...xs].sort((a, b) => a - b)
+  return o.length ? o[Math.floor(o.length / 2)] : 8
+}
+
+function tabelasDaPagina(itens: ItemPdf[]): TabelaResumo[] {
+  const linhas = linhasDe(itens)
+  const out: TabelaResumo[] = []
+  for (let h = 0; h < linhas.length; h++) {
+    const cab = linhas[h]
+    if (cab.itens.length < 3 || cab.itens.some((p) => ehNumero(p.s) || ehData(p.s))) continue
+    const fs = mediana(cab.itens.map((p) => p.fs))
+
+    // Corpo: as linhas logo abaixo, até um vão grande ou um novo cabeçalho.
+    const corpo: Linha[] = []
+    let yAnt = cab.y
+    let k = h + 1
+    for (; k < linhas.length; k++) {
+      const l = linhas[k]
+      if (yAnt - l.y > 2.6 * fs) break
+      if (l.itens.filter((p) => !ehNumero(p.s) && !/%$/.test(p.s)).length >= 3) break
+      corpo.push(l)
+      yAnt = l.y
+    }
+    const nums = corpo.flatMap((l) => l.itens.filter((p) => ehNumero(p.s)))
+    if (nums.filter((p) => p.s !== 'R$').length < 2) continue
+    const xValores = Math.min(...nums.map((p) => p.x))
+
+    // Rótulos: o texto à esquerda dos números. O rótulo que quebra
+    // ("Rendimento total" / "liquido") continua em minúscula, logo abaixo.
+    const rotulos: { texto: string; ys: number[] }[] = []
+    for (const l of corpo) {
+      const txt = l.itens.filter((p) => !ehNumero(p.s) && p.x + p.w <= xValores + 1).map((p) => p.s).join(' ')
+      if (!txt) continue
+      const ult = rotulos[rotulos.length - 1]
+      if (ult && /^[a-zà-ú]/.test(txt) && ult.ys[ult.ys.length - 1] - l.y <= 1.6 * fs) {
+        ult.texto += ` ${txt}`
+        ult.ys.push(l.y)
+      } else rotulos.push({ texto: txt, ys: [l.y] })
+    }
+    if (rotulos.length === 0) continue
+    const ys = rotulos.map((r) => r.ys.reduce((a, b) => a + b, 0) / r.ys.length)
+
+    const cols = colunasDoCabecalho(cab.itens).filter((c) => c.fim > xValores - 1)
+    if (cols.length < 2) continue
+    const centro = (a: number, b: number) => (a + b) / 2
+
+    // Célula = os números da faixa da linha que ficam mais perto da coluna.
+    const celulas: (number | null)[][] = rotulos.map(() => cols.map(() => null))
+    for (let i = 0; i < rotulos.length; i++) {
+      const cima = i === 0 ? centro(cab.y, ys[0]) : centro(ys[i - 1], ys[i])
+      const baixo = i === rotulos.length - 1 ? ys[i] - (cima - ys[i]) : centro(ys[i], ys[i + 1])
+      const porCol = new Map<number, Pedaco[]>()
+      for (const p of nums) {
+        if (p.y > cima || p.y <= baixo) continue
+        const meio = p.x + p.w / 2
+        let melhor = 0
+        for (let j = 1; j < cols.length; j++) {
+          if (Math.abs(centro(cols[j].x, cols[j].fim) - meio) < Math.abs(centro(cols[melhor].x, cols[melhor].fim) - meio)) melhor = j
+        }
+        porCol.set(melhor, [...(porCol.get(melhor) ?? []), p])
+      }
+      porCol.forEach((ps, j) => {
+        ps.sort((a, b) => (Math.abs(b.y - a.y) > 0.5 ? b.y - a.y : a.x - b.x))
+        celulas[i][j] = lerDinheiro(ps.map((p) => p.s).join(' '))
+      })
+    }
+
+    const camposLinha = rotulos.map((r) => campoDoRotulo(r.texto))
+    const camposCol = cols.map((c) => campoDoRotulo(c.texto))
+    const conta = (cs: (CampoResumo | null)[]) => cs.filter((c) => c && c !== 'liquido').length
+    const nLinha = conta(camposLinha)
+    const nCol = conta(camposCol)
+
+    const tabela: TabelaResumo = { entidades: [], total: null }
+    const guardar = (nome: string, valores: ValoresResumo) => {
+      if (Object.keys(valores).length === 0) return
+      if (ehNomeDeTotal(nome)) tabela.total = valores
+      else tabela.entidades.push({ nome: nome.slice(0, 60), valores })
+    }
+    if (nLinha >= 2 && nLinha >= nCol) {
+      // Deitado: um profissional por coluna, uma medida por linha.
+      cols.forEach((c, j) => {
+        const v: ValoresResumo = {}
+        camposLinha.forEach((campo, i) => { if (campo && celulas[i][j] != null && v[campo] == null) v[campo] = celulas[i][j]! })
+        guardar(c.texto, v)
+      })
+    } else if (nCol >= 2) {
+      // Em pé: um profissional por linha, uma medida por coluna.
+      rotulos.forEach((r, i) => {
+        const v: ValoresResumo = {}
+        camposCol.forEach((campo, j) => { if (campo && celulas[i][j] != null && v[campo] == null) v[campo] = celulas[i][j]! })
+        guardar(r.texto, v)
+      })
+    } else continue
+    if (tabela.entidades.length) out.push(tabela)
+    h = k - 1
+  }
+  return out
+}
+
+/** Os quadros das primeiras páginas do PDF (ainda sem saber quem é da equipe). */
+export function tabelasDeResumo(paginas: ItemPdf[][]): TabelaResumo[] {
+  return paginas.slice(0, PAGINAS_RESUMO).flatMap((p) => tabelasDaPagina(p))
+}
+
+/**
+ * O quadro com mais gente da equipe vira as linhas de total da leitura (com
+ * fonte "resumo": valem mais que a soma das linhas). null se nenhum quadro
+ * tem pelo menos dois da equipe (ou o único barbeiro).
+ */
+export function parteDoResumo(tabelas: TabelaResumo[], equipe: { id: string; nome: string }[], periodo = ''): ParteLida | null {
+  let melhor: TabelaResumo | null = null
+  let melhorN = 0
+  for (const t of tabelas) {
+    const n = new Set(t.entidades.map((e) => idDaEquipe(e.nome, equipe)).filter(Boolean)).size
+    if (n > melhorN) { melhor = t; melhorN = n }
+  }
+  if (!melhor || melhorN < Math.min(2, equipe.length)) return null
+
+  const total = (nome: string, id: string, v: ValoresResumo): TotalParte => ({
+    barbeiro_id: id,
+    nome,
+    faturamento: v.bruto ?? null,
+    comissao: v.comissao ?? null,
+    atendimentos: v.atendimentos ?? null,
+    fonte: 'resumo',
+    servicos: v.servicos ?? null,
+    produtos: v.produtos ?? null,
+    assinaturas: v.assinaturas ?? null,
+    bruto: v.bruto ?? null,
+  })
+  const usados = new Set<string>()
+  const totais: TotalParte[] = []
+  for (const e of melhor.entidades) {
+    let id = idDaEquipe(e.nome, equipe)
+    if (id && usados.has(id)) id = ''
+    if (id) usados.add(id)
+    totais.push(total(e.nome, id, e.valores))
+  }
+  const t = melhor.total
+  return {
+    grupos: [],
+    totais,
+    total_geral: t
+      ? { ...total('Total', '', t) }
+      : { faturamento: null, comissao: null, atendimentos: null },
+    periodo,
+    aviso: '',
+  }
+}
+
+/** O quadro em texto limpo, para a leitura de uma vez (arquivo curto). */
+export function textoDoResumo(parte: ParteLida): string {
+  const brl = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const linha = (nome: string, t: Partial<TotalParte>) => {
+    const ps = [
+      t.servicos != null ? `serviços ${brl(t.servicos)}` : '',
+      t.produtos != null ? `produtos ${brl(t.produtos)}` : '',
+      t.assinaturas != null ? `assinaturas ${brl(t.assinaturas)}` : '',
+      t.bruto != null ? `total bruto ${brl(t.bruto)}` : '',
+      t.comissao != null ? `comissão ${brl(t.comissao)}` : '',
+      t.atendimentos != null ? `atendimentos ${t.atendimentos}` : '',
+    ].filter(Boolean)
+    return ps.length ? `- ${nome}: ${ps.join('; ')}` : ''
+  }
+  const linhas = parte.totais.map((t) => linha(t.nome, t)).filter(Boolean)
+  const tg = linha('Total da casa', parte.total_geral)
+  return [
+    'Quadro de resumo por profissional, lido pela posição na página (estes valores estão certos):',
+    ...linhas,
+    tg,
+  ].filter(Boolean).join('\n')
+}
