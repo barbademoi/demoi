@@ -4,7 +4,7 @@ import { agoraSP, dataCurta, diaFechado, minutosDeHorario, minutosParaFechamento
 import { gerarTarefasDoDia, lerDia } from '@/lib/tarefix/tarefasDia'
 import { garantirResumoDiario } from '@/lib/tarefix/painelHoje'
 import { duracao, janela } from '@/lib/tarefix/prazo'
-import { alvosDoDono, donosDaEmpresa, enviar, marcarEnviado, tiposLigados, type Mensagem } from '@/lib/tarefix/push'
+import { alvosDoDono, donosDaEmpresa, enviar, marcarEnviado, marcarVarios, tiposLigados, type Mensagem } from '@/lib/tarefix/push'
 import { diasParaVencer, limparApps, marcaDosApps, mensagemDaUnidade, precoDaUnidade, reaisUnidade, TOLERANCIA_UNIDADE_DIAS, unidadeVencida } from '@/lib/tarefix/unidades'
 import { enviarFechamentoVendas, HORA_FECHAMENTO_VENDAS } from '@/lib/tarefix/fechamentoVendas'
 import { avisoDaVendaParaDono } from '@/lib/tarefix/avisoVendaDono'
@@ -413,7 +413,8 @@ async function lembretesMentoria(empresa: Empresa, inscricoes: Inscricao[], ref:
     res.detalhes.push(`mentoria: ${msg.titulo} (${n})`)
   }
 
-  for (const mt of mentorados as Mentorado[]) {
+  // cada mentorado é independente: vários ao mesmo tempo
+  await emParalelo(mentorados as Mentorado[], LIMITE_PESSOAS, async (mt) => {
     const dele = inscricoes.filter((i) => i.mentorado_id === mt.id)
     const url = `/tarefix/m/${mt.token}`
     const primeiro = mt.nome.split(' ')[0]
@@ -440,12 +441,10 @@ async function lembretesMentoria(empresa: Empresa, inscricoes: Inscricao[], ref:
       })
     }
     if (atrasadas.length && horarioComercial) {
-      // mentor: só as que acabaram de atrasar (uma vez por entrega)
-      const novas: string[] = []
-      for (const x of atrasadas) {
-        if (x.prazo < somarDias(hoje, -2)) continue // o registro de enviados só guarda 3 dias
-        if (await marcarEnviado(`m-adm:${x.id}`, empresa.id, db)) novas.push(x.titulo)
-      }
+      // mentor: só as que acabaram de atrasar (uma vez por entrega), conferidas numa consulta só
+      const recentes = atrasadas.filter((x) => x.prazo >= somarDias(hoje, -2)) // o registro de enviados só guarda 3 dias
+      const marcadas = await marcarVarios(recentes.map((x) => `m-adm:${x.id}`), empresa.id, db)
+      const novas = recentes.filter((x) => marcadas.has(`m-adm:${x.id}`)).map((x) => x.titulo)
       if (novas.length) {
         await db.from('avisos').upsert(
           { empresa_id: empresa.id, tipo: 'geral', texto: `${primeiro} atrasou: ${novas.join(', ')}`, link: `/tarefix/painel/mentoria/${mt.id}`, chave: `mentoria-atraso:${mt.id}:${hoje}:${novas.length}` },
@@ -474,7 +473,7 @@ async function lembretesMentoria(empresa: Empresa, inscricoes: Inscricao[], ref:
         }
       }
     }
-  }
+  }, '[tarefix tick] mentorado')
 }
 
 /* ====================================================================== */

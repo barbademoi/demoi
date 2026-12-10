@@ -172,6 +172,18 @@ export async function marcarEnviado(chave: string, empresaId: string, db: Db = c
   return !error
 }
 
+/** Marca várias chaves numa consulta só e devolve as que ainda não tinham sido marcadas (as que devem sair agora). */
+export async function marcarVarios(chaves: string[], empresaId: string, db: Db = createTarefixAdmin()): Promise<Set<string>> {
+  const unicas = Array.from(new Set(chaves))
+  if (!unicas.length) return new Set()
+  const { data, error } = await db
+    .from('push_enviados')
+    .upsert(unicas.map((chave) => ({ chave, empresa_id: empresaId })), { onConflict: 'chave', ignoreDuplicates: true })
+    .select('chave')
+  if (error) return new Set()
+  return new Set(((data ?? []) as { chave: string }[]).map((r) => r.chave))
+}
+
 export async function inscricoesDoColaborador(colaboradorId: string, db: Db = createTarefixAdmin()) {
   const { data } = await db.from('push_inscricoes').select('id, endpoint, p256dh, auth').eq('colaborador_id', colaboradorId)
   return (data ?? []) as Inscricao[]
