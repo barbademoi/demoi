@@ -506,11 +506,13 @@ export default function PainelIa({
                   <li key={x.barbeiro_id} className="py-2">
                     <p className="text-[14px] font-semibold">{x.nome}</p>
                     <p className="b2-num text-[12px] leading-snug text-b2-suave">
-                      {[
-                        `Serviços ${reais(x.servicos)}`,
-                        temProdutos ? `Produtos ${reais(x.produtos)}` : null,
-                        temAssinaturas ? `Assinaturas ${reais(x.assinaturas)}` : null,
-                      ].filter(Boolean).join(' · ')}
+                      {resumo.soComissao
+                        ? `Comissão ${x.comissao != null ? reais(x.comissao) : '—'}`
+                        : [
+                            `Serviços ${reais(x.servicos)}`,
+                            temProdutos ? `Produtos ${reais(x.produtos)}` : null,
+                            temAssinaturas ? `Assinaturas ${reais(x.assinaturas)}` : null,
+                          ].filter(Boolean).join(' · ')}
                     </p>
                     <p className="b2-num text-[12px] leading-snug text-b2-suave">
                       {[
@@ -522,6 +524,9 @@ export default function PainelIa({
                   </li>
                 ))}
               </ul>
+              {resumo.soComissao && (
+                <p className="text-[12px] text-b2-suave">Este relatório só traz o que cada um recebe (a comissão), sem o preço dos serviços. O faturamento fica em branco: digite, ou suba o relatório de vendas do sistema. Gorjetas, vales e consumo do profissional não entram.</p>
+              )}
               {resumo.doQuadro && (
                 <p className="text-[12px] text-b2-suave">Faturamento e comissão vieram do quadro de resumo do relatório (serviços, produtos e assinaturas de cada um).</p>
               )}

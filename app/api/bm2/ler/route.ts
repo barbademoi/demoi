@@ -209,7 +209,7 @@ async function lerPelaReceita(
   const serve = (r: ReceitaArquivo | null) => {
     if (!r) return null
     const res = aplicarReceita(linhas, r, { completarFim, equipe })
-    return res.linhas.filter((l) => l.valor !== 0).length >= LINHAS_MINIMAS && res.cobertura >= COBERTURA_MINIMA
+    return res.linhas.filter((l) => l.valor !== 0 || (l.comissao ?? 0) > 0).length >= LINHAS_MINIMAS && res.cobertura >= COBERTURA_MINIMA
       ? { receita: r, res }
       : null
   }

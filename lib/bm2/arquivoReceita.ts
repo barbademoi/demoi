@@ -157,7 +157,9 @@ function formatoValido(f: FormatoLinha): boolean {
   const ok = (c: number, obrigatoria = false) =>
     Number.isInteger(c) && c < f.colunas && (obrigatoria ? c >= 0 : c >= -1)
   return Number.isInteger(f.colunas) && f.colunas >= 2 && f.colunas <= 40 &&
-    ok(f.col_valor, true) && ok(f.col_data, true) && ok(f.col_hora) && ok(f.col_profissional) &&
+    ok(f.col_valor) && ok(f.col_data, true) && ok(f.col_hora) && ok(f.col_profissional) &&
+    // Relatório de comissões (AppBarber): só o que o profissional recebe.
+    (f.col_valor >= 0 || f.col_comissao >= 0) &&
     ok(f.col_item) && ok(f.col_comissao) && ok(f.col_tipo) && ok(f.col_cliente) &&
     ['', 'servico', 'produto', 'assinatura'].includes(f.tipo)
 }
@@ -183,7 +185,15 @@ function secaoDaLinha(linha: string): TipoItem | undefined {
   if (/^(servicos?|procedimentos?)( realizados?| prestados?)?$/.test(n)) return 'servico'
   if (/^(produtos?|vendas? de produtos?|produtos? vendidos?)$/.test(n)) return 'produto'
   if (/^(assinaturas?|planos?|clube|mensalidades?|pacotes?)$/.test(n)) return 'assinatura'
+  // Relatório de comissões: gorjeta, vale e o consumo do próprio profissional
+  // não são atendimento nem comissão de venda.
+  if (/^(gorjetas?|caixinhas?|vales?( adiantamentos?)?|adiantamentos?|comandas? de( consumo)?|consumos?|descontos?|deducoes|bonificacoes|remuneracoes|despesas?|retiradas?)$/.test(n)) return 'ignorar'
   return undefined
+}
+
+/** Fim do relatório (totais, formas de pagamento): dinheiro aí não é linha que faltou. */
+function ehRodape(linha: string): boolean {
+  return /^(totais|totais gerais|resumo geral|formas? de pagamento|saldo)\b/.test(normalizar(linha))
 }
 
 /** Linha sozinha que é título do relatório, não nome de profissional. */
@@ -228,6 +238,8 @@ const COLUNAS: [Coluna, RegExp][] = [
 export function receitaPeloCabecalho(linhas: string[]): ReceitaArquivo | null {
   const formatos: FormatoLinha[] = []
   const vistos = new Set<string>()
+  // "AppBarber - Comissões": o "Valor a receber" é o que o profissional recebe.
+  const deComissoes = linhas.slice(0, 15).some((l) => /comiss|repasse/.test(normalizar(l)))
   for (const linha of linhas) {
     if (DINHEIRO.test(linha)) continue
     const brutas = linha.split(SEP)
@@ -244,7 +256,15 @@ export function receitaPeloCabecalho(linhas: string[]): ReceitaArquivo | null {
     let achadas = 0
     // Mais de uma coluna de valor ("Valor unit." e "Total"): fica a do total.
     let notaValor = -1
+    let aReceber = -1
     cel.forEach((c, i) => {
+      // Cabeçalho quebrado em duas linhas no PDF ("Valor a" / "receber"): não dá para saber.
+      if (/\b(a|de|do|da|em)$/.test(c)) return
+      if (/\ba receber\b|\brepasse\b/.test(c)) {
+        // "Valor a receber líquido/descontado": já sem as taxas; fica o primeiro.
+        if (aReceber < 0 && !/liquid|descont/.test(c)) aReceber = i
+        return
+      }
       for (const [campo, re] of COLUNAS) {
         if (!re.test(c)) continue
         // "Comissão (%)" e "Taxa" não são dinheiro.
@@ -271,7 +291,13 @@ export function receitaPeloCabecalho(linhas: string[]): ReceitaArquivo | null {
         break
       }
     })
-    if (pos.col_data >= 0 && pos.col_valor >= 0 && achadas >= 3) formatos.push({ colunas: cel.length, ...pos, tipo })
+    if (aReceber >= 0) {
+      if (pos.col_comissao < 0 && (deComissoes || pos.col_valor < 0)) { pos.col_comissao = aReceber; achadas++ }
+      else if (pos.col_valor < 0) { pos.col_valor = aReceber; achadas++ }
+    }
+    if (pos.col_data >= 0 && (pos.col_valor >= 0 || pos.col_comissao >= 0) && achadas >= 3) {
+      formatos.push({ colunas: cel.length, ...pos, tipo })
+    }
   }
   if (formatos.length === 0) return null
   let prefixo = ''
@@ -325,26 +351,38 @@ export function aplicarReceita(
   let secao: TipoItem | null = null
   const itens = new Map<string, string>()
 
+  // Colunas que a linha precisa ter (cliente e tipo podem faltar).
+  const usadas = (x: FormatoLinha) => Math.max(x.col_data, x.col_valor, x.col_comissao, x.col_profissional, x.col_item, x.col_hora)
   const formatoDe = (cel: string[]): FormatoLinha | null => {
     const f = formatos.get(cel.length)
     if (f) return f
-    if (!opts.completarFim) return null
-    const g = lista.find((x) => x.colunas > cel.length && cel.length > x.col_valor && cel.length > x.col_data)
+    // Planilha: a célula vazia do fim some. PDF: duas colunas do fim grudam
+    // quando o texto encosta ("Paulo Henrique de Dinheiro"). Data e valor
+    // conferem que as colunas usadas estão no lugar.
+    const g = lista.find((x) => x.colunas > cel.length && cel.length > usadas(x) &&
+      (opts.completarFim || x.colunas - cel.length <= 2))
     if (g) while (cel.length < g.colunas) cel.push('')
     return g ?? null
   }
+  let rodape = false
+  // "TOTAL: 3201,30 | TOTAL LIQ: ... | TOTAL" + "DESCONTADO: 3143,44" na linha de baixo.
+  let continuaTotal = 0
 
   for (const linha of linhas) {
     const celulas = linha.split(SEP).map((c) => c.trim())
     const f = formatoDe(celulas)
     if (f) {
       const data = lerData(celulas[f.col_data])
-      const celValor = celulas[f.col_valor] ?? ''
-      const valor = lerDinheiro(celValor)
+      const celValor = f.col_valor >= 0 ? celulas[f.col_valor] ?? '' : ''
+      const comissao = f.col_comissao >= 0 ? lerDinheiro(celulas[f.col_comissao]) : null
+      // Sem coluna de valor (relatório de comissões): vale a comissão.
+      const valor = f.col_valor >= 0 ? lerDinheiro(celValor) : comissao != null ? 0 : null
       // "R$ 0,00" ou palavra no lugar do valor ("assinatura", "cortesia"):
       // visita sem valor (cliente do clube). Conta como atendimento.
-      const semValor = valor == null && /^[^\d]{3,30}$/.test(celValor)
+      const semValor = valor == null && f.col_valor >= 0 && /^[^\d]{3,30}$/.test(celValor)
       if (data && (valor != null || semValor)) {
+        rodape = false
+        continuaTotal = 0
         const prof = f.col_profissional >= 0 ? celulas[f.col_profissional] : atual
         const item = f.col_item >= 0 ? celulas[f.col_item] : ''
         const tipoCel = f.col_tipo >= 0 ? tipoDaCelula(celulas[f.col_tipo]) : null
@@ -352,12 +390,13 @@ export function aplicarReceita(
         // serviço sem o nome do item fica do tamanho da linha de produto.
         const conflito = !!(secao && f.tipo && secao !== f.tipo)
         const tipo = tipoCel ?? secao ?? (f.tipo || null)
-        const hora = f.col_hora >= 0 ? celulas[f.col_hora] : ''
+        // Sem coluna de hora: a hora que vem junto da data ("01/09/2026 09:00").
+        const hora = f.col_hora >= 0 ? celulas[f.col_hora] : /\b\d{1,2}:\d{2}\b/.exec(celulas[f.col_data])?.[0] ?? ''
         const cliente = f.col_cliente >= 0 ? normalizar(celulas[f.col_cliente]) : ''
         lidas.push({
           prof, data, item, tipo,
           valor: valor ?? 0,
-          comissao: f.col_comissao >= 0 ? lerDinheiro(celulas[f.col_comissao]) : null,
+          comissao,
           visita: conflito || (!hora && !cliente) ? '' : `${hora}|${cliente}`,
         })
         if (valor != null) {
@@ -373,8 +412,9 @@ export function aplicarReceita(
     const temDinheiro = DINHEIRO.test(linha)
     if (!temDinheiro && celulas.length === 1) {
       const s = secaoDaLinha(linha)
-      if (s) { secao = s; continue }
+      if (s) { secao = s; rodape = false; continue }
     }
+    if (comValor > 0 && ehRodape(linha)) rodape = true
     if (porGrupo && !temDinheiro && !ehTotal(linha)) {
       if (prefixoN) {
         const n = normalizar(linha)
@@ -401,17 +441,20 @@ export function aplicarReceita(
         }
       }
     }
-    if (temDinheiro && !ehTotal(linha)) {
+    const total = ehTotal(linha)
+    const depoisDoTotal = !total && continuaTotal > 0 && celulas.length <= 3 && !celulas.some((c) => lerData(c))
+    continuaTotal = total ? 2 : depoisDoTotal ? continuaTotal - 1 : 0
+    if (temDinheiro && !total && !depoisDoTotal && !rodape) {
       if (comValor === 0 && capa < MAX_LINHAS_CAPA) { capa++; continue }
       fora++
       if (semCobertura.length < 5) semCobertura.push(linha.slice(0, 120))
     }
   }
 
-  const total = comValor + fora
+  const comDinheiro = comValor + fora
   return {
     linhas: lidas,
-    cobertura: total ? comValor / total : 0,
+    cobertura: comDinheiro ? comValor / comDinheiro : 0,
     semCobertura,
     itensSemTipo: Array.from(itens.values()).slice(0, MAX_ITENS),
   }

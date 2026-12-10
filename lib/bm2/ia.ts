@@ -267,7 +267,7 @@ const SISTEMAS_CONHECIDOS = ['Agenda Serviço', 'AppBarber', 'Cash Barber']
 function colunasDoRelatorio(campos: CamposUsados): string {
   return [
     campos.faturamento ? '"faturamento" = a coluna de total vendido/serviços/bruto do profissional' : null,
-    campos.comissao ? '"comissao" = a coluna de comissão que o próprio sistema mostra (copie, nunca calcule)' : null,
+    campos.comissao ? '"comissao" = a coluna de comissão que o próprio sistema mostra (copie, nunca calcule). Em relatório de comissões (ex.: AppBarber), "Valor a receber" ou "Repasse" é a comissão; sem a coluna do preço, deixe "faturamento" vazio' : null,
     '"atendimentos" = a coluna de quantidade de atendimentos, comandas ou serviços, se existir',
   ].filter(Boolean).join('; ')
 }
@@ -388,9 +388,9 @@ O que fazer:
 1. Para cada linha de atendimento ou venda, ache o profissional (pelo nome na linha ou, se o relatório é agrupado por profissional, pelo grupo em que a linha está; <contexto> diz em que grupo o trecho começa), a data (escreva "DD/MM", ou "" se não houver) e o tipo: serviço, produto ou assinatura/plano.
 2. Agrupe por profissional + data. Em cada grupo, ponha nas listas o VALOR de cada linha, um número por linha, na ordem: "servicos", "produtos", "assinaturas". Em "comissoes", a comissão de cada linha quando o relatório tem coluna de comissão (senão, lista vazia).
 3. NÃO some nada. Copie cada valor como está. Quem soma é o sistema depois.
-4. Valor da linha = o valor cobrado (bruto, preço, total da linha). Use os nomes das colunas do cabeçalho para saber qual coluna é qual. Nunca calcule comissão.
+4. Valor da linha = o valor cobrado (bruto, preço, total da linha). Use os nomes das colunas do cabeçalho para saber qual coluna é qual. Nunca calcule comissão. Em relatório de comissões (ex.: AppBarber, "Valor a receber" ou "Repasse"), esse número é a comissão: vai só em "comissoes" e as listas de valor ficam vazias.
 5. Linhas de total, subtotal ou resumo NÃO entram nas listas. Total de um profissional vai em "totais" (copie os números escritos: faturamento, comissão, quantidade). Total geral do relatório vai em "total_geral".
-6. Ignore cabeçalhos, títulos, rodapés, números de página, descontos, taxas e gorjetas.
+6. Ignore cabeçalhos, títulos, rodapés, números de página, descontos, taxas, gorjetas, vales e comandas de consumo do próprio profissional.
 7. Números no jeito brasileiro: "1.240,50" = 1240.5; "45,00" = 45.
 8. "periodo": o período do relatório se aparecer no trecho (ex.: "01/11/2026 a 30/11/2026"), senão "".
 9. "aviso": uma frase se algo atrapalhou (linha cortada, coluna confusa). Senão "".
@@ -494,7 +494,7 @@ Descubra o formato das LINHAS DE ATENDIMENTO (uma linha por serviço ou produto,
   - "colunas": quantas colunas, separadas por " | ", tem a linha.
   - "col_data", "col_hora", "col_profissional", "col_item", "col_valor", "col_comissao", "col_tipo", "col_cliente": a posição de cada coluna, começando em 0. Use -1 quando a coluna não existe.
   - col_valor: o valor cobrado do cliente pelo item (não a comissão, não o desconto). Pode ter uma palavra no lugar do número (ex.: "assinatura", na visita do cliente do clube): continua sendo essa coluna.
-  - col_comissao: a comissão do profissional naquela linha, se o relatório mostrar.
+  - col_comissao: a comissão do profissional naquela linha, se o relatório mostrar. Em relatório de comissões (ex.: AppBarber), "Valor a receber" ou "Repasse" é a comissão (a primeira, não a "líquida" nem a "descontada"); se não houver coluna com o preço cobrado, col_valor = -1.
   - col_tipo: a coluna que diz se o item é serviço ou produto, se houver.
   - "tipo": "servico", "produto" ou "assinatura" quando TODA linha desse formato é desse tipo (ex.: a tabela que vem embaixo do título "Produtos"); senão "".
 - Se o nome do profissional não está numa coluna, e sim numa linha de título antes de cada grupo (ex.: "Profissional: Ana Souza"), use col_profissional = -1 e "prefixo_grupo" = o texto exato que começa essas linhas (ex.: "Profissional:"). Se o título é só o nome, sozinho na linha, use "*". Se o profissional está numa coluna, deixe "prefixo_grupo" vazio.
