@@ -89,7 +89,7 @@ Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais es
 
 - **Fase 1 (no ar):** login Admin 2, telas Hoje, Lançar, Equipe, Metas e Mais, e a tela nova do barbeiro (/b2).
 - **Fase 2 (no ar):**
-  - Lançar falando, por print do sistema ou digitando. A IA só copia números e o dono confere antes de salvar. (A foto do caderno saiu em dezembro: o print do sistema é mais confiável e mais barato de ler.)
+  - Lançar falando, pelo sistema (print da tela ou o arquivo que ele exporta: Excel, CSV ou PDF) ou digitando. A IA só copia números e o dono confere antes de salvar. (A foto do caderno saiu em dezembro: o print do sistema é mais confiável e mais barato de ler.)
   - Pergunte ao BarberMeta.
   - Modo TV.
   - Níveis e missões.
@@ -113,7 +113,7 @@ Escolhas: fundo espresso, ouro só para ação e marca, um ouro um pouco mais es
 - **Ticket e produto:** aba Ticket na Equipe, com quanto cada um ganharia subindo o ticket ao da equipe e os produtos por atendimento (do Extrafix).
 - **Ano passado:** o mesmo mês do ano anterior no Hoje e no Metas, comparando só números do mesmo tipo.
 - **Meta sugerida:** para o mês que vem, a partir dos últimos 3 meses e do mesmo mês do ano passado.
-- **Lançar por print:** foto da tela do sistema de gestão. A IA copia os números e o dono confere.
+- **Lançar pelo sistema:** print da tela ou o arquivo exportado (Excel .xlsx, CSV ou PDF, até 2,5 MB, 300 linhas e 15 páginas). A planilha é lida no servidor e vai para a IA como texto, o que sai mais barato que imagem. A IA copia os números e o dono confere. Conta no limite de 10 leituras por dia (tipo `ler_arquivo` em bm2_ia_uso).
 - **Placar dos 3 apps:** BarberMeta, Tarefix e Extrafix numa tabela só, com o vínculo de cada barbeiro.
 - **Elogio e termômetro:** o barbeiro elogia um colega e responde "como foi sua semana". O dono só vê a média, com 3 respostas ou mais.
 - **Loja de prêmios:** o dono cadastra prêmios em pontos, o barbeiro pede e o dono entrega ou recusa.

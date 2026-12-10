@@ -1,0 +1,255 @@
+/**
+ * BARBERMETA 2.0 · lê o arquivo que o dono exportou do sistema de gestão
+ * (Agenda Serviço, AppBarber, Cash Barber…) para a IA copiar os números.
+ *
+ * Só roda no servidor, sem pacote extra:
+ *   - PDF            → vai inteiro para a IA (ela lê o PDF).
+ *   - Excel (.xlsx)  → abre o zip e as abas aqui e manda como tabela de texto.
+ *   - "Excel" em HTML (muitos sistemas exportam assim com .xls) → tabela.
+ *   - CSV / TXT      → tabela (aceita ; , ou tab, UTF-8 ou Windows-1252).
+ *   - .xls antigo (binário) não dá para abrir aqui: pede PDF, CSV ou print.
+ *
+ * Tabela de texto é bem mais barata para a IA do que imagem. O limite de
+ * linhas existe porque relatório "por atendimento" (uma linha por serviço) é
+ * longo e a IA erra ao somar centenas de linhas: o certo é o relatório por
+ * profissional, um total por barbeiro.
+ */
+import { inflateRawSync } from 'zlib'
+
+export type ArquivoLido =
+  | { tipo: 'pdf'; base64: string }
+  | { tipo: 'tabela'; texto: string; linhas: number }
+  | { tipo: 'erro'; mensagem: string }
+
+export const MAX_LINHAS_ARQUIVO = 300
+const MAX_CHARS = 40_000
+const MAX_PAGINAS_PDF = 15
+/** Proteção contra zip que "explode" ao abrir. */
+const MAX_DESCOMPACTADO = 20_000_000
+
+const PEDIR_RESUMO = 'Exporte o relatório por profissional (um total por barbeiro) e tente de novo, ou mande o print.'
+
+export function lerArquivoDoSistema(buf: Buffer): ArquivoLido {
+  if (buf.length < 4) return { tipo: 'erro', mensagem: 'O arquivo está vazio.' }
+
+  if (buf.subarray(0, 4).toString('latin1') === '%PDF') {
+    const paginas = (buf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length
+    if (paginas > MAX_PAGINAS_PDF) {
+      return { tipo: 'erro', mensagem: `Esse PDF tem ${paginas} páginas. ${PEDIR_RESUMO}` }
+    }
+    return { tipo: 'pdf', base64: buf.toString('base64') }
+  }
+
+  if (buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
+    try {
+      return tabelaParaTexto(lerXlsx(buf))
+    } catch {
+      return { tipo: 'erro', mensagem: 'Não deu para abrir esta planilha. Exporte em PDF ou CSV, ou mande o print.' }
+    }
+  }
+
+  if (buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0) {
+    return {
+      tipo: 'erro',
+      mensagem: 'Este Excel é do formato antigo (.xls). Exporte em PDF ou CSV, ou abra no Excel e salve como .xlsx. O print também funciona.',
+    }
+  }
+
+  const texto = decodificar(buf)
+  if (/<table[\s>]/i.test(texto)) return tabelaParaTexto(lerTabelaHtml(texto))
+  if (/[\u0000-\u0008\u000e-\u001f]/.test(texto.slice(0, 2000))) {
+    return { tipo: 'erro', mensagem: 'Este tipo de arquivo não dá para ler. Mande em Excel (.xlsx), CSV ou PDF, ou o print.' }
+  }
+  return tabelaParaTexto(lerCsv(texto))
+}
+
+// ─── Saída ───────────────────────────────────────────────────────────────────
+
+type Abas = { nome: string; linhas: string[][] }[]
+
+function tabelaParaTexto(abas: Abas): ArquivoLido {
+  const partes: string[] = []
+  let total = 0
+  const varias = abas.filter((a) => a.linhas.length > 0).length > 1
+  for (const aba of abas) {
+    const linhas = aba.linhas
+      .map((l) => {
+        const c = l.map((x) => x.replace(/\s+/g, ' ').trim())
+        while (c.length && !c[c.length - 1]) c.pop()
+        return c
+      })
+      .filter((l) => l.some(Boolean))
+    if (linhas.length === 0) continue
+    total += linhas.length
+    if (varias) partes.push(`# Aba: ${aba.nome}`)
+    partes.push(...linhas.map((l) => l.join(' | ')))
+  }
+  if (total === 0) return { tipo: 'erro', mensagem: 'Não achei nenhuma linha com dados neste arquivo.' }
+  if (total > MAX_LINHAS_ARQUIVO) {
+    return { tipo: 'erro', mensagem: `Esse arquivo tem ${total} linhas, parece o relatório de cada atendimento. ${PEDIR_RESUMO}` }
+  }
+  const texto = partes.join('\n')
+  if (texto.length > MAX_CHARS) return { tipo: 'erro', mensagem: `Esse arquivo é grande demais para ler. ${PEDIR_RESUMO}` }
+  return { tipo: 'tabela', texto, linhas: total }
+}
+
+// ─── Texto: UTF-8 ou Windows-1252 ───────────────────────────────────────────
+
+function decodificar(buf: Buffer): string {
+  let t: string
+  try {
+    t = new TextDecoder('utf-8', { fatal: true }).decode(buf)
+  } catch {
+    t = new TextDecoder('windows-1252').decode(buf)
+  }
+  return t.replace(/^﻿/, '')
+}
+
+function entidades(s: string): string {
+  return s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+}
+
+// ─── CSV ─────────────────────────────────────────────────────────────────────
+
+function lerCsv(texto: string): Abas {
+  const amostra = texto.split(/\r?\n/).slice(0, 10).join('\n')
+  const conta = (c: string) => amostra.split(c).length - 1
+  const sep = [';', '\t', ','].sort((a, b) => conta(b) - conta(a))[0]
+  const linhas: string[][] = []
+  let linha: string[] = []
+  let campo = ''
+  let aspas = false
+  for (let i = 0; i < texto.length; i++) {
+    const ch = texto[i]
+    if (aspas) {
+      if (ch === '"') {
+        if (texto[i + 1] === '"') { campo += '"'; i++ } else aspas = false
+      } else campo += ch
+    } else if (ch === '"' && campo === '') aspas = true
+    else if (ch === sep) { linha.push(campo); campo = '' }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && texto[i + 1] === '\n') i++
+      linha.push(campo); linhas.push(linha); linha = []; campo = ''
+      if (linhas.length > MAX_LINHAS_ARQUIVO * 4) break
+    } else campo += ch
+  }
+  if (campo || linha.length) { linha.push(campo); linhas.push(linha) }
+  return [{ nome: 'CSV', linhas }]
+}
+
+// ─── HTML (o "Excel" que muitos sistemas exportam) ──────────────────────────
+
+function lerTabelaHtml(html: string): Abas {
+  const limpo = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
+  const linhas: string[][] = []
+  for (const tr of limpo.match(/<tr[\s\S]*?<\/tr>/gi) ?? []) {
+    const celulas = tr.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/gi) ?? []
+    linhas.push(celulas.map((c) => entidades(c.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ''))))
+    if (linhas.length > MAX_LINHAS_ARQUIVO * 4) break
+  }
+  return [{ nome: 'Tabela', linhas }]
+}
+
+// ─── XLSX (zip com XML) ──────────────────────────────────────────────────────
+
+function arquivosDoZip(buf: Buffer): Map<string, () => Buffer> {
+  // Fim do diretório central: assinatura 0x06054b50, nos últimos ~64 KB.
+  let fim = -1
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66_000); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { fim = i; break }
+  }
+  if (fim < 0) throw new Error('zip sem diretório')
+  const qtd = buf.readUInt16LE(fim + 10)
+  let p = buf.readUInt32LE(fim + 16)
+  const mapa = new Map<string, () => Buffer>()
+  for (let n = 0; n < qtd; n++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('zip inválido')
+    const metodo = buf.readUInt16LE(p + 10)
+    const compactado = buf.readUInt32LE(p + 20)
+    const tamNome = buf.readUInt16LE(p + 28)
+    const tamExtra = buf.readUInt16LE(p + 30)
+    const tamComent = buf.readUInt16LE(p + 32)
+    const local = buf.readUInt32LE(p + 42)
+    const nome = buf.subarray(p + 46, p + 46 + tamNome).toString('utf8')
+    mapa.set(nome, () => {
+      const inicio = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28)
+      const dados = buf.subarray(inicio, inicio + compactado)
+      if (metodo === 0) return Buffer.from(dados)
+      if (metodo === 8) return inflateRawSync(dados, { maxOutputLength: MAX_DESCOMPACTADO })
+      throw new Error('compressão não suportada')
+    })
+    p += 46 + tamNome + tamExtra + tamComent
+  }
+  return mapa
+}
+
+function textosDentro(xml: string): string {
+  return entidades((xml.match(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g) ?? []).map((t) => t.replace(/<[^>]+>/g, '')).join(''))
+}
+
+function colunaDe(ref: string): number {
+  const letras = (ref.match(/^[A-Z]+/) ?? [''])[0]
+  let n = 0
+  for (const l of letras) n = n * 26 + (l.charCodeAt(0) - 64)
+  return Math.max(0, n - 1)
+}
+
+function lerXlsx(buf: Buffer): Abas {
+  const zip = arquivosDoZip(buf)
+  const ler = (nome: string) => zip.get(nome)?.().toString('utf8') ?? ''
+
+  const compartilhados = (ler('xl/sharedStrings.xml').match(/<si>[\s\S]*?<\/si>/g) ?? []).map(textosDentro)
+
+  // Ordem das abas pelo workbook; cai para sheet1, sheet2… se faltar algo.
+  const rels = new Map<string, string>()
+  for (const m of ler('xl/_rels/workbook.xml.rels').match(/<Relationship\b[^>]*>/g) ?? []) {
+    const id = /\bId="([^"]+)"/.exec(m)?.[1]
+    const alvo = /\bTarget="([^"]+)"/.exec(m)?.[1]
+    if (id && alvo) rels.set(id, alvo.replace(/^\/?(xl\/)?/, 'xl/'))
+  }
+  const abas: { nome: string; caminho: string }[] = []
+  for (const m of ler('xl/workbook.xml').match(/<sheet\b[^>]*>/g) ?? []) {
+    const nome = entidades(/\bname="([^"]*)"/.exec(m)?.[1] ?? 'Aba')
+    const rid = /\br:id="([^"]+)"/.exec(m)?.[1] ?? ''
+    const caminho = rels.get(rid)
+    if (caminho && zip.has(caminho)) abas.push({ nome, caminho })
+  }
+  if (abas.length === 0) {
+    Array.from(zip.keys())
+      .filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k))
+      .sort((a, b) => parseInt(a.replace(/\D/g, ''), 10) - parseInt(b.replace(/\D/g, ''), 10))
+      .forEach((caminho, i) => abas.push({ nome: `Aba ${i + 1}`, caminho }))
+  }
+
+  return abas.slice(0, 5).map(({ nome, caminho }) => {
+    const xml = ler(caminho)
+    const linhas: string[][] = []
+    for (const row of xml.match(/<row\b[\s\S]*?<\/row>/g) ?? []) {
+      const linha: string[] = []
+      for (const c of row.match(/<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) ?? []) {
+        const abre = (c.match(/^<c\b[^>]*/) ?? [''])[0]
+        const ref = /\br="([A-Z]+\d+)"/.exec(abre)?.[1] ?? ''
+        const t = /\bt="([^"]+)"/.exec(abre)?.[1] ?? 'n'
+        const v = /<v>([\s\S]*?)<\/v>/.exec(c)?.[1] ?? ''
+        let valor = ''
+        if (t === 's') valor = compartilhados[parseInt(v, 10)] ?? ''
+        else if (t === 'inlineStr') valor = textosDentro(c)
+        else valor = entidades(v)
+        const col = ref ? colunaDe(ref) : linha.length
+        while (linha.length < col) linha.push('')
+        linha[col] = valor
+      }
+      linhas.push(linha)
+      if (linhas.length > MAX_LINHAS_ARQUIVO * 4) break
+    }
+    return { nome, linhas }
+  })
+}

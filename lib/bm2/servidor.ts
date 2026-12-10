@@ -39,7 +39,7 @@ export async function quemEhDonoBm2(): Promise<QuemEh> {
  */
 export const LIMITE_DIARIO = { leitura: 10, pergunta: 10, diagnostico: 4 } as const
 type Grupo = keyof typeof LIMITE_DIARIO
-const TIPOS: Record<Grupo, string[]> = { leitura: ['ler_texto', 'ler_foto'], pergunta: ['pergunta'], diagnostico: ['diagnostico'] }
+const TIPOS: Record<Grupo, string[]> = { leitura: ['ler_texto', 'ler_foto', 'ler_arquivo'], pergunta: ['pergunta'], diagnostico: ['diagnostico'] }
 
 /** Início do dia de hoje em Brasília (UTC−3, sem horário de verão), em ISO UTC. */
 export function inicioDoDiaBrasilia(agora = new Date()): string {
@@ -62,7 +62,7 @@ export async function usosHoje(barbeariaId: string, grupo: Grupo): Promise<numbe
 export async function registrarUsoIa(opts: {
   barbeariaId: string
   usuarioId: string | null
-  tipo: 'ler_texto' | 'ler_foto' | 'pergunta' | 'diagnostico'
+  tipo: 'ler_texto' | 'ler_foto' | 'ler_arquivo' | 'pergunta' | 'diagnostico'
   uso: UsoIa | null
   ok: boolean
 }): Promise<void> {

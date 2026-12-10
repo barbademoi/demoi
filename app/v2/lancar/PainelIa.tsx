@@ -69,6 +69,10 @@ async function reduzirFoto(arquivo: File): Promise<{ base64: string; tipo: 'imag
 
 const SISTEMAS = ['Agenda Serviço', 'AppBarber', 'Cash Barber', 'Outro'] as const
 
+/** O servidor aceita até ~2,6 MB; relatório por profissional fica bem abaixo. */
+const MAX_ARQUIVO = 2_500_000
+const ACEITA_ARQUIVO = '.xlsx,.xls,.csv,.txt,.pdf,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel'
+
 const DICA_SISTEMA: Record<(typeof SISTEMAS)[number], string> = {
   'Agenda Serviço': 'No Agenda Serviço: Relatórios → Comissões (ou Faturamento por profissional), do dia 1 até hoje. Print da lista com o nome e o total de cada um.',
   AppBarber: 'No AppBarber: Relatórios → Profissionais, período do mês. Print da lista com o total de cada profissional.',
@@ -92,6 +96,7 @@ export default function PainelIa({
   const [ouvindo, setOuvindo] = useState(false)
   const [temVoz, setTemVoz] = useState(false)
   const [foto, setFoto] = useState<{ base64: string; tipo: 'image/jpeg'; preview: string } | null>(null)
+  const [arquivo, setArquivo] = useState<{ nome: string; base64: string; tamanho: number } | null>(null)
   const [sistema, setSistema] = useState<(typeof SISTEMAS)[number]>('Agenda Serviço')
   const [lendo, setLendo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -174,8 +179,32 @@ export default function PainelIa({
     try {
       const f = await reduzirFoto(arquivo)
       setFoto({ ...f, preview: `data:image/jpeg;base64,${f.base64}` })
+      setArquivo(null)
     } catch {
       setErro('Não deu para abrir esta imagem. Tente outra.')
+    }
+  }
+
+  /** Arquivo exportado do sistema (Excel, CSV ou PDF): vai como está; o servidor abre. */
+  async function escolherArquivo(f: File | undefined) {
+    setErro(null)
+    setLeitura(null)
+    if (!f) return
+    if (f.size > MAX_ARQUIVO) {
+      setErro('O arquivo passa de 2,5 MB. Exporte só o relatório por profissional do mês.')
+      return
+    }
+    try {
+      const base64 = await new Promise<string>((ok, falha) => {
+        const r = new FileReader()
+        r.onload = () => ok(String(r.result ?? '').replace(/^data:[^,]*,/, ''))
+        r.onerror = () => falha(new Error('arquivo'))
+        r.readAsDataURL(f)
+      })
+      setArquivo({ nome: f.name, base64, tamanho: f.size })
+      setFoto(null)
+    } catch {
+      setErro('Não deu para abrir este arquivo. Tente de novo.')
     }
   }
 
@@ -185,9 +214,11 @@ export default function PainelIa({
     reconhecedor.current?.stop()
     setLendo(true)
     try {
-      const corpo = modo === 'foto'
-        ? { tipo: 'foto', imagem: foto ? { base64: foto.base64, tipo: foto.tipo } : null, origem: 'print', sistema }
-        : { tipo: 'texto', texto }
+      const corpo = modo !== 'foto'
+        ? { tipo: 'texto', texto }
+        : arquivo
+          ? { tipo: 'arquivo', arquivo: { nome: arquivo.nome, base64: arquivo.base64 }, sistema }
+          : { tipo: 'foto', imagem: foto ? { base64: foto.base64, tipo: foto.tipo } : null, origem: 'print', sistema }
       const r = await fetch('/api/bm2/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) {
@@ -203,10 +234,10 @@ export default function PainelIa({
   }
 
   const pessoaPor = new Map(pessoas.map((p) => [p.id, p]))
-  const podeLer = !lendo && (modo === 'foto' ? !!foto : texto.trim().length >= 3)
+  const podeLer = !lendo && (modo === 'foto' ? !!(foto || arquivo) : texto.trim().length >= 3)
 
   return (
-    <section className="b2-cartao space-y-4 p-4" aria-label={modo === 'foto' ? 'Lançar por print do sistema' : 'Lançar falando'}>
+    <section className="b2-cartao space-y-4 p-4" aria-label={modo === 'foto' ? 'Lançar pelo sistema: print ou arquivo' : 'Lançar falando'}>
       <div>
         <p className="mb-2 text-[13px] font-semibold text-b2-suave">Esses números são</p>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Esses números são">
@@ -281,19 +312,34 @@ export default function PainelIa({
           </div>
           <div className="grid grid-cols-2 gap-2">
             <label className="b2-botao cursor-pointer">
-              <Icone nome="imagem" tamanho={18} />Escolher print
+              <Icone nome="imagem" tamanho={18} />Subir print
               <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void escolherFoto(e.target.files?.[0]); e.target.value = '' }} />
             </label>
             <label className="b2-botao-2 cursor-pointer">
-              <Icone nome="camera" tamanho={18} />Fotografar a tela
-              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { void escolherFoto(e.target.files?.[0]); e.target.value = '' }} />
+              <Icone nome="arquivo" tamanho={18} />Subir arquivo
+              <input type="file" accept={ACEITA_ARQUIVO} className="sr-only" onChange={(e) => { void escolherArquivo(e.target.files?.[0]); e.target.value = '' }} />
             </label>
           </div>
+          <label className="flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 text-[13px] font-semibold text-b2-suave underline underline-offset-2">
+            <Icone nome="camera" tamanho={16} />Ou fotografe a tela do computador
+            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { void escolherFoto(e.target.files?.[0]); e.target.value = '' }} />
+          </label>
           {foto ? (
             <img src={foto.preview} alt="Print para ler" className="max-h-72 w-full rounded-xl border border-b2-borda object-contain" />
+          ) : arquivo ? (
+            <div className="flex items-center gap-3 rounded-xl border border-b2-borda bg-b2-sup2 px-3 py-2.5">
+              <Icone nome="arquivo" tamanho={22} className="shrink-0 text-b2-ouro" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-semibold">{arquivo.nome}</p>
+                <p className="text-[12px] text-b2-suave">{arquivo.tamanho < 1024 * 1024 ? `${Math.max(1, Math.round(arquivo.tamanho / 1024))} KB` : `${(arquivo.tamanho / 1024 / 1024).toFixed(1).replace('.', ',')} MB`}</p>
+              </div>
+              <button type="button" onClick={() => setArquivo(null)} className="min-h-[40px] px-2 text-[13px] font-semibold text-b2-suave" aria-label="Tirar o arquivo">
+                <Icone nome="fechar" tamanho={18} />
+              </button>
+            </div>
           ) : (
             <p className="text-[13px] leading-snug text-b2-suave">
-              Tire o print do relatório e toque em &quot;Escolher print&quot;, com cada barbeiro e o total dele. Se o sistema está no computador, use &quot;Fotografar a tela&quot;.
+              Mande o print do relatório por profissional ou o arquivo que o sistema exporta (Excel, CSV ou PDF), com cada barbeiro e o total dele.
             </p>
           )}
         </div>
@@ -303,7 +349,7 @@ export default function PainelIa({
         {lendo ? (
           <><span className="b2-girar inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent" aria-hidden />Lendo os números…</>
         ) : (
-          <><Icone nome="brilho" tamanho={18} />{modo === 'foto' ? 'Ler o print' : 'Entender os números'}</>
+          <><Icone nome="brilho" tamanho={18} />{modo === 'foto' ? (arquivo ? 'Ler o arquivo' : 'Ler o print') : 'Entender os números'}</>
         )}
       </button>
 
