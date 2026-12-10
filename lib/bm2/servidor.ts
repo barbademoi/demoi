@@ -35,7 +35,7 @@ export async function quemEhDonoBm2(): Promise<QuemEh> {
 /**
  * Chamadas por dia, por barbearia. Dá para o uso normal (lançar 1 ou 2 vezes
  * por dia e algumas perguntas) e segura o custo da IA: no pior caso, uns
- * R$ 60 por mês por barbearia com o Sonnet.
+ * R$ 4 por mês por barbearia com o Haiku (uns R$ 60 se voltar para o Sonnet).
  */
 export const LIMITE_DIARIO = { leitura: 10, pergunta: 10, diagnostico: 4 } as const
 type Grupo = keyof typeof LIMITE_DIARIO
