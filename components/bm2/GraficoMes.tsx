@@ -16,6 +16,7 @@ export default function GraficoMes({
   curva,
   reta,
   nomeReta,
+  rotuloReta,
   estimativa = false,
   altura = 188,
   titulo = 'Acumulado do mês',
@@ -24,6 +25,8 @@ export default function GraficoMes({
   curva: number[]
   reta: number[]
   nomeReta?: string | null
+  /** Legenda inteira da linha tracejada (passa por cima do "Ritmo da meta"). */
+  rotuloReta?: string
   estimativa?: boolean
   altura?: number
   titulo?: string
@@ -93,7 +96,7 @@ export default function GraficoMes({
         {temReta && (
           <span className="flex items-center gap-1.5">
             <svg width="16" height="4" aria-hidden><line x1="0" y1="2" x2="16" y2="2" stroke="rgb(var(--b2-fraco))" strokeWidth="2" strokeDasharray="4 3" /></svg>
-            Ritmo {nomeReta ? `da meta ${nomeReta}` : 'da meta'}
+            {rotuloReta ?? `Ritmo ${nomeReta ? `da meta ${nomeReta}` : 'da meta'}`}
           </span>
         )}
       </figcaption>

@@ -16,6 +16,7 @@ import CartaoTv from './CartaoTv'
 import AtivarAvisos from '@/components/bm2/AtivarAvisos'
 import MeusApps from '@/components/apps/MeusApps'
 import { appsDaConta } from '@/lib/apps/conta'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 
 type ItemNovo = { href: string; rotulo: string; detalhe: string; icone: NomeIcone }
 
@@ -74,9 +75,10 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
     .order('nome')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin: any = createAdminClient()
-  const [{ data: cfg }, apps] = await Promise.all([
+  const [{ data: cfg }, apps, fire] = await Promise.all([
     admin.from('bm2_barbearias').select('tv_token, tv_mostrar_valores, metal').eq('barbearia_id', b.id).maybeSingle(),
     appsDaConta(user.id).catch(() => null),
+    usuarioEhAdminFire(user),
   ])
 
   const barbeiros = ((barbeirosRaw ?? []) as { id: string; nome: string; foto_url: string | null; link_codigo: string | null; tipo: string | null }[])
@@ -86,6 +88,16 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
     <main className="b2-entra">
       <Cabecalho titulo="Mais" subtitulo={b.nome} />
       <div className="space-y-4 px-4 b2-colunas">
+        {fire && (
+          <Link href="/v2/fire" className="b2-cartao b2-brilho flex items-center gap-3 overflow-hidden p-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl b2-metal-fundo text-b2-sobre-ouro"><Icone nome="fogo" tamanho={22} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="b2-titulo block text-[16px] font-bold">Demôi Fire</span>
+              <span className="block text-[12px] text-b2-suave">Vendas, lucro e pendências, sem sair do 2.0</span>
+            </span>
+            <Icone nome="seta" tamanho={18} className="text-b2-fraco" />
+          </Link>
+        )}
         {apps && (
           <section className="b2-cartao p-3" aria-label="Meus apps">
             <MeusApps onde="barbermeta" tema="b2" tem={apps} variante="completa" />

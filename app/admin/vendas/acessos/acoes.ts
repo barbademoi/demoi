@@ -17,7 +17,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { concederAcesso, senhaProvisoria } from '@/lib/tarefix/acessos'
 import { COLUNAS_EMPRESA, COLUNAS_USUARIO } from '@/lib/centralVendas/acessos'
@@ -36,7 +36,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 async function admin(): Promise<Admin | null> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user || !emailEhAdminCortesia(user.email)) return null
+  if (!user || !(await usuarioEhAdminFire(user))) return null
   return { id: user.id, email: (user.email ?? '').toLowerCase() }
 }
 

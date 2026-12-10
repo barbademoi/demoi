@@ -11,7 +11,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { mudarAppAcao } from '@/app/admin/vendas/acessos/acoes'
 import { NOME, VAGAS } from '@/lib/depoimentos/regras'
@@ -23,7 +23,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 async function admin(): Promise<{ id: string } | null> {
   const { data: { user } } = await createClient().auth.getUser()
-  return user && emailEhAdminCortesia(user.email) ? { id: user.id } : null
+  return user && (await usuarioEhAdminFire(user)) ? { id: user.id } : null
 }
 
 async function linha(id: string) {

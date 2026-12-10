@@ -13,7 +13,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { diaSP, validarProdutoAvulso, validarVendaManual, type StatusVenda } from '@/lib/centralVendas/regras'
 import { taxaValida, validarCusto, type Taxas } from '@/lib/centralVendas/lucro'
@@ -25,7 +25,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 async function ehAdmin(): Promise<boolean> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  return Boolean(user && emailEhAdminCortesia(user.email))
+  return usuarioEhAdminFire(user)
 }
 
 export async function registrarVendaManual(dados: {

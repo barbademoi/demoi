@@ -8,7 +8,7 @@
  */
 
 import { createClient } from '@/lib/supabase/server'
-import { emailEhAdminCortesia } from '@/lib/admin/cortesia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { configPush } from '@/lib/push/config'
@@ -19,7 +19,7 @@ type Resposta = { ok: true; entregue?: boolean } | { ok: false; erro: string }
 async function adminLogado(): Promise<string | null> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  return user && emailEhAdminCortesia(user.email) ? user.id : null
+  return user && (await usuarioEhAdminFire(user)) ? user.id : null
 }
 
 function endpointValido(e: unknown): e is string {
