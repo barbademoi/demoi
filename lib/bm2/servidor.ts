@@ -32,8 +32,12 @@ export async function quemEhDonoBm2(): Promise<QuemEh> {
   return { ok: true, userId: user.id, barbearia, db }
 }
 
-/** Chamadas por dia, por barbearia. Folgado para o uso real, curto para abuso. */
-export const LIMITE_DIARIO = { leitura: 40, pergunta: 40, diagnostico: 4 } as const
+/**
+ * Chamadas por dia, por barbearia. Dá para o uso normal (lançar 1 ou 2 vezes
+ * por dia e algumas perguntas) e segura o custo da IA: no pior caso, uns
+ * R$ 60 por mês por barbearia com o Sonnet.
+ */
+export const LIMITE_DIARIO = { leitura: 10, pergunta: 10, diagnostico: 4 } as const
 type Grupo = keyof typeof LIMITE_DIARIO
 const TIPOS: Record<Grupo, string[]> = { leitura: ['ler_texto', 'ler_foto'], pergunta: ['pergunta'], diagnostico: ['diagnostico'] }
 
