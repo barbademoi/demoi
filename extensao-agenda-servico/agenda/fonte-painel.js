@@ -667,6 +667,19 @@
     return null
   }
 
+  // Detalhe para o histórico quando o "Remover" não aparece.
+  function infoRemover(chip) {
+    const sheet = document.getElementById('bottomSheetServicoAgendar')
+    const rm = sheet && sheet.querySelector('.ag-remover')
+    const st = rm ? getComputedStyle(rm) : null
+    return [
+      `clicado: <${chip.tagName.toLowerCase()} class="${String(chip.className).slice(0, 40)}">`,
+      `lista aberta: ${!!acharLista()}`,
+      sheet ? `lista class="${String(sheet.className).slice(0, 60)}"` : 'sem lista',
+      rm ? `Remover: display=${st.display} visibility=${st.visibility} opacity=${st.opacity} tamanho=${rm.offsetWidth}x${rm.offsetHeight} class="${String(rm.className).slice(0, 40)}" pai="${String(rm.parentElement?.className || '').slice(0, 40)}"` : 'sem botão Remover',
+    ].join(' · ')
+  }
+
   async function fecharLista() {
     const lista = acharLista()
     if (!lista) return
@@ -771,11 +784,22 @@
       } else {
         // No painel, clicar no serviço abre a lista com o botão "Remover"
         // (remove o serviço do formulário ainda não salvo).
-        const chip = sobra.el.closest('button, a, [role=button], [onclick]') || sobra.el
+        // O clique vai no item inteiro (.agendar-item), não só no texto.
+        const chip = sobra.el.closest('.agendar-item') || sobra.el.closest('button, a, [role=button], [onclick]') || sobra.el
         clicar(chip, `o serviço ${sobra.nome}`)
         const lista = await esperarAte(acharLista, 4000)
-        const remover = lista && Array.from(lista.querySelectorAll('button, a, [role=button]')).find((b) => visivel(b) && /^remover$/i.test(txt(b)))
-        if (!remover) { await fecharLista(); throw new ErroFonte(`Não consegui tirar o serviço "${sobra.nome}" do formulário.`) }
+        // O botão "Remover" pode aparecer um pouco depois da lista abrir.
+        const achaRemover = () => {
+          const l = acharLista()
+          return l && Array.from(l.querySelectorAll('.ag-remover, button, a, [role=button]'))
+            .find((b) => visivel(b) && (b.matches('.ag-remover') || /^remover$/i.test(txt(b))))
+        }
+        const remover = lista ? await esperarAte(achaRemover, 3000, 150) : null
+        if (!remover) {
+          const info = infoRemover(chip)
+          await fecharLista()
+          throw new ErroFonte(`Não consegui tirar o serviço "${sobra.nome}" do formulário. [${info}]`)
+        }
         clicar(remover, `"Remover" do serviço ${sobra.nome}`)
         await esperarAte(() => !acharLista(), 3000)
         if (acharLista()) await fecharLista()
