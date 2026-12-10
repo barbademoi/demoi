@@ -855,6 +855,30 @@
       }
       L.push(`  texto: ${corta(txt(form.raiz), 300)}`)
     }
+    // Qualquer janela por cima da agenda, mesmo que não tenha sido reconhecida
+    // como formulário: é isso que permite ajustar o reconhecimento.
+    const sobrepostos = Array.from(document.querySelectorAll('body *')).filter((el) => {
+      if (!visivel(el) || el.closest('table')) return false
+      const st = getComputedStyle(el)
+      const marca = /modal|dialog|swal|popup|drawer|offcanvas|overlay/i.test(String(el.className)) || el.getAttribute('role') === 'dialog'
+      return (marca || st.position === 'fixed') && el.querySelector('input, button') && txt(el).length > 10
+    }).filter((el, _, todos) => !todos.some((o) => o !== el && o.contains(el)))
+    L.push('', `janelas por cima da agenda: ${sobrepostos.length}`)
+    for (const el of sobrepostos.slice(0, 4)) {
+      L.push(`  [${el.tagName.toLowerCase()} id=${el.id} class=${corta(el.className, 70)}]`)
+      for (const i of Array.from(el.querySelectorAll('input, select, textarea')).slice(0, 20)) {
+        if (!visivel(i) && i.type !== 'checkbox') continue
+        L.push(`    campo ${i.tagName.toLowerCase()} type=${i.type} id=${i.id} name=${i.name} rótulo="${corta(rotuloDoCampo(i), 50)}" checked=${i.checked}`)
+      }
+      for (const b of Array.from(el.querySelectorAll('button, a, [role=button], [onclick]')).slice(0, 25)) {
+        if (visivel(b)) L.push(`    clicável <${b.tagName.toLowerCase()}> "${corta(txt(b) || b.title || b.getAttribute('aria-label') || '', 40)}" class=${corta(b.className, 50)} onclick=${corta(b.getAttribute('onclick'), 60)}`)
+      }
+      L.push(`    texto: ${corta(txt(el), 400)}`)
+    }
+    const botoesAgendar = Array.from(document.querySelectorAll('button, a, input[type=submit], input[type=button], [role=button]'))
+      .filter((b) => visivel(b) && /agend/i.test(txt(b) || b.value || ''))
+    L.push(`botões visíveis com "agend": ${botoesAgendar.map((b) => '"' + corta(txt(b) || b.value, 30) + '"').join(', ') || 'nenhum'}`)
+
     const lista = acharLista()
     L.push('', 'lista "Adicionar serviço" aberta: ' + !!lista)
     if (lista) for (const l of linhasDaLista(lista).slice(0, 10)) L.push(`  ${corta(l.nome, 40)} | duração=${l.duracao}`)
