@@ -12,6 +12,8 @@ import TrocarTema from '@/components/bm2/TrocarTema'
 import { createAdminClient } from '@/lib/supabase/admin'
 import CartaoTv from './CartaoTv'
 import AtivarAvisos from '@/components/bm2/AtivarAvisos'
+import MeusApps from '@/components/apps/MeusApps'
+import { appsDaConta } from '@/lib/apps/conta'
 
 type ItemNovo = { href: string; rotulo: string; detalhe: string; icone: NomeIcone; chave?: 'resgates' }
 
@@ -49,12 +51,12 @@ const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
 ]
 
 const ATALHOS: { href: string; rotulo: string; icone: NomeIcone }[] = [
-  { href: '/dashboard/campanha', rotulo: 'Campanha de pontos', icone: 'trofeu' },
+  { href: '/dashboard?v1=1', rotulo: 'Campanha de pontos (botão no painel)', icone: 'trofeu' },
   { href: '/dashboard/lancamento-diario', rotulo: 'Lançamento completo (comandas do dia)', icone: 'calendario' },
   { href: '/dashboard/feedback-cliente', rotulo: 'Feedback dos clientes', icone: 'estrela' },
   { href: '/dashboard/brindoleta', rotulo: 'Brindoleta', icone: 'presente' },
   { href: '/dashboard/historico-lancamentos', rotulo: 'Histórico de lançamentos', icone: 'grafico' },
-  { href: '/dashboard/fechar-mes', rotulo: 'Fechar o mês', icone: 'ok' },
+  { href: '/dashboard?v1=1', rotulo: 'Fechar o mês (botão no painel)', icone: 'ok' },
 ]
 
 
@@ -74,9 +76,10 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
     .order('nome')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin: any = createAdminClient()
-  const [{ data: cfg }, { count: resgatesPendentes }] = await Promise.all([
+  const [{ data: cfg }, { count: resgatesPendentes }, apps] = await Promise.all([
     admin.from('bm2_barbearias').select('tv_token, tv_mostrar_valores').eq('barbearia_id', b.id).maybeSingle(),
     admin.from('bm2_resgates').select('id', { count: 'exact', head: true }).eq('barbearia_id', b.id).eq('status', 'pedido'),
+    appsDaConta(user.id).catch(() => null),
   ])
   const contagens: Record<string, number> = { resgates: Number(resgatesPendentes) || 0 }
 
@@ -87,6 +90,11 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
     <main className="b2-entra">
       <Cabecalho titulo="Mais" subtitulo={b.nome} />
       <div className="space-y-4 px-4 b2-colunas">
+        {apps && (
+          <section className="b2-cartao p-3" aria-label="Meus apps">
+            <MeusApps onde="barbermeta" tema="b2" tem={apps} variante="completa" />
+          </section>
+        )}
         <AtivarAvisos
           alvo="dono"
           itens={[
@@ -129,7 +137,7 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
           <p className="px-4 pb-2 text-[12px] text-b2-suave">Abrem no painel de sempre, com os mesmos dados.</p>
           <ul className="divide-y divide-b2-borda">
             {ATALHOS.map((a) => (
-              <li key={a.href}>
+              <li key={a.rotulo}>
                 <Link href={a.href} className="flex min-h-[52px] items-center gap-3 px-4 py-3 text-[14px]">
                   <Icone nome={a.icone} tamanho={20} className="text-b2-ouro-texto" />
                   <span className="flex-1">{a.rotulo}</span>

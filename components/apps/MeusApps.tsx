@@ -21,9 +21,9 @@ import {
  * para conhecer (e comprar). `variante="lista"` vai no menu lateral (no
  * topo, como no BarberMeta); `variante="faixa"` é a fileira à mostra no
  * topo do celular do Tarefix e do Extrafix; `variante="completa"` tem o
- * resumo de cada app (página Mais).
+ * resumo de cada app (página Mais). `tema="b2"` é o BarberMeta 2.0.
  */
-type Tema = 'bm' | 'tf'
+type Tema = 'bm' | 'tf' | 'b2'
 type Props = { onde: AppId; tema: Tema; tem?: AppsDaConta | null; variante?: 'lista' | 'faixa' | 'completa'; aoNavegar?: () => void }
 
 const ESTILO: Record<Tema, { titulo: string; linha: string; aqui: string; suave: string }> = {
@@ -32,6 +32,12 @@ const ESTILO: Record<Tema, { titulo: string; linha: string; aqui: string; suave:
     linha: 'flex items-center gap-3 rounded-xl px-4 py-2.5 font-sans text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text',
     aqui: 'flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-2.5 font-sans text-sm font-semibold text-text',
     suave: 'text-text-muted',
+  },
+  b2: {
+    titulo: 'px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-b2-fraco',
+    linha: 'flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[14px] font-semibold text-b2-suave transition-colors hover:bg-b2-sup2 hover:text-b2-texto',
+    aqui: 'flex min-h-[44px] items-center gap-3 rounded-xl bg-b2-ouro/10 px-3 text-[14px] font-semibold text-b2-ouro-texto',
+    suave: 'text-b2-suave',
   },
   tf: {
     titulo: 'px-3 pb-1 text-xs font-extrabold uppercase tracking-[0.14em] text-tf-suave',

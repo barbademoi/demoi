@@ -10,6 +10,7 @@ import type { PainelDono, BarbeiroPainel } from '@/lib/bm2/dono'
 import { nomeMes } from '@/lib/bm2/retrospectiva'
 import type { AnoPassado, DiagnosticoSalvo, TemporadaComRanking } from '@/lib/bm2/fase3'
 import { CartaoDiagnostico, CartaoAnoPassado, CartaoTemporadaDono } from '@/components/bm2/Fase3Dono'
+import OfertaAppsCard from '@/components/apps/OfertaAppsCard'
 import CartaoPrimeirosPassos from '@/components/bm2/CartaoPrimeirosPassos'
 import type { ResumoPassos } from '@/lib/bm2/passos'
 
@@ -140,7 +141,7 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
                     </li>
                   ))}
                 </ol>
-                <Link href="/dashboard/campanha" className="mt-3 inline-block text-[13px] font-semibold text-b2-ouro-texto">Abrir a campanha</Link>
+                <Link href="/dashboard?v1=1" className="mt-3 inline-block text-[13px] font-semibold text-b2-ouro-texto">Abrir a campanha</Link>
               </div>
             )}
             {p.premiacao && p.premiacao.jaGarantido > 0 && (
@@ -267,6 +268,7 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
 
         </div>
 
+        <OfertaAppsCard onde="barbermeta" tema="b2" className="order-[14] lg:order-none lg:col-span-2" />
         <p className="order-last pb-2 pt-1 text-center lg:col-span-2 text-[12px] text-b2-fraco">
           BarberMeta 2.0 · os mesmos números do seu painel de sempre
         </p>

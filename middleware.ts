@@ -197,8 +197,10 @@ export async function middleware(request: NextRequest) {
     }
     // BarberMeta 2.0: o login do 2.0 (admin 2) tem o /v2 como início. Só a
     // tela inicial do painel redireciona; as outras telas do 1.0 continuam
-    // abrindo (o menu Mais do 2.0 leva até elas). `?v1=1` abre o 1.0 mesmo.
-    if (user && pathname === '/dashboard' && loginEhBm2(user) && !request.nextUrl.searchParams.has('v1')) {
+    // abrindo (o menu Mais do 2.0 leva até elas). `?v1=1` abre o 1.0 mesmo,
+    // e trocar de mês no 1.0 (`?mes=&ano=`) também fica no 1.0 (fechar o mês).
+    const sp = request.nextUrl.searchParams
+    if (user && pathname === '/dashboard' && loginEhBm2(user) && !sp.has('v1') && !sp.has('mes')) {
       return NextResponse.redirect(new URL('/v2', request.url))
     }
 

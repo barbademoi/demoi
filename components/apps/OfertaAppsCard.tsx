@@ -12,8 +12,8 @@ import { precoDoCombo, reaisCombo } from '@/lib/compra/combo'
  */
 const CHAVE = 'apps:card-fechado-v1'
 
-type Tema = 'bm' | 'tf'
-const ESTILO: Record<Tema, { caixa: string; titulo: string; suave: string; linha: string; botao: string; fechar: string }> = {
+type Tema = 'bm' | 'tf' | 'b2'
+const ESTILO: Record<Tema, { caixa: string; titulo: string; suave: string; linha: string; botao: string; fechar: string; nome: string; combo: string }> = {
   bm: {
     caixa: 'card border border-border bg-surface p-4 sm:p-5',
     titulo: 'font-sans text-sm font-semibold text-text',
@@ -21,6 +21,18 @@ const ESTILO: Record<Tema, { caixa: string; titulo: string; suave: string; linha
     linha: 'border-border',
     botao: 'border border-border text-text hover:bg-surface-2',
     fechar: 'text-text-muted hover:bg-surface-2 hover:text-text',
+    nome: 'font-sans text-sm text-text',
+    combo: 'border-[#C5A028]/50 hover:bg-surface-2',
+  },
+  b2: {
+    caixa: 'b2-cartao p-4 sm:p-5',
+    titulo: 'text-[15px] font-bold text-b2-texto',
+    suave: 'text-b2-suave',
+    linha: 'border-b2-borda',
+    botao: 'border border-b2-borda bg-b2-sup2 text-b2-texto hover:bg-b2-sup3',
+    fechar: 'text-b2-fraco hover:bg-b2-sup2 hover:text-b2-texto',
+    nome: 'text-[15px] text-b2-texto',
+    combo: 'border-b2-ouro/40 hover:bg-b2-sup2',
   },
   tf: {
     caixa: 'rounded-2xl border border-tf-borda bg-tf-card p-4 sm:p-5',
@@ -29,6 +41,8 @@ const ESTILO: Record<Tema, { caixa: string; titulo: string; suave: string; linha
     linha: 'border-tf-borda',
     botao: 'border border-tf-borda text-tf-texto hover:bg-tf-marca-clara',
     fechar: 'text-tf-suave hover:bg-tf-marca-clara',
+    nome: 'text-tf-texto',
+    combo: 'border-tf-marca/40 hover:bg-tf-marca-clara',
   },
 }
 
@@ -63,7 +77,7 @@ export default function OfertaAppsCard({ onde, tema, tem, className = '' }: { on
           <li key={app} className={`flex items-center gap-3 py-3 ${i > 0 ? `border-t ${s.linha}` : ''}`}>
             <IconeApp app={app} tamanho={40} />
             <div className="min-w-0 flex-1">
-              <p className={`font-bold ${tema === 'bm' ? 'font-sans text-sm text-text' : 'text-tf-texto'}`}>{NOME_DO_APP[app]}</p>
+              <p className={`font-bold ${s.nome}`}>{NOME_DO_APP[app]}</p>
               <p className={`text-sm leading-snug ${s.suave}`}>{RESUMO_DO_APP[app]}</p>
             </div>
             <a
@@ -85,17 +99,18 @@ export default function OfertaAppsCard({ onde, tema, tem, className = '' }: { on
 /** A esteira: os apps que faltam juntos, com o desconto de cliente. */
 function LinhaCombo({ faltam, onde, tema }: { faltam: AppId[]; onde: AppId; tema: Tema }) {
   const p = precoDoCombo(faltam)
+  const s = ESTILO[tema]
   return (
     <a
       href={linkCombo(faltam, 'card', onde)}
       onClick={() => medirOferta('oferta_clicou', origemDaMedicao('card', onde, faltam[0]))}
-      className={`mt-2 flex items-center justify-between gap-3 rounded-xl border border-dashed px-3.5 py-3 transition ${tema === 'bm' ? 'border-[#C5A028]/50 hover:bg-surface-2' : 'border-tf-marca/40 hover:bg-tf-marca-clara'}`}
+      className={`mt-2 flex items-center justify-between gap-3 rounded-xl border border-dashed px-3.5 py-3 transition ${s.combo}`}
     >
       <span className="min-w-0">
-        <span className={`block text-sm font-bold ${tema === 'bm' ? 'font-sans text-text' : 'text-tf-texto'}`}>
+        <span className={`block text-sm font-bold ${s.nome}`}>
           Combo: {faltam.map((a) => NOME_DO_APP[a]).join(' + ')}
         </span>
-        <span className={`block text-xs ${tema === 'bm' ? 'text-text-muted' : 'text-tf-suave'}`}>
+        <span className={`block text-xs ${s.suave}`}>
           {reaisCombo(p.centavos)} em vez de {reaisCombo(p.cheio)} · economia de {reaisCombo(p.economia)}
         </span>
       </span>
