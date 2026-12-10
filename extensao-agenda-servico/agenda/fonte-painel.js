@@ -472,20 +472,33 @@
     return barbeiros
   }
 
-  async function lerAgenda(dia) {
-    checarConexao()
-    await definirData(dia)
-    const barbeiros = lerAgendaAtual(dia)
-    ultimaLeitura = { dia, barbeiros }
-    return { dia, barbeiros }
+  // O painel às vezes redesenha a agenda de outro dia logo depois da troca
+  // (no teste real voltou sozinho para o dia 14). Então: troca, espera, confere
+  // e, se o dia na tela não for o pedido, troca de novo (até 3 vezes).
+  async function lerDia(dia, forcar) {
+    let ultimoErro = null
+    for (let tentativa = 1; tentativa <= 3; tentativa++) {
+      checarConexao()
+      try {
+        await definirData(dia, forcar || tentativa > 1)
+        await esperar(800)
+        await esperarQuieto(400, 4000)
+        const barbeiros = lerAgendaAtual(dia)
+        const d = diasNasLinhas()
+        if (d.size > 1 || (d.size === 1 && !d.has(dia))) throw new ErroFonte(`A agenda mudou de dia enquanto eu lia (${[...d].join(', ')}).`)
+        ultimaLeitura = { dia, barbeiros }
+        return { dia, barbeiros }
+      } catch (e) {
+        if (!(e instanceof ErroFonte) || e.codigo !== 'fonte') throw e
+        ultimoErro = e
+        await esperar(1000)
+      }
+    }
+    throw ultimoErro
   }
 
-  async function recarregarDia(dia) {
-    await definirData(dia, true)
-    const barbeiros = lerAgendaAtual(dia)
-    ultimaLeitura = { dia, barbeiros }
-    return { dia, barbeiros }
-  }
+  async function lerAgenda(dia) { return lerDia(dia, false) }
+  async function recarregarDia(dia) { return lerDia(dia, true) }
 
   function acharBarbeiro(barbeiros, nome) {
     const alvo = R.normNome(nome)
