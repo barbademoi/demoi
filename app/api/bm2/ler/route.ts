@@ -23,9 +23,12 @@ import { parteDoResumo, textoDoResumo } from '@/lib/bm2/arquivoResumo'
  *   2. Se a receita não cobrir quase todas as linhas com valor, volta
  *      dividido em partes (`longo`) e a tela manda cada uma para
  *      /api/bm2/ler-parte.
- * Nos dois casos vai junto o quadro de resumo do começo do PDF, quando há
- * (`resumo`, lido pela posição na página: arquivoResumo). É dele que saem o
- * faturamento bruto (com as assinaturas) e a comissão de cada um.
+ * Arquivo curto (até 250 linhas): se o cabeçalho da tabela servir, também
+ * volta `arquivoLido` (soma exata no código); se não, a IA lê o texto todo.
+ * Em todos os casos vai junto o quadro de resumo, quando há (`resumo`: no
+ * PDF, lido pela posição na página; na planilha, pelas células;
+ * arquivoResumo). É dele que saem o faturamento bruto (com as assinaturas)
+ * e a comissão de cada um.
  * O arquivo conta como uma leitura do dia.
  */
 export const dynamic = 'force-dynamic'
@@ -117,6 +120,33 @@ export async function POST(request: Request) {
     })
   }
 
+  // Arquivo curto com cabeçalho de tabela (Data, Valor...): o código soma as
+  // linhas, que é exato; a IA só entra se o cabeçalho não servir.
+  if (arquivo?.tipo === 'tabela') {
+    const gasto = { modelo: '', entrada: 0, saida: 0 }
+    const somar = (u: UsoIa) => { gasto.modelo = u.modelo; gasto.entrada += u.entrada; gasto.saida += u.saida }
+    const linhas = arquivo.texto.split('\n')
+    const pelaReceita = await lerPelaReceita(linhas, !arquivo.pdf, equipe, sistema, somar, { soCabecalho: true })
+    if (pelaReceita) {
+      await registrarUsoIa({
+        barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: gasto.modelo ? { ...gasto } : null, ok: true,
+      })
+      return NextResponse.json({
+        arquivoLido: { parte: pelaReceita, resumo, paginas: arquivo.paginas, linhas: linhas.length },
+      })
+    }
+    // Só o resumo por profissional (sem linhas de atendimento): os números
+    // já estão no quadro, não precisa da IA copiar.
+    if (resumo && resumo.totais.some((t) => t.barbeiro_id && (t.faturamento || t.comissao))) {
+      await registrarUsoIa({
+        barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: gasto.modelo ? { ...gasto } : null, ok: true,
+      })
+      return NextResponse.json({
+        arquivoLido: { parte: resumo, resumo: null, paginas: arquivo.paginas, linhas: linhas.length },
+      })
+    }
+  }
+
   const modo = b.modo_meta ?? 'comissao'
   const campos = {
     faturamento: mostraFaturamento(modo),
@@ -174,6 +204,7 @@ async function lerPelaReceita(
   equipe: { id: string; nome: string }[],
   sistema: string,
   somar: (u: UsoIa) => void,
+  opts: { soCabecalho?: boolean } = {},
 ): Promise<ParteLida | null> {
   const serve = (r: ReceitaArquivo | null) => {
     if (!r) return null
@@ -184,7 +215,7 @@ async function lerPelaReceita(
   }
   try {
     let ok = serve(receitaPeloCabecalho(linhas))
-    if (!ok) {
+    if (!ok && !opts.soCabecalho) {
       const { receita, uso } = await lerReceitaDoArquivo({ sistema, amostra: amostraDoArquivo(linhas) })
       somar(uso)
       ok = serve(receita)

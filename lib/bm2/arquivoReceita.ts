@@ -188,7 +188,7 @@ function secaoDaLinha(linha: string): TipoItem | undefined {
 
 /** Linha sozinha que é título do relatório, não nome de profissional. */
 const ehTitulo = (linha: string) =>
-  /^(detalhes|resumo|relatorio|periodo|pagina|faturamento|forma|formas|total|subtotal|data|agenda|comissoes?|atendimentos|vendas|barbearia)\b/
+  /^(aba|detalhes|resumo|relatorio|periodo|pagina|faturamento|forma|formas|total|subtotal|data|agenda|comissoes?|atendimentos|vendas|barbearia)\b/
     .test(normalizar(linha))
 
 function escapar(s: string): string {
@@ -213,7 +213,7 @@ const COLUNAS: [Coluna, RegExp][] = [
   ['col_data', /^data\b/],
   ['col_hora', /^(hora|horario)\b/],
   ['col_comissao', /comiss/],
-  ['col_profissional', /^(profissional|barbeiro|colaborador|funcionario|atendente)\b/],
+  ['col_profissional', /^(profissional|barbeiro|colaborador|funcionario|atendente|vendedor|responsavel)\b/],
   ['col_cliente', /^cliente/],
   ['col_tipo', /^(tipo|categoria)\b/],
   ['col_item', /^(servicos?|produtos?|item|itens|descricao|procedimentos?)\b/],
@@ -242,10 +242,23 @@ export function receitaPeloCabecalho(linhas: string[]): ReceitaArquivo | null {
     }
     let tipo: FormatoLinha['tipo'] = ''
     let achadas = 0
+    // Mais de uma coluna de valor ("Valor unit." e "Total"): fica a do total.
+    let notaValor = -1
     cel.forEach((c, i) => {
       for (const [campo, re] of COLUNAS) {
         if (!re.test(c)) continue
-        if (campo === 'col_valor' && /liquid|desconto|taxa/.test(c)) break
+        // "Comissão (%)" e "Taxa" não são dinheiro.
+        if (/%|percent|porcent/.test(brutas[i].toLowerCase()) || /\b(percentual|porcentagem)\b/.test(c)) break
+        if (campo === 'col_valor') {
+          if (/liquid|desconto|taxa/.test(c)) break
+          const nota = /total|cobrado|final|bruto|pago/.test(c) ? 2 : /unit/.test(c) ? 0 : 1
+          if (nota > notaValor) {
+            if (pos.col_valor < 0) achadas++
+            pos.col_valor = i
+            notaValor = nota
+          }
+          break
+        }
         if (pos[campo] < 0) {
           pos[campo] = i
           achadas++

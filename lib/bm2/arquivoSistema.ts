@@ -17,7 +17,7 @@
  * só copia os valores de cada parte e quem soma é o código (lib/bm2/arquivoPartes).
  */
 import { inflateRawSync } from 'zlib'
-import { tabelasDeResumo, type ItemPdf, type TabelaResumo } from './arquivoResumo'
+import { tabelasDeResumo, tabelasDasCelulas, type ItemPdf, type TabelaResumo } from './arquivoResumo'
 
 export type ArquivoLido =
   /** PDF escaneado e curto: a IA lê o PDF inteiro. */
@@ -26,7 +26,7 @@ export type ArquivoLido =
    * Cabe numa leitura só. `resumos`: quadros de resumo do começo do PDF,
    * lidos pela posição na página (lib/bm2/arquivoResumo).
    */
-  | { tipo: 'tabela'; texto: string; linhas: number; paginas: number | null; resumos?: TabelaResumo[] }
+  | { tipo: 'tabela'; texto: string; linhas: number; paginas: number | null; pdf: boolean; resumos?: TabelaResumo[] }
   /**
    * Longo: lido pela receita (lib/bm2/arquivoReceita) ou em partes
    * (lib/bm2/arquivoPartes). `pdf`: as colunas vieram do espaço entre os
@@ -175,10 +175,21 @@ function tabelaParaTexto(abas: Abas, paginas: number | null): ArquivoLido {
   }
   const tamanho = saida.reduce((n, l) => n + l.length + 1, 0)
   if (tamanho > MAX_CHARS) return { tipo: 'erro', mensagem: 'Esse arquivo é grande demais para ler. Exporte um período menor.' }
-  if (total <= LINHAS_LEITURA_UNICA && tamanho <= CHARS_LEITURA_UNICA) {
-    return { tipo: 'tabela', texto: saida.join('\n'), linhas: total, paginas }
+  const pdf = abas.length === 1 && abas[0].nome === 'PDF'
+  // Quadro de resumo em células (no PDF ele é lido pela posição, em lerPdf).
+  let resumos: TabelaResumo[] = []
+  if (!pdf) {
+    try {
+      resumos = abas.flatMap((a) => tabelasDasCelulas(a.linhas))
+    } catch {
+      // O quadro é um extra: sem ele, a leitura segue pelas linhas.
+    }
   }
-  return { tipo: 'longo', linhas: saida, paginas, pdf: abas.length === 1 && abas[0].nome === 'PDF' }
+  const comResumo = resumos.length ? { resumos } : {}
+  if (total <= LINHAS_LEITURA_UNICA && tamanho <= CHARS_LEITURA_UNICA) {
+    return { tipo: 'tabela', texto: saida.join('\n'), linhas: total, paginas, pdf, ...comResumo }
+  }
+  return { tipo: 'longo', linhas: saida, paginas, pdf, ...comResumo }
 }
 
 // ─── Texto: UTF-8 ou Windows-1252 ───────────────────────────────────────────
@@ -290,11 +301,41 @@ function colunaDe(ref: string): number {
   return Math.max(0, n - 1)
 }
 
+/** Índices dos estilos de célula (cellXfs) que mostram data ou hora. */
+function estilosDeData(xml: string): Set<number> {
+  const proprios = new Map<number, string>()
+  for (const m of xml.match(/<numFmt\b[^>]*>/g) ?? []) {
+    const id = Number(/numFmtId="(\d+)"/.exec(m)?.[1] ?? NaN)
+    if (Number.isFinite(id)) proprios.set(id, entidades(/formatCode="([^"]*)"/.exec(m)?.[1] ?? ''))
+  }
+  const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml)?.[1] ?? ''
+  const datas = new Set<number>()
+  ;(xfs.match(/<xf\b[^>]*>/g) ?? []).forEach((xf, i) => {
+    const id = Number(/numFmtId="(\d+)"/.exec(xf)?.[1] ?? 0)
+    // Formatos prontos de data/hora do Excel: 14–22 e 45–47.
+    if ((id >= 14 && id <= 22) || (id >= 45 && id <= 47)) { datas.add(i); return }
+    const codigo = (proprios.get(id) ?? '').replace(/"[^"]*"|\[[^\]]*\]|\\./g, '')
+    if (/[dy]/i.test(codigo) || /h+:m/i.test(codigo)) datas.add(i)
+  })
+  return datas
+}
+
+/** Número de data do Excel → "DD/MM/AAAA", "DD/MM/AAAA HH:MM" ou "HH:MM". */
+function dataDoExcel(n: number): string {
+  const d = new Date(Math.round((n - 25569) * 86400) * 1000)
+  const dois = (x: number) => String(x).padStart(2, '0')
+  const hora = `${dois(d.getUTCHours())}:${dois(d.getUTCMinutes())}`
+  if (n < 1) return hora
+  const data = `${dois(d.getUTCDate())}/${dois(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`
+  return n % 1 ? `${data} ${hora}` : data
+}
+
 function lerXlsx(buf: Buffer): Abas {
   const zip = arquivosDoZip(buf)
   const ler = (nome: string) => zip.get(nome)?.().toString('utf8') ?? ''
 
   const compartilhados = (ler('xl/sharedStrings.xml').match(/<si>[\s\S]*?<\/si>/g) ?? []).map(textosDentro)
+  const estilosData = estilosDeData(ler('xl/styles.xml'))
 
   // Ordem das abas pelo workbook; cai para sheet1, sheet2… se faltar algo.
   const rels = new Map<string, string>()
@@ -326,11 +367,18 @@ function lerXlsx(buf: Buffer): Abas {
         const abre = (c.match(/^<c\b[^>]*/) ?? [''])[0]
         const ref = /\br="([A-Z]+\d+)"/.exec(abre)?.[1] ?? ''
         const t = /\bt="([^"]+)"/.exec(abre)?.[1] ?? 'n'
+        const estilo = Number(/\bs="(\d+)"/.exec(abre)?.[1] ?? -1)
         const v = /<v>([\s\S]*?)<\/v>/.exec(c)?.[1] ?? ''
         let valor = ''
         if (t === 's') valor = compartilhados[parseInt(v, 10)] ?? ''
         else if (t === 'inlineStr') valor = textosDentro(c)
-        else valor = entidades(v)
+        else if (t === 'n' && v !== '' && Number.isFinite(Number(v))) {
+          const n = Number(v)
+          // Data no Excel é um número (dias desde 1900) com formato de data.
+          if (estilosData.has(estilo) && n >= 0 && n < 2_958_466) valor = dataDoExcel(n)
+          // 1750.0999999999999 → 1750.1
+          else valor = /\.\d{3,}/.test(v) ? String(Math.round(n * 100) / 100) : v
+        } else valor = entidades(v)
         const col = ref ? colunaDe(ref) : linha.length
         while (linha.length < col) linha.push('')
         linha[col] = valor
