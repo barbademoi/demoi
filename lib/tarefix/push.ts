@@ -27,8 +27,22 @@ export function tiposLigados(v: unknown): Record<TipoPush, boolean> {
 
 type Db = ReturnType<typeof createTarefixAdmin>
 
+type Chaves = { publica: string; privada: string; segredo: string }
+
+// As chaves não mudam (trocar a pública cala todos os aparelhos): guardar por
+// alguns minutos poupa uma consulta ao banco em CADA aviso de uma rodada.
+const GUARDA_CHAVES_MS = 10 * 60_000
+let chavesGuardadas: { valor: Chaves; ate: number } | null = null
+
 /** Chaves VAPID (cria e guarda na primeira vez). */
-export async function chavesVapid(db: Db = createTarefixAdmin()): Promise<{ publica: string; privada: string; segredo: string }> {
+export async function chavesVapid(db: Db = createTarefixAdmin()): Promise<Chaves> {
+  if (chavesGuardadas && chavesGuardadas.ate > Date.now()) return chavesGuardadas.valor
+  const valor = await lerChavesVapid(db)
+  chavesGuardadas = { valor, ate: Date.now() + GUARDA_CHAVES_MS }
+  return valor
+}
+
+async function lerChavesVapid(db: Db): Promise<Chaves> {
   const { data } = await db.from('push_config').select('vapid_publico, vapid_privado, segredo_cron').eq('id', 1).maybeSingle()
   if (data?.vapid_publico && data?.vapid_privado) return { publica: data.vapid_publico, privada: data.vapid_privado, segredo: data.segredo_cron }
   const novas = webpush.generateVAPIDKeys()
@@ -114,7 +128,9 @@ function servicoDe(endpoint: string): string {
 export async function enviarDetalhado(inscricoes: Inscricao[], msg: Mensagem, db: Db = createTarefixAdmin()): Promise<{ ok: number; falhas: FalhaPush[] }> {
   if (inscricoes.length === 0) return { ok: 0, falhas: [] }
   const { publica, privada } = await chavesVapid(db)
-  webpush.setVapidDetails('mailto:contato@tarefix.app', publica, privada)
+  // a assinatura vai em CADA envio: setVapidDetails é global no web-push e o
+  // BarberMeta (outra chave) roda no mesmo servidor ao mesmo tempo
+  const vapidDetails = { subject: 'mailto:contato@tarefix.app', publicKey: publica, privateKey: privada }
   const payload = JSON.stringify({ titulo: msg.titulo, corpo: msg.corpo, url: msg.url, tag: msg.tag, forte: msg.forte, botoes: msg.botoes, passe: msg.passe, imagem: msg.imagem, som: msg.som, icone: msg.icone })
   let ok = 0
   const aceitas: string[] = []
@@ -123,7 +139,7 @@ export async function enviarDetalhado(inscricoes: Inscricao[], msg: Mensagem, db
   await Promise.all(
     inscricoes.map(async (i) => {
       try {
-        await webpush.sendNotification({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, payload, { TTL: 60 * 60, urgency: 'high' })
+        await webpush.sendNotification({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, payload, { TTL: 60 * 60, urgency: 'high', vapidDetails })
         ok++
         aceitas.push(i.id)
       } catch (e) {

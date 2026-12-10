@@ -52,12 +52,12 @@ export async function enviarFechamento(agora: Date = new Date(), { forcar = fals
     }
 
     const msg = { titulo, corpo, url: '/admin/vendas?p=ontem', tag: `fechamento:${dia}`, icone: ICONE_FIRE }
-    // só no app Demôi Fire; sem ele instalado, segue pelo BarberMeta
+    // no app Demôi Fire e no 2.0 do admin 2; sem nenhum dos dois, segue pelo BarberMeta
     const fire = await avisarFire(msg)
     let entregues = fire.entregues
     if (fire.inscritos === 0) {
       const alvo = await aparelhosDoAdmin()
-      if (!alvo) return { ok: true, enviado: false, dia, titulo, corpo, aparelhos: 0, motivo: 'Nenhum aparelho com os avisos ligados. Instale o Demôi Fire e toque em Ligar avisos.' }
+      if (!alvo) return { ok: true, enviado: false, dia, titulo, corpo, aparelhos: 0, motivo: 'Nenhum aparelho com os avisos ligados. No BarberMeta 2.0, abra Mais e toque em Ligar os avisos.' }
       entregues = (await enviarPara(alvo.admin, alvo.inscricoes, msg, alvo.cfg)).entregues
     }
     await db.from('central_fechamentos').update({ enviado_em: new Date().toISOString(), aparelhos: entregues }).eq('dia', dia)

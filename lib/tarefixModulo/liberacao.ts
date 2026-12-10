@@ -39,7 +39,7 @@ export async function suspenderTarefixDoDono(userId: string): Promise<void> {
  */
 export async function avisarAdminTarefix(texto: string, push?: { titulo: string; corpo: string; url: string; icone?: string; tag?: string }): Promise<void> {
   try {
-    // o aviso de admin vai só para o app Demôi Fire; sem ele instalado, segue pelo Tarefix
+    // o aviso de admin vai para o app Demôi Fire e o 2.0 do admin 2; sem nenhum dos dois, segue pelo Tarefix
     const msgFire = push ?? { titulo: 'Novo pedido do Tarefix', corpo: `${texto} · confira o Pix`, url: '/admin/vendas/pagamentos', tag: 'tarefix-pedido' }
     if ((await avisarFire({ titulo: msgFire.titulo, corpo: msgFire.corpo, url: msgFire.url, tag: msgFire.tag ?? 'tarefix-pedido' })).inscritos > 0) return
     const db = createTarefixAdmin()

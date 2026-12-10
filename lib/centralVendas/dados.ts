@@ -127,7 +127,7 @@ export async function avisarVendaNoCelular(
   try {
     const texto = textoDoAviso(v, await totaisDeHoje(agora))
     const msg = { ...texto, url: '/admin/vendas', tag: `venda:${v.chave}`, icone: ICONE_FIRE }
-    // o aviso vai só para o app Demôi Fire; sem o Fire instalado, segue pelo BarberMeta
+    // o aviso vai para o app Demôi Fire e o 2.0 do admin 2; sem nenhum dos dois, segue pelo BarberMeta
     if ((await avisarFire(msg)).inscritos > 0) return
     const alvo = await aparelhosDoAdmin()
     if (!alvo) return
