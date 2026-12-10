@@ -40,8 +40,6 @@ export default async function MaisBarbeiroV2({ params }: { params: { codigo: str
             {menu.brindoleta && <Linha href={`${raiz}/brindoleta`} icone="presente" rotulo="Brindoleta" detalhe="Giros e ofertas resgatadas" />}
             <Linha href={`${raiz}/retrospectiva`} icone="filme" rotulo="Retrospectiva" detalhe="O seu mês passado em números" />
             <Linha href={`${raiz}/sonho`} icone="estrela" rotulo="Meta dos sonhos" detalhe="Um objetivo seu e em quanto tempo chega lá" />
-            <Linha href={`${raiz}/elogiar`} icone="conversa" rotulo="Elogiar um colega" detalhe="Até 3 por semana" />
-            {menu.pontos && <Linha href={`${raiz}/loja`} icone="presente" rotulo="Loja de prêmios" detalhe="Troque os pontos do ciclo" />}
           </ul>
         </section>
 

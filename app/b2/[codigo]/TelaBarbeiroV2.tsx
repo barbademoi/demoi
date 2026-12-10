@@ -12,9 +12,7 @@ import { CartaoNivel, CartaoMissoes, CartaoMedalhas } from '@/components/bm2/Con
 import { nomeMes } from '@/lib/bm2/retrospectiva'
 import type { TelaBarbeiro } from '@/lib/bm2/barbeiro'
 import type { ExtrasBarbeiro } from '@/lib/bm2/extrasBarbeiro'
-import {
-  CartaoSonhoBarbeiro, CartaoTemporadaBarbeiro, CartaoElogiosBarbeiro, CartaoTermometroBarbeiro, LinhaAnoPassado, CartaoLojaBarbeiro,
-} from '@/components/bm2/Fase3Barbeiro'
+import { CartaoSonhoBarbeiro, LinhaAnoPassado } from '@/components/bm2/Fase3Barbeiro'
 
 export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBarbeiro }) {
   const s = t.situacao
@@ -126,8 +124,6 @@ export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBar
           </section>
         )}
 
-        <CartaoTemporadaBarbeiro x={x} rotulo={t.rotuloBase} />
-
         {t.projecao && !t.projecao.cicloFechado && t.projecao.esperado > 0 && (
           <p className="b2-cartao p-4 text-[14px] text-b2-suave">
             No seu ritmo de agora, você fecha o mês perto de <strong className="b2-num text-b2-texto">{reais(t.projecao.esperado)}</strong>. É uma estimativa: cada dia bom muda esse número.
@@ -135,7 +131,6 @@ export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBar
         )}
 
         <LinhaAnoPassado x={x} rotulo={t.rotuloBase} />
-        <CartaoTermometroBarbeiro x={x} codigo={t.barbeiro.codigo} />
 
         {/* ── Retrospectiva (primeira semana do mês) ── */}
         {t.calendario.indiceHoje >= 0 && t.calendario.indiceHoje <= 6 && (
@@ -154,9 +149,8 @@ export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBar
         <CartaoNivel n={t.nivel} />
         <CartaoMedalhas medalhas={t.medalhas} titulo="Suas medalhas" />
 
-        {/* ── Sonho e equipe ── */}
+        {/* ── Sonho ── */}
         <CartaoSonhoBarbeiro x={x} raiz={raiz} />
-        <CartaoElogiosBarbeiro x={x} raiz={raiz} />
 
         {/* ── Prêmio ── */}
         {t.premio && (t.premio.jaGarantido > 0 || t.premio.proximo) && (
@@ -190,8 +184,6 @@ export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBar
             )}
           </section>
         )}
-
-        <CartaoLojaBarbeiro x={x} raiz={raiz} />
 
         {/* ── Gráfico e histórico ── */}
         {t.calendario.dias.length > 1 && t.curva.length > 0 && (

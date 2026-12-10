@@ -1,7 +1,6 @@
-import Link from 'next/link'
-import { reais, primeiroNome, dataCurta, quandoFoi } from '@/lib/bm2/formato'
+import { reais, dataCurta, quandoFoi } from '@/lib/bm2/formato'
 import { nomeMes } from '@/lib/bm2/retrospectiva'
-import type { AnoPassado, DiagnosticoSalvo, TemporadaComRanking } from '@/lib/bm2/fase3'
+import type { AnoPassado, DiagnosticoSalvo } from '@/lib/bm2/fase3'
 import Icone from './Icone'
 import BotaoDiagnostico from './BotaoDiagnostico'
 
@@ -53,47 +52,6 @@ export function CartaoAnoPassado({ a, rotulo }: { a: AnoPassado | null; rotulo: 
       </div>
       <p className="mt-2 text-[12px] text-b2-fraco">“Mesmo ponto” é o ano passado na mesma fração do mês ({rotulo} da casa).</p>
     </section>
-  )
-}
-
-export function CartaoTemporadaDono({ r }: { r: TemporadaComRanking | null }) {
-  if (!r) {
-    return (
-      <Link href="/v2/temporadas" className="b2-cartao flex items-center gap-3 p-4">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome="trofeu" tamanho={22} /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">Criar uma temporada</span>
-          <span className="block text-[13px] text-b2-suave">Desafio de 2 a 4 semanas com prêmio para a equipe</span>
-        </span>
-        <Icone nome="seta" tamanho={18} className="text-b2-fraco" />
-      </Link>
-    )
-  }
-  const { temporada: t, estado, ranking } = r
-  return (
-    <Link href="/v2/temporadas" className="b2-cartao block p-4" aria-label={`Temporada ${t.nome}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-b2-ouro-texto">Temporada</p>
-          <p className="truncate text-[16px] font-bold">{t.nome}</p>
-        </div>
-        <span className="shrink-0 rounded-full bg-b2-sup3 px-3 py-1 text-[12px] font-semibold">
-          {estado.fase === 'antes' ? `Começa ${dataCurta(t.inicio)}` : estado.diasRestantes === 0 ? 'Último dia' : `Faltam ${estado.diasRestantes} dias`}
-        </span>
-      </div>
-      {estado.fase !== 'antes' && ranking.length > 0 && (
-        <ol className="mt-2 space-y-1">
-          {ranking.slice(0, 3).map((l) => (
-            <li key={l.id} className="flex items-center gap-2 text-[14px]">
-              <span className="b2-num w-6 text-b2-suave">{l.posicao}º</span>
-              <span className="min-w-0 flex-1 truncate">{primeiroNome(l.nome)}</span>
-              <span className="b2-num">{t.metrica === 'evolucao' && l.evolucao != null ? `${l.evolucao >= 0 ? '+' : ''}${l.evolucao}%` : reais(l.valor)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      {t.premio && <p className="mt-2 text-[13px] text-b2-suave">Prêmio: <strong className="text-b2-texto">{t.premio}</strong></p>}
-    </Link>
   )
 }
 

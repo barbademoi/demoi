@@ -1,9 +1,9 @@
 /**
  * BARBERMETA 2.0 · FASE 3 · contas puras (sem banco), testáveis.
  *
- * Clube, meta sugerida, mesmo mês do ano passado, ticket, vínculo com o
- * Tarefix/Extrafix, termômetro, elogios, loja de pontos e o diagnóstico por
- * regras. Nenhuma conta aqui calcula comissão.
+ * Meta sugerida, mesmo mês do ano passado, ticket, vínculo com o
+ * Tarefix/Extrafix e o diagnóstico por regras. Nenhuma conta aqui calcula
+ * comissão.
  */
 import type { PainelDono } from './dono'
 import { reais, primeiroNome } from './formato'
@@ -17,100 +17,12 @@ function isoDe(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** Dias entre duas datas ISO (b − a). */
-export function diasEntre(a: string, b: string): number {
-  return Math.round((new Date(`${b}T12:00:00`).getTime() - new Date(`${a}T12:00:00`).getTime()) / 86_400_000)
-}
-
-/** Segunda-feira da semana da data (a semana do termômetro e do diagnóstico). */
+/** Segunda-feira da semana da data (a semana do diagnóstico). */
 export function segundaDaSemana(iso: string): string {
   const d = new Date(`${iso}T12:00:00`)
   const dow = d.getDay() // 0 = domingo
   d.setDate(d.getDate() - (dow === 0 ? 6 : dow - 1))
   return isoDe(d)
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// SAÚDE DO CLUBE
-// ═══════════════════════════════════════════════════════════════════════════
-
-/** Assinante que não aparece há 21 dias está em risco; há 35, sumiu. */
-export const CLUBE_DIAS_RISCO = 21
-export const CLUBE_DIAS_SUMIDO = 35
-
-export type SituacaoAssinante = 'em_dia' | 'risco' | 'sumido' | 'cancelado'
-
-export interface Assinante {
-  id: string
-  nome: string
-  telefone: string | null
-  plano: string | null
-  valor: number
-  barbeiroId: string | null
-  desde: string
-  ultimaVisita: string | null
-  status: 'ativo' | 'cancelado'
-  canceladoEm: string | null
-}
-
-export function situacaoAssinante(a: Pick<Assinante, 'status' | 'ultimaVisita' | 'desde'>, hojeIso: string): { situacao: SituacaoAssinante; dias: number } {
-  const ref = a.ultimaVisita ?? a.desde
-  const dias = Math.max(0, diasEntre(ref, hojeIso))
-  if (a.status === 'cancelado') return { situacao: 'cancelado', dias }
-  if (dias >= CLUBE_DIAS_SUMIDO) return { situacao: 'sumido', dias }
-  if (dias >= CLUBE_DIAS_RISCO) return { situacao: 'risco', dias }
-  return { situacao: 'em_dia', dias }
-}
-
-export interface ResumoClube {
-  ativos: number
-  receitaMes: number
-  emDia: number
-  risco: number
-  sumidos: number
-  /** Receita mensal dos que estão em risco ou sumidos. */
-  receitaEmRisco: number
-  canceladosNoMes: number
-  entraramNoMes: number
-}
-
-export function resumoClube(lista: Assinante[], hojeIso: string): ResumoClube {
-  const inicioMes = `${hojeIso.slice(0, 7)}-01`
-  const r: ResumoClube = { ativos: 0, receitaMes: 0, emDia: 0, risco: 0, sumidos: 0, receitaEmRisco: 0, canceladosNoMes: 0, entraramNoMes: 0 }
-  for (const a of lista) {
-    if (a.desde >= inicioMes) r.entraramNoMes++
-    if (a.status === 'cancelado') {
-      if (a.canceladoEm && a.canceladoEm >= inicioMes) r.canceladosNoMes++
-      continue
-    }
-    r.ativos++
-    r.receitaMes += a.valor
-    const s = situacaoAssinante(a, hojeIso).situacao
-    if (s === 'em_dia') r.emDia++
-    else {
-      if (s === 'risco') r.risco++
-      else r.sumidos++
-      r.receitaEmRisco += a.valor
-    }
-  }
-  r.receitaMes = Math.round(r.receitaMes * 100) / 100
-  r.receitaEmRisco = Math.round(r.receitaEmRisco * 100) / 100
-  return r
-}
-
-/** Mensagem pronta para chamar de volta quem está sumindo. */
-export function mensagemVolta(nomeCliente: string, nomeBarbearia: string, dias: number): string {
-  const n = primeiroNome(nomeCliente)
-  return dias >= CLUBE_DIAS_SUMIDO
-    ? `Oi, ${n}! Aqui é da ${nomeBarbearia}. Faz ${dias} dias que você não aparece e seu plano continua valendo. Quer que eu reserve um horário essa semana?`
-    : `Oi, ${n}! Aqui é da ${nomeBarbearia}. Tá na hora de dar aquele trato: quer que eu já deixe um horário separado pra você?`
-}
-
-/** Telefone brasileiro só com números, com 55 na frente (para o link do WhatsApp). */
-export function telefoneWhats(tel: string | null | undefined): string | null {
-  const d = String(tel ?? '').replace(/\D/g, '')
-  if (d.length < 10) return null
-  return d.startsWith('55') && d.length >= 12 ? d : `55${d}`
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -254,60 +166,6 @@ export function casarPorNome(
     }
   }
   return out
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// ELOGIOS E TERMÔMETRO
-// ═══════════════════════════════════════════════════════════════════════════
-
-export const MOTIVOS_ELOGIO = [
-  'Me ajudou num atendimento',
-  'Cobriu meu horário',
-  'Me ensinou uma técnica',
-  'Deixou o clima leve',
-  'Atendimento caprichado',
-  'Organizou a bancada',
-] as const
-
-export const ELOGIOS_POR_SEMANA = 3
-
-/** Só mostra o termômetro com 3 respostas ou mais (ninguém é identificado). */
-export const TERMOMETRO_MINIMO = 3
-
-export const ROSTOS_TERMOMETRO = [
-  { nota: 1, emoji: '😞', rotulo: 'Pesada' },
-  { nota: 2, emoji: '😕', rotulo: 'Difícil' },
-  { nota: 3, emoji: '😐', rotulo: 'Normal' },
-  { nota: 4, emoji: '🙂', rotulo: 'Boa' },
-  { nota: 5, emoji: '😄', rotulo: 'Ótima' },
-] as const
-
-export interface SemanaTermometro { semana: string; respostas: number; media: number | null }
-
-export function resumoTermometro(linhas: { semana: string; nota: number }[], minimo = TERMOMETRO_MINIMO): SemanaTermometro[] {
-  const por = new Map<string, number[]>()
-  for (const l of linhas) {
-    const lista = por.get(l.semana) ?? []
-    lista.push(l.nota)
-    por.set(l.semana, lista)
-  }
-  return Array.from(por.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([semana, notas]) => ({
-      semana,
-      respostas: notas.length,
-      media: notas.length >= minimo ? Math.round((notas.reduce((s, n) => s + n, 0) / notas.length) * 10) / 10 : null,
-    }))
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// LOJA DE PRÊMIOS
-// ═══════════════════════════════════════════════════════════════════════════
-
-/** Saldo do ciclo: pontos do ciclo menos o que já foi pedido ou entregue (recusado volta). */
-export function saldoPontos(pontosDoCiclo: number, resgates: { pontos: number; status: string }[]): { usados: number; saldo: number } {
-  const usados = resgates.filter((r) => r.status !== 'recusado').reduce((s, r) => s + (Number(r.pontos) || 0), 0)
-  return { usados, saldo: Math.max(0, pontosDoCiclo - usados) }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

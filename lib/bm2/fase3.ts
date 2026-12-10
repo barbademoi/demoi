@@ -4,7 +4,7 @@
  * Quem chama já conferiu o acesso: o dono pelo /v2 (quemEhDonoBm2 ou o layout)
  * e o barbeiro pelo link dele (carregarBaseBarbeiro). Por isso aqui se usa o
  * cliente de serviço, SEMPRE filtrando pela barbearia (e pelo barbeiro, quando
- * é a tela dele). As contas estão em ./fase3Regras e ./temporada.
+ * é a tela dele). As contas estão em ./fase3Regras.
  */
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { carregarMesDono } from '@/lib/tarefix/mesDono'
@@ -12,7 +12,6 @@ import { anoMesDe, hojeSP } from '@/lib/tarefix/datas'
 import { naturezaDe, cheioDe, type ItemPlano } from '@/lib/tarefix/planoVendasRegras'
 import type { Empresa } from '@/lib/tarefix/tipos'
 import { extrafixLiberado, tarefixLiberado } from '@/lib/tarefix/extrafix'
-import { cicloAtual, type Ciclo } from '@/lib/ciclo'
 import { fatorMesmoPeriodo } from '@/lib/mesmoPeriodo'
 import { ORIGEM_ADMIN2 } from './acesso'
 import { carregarPainelDaBarbearia, lerBarbeariaPorId, type PainelDono } from './dono'
@@ -20,10 +19,9 @@ import { montarContextoIa } from './contextoIa'
 import { temIa, gerarDiagnostico, ErroIa } from './ia'
 import { usosHoje, registrarUsoIa, LIMITE_DIARIO } from './servidor'
 import { projetarSonho, type Sonho, type ProjecaoSonho } from './sonho'
-import { rankingTemporada, estadoTemporada, somarDias, type Temporada, type LinhaTemporada } from './temporada'
 import {
-  casarPorNome, compararAnoPassado, diagnosticoPorRegras, resumoTermometro, saldoPontos, segundaDaSemana,
-  type Assinante, type ComparacaoAnoPassado, type Diagnostico, type SemanaTermometro,
+  casarPorNome, compararAnoPassado, diagnosticoPorRegras, segundaDaSemana,
+  type ComparacaoAnoPassado, type Diagnostico,
 } from './fase3Regras'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -128,60 +126,6 @@ export async function lerSonhosDaBarbearia(db: Db, barbeariaId: string): Promise
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// TEMPORADAS
-// ═══════════════════════════════════════════════════════════════════════════
-
-export async function lerTemporadas(db: Db, barbeariaId: string, limite = 12): Promise<Temporada[]> {
-  const { data } = await db.from('bm2_temporadas').select('id, nome, inicio, fim, metrica, premio').eq('barbearia_id', barbeariaId).order('inicio', { ascending: false }).limit(limite)
-  return ((data ?? []) as Temporada[]).map((t) => ({ ...t, inicio: String(t.inicio).slice(0, 10), fim: String(t.fim).slice(0, 10) }))
-}
-
-/** A temporada que está rolando (ou a próxima que vai começar). */
-export function temporadaAtual(lista: Temporada[], hojeIso: string): Temporada | null {
-  const rolando = lista.find((t) => t.inicio <= hojeIso && t.fim >= hojeIso)
-  if (rolando) return rolando
-  const proximas = lista.filter((t) => t.inicio > hojeIso).sort((a, b) => a.inicio.localeCompare(b.inicio))
-  return proximas[0] ?? null
-}
-
-export interface TemporadaComRanking {
-  temporada: Temporada
-  estado: ReturnType<typeof estadoTemporada>
-  ranking: LinhaTemporada[]
-}
-
-export async function rankingDaTemporada(
-  db: Db,
-  barbeariaId: string,
-  t: Temporada,
-  pessoas: { id: string; nome: string; foto: string | null }[],
-  hojeIso: string,
-): Promise<TemporadaComRanking> {
-  const estado = estadoTemporada(t, hojeIso)
-  const fotosPor = new Map<string, Map<string, number>>()
-  for (const p of pessoas) fotosPor.set(p.id, new Map())
-  if (pessoas.length > 0 && estado.fase !== 'antes') {
-    // Começa bem antes para ter a foto da véspera (o ganho do 1º dia é a diferença).
-    const dias = estado.diasTotal
-    const desde = somarDias(t.inicio, -(dias + 40))
-    const { data } = await db
-      .from('lancamentos_diarios')
-      .select('barbeiro_id, data, valor')
-      .eq('barbearia_id', barbeariaId)
-      .in('barbeiro_id', pessoas.map((p) => p.id))
-      .gte('data', desde)
-      .lte('data', t.fim)
-      .limit(5000)
-    for (const r of (data ?? []) as { barbeiro_id: string; data: string; valor: number | string | null }[]) {
-      const v = Number(r.valor) || 0
-      if (v > 0) fotosPor.get(r.barbeiro_id)?.set(String(r.data).slice(0, 10), v)
-    }
-  }
-  const ranking = rankingTemporada(t, pessoas.map((p) => ({ ...p, fotos: fotosPor.get(p.id) ?? new Map() })), hojeIso)
-  return { temporada: t, estado, ranking }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
 // DIAGNÓSTICO DA SEMANA
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -224,48 +168,6 @@ export async function gerarESalvarDiagnostico(db: Db, p: PainelDono, opts: { usu
     { onConflict: 'barbearia_id,semana' },
   )
   return { ...d, semana, fonte, criadoEm }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// SAÚDE DO CLUBE
-// ═══════════════════════════════════════════════════════════════════════════
-
-export async function lerClube(db: Db, barbeariaId: string): Promise<Assinante[]> {
-  const { data } = await db.from('bm2_clube')
-    .select('id, nome, telefone, plano, valor, barbeiro_id, desde, ultima_visita, status, cancelado_em')
-    .eq('barbearia_id', barbeariaId)
-    .order('nome')
-    .limit(2000)
-  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
-    id: String(r.id),
-    nome: String(r.nome),
-    telefone: (r.telefone as string | null) ?? null,
-    plano: (r.plano as string | null) ?? null,
-    valor: Number(r.valor) || 0,
-    barbeiroId: (r.barbeiro_id as string | null) ?? null,
-    desde: String(r.desde).slice(0, 10),
-    ultimaVisita: r.ultima_visita ? String(r.ultima_visita).slice(0, 10) : null,
-    status: r.status === 'cancelado' ? 'cancelado' : 'ativo',
-    canceladoEm: r.cancelado_em ? String(r.cancelado_em).slice(0, 10) : null,
-  }))
-}
-
-/** Assinaturas que a equipe lançou na campanha de pontos neste ciclo (serviço marcado como assinatura). */
-export async function assinaturasVendidasNoCiclo(db: Db, barbeariaId: string, ciclo: { inicioIso: string; fimIso: string }): Promise<Record<string, number>> {
-  const { data: camps } = await db.from('campanha').select('id').eq('barbearia_id', barbeariaId)
-  const ids = ((camps ?? []) as { id: string }[]).map((c) => c.id)
-  if (ids.length === 0) return {}
-  const { data: servs } = await db.from('campanha_servicos').select('id').in('campanha_id', ids).eq('conta_como_assinatura', true)
-  const servIds = ((servs ?? []) as { id: string }[]).map((s) => s.id)
-  if (servIds.length === 0) return {}
-  const { data: ctrl } = await db.from('controle_diario')
-    .select('barbeiro_id, quantidade')
-    .in('servico_id', servIds)
-    .gte('data', ciclo.inicioIso)
-    .lte('data', ciclo.fimIso)
-  const out: Record<string, number> = {}
-  for (const c of (ctrl ?? []) as { barbeiro_id: string; quantidade: number }[]) out[c.barbeiro_id] = (out[c.barbeiro_id] ?? 0) + (Number(c.quantidade) || 0)
-  return out
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -403,89 +305,6 @@ export async function carregarPlacarApps(db: Db, p: PainelDono, opcoes: { tarefa
     linhas,
     anoMes,
   }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// ELOGIOS E TERMÔMETRO
-// ═══════════════════════════════════════════════════════════════════════════
-
-export interface Elogio { id: string; de: string; para: string; motivo: string; texto: string | null; criadoEm: string }
-
-export async function lerElogios(db: Db, barbeariaId: string, desdeIso: string, filtro?: { para?: string; de?: string }): Promise<Elogio[]> {
-  let q = db.from('bm2_elogios').select('id, de_barbeiro_id, para_barbeiro_id, motivo, texto, criado_em').eq('barbearia_id', barbeariaId).gte('criado_em', desdeIso)
-  if (filtro?.para) q = q.eq('para_barbeiro_id', filtro.para)
-  if (filtro?.de) q = q.eq('de_barbeiro_id', filtro.de)
-  const { data } = await q.order('criado_em', { ascending: false }).limit(300)
-  return ((data ?? []) as Record<string, string | null>[]).map((r) => ({
-    id: String(r.id), de: String(r.de_barbeiro_id), para: String(r.para_barbeiro_id),
-    motivo: String(r.motivo), texto: r.texto ?? null, criadoEm: String(r.criado_em),
-  }))
-}
-
-/** Média por semana (só semanas com 3 respostas ou mais têm média). */
-export async function lerTermometro(db: Db, barbeariaId: string, semanas = 8, hojeIso: string = hojeSP()): Promise<SemanaTermometro[]> {
-  const desde = somarDias(segundaDaSemana(hojeIso), -7 * (semanas - 1))
-  const { data } = await db.from('bm2_termometro').select('semana, nota').eq('barbearia_id', barbeariaId).gte('semana', desde)
-  return resumoTermometro(((data ?? []) as { semana: string; nota: number }[]).map((r) => ({ semana: String(r.semana).slice(0, 10), nota: Number(r.nota) })))
-}
-
-export async function jaRespondeuTermometro(db: Db, barbeiroId: string, semana: string): Promise<boolean> {
-  const { data } = await db.from('bm2_termometro').select('nota').eq('barbeiro_id', barbeiroId).eq('semana', semana).maybeSingle()
-  return !!data
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// LOJA DE PRÊMIOS
-// ═══════════════════════════════════════════════════════════════════════════
-
-export interface PremioLoja { id: string; nome: string; pontos: number; ativo: boolean }
-export interface Resgate { id: string; barbeiroId: string; premioId: string | null; nome: string; pontos: number; status: 'pedido' | 'entregue' | 'recusado'; criadoEm: string; mes: number; ano: number }
-
-export async function lerLoja(db: Db, barbeariaId: string, soAtivos = true): Promise<PremioLoja[]> {
-  let q = db.from('bm2_loja_premios').select('id, nome, pontos, ativo').eq('barbearia_id', barbeariaId)
-  if (soAtivos) q = q.eq('ativo', true)
-  const { data } = await q.order('pontos')
-  return ((data ?? []) as PremioLoja[]).map((x) => ({ ...x, pontos: Number(x.pontos) || 0 }))
-}
-
-export async function lerResgates(db: Db, barbeariaId: string, filtro: { barbeiroId?: string; mes?: number; ano?: number; status?: string[] } = {}): Promise<Resgate[]> {
-  let q = db.from('bm2_resgates').select('id, barbeiro_id, premio_id, nome_premio, pontos, status, criado_em, mes, ano').eq('barbearia_id', barbeariaId)
-  if (filtro.barbeiroId) q = q.eq('barbeiro_id', filtro.barbeiroId)
-  if (filtro.mes) q = q.eq('mes', filtro.mes)
-  if (filtro.ano) q = q.eq('ano', filtro.ano)
-  if (filtro.status) q = q.in('status', filtro.status)
-  const { data } = await q.order('criado_em', { ascending: false }).limit(200)
-  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
-    id: String(r.id), barbeiroId: String(r.barbeiro_id), premioId: (r.premio_id as string | null) ?? null,
-    nome: String(r.nome_premio), pontos: Number(r.pontos) || 0,
-    status: (r.status === 'entregue' || r.status === 'recusado' ? r.status : 'pedido') as Resgate['status'],
-    criadoEm: String(r.criado_em), mes: Number(r.mes), ano: Number(r.ano),
-  }))
-}
-
-/**
- * Pontos do barbeiro no ciclo: a MESMA conta de carregarGamificacao (controles
- * pela data do ciclo, de todas as campanhas da barbearia).
- */
-export async function pontosDoCiclo(db: Db, barbeariaId: string, barbeiroId: string, ciclo: Pick<Ciclo, 'inicioIso' | 'fimIso'>): Promise<number> {
-  const { data: camps } = await db.from('campanha').select('id').eq('barbearia_id', barbeariaId)
-  const ids = ((camps ?? []) as { id: string }[]).map((c) => c.id)
-  if (ids.length === 0) return 0
-  const [{ data: servs }, { data: ctrl }] = await Promise.all([
-    db.from('campanha_servicos').select('id, pontos').in('campanha_id', ids),
-    db.from('controle_diario').select('servico_id, quantidade').in('campanha_id', ids).eq('barbeiro_id', barbeiroId).gte('data', ciclo.inicioIso).lte('data', ciclo.fimIso),
-  ])
-  const pts = new Map(((servs ?? []) as { id: string; pontos: number }[]).map((s) => [s.id, Number(s.pontos) || 0]))
-  return ((ctrl ?? []) as { servico_id: string; quantidade: number }[]).reduce((s, c) => s + (Number(c.quantidade) || 0) * (pts.get(c.servico_id) ?? 0), 0)
-}
-
-export async function saldoDoBarbeiro(db: Db, barbeariaId: string, barbeiroId: string, diaFechamento: number): Promise<{ pontos: number; usados: number; saldo: number; mes: number; ano: number }> {
-  const ciclo = cicloAtual(diaFechamento)
-  const [pontos, resgates] = await Promise.all([
-    pontosDoCiclo(db, barbeariaId, barbeiroId, ciclo),
-    lerResgates(db, barbeariaId, { barbeiroId, mes: ciclo.mesRef, ano: ciclo.anoRef }),
-  ])
-  return { pontos, ...saldoPontos(pontos, resgates), mes: ciclo.mesRef, ano: ciclo.anoRef }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
