@@ -1,21 +1,34 @@
 import { NextResponse } from 'next/server'
 import { valorBase, mostraFaturamento, mostraComissao } from '@/lib/modoMeta'
-import { lerLancamento, ErroIa, type UsoIa } from '@/lib/bm2/ia'
+import { lerLancamento, lerReceitaDoArquivo, classificarItens, ErroIa, type UsoIa } from '@/lib/bm2/ia'
 import { quemEhDonoBm2, usosHoje, registrarUsoIa, LIMITE_DIARIO } from '@/lib/bm2/servidor'
 import { lerArquivoDoSistema, type ArquivoLido } from '@/lib/bm2/arquivoSistema'
+import { dividirEmPartes, MAX_PARTES, type ParteLida } from '@/lib/bm2/arquivoPartes'
+import { amostraDoArquivo, aplicarReceita, parteDaReceita, COBERTURA_MINIMA, LINHAS_MINIMAS, type TipoItem } from '@/lib/bm2/arquivoReceita'
 
 /**
  * BarberMeta 2.0 · lê o que o dono falou ou digitou, o print do sistema ou o
- * arquivo exportado dele (Excel, CSV ou PDF) e devolve os números por barbeiro. NÃO grava nada: a tela mostra o que foi lido, o dono
- * confere e salva pelo lançamento de sempre.
+ * arquivo exportado dele (Excel, CSV ou PDF) e devolve os números por
+ * barbeiro. NÃO grava nada: a tela mostra o que foi lido, o dono confere e
+ * salva pelo lançamento de sempre.
+ *
+ * Relatório longo (uma linha por atendimento, 30+ páginas):
+ *   1. A IA olha uma amostra e diz onde fica cada coluna (a "receita"); o
+ *      código lê todas as linhas com ela (arquivoReceita). Volta `arquivoLido`
+ *      e a tela soma.
+ *   2. Se a receita não cobrir quase todas as linhas com valor, volta
+ *      dividido em partes (`longo`) e a tela manda cada uma para
+ *      /api/bm2/ler-parte.
+ * O arquivo conta como uma leitura do dia.
  */
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 export const preferredRegion = 'pdx1'
 
-/** Foto já reduzida no aparelho cabe folgada; acima disso é engano ou abuso.
- *  Para arquivo, dá uns 2,6 MB: relatório por profissional fica bem abaixo. */
+/** Foto já reduzida no aparelho cabe folgada; acima disso é engano ou abuso. */
 const MAX_BASE64 = 3_500_000
+/** Arquivo: uns 3,2 MB (o corpo do pedido na Vercel vai até 4,5 MB). */
+const MAX_BASE64_ARQUIVO = 4_400_000
 
 export async function POST(request: Request) {
   const quem = await quemEhDonoBm2()
@@ -41,10 +54,10 @@ export async function POST(request: Request) {
   if (ehArquivo) {
     const b64 = String(corpo.arquivo?.base64 ?? '').replace(/^data:[^,]+,/, '')
     if (!b64) return NextResponse.json({ error: 'Faltou o arquivo.' }, { status: 400 })
-    if (b64.length > MAX_BASE64) {
-      return NextResponse.json({ error: 'O arquivo é grande demais. Exporte só o relatório por profissional do mês, ou mande o print.' }, { status: 413 })
+    if (b64.length > MAX_BASE64_ARQUIVO) {
+      return NextResponse.json({ error: 'O arquivo passa de 3 MB. Exporte em Excel ou CSV (fica bem menor), ou um período menor.' }, { status: 413 })
     }
-    const lido = lerArquivoDoSistema(Buffer.from(b64, 'base64'))
+    const lido = await lerArquivoDoSistema(Buffer.from(b64, 'base64'))
     if (lido.tipo === 'erro') return NextResponse.json({ error: lido.mensagem }, { status: 400 })
     arquivo = lido
   } else if (ehFoto) {
@@ -66,6 +79,31 @@ export async function POST(request: Request) {
     .from('barbeiros').select('id, nome').eq('barbearia_id', b.id).eq('ativo', true).order('nome')
   const equipe = ((equipeRaw ?? []) as { id: string; nome: string }[])
   if (equipe.length === 0) return NextResponse.json({ error: 'Nenhum barbeiro ativo.' }, { status: 400 })
+
+  // Relatório longo: primeiro pela receita; se não der, em partes.
+  if (arquivo?.tipo === 'longo') {
+    const gasto = { modelo: '', entrada: 0, saida: 0 }
+    const somar = (u: UsoIa) => { gasto.modelo = u.modelo; gasto.entrada += u.entrada; gasto.saida += u.saida }
+    const usoGasto = (): UsoIa | null => (gasto.modelo ? { ...gasto } : null)
+
+    const pelaReceita = await lerPelaReceita(arquivo.linhas, !arquivo.pdf, equipe, sistema, somar)
+    if (pelaReceita) {
+      await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: usoGasto(), ok: true })
+      return NextResponse.json({
+        arquivoLido: { parte: pelaReceita, paginas: arquivo.paginas, linhas: arquivo.linhas.length },
+      })
+    }
+
+    const plano = dividirEmPartes(arquivo.linhas, equipe.map((p) => p.nome))
+    if (plano.partes.length > MAX_PARTES) {
+      await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: usoGasto(), ok: false })
+      return NextResponse.json({ error: 'Esse arquivo é grande demais para ler de uma vez. Exporte um período menor.' }, { status: 413 })
+    }
+    await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: usoGasto(), ok: true })
+    return NextResponse.json({
+      longo: { ...plano, paginas: arquivo.paginas, linhas: arquivo.linhas.length },
+    })
+  }
 
   const modo = b.modo_meta ?? 'comissao'
   const campos = {
@@ -106,5 +144,34 @@ export async function POST(request: Request) {
     }
     console.error('[bm2] erro na leitura:', e)
     return NextResponse.json({ error: 'Algo deu errado. Tente de novo.' }, { status: 500 })
+  }
+}
+
+/**
+ * Lê o relatório longo pela receita. Devolve null quando a receita não serve
+ * (formato sem colunas fixas, ou cobertura baixa): aí vai em partes.
+ */
+async function lerPelaReceita(
+  linhas: string[],
+  completarFim: boolean,
+  equipe: { id: string; nome: string }[],
+  sistema: string,
+  somar: (u: UsoIa) => void,
+): Promise<ParteLida | null> {
+  try {
+    const { receita, uso } = await lerReceitaDoArquivo({ sistema, amostra: amostraDoArquivo(linhas) })
+    somar(uso)
+    const res = aplicarReceita(linhas, receita, { completarFim })
+    if (res.linhas.length < LINHAS_MINIMAS || res.cobertura < COBERTURA_MINIMA) return null
+    let tipos = new Map<string, TipoItem>()
+    if (res.itensSemTipo.length > 0) {
+      const c = await classificarItens(res.itensSemTipo)
+      somar(c.uso)
+      tipos = c.tipos
+    }
+    return parteDaReceita(res, receita, equipe, tipos)
+  } catch (e) {
+    if (!(e instanceof ErroIa)) console.error('[bm2] receita do arquivo:', e)
+    return null
   }
 }

@@ -6,6 +6,9 @@ import { valorBase } from '@/lib/modoMeta'
 import { quemEhDonoBm2 } from '@/lib/bm2/servidor'
 import { lerFaixasDoMes, novasConquistas, textoConquista } from '@/lib/bm2/conquistasLancamento'
 import { avisarConquistas } from '@/lib/bm2/avisosServidor'
+import { registrarCurvaDoArquivo } from '@/lib/fotoDoDia'
+import { cicloDeData, hojeBrasil } from '@/lib/ciclo'
+import type { DiarioBarbeiro } from '@/lib/bm2/arquivoPartes'
 
 type Item = {
   barbeiro_id: string
@@ -29,6 +32,8 @@ export async function salvarLancamentoV2(
   atendimentosCasa: number,
   mes: number,
   ano: number,
+  /** Valor de cada dia que veio no arquivo do sistema (gráfico do mês). */
+  diario?: DiarioBarbeiro[],
 ): Promise<ResultadoSalvarV2> {
   const quem = await quemEhDonoBm2()
   if (!quem.ok) return { error: quem.erro }
@@ -37,6 +42,18 @@ export async function salvarLancamentoV2(
   const antes = await lerFaixasDoMes(db, b.id, mes, ano)
   const res = await definirAcumuladoMes(itens, faturamentoCasa, atendimentosCasa, mes, ano)
   if (res && 'error' in res && res.error) return { error: res.error }
+
+  if (Array.isArray(diario) && diario.length > 0) {
+    const diaFech = b.dia_fechamento ?? 1
+    const ciclo = cicloDeData(new Date(ano, mes - 1, diaFech, 12, 0, 0), diaFech)
+    await registrarCurvaDoArquivo(db, {
+      barbeariaId: b.id,
+      hoje: hojeBrasil(),
+      cicloInicioIso: ciclo.inicioIso,
+      cicloFimIso: ciclo.fimIso,
+      curva: diario.map((d) => ({ barbeiroId: String(d.barbeiro_id), pontos: Array.isArray(d.pontos) ? d.pontos : [] })),
+    })
+  }
 
   const depois = await lerFaixasDoMes(db, b.id, mes, ano)
   const conquistas = novasConquistas(antes, depois)

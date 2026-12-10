@@ -1,11 +1,12 @@
 'use client'
 
 /* eslint-disable @next/next/no-img-element */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { reais } from '@/lib/bm2/formato'
 import Avatar from '@/components/bm2/Avatar'
 import Icone from '@/components/bm2/Icone'
 import type { LeituraLancamento } from '@/lib/bm2/ia'
+import { juntarPartes, type DiarioBarbeiro, type ParteLida } from '@/lib/bm2/arquivoPartes'
 
 export type ComoSomar = 'dia' | 'mes'
 
@@ -69,8 +70,20 @@ async function reduzirFoto(arquivo: File): Promise<{ base64: string; tipo: 'imag
 
 const SISTEMAS = ['Agenda Serviço', 'AppBarber', 'Cash Barber', 'Outro'] as const
 
-/** O servidor aceita até ~2,6 MB; relatório por profissional fica bem abaixo. */
-const MAX_ARQUIVO = 2_500_000
+/** O servidor aceita até ~3,2 MB (o pedido vai até 4,5 MB em base64). */
+const MAX_ARQUIVO = 3_200_000
+/** Partes lidas ao mesmo tempo (o resto espera na fila). */
+const PARTES_JUNTAS = 3
+
+interface ArquivoLongo {
+  cabecalho: string
+  partes: { texto: string; contexto: string }[]
+  paginas: number | null
+  linhas: number
+}
+
+const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
+const NUM = new Intl.NumberFormat('pt-BR')
 const ACEITA_ARQUIVO = '.xlsx,.xls,.csv,.txt,.pdf,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel'
 
 const DICA_SISTEMA: Record<(typeof SISTEMAS)[number], string> = {
@@ -81,15 +94,19 @@ const DICA_SISTEMA: Record<(typeof SISTEMAS)[number], string> = {
 }
 
 export default function PainelIa({
-  modo, pessoas, exibeFat, exibeCom, lancouHojeTexto, aoAplicar,
+  modo, pessoas, exibeFat, exibeCom, base, ciclo, lancouHojeTexto, aoAplicar,
 }: {
   modo: 'falar' | 'foto'
   pessoas: PessoaPainel[]
   exibeFat: boolean
   exibeCom: boolean
+  base: 'faturamento' | 'comissao'
+  /** Mês do lançamento (para as datas do arquivo) e hoje. */
+  ciclo: { inicioIso: string; fimIso: string; anoRef: number; hojeIso: string }
   /** "hoje às 14:32" quando já houve lançamento hoje (para avisar no modo "do dia"). */
   lancouHojeTexto: string | null
-  aoAplicar: (leitura: LeituraLancamento, como: ComoSomar) => void
+  /** `diario`: acumulado por dia que veio do arquivo longo (curva do mês). */
+  aoAplicar: (leitura: LeituraLancamento, como: ComoSomar, diario?: DiarioBarbeiro[]) => void
 }) {
   const [como, setComo] = useState<ComoSomar>('dia')
   const [texto, setTexto] = useState('')
@@ -101,6 +118,10 @@ export default function PainelIa({
   const [lendo, setLendo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [leitura, setLeitura] = useState<LeituraLancamento | null>(null)
+  /** Relatório longo: partes lidas (a soma é refeita ao trocar "somar produtos"). */
+  const [partesLidas, setPartesLidas] = useState<{ partes: ParteLida[]; falhas: number; total: number; paginas: number | null } | null>(null)
+  const [progresso, setProgresso] = useState<{ feitas: number; total: number } | null>(null)
+  const [somarProdutos, setSomarProdutos] = useState(true)
   const reconhecedor = useRef<Reconhecedor | null>(null)
   const finalRef = useRef('')
 
@@ -117,6 +138,7 @@ export default function PainelIa({
   // mês; no "Falar" volta a escolha salva do dono.
   useEffect(() => {
     setLeitura(null)
+    setPartesLidas(null)
     setErro(null)
     if (modo === 'foto') {
       setComo('mes')
@@ -175,6 +197,7 @@ export default function PainelIa({
   async function escolherFoto(arquivo: File | undefined) {
     setErro(null)
     setLeitura(null)
+    setPartesLidas(null)
     if (!arquivo) return
     try {
       const f = await reduzirFoto(arquivo)
@@ -189,9 +212,10 @@ export default function PainelIa({
   async function escolherArquivo(f: File | undefined) {
     setErro(null)
     setLeitura(null)
+    setPartesLidas(null)
     if (!f) return
     if (f.size > MAX_ARQUIVO) {
-      setErro('O arquivo passa de 2,5 MB. Exporte só o relatório por profissional do mês.')
+      setErro('O arquivo passa de 3 MB. Exporte em Excel ou CSV (fica bem menor), ou um período menor.')
       return
     }
     try {
@@ -208,9 +232,60 @@ export default function PainelIa({
     }
   }
 
+  /**
+   * Relatório longo: manda as partes (poucas de cada vez), tenta de novo a que
+   * falhar e guarda o que voltou. A soma é feita aqui, por juntarPartes.
+   */
+  async function lerPartes(longo: ArquivoLongo) {
+    const total = longo.partes.length
+    const resultados: (ParteLida | null)[] = new Array(total).fill(null)
+    let proxima = 0
+    let feitas = 0
+    let parar: string | null = null
+    setProgresso({ feitas: 0, total })
+
+    const trabalhar = async () => {
+      while (proxima < total && !parar) {
+        const i = proxima++
+        for (let tentativa = 0; tentativa < 3 && !parar; tentativa++) {
+          try {
+            const r = await fetch('/api/bm2/ler-parte', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                texto: longo.partes[i].texto,
+                contexto: longo.partes[i].contexto,
+                cabecalho: longo.cabecalho,
+                sistema,
+                indice: i + 1,
+                total,
+              }),
+            })
+            const j = await r.json().catch(() => ({}))
+            if (r.ok && j.parte) { resultados[i] = j.parte as ParteLida; break }
+            // Limite do dia ou login: não adianta insistir.
+            if (r.status === 429 || r.status === 401 || r.status === 403) { parar = j.error ?? 'Não deu para continuar agora.'; break }
+            if (r.status < 500 && !j.tentarDeNovo) break
+          } catch { /* sem conexão: tenta de novo */ }
+          await esperar(1500 * (tentativa + 1))
+        }
+        feitas++
+        setProgresso({ feitas, total })
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(PARTES_JUNTAS, total) }, trabalhar))
+    setProgresso(null)
+
+    const lidas = resultados.filter((x): x is ParteLida => !!x)
+    if (parar && lidas.length < total) { setErro(parar); return }
+    if (lidas.length === 0) { setErro('Não deu para ler o arquivo agora. Tente de novo daqui a pouco.'); return }
+    setPartesLidas({ partes: lidas, falhas: total - lidas.length, total, paginas: longo.paginas })
+  }
+
   async function ler() {
     setErro(null)
     setLeitura(null)
+    setPartesLidas(null)
     reconhecedor.current?.stop()
     setLendo(true)
     try {
@@ -225,6 +300,15 @@ export default function PainelIa({
         setErro(j.error ?? 'Não deu para ler agora. Tente de novo.')
         return
       }
+      if (j.arquivoLido?.parte) {
+        // Lido pelo código com a receita da IA: uma parte só, já completa.
+        setPartesLidas({ partes: [j.arquivoLido.parte as ParteLida], falhas: 0, total: 1, paginas: j.arquivoLido.paginas ?? null })
+        return
+      }
+      if (j.longo) {
+        await lerPartes(j.longo as ArquivoLongo)
+        return
+      }
       setLeitura(j.leitura as LeituraLancamento)
     } catch {
       setErro('Sem conexão. Tente de novo.')
@@ -232,6 +316,30 @@ export default function PainelIa({
       setLendo(false)
     }
   }
+
+  // Relatório longo: soma no aparelho (refeita ao trocar "somar produtos").
+  const chaveEquipe = pessoas.map((p) => `${p.id}:${p.nome}`).join('|')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const equipe = useMemo(() => pessoas.map((p) => ({ id: p.id, nome: p.nome })), [chaveEquipe])
+  const juntado = useMemo(() => {
+    if (!partesLidas) return null
+    const j = juntarPartes(partesLidas.partes, {
+      equipe,
+      campos: { faturamento: exibeFat, comissao: exibeCom, principal: base },
+      somarProdutos,
+      ciclo: { inicioIso: ciclo.inicioIso, fimIso: ciclo.fimIso },
+      anoRef: ciclo.anoRef,
+      hojeIso: ciclo.hojeIso,
+    })
+    if (partesLidas.falhas > 0) {
+      j.leitura.aviso = `${partesLidas.falhas} de ${partesLidas.total} partes do arquivo não foram lidas: os números podem estar menores. Leia de novo se puder. ${j.leitura.aviso}`.trim()
+    }
+    return j
+  }, [partesLidas, somarProdutos, equipe, exibeFat, exibeCom, base, ciclo.inicioIso, ciclo.fimIso, ciclo.anoRef, ciclo.hojeIso])
+  const leituraMostrada = juntado?.leitura ?? leitura
+  const resumo = juntado?.resumo ?? null
+  const temProdutos = !!resumo?.barbeiros.some((x) => x.produtos > 0)
+  const temAssinaturas = !!resumo?.barbeiros.some((x) => x.assinaturas > 0)
 
   const pessoaPor = new Map(pessoas.map((p) => [p.id, p]))
   const podeLer = !lendo && (modo === 'foto' ? !!(foto || arquivo) : texto.trim().length >= 3)
@@ -333,13 +441,13 @@ export default function PainelIa({
                 <p className="truncate text-[14px] font-semibold">{arquivo.nome}</p>
                 <p className="text-[12px] text-b2-suave">{arquivo.tamanho < 1024 * 1024 ? `${Math.max(1, Math.round(arquivo.tamanho / 1024))} KB` : `${(arquivo.tamanho / 1024 / 1024).toFixed(1).replace('.', ',')} MB`}</p>
               </div>
-              <button type="button" onClick={() => setArquivo(null)} className="min-h-[40px] px-2 text-[13px] font-semibold text-b2-suave" aria-label="Tirar o arquivo">
+              <button type="button" onClick={() => { setArquivo(null); setPartesLidas(null) }} className="min-h-[40px] px-2 text-[13px] font-semibold text-b2-suave" aria-label="Tirar o arquivo">
                 <Icone nome="fechar" tamanho={18} />
               </button>
             </div>
           ) : (
             <p className="text-[13px] leading-snug text-b2-suave">
-              Mande o print do relatório por profissional ou o arquivo que o sistema exporta (Excel, CSV ou PDF), com cada barbeiro e o total dele.
+              Mande o print do relatório por profissional ou o arquivo que o sistema exporta (Excel, CSV ou PDF). Pode ser o relatório completo, com cada atendimento: o BarberMeta lê todas as páginas e soma.
             </p>
           )}
         </div>
@@ -347,7 +455,7 @@ export default function PainelIa({
 
       <button type="button" className="b2-botao w-full" disabled={!podeLer} onClick={ler}>
         {lendo ? (
-          <><span className="b2-girar inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent" aria-hidden />Lendo os números…</>
+          <><span className="b2-girar inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent" aria-hidden />{progresso ? `Lendo parte ${Math.min(progresso.feitas + 1, progresso.total)} de ${progresso.total}…` : arquivo ? 'Lendo o arquivo…' : 'Lendo os números…'}</>
         ) : (
           <><Icone nome="brilho" tamanho={18} />{modo === 'foto' ? (arquivo ? 'Ler o arquivo' : 'Ler o print') : 'Entender os números'}</>
         )}
@@ -359,14 +467,67 @@ export default function PainelIa({
         </p>
       )}
 
-      {leitura && (
+      {progresso && (
+        <div className="space-y-1.5" aria-live="polite">
+          <div className="h-2 overflow-hidden rounded-full bg-b2-sup2" role="progressbar" aria-valuemin={0} aria-valuemax={progresso.total} aria-valuenow={progresso.feitas} aria-label="Leitura do arquivo">
+            <div className="h-full rounded-full bg-b2-ouro transition-all" style={{ width: `${Math.round((progresso.feitas / progresso.total) * 100)}%` }} />
+          </div>
+          <p className="text-[12px] text-b2-suave">Arquivo grande: lendo em {progresso.total} partes. Leva uns segundos por parte, pode deixar a tela aberta.</p>
+        </div>
+      )}
+
+      {leituraMostrada && (
         <div className="space-y-3" aria-live="polite">
           <h3 className="text-[15px] font-bold">Confira o que a IA entendeu</h3>
-          {leitura.itens.length === 0 ? (
+          {resumo && partesLidas && (
+            <div className="space-y-2.5 rounded-xl border border-b2-borda p-3">
+              <div>
+                <p className="text-[14px] font-semibold">Resumo do arquivo</p>
+                <p className="text-[12px] text-b2-suave">
+                  {[
+                    resumo.periodo || null,
+                    partesLidas.paginas ? `${partesLidas.paginas} páginas` : null,
+                    `${NUM.format(resumo.linhas)} linhas lidas`,
+                  ].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              {temProdutos && (
+                <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3 rounded-xl bg-b2-sup2 px-3">
+                  <span className="text-[13px]">Somar produtos no faturamento</span>
+                  <input type="checkbox" className="h-5 w-5 accent-[var(--b2-ouro,#e8b923)]" checked={somarProdutos} onChange={(e) => setSomarProdutos(e.target.checked)} />
+                </label>
+              )}
+              <ul className="divide-y divide-b2-borda">
+                {resumo.barbeiros.map((x) => (
+                  <li key={x.barbeiro_id} className="py-2">
+                    <p className="text-[14px] font-semibold">{x.nome}</p>
+                    <p className="b2-num text-[12px] leading-snug text-b2-suave">
+                      {[
+                        `Serviços ${reais(x.servicos)}`,
+                        temProdutos ? `Produtos ${reais(x.produtos)}` : null,
+                        temAssinaturas ? `Assinaturas ${reais(x.assinaturas)}` : null,
+                      ].filter(Boolean).join(' · ')}
+                    </p>
+                    <p className="b2-num text-[12px] leading-snug text-b2-suave">
+                      {[
+                        x.linhasServico ? `${x.linhasServico} serviços` : null,
+                        x.linhasServico && x.servicos ? `ticket ${reais(x.servicos / x.linhasServico)}` : null,
+                        x.dias ? `${x.dias} ${x.dias === 1 ? 'dia' : 'dias'} com movimento` : null,
+                      ].filter(Boolean).join(' · ')}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              {(juntado?.diario.length ?? 0) > 0 && (
+                <p className="text-[12px] text-b2-suave">Ao salvar, o gráfico do mês também recebe o valor de cada dia que veio no arquivo.</p>
+              )}
+            </div>
+          )}
+          {leituraMostrada.itens.length === 0 ? (
             <p className="text-[14px] text-b2-suave">Não achei números de ninguém da equipe. Tente falar o nome e o valor, um de cada vez.</p>
           ) : (
             <ul className="space-y-2">
-              {leitura.itens.map((it) => {
+              {leituraMostrada.itens.map((it) => {
                 const p = pessoaPor.get(it.barbeiro_id)
                 if (!p) return null
                 const linhas: string[] = []
@@ -392,22 +553,22 @@ export default function PainelIa({
               })}
             </ul>
           )}
-          {(leitura.casa.faturamento != null || leitura.casa.atendimentos != null) && (
+          {(leituraMostrada.casa.faturamento != null || leituraMostrada.casa.atendimentos != null) && (
             <p className="rounded-xl bg-b2-sup2 px-3 py-2.5 text-[14px]">
-              Total da casa: {leitura.casa.faturamento != null && <span className="b2-num font-semibold">{reais(leitura.casa.faturamento)}</span>}
-              {leitura.casa.atendimentos != null && <span className="b2-num"> · {leitura.casa.atendimentos} atendimentos</span>}
+              Total da casa: {leituraMostrada.casa.faturamento != null && <span className="b2-num font-semibold">{reais(leituraMostrada.casa.faturamento)}</span>}
+              {leituraMostrada.casa.atendimentos != null && <span className="b2-num"> · {leituraMostrada.casa.atendimentos} atendimentos</span>}
             </p>
           )}
-          {leitura.nao_entendi.length > 0 && (
-            <p className="text-[13px] text-b2-alerta-texto">Não achei na equipe: {leitura.nao_entendi.map((n) => `"${n}"`).join(', ')}. Confira e digite esses à mão.</p>
+          {leituraMostrada.nao_entendi.length > 0 && (
+            <p className="text-[13px] text-b2-alerta-texto">Não achei na equipe: {leituraMostrada.nao_entendi.map((n) => `"${n}"`).join(', ')}. Confira e digite esses à mão.</p>
           )}
-          {leitura.aviso && <p className="text-[13px] text-b2-suave">{leitura.aviso}</p>}
-          {leitura.itens.length > 0 && (
+          {leituraMostrada.aviso && <p className="text-[13px] text-b2-suave">{leituraMostrada.aviso}</p>}
+          {leituraMostrada.itens.length > 0 && (
             <div className="grid grid-cols-[1fr_auto] gap-2">
-              <button type="button" className="b2-botao" onClick={() => aoAplicar(leitura, como)}>
+              <button type="button" className="b2-botao" onClick={() => aoAplicar(leituraMostrada, como, juntado?.diario)}>
                 <Icone nome="ok" tamanho={18} />Colocar no lançamento
               </button>
-              <button type="button" className="b2-botao-2 px-4" onClick={() => setLeitura(null)}>Descartar</button>
+              <button type="button" className="b2-botao-2 px-4" onClick={() => { setLeitura(null); setPartesLidas(null) }}>Descartar</button>
             </div>
           )}
           <p className="text-[12px] text-b2-fraco">Nada é salvo ainda. Você confere os campos e toca em Salvar.</p>
