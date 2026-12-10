@@ -44,6 +44,7 @@ function atualizar() {
   revalidatePath('/admin/vendas', 'layout')
   revalidatePath('/v2/fire', 'layout')
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
 }
 
 async function registrar(a: Admin, d: { usuarioId: string | null; email: string; barbeariaId?: string | null; acao: 'central_app' | 'central_mentorado' | 'conceder_plus' | 'revogar_plus'; origem?: string | null; expiraEm?: string | null; detalhe: Record<string, unknown> }) {

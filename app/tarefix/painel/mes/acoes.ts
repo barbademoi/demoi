@@ -34,5 +34,6 @@ export async function fecharMes(anoMes: string): Promise<Resultado> {
   )
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }

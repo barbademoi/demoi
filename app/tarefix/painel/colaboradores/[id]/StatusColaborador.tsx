@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Erro, Interruptor, Modal, useAcao } from '@/components/tarefix/ui'
 import { definirAtivo, excluirColaborador } from '../acoes'
+import { noPainelAtual } from '@/lib/tarefix/rotaV2'
 
 export function StatusColaborador({ id, nome, ativo }: { id: string; nome: string; ativo: boolean }) {
   const router = useRouter()
@@ -47,7 +48,7 @@ export function StatusColaborador({ id, nome, ativo }: { id: string; nome: strin
             if (!confere) return
             exclusao.rodar(() => excluirColaborador(id), () => {
               setAberto(false)
-              router.replace('/tarefix/painel/colaboradores')
+              router.replace(noPainelAtual('/tarefix/painel/colaboradores'))
               router.refresh()
             })
           }}

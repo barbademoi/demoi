@@ -400,3 +400,72 @@ html[data-b2-tema='claro'] .bm2 .fire-v2 :is(.btn-primary, .tf-botao, .b2-botao)
 .bm2 .fire-v2 .bm-theme :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline-color: rgb(var(--b2-ouro-texto)); }
 /* "vence" (âmbar) não pode se confundir com "ligado" quando o metal é ouro. */
 .bm2 .fire-v2 :is(.bg-amber-300, .bg-amber-400) { background-color: rgb(var(--b2-alerta)); }
+
+/*
+ * ── Tarefix e Extrafix dentro do 2.0 (.tf-v2) ───────────────────────────
+ * As mesmas telas do painel do Tarefix: as cores delas são variáveis --tf-*,
+ * que aqui viram as do 2.0 (grafite + o metal da barbearia).
+ */
+.bm2 .tf-v2 {
+  --tf-fundo: var(--b2-fundo);
+  --tf-card: var(--b2-sup);
+  --tf-texto: var(--b2-texto);
+  --tf-suave: var(--b2-suave);
+  --tf-borda: var(--b2-borda);
+  --tf-marca: var(--b2-ouro);
+  --tf-marca-forte: var(--b2-ouro-dado);
+  --tf-marca-clara: var(--b2-sup3);
+  --tf-marca-texto: var(--b2-ouro-texto);
+  --tf-metal: linear-gradient(180deg, var(--b2-m1) 0%, var(--b2-m2) 44%, var(--b2-m2) 60%, var(--b2-m3) 100%);
+  color: rgb(var(--b2-texto));
+}
+.bm2 .tf-v2 .tf-cartao {
+  border-color: rgb(var(--b2-borda));
+  border-radius: 20px;
+  background:
+    linear-gradient(90deg, transparent 12%, rgb(var(--b2-fio) / 0.16) 50%, transparent 88%) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgb(var(--b2-cartao-1)), rgb(var(--b2-cartao-2)));
+  box-shadow: inset 0 1px 0 rgb(var(--b2-fio) / 0.03), 0 10px 30px -18px rgb(0 0 0 / 0.6);
+}
+html[data-b2-tema='claro'] .bm2 .tf-v2 .tf-cartao { box-shadow: 0 1px 2px rgb(17 20 26 / 0.05), 0 8px 24px -16px rgb(17 20 26 / 0.18); }
+/* botões e selos na cor da marca: metal, com o texto escuro de cima do metal */
+.bm2 .tf-v2 .tf-botao,
+.bm2 .tf-v2 .bg-tf-marca {
+  background-image: var(--tf-metal);
+  color: rgb(var(--b2-sobre-ouro));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 8px 22px -8px rgb(var(--b2-ouro) / 0.35);
+}
+.bm2 .tf-v2 .tf-botao:hover { filter: brightness(1.06); }
+.bm2 .tf-v2 .bg-tf-marca [class*='text-white'] { color: rgb(var(--b2-sobre-ouro) / 0.9); }
+.bm2 .tf-v2 .tf-botao2 { background-color: rgb(var(--b2-sup2)); }
+.bm2 .tf-v2 .tf-campo { background-color: rgb(var(--b2-sup2)); border-radius: 12px; }
+.bm2 .tf-v2 h1 { font-family: var(--b2-fonte-titulo), var(--font-inter), system-ui, sans-serif; letter-spacing: -0.02em; }
+.bm2 .tf-v2 :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline-color: rgb(var(--b2-ouro-texto)); }
+/* telas do Tarefix com fundo de tela cheia: aqui o fundo é o do 2.0 */
+.bm2 .tf-v2 .min-h-dvh { min-height: 0; }
+/* Extrafix: o verde da marca vira o metal da barbearia (o preto dos avisos fica) */
+.bm2 .tf-v2 .text-\[\#0E7A3B\] { color: rgb(var(--b2-ouro-texto)); }
+/* neon e verde-claro ficam sobre fundo escuro: metal claro (nos dois temas) */
+.bm2 .tf-v2 .text-\[\#39FF14\] { color: var(--b2-m1); }
+.bm2 .tf-v2 .border-\[\#0E7A3B\] { border-color: rgb(var(--b2-ouro) / 0.6); }
+.bm2 .tf-v2 .border-\[\#39FF14\] { border-color: rgb(var(--b2-ouro)); }
+.bm2 .tf-v2 :is(.bg-\[\#0E7A3B\], .bg-\[\#39FF14\]) {
+  background-color: rgb(var(--b2-ouro));
+  background-image: var(--tf-metal);
+  color: rgb(var(--b2-sobre-ouro));
+}
+.bm2 .tf-v2 :is(.bg-\[\#0E7A3B\], .bg-\[\#39FF14\]) :is([class*='text-white'], .text-\[\#0B0B0C\]) { color: rgb(var(--b2-sobre-ouro) / 0.9); }
+.bm2 .tf-v2 :is(.bg-\[\#0E7A3B\], .bg-\[\#39FF14\]).text-white { color: rgb(var(--b2-sobre-ouro)); }
+.bm2 .tf-v2 .from-\[\#0E7A3B\] { --tw-gradient-from: var(--b2-m3) var(--tw-gradient-from-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.bm2 .tf-v2 .to-\[\#39FF14\] { --tw-gradient-to: var(--b2-m1) var(--tw-gradient-to-position); }
+.bm2 .tf-v2 .text-\[\#b9ffb0\] { color: var(--b2-m2); }
+/* cartões verdes escuros (total do dia, atalho de vendas): grafite com o número em metal */
+.bm2 .tf-v2 [style*='#12451a'] {
+  background: radial-gradient(circle at 25% 20%, #2b303a 0%, #181b21 58%, #0e1014 100%) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 12px 30px -18px rgb(0 0 0 / 0.7);
+}
+.bm2 .tf-v2 [style*='57,255,20'] { color: var(--b2-m1) !important; text-shadow: 0 0 18px rgb(var(--b2-ouro) / 0.4) !important; }
+/* o topo próprio das telas do Extrafix (logo + abas) repetiria o da casca do 2.0 */
+.bm2 .tf-v2 .xf-cabecalho { display: none; }
+.bm2 .tf-v2 :is(.bg-\[\#0E7A3B\]\/10, .bg-\[\#0E7A3B\]\/5) { background-color: rgb(var(--b2-ouro) / 0.12); }
+.bm2 .tf-v2 :is(.border-\[\#0E7A3B\]\/30, .border-\[\#0E7A3B\]\/40, .border-\[\#39FF14\]\/50) { border-color: rgb(var(--b2-ouro) / 0.4); }

@@ -32,7 +32,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     if (!u) return res
     if (u.vencida) {
       // venceu: não abre; vai para Unidades com a renovação
-      const r = NextResponse.redirect(new URL('/tarefix/painel/unidades?renovar=1', req.url))
+      const unidades = para.startsWith('/v2/') ? '/v2/tarefix/unidades?renovar=1' : '/tarefix/painel/unidades?renovar=1'
+      const r = NextResponse.redirect(new URL(unidades, req.url))
       r.headers.set('Cache-Control', 'no-store')
       return r
     }

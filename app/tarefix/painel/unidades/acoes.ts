@@ -22,6 +22,7 @@ export async function adicionarUnidade(dados: { nome: string; copiar: boolean })
   const r = await criarUnidade({ principalId: s.principalId, nome: dados?.nome, copiar: !!dados?.copiar, copiarDe: s.empresa.id })
   if (!r.ok) return r
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true, id: r.id }
 }
 
@@ -38,5 +39,6 @@ export async function renomearUnidade(dados: { id: string; nome: string }): Prom
   const { error } = await db.from('empresas').update({ nome: v.nome }).eq('id', dados.id)
   if (error) return { ok: false, erro: error.message }
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }

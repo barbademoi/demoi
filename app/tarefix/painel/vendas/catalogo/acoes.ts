@@ -34,6 +34,7 @@ type SessaoDb = Extract<Awaited<ReturnType<typeof donoOuErro>>, { db: unknown }>
 function revalidar() {
   revalidatePath('/tarefix/painel/vendas/catalogo')
   revalidatePath('/tarefix/painel/plano-vendas')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
 }
 
 /**

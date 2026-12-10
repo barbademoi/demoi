@@ -6,6 +6,7 @@ import { useState, useTransition } from 'react'
 import { Avatar, Erro, Modal, Rotulo, Titulo, Vazio } from '@/components/tarefix/ui'
 import { criarColaborador } from './acoes'
 import { DICAS } from '@/components/tarefix/dicas'
+import { noPainelAtual } from '@/lib/tarefix/rotaV2'
 
 type Item = { id: string; nome: string; foto_url: string | null; funcao_id: string | null; ativo: boolean }
 type FuncaoItem = { id: string; nome: string; ativo: boolean }
@@ -73,7 +74,7 @@ export function ListaColaboradores({ colaboradores, funcoes, comFuncoes = true }
             iniciar(async () => {
               const r = await criarColaborador({ nome, funcao_id: funcaoId || null, pin })
               if (!r.ok) return setErro(r.erro)
-              router.push(`/tarefix/painel/colaboradores/${r.id}?novo=1`)
+              router.push(noPainelAtual(`/tarefix/painel/colaboradores/${r.id}?novo=1`))
             })
           }}
         >

@@ -26,6 +26,7 @@ export async function salvarEmpresa(d: {
     .eq('id', s.empresa.id)
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -54,6 +55,7 @@ export async function salvarBonus(d: {
     )
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -66,5 +68,6 @@ export async function salvarPessoal(d: ConfigPessoal): Promise<Resultado> {
   const { error } = await s.db.from('empresas').update({ pessoal: cfg }).eq('id', s.empresa.id)
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }

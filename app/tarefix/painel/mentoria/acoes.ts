@@ -19,6 +19,7 @@ async function admin() {
 
 function revalidar() {
   revalidatePath('/tarefix/painel/mentoria', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
 }
 
 const novoToken = () => (randomUUID() + randomUUID()).replace(/-/g, '')

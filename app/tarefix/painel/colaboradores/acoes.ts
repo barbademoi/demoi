@@ -19,6 +19,7 @@ async function semVagaNaEquipe(s: SessaoDono, ignorarId?: string): Promise<strin
 function revalidar(id?: string) {
   revalidatePath('/tarefix/painel', 'layout')
   if (id) revalidatePath(`/tarefix/painel/colaboradores/${id}`)
+  revalidatePath('/v2', 'layout') // as mesmas telas dentro do BarberMeta 2.0
 }
 
 export async function criarColaborador(dados: {

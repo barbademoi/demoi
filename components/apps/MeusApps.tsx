@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { IconeApp, Cadeado } from './IconeApp'
 import { medirOferta, useMeusApps } from './cliente'
@@ -47,14 +48,25 @@ const ESTILO: Record<Tema, { titulo: string; linha: string; aqui: string; suave:
   },
 }
 
+/** No BarberMeta 2.0 os três apps abrem lá dentro. */
+const LINK_V2: Record<AppId, string> = { barbermeta: '/v2', tarefix: '/v2/tarefix', extrafix: '/v2/extrafix' }
+
 /** No painel do Tarefix com os dois apps, a parte de vendas é o Extrafix. */
-function ondeDeVerdade(onde: AppId, pathname: string, tem: AppsDaConta): AppId {
+function ondeDeVerdade(onde: AppId, pathname: string, tem: AppsDaConta, tema: Tema): AppId {
+  // 2.0: o app aberto é o do endereço (/v2/tarefix, /v2/extrafix); conta só
+  // Extrafix também abre equipe e ajustes por /v2/tarefix
+  if (tema === 'b2') {
+    if (pathname === LINK_V2.extrafix || pathname.startsWith(`${LINK_V2.extrafix}/`)) return 'extrafix'
+    if (pathname === LINK_V2.tarefix || pathname.startsWith(`${LINK_V2.tarefix}/`)) return tem.tarefix || !tem.extrafix ? 'tarefix' : 'extrafix'
+    return 'barbermeta'
+  }
   if (onde === 'barbermeta' || !(tem.tarefix && tem.extrafix)) return onde
   return pathname.startsWith('/tarefix/painel/vendas') || pathname.startsWith('/tarefix/painel/plano-vendas') ? 'extrafix' : 'tarefix'
 }
 
 /** Para onde cada app leva: abre o que tem; o que falta leva para conhecer. */
-function destino(app: AppId, sit: ReturnType<typeof situacaoDoApp>, tem: AppsDaConta, onde: AppId): string {
+function destino(app: AppId, sit: ReturnType<typeof situacaoDoApp>, tem: AppsDaConta, onde: AppId, tema?: Tema): string {
+  if (tema === 'b2' && (sit === 'tem' || sit === 'aqui')) return LINK_V2[app]
   return sit === 'tem' ? LINK_ABRIR[app] : sit === 'analise' ? '/dashboard/tarefix' : linkConhecer(app, tem, 'menu', onde)
 }
 
@@ -123,13 +135,31 @@ function Linhas({ onde, tema, tem, aoNavegar, comResumo = false }: { onde: AppId
             {!embaixo && direita}
           </>
         )
+        // 2.0: o app aberto também é link (volta para o início dele)
+        if (sit === 'aqui' && tema === 'b2')
+          return (
+            <li key={app}>
+              <Link href={LINK_V2[app]} className={s.aqui} aria-current="page" onClick={() => aoNavegar?.()}>
+                {conteudo(<span className={`text-[11px] font-semibold ${s.suave}`}>aqui</span>)}
+              </Link>
+            </li>
+          )
         if (sit === 'aqui')
           return (
             <li key={app} className={s.aqui} aria-current="page">
               {conteudo(<span className={`text-[11px] font-semibold ${s.suave}`}>aqui</span>)}
             </li>
           )
-        const href = destino(app, sit, tem, onde)
+        const href = destino(app, sit, tem, onde, tema)
+        // 2.0: os apps que a conta tem abrem dentro do 2.0 (sem recarregar)
+        if (tema === 'b2' && sit === 'tem')
+          return (
+            <li key={app}>
+              <Link href={href} className={s.linha} onClick={() => aoNavegar?.()}>
+                {conteudo(<span className={`text-xs font-semibold ${s.suave}`}>Abrir ›</span>)}
+              </Link>
+            </li>
+          )
         const direita =
           sit === 'tem' ? (
             <span className={`text-xs font-semibold ${s.suave}`}>Abrir ›</span>
@@ -168,7 +198,7 @@ export default function MeusApps({ onde, tema, tem, variante = 'lista', aoNavega
   const s = ESTILO[tema]
 
   if (!apps) return null
-  const aqui = ondeDeVerdade(onde, pathname, apps)
+  const aqui = ondeDeVerdade(onde, pathname, apps, tema)
 
   if (variante === 'faixa') return <Faixa onde={aqui} tem={apps} />
 

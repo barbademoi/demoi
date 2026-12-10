@@ -35,6 +35,7 @@ export async function reprovarTarefa(id: string, motivo: string): Promise<Result
     })
   }
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -52,6 +53,7 @@ export async function restaurarTarefa(id: string): Promise<Resultado> {
     .eq('status', 'reprovada')
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -62,6 +64,7 @@ export async function decidirExtra(id: string, decisao: 'aprovada' | 'recusada')
   const { error } = await s.db.from('extras').update({ status: decisao }).eq('id', id)
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 
@@ -71,5 +74,6 @@ export async function marcarAvisosLidos(): Promise<Resultado> {
   const { error } = await s.db.from('avisos').update({ lido: true }).eq('empresa_id', s.empresa.id).eq('lido', false)
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }

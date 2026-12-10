@@ -22,6 +22,7 @@ import {
   type AppUnidade,
 } from '@/lib/tarefix/unidades'
 import { adicionarUnidade, renomearUnidade } from './acoes'
+import { noPainelAtual } from '@/lib/tarefix/rotaV2'
 
 export type ResumoUnidade = {
   id: string
@@ -137,12 +138,12 @@ export function UnidadesCliente({
   function fecharNova() {
     setNova(false)
     acao.setErro(null)
-    if (abrirNova) router.replace('/tarefix/painel/unidades')
+    if (abrirNova) router.replace(noPainelAtual('/tarefix/painel/unidades'))
   }
 
   function fecharRenovar() {
     setRenovar(false)
-    if (abrirRenovar) router.replace('/tarefix/painel/unidades')
+    if (abrirRenovar) router.replace(noPainelAtual('/tarefix/painel/unidades'))
   }
 
   /** Abre a renovação (com esta unidade marcada, ou as que estão vencendo). */
@@ -163,7 +164,7 @@ export function UnidadesCliente({
         return r
       },
       // abre a unidade nova neste aparelho, já no cadastro da equipe
-      () => window.location.assign(urlDaUnidade(id, '/tarefix/painel/colaboradores'))
+      () => window.location.assign(urlDaUnidade(id, noPainelAtual('/tarefix/painel/colaboradores')))
     )
   }
 

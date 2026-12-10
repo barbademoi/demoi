@@ -37,6 +37,7 @@ export async function salvarTiposPush(tipos: Partial<Record<TipoPush, boolean>>)
   const { error } = await s.db.from('empresas').update({ push_tipos: limpo }).eq('id', s.empresa.id)
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
+  revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
   return { ok: true }
 }
 

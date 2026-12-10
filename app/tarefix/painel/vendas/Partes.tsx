@@ -19,8 +19,9 @@ const ABAS = [
 
 /** Título do módulo + abas Hoje | Mês | Planos. */
 export function CabecalhoVendas({ aba }: { aba: (typeof ABAS)[number]['id'] }) {
+  // xf-cabecalho: dentro do BarberMeta 2.0 o topo e as abas já são os da casca (some lá)
   return (
-    <>
+    <div className="xf-cabecalho">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="xf-logo-modulo">
           <LogoExtrafix tamanho={30} sobre="claro" />
@@ -46,7 +47,7 @@ export function CabecalhoVendas({ aba }: { aba: (typeof ABAS)[number]['id'] }) {
           </Link>
         ))}
       </nav>
-    </>
+    </div>
   )
 }
 
