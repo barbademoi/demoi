@@ -1,8 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "BarberMeta — Atualizar infos (Agenda Serviço)",
-  "version": "1.5.0",
-  "description": "Pega o relatório do Agenda Serviço (usando a sessão que já está logada no seu navegador) e envia pro BarberMeta. Uso próprio, sem senha.",
+  "name": "BarberMeta: Agenda Serviço",
+  "version": "2.0.0",
+  "description": "Leva o faturamento e a comissão de cada barbeiro do Agenda Serviço para o BarberMeta, com um clique. Sem senha.",
+  "homepage_url": "https://barbermeta.com.br/extensao",
+  "icons": {
+    "16": "icones/16.png",
+    "32": "icones/32.png",
+    "48": "icones/48.png",
+    "128": "icones/128.png"
+  },
   "permissions": [
     "activeTab",
     "scripting",
@@ -14,8 +21,26 @@
     "https://*.barbermeta.com.br/*",
     "https://agendas.link/*"
   ],
+  "background": {
+    "service_worker": "fundo.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://barbermeta.com.br/*",
+        "https://*.barbermeta.com.br/*"
+      ],
+      "js": ["ponte.js"],
+      "run_at": "document_start"
+    }
+  ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Atualizar infos no BarberMeta"
+    "default_title": "Atualizar infos no BarberMeta",
+    "default_icon": {
+      "16": "icones/16.png",
+      "32": "icones/32.png",
+      "48": "icones/48.png"
+    }
   }
 }

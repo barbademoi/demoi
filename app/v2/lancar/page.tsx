@@ -8,8 +8,9 @@ import { lerBarbeariaDoUsuario } from '@/lib/bm2/dono'
 import { temIa } from '@/lib/bm2/ia'
 import Cabecalho from '@/components/bm2/Cabecalho'
 import LancarCliente, { type BarbeiroLancar } from './LancarCliente'
+import AgendaNoLancar from './AgendaNoLancar'
 
-export default async function LancarV2() {
+export default async function LancarV2({ searchParams }: { searchParams?: { atualizado?: string } }) {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?proximo=/v2/lancar')
@@ -59,15 +60,23 @@ export default async function LancarV2() {
     ? `hoje às ${new Date(ultimo).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}`
     : null
 
+  const hojeIso = diaIso(hojeBrasil())
   const meta = metaRaw as { id: string; faturamento_acumulado: number | null; numero_atendimentos: number | null } | null
 
   return (
     <main className="b2-entra b2-leitura">
       <Cabecalho titulo="Lançar" subtitulo={`Total do mês até agora · ${ciclo.label}`} voltar="/v2" />
+      {!trava.fechado && (
+        <div className="mb-4">
+          <AgendaNoLancar ciclo={{ inicioIso: ciclo.inicioIso, ateIso: hojeIso < ciclo.fimIso ? hojeIso : ciclo.fimIso }} />
+        </div>
+      )}
       <LancarCliente
+        // Muda depois de salvar pelo Agenda Serviço: a lista recomeça com os números novos.
+        key={searchParams?.atualizado ?? 'lancar'}
         mes={mes}
         ano={ano}
-        ciclo={{ inicioIso: ciclo.inicioIso, fimIso: ciclo.fimIso, anoRef: ano, hojeIso: diaIso(hojeBrasil()) }}
+        ciclo={{ inicioIso: ciclo.inicioIso, fimIso: ciclo.fimIso, anoRef: ano, hojeIso }}
         fechado={trava.fechado}
         temMeta={!!meta}
         exibeFat={mostraFaturamento(b.modo_meta ?? 'comissao')}

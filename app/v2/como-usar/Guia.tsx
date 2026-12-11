@@ -165,8 +165,12 @@ export default function GuiaComoUsar() {
             <p>
               Em todos os jeitos, os números aparecem para você <b>conferir antes de salvar</b>. Nada entra sem você confirmar. O arquivo que funciona melhor é o relatório de vendas ou comissões por profissional do período.
             </p>
+            <p>
+              <b>Usa o Agenda Serviço?</b> Com a extensão do BarberMeta no Chrome do computador, o botão <b>Atualizar do Agenda Serviço</b> aparece no topo do Lançar: ela abre o relatório, lê os números e você confere antes de salvar. Sem passar a sua senha.
+            </p>
             <p>Quando alguém passa de faixa, a tela comemora e o barbeiro recebe um aviso no celular, se tiver ligado os avisos.</p>
             <Abrir href="/v2/lancar">Abrir Lançar</Abrir>
+            <Abrir href="/v2/conectar/agenda-servico">Conectar o Agenda Serviço</Abrir>
           </Bloco>
 
           <Bloco secao={SECOES[3]}>

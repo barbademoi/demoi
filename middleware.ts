@@ -107,7 +107,11 @@ export function classificar(pathname: string): Rota {
     pathname === '/extra' ||
     pathname.startsWith('/extra/') ||
     // Link curto do Demôi Fire: conta o clique e manda para o destino.
-    pathname.startsWith('/l/')
+    pathname.startsWith('/l/') ||
+    // Extensão do Agenda Serviço: página e política de privacidade (pedidas
+    // pela Chrome Web Store) e o zip para instalar sem a loja.
+    pathname === '/extensao' ||
+    pathname.startsWith('/extensao/')
 
   return { publica, login, onboarding: pathname.startsWith('/onboarding') }
 }
