@@ -992,6 +992,19 @@
     }
     return null
   }
+  // "Contratos" pode vir com ícone, contador ("Contratos (12)") ou só no
+  // endereço do link. Procura pelo texto e depois pelo endereço.
+  function linkContratos(doc, base) {
+    const exato = linkPorTexto(doc, /^contratos?$/i, base)
+    if (exato) return exato
+    for (const a of doc.querySelectorAll('a[href]')) {
+      const t = (a.textContent || '').replace(/\s+/g, ' ').trim()
+      const h = a.getAttribute('href') || ''
+      if (/^(#|javascript:)/i.test(h)) continue
+      if (/\bcontratos?\b/i.test(t) || /contrat/i.test(h)) { try { return new URL(h, base).href } catch { /* ignora */ } }
+    }
+    return null
+  }
   function telefonesDoItem(el) {
     const tels = new Set()
     const texto = el.textContent || ''
@@ -1028,15 +1041,15 @@
   /** Lê todos os contratos. → { contratos, urls } (lança ErroFonte se não achar a página) */
   async function lerContratos() {
     const urls = []
-    let url = linkPorTexto(document, /^contratos?$/i, location.href)
+    let url = linkContratos(document, location.href)
     if (!url) {
       const assin = linkPorTexto(document, /^assinaturas?$/i, location.href)
       if (!assin) throw new ErroFonte('não achei o link "Assinatura" no menu do painel')
       const p = await baixarPagina(assin)
       urls.push(p.url)
       if (contratosDoDoc(p.doc).length) return { contratos: contratosDoDoc(p.doc), urls, doc: p.doc }
-      url = linkPorTexto(p.doc, /^contratos?$/i, p.url)
-      if (!url) throw new ErroFonte('não achei "Contratos" dentro de Assinatura')
+      url = linkContratos(p.doc, p.url)
+      if (!url) throw new ErroFonte('não achei "Contratos" dentro de Assinatura (use "Copiar diagnóstico de contratos")')
     }
     const vistas = new Set()
     const fila = [url]
@@ -1079,9 +1092,33 @@
     const corta = (s, n = 80) => { const t = mascara(String(s || '').replace(/\s+/g, ' ').trim()); return t.length > n ? t.slice(0, n) + '…' : t }
     const L = ['=== DIAGNÓSTICO DE CONTRATOS ===']
     L.push(`link "Assinatura" no menu: ${corta(linkPorTexto(document, /^assinaturas?$/i, location.href) || 'não achei', 120)}`)
-    L.push(`link "Contratos" no menu: ${corta(linkPorTexto(document, /^contratos?$/i, location.href) || 'não achei', 120)}`)
+    L.push(`link "Contratos" no menu: ${corta(linkContratos(document, location.href) || 'não achei', 120)}`)
+    // Como a página de Assinatura está montada (links, abas, scripts).
+    const descreverPagina = (doc, titulo) => {
+      L.push('', titulo)
+      const links = Array.from(doc.querySelectorAll('a')).map((a) => `"${corta(a.textContent, 40)}" → ${corta(a.getAttribute('href') || '(sem href)', 80)}${a.getAttribute('onclick') ? ' onclick=' + corta(a.getAttribute('onclick'), 60) : ''}${a.getAttribute('data-toggle') || a.getAttribute('data-bs-toggle') ? ' toggle=' + (a.getAttribute('data-toggle') || a.getAttribute('data-bs-toggle')) : ''}`)
+        .filter((x) => !/"(agenda|as pay|relatório|caixa|notas fiscais|contabilidade digital novo|produtos|serviços|clientes|templates|mensalidades|horários bloqueados|funcionamento|profissionais|configurações|preferências|aparências|integrações)"/i.test(x))
+      L.push(`  links (${links.length}): ${links.slice(0, 40).join(' ; ')}`)
+      const botoes = Array.from(doc.querySelectorAll('button, [role=tab], [onclick], [data-tab], [data-target], [data-bs-target]'))
+        .map((b) => `<${b.tagName.toLowerCase()}> "${corta(b.textContent, 30)}" id=${b.id} class=${corta(b.className, 40)} onclick=${corta(b.getAttribute('onclick'), 60)} alvo=${corta(b.getAttribute('data-target') || b.getAttribute('data-bs-target') || b.getAttribute('data-tab') || '', 30)}`)
+      L.push(`  botões/abas (${botoes.length}): ${botoes.slice(0, 30).join(' ; ')}`)
+      L.push(`  itens com data-status: ${doc.querySelectorAll('[data-status]').length}; com data-excluido: ${doc.querySelectorAll('[data-excluido]').length}`)
+      const scripts = Array.from(doc.querySelectorAll('script')).map((x) => (x.getAttribute('src') || '') + ' ' + x.textContent).join(' ')
+      const ends = [...new Set(scripts.match(/[\w./-]+\.php[\w?=&.-]*/gi) || [])]
+      L.push(`  endereços .php nos scripts: ${ends.slice(0, 30).map((x) => corta(x, 80)).join(' ; ') || 'nenhum'}`)
+      const tabelas = Array.from(doc.querySelectorAll('table')).map((t) => `${t.id || '(sem id)'} linhas=${t.querySelectorAll('tr').length}`)
+      L.push(`  tabelas: ${tabelas.join(' ; ') || 'nenhuma'}`)
+      L.push(`  texto: ${corta(doc.body?.textContent, 800)}`)
+    }
     let r
-    try { r = await lerContratos() } catch (e) { L.push('erro: ' + e.message); return L.join('\n') }
+    try { r = await lerContratos() } catch (e) {
+      L.push('erro: ' + e.message)
+      const assin = linkPorTexto(document, /^assinaturas?$/i, location.href)
+      if (assin) {
+        try { const p = await baixarPagina(assin); L.push(`página baixada: ${corta(new URL(p.url).pathname, 100)}`); descreverPagina(p.doc, 'PÁGINA ASSINATURA:') } catch (e2) { L.push('não baixei Assinatura: ' + e2.message) }
+      }
+      return L.join('\n')
+    }
     L.push(`páginas lidas: ${r.urls.map((u) => corta(new URL(u).pathname + new URL(u).search, 100)).join(' | ')}`)
     L.push(`itens com data-status: ${r.contratos.length}`)
     const cont = (k) => { const o = {}; for (const c of r.contratos) o[c[k] || '(vazio)'] = (o[c[k] || '(vazio)'] || 0) + 1; return JSON.stringify(o) }
