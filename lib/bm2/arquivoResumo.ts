@@ -78,15 +78,38 @@ function linhasDe(itens: ItemPdf[]): Linha[] {
   return linhas
 }
 
-/** Pedaços vizinhos do cabeçalho ("Carlos" "Demôi") viram uma coluna só. */
+/**
+ * Pedaços vizinhos do cabeçalho ("Carlos" "Demôi") viram uma coluna só,
+ * lado a lado ou um em cima do outro (nome que quebra em duas linhas na
+ * célula). O texto da coluna vai de cima para baixo, da esquerda para a direita.
+ */
 function colunasDoCabecalho(itens: Pedaco[]): { texto: string; x: number; fim: number }[] {
-  const cols: { texto: string; x: number; fim: number }[] = []
-  for (const p of itens) {
-    const c = cols[cols.length - 1]
-    if (c && p.x - c.fim < p.fs * 0.6) { c.texto += ` ${p.s}`; c.fim = p.x + p.w }
-    else cols.push({ texto: p.s, x: p.x, fim: p.x + p.w })
+  const grupos: { ps: Pedaco[]; x: number; fim: number }[] = []
+  for (const p of [...itens].sort((a, b) => a.x - b.x)) {
+    const g = grupos[grupos.length - 1]
+    if (g && p.x - g.fim < p.fs * 0.6) { g.ps.push(p); g.fim = Math.max(g.fim, p.x + p.w) }
+    else grupos.push({ ps: [p], x: p.x, fim: p.x + p.w })
   }
-  return cols
+  return grupos.map((g) => ({
+    texto: [...g.ps].sort((a, b) => (Math.abs(b.y - a.y) > 0.5 ? b.y - a.y : a.x - b.x)).map((p) => p.s).join(' '),
+    x: g.x,
+    fim: g.fim,
+  }))
+}
+
+/**
+ * Linhas coladas no cabeçalho, logo acima e logo abaixo, só com texto: é o
+ * nome de uma coluna que quebrou ("Carlos" em cima, "Demôi" embaixo).
+ * Sem elas, os números dessa coluna caem na coluna do lado.
+ */
+function linhasDoCabecalhoQuebrado(linhas: Linha[], h: number, fs: number): number[] {
+  const cab = linhas[h]
+  const soTexto = (l: Linha) => l.itens.every((p) => !ehNumero(p.s) && !ehData(p.s) && !/%$/.test(p.s))
+  const cabe = (l: Linha) =>
+    Math.abs(l.y - cab.y) <= 1.1 * fs && l.itens.length < cab.itens.length && soTexto(l) &&
+    // fica dentro das colunas do cabeçalho (o título da página fica de fora)
+    l.itens.every((p) => p.x >= cab.itens[0].x - fs && p.x + p.w <= cab.itens[cab.itens.length - 1].x + cab.itens[cab.itens.length - 1].w + fs)
+  return [h - 1, h + 1].filter((i) => i >= 0 && i < linhas.length && cabe(linhas[i]))
 }
 
 const mediana = (xs: number[]) => {
@@ -101,11 +124,13 @@ function tabelasDaPagina(itens: ItemPdf[]): TabelaResumo[] {
     const cab = linhas[h]
     if (cab.itens.length < 3 || cab.itens.some((p) => ehNumero(p.s) || ehData(p.s))) continue
     const fs = mediana(cab.itens.map((p) => p.fs))
+    const quebradas = linhasDoCabecalhoQuebrado(linhas, h, fs)
+    const itensCab = [...cab.itens, ...quebradas.flatMap((i) => linhas[i].itens)]
 
     // Corpo: as linhas logo abaixo, até um vão grande ou um novo cabeçalho.
     const corpo: Linha[] = []
     let yAnt = cab.y
-    let k = h + 1
+    let k = quebradas.includes(h + 1) ? h + 2 : h + 1
     for (; k < linhas.length; k++) {
       const l = linhas[k]
       if (yAnt - l.y > 2.6 * fs) break
@@ -132,7 +157,7 @@ function tabelasDaPagina(itens: ItemPdf[]): TabelaResumo[] {
     if (rotulos.length === 0) continue
     const ys = rotulos.map((r) => r.ys.reduce((a, b) => a + b, 0) / r.ys.length)
 
-    const cols = colunasDoCabecalho(cab.itens).filter((c) => c.fim > xValores - 1)
+    const cols = colunasDoCabecalho(itensCab).filter((c) => c.fim > xValores - 1)
     if (cols.length < 2) continue
     const centro = (a: number, b: number) => (a + b) / 2
 
@@ -284,8 +309,27 @@ export function parteDoResumo(tabelas: TabelaResumo[], equipe: { id: string; nom
       ? { ...total('Total', '', t) }
       : { faturamento: null, comissao: null, atendimentos: null },
     periodo,
-    aviso: '',
+    aviso: avisoDoQuadro(melhor),
   }
+}
+
+const reais = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+/**
+ * A soma dos profissionais tem que dar o total do próprio quadro. Se não der,
+ * alguma coluna se perdeu na leitura: o dono é avisado para conferir.
+ */
+export function avisoDoQuadro(t: TabelaResumo): string {
+  if (!t.total) return ''
+  for (const [campo, nome] of [['bruto', 'faturamento'], ['comissao', 'comissão']] as const) {
+    const total = t.total[campo]
+    if (total == null) continue
+    const soma = t.entidades.reduce((a, e) => a + (e.valores[campo] ?? 0), 0)
+    if (Math.abs(soma - total) > 1) {
+      return `No quadro do relatório, a soma dos profissionais (${reais(soma)}) não bate com o total de ${nome} (${reais(total)}). Confira os números de cada um antes de salvar.`
+    }
+  }
+  return ''
 }
 
 /** O quadro em texto limpo, para a leitura de uma vez (arquivo curto). */
