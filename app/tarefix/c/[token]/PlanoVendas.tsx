@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { nivelPorId, type Extrato, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
+import { nivelPorId, resumoDoBarbeiro, type Extrato, type PlanoTela } from '@/lib/tarefix/planoVendasRegras'
 import { dataCurta, NOMES_DIAS_CURTOS, diaDaSemana, somarDias } from '@/lib/tarefix/datas'
 import { COMO_OFERECER, fraseDaVez, frasesDoItem } from '@/lib/tarefix/frasesVenda'
 import { ligarSom, prepararSom, somLigado, tocarCaixa } from '@/lib/tarefix/somCaixa'
@@ -76,6 +76,7 @@ export function PlanoVendas({
           {plano.lembrete?.ativo && ` Lembrete de hora em hora, das ${plano.lembrete.inicio} às ${plano.lembrete.fim}.`}
         </p>
       </div>
+      {plano.dia && <SeuResumo r={resumoDoBarbeiro(plano.extrato, plano.dia)} />}
       {plano.dinheiro && <Dinheiro d={plano.dinheiro} />}
       <details className="mx-3 mt-2 rounded-xl bg-tf-card px-3 py-2 text-sm">
         <summary className="cursor-pointer select-none py-1 font-bold">💡 Como oferecer sem empurrar</summary>
@@ -393,6 +394,32 @@ function Anel({ pct }: { pct: number }) {
   )
 }
 
+/** Seu resumo: os extras DELE hoje e no mês, com o que ficou no bolso (não é o total da barbearia). */
+function SeuResumo({ r }: { r: ReturnType<typeof resumoDoBarbeiro> }) {
+  const extras = (n: number) => (n === 0 ? 'Nenhum extra ainda' : `${n} extra${n === 1 ? '' : 's'} vendido${n === 1 ? '' : 's'}`)
+  const bloco = (rotulo: string, v: { vendas: number; comissao: number }) => (
+    <div className="rounded-xl bg-tf-card p-3">
+      <p className="text-[11px] font-black uppercase tracking-[0.14em] text-tf-suave">{rotulo}</p>
+      {v.comissao > 0 || v.vendas === 0 ? (
+        <>
+          <p className="mt-0.5 text-2xl font-black leading-tight text-[#0E7A3B]">{reaisC(v.comissao)}</p>
+          <p className="text-xs font-bold text-tf-suave">{v.vendas === 0 ? extras(0) : `no seu bolso · ${extras(v.vendas)}`}</p>
+        </>
+      ) : (
+        <p className="mt-0.5 text-2xl font-black leading-tight text-[#0E7A3B]">{extras(v.vendas)}</p>
+      )}
+    </div>
+  )
+  return (
+    <div className="mx-3 mt-2" aria-label="Seu resumo de vendas">
+      <div className="grid grid-cols-2 gap-2">
+        {bloco('Seu dia hoje', r.hoje)}
+        {bloco('Seu mês', r.mes)}
+      </div>
+    </div>
+  )
+}
+
 /** Quanto ele já ganhou em extras no mês (valor de cada venda) e quanto falta para a meta. */
 function Dinheiro({ d }: { d: NonNullable<PlanoTela['dinheiro']> }) {
   const nivel = nivelPorId(d.nivel)
@@ -404,7 +431,7 @@ function Dinheiro({ d }: { d: NonNullable<PlanoTela['dinheiro']> }) {
       <div className="flex items-center gap-4">
         <Anel pct={pct} />
         <div className="min-w-0">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#b9ffb0]">Seus extras este mês</p>
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#b9ffb0]">Sua meta do mês</p>
           <p className="mt-0.5 text-3xl font-black leading-tight" style={{ color: NEON, textShadow: '0 0 14px rgba(57,255,20,0.45)' }}>
             {real(d.ganho)}
           </p>
