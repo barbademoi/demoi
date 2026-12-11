@@ -469,3 +469,32 @@ html[data-b2-tema='claro'] .bm2 .tf-v2 .tf-cartao { box-shadow: 0 1px 2px rgb(17
 .bm2 .tf-v2 .xf-cabecalho { display: none; }
 .bm2 .tf-v2 :is(.bg-\[\#0E7A3B\]\/10, .bg-\[\#0E7A3B\]\/5) { background-color: rgb(var(--b2-ouro) / 0.12); }
 .bm2 .tf-v2 :is(.border-\[\#0E7A3B\]\/30, .border-\[\#0E7A3B\]\/40, .border-\[\#39FF14\]\/50) { border-color: rgb(var(--b2-ouro) / 0.4); }
+
+/*
+ * ── Controle Financeiro dentro do 2.0 (.fin-v2) ─────────────────────────
+ * components/financeiro/ControleFinanceiro.tsx usa as cores por variável
+ * (--fin-*), com o padrão de sempre no /dashboard. Aqui elas viram o
+ * grafite, o metal da barbearia e o tema claro.
+ */
+.bm2 .fin-v2 {
+  --fin-bg: transparent;
+  --fin-surface: rgb(var(--b2-sup));
+  --fin-surface2: rgb(var(--b2-sup2));
+  --fin-ink: rgb(var(--b2-texto));
+  --fin-ink-soft: rgb(var(--b2-suave));
+  --fin-faint: rgb(var(--b2-fraco));
+  --fin-line: rgb(var(--b2-borda));
+  --fin-primary: rgb(var(--b2-ouro));
+  --fin-primary-ink: rgb(var(--b2-sobre-ouro));
+  --fin-primary-soft: rgb(var(--b2-ouro) / 0.18);
+  --fin-in: rgb(var(--b2-bom-texto));
+  --fin-out: rgb(240 113 113);
+  --fin-fonte: var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+/* no claro, o metal como texto precisa ser o escuro (e o botão ganha letra branca) */
+html[data-b2-tema='claro'] .bm2 .fin-v2 {
+  --fin-primary: rgb(var(--b2-ouro-texto));
+  --fin-primary-ink: rgb(255 255 255);
+  --fin-out: rgb(190 38 48);
+}
+.bm2 .fin-v2 input, .bm2 .fin-v2 select, .bm2 .fin-v2 textarea { color-scheme: inherit; }
