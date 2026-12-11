@@ -431,6 +431,12 @@ botao.addEventListener('click', async () => {
       return
     }
 
+    // Guarda o endereço desta tela: é ele que o botão "Atualizar do Agenda
+    // Serviço", lá dentro do BarberMeta, abre sozinho das próximas vezes.
+    if (/^https:\/\/agendas\.link\//i.test(aba.url || '')) {
+      await chrome.storage.local.set({ relatorioUrl: aba.url }).catch(() => {})
+    }
+
     mostrar(`Enviando ${barbeiros.length} barbeiro(s) pro BarberMeta…`, 'muted')
 
     // Manda pro BarberMeta. Tenta o caminho direto e, se ele falhar por algo
@@ -502,10 +508,20 @@ botao.addEventListener('click', async () => {
 
     // Importar ninguém não é sucesso, mesmo o servidor tendo respondido 200.
     const nenhum = dados.resumo ? dados.resumo.importados.length === 0 : dados.atualizados === 0
+    if (!nenhum) {
+      linhas.push('Das próximas vezes dá para atualizar direto pelo BarberMeta: Lançar → "Atualizar do Agenda Serviço".')
+    }
     mostrar(linhas.join('\n\n'), nenhum ? 'err' : 'ok')
   } finally {
     botao.disabled = false
   }
+})
+
+// Abre o relatório que a extensão já conhece, ou o Agenda Serviço do zero.
+$('abrir').addEventListener('click', async () => {
+  const { relatorioUrl } = await chrome.storage.local.get(['relatorioUrl']).catch(() => ({}))
+  chrome.tabs.create({ url: relatorioUrl || 'https://agendas.link/', active: true })
+  window.close()
 })
 
 // Pede o acesso retido. Chamada DIRETA no clique, sem `await` antes: o Chrome

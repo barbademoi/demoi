@@ -1,27 +1,52 @@
-# Extensão "Atualizar infos no BarberMeta" (uso próprio)
+# Extensão "BarberMeta: Agenda Serviço" (v2.0, pronta para a Chrome Web Store)
 
-Pega o relatório de faturamento do **Agenda Serviço** — usando a sessão que já
-está logada no seu navegador — e envia pro **BarberMeta**, gravando igual ao
-lançamento diário (acumulado por dia, sobrescreve o dia se reenviar, não
-duplica). **Nunca pede nem guarda senha:** o código roda dentro da aba já logada
-e reaproveita os cookies dela. O tráfego pro BarberMeta leva só os números do
-relatório + um token de importação.
+Pega o relatório de faturamento do **Agenda Serviço**, usando a sessão que já
+está logada no navegador do dono, e envia pro **BarberMeta**. **Nunca pede nem
+guarda senha:** o código roda dentro da aba já logada e reaproveita os cookies
+dela. O tráfego pro BarberMeta leva só os números do relatório.
+
+Por que extensão e não um robô no servidor: o Agenda Serviço fica atrás do
+Cloudflare, que recusa acessos vindos de servidor ("Attention Required").
+A extensão roda no navegador do próprio dono, com o login dele.
 
 ---
 
-## Como funciona (visão rápida)
+## Como funciona
 
-1. Você abre o Agenda Serviço, faz login e vai até a **tela do relatório de
+**Primeira vez (pelo ícone da extensão):**
+
+1. O dono abre o Agenda Serviço, faz login e vai até a **tela do relatório de
    faturamento** (por barbeiro).
 2. Clica no ícone da extensão → **Atualizar infos**.
-3. A extensão injeta um leitor na própria aba (mesma sessão) e extrai:
-   faturamento, comissão, serviços, produtos, assinaturas e atendimentos por
-   barbeiro.
-4. Manda pro `POST /api/import-agenda` do BarberMeta com o token.
-5. Mostra "✓ Enviado — X barbeiros atualizados" (ou o erro).
+3. A extensão lê a tela, manda pro `POST /api/import-agenda` e **guarda o
+   endereço do relatório** (`relatorioUrl` no `chrome.storage.local`).
 
-Se o Agenda Serviço **não** estiver aberto/logado na tela do relatório, ela
-avisa sem quebrar nada.
+**Depois (pelo BarberMeta 2.0, Lançar → "Atualizar do Agenda Serviço"):**
+
+1. A página do BarberMeta conversa com a extensão por `window.postMessage`
+   (`ponte.js`, content script só em barbermeta.com.br).
+2. O `fundo.js` (service worker) abre o relatório guardado numa aba em segundo
+   plano, troca as datas do endereço pelas do mês atual quando o endereço tem
+   exatamente duas datas, espera a tabela aparecer e roda o mesmo extrator.
+3. Os números voltam pra página, que mostra para o dono **conferir** (com o
+   período lido na tela) antes de salvar pelo mesmo `/api/import-agenda`.
+4. Se o Agenda Serviço pedir login ou o relatório não aparecer em 45 s, a aba
+   fica aberta na frente e o BarberMeta explica o que fazer.
+
+Mensagens da ponte:
+
+| Da página | Resposta |
+|---|---|
+| `{ fonte:'barbermeta', tipo:'agenda-ping' }` | `{ fonte:'bm-extensao', tipo:'agenda-pong', versao, temRelatorio }` |
+| `{ fonte:'barbermeta', tipo:'agenda-atualizar', id, ciclo:{ inicioIso, ateIso } }` | `{ fonte:'bm-extensao', tipo:'agenda-resultado', id, ok, dados?, periodo?, motivo? }` |
+
+`motivo`: `sem_relatorio`, `login`, `nao_achou`, `aba_fechada`, `recarregar`, `origem`, `erro`.
+
+## Publicar uma versão nova
+
+1. Suba `version` no `manifest.json`.
+2. Gere o zip: `cd extensao-agenda-servico && zip -r ../public/extensao/barbermeta-agenda-servico.zip . -x README.md`
+3. Na Chrome Web Store (painel do desenvolvedor) → o item → **Pacote** → enviar o zip novo.
 
 ---
 
@@ -58,6 +83,10 @@ Abra `extrator.js` e ajuste:
 ---
 
 ## Instalar a extensão
+
+Pela loja: link na página **Conectar o Agenda Serviço** do BarberMeta 2.0
+(`/v2/conectar/agenda-servico`). Enquanto a loja não aprova, ou para testar
+uma versão nova:
 
 1. Chrome → `chrome://extensions`.
 2. Ligue o **Modo do desenvolvedor** (canto superior direito).

@@ -7,6 +7,9 @@
     body { width: 320px; margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0F1117; color: #EEF0F6; }
     .wrap { padding: 16px; }
     h1 { font-size: 15px; margin: 0 0 2px; }
+    .topo { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .topo img { border-radius: 8px; flex: none; }
+    .topo p.sub { margin: 0; }
     p.sub { font-size: 12px; color: #8B8FA8; margin: 0 0 14px; }
     button { width: 100%; border: 0; border-radius: 10px; padding: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
     #go { background: #D4A85A; color: #0F1117; }
@@ -26,8 +29,14 @@
 </head>
 <body>
   <div class="wrap">
-    <h1>Atualizar infos no BarberMeta</h1>
-    <p class="sub">Deixe a aba do <b>Agenda Serviço</b> aberta e logada, na tela do relatório.<br />
+    <div class="topo">
+      <img src="icones/48.png" alt="" width="32" height="32" />
+      <div>
+        <h1>Atualizar infos no BarberMeta</h1>
+        <p class="sub">Agenda Serviço → BarberMeta, sem senha.</p>
+      </div>
+    </div>
+    <p class="sub">Abra o <b>relatório de faturamento</b> no Agenda Serviço (logado) e toque em <b>Atualizar infos</b>.
       Você também precisa estar logado no <b>BarberMeta</b> neste mesmo navegador.</p>
     <!-- Aparece só quando o Chrome está com o acesso ao BarberMeta RETIDO. Sem
          isso, a falta de permissão chega como "Failed to fetch" — indistinguível
@@ -39,6 +48,7 @@
     </div>
 
     <button id="go">Atualizar infos</button>
+    <button class="save" id="abrir" type="button">Abrir o Agenda Serviço</button>
     <div id="status" class="muted">Pronto.</div>
 
     <details>
