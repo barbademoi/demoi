@@ -109,6 +109,19 @@ export type RegistroExtrato = { id?: string; item_id: string; data: string; cria
 const centavos = (v: number) => Math.round(v * 100) / 100
 
 /**
+ * Resumo do barbeiro na tela dele: extras de hoje e do mês e quanto ficou no
+ * bolso (a comissão gravada em cada venda). Os mesmos números do fechamento
+ * das 20h no celular dele; nunca o total da barbearia.
+ */
+export function resumoDoBarbeiro(extrato: Pick<Extrato, 'linhas' | 'vendas' | 'comissao'> | null | undefined, dia: string) {
+  const deHoje = (extrato?.linhas ?? []).filter((l) => l.data === dia)
+  return {
+    hoje: { vendas: deHoje.length, comissao: centavos(deHoje.reduce((n, l) => n + l.comissao, 0)) },
+    mes: { vendas: extrato?.vendas ?? 0, comissao: centavos(extrato?.comissao ?? 0) },
+  }
+}
+
+/**
  * Extrato do mês de um barbeiro: as vendas do mais novo para o mais antigo,
  * com o valor que o cliente pagou e a comissão (gravados na hora da venda),
  * o total e o resumo por item (para o fechamento das comissões).
