@@ -13,6 +13,7 @@ const SECOES: Secao[] = [
   { id: 'equipe', titulo: 'Equipe', icone: 'equipe' },
   { id: 'barbeiro', titulo: 'Tela do barbeiro', icone: 'link' },
   { id: 'pergunte', titulo: 'Pergunte', icone: 'conversa' },
+  { id: 'financeiro', titulo: 'Financeiro', icone: 'dinheiro' },
   { id: 'ferramentas', titulo: 'Mais ferramentas', icone: 'mais' },
   { id: 'avisos', titulo: 'Avisos no celular', icone: 'sino' },
   { id: 'ajustes', titulo: 'Configurações', icone: 'ajustes' },
@@ -223,6 +224,21 @@ export default function GuiaComoUsar() {
           </Bloco>
 
           <Bloco secao={SECOES[7]}>
+            <p>O Controle Financeiro faz parte do <b>Plus</b> e abre aqui dentro, no menu (ou em Mais → Negócio).</p>
+            <Lista
+              itens={[
+                <><b>Empresa e Pessoal:</b> o dinheiro da barbearia e o seu ficam separados. A troca fica no topo.</>,
+                <><b>A pagar e A receber:</b> conta única, fixa (repete todo mês) ou parcelada, com o dia do vencimento. Marcar como paga tira o valor do caixa escolhido.</>,
+                <><b>Colaboradores:</b> salário fixo ou comissão. O botão de importar traz a comissão que você já lançou no BarberMeta; o Financeiro não calcula comissão. Dá para lançar vales e bônus e gerar o comprovante de cada um.</>,
+                <><b>Caixa:</b> onde está o dinheiro (banco, dinheiro, Pix) e quanto tem em cada um.</>,
+                <><b>Visão geral:</b> o que já entrou e saiu no mês e quanto deve sobrar.</>,
+              ]}
+            />
+            <p>O seu login de sempre e o Admin 2 abrem o mesmo Financeiro. Evite mexer nos dois ao mesmo tempo, porque vale a última mudança salva.</p>
+            <Abrir href="/v2/financeiro">Abrir Financeiro</Abrir>
+          </Bloco>
+
+          <Bloco secao={SECOES[8]}>
             <p>Em <b>Mais</b> ficam as ferramentas que você não usa todo dia:</p>
             <Lista
               itens={[
@@ -236,7 +252,7 @@ export default function GuiaComoUsar() {
             <Abrir href="/v2/mais">Abrir Mais</Abrir>
           </Bloco>
 
-          <Bloco secao={SECOES[8]}>
+          <Bloco secao={SECOES[9]}>
             <p>Cada pessoa liga os avisos no próprio celular: você em <b>Mais</b>, o barbeiro na tela dele.</p>
             <Lista
               itens={[
@@ -247,7 +263,7 @@ export default function GuiaComoUsar() {
             />
           </Bloco>
 
-          <Bloco secao={SECOES[9]}>
+          <Bloco secao={SECOES[10]}>
             <Lista
               itens={[
                 <><b>Barbearia:</b> nome, cidade, cor e logo, e o <b>metal do visual</b> (ouro, platina, rubi, cobre, rosé, esmeralda, safira ou violeta). O metal troca na hora e vale para as suas telas, as dos barbeiros e a TV. Também dá para trocar em Mais, em Aparência.</>,
@@ -259,7 +275,7 @@ export default function GuiaComoUsar() {
             <Abrir href="/v2/ajustes">Abrir Configurações</Abrir>
           </Bloco>
 
-          <Bloco secao={SECOES[10]}>
+          <Bloco secao={SECOES[11]}>
             <div className="divide-y divide-b2-borda">
               {DUVIDAS.map((d) => (
                 <details key={d.p} className="group py-1">

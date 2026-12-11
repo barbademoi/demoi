@@ -58,23 +58,26 @@ import {
 } from '@/lib/financeiro/importComissoes'
 
 // ---- Design tokens (alinhados com BarberMeta) ----------------------------
+// Cada cor é uma variável com o valor de sempre como padrão: no /dashboard
+// nada muda; no BarberMeta 2.0 (.fin-v2, components/bm2/bm2.css) elas viram
+// o grafite, o metal da barbearia e o tema claro.
 const C = {
-  bg: '#08090D',           // BM background
-  surface: '#0F1117',      // BM surface
-  surface2: '#161820',     // BM surface-2
-  ink: '#EEF0F6',          // BM text
-  inkSoft: '#C4CDD4',
-  faint: '#8B96A0',
-  line: '#1E2028',         // BM border
-  primary: '#D2AE62',      // brass/gold (mantido — combina com financeiro)
-  primaryInk: '#0F1117',   // texto sobre o primary
-  primarySoft: 'rgba(210,174,98,0.18)',
-  in: '#4ADE80',           // entradas (verde)
-  out: '#F87171',          // saidas (vermelho)
+  bg: 'var(--fin-bg, #08090D)',                 // BM background
+  surface: 'var(--fin-surface, #0F1117)',       // BM surface
+  surface2: 'var(--fin-surface2, #161820)',     // BM surface-2
+  ink: 'var(--fin-ink, #EEF0F6)',               // BM text
+  inkSoft: 'var(--fin-ink-soft, #C4CDD4)',
+  faint: 'var(--fin-faint, #8B96A0)',
+  line: 'var(--fin-line, #1E2028)',             // BM border
+  primary: 'var(--fin-primary, #D2AE62)',       // brass/gold (mantido — combina com financeiro)
+  primaryInk: 'var(--fin-primary-ink, #0F1117)', // texto sobre o primary
+  primarySoft: 'var(--fin-primary-soft, rgba(210,174,98,0.18))',
+  in: 'var(--fin-in, #4ADE80)',                 // entradas (verde)
+  out: 'var(--fin-out, #F87171)',               // saidas (vermelho)
 }
 
-const FONT_BODY = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-const FONT_NUM = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+const FONT_BODY = "var(--fin-fonte, 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif)"
+const FONT_NUM = "var(--fin-fonte, 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif)"
 
 const brl = (n: any) =>
   (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -345,9 +348,11 @@ function MonthNav({ month, setMonth }: any) {
 interface ControleFinanceiroProps {
   barbeariaNome?: string
   barbeariaLogo?: string | null
+  /** Dentro do BarberMeta 2.0: sem fundo de tela cheia, sem "Voltar" e sem o título (a casca do 2.0 já mostra). */
+  embutido?: boolean
 }
 
-export default function ControleFinanceiro({ barbeariaNome = '', barbeariaLogo = null }: ControleFinanceiroProps = {}) {
+export default function ControleFinanceiro({ barbeariaNome = '', barbeariaLogo = null, embutido = false }: ControleFinanceiroProps = {}) {
   const [state, setState] = useState<any>(EMPTY)
   const [tab, setTab] = useState('overview')
   const [scope, setScope] = useState('empresa')
@@ -357,12 +362,14 @@ export default function ControleFinanceiro({ barbeariaNome = '', barbeariaLogo =
 
   useEffect(() => {
     const id = 'fin-fonts'
+    if (embutido) return // o 2.0 usa a letra dele
     if (typeof document !== 'undefined' && !document.getElementById(id)) {
       const l = document.createElement('link')
       l.id = id; l.rel = 'stylesheet'
       l.href = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap'
       document.head.appendChild(l)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => { loadState().then((s: any) => { setState(s); setReady(true) }) }, [])
   useEffect(() => {
@@ -505,7 +512,7 @@ export default function ControleFinanceiro({ barbeariaNome = '', barbeariaLogo =
   }, [scope, tab])
 
   return (
-    <div style={{ background: C.bg, minHeight: '100vh', fontFamily: FONT_BODY, color: C.ink }}>
+    <div style={{ background: embutido ? 'transparent' : C.bg, minHeight: embutido ? undefined : '100vh', fontFamily: FONT_BODY, color: C.ink }}>
       <style>{`
         input::placeholder, textarea::placeholder { color: ${C.faint}; }
         select option { background: ${C.surface2}; color: ${C.ink}; }
@@ -513,21 +520,27 @@ export default function ControleFinanceiro({ barbeariaNome = '', barbeariaLogo =
         * { -webkit-font-smoothing: antialiased; }
       `}</style>
 
-      <div style={{ maxWidth: 920, margin: '0 auto', padding: '28px 18px 64px' }}>
-        <div style={{ marginBottom: 18 }}>
-          <Link href="/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: FONT_BODY, fontSize: 13, fontWeight: 600, color: C.inkSoft, background: C.surface, border: `1px solid ${C.line}`, borderRadius: 9, padding: '8px 14px', textDecoration: 'none' }}>
-            <span aria-hidden>←</span> Voltar ao BarberMeta
-          </Link>
-        </div>
-        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
+      <div style={embutido ? { padding: '4px 16px 32px' } : { maxWidth: 920, margin: '0 auto', padding: '28px 18px 64px' }}>
+        {!embutido && (
+          <div style={{ marginBottom: 18 }}>
+            <Link href="/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: FONT_BODY, fontSize: 13, fontWeight: 600, color: C.inkSoft, background: C.surface, border: `1px solid ${C.line}`, borderRadius: 9, padding: '8px 14px', textDecoration: 'none' }}>
+              <span aria-hidden>←</span> Voltar ao BarberMeta
+            </Link>
+          </div>
+        )}
+        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: embutido ? 'center' : 'flex-start', gap: embutido ? 10 : 16, flexWrap: 'wrap', marginBottom: embutido ? 14 : 20 }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: C.primary, textTransform: 'uppercase', marginBottom: 2 }}>BarberMeta</div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-              <span style={{ fontWeight: 700, fontSize: 25, letterSpacing: -0.4, color: C.ink }}>Controle Financeiro</span>
-              <span style={{ width: 7, height: 7, borderRadius: 8, background: C.primary, display: 'inline-block' }} />
-            </div>
-            <p style={{ margin: '4px 0 0', color: C.inkSoft, fontSize: 14 }}>Entradas, saídas, equipe e caixa — por mês, pessoa e empresa.</p>
-            <button onClick={() => setShowGuide(true)} style={{ marginTop: 8, fontFamily: FONT_BODY, fontSize: 13, fontWeight: 600, color: C.primary, background: 'transparent', border: `1px solid ${C.line}`, borderRadius: 9, padding: '6px 12px', cursor: 'pointer' }}>
+            {!embutido && (
+              <>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: C.primary, textTransform: 'uppercase', marginBottom: 2 }}>BarberMeta</div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+                  <span style={{ fontWeight: 700, fontSize: 25, letterSpacing: -0.4, color: C.ink }}>Controle Financeiro</span>
+                  <span style={{ width: 7, height: 7, borderRadius: 8, background: C.primary, display: 'inline-block' }} />
+                </div>
+                <p style={{ margin: '4px 0 0', color: C.inkSoft, fontSize: 14 }}>Entradas, saídas, equipe e caixa — por mês, pessoa e empresa.</p>
+              </>
+            )}
+            <button onClick={() => setShowGuide(true)} style={{ marginTop: embutido ? 0 : 8, fontFamily: FONT_BODY, fontSize: 13, fontWeight: 600, color: C.primary, background: 'transparent', border: `1px solid ${C.line}`, borderRadius: 9, padding: embutido ? '9px 14px' : '6px 12px', cursor: 'pointer' }}>
               Como usar
             </button>
           </div>

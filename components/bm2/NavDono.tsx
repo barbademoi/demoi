@@ -23,6 +23,7 @@ const LATERAL: { titulo?: string; itens: Aba[] }[] = [
       { href: '/v2', rotulo: 'Hoje', icone: 'hoje' },
       { href: '/v2/equipe', rotulo: 'Equipe', icone: 'equipe' },
       { href: '/v2/metas', rotulo: 'Metas', icone: 'metas' },
+      { href: '/v2/financeiro', rotulo: 'Financeiro', icone: 'dinheiro' },
       { href: '/v2/pergunte', rotulo: 'Pergunte', icone: 'conversa' },
       { href: '/v2/mais', rotulo: 'Mais ferramentas', icone: 'mais' },
     ],
