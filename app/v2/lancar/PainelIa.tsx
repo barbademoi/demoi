@@ -7,6 +7,7 @@ import Avatar from '@/components/bm2/Avatar'
 import Icone from '@/components/bm2/Icone'
 import type { LeituraLancamento } from '@/lib/bm2/ia'
 import { juntarPartes, type DiarioBarbeiro, type ParteLida } from '@/lib/bm2/arquivoPartes'
+import NavegadorSistema, { type LidoDoNavegador } from '@/components/bm2/NavegadorSistema'
 
 export type ComoSomar = 'dia' | 'mes'
 
@@ -96,7 +97,7 @@ const DICA_SISTEMA: Record<(typeof SISTEMAS)[number], string> = {
 }
 
 export default function PainelIa({
-  modo, pessoas, exibeFat, exibeCom, base, ciclo, lancouHojeTexto, aoAplicar,
+  modo, pessoas, exibeFat, exibeCom, base, ciclo, lancouHojeTexto, aoAplicar, navegador,
 }: {
   modo: 'falar' | 'foto'
   pessoas: PessoaPainel[]
@@ -109,12 +110,14 @@ export default function PainelIa({
   lancouHojeTexto: string | null
   /** `diario`: acumulado por dia que veio do arquivo longo (curva do mês). */
   aoAplicar: (leitura: LeituraLancamento, como: ComoSomar, diario?: DiarioBarbeiro[]) => void
+  /** Navegador na nuvem (teste): só aparece para o admin. */
+  navegador?: boolean
 }) {
   const [como, setComo] = useState<ComoSomar>('dia')
   const [texto, setTexto] = useState('')
   const [ouvindo, setOuvindo] = useState(false)
   const [temVoz, setTemVoz] = useState(false)
-  const [foto, setFoto] = useState<{ base64: string; tipo: 'image/jpeg'; preview: string } | null>(null)
+  const [foto, setFoto] = useState<{ base64: string; tipo: 'image/jpeg' | 'image/png'; preview: string } | null>(null)
   const [arquivo, setArquivo] = useState<{ nome: string; base64: string; tamanho: number } | null>(null)
   const [sistema, setSistema] = useState<(typeof SISTEMAS)[number]>('Agenda Serviço')
   const [lendo, setLendo] = useState(false)
@@ -284,18 +287,33 @@ export default function PainelIa({
     setPartesLidas({ partes: longo.resumo ? [longo.resumo, ...lidas] : lidas, falhas: total - lidas.length, total, paginas: longo.paginas })
   }
 
-  async function ler() {
+  /** O que o navegador do sistema leu: entra como arquivo (ou print) e já é lido. */
+  function lidoDoNavegador(l: LidoDoNavegador) {
+    const nomeSistema = l.site || 'Outro'
+    if (l.tipo === 'arquivo') {
+      setArquivo({ nome: l.titulo ? `${l.titulo.slice(0, 60)} (${l.site})` : l.arquivo.nome, base64: l.arquivo.base64, tamanho: Math.round((l.arquivo.base64.length * 3) / 4) })
+      setFoto(null)
+      void ler({ tipo: 'arquivo', arquivo: l.arquivo, sistema: nomeSistema })
+    } else {
+      setFoto({ base64: l.foto.base64, tipo: 'image/png', preview: `data:image/png;base64,${l.foto.base64}` })
+      setArquivo(null)
+      void ler({ tipo: 'foto', imagem: l.foto, origem: 'print', sistema: nomeSistema })
+    }
+    setTimeout(() => document.getElementById('bm2-ler-sistema')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+  }
+
+  async function ler(pronto?: Record<string, unknown>) {
     setErro(null)
     setLeitura(null)
     setPartesLidas(null)
     reconhecedor.current?.stop()
     setLendo(true)
     try {
-      const corpo = modo !== 'foto'
+      const corpo = pronto ?? (modo !== 'foto'
         ? { tipo: 'texto', texto }
         : arquivo
           ? { tipo: 'arquivo', arquivo: { nome: arquivo.nome, base64: arquivo.base64 }, sistema }
-          : { tipo: 'foto', imagem: foto ? { base64: foto.base64, tipo: foto.tipo } : null, origem: 'print', sistema }
+          : { tipo: 'foto', imagem: foto ? { base64: foto.base64, tipo: foto.tipo } : null, origem: 'print', sistema })
       const r = await fetch('/api/bm2/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) {
@@ -405,6 +423,13 @@ export default function PainelIa({
         </div>
       ) : (
         <div className="space-y-3">
+          {navegador && (
+            <NavegadorSistema
+              ciclo={{ inicioIso: ciclo.inicioIso, ateIso: ciclo.hojeIso < ciclo.fimIso ? ciclo.hojeIso : ciclo.fimIso }}
+              desligado={lendo}
+              aoLer={lidoDoNavegador}
+            />
+          )}
           <div className="space-y-2 rounded-xl border border-b2-borda p-3">
             <p className="text-[13px] font-semibold">Qual sistema?</p>
             <div className="flex flex-wrap gap-1.5">
@@ -457,7 +482,7 @@ export default function PainelIa({
         </div>
       )}
 
-      <button type="button" className="b2-botao w-full" disabled={!podeLer} onClick={ler}>
+      <button id="bm2-ler-sistema" type="button" className="b2-botao w-full" disabled={!podeLer} onClick={() => void ler()}>
         {lendo ? (
           <><span className="b2-girar inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent" aria-hidden />{progresso ? `Lendo parte ${Math.min(progresso.feitas + 1, progresso.total)} de ${progresso.total}…` : arquivo ? 'Lendo o arquivo…' : 'Lendo os números…'}</>
         ) : (

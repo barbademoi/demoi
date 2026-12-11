@@ -6,6 +6,7 @@ import { estaFechado } from '@/lib/mesFechado'
 import { valorBase, mostraFaturamento, mostraComissao } from '@/lib/modoMeta'
 import { lerBarbeariaDoUsuario } from '@/lib/bm2/dono'
 import { temIa } from '@/lib/bm2/ia'
+import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 import Cabecalho from '@/components/bm2/Cabecalho'
 import LancarCliente, { type BarbeiroLancar } from './LancarCliente'
 import AgendaNoLancar from './AgendaNoLancar'
@@ -22,13 +23,14 @@ export default async function LancarV2({ searchParams }: { searchParams?: { atua
   const ano = ciclo.anoRef
   const base = valorBase(b.modo_meta, b.base_meta)
 
-  const [{ data: barbeirosRaw }, { data: lancRaw }, { data: metaRaw }, trava] = await Promise.all([
+  const [{ data: barbeirosRaw }, { data: lancRaw }, { data: metaRaw }, trava, ehAdmin] = await Promise.all([
     supabase.from('barbeiros').select('id, nome, foto_url, tipo').eq('barbearia_id', b.id).eq('ativo', true).order('nome'),
     supabase.from('lancamentos')
       .select('barbeiro_id, comissao_acumulada, valor_faturamento, valor_comissao, numero_atendimentos, updated_at')
       .eq('barbearia_id', b.id).eq('mes', mes).eq('ano', ano),
     supabase.from('metas').select('id, faturamento_acumulado, numero_atendimentos').eq('barbearia_id', b.id).eq('mes', mes).eq('ano', ano).maybeSingle(),
     estaFechado(supabase, b.id, mes, ano),
+    usuarioEhAdminFire(user),
   ])
 
   type L = { barbeiro_id: string; comissao_acumulada: number | null; valor_faturamento: number | null; valor_comissao: number | null; numero_atendimentos: number | null; updated_at: string | null }
@@ -87,6 +89,7 @@ export default async function LancarV2({ searchParams }: { searchParams?: { atua
         atendimentosCasa={Number(meta?.numero_atendimentos) || 0}
         lancouHojeTexto={lancouHojeTexto}
         iaLigada={temIa()}
+        navegador={ehAdmin}
       />
     </main>
   )

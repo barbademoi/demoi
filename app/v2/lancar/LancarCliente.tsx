@@ -45,7 +45,7 @@ const lerInteiro = (t: string) => {
  * O BarberMeta não calcula comissão: ele só guarda o que o dono confirmou.
  */
 export default function LancarCliente({
-  mes, ano, ciclo, fechado, temMeta, exibeFat, exibeCom, base, barbeiros, faturamentoCasa, atendimentosCasa, lancouHojeTexto, iaLigada,
+  mes, ano, ciclo, fechado, temMeta, exibeFat, exibeCom, base, barbeiros, faturamentoCasa, atendimentosCasa, lancouHojeTexto, iaLigada, navegador,
 }: {
   mes: number
   ano: number
@@ -61,6 +61,8 @@ export default function LancarCliente({
   atendimentosCasa: number
   lancouHojeTexto: string | null
   iaLigada: boolean
+  /** Navegador do sistema na nuvem (teste, só o admin). */
+  navegador?: boolean
 }) {
   const router = useRouter()
   const [modo, setModo] = useState<Modo>('digitar')
@@ -228,6 +230,7 @@ export default function LancarCliente({
           ciclo={ciclo}
           lancouHojeTexto={lancouHojeTexto}
           aoAplicar={aplicarLeitura}
+          navegador={navegador}
         />
       )}
       {!iaLigada && (
