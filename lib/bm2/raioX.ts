@@ -49,6 +49,131 @@ export interface RaioX {
     linhas: string[]
   }
   sinais: string[]
+  /** O que o BarberMeta faz com estes números (com o ganho estimado por mês quando dá para calcular). */
+  conquistas: Conquista[]
+  /** Soma dos ganhos estimados por mês. */
+  potencialMes: number
+}
+
+export type AppConquista = 'barbermeta' | 'tarefix' | 'extrafix'
+
+export interface Conquista {
+  chave: 'metas' | 'produto' | 'clientes' | 'clube' | 'gerente' | 'rotina'
+  apps: AppConquista[]
+  titulo: string
+  /** O que a ferramenta faz. */
+  como: string
+  /** O resultado com os números do relatório. */
+  resultado: string
+  ganhoMes: number | null
+}
+
+/** Produto por atendimento que serve de alvo (uma pomada de ~R$ 50 a cada 10 clientes). */
+export const ALVO_PRODUTO = 5
+/** Parte dos clientes de uma vez só que se supõe voltar com o lembrete. */
+export const VOLTA_CLIENTES = 0.1
+
+/** Multiplica o valor do período para um mês de 26 dias de trabalho. */
+export function fatorMes(dias: number): number {
+  if (dias <= 0 || (dias >= 20 && dias <= 31)) return 1
+  return 26 / dias
+}
+
+const dezena = (v: number) => Math.round(v / 10) * 10
+
+export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>): { conquistas: Conquista[]; potencialMes: number } {
+  const t = r.total
+  const f = fatorMes(r.dias)
+  const lista: Conquista[] = []
+
+  const gTicket = dezena(r.mesa.ticket * f)
+  lista.push({
+    chave: 'metas',
+    apps: ['barbermeta'],
+    titulo: 'Metas e ranking no celular de cada barbeiro',
+    como: 'Cada um vê o bronze, a prata e o ouro do mês, quanto falta por dia e a posição no ranking. Quem está atrás sabe na hora, sem você precisar cobrar.',
+    resultado: gTicket >= 50
+      ? `Levar quem está abaixo para o ticket de serviço da equipe: +${reais(gTicket)} por mês.`
+      : 'O ticket da equipe já está parelho: as metas seguram o ritmo e puxam todo mundo para a prata e o ouro.',
+    ganhoMes: gTicket >= 50 ? gTicket : null,
+  })
+
+  if (t.atendimentos > 0) {
+    const porAt = t.produtos / t.atendimentos
+    // O maior de dois caminhos: a equipe toda chegar a R$ 5 por atendimento,
+    // ou quem vende menos chegar à média da equipe (sem somar os dois).
+    const gAlvo = porAt < ALVO_PRODUTO ? (ALVO_PRODUTO - porAt) * t.atendimentos : 0
+    const peloAlvo = gAlvo >= r.mesa.produto && porAt < ALVO_PRODUTO * 0.9
+    const g = dezena(Math.max(gAlvo, r.mesa.produto) * f)
+    lista.push({
+      chave: 'produto',
+      apps: ['barbermeta', 'extrafix'],
+      titulo: 'Campanha de pontos e venda de produto',
+      como: 'Pontos por produto e extra vendido, prêmio no fim do mês e cada venda aparecendo no celular do barbeiro na hora.',
+      resultado: g < 50
+        ? `A equipe já vende ${reais(porAt)} de produto por atendimento: a campanha mantém esse ritmo.`
+        : peloAlvo
+          ? `Hoje são ${reais(porAt)} de produto por atendimento. Chegando a ${reais(ALVO_PRODUTO)} (uma pomada a cada 10 clientes): +${reais(g)} por mês.`
+          : `Quem vende menos chegar à média da equipe, de ${reais(porAt)} de produto por atendimento: +${reais(g)} por mês.`,
+      ganhoMes: g >= 50 ? g : null,
+    })
+  }
+
+  if (t.clientes != null && t.voltaram != null && r.dias >= 20 && t.ticket) {
+    const umaVez = Math.max(0, t.clientes - t.voltaram)
+    const g = dezena(umaVez * VOLTA_CLIENTES * t.ticket * f)
+    lista.push({
+      chave: 'clientes',
+      apps: ['barbermeta'],
+      titulo: 'Clientes que sumiram de volta na cadeira',
+      como: 'Cada barbeiro recebe a lista dos clientes dele que estão passando do tempo de voltar, com a mensagem pronta para o WhatsApp.',
+      resultado: `${umaVez} clientes vieram só uma vez no período. Se 1 em cada 10 voltar: +${reais(g)} por mês.`,
+      ganhoMes: g >= 50 ? g : null,
+    })
+  } else {
+    lista.push({
+      chave: 'clientes',
+      apps: ['barbermeta'],
+      titulo: 'Clientes que sumiram de volta na cadeira',
+      como: 'Cada barbeiro recebe a lista dos clientes dele que estão passando do tempo de voltar, com a mensagem pronta para o WhatsApp.',
+      resultado: 'Com o relatório de atendimentos de um mês inteiro (com o nome do cliente), o BarberMeta mostra quantos são e quanto vale trazer de volta.',
+      ganhoMes: null,
+    })
+  }
+
+  lista.push({
+    chave: 'clube',
+    apps: ['barbermeta'],
+    titulo: 'Clube de assinatura que cresce',
+    como: 'Mostra quem gasta avulso mais do que o plano custa e entrega a oferta pronta ao barbeiro no dia do horário. E avisa quem está para cancelar.',
+    resultado: t.voltaram
+      ? `${t.voltaram} clientes vieram 2 vezes ou mais no período: são os primeiros candidatos ao clube.`
+      : t.clube > 0 && t.atendimentos > 0
+        ? `${pct((t.clube / t.atendimentos) * 100)} dos atendimentos já são do clube: o BarberMeta cuida para ninguém sair.`
+        : 'Sem clube no relatório: o BarberMeta ajuda a montar os planos e a vender para quem já vem sempre.',
+    ganhoMes: null,
+  })
+
+  lista.push({
+    chave: 'gerente',
+    apps: ['barbermeta'],
+    titulo: 'Um gerente que avisa antes do mês acabar',
+    como: 'Todo dia de manhã: quanto falta para a meta, quem está atrás e o que fazer hoje. No começo do mês, as metas e a campanha já prontas para você aprovar com um toque.',
+    resultado: `Com ${r.barbeiros.length} ${r.barbeiros.length === 1 ? 'barbeiro' : 'barbeiros'}, é o acompanhamento que hoje depende só de você.`,
+    ganhoMes: null,
+  })
+
+  lista.push({
+    chave: 'rotina',
+    apps: ['tarefix'],
+    titulo: 'Rotina da equipe no automático',
+    como: 'Abertura, limpeza, estoque e as tarefas de cada um com lembrete no celular, e o que ficou para trás aparece no seu painel.',
+    resultado: 'Menos cobrança no dia a dia e nada esquecido quando você não está.',
+    ganhoMes: null,
+  })
+
+  const potencialMes = lista.reduce((s, c) => s + (c.ganhoMes ?? 0), 0)
+  return { conquistas: lista, potencialMes }
 }
 
 const PRODUTO = /pomada|oleo|shampoo|balm|cera\b|gel\b|perfume|minoxidil|pente|kit|locao|tonico|bebida|cerveja|refri|agua|cafe|bone|camiseta|produto|creme|spray|condicionador|pos[- ]barba/
@@ -212,7 +337,7 @@ export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resum
     sinais.push(`${nClientes} clientes diferentes no período; ${voltaram} vieram 2 vezes ou mais.`)
   }
 
-  return {
+  const base = {
     periodo: opts.periodo || periodoDasDatas(datas),
     dias: datas.size,
     barbeiros,
@@ -234,4 +359,5 @@ export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resum
     },
     sinais: sinais.slice(0, 4),
   }
+  return { ...base, ...conquistasDoRaio(base) }
 }

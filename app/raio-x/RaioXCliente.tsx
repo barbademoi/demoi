@@ -1,10 +1,18 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import Link from 'next/link'
 import Icone from '@/components/bm2/Icone'
+import { IconeApp } from '@/components/apps/IconeApp'
 import { reais, pct } from '@/lib/bm2/formato'
-import type { RaioX } from '@/lib/bm2/raioX'
+import type { RaioX, AppConquista } from '@/lib/bm2/raioX'
+
+/** O que vem na assinatura do BarberMeta 2.0. */
+const INCLUSOS: Array<{ app: AppConquista | null; titulo: string; texto: string }> = [
+  { app: 'barbermeta', titulo: 'BarberMeta', texto: 'Metas, ranking no celular da equipe, campanha de pontos e o gerente que avisa todo dia.' },
+  { app: 'extrafix', titulo: 'Extrafix', texto: 'Venda de extras e produtos, com cada venda aparecendo no celular do barbeiro.' },
+  { app: 'tarefix', titulo: 'Tarefix', texto: 'Tarefas e rotina da equipe com lembrete, e o que ficou para trás no seu painel.' },
+  { app: null, titulo: 'E tudo o que for lançado', texto: 'Cada ferramenta nova entra na sua assinatura, sem pagar a mais.' },
+]
 
 /** Uns 3,2 MB de arquivo (o corpo do pedido vai em base64). */
 const MAX_BYTES = 3_200_000
@@ -249,24 +257,81 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
         </div>
       )}
 
-      <div className="b2-cartao space-y-3 p-5 text-center">
-        <p className="b2-titulo text-[20px] font-extrabold">O BarberMeta faz isso todo mês, sozinho</p>
-        <p className="mx-auto max-w-[480px] text-[14px] leading-relaxed text-suave">
-          Metas de cada barbeiro, campanha de pontos, ranking no celular da equipe e o gerente que avisa onde está o dinheiro antes do mês acabar.
-        </p>
-        <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Link href="/comprar" className="b2-botao">
-            <Icone nome="foguete" tamanho={18} /> Quero o BarberMeta
-          </Link>
-          <a
-            href={linkZap(whatsapp, `Oi! Fiz o raio-x grátis e deu ${reais(raio.mesa.total)} na mesa. Quero entender o BarberMeta.`)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="b2-botao-2"
-          >
-            <Icone nome="conversa" tamanho={18} /> Tirar dúvida no WhatsApp
-          </a>
+      <div className="b2-cartao b2-brilho space-y-4 overflow-hidden p-5">
+        <div className="space-y-1 text-center">
+          <h2 className="b2-titulo text-[20px] font-extrabold">O que o BarberMeta faz com esses números</h2>
+          {raio.potencialMes > 0 && (
+            <>
+              <p className="pt-1 text-[14px] text-suave">Com ele, essa barbearia pode ganhar até</p>
+              <p className="b2-num b2-metal text-[40px] font-extrabold leading-none">
+                {reais(raio.potencialMes)}<span className="text-[18px]"> por mês</span>
+              </p>
+              <p className="mx-auto max-w-[460px] pt-1 text-[12px] leading-relaxed text-suave">
+                Estimativa feita com os números do seu relatório. O resultado depende da equipe e de você.
+              </p>
+            </>
+          )}
         </div>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {raio.conquistas.map((c) => (
+            <li key={c.chave} className="flex flex-col gap-2 rounded-2xl border border-[rgb(var(--b2-texto)/0.08)] bg-[rgb(var(--b2-texto)/0.03)] p-4">
+              <div className="flex items-start justify-between gap-3">
+                <span className="flex shrink-0 gap-1">
+                  {c.apps.map((a) => <IconeApp key={a} app={a} tamanho={22} />)}
+                </span>
+                {c.ganhoMes != null && (
+                  <span className="b2-num shrink-0 rounded-full b2-metal-fundo px-2.5 py-0.5 text-[13px] font-extrabold text-[rgb(var(--b2-sobre-ouro))]">
+                    +{reais(c.ganhoMes)}/mês
+                  </span>
+                )}
+              </div>
+              <p className="text-[15px] font-bold leading-snug">{c.titulo}</p>
+              <p className="text-[13px] leading-relaxed text-suave">{c.como}</p>
+              <p className="mt-auto flex gap-1.5 text-[13px] font-semibold leading-relaxed text-ouro-texto">
+                <Icone nome="subiu" tamanho={15} className="mt-0.5 shrink-0" />
+                <span>{c.resultado}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="b2-cartao space-y-4 p-5">
+        <div className="space-y-1 text-center">
+          <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-ouro-texto">BarberMeta 2.0 · assinatura mensal</p>
+          <h2 className="b2-titulo text-[20px] font-extrabold">Tudo isso numa assinatura só</h2>
+        </div>
+        <ul className="space-y-3">
+          {INCLUSOS.map((x) => (
+            <li key={x.titulo} className="flex items-start gap-3">
+              {x.app ? (
+                <IconeApp app={x.app} tamanho={32} />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] b2-metal-fundo text-[rgb(var(--b2-sobre-ouro))]">
+                  <Icone nome="brilho" tamanho={18} />
+                </span>
+              )}
+              <span>
+                <span className="block text-[15px] font-bold">{x.titulo}</span>
+                <span className="block text-[13px] leading-snug text-suave">{x.texto}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <a
+          href={linkZap(
+            whatsapp,
+            raio.potencialMes > 0
+              ? `Oi! Fiz o raio-x grátis: deu ${reais(raio.mesa.total)} na mesa e potencial de ${reais(raio.potencialMes)} por mês. Quero o BarberMeta 2.0.`
+              : `Oi! Fiz o raio-x grátis da minha barbearia. Quero o BarberMeta 2.0.`,
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="b2-botao w-full"
+        >
+          <Icone nome="foguete" tamanho={18} /> Quero o BarberMeta 2.0
+        </a>
+        <p className="text-center text-[12px] text-suave">Você fala direto com a gente no WhatsApp, já com o resultado do seu raio-x.</p>
       </div>
 
       <div className="flex flex-col items-center gap-2 text-center">
