@@ -23,8 +23,6 @@ const TUDO: { grupo: string; itens: Ferramenta[] }[] = [
     grupo: 'Vender mais',
     itens: [
       { icone: 'foguete', titulo: 'Turbo de Vendas', texto: 'Lembrete do que oferecer, "vendi" com um toque e os pontos da campanha subindo sozinhos.' },
-      { icone: 'conversa', titulo: 'Clientes de volta', texto: 'Quem passou do tempo de voltar, com a mensagem pronta para o barbeiro mandar no WhatsApp.' },
-      { icone: 'estrela', titulo: 'Clube de assinatura', texto: 'Quem já gasta mais do que o plano custa e quem parou de vir antes de cancelar.' },
       { icone: 'presente', titulo: 'Feedback Premiado e Brindoleta', texto: 'Mais avaliações no Google e brindes que trazem o cliente de volta.' },
     ],
   },
