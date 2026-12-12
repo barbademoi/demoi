@@ -37,7 +37,7 @@ export async function quemEhDonoBm2(): Promise<QuemEh> {
  * por dia e algumas perguntas) e segura o custo da IA: no pior caso, uns
  * R$ 4 por mês por barbearia com o Haiku (uns R$ 60 se voltar para o Sonnet).
  */
-export const LIMITE_DIARIO = { leitura: 10, pergunta: 10, diagnostico: 4, parte: 200 } as const
+export const LIMITE_DIARIO = { leitura: 10, pergunta: 10, diagnostico: 4, parte: 200, clientes: 20 } as const
 type Grupo = keyof typeof LIMITE_DIARIO
 /**
  * Um arquivo longo conta como UMA leitura (ler_arquivo, gravada ao preparar);
@@ -49,6 +49,7 @@ const TIPOS: Record<Grupo, string[]> = {
   pergunta: ['pergunta'],
   diagnostico: ['diagnostico'],
   parte: ['ler_parte'],
+  clientes: ['ler_clientes'],
 }
 
 /** Início do dia de hoje em Brasília (UTC−3, sem horário de verão), em ISO UTC. */
@@ -72,7 +73,7 @@ export async function usosHoje(barbeariaId: string, grupo: Grupo): Promise<numbe
 export async function registrarUsoIa(opts: {
   barbeariaId: string
   usuarioId: string | null
-  tipo: 'ler_texto' | 'ler_foto' | 'ler_arquivo' | 'ler_parte' | 'pergunta' | 'diagnostico'
+  tipo: 'ler_texto' | 'ler_foto' | 'ler_arquivo' | 'ler_parte' | 'pergunta' | 'diagnostico' | 'ler_clientes'
   uso: UsoIa | null
   ok: boolean
 }): Promise<void> {

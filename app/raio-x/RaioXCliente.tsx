@@ -61,14 +61,16 @@ function Selo({ icone, tamanho = 32 }: { icone: NomeIcone; tamanho?: number }) {
 /** "R$ 420" sem quebrar a linha no meio. */
 const semQuebra = (t: string) => t.replace(/R\$ /g, 'R$\u00a0')
 
-/** Uns 3,2 MB de arquivo (o corpo do pedido vai em base64). */
+/** Uns 3,2 MB somando os arquivos (o corpo do pedido vai em base64). */
 const MAX_BYTES = 3_200_000
+/** Até 4 relatórios de uma vez (uns 3 meses, com folga). */
+const MAX_ARQUIVOS = 4
 
 type Estado =
   | { fase: 'inicio' }
-  | { fase: 'lendo'; nome: string }
+  | { fase: 'lendo'; nomes: string[] }
   | { fase: 'erro'; msg: string; whatsapp: boolean }
-  | { fase: 'pronto'; raio: RaioX }
+  | { fase: 'pronto'; raio: RaioX; avisos: string[] }
 
 function paraBase64(arquivo: File): Promise<string> {
   return new Promise((ok, falha) => {
@@ -87,26 +89,39 @@ export default function RaioXCliente({ whatsapp }: { whatsapp: string }) {
   const [estado, setEstado] = useState<Estado>({ fase: 'inicio' })
   const entrada = useRef<HTMLInputElement>(null)
 
-  async function enviar(arquivo: File | undefined) {
-    if (!arquivo) return
-    if (arquivo.size > MAX_BYTES) {
-      setEstado({ fase: 'erro', msg: 'O arquivo passa de 3 MB. Exporte em Excel ou CSV (fica bem menor), ou um período menor.', whatsapp: false })
+  async function enviar(lista: FileList | null) {
+    const arquivos = Array.from(lista ?? [])
+    if (arquivos.length === 0) return
+    if (arquivos.length > MAX_ARQUIVOS) {
+      setEstado({ fase: 'erro', msg: `Escolha até ${MAX_ARQUIVOS} relatórios de uma vez (por exemplo, um de cada mês dos últimos 3 meses).`, whatsapp: false })
+      if (entrada.current) entrada.current.value = ''
       return
     }
-    setEstado({ fase: 'lendo', nome: arquivo.name })
+    if (arquivos.reduce((s, a) => s + a.size, 0) > MAX_BYTES) {
+      setEstado({
+        fase: 'erro',
+        msg: arquivos.length > 1
+          ? 'Os arquivos passam de 3 MB juntos. Exporte em Excel ou CSV (fica bem menor), ou escolha menos meses.'
+          : 'O arquivo passa de 3 MB. Exporte em Excel ou CSV (fica bem menor), ou um período menor.',
+        whatsapp: false,
+      })
+      if (entrada.current) entrada.current.value = ''
+      return
+    }
+    setEstado({ fase: 'lendo', nomes: arquivos.map((a) => a.name) })
     try {
-      const base64 = await paraBase64(arquivo)
+      const corpo = await Promise.all(arquivos.map(async (a) => ({ nome: a.name, base64: await paraBase64(a) })))
       const r = await fetch('/api/raio-x', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ arquivo: { base64 } }),
+        body: JSON.stringify({ arquivos: corpo }),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok || !j.raio) {
         setEstado({ fase: 'erro', msg: j.error || 'Não deu para ler este arquivo. Tente de novo.', whatsapp: !!j.whatsapp })
         return
       }
-      setEstado({ fase: 'pronto', raio: j.raio as RaioX })
+      setEstado({ fase: 'pronto', raio: j.raio as RaioX, avisos: Array.isArray(j.avisos) ? (j.avisos as string[]) : [] })
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {
       setEstado({ fase: 'erro', msg: 'A internet caiu no meio do envio. Tente de novo.', whatsapp: false })
@@ -121,8 +136,9 @@ export default function RaioXCliente({ whatsapp }: { whatsapp: string }) {
       ref={entrada}
       type="file"
       accept=".pdf,.xlsx,.xls,.csv,.html,.htm,.txt"
+      multiple
       className="hidden"
-      onChange={(e) => enviar(e.target.files?.[0])}
+      onChange={(e) => enviar(e.target.files)}
     />
   )
 
@@ -130,7 +146,7 @@ export default function RaioXCliente({ whatsapp }: { whatsapp: string }) {
     return (
       <>
         {input}
-        <Resultado raio={estado.raio} whatsapp={whatsapp} deNovo={() => { setEstado({ fase: 'inicio' }); setTimeout(escolher, 0) }} />
+        <Resultado raio={estado.raio} avisos={estado.avisos} whatsapp={whatsapp} deNovo={() => { setEstado({ fase: 'inicio' }); setTimeout(escolher, 0) }} />
       </>
     )
   }
@@ -144,8 +160,10 @@ export default function RaioXCliente({ whatsapp }: { whatsapp: string }) {
         </span>
         {estado.fase === 'lendo' ? (
           <div className="space-y-2" role="status" aria-live="polite">
-            <p className="b2-titulo text-[20px] font-extrabold">Lendo o relatório…</p>
-            <p className="text-[14px] text-suave">{estado.nome}</p>
+            <p className="b2-titulo text-[20px] font-extrabold">
+              {estado.nomes.length > 1 ? `Lendo ${estado.nomes.length} relatórios…` : 'Lendo o relatório…'}
+            </p>
+            <p className="break-words text-[14px] text-suave">{estado.nomes.join(' · ')}</p>
             <div className="mx-auto h-1.5 w-40 overflow-hidden rounded-full bg-[rgb(var(--b2-fio)/0.08)]">
               <div className="h-full w-1/2 animate-pulse rounded-full b2-enche" />
             </div>
@@ -153,14 +171,18 @@ export default function RaioXCliente({ whatsapp }: { whatsapp: string }) {
         ) : (
           <>
             <div className="space-y-1">
-              <p className="b2-titulo text-[20px] font-extrabold">Suba o relatório do mês</p>
+              <p className="b2-titulo text-[20px] font-extrabold">Suba os relatórios dos últimos meses</p>
               <p className="text-[14px] leading-relaxed text-suave">
-                O de faturamento, de atendimentos ou de comissões com o valor de cada serviço. PDF, Excel ou CSV, até 3 MB.
+                O de faturamento, de atendimentos ou de comissões com o valor de cada serviço. PDF, Excel ou CSV.
               </p>
             </div>
+            <p className="mx-auto max-w-[440px] rounded-xl bg-[rgb(var(--b2-fio)/0.06)] px-3 py-2 text-[13px] leading-relaxed">
+              <strong>Dica:</strong> escolha até {MAX_ARQUIVOS} arquivos de uma vez, um de cada mês. Com 3 meses, o raio-x tira a média e mostra de quantos em quantos dias o cliente volta.
+            </p>
             <button type="button" onClick={escolher} className="b2-botao w-full sm:w-auto">
-              <Icone nome="arquivo" tamanho={18} /> Escolher o arquivo
+              <Icone nome="arquivo" tamanho={18} /> Escolher os arquivos
             </button>
+            <p className="text-[12px] text-suave">Até 3 MB somando todos.</p>
           </>
         )}
       </div>
@@ -206,13 +228,14 @@ export default function RaioXCliente({ whatsapp }: { whatsapp: string }) {
           <li><strong className="text-[rgb(var(--b2-texto))]">Agenda Serviço:</strong> Relatórios → Faturamento total → escolha o mês → baixar PDF.</li>
           <li><strong className="text-[rgb(var(--b2-texto))]">AppBarber, Cash Barber, Trinks e outros:</strong> o relatório de atendimentos ou de faturamento por profissional, com o valor de cada serviço. O de comissões sozinho não basta.</li>
           <li>Se o sistema exportar em Excel ou CSV, prefira: é mais leve e lê melhor.</li>
+          <li>Para a média, exporte um relatório de cada mês (ou um só com os 3 meses) e escolha todos juntos.</li>
         </ul>
       </details>
     </section>
   )
 }
 
-function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; deNovo: () => void }) {
+function Resultado({ raio, avisos, whatsapp, deNovo }: { raio: RaioX; avisos: string[]; whatsapp: string; deNovo: () => void }) {
   const t = raio.total
   const maior = Math.max(1, ...raio.barbeiros.map((b) => b.faturamento))
   // Período curto ou longo: mostra também quanto dá num mês de 26 dias de trabalho.
@@ -225,6 +248,12 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
   ]
   if (t.clube > 0 && t.atendimentos > 0) kpis.push({ rotulo: 'Visitas do clube', valor: pct((t.clube / t.atendimentos) * 100) })
   if (t.clientes != null) kpis.push({ rotulo: 'Clientes diferentes', valor: t.clientes.toLocaleString('pt-BR') })
+  if (t.intervalo) kpis.push({ rotulo: 'Cliente volta a cada', valor: `${t.intervalo} dias` })
+  // Mais de um mês: a média de um mês de 26 dias de trabalho.
+  const fatorMedia = raio.dias > 35 ? 26 / raio.dias : null
+  if (fatorMedia) kpis.unshift({ rotulo: 'Média por mês', valor: reais(Math.round((t.faturamento * fatorMedia) / 10) * 10) })
+  const rel = raio.relatorios ?? []
+  const maiorRel = Math.max(1, ...rel.map((r) => (r.dias > 0 ? r.faturamento / r.dias : 0)))
 
   return (
     <section className="space-y-4" aria-live="polite">
@@ -232,7 +261,9 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
         <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-suave">Dinheiro na mesa no período</p>
         <p className="b2-num b2-metal mt-1 text-[48px] font-extrabold leading-none sm:text-[56px]">{reais(raio.mesa.total)}</p>
         <p className="mt-2 text-[14px] text-suave">
-          {raio.periodo ? `${raio.periodo} · ` : ''}{raio.dias} {raio.dias === 1 ? 'dia' : 'dias'} com movimento · {raio.barbeiros.length} {raio.barbeiros.length === 1 ? 'barbeiro' : 'barbeiros'}
+          {raio.periodo ? `${raio.periodo} · ` : ''}
+          {rel.length > 1 ? `${rel.length} relatórios · ${raio.dias} dias de trabalho` : `${raio.dias} ${raio.dias === 1 ? 'dia' : 'dias'} com movimento`}
+          {' · '}{raio.barbeiros.length} {raio.barbeiros.length === 1 ? 'barbeiro' : 'barbeiros'}
         </p>
         {raio.mesa.total > 0 && (
           <p className="mx-auto mt-3 max-w-[460px] text-[14px] leading-relaxed">
@@ -246,6 +277,17 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
         )}
       </div>
 
+      {avisos.length > 0 && (
+        <ul className="b2-cartao space-y-1.5 p-4 text-[13px] leading-relaxed text-suave">
+          {avisos.map((a) => (
+            <li key={a} className="flex gap-2">
+              <Icone nome="alerta" tamanho={15} className="mt-0.5 shrink-0" />
+              <span>{a}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {kpis.map((k) => (
           <div key={k.rotulo} className="b2-cartao p-4">
@@ -254,6 +296,35 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
           </div>
         ))}
       </div>
+
+      {rel.length > 1 && (
+        <div className="b2-cartao space-y-3 p-5">
+          <div>
+            <h2 className="b2-titulo text-[18px] font-extrabold">Mês a mês</h2>
+            <p className="text-[13px] text-suave">Faturamento de cada relatório. A barra compara a média por dia, para o mês curto não parecer queda.</p>
+          </div>
+          <ul className="space-y-3">
+            {rel.map((r, i) => {
+              const porDia = r.dias > 0 ? r.faturamento / r.dias : 0
+              return (
+                <li key={`${r.periodo}-${i}`} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-3 text-[14px]">
+                    <span className="min-w-0 truncate font-bold">{r.periodo || `Relatório ${i + 1}`}</span>
+                    <span className="b2-num shrink-0 font-extrabold">{reais(r.faturamento)}</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-[rgb(var(--b2-fio)/0.08)]" aria-hidden>
+                    <div className="h-full rounded-full b2-enche-x" style={{ width: `${Math.max(2, (porDia / maiorRel) * 100)}%` }} />
+                  </div>
+                  <p className="text-[12px] text-suave">
+                    {r.atendimentos.toLocaleString('pt-BR')} atendimentos · ticket {r.ticket != null ? reais(r.ticket) : '—'}
+                    {porDia > 0 ? ` · ${reais(Math.round(porDia))} por dia` : ''}
+                  </p>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
 
       {raio.mesa.linhas.length > 0 && (
         <div className="b2-cartao space-y-3 p-5">
@@ -282,6 +353,7 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
                 <div className="h-full rounded-full b2-enche-x" style={{ width: `${Math.max(2, (b.faturamento / maior) * 100)}%` }} />
               </div>
               <p className="text-[12px] text-suave">
+                {fatorMedia ? `${reais(Math.round((b.faturamento * fatorMedia) / 10) * 10)} por mês · ` : ''}
                 {b.atendimentos} atendimentos · ticket {b.ticket != null ? reais(b.ticket) : '—'}
                 {b.produtos > 0 ? ` · produtos ${reais(b.produtos)}` : ' · sem produto'}
               </p>

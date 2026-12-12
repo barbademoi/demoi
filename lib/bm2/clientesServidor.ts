@@ -5,6 +5,7 @@
  */
 import type { LinhaLida, TipoItem } from './arquivoReceita'
 import { idDaEquipe } from './arquivoReceita'
+import { tipoPeloNome } from './raioX'
 import { normalizar } from './arquivoPartes'
 import type { MensagemGerente, Bloco } from './gerente'
 import type { PainelDono } from './dono'
@@ -51,7 +52,10 @@ export function visitasDasLinhas(
     if (!cliente || !nomeValido(cliente)) continue
     const data = dataDaVisita(l.data, hojeIso)
     if (!data || data > hojeIso) continue
-    const tipo = l.tipo ?? tipos.get(normalizar(l.item)) ?? 'servico'
+    // A coluna "Serviço" marca tudo como serviço; o nome que diz produto ou
+    // clube (pomada, assinatura...) vale mais, como no raio-x.
+    const peloNome = tipoPeloNome(l.item)
+    const tipo = l.tipo === 'servico' && peloNome !== 'servico' ? peloNome : l.tipo ?? tipos.get(normalizar(l.item)) ?? 'servico'
     if (tipo === 'ignorar' || l.valor < 0) continue
     const chave = chaveCliente(cliente)
     const barbeiroNome = l.prof.trim()

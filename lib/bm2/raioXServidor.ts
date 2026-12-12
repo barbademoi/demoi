@@ -11,7 +11,9 @@ import { createHash } from 'crypto'
 import { lerArquivoDoSistema } from './arquivoSistema'
 import { aplicarReceita, receitaPeloCabecalho, periodoDoTexto, COBERTURA_MINIMA, LINHAS_MINIMAS } from './arquivoReceita'
 import { parteDoResumo } from './arquivoResumo'
-import { montarRaioX, type RaioX } from './raioX'
+import { acumularRaio, juntarRaioX, type ParteRaio, type RaioX } from './raioX'
+import type { LinhaLida } from './arquivoReceita'
+import type { ParteLida } from './arquivoPartes'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Admin = any
@@ -39,9 +41,17 @@ export async function marcarUso(admin: Admin, ipHash: string, ok: boolean, barbe
   await admin.from('bm2_raiox_uso').insert({ ip_hash: ipHash, ok, barbeiros })
 }
 
-export type ResultadoRaioX = { ok: true; raio: RaioX } | { ok: false; erro: string; whatsapp?: boolean }
+export type ResultadoRaioX = { ok: true; raio: RaioX; avisos?: string[] } | { ok: false; erro: string; whatsapp?: boolean }
 
-export async function lerRaioX(buf: Buffer): Promise<ResultadoRaioX> {
+/** Um relatório lido, antes de virar raio-x. */
+type Lido =
+  | { ok: true; linhas: LinhaLida[]; resumo: ParteLida | null; periodo: string }
+  | { ok: false; erro: string; whatsapp?: boolean }
+
+/** Até quantos relatórios de uma vez (uns 3 meses, com folga). */
+export const MAX_ARQUIVOS = 4
+
+async function lerUmRelatorio(buf: Buffer): Promise<Lido> {
   const lido = await lerArquivoDoSistema(buf)
   if (lido.tipo === 'erro') return { ok: false, erro: lido.mensagem }
   if (lido.tipo === 'pdf') {
@@ -77,7 +87,75 @@ export async function lerRaioX(buf: Buffer): Promise<ResultadoRaioX> {
   if (!servem && !resumo) {
     return { ok: false, erro: 'Não consegui ler este relatório sozinho. Tente o relatório de atendimentos ou de faturamento por profissional, em Excel ou CSV.', whatsapp: true }
   }
-  const raio = montarRaioX(servem && res ? res.linhas : [], { periodo, resumo })
+  return { ok: true, linhas: servem && res ? res.linhas : [], resumo, periodo }
+}
+
+
+/**
+ * Vários relatórios (ex.: 3 meses) num raio-x só. O mesmo arquivo duas vezes
+ * conta uma vez, e o dia que já veio num relatório anterior não conta de
+ * novo. Um arquivo que não lê não derruba os outros: vira um aviso.
+ */
+export async function lerVariosRaioX(arquivos: { nome: string; buf: Buffer }[]): Promise<ResultadoRaioX> {
+  const avisos: string[] = []
+  const vistos = new Set<string>()
+  const lidos: { nome: string; lido: Extract<Lido, { ok: true }> }[] = []
+  let primeiroErro: Extract<Lido, { ok: false }> | null = null
+  for (const a of arquivos.slice(0, MAX_ARQUIVOS)) {
+    const hash = createHash('sha256').update(a.buf).digest('hex')
+    if (vistos.has(hash)) {
+      avisos.push(`${a.nome || 'Um arquivo'} veio repetido e contou uma vez só.`)
+      continue
+    }
+    vistos.add(hash)
+    let r: Lido
+    try {
+      r = await lerUmRelatorio(a.buf)
+    } catch (e) {
+      console.error('[raio-x] arquivo:', e)
+      r = { ok: false, erro: 'Não deu para ler este arquivo. Tente exportar de novo, em Excel ou CSV.', whatsapp: true }
+    }
+    if (!r.ok) {
+      primeiroErro ??= r
+      if (arquivos.length > 1) avisos.push(`${a.nome || 'Um arquivo'} não leu: ${r.erro}`)
+      continue
+    }
+    lidos.push({ nome: a.nome, lido: r })
+  }
+  if (lidos.length === 0) return primeiroErro ?? { ok: false, erro: 'Faltou o arquivo.' }
+
+  // Tira os dias repetidos: o relatório que chega depois só traz os dias novos.
+  // Se ele repetir algum dia, o quadro de resumo dele (que não separa por dia)
+  // deixa de valer, e ficam as linhas.
+  const diasVistos = new Set<string>()
+  const periodosVistos = new Set<string>()
+  const partes: ParteRaio[] = []
+  for (const { nome, lido } of lidos) {
+    const dias = new Set(lido.linhas.map((l) => l.data).filter(Boolean))
+    const repetidos = Array.from(dias).filter((d) => diasVistos.has(d))
+    if (dias.size > 0 && repetidos.length === dias.size) {
+      avisos.push(`${nome || 'Um arquivo'} tem só dias que já estavam em outro relatório e ficou de fora.`)
+      continue
+    }
+    if (dias.size === 0 && lido.periodo && periodosVistos.has(lido.periodo)) {
+      avisos.push(`${nome || 'Um arquivo'} é do mesmo período de outro relatório e ficou de fora.`)
+      continue
+    }
+    let linhas = lido.linhas
+    let resumo = lido.resumo
+    if (repetidos.length > 0) {
+      const rep = new Set(repetidos)
+      linhas = linhas.filter((l) => !rep.has(l.data))
+      resumo = null
+      avisos.push(`${nome || 'Um arquivo'} repetia ${repetidos.length} ${repetidos.length === 1 ? 'dia' : 'dias'} de outro relatório; esses dias contaram uma vez só.`)
+    }
+    dias.forEach((d) => diasVistos.add(d))
+    if (lido.periodo) periodosVistos.add(lido.periodo)
+    partes.push(acumularRaio(linhas, { periodo: repetidos.length ? '' : lido.periodo, resumo }))
+  }
+  if (partes.length === 0) return { ok: false, erro: 'Os arquivos repetem o mesmo período. Suba um relatório de cada mês.' }
+
+  const raio = juntarRaioX(partes)
   if (!raio || raio.total.faturamento <= 0) return { ok: false, erro: 'O relatório não tem valores por profissional.', whatsapp: true }
-  return { ok: true, raio }
+  return avisos.length ? { ok: true, raio, avisos } : { ok: true, raio }
 }

@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import {
   coberturaDe, montarClientes, melhoresClientes, candidatosAoClube, saudeDoClube, atrasado,
   retencaoDeNovos, comboInteligente, horarioFraco, diasEntre, type Cliente, type Visita,
@@ -7,6 +6,8 @@ import { reais, primeiroNome } from '@/lib/bm2/formato'
 import Cabecalho from '@/components/bm2/Cabecalho'
 import Icone from '@/components/bm2/Icone'
 import ApagarClientes from './ApagarClientes'
+import SubirRelatorios from './SubirRelatorios'
+import TodosClientes, { type LinhaCliente } from './TodosClientes'
 
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
@@ -46,12 +47,14 @@ export default function TelaClientes({ visitas, hoje, preco }: { visitas: Visita
         <div className="space-y-4 px-4">
           <section className="b2-cartao p-5">
             <Icone nome="equipe" tamanho={28} className="text-b2-ouro-texto" />
-            <h2 className="b2-titulo mt-3 text-[19px] font-bold">Suba um relatório com o nome dos clientes</h2>
+            <h2 className="b2-titulo mt-3 text-[19px] font-bold">Suba os relatórios com o nome dos clientes</h2>
             <p className="mt-2 text-[14px] text-b2-suave">
               Quando o relatório do seu sistema traz o nome do cliente em cada atendimento (o de faturamento do Agenda Serviço traz), o BarberMeta passa a mostrar aqui quem está atrasado, os melhores clientes, quem vale o clube e quanto cada barbeiro segura de cliente novo. Os barbeiros recebem de manhã a lista de quem chamar, com a mensagem pronta.
             </p>
-            <p className="mt-2 text-[13px] text-b2-fraco">Funciona melhor com 1 a 3 meses de relatório. Os dados ficam só na sua barbearia, e você pode apagar quando quiser.</p>
-            <Link href="/v2/lancar" className="b2-botao mt-4 w-full"><Icone nome="arquivo" tamanho={18} />Subir relatório</Link>
+            <p className="mt-2 text-[13px] text-b2-fraco">
+              Escolha os relatórios dos últimos 3 meses de uma vez (um arquivo por mês). Aqui o mês não é lançado: só entra o histórico de clientes. Os dados ficam só na sua barbearia, e você pode apagar quando quiser.
+            </p>
+            <div className="mt-4"><SubirRelatorios principal /></div>
           </section>
         </div>
       </main>
@@ -69,6 +72,16 @@ export default function TelaClientes({ visitas, hoje, preco }: { visitas: Visita
   const idade = diasEntre(cob.fim, hoje)
   const curto = cob.dias < 28
   const quem = (c: Cliente) => primeiroNome(c.barbeiroNome) || '—'
+  const jaClube = new Set(visitas.filter((v) => v.assinatura).map((v) => v.chave))
+  const todos: LinhaCliente[] = clientes
+    .slice()
+    .sort((x, y) => y.visitas - x.visitas || (x.ultima < y.ultima ? 1 : -1))
+    .map((c) => ({
+      chave: c.chave, nome: c.nome, barbeiro: c.barbeiroNome, visitas: c.visitas, intervalo: c.intervalo,
+      ultima: c.ultima, diasSemVir: c.diasSemVir, assinante: c.assinante, jaFoiClube: jaClube.has(c.chave),
+    }))
+  const intervalos = clientes.map((c) => c.intervalo).filter((x): x is number => x != null).sort((a, b) => a - b)
+  const voltaACada = intervalos.length >= 10 ? Math.round(intervalos[Math.floor(intervalos.length / 2)]) : null
 
   return (
     <main className="b2-entra">
@@ -88,6 +101,11 @@ export default function TelaClientes({ visitas, hoje, preco }: { visitas: Visita
               </div>
             ))}
           </div>
+          {voltaACada != null && (
+            <p className="mt-3 text-[13px] text-b2-suave">
+              Quem volta, volta em média a cada <strong className="b2-num text-[rgb(var(--b2-texto))]">{voltaACada} dias</strong>.
+            </p>
+          )}
           {(curto || idade > 7) && (
             <p className="mt-3 flex items-start gap-2 text-[13px] text-b2-alerta-texto">
               <Icone nome="alerta" tamanho={16} className="mt-0.5 shrink-0" />
@@ -96,7 +114,13 @@ export default function TelaClientes({ visitas, hoje, preco }: { visitas: Visita
                 : `O último relatório vai até ${dataCurta(cob.fim)}. Suba o relatório mais novo para a lista de quem chamar continuar certa.`}
             </p>
           )}
+          <div className="mt-4 border-t border-b2-borda pt-4">
+            <p className="mb-2 text-[13px] text-b2-suave">Suba mais meses ou o relatório mais novo (pode escolher vários). Não lança o mês; repetir um relatório não duplica.</p>
+            <SubirRelatorios />
+          </div>
         </section>
+
+        <TodosClientes clientes={todos} />
 
         {!curto && (
           <Lista
