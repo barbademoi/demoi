@@ -79,10 +79,16 @@ export async function salvarLancamentoV2(
     console.error('[turbo] extras do lançamento:', e)
     return null
   })
-  if (extras && extras.novas > 0) {
+  if (extras && extras.barbeiros > 0) {
+    const partes: string[] = []
+    if (extras.novas > 0) partes.push(`${extras.novas} ${extras.novas === 1 ? 'venda de extra entrou' : 'vendas de extras entraram'}`)
+    if (extras.tiradas > 0) partes.push(`${extras.tiradas} ${extras.tiradas === 1 ? 'saiu porque não está' : 'saíram porque não estão'} no relatório`)
+    const quem = `${extras.barbeiros} ${extras.barbeiros === 1 ? 'barbeiro recebeu' : 'barbeiros receberam'} o aviso no celular`
     comemoracoes = [
       ...comemoracoes,
-      `🚀 ${NOME_TURBO}: ${extras.novas} ${extras.novas === 1 ? 'venda de extra lançada' : 'vendas de extras lançadas'} para ${extras.barbeiros} ${extras.barbeiros === 1 ? 'barbeiro' : 'barbeiros'}, já com os pontos e o aviso no celular.`,
+      partes.length
+        ? `🚀 ${NOME_TURBO} conferido com o relatório: ${partes.join(' e ')}. Os pontos da campanha acertaram e ${quem}.`
+        : `🚀 ${NOME_TURBO} conferido com o relatório: os pontos da campanha acertaram com as vendas e ${quem}.`,
     ]
   }
 

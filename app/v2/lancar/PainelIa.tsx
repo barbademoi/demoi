@@ -9,6 +9,7 @@ import type { LeituraLancamento } from '@/lib/bm2/ia'
 import { juntarPartes, type DiarioBarbeiro, type ParteLida } from '@/lib/bm2/arquivoPartes'
 import NavegadorSistema, { type LidoDoNavegador } from '@/components/bm2/NavegadorSistema'
 import { NOME_TURBO } from '@/lib/bm2/nomesApps'
+import type { ResumoExtras } from '@/lib/bm2/turboServidor'
 
 export type ComoSomar = 'dia' | 'mes'
 
@@ -129,7 +130,7 @@ export default function PainelIa({
   const [progresso, setProgresso] = useState<{ feitas: number; total: number } | null>(null)
   const [somarProdutos, setSomarProdutos] = useState(true)
   /** Turbo de Vendas: extras do relatório que entram nas vendas e nos pontos ao salvar. */
-  const [vendasTurbo, setVendasTurbo] = useState<{ vendas: number; barbeiros: number; desde: string } | null>(null)
+  const [vendasTurbo, setVendasTurbo] = useState<ResumoExtras | null>(null)
   const reconhecedor = useRef<Reconhecedor | null>(null)
   const finalRef = useRef('')
 
@@ -329,7 +330,7 @@ export default function PainelIa({
         // quadro de resumo do PDF, quando há).
         const partes = [j.arquivoLido.parte as ParteLida, ...(j.arquivoLido.resumo ? [j.arquivoLido.resumo as ParteLida] : [])]
         setPartesLidas({ partes, falhas: 0, total: 1, paginas: j.arquivoLido.paginas ?? null })
-        setVendasTurbo(j.vendas && j.vendas.vendas > 0 ? j.vendas : null)
+        setVendasTurbo(j.vendas && (j.vendas.vendas > 0 || (j.vendas.saem ?? 0) > 0) ? j.vendas : null)
         return
       }
       if (j.longo) {
@@ -563,10 +564,28 @@ export default function PainelIa({
               {vendasTurbo && (
                 <div className="flex gap-2.5 rounded-xl bg-b2-sup2 px-3 py-2.5">
                   <Icone nome="foguete" tamanho={18} className="mt-0.5 shrink-0 text-b2-ouro" />
-                  <p className="text-[12.5px] leading-snug">
-                    <b>{NOME_TURBO}:</b> {vendasTurbo.vendas} {vendasTurbo.vendas === 1 ? 'venda de extra' : 'vendas de extras'} de {vendasTurbo.barbeiros} {vendasTurbo.barbeiros === 1 ? 'barbeiro' : 'barbeiros'}
-                    {` desde ${vendasTurbo.desde.slice(8, 10)}/${vendasTurbo.desde.slice(5, 7)}`}. Ao salvar, as que ainda não foram tocadas entram nas vendas e nos pontos da campanha, e cada barbeiro recebe o aviso no celular.
-                  </p>
+                  <div className="space-y-1 text-[12.5px] leading-snug">
+                    <p>
+                      <b>{NOME_TURBO}:</b> o relatório tem {vendasTurbo.vendas} {vendasTurbo.vendas === 1 ? 'venda de extra' : 'vendas de extras'}
+                      {` desde ${vendasTurbo.desde.slice(8, 10)}/${vendasTurbo.desde.slice(5, 7)}`}. Conferi com o que os barbeiros marcaram:
+                    </p>
+                    <ul className="list-disc space-y-0.5 pl-4">
+                      {vendasTurbo.entram > 0 && (
+                        <li>faltam <b>{vendasTurbo.entram}</b> {vendasTurbo.entram === 1 ? 'venda' : 'vendas'}: {vendasTurbo.entram === 1 ? 'entra' : 'entram'} ao salvar;</li>
+                      )}
+                      {vendasTurbo.saem > 0 && (
+                        <li>sobram <b>{vendasTurbo.saem}</b> {vendasTurbo.saem === 1 ? 'venda marcada que não está' : 'vendas marcadas que não estão'} no relatório: {vendasTurbo.saem === 1 ? 'sai' : 'saem'} ao salvar;</li>
+                      )}
+                      {vendasTurbo.entram === 0 && vendasTurbo.saem === 0 && <li>tudo bate, nada muda nas vendas.</li>}
+                    </ul>
+                    <p>Os pontos da campanha acertam junto, e quem teve mudança recebe o aviso no celular.</p>
+                    {vendasTurbo.hoje && (
+                      <p className="text-b2-suave">As vendas de hoje só entram. Se sobrar alguma hoje, ela é conferida no próximo relatório, porque a comanda pode fechar depois do toque.</p>
+                    )}
+                    {vendasTurbo.naoAchados.length > 0 && (
+                      <p className="text-b2-suave">Não achei no relatório: {vendasTurbo.naoAchados.join(', ')}. As vendas desses ficam como estão (confira se o nome no sistema é parecido com o do catálogo).</p>
+                    )}
+                  </div>
                 </div>
               )}
               {resumo.doQuadro && (

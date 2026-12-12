@@ -28,8 +28,8 @@ import { empresaDoDono } from './fase3'
 import type { LinhaLida, TipoItem } from './arquivoReceita'
 import { normalizar } from './arquivoPartes'
 import {
-  NOME_TURBO, chaveServico, extrasDasLinhas, faltaGravar, listaDeVendas, pontoDoDia, servicoDoExtra,
-  type ExtraDoRelatorio, type ItemCatalogo, type ServicoCampanha,
+  NOME_TURBO, chaveServico, conferirVendas, coberturaDoRelatorio, extrasDasLinhas, listaDeVendas, pontoConferido, pontoDoDia, servicoDoExtra,
+  type CoberturaDoRelatorio, type ConferenciaVendas, type ExtraDoRelatorio, type ItemCatalogo, type RegistroVenda, type ServicoCampanha,
 } from './turbo'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -102,10 +102,17 @@ async function equipeDaLigacao(lig: Ligacao, admin: Admin, tf: Tf): Promise<Equi
 // ── Campanha e mapa extra → serviço ─────────────────────────────────────────
 
 type Campanha = { id: string; servicos: ServicoCampanha[] }
+/** Campanhas já buscadas (por ciclo) e o dia de fechamento da barbearia. */
+type CacheCampanha = Map<string, Campanha | null> & { fechamento?: number }
 
-async function campanhaDoDia(barbeariaId: string, data: string, admin: Admin, cache?: Map<string, Campanha | null>): Promise<Campanha | null> {
-  const { data: b } = await admin.from('barbearias').select('dia_fechamento').eq('id', barbeariaId).maybeSingle()
-  const ciclo = cicloDeData(new Date(`${data}T12:00:00`), (b as { dia_fechamento?: number | null } | null)?.dia_fechamento ?? 1)
+async function campanhaDoDia(barbeariaId: string, data: string, admin: Admin, cache?: CacheCampanha): Promise<Campanha | null> {
+  let fechamento = cache?.fechamento
+  if (fechamento === undefined) {
+    const { data: b } = await admin.from('barbearias').select('dia_fechamento').eq('id', barbeariaId).maybeSingle()
+    fechamento = (b as { dia_fechamento?: number | null } | null)?.dia_fechamento ?? 1
+    if (cache) cache.fechamento = fechamento
+  }
+  const ciclo = cicloDeData(new Date(`${data}T12:00:00`), fechamento)
   const k = `${ciclo.anoRef}-${ciclo.mesRef}`
   if (cache?.has(k)) return cache.get(k) ?? null
   const { data: c } = await admin.from('campanha').select('id, ativo').eq('barbearia_id', barbeariaId).eq('mes', ciclo.mesRef).eq('ano', ciclo.anoRef).maybeSingle()
@@ -201,17 +208,115 @@ async function recalcularDia(o: {
   if (algum) await o.admin.from('dias_sem_pontuacao').delete().eq('barbeiro_id', o.barbeiroId).eq('data', o.data)
 }
 
+/** As vendas gravadas de alguns colaboradores num período (com o extra do catálogo de cada uma). */
+async function registrosDoPeriodo(tf: Tf, colaboradores: string[], de: string, ate: string): Promise<RegistroVenda[]> {
+  if (colaboradores.length === 0 || de > ate) return []
+  const lista: { id: string; item_id: string; colaborador_id: string; data: string; criado_em: string; pelo_sistema: boolean | null }[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await tf.from('plano_vendas_registros').select('id, item_id, colaborador_id, data, criado_em, pelo_sistema')
+      .in('colaborador_id', colaboradores).gte('data', de).lte('data', ate).order('id').range(desde, desde + 999)
+    if (error) throw new Error(`vendas do período: ${error.message}`)
+    const pagina = (data ?? []) as typeof lista
+    lista.push(...pagina)
+    if (pagina.length < 1000) break
+  }
+  const ids = Array.from(new Set(lista.map((r) => r.item_id)))
+  const catDoItem = new Map<string, string | null>()
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data: itens } = await tf.from('plano_vendas_itens').select('id, catalogo_id').in('id', ids.slice(i, i + 200))
+    for (const it of (itens ?? []) as { id: string; catalogo_id: string | null }[]) catDoItem.set(it.id, it.catalogo_id)
+  }
+  return lista.map((r) => ({
+    id: r.id, colaboradorId: r.colaborador_id, data: r.data, catalogoId: catDoItem.get(r.item_id) ?? null,
+    criadoEm: r.criado_em, peloSistema: Boolean(r.pelo_sistema),
+  }))
+}
+
+/**
+ * Refaz os pontos de um barbeiro em vários dias com poucas consultas. Nos
+ * dias `conferidos` (o relatório do sistema manda) o ponto acompanha as
+ * vendas; nos outros vale a regra de sempre (lançado à mão maior fica).
+ * Devolve quantos pontos mudaram (positivo ou negativo).
+ */
+async function recalcularPeriodo(o: {
+  lig: Ligacao; admin: Admin; tf: Tf; barbeiroId: string; colaboradorId: string; datas: string[]
+  conferidos?: { inicio: string; fim: string } | null; catalogo: Catalogo
+  cache: CacheCampanha; mapas: Map<string, Map<string, string | null>>
+}): Promise<number> {
+  const datas = Array.from(new Set(o.datas)).filter((d) => d >= o.lig.desde).sort()
+  if (datas.length === 0) return 0
+  const doDia = new Map<string, { campanha: Campanha; mapa: Map<string, string | null>; ligados: Map<string, string> }>()
+  for (const d of datas) {
+    const campanha = await campanhaDoDia(o.lig.barbeariaId, d, o.admin, o.cache)
+    if (!campanha) continue
+    let mapa = o.mapas.get(campanha.id)
+    if (!mapa) {
+      mapa = await mapaDoTurbo(o.lig, campanha.servicos, o.catalogo, o.admin)
+      o.mapas.set(campanha.id, mapa)
+    }
+    const ligados = servicosLigados(campanha.servicos, mapa)
+    if (ligados.size > 0) doDia.set(d, { campanha, mapa, ligados })
+  }
+  if (doDia.size === 0) return 0
+  const dias = Array.from(doDia.keys())
+  const de = dias[0]
+  const ate = dias[dias.length - 1]
+  const servicoIds = Array.from(new Set(Array.from(doDia.values()).flatMap((x) => Array.from(x.ligados.keys()))))
+  const [regs, { data: ex }] = await Promise.all([
+    registrosDoPeriodo(o.tf, [o.colaboradorId], de, ate),
+    o.admin.from('controle_diario').select('id, data, servico_id, quantidade, lancado_por')
+      .eq('barbeiro_id', o.barbeiroId).gte('data', de).lte('data', ate).in('servico_id', servicoIds),
+  ])
+  const existente = new Map(((ex ?? []) as { id: string; data: string; servico_id: string; quantidade: number; lancado_por: string | null }[])
+    .map((r) => [`${r.data}|${r.servico_id}`, r]))
+
+  const gravar: Record<string, unknown>[] = []
+  const apagarAutomatico: string[] = []
+  const apagarQualquer: string[] = []
+  const comVendas: string[] = []
+  let delta = 0
+  for (const [d, x] of Array.from(doDia.entries())) {
+    const porChave = new Map<string, number>()
+    for (const r of regs) {
+      if (r.data !== d || !r.catalogoId) continue
+      const chave = x.mapa.get(r.catalogoId)
+      if (chave) porChave.set(chave, (porChave.get(chave) ?? 0) + 1)
+    }
+    const conferido = Boolean(o.conferidos && d >= o.conferidos.inicio && d <= o.conferidos.fim)
+    let algum = false
+    for (const [servicoId, chave] of Array.from(x.ligados.entries())) {
+      const n = porChave.get(chave) ?? 0
+      if (n > 0) algum = true
+      const e = existente.get(`${d}|${servicoId}`) ?? null
+      const passo = conferido ? pontoConferido(e, n) : pontoDoDia(e, n)
+      const pontos = x.campanha.servicos.find((s) => s.id === servicoId)?.pontos ?? 0
+      const antes = e ? Number(e.quantidade) || 0 : 0
+      if (passo.acao === 'gravar') {
+        gravar.push({ barbeiro_id: o.barbeiroId, campanha_id: x.campanha.id, data: d, servico_id: servicoId, quantidade: passo.quantidade, lancado_por: 'vendas' })
+        delta += (passo.quantidade - antes) * pontos
+      } else if (passo.acao === 'apagar' && e) {
+        if (conferido) apagarQualquer.push(e.id)
+        else if (e.lancado_por === 'vendas') apagarAutomatico.push(e.id)
+        else continue
+        delta -= antes * pontos
+      }
+    }
+    if (algum) comVendas.push(d)
+  }
+  if (gravar.length) {
+    const { error } = await o.admin.from('controle_diario').upsert(gravar, { onConflict: 'barbeiro_id,data,servico_id' })
+    if (error) console.error('[turbo] pontos do período:', error)
+  }
+  if (apagarAutomatico.length) await o.admin.from('controle_diario').delete().in('id', apagarAutomatico).eq('lancado_por', 'vendas')
+  if (apagarQualquer.length) await o.admin.from('controle_diario').delete().in('id', apagarQualquer).eq('barbeiro_id', o.barbeiroId)
+  if (comVendas.length) await o.admin.from('dias_sem_pontuacao').delete().eq('barbeiro_id', o.barbeiroId).in('data', comVendas)
+  return delta
+}
+
 /** Recalcula os pontos dos dias de um barbeiro (a partir do `desde`). */
 async function recalcularDias(lig: Ligacao, barbeiroId: string, colaboradorId: string, datas: string[], admin: Admin, tf: Tf, catalogo?: Catalogo) {
   const cat = catalogo ?? await catalogoDaEmpresa(lig.empresaId, tf)
-  const cache = new Map<string, Campanha | null>()
-  for (const data of Array.from(new Set(datas)).sort()) {
-    if (data < lig.desde) continue
-    const campanha = await campanhaDoDia(lig.barbeariaId, data, admin, cache)
-    if (!campanha) continue
-    const mapa = await mapaDoTurbo(lig, campanha.servicos, cat, admin)
-    await recalcularDia({ lig, admin, tf, barbeiroId, colaboradorId, data, campanha, mapa })
-  }
+  await recalcularPeriodo({ lig, admin, tf, barbeiroId, colaboradorId, datas, catalogo: cat, cache: new Map(), mapas: new Map() })
 }
 
 /**
@@ -335,7 +440,20 @@ export async function ajustarVendasDoDia(t: TurboDoDia, barbeiroId: string, data
 
 // ── Relatório do sistema ────────────────────────────────────────────────────
 
-export type ResumoExtras = { vendas: number; barbeiros: number; desde: string }
+export type ResumoExtras = {
+  /** Vendas de extras que o relatório mostra (a partir do `desde`). */
+  vendas: number
+  /** Faltam gravar: entram ao salvar. */
+  entram: number
+  /** Gravadas a mais do que o relatório mostra: saem ao salvar. */
+  saem: number
+  barbeiros: number
+  desde: string
+  /** O relatório vai até hoje (hoje só entra; o que passar é conferido no próximo). */
+  hoje: boolean
+  /** Extras com vendas gravadas que o relatório não mostra: ficam como estão. */
+  naoAchados: string[]
+}
 
 /** O produto genérico do catálogo ("Produto vendido"), criado quando o relatório traz produto e o catálogo não tem nenhum. */
 async function garantirProdutoGenerico(tf: Tf, lig: Ligacao, catalogo: Catalogo): Promise<Catalogo> {
@@ -347,9 +465,28 @@ async function garantirProdutoGenerico(tf: Tf, lig: Ligacao, catalogo: Catalogo)
   return [...catalogo, data as Catalogo[number]]
 }
 
+/** O que fica guardado entre a leitura do relatório e o dono salvar. */
+type Pendente = { extras: ExtraDoRelatorio[]; cobertura?: CoberturaDoRelatorio; hojeIso?: string; lidoEm?: string }
+
+/** Confere as vendas do relatório com as gravadas (só a conta; não grava nada). */
+async function conferir(lig: Ligacao, eq: Equipe, tf: Tf, p: Pendente, lidoEm: string, hojeIso: string): Promise<ConferenciaVendas> {
+  const datas = p.extras.map((e) => e.data)
+  if (p.cobertura?.inicio) datas.push(p.cobertura.inicio)
+  if (p.cobertura?.fim) datas.push(p.cobertura.fim)
+  const validas = datas.filter((d) => d >= lig.desde && d <= hojeIso).sort()
+  const barbeiros = new Set([...p.extras.map((e) => e.barbeiroId), ...(p.cobertura?.barbeiros ?? [])])
+  const colabs = Array.from(barbeiros).map((b) => eq.colabDoBarbeiro.get(b)).filter((c): c is string => Boolean(c))
+  const registros = validas.length ? await registrosDoPeriodo(tf, colabs, validas[0], validas[validas.length - 1]) : []
+  return conferirVendas({
+    extras: p.extras, registros, cobertura: p.cobertura ?? null, colabDoBarbeiro: eq.colabDoBarbeiro,
+    desde: lig.desde, hojeIso, lidoEm,
+  })
+}
+
 /**
- * Na leitura do relatório: acha as vendas de extras de cada barbeiro e guarda
- * para gravar quando o dono salvar o lançamento. Devolve o resumo para a tela.
+ * Na leitura do relatório: acha as vendas de extras de cada barbeiro, confere
+ * com o que já está gravado e guarda para aplicar quando o dono salvar.
+ * Devolve o resumo para a tela (quantas entram e quantas saem).
  */
 export async function prepararExtrasDoRelatorio(
   barbeariaId: string,
@@ -362,62 +499,81 @@ export async function prepararExtrasDoRelatorio(
   const lig = await ligacaoDaBarbearia(barbeariaId, admin)
   if (!lig?.ativo) return null
   const tf = createTarefixAdmin()
-  let catalogo = (await catalogoDaEmpresa(lig.empresaId, tf)).filter((c) => c.ativo)
+  const todos = await catalogoDaEmpresa(lig.empresaId, tf)
+  let catalogo = todos.filter((c) => c.ativo)
   const temProduto = linhas.some((l) => (l.tipo ?? tipos.get(normalizar(l.item))) === 'produto')
   if (temProduto) {
     const campanha = await campanhaDoDia(barbeariaId, hojeIso, admin)
     if (campanha?.servicos.some((s) => /produto/i.test(chaveServico(s.nome)))) catalogo = await garantirProdutoGenerico(tf, lig, catalogo)
   }
   const extras = extrasDasLinhas(linhas, tipos, equipe, catalogo, hojeIso, lig.desde)
-  await admin.from('bm2_vendas_pendentes').upsert({ barbearia_id: barbeariaId, dados: { extras }, criado_em: new Date().toISOString() }, { onConflict: 'barbearia_id' })
-  return { vendas: extras.reduce((s, e) => s + e.quantidade, 0), barbeiros: new Set(extras.map((e) => e.barbeiroId)).size, desde: lig.desde }
+  const cobertura = coberturaDoRelatorio(linhas, tipos, equipe, catalogo, hojeIso)
+  const lidoEm = new Date().toISOString()
+  const pendente: Pendente = { extras, cobertura, hojeIso, lidoEm }
+  await admin.from('bm2_vendas_pendentes').upsert({ barbearia_id: barbeariaId, dados: pendente, criado_em: lidoEm }, { onConflict: 'barbearia_id' })
+
+  const eq = await equipeDaLigacao(lig, admin, tf)
+  const conf = await conferir(lig, eq, tf, pendente, lidoEm, hojeIso)
+  const nomes = new Map(todos.map((c) => [c.id, c.nome]))
+  return {
+    vendas: extras.reduce((s, e) => s + e.quantidade, 0),
+    entram: conf.entra.reduce((s, e) => s + e.quantidade, 0),
+    saem: conf.sai.reduce((s, e) => s + e.ids.length, 0),
+    barbeiros: new Set([...conf.entra.map((e) => e.barbeiroId), ...conf.sai.map((e) => e.barbeiroId)]).size,
+    desde: lig.desde,
+    hoje: (cobertura.fim ?? '') >= hojeIso,
+    naoAchados: conf.naoAchados.map((id) => nomes.get(id)).filter((n): n is string => Boolean(n)),
+  }
 }
 
 /** Validade da leitura guardada: o dono salva logo depois de ler. */
 const VALIDADE_MS = 3 * 60 * 60 * 1000
 
+type Mudancas = { entrou: { nome: string; quantidade: number }[]; saiu: { nome: string; quantidade: number }[]; pontos: number }
+
 /**
- * Ao salvar o lançamento: grava as vendas do relatório que ainda não existem
- * (o que o barbeiro já tocou não repete), refaz os pontos e avisa cada
- * barbeiro das vendas dele.
+ * Ao salvar o lançamento: confere o relatório com as vendas gravadas. O que
+ * falta entra, o que passa sai (até ontem), os pontos da campanha acertam e
+ * cada barbeiro recebe o aviso do que mudou.
  */
-export async function aplicarExtrasPendentes(barbeariaId: string): Promise<{ novas: number; barbeiros: number } | null> {
+export async function aplicarExtrasPendentes(barbeariaId: string): Promise<{ novas: number; tiradas: number; barbeiros: number } | null> {
   const admin = createAdminClient()
-  const { data: p } = await admin.from('bm2_vendas_pendentes').select('dados, criado_em').eq('barbearia_id', barbeariaId).maybeSingle()
-  if (!p) return null
+  const { data: linha } = await admin.from('bm2_vendas_pendentes').select('dados, criado_em').eq('barbearia_id', barbeariaId).maybeSingle()
+  if (!linha) return null
   await admin.from('bm2_vendas_pendentes').delete().eq('barbearia_id', barbeariaId)
-  if (Date.now() - new Date((p as { criado_em: string }).criado_em).getTime() > VALIDADE_MS) return null
-  const extras = (((p as { dados?: { extras?: ExtraDoRelatorio[] } }).dados?.extras) ?? []).filter((e) => e && e.quantidade > 0)
-  if (extras.length === 0) return { novas: 0, barbeiros: 0 }
+  const criadoEm = (linha as { criado_em: string }).criado_em
+  if (Date.now() - new Date(criadoEm).getTime() > VALIDADE_MS) return null
+  const dados = ((linha as { dados?: Partial<Pendente> }).dados ?? {}) as Partial<Pendente>
+  const p: Pendente = {
+    extras: (dados.extras ?? []).filter((e) => e && e.quantidade > 0),
+    cobertura: dados.cobertura,
+    hojeIso: dados.hojeIso,
+    lidoEm: dados.lidoEm,
+  }
   const lig = await ligacaoDaBarbearia(barbeariaId, admin)
   if (!lig?.ativo) return null
   const tf = createTarefixAdmin()
   const [eq, catalogo] = await Promise.all([equipeDaLigacao(lig, admin, tf), catalogoDaEmpresa(lig.empresaId, tf)])
+  const hojeIso = p.hojeIso ?? hojeSP()
+  const lidoEm = p.lidoEm ?? new Date(criadoEm).toISOString()
+  const conf = await conferir(lig, eq, tf, p, lidoEm, hojeIso)
   const extraPor = new Map(catalogo.map((c) => [c.id, c]))
-  const cache = new Map<string, Campanha | null>()
 
-  type Novas = { itens: { nome: string; quantidade: number }[]; pontos: number; dias: Set<string> }
-  const novasPor = new Map<string, Novas>()
-  const registrosCache = new Map<string, Awaited<ReturnType<typeof registrosDoDia>>>()
+  const mudou = new Map<string, Mudancas & { dias: Set<string> }>()
+  const doBarbeiro = (id: string) => {
+    const m = mudou.get(id) ?? { entrou: [], saiu: [], pontos: 0, dias: new Set<string>() }
+    mudou.set(id, m)
+    return m
+  }
 
-  for (const e of extras) {
-    if (e.data < lig.desde) continue
+  for (const e of conf.entra) {
     const colab = eq.colabDoBarbeiro.get(e.barbeiroId)
     const extra = extraPor.get(e.catalogoId)
     if (!colab || !extra) continue
-    const k = `${colab}|${e.data}`
-    const regs = registrosCache.get(k) ?? await registrosDoDia(tf, colab, e.data)
-    registrosCache.set(k, regs)
-    const ja = regs.filter((r) => r.catalogo_id === e.catalogoId).length
-    const falta = faltaGravar(e.quantidade, ja)
-    const n: Novas = novasPor.get(e.barbeiroId) ?? { itens: [], pontos: 0, dias: new Set() }
-    n.dias.add(e.data)
-    novasPor.set(e.barbeiroId, n)
-    if (falta === 0) continue
     const item = await itemDoPlano(tf, lig, colab, extra)
     if (!item) continue
-    const linhas = Array.from({ length: falta }, (_, i) => {
-      const v = valorDe(extra, item, e.valores[ja + i] ?? e.valores[0])
+    const linhas = e.valores.map((valor) => {
+      const v = valorDe(extra, item, valor)
       return { empresa_id: lig.empresaId, colaborador_id: colab, item_id: item.id, data: e.data, preco: v.preco, comissao: v.comissao, assinante: false, desconto_pct: 0, pelo_dono: true, pelo_sistema: true }
     })
     const { error } = await tf.from('plano_vendas_registros').insert(linhas)
@@ -425,39 +581,87 @@ export async function aplicarExtrasPendentes(barbeariaId: string): Promise<{ nov
       console.error('[turbo] vendas do relatório:', error)
       continue
     }
-    registrosCache.delete(k)
-    n.itens.push({ nome: extra.nome, quantidade: falta })
-    const campanha = await campanhaDoDia(barbeariaId, e.data, admin, cache)
-    if (campanha) {
-      const mapa = await mapaDoTurbo(lig, campanha.servicos, catalogo, admin)
-      const chave = mapa.get(extra.id)
-      const s = chave ? campanha.servicos.find((x) => chaveServico(x.nome) === chave) : null
-      if (s) n.pontos += s.pontos * falta
+    const m = doBarbeiro(e.barbeiroId)
+    m.entrou.push({ nome: extra.nome, quantidade: e.quantidade })
+    m.dias.add(e.data)
+  }
+
+  for (const s of conf.sai) {
+    const colab = eq.colabDoBarbeiro.get(s.barbeiroId)
+    const extra = extraPor.get(s.catalogoId)
+    if (!colab) continue
+    const { error } = await tf.from('plano_vendas_registros').delete().in('id', s.ids).eq('colaborador_id', colab)
+    if (error) {
+      console.error('[turbo] tirar vendas a mais:', error)
+      continue
+    }
+    const m = doBarbeiro(s.barbeiroId)
+    m.saiu.push({ nome: extra?.nome ?? 'extra', quantidade: s.ids.length })
+    m.dias.add(s.data)
+  }
+
+  // Pontos: nos dias conferidos o ponto acompanha as vendas; nos outros, a regra de sempre.
+  const cache: CacheCampanha = new Map()
+  const mapas = new Map<string, Map<string, string | null>>()
+  const conferidoDe = new Map(conf.conferidos.map((c) => [c.barbeiroId, c]))
+  const barbeiros = new Set([...Array.from(mudou.keys()), ...Array.from(conferidoDe.keys())])
+  for (const barbeiroId of Array.from(barbeiros)) {
+    const colab = eq.colabDoBarbeiro.get(barbeiroId)
+    if (!colab) continue
+    const janela = conferidoDe.get(barbeiroId) ?? null
+    const datas = Array.from(mudou.get(barbeiroId)?.dias ?? [])
+    if (janela) {
+      for (let d = janela.inicio; d <= janela.fim; d = diaSeguinte(d)) datas.push(d)
+    }
+    try {
+      const delta = await recalcularPeriodo({ lig, admin, tf, barbeiroId, colaboradorId: colab, datas, conferidos: janela, catalogo, cache, mapas })
+      if (delta !== 0) doBarbeiro(barbeiroId).pontos += delta
+    } catch (e) {
+      console.error('[turbo] pontos da conferência:', e)
     }
   }
 
-  for (const [barbeiroId, n] of Array.from(novasPor.entries())) {
-    const colab = eq.colabDoBarbeiro.get(barbeiroId)
-    if (colab) await recalcularDias(lig, barbeiroId, colab, Array.from(n.dias), admin, tf, catalogo)
+  const avisar = Array.from(mudou.entries()).filter(([, m]) => m.entrou.length > 0 || m.saiu.length > 0 || m.pontos !== 0)
+  await avisarBarbeiros(admin, tf, barbeariaId, eq, avisar)
+  const soma = (l: { quantidade: number }[]) => l.reduce((t, i) => t + i.quantidade, 0)
+  return {
+    novas: avisar.reduce((t, [, m]) => t + soma(m.entrou), 0),
+    tiradas: avisar.reduce((t, [, m]) => t + soma(m.saiu), 0),
+    barbeiros: avisar.length,
   }
-
-  const comNovas = Array.from(novasPor.entries()).filter(([, n]) => n.itens.length > 0)
-  await avisarBarbeiros(admin, tf, barbeariaId, eq, comNovas)
-  return { novas: comNovas.reduce((s, [, n]) => s + n.itens.reduce((t, i) => t + i.quantidade, 0), 0), barbeiros: comNovas.length }
 }
 
-async function avisarBarbeiros(admin: Admin, tf: Tf, barbeariaId: string, eq: Equipe, lista: [string, { itens: { nome: string; quantidade: number }[]; pontos: number }][]) {
+function diaSeguinte(iso: string): string {
+  const d = new Date(`${iso}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Título e texto do aviso ao barbeiro depois da conferência. */
+export function textoDoAviso(m: Mudancas): { titulo: string; corpo: string } {
+  const entrou = m.entrou.reduce((s, i) => s + i.quantidade, 0)
+  const pontos = m.pontos > 0 ? ` +${m.pontos} pontos na campanha.` : m.pontos < 0 ? ` ${m.pontos} pontos na campanha.` : ''
+  if (m.saiu.length === 0 && entrou > 0) {
+    return { titulo: `🚀 ${NOME_TURBO}: +${entrou} ${entrou === 1 ? 'venda' : 'vendas'}`, corpo: `O relatório trouxe ${listaDeVendas(m.entrou)}.${pontos}` }
+  }
+  const saiu = m.saiu.reduce((s, i) => s + i.quantidade, 0)
+  const partes: string[] = []
+  if (entrou > 0) partes.push(`${entrou === 1 ? 'Entrou' : 'Entraram'} ${listaDeVendas(m.entrou)}.`)
+  if (saiu > 0) partes.push(`${saiu === 1 ? 'Saiu' : 'Saíram'} ${listaDeVendas(m.saiu)}, que não ${saiu === 1 ? 'está' : 'estão'} no relatório do sistema.`)
+  if (partes.length === 0) partes.push('Seus pontos acertaram com as vendas do relatório.')
+  return { titulo: `🚀 ${NOME_TURBO}: conferido com o relatório`, corpo: `${partes.join(' ')}${pontos}` }
+}
+
+async function avisarBarbeiros(admin: Admin, tf: Tf, barbeariaId: string, eq: Equipe, lista: [string, Mudancas][]) {
   if (lista.length === 0) return
   try {
     const cfg = await configPush(admin)
     const aparelhos = cfg ? await aparelhosBm2(admin, barbeariaId) : new Map()
     const marco = Date.now()
-    for (const [barbeiroId, n] of lista) {
+    for (const [barbeiroId, m] of lista) {
       const b = eq.barbeiros.find((x) => x.id === barbeiroId)
       if (!b) continue
-      const total = n.itens.reduce((s, i) => s + i.quantidade, 0)
-      const titulo = `🚀 ${NOME_TURBO}: +${total} ${total === 1 ? 'venda' : 'vendas'}`
-      const corpo = `O relatório trouxe ${listaDeVendas(n.itens)}.${n.pontos > 0 ? ` +${n.pontos} pontos na campanha.` : ''}`
+      const { titulo, corpo } = textoDoAviso(m)
       const destino = `barbeiro:${barbeiroId}`
       if (cfg) {
         await enviarUmaVez({
