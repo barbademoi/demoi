@@ -2,17 +2,63 @@
 
 import { useRef, useState } from 'react'
 import Icone from '@/components/bm2/Icone'
-import { IconeApp } from '@/components/apps/IconeApp'
 import { reais, pct } from '@/lib/bm2/formato'
-import type { RaioX, AppConquista } from '@/lib/bm2/raioX'
+import type { RaioX } from '@/lib/bm2/raioX'
+import type { NomeIcone } from '@/components/bm2/Icone'
 
-/** O que vem na assinatura do BarberMeta 2.0. */
-const INCLUSOS: Array<{ app: AppConquista | null; titulo: string; texto: string }> = [
-  { app: 'barbermeta', titulo: 'BarberMeta', texto: 'Metas e ranking no celular da equipe, campanha de pontos, o gerente que avisa todo dia e o Financeiro. Já vem com Brindoleta e Feedback Premiado.' },
-  { app: 'extrafix', titulo: 'Extrafix', texto: 'Seus barbeiros vendendo extras e produtos todo dia, com lembrete de hora em hora e aviso de cada venda no seu celular.' },
-  { app: 'tarefix', titulo: 'Tarefix', texto: 'Tarefas da equipe no celular, com horário e prova com foto. Você vê quem cumpriu sem estar lá.' },
-  { app: null, titulo: 'E tudo o que for lançado', texto: 'Cada ferramenta nova entra na sua assinatura, sem pagar nada a mais.' },
+type Ferramenta = { icone: NomeIcone; titulo: string; texto: string }
+
+/** Tudo o que vem na assinatura do BarberMeta 2.0. */
+const TUDO: { grupo: string; itens: Ferramenta[] }[] = [
+  {
+    grupo: 'Equipe batendo meta',
+    itens: [
+      { icone: 'metas', titulo: 'Metas e ranking', texto: 'Bronze, prata e ouro no celular de cada barbeiro, com quanto falta por dia e o ranking ao vivo.' },
+      { icone: 'trofeu', titulo: 'Campanha de pontos', texto: 'Serviços e produtos valem pontos, e quem mais pontua leva o prêmio que você escolher.' },
+      { icone: 'nivel', titulo: 'Níveis, missões e medalhas', texto: 'O barbeiro sobe de nível, cumpre a missão do dia e coleciona conquistas.' },
+      { icone: 'tv', titulo: 'Modo TV', texto: 'O ranking da equipe na TV da barbearia, atualizando sozinho.' },
+    ],
+  },
+  {
+    grupo: 'Vender mais',
+    itens: [
+      { icone: 'foguete', titulo: 'Turbo de Vendas', texto: 'Lembrete do que oferecer, "vendi" com um toque e os pontos da campanha subindo sozinhos.' },
+      { icone: 'conversa', titulo: 'Clientes de volta', texto: 'Quem passou do tempo de voltar, com a mensagem pronta para o barbeiro mandar no WhatsApp.' },
+      { icone: 'estrela', titulo: 'Clube de assinatura', texto: 'Quem já gasta mais do que o plano custa e quem parou de vir antes de cancelar.' },
+      { icone: 'presente', titulo: 'Feedback Premiado e Brindoleta', texto: 'Mais avaliações no Google e brindes que trazem o cliente de volta.' },
+    ],
+  },
+  {
+    grupo: 'Sem perder tempo lançando',
+    itens: [
+      { icone: 'arquivo', titulo: 'Lança pelo seu sistema', texto: 'Suba o PDF ou o Excel do sistema que você já usa, um print ou um áudio: o BarberMeta preenche tudo.' },
+      { icone: 'ok', titulo: 'Vendas conferidas sozinhas', texto: 'As vendas de cada barbeiro são conferidas com o relatório: o que falta entra, o que sobra sai.' },
+      { icone: 'sino', titulo: 'Avisos no celular', texto: 'Cada barbeiro recebe os pontos e as vendas dele, sem precisar perguntar para você.' },
+    ],
+  },
+  {
+    grupo: 'Gestão na palma da mão',
+    itens: [
+      { icone: 'brilho', titulo: 'Gerente com IA', texto: 'Pergunte o que quiser sobre a barbearia e receba toda segunda o diagnóstico da semana.' },
+      { icone: 'grafico', titulo: 'Meta sugerida e simulador', texto: 'A meta do mês já vem calculada, e você vê o que muda subindo o ticket ou os atendimentos.' },
+      { icone: 'dinheiro', titulo: 'Financeiro', texto: 'Contas a pagar e a receber, caixa e vales no mesmo lugar das metas.' },
+      { icone: 'missao', titulo: 'Tarefas da equipe', texto: 'A rotina da barbearia com horário, lembrete e prova com foto.' },
+      { icone: 'filme', titulo: 'Retrospectiva e stories', texto: 'O mês da equipe em telas prontas para postar.' },
+    ],
+  },
 ]
+
+/** Selo de metal com o ícone da ferramenta. */
+function Selo({ icone, tamanho = 32 }: { icone: NomeIcone; tamanho?: number }) {
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center rounded-[9px] b2-metal-fundo text-[rgb(var(--b2-sobre-ouro))]"
+      style={{ width: tamanho, height: tamanho }}
+    >
+      <Icone nome={icone} tamanho={Math.round(tamanho * 0.56)} />
+    </span>
+  )
+}
 
 /** "R$ 420" sem quebrar a linha no meio. */
 const semQuebra = (t: string) => t.replace(/R\$ /g, 'R$\u00a0')
@@ -283,9 +329,7 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
           {raio.conquistas.map((c) => (
             <li key={c.chave} className="flex flex-col gap-2.5 rounded-2xl border border-[rgb(var(--b2-texto)/0.08)] bg-[rgb(var(--b2-texto)/0.03)] p-4">
               <div className="flex items-start justify-between gap-3">
-                <span className="flex shrink-0 gap-1">
-                  {c.apps.map((a) => <IconeApp key={a} app={a} tamanho={22} />)}
-                </span>
+                <Selo icone={c.icone} tamanho={30} />
                 {c.ganhoMes != null && (
                   <span className="b2-num shrink-0 rounded-full b2-metal-fundo px-2.5 py-0.5 text-[13px] font-extrabold text-[rgb(var(--b2-sobre-ouro))]">
                     +{reais(c.ganhoMes)}/mês
@@ -318,25 +362,34 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
       <div className="b2-cartao space-y-4 p-5">
         <div className="space-y-1 text-center">
           <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-ouro-texto">BarberMeta 2.0 · assinatura mensal</p>
-          <h2 className="b2-titulo text-[20px] font-extrabold">Tudo isso numa assinatura só</h2>
+          <h2 className="b2-titulo text-[20px] font-extrabold">Tudo o que o BarberMeta faz por você</h2>
+          <p className="mx-auto max-w-[480px] text-[13px] leading-relaxed text-suave">Numa assinatura só, no celular do dono e de cada barbeiro.</p>
         </div>
-        <ul className="space-y-3">
-          {INCLUSOS.map((x) => (
-            <li key={x.titulo} className="flex items-start gap-3">
-              {x.app ? (
-                <IconeApp app={x.app} tamanho={32} />
-              ) : (
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] b2-metal-fundo text-[rgb(var(--b2-sobre-ouro))]">
-                  <Icone nome="brilho" tamanho={18} />
-                </span>
-              )}
-              <span>
-                <span className="block text-[15px] font-bold">{x.titulo}</span>
-                <span className="block text-[13px] leading-snug text-suave">{x.texto}</span>
-              </span>
-            </li>
+        <div className="space-y-5">
+          {TUDO.map((g) => (
+            <div key={g.grupo} className="space-y-2.5">
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-ouro-texto">{g.grupo}</p>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {g.itens.map((x) => (
+                  <li key={x.titulo} className="flex items-start gap-3">
+                    <Selo icone={x.icone} />
+                    <span>
+                      <span className="block text-[15px] font-bold leading-snug">{x.titulo}</span>
+                      <span className="block text-[13px] leading-snug text-suave">{x.texto}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+          <div className="flex items-start gap-3 rounded-xl bg-[rgb(var(--b2-texto)/0.05)] p-3">
+            <Selo icone="atualizar" />
+            <span>
+              <span className="block text-[15px] font-bold leading-snug">E tudo o que for lançado</span>
+              <span className="block text-[13px] leading-snug text-suave">Cada ferramenta nova entra na sua assinatura, sem pagar nada a mais.</span>
+            </span>
+          </div>
+        </div>
         <a
           href={linkZap(
             whatsapp,
