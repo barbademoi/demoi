@@ -57,7 +57,7 @@ export interface RaioX {
 }
 
 export interface Conquista {
-  chave: 'metas' | 'produto' | 'clientes' | 'clube' | 'gerente' | 'dinheiro' | 'rotina'
+  chave: 'metas' | 'produto' | 'gerente' | 'dinheiro' | 'rotina'
   /** Ícone da ferramenta do BarberMeta. */
   icone: NomeIcone
   /** O que o dono ganha, numa frase. */
@@ -73,8 +73,6 @@ export interface Conquista {
 
 /** Produto por atendimento que serve de alvo (uma pomada de ~R$ 50 a cada 10 clientes). */
 export const ALVO_PRODUTO = 5
-/** Parte dos clientes de uma vez só que se supõe voltar com o lembrete. */
-export const VOLTA_CLIENTES = 0.1
 
 /** Multiplica o valor do período para um mês de 26 dias de trabalho. */
 export function fatorMes(dias: number): number {
@@ -132,54 +130,6 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
       ganhoMes: g >= 50 ? g : null,
     })
   }
-
-  const fazClientes = [
-    'O BarberMeta acha os clientes de cada barbeiro que já passaram do tempo de voltar.',
-    'O barbeiro recebe a lista com a mensagem pronta: é só tocar e mandar no WhatsApp.',
-    'Os seus melhores clientes ganham atenção antes de sumir, e o cliente novo é chamado para a segunda visita.',
-  ]
-  const dorClientes = 'Cliente que vem uma vez e não volta vai para o concorrente, e ninguém percebe.'
-  if (t.clientes != null && t.voltaram != null && r.dias >= 20 && t.ticket) {
-    const umaVez = Math.max(0, t.clientes - t.voltaram)
-    const g = dezena(umaVez * VOLTA_CLIENTES * t.ticket * f)
-    lista.push({
-      chave: 'clientes',
-      icone: 'conversa',
-      titulo: 'Cliente sumido de volta na cadeira',
-      dor: dorClientes,
-      faz: fazClientes,
-      resultado: `${umaVez} clientes vieram só uma vez no período. Se 1 em cada 10 voltar: +${reais(g)} por mês.`,
-      ganhoMes: g >= 50 ? g : null,
-    })
-  } else {
-    lista.push({
-      chave: 'clientes',
-      icone: 'conversa',
-      titulo: 'Cliente sumido de volta na cadeira',
-      dor: dorClientes,
-      faz: fazClientes,
-      resultado: 'Com o relatório de atendimentos do mês inteiro (com o nome do cliente), o BarberMeta mostra quantos são e quanto vale trazer de volta.',
-      ganhoMes: null,
-    })
-  }
-
-  lista.push({
-    chave: 'clube',
-    icone: 'estrela',
-    titulo: 'Mais assinantes no clube, todo mês',
-    dor: 'Tem cliente pagando avulso mais do que o plano custaria, e ninguém oferece o clube para ele.',
-    faz: [
-      'Mostra quem já gasta mais do que o plano custa.',
-      'No dia do horário desse cliente, o barbeiro recebe a oferta pronta para fechar na cadeira.',
-      'Acompanha o clube para você ver quem parou de vir antes de cancelar.',
-    ],
-    resultado: t.voltaram
-      ? `${t.voltaram} clientes vieram 2 vezes ou mais no período: são os primeiros candidatos ao clube.`
-      : t.clube > 0 && t.atendimentos > 0
-        ? `${pct((t.clube / t.atendimentos) * 100)} dos atendimentos já são do clube: o BarberMeta ajuda a crescer e a segurar quem já assina.`
-        : 'Sem clube no relatório: o BarberMeta mostra para quem vender primeiro, entre os clientes que já vêm sempre.',
-    ganhoMes: null,
-  })
 
   lista.push({
     chave: 'gerente',
