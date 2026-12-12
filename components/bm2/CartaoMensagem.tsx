@@ -107,8 +107,17 @@ export default function CartaoMensagem({
           {m.acoes.map((a) => {
             if (a.acao) return renderAcao && !m.resolvida_em ? <span key={a.rotulo}>{renderAcao(a, m)}</span> : null
             if (!a.href) return null
+            const classe = `${a.principal ? 'b2-botao' : 'b2-botao-2'} !min-h-[42px] !text-[14px]`
+            // Link de fora (WhatsApp, por exemplo) abre em outra aba.
+            if (/^https?:\/\//.test(a.href)) {
+              return (
+                <a key={a.rotulo} href={a.href} target="_blank" rel="noopener noreferrer" className={classe}>
+                  {a.rotulo}
+                </a>
+              )
+            }
             return (
-              <Link key={a.rotulo} href={a.href} className={`${a.principal ? 'b2-botao' : 'b2-botao-2'} !min-h-[42px] !text-[14px]`}>
+              <Link key={a.rotulo} href={a.href} className={classe}>
                 {a.rotulo}
               </Link>
             )
