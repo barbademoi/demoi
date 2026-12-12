@@ -55,6 +55,15 @@ export function chaveCliente(nome: string): string {
 }
 
 /** Nome que serve para chamar o cliente: rejeita "consumidor", "cliente", vazio. */
+/** "joao da silva" → "Joao da Silva" (o leitor guarda o nome sem maiúsculas). */
+export function nomeProprio(nome: string): string {
+  return nome
+    .trim()
+    .split(/\s+/)
+    .map((p, i) => (i > 0 && /^(da|de|do|das|dos|e)$/i.test(p) ? p.toLowerCase() : p.charAt(0).toUpperCase() + p.slice(1)))
+    .join(' ')
+}
+
 export function nomeValido(nome: string): boolean {
   const c = chaveCliente(nome)
   if (c.length < 3 || !/[a-z]/.test(c)) return false
@@ -128,7 +137,7 @@ export function montarClientes(visitas: Visita[], hojeIso: string): Cliente[] {
     const horas = vs.map((v) => Number(v.hora.slice(0, 2))).filter((h) => Number.isFinite(h) && h > 0)
     out.push({
       chave,
-      nome: vs[vs.length - 1].cliente.trim(),
+      nome: nomeProprio(vs[vs.length - 1].cliente),
       visitas: dias.length,
       gasto: Math.round(vs.reduce((s, v) => s + v.valor, 0)),
       gasto30: Math.round(recentes.filter((v) => !v.assinatura).reduce((s, v) => s + v.valor, 0)),

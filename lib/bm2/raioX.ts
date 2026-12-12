@@ -42,7 +42,11 @@ export interface RaioX {
     clientes: number | null
     /** Clientes que vieram 2 vezes ou mais no período. */
     voltaram: number | null
+    /** De quantos em quantos dias o cliente que volta costuma voltar (mediana; null com poucos dados). */
+    intervalo?: number | null
   }
+  /** Com vários relatórios: os números de cada um, em ordem (para a média e a comparação). */
+  relatorios?: { periodo: string; dias: number; faturamento: number; atendimentos: number; ticket: number | null }[]
   mesa: {
     ticket: number
     produto: number
@@ -208,12 +212,36 @@ export function periodoDasDatas(datas: Set<string>): string {
   return `${ini.split('/').slice(0, 2).join('/')} a ${fim}`
 }
 
-export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resumo?: ParteLida | null } = {}): RaioX | null {
+/** O que um relatório soma para um barbeiro (já com o quadro de resumo, se houver). */
+interface SomaBarbeiro {
+  nome: string
+  servicos: number
+  produtos: number
+  assinaturas: number
+  faturamento: number
+  atendimentos: number
+  /** Atendimentos pagos (sem a visita do clube, quando o relatório não tem a receita do clube). */
+  pagos: number
+  clube: number
+}
+
+/** Um relatório lido, pronto para entrar no raio-x (sozinho ou junto com outros). */
+export interface ParteRaio {
+  por: Map<string, SomaBarbeiro>
+  datas: Set<string>
+  /** Visita de cliente ("data|hora|cliente") → cliente normalizado. */
+  visitas: Map<string, string>
+  periodo: string
+  /** Dias de trabalho do relatório: os dias com movimento, ou (só com o quadro de resumo) estimados pelo período. */
+  dias: number
+}
+
+/** Soma um relatório por barbeiro. O quadro de resumo, quando há, vale mais que a soma das linhas. */
+export function acumularRaio(linhas: LinhaLida[], opts: { periodo?: string; resumo?: ParteLida | null } = {}): ParteRaio {
   type Acc = { nome: string; servicos: number; produtos: number; assinaturas: number; visitas: Set<string>; linhasServico: number; clube: number }
-  const por = new Map<string, Acc>()
+  const acc = new Map<string, Acc>()
   const datas = new Set<string>()
-  const clientes = new Map<string, number>()
-  const visitasCliente = new Set<string>()
+  const visitas = new Map<string, string>()
   for (const l of linhas) {
     if (!l.prof || l.valor < 0) continue
     // O cabeçalho "Serviço" marca tudo como serviço; o nome que diz produto
@@ -222,7 +250,7 @@ export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resum
     const tipo = l.tipo === 'servico' && peloNome !== 'servico' ? peloNome : l.tipo ?? peloNome
     if (tipo === 'ignorar') continue
     const chave = normalizar(l.prof)
-    const a = por.get(chave) ?? { nome: l.prof.trim(), servicos: 0, produtos: 0, assinaturas: 0, visitas: new Set<string>(), linhasServico: 0, clube: 0 }
+    const a = acc.get(chave) ?? { nome: l.prof.trim(), servicos: 0, produtos: 0, assinaturas: 0, visitas: new Set<string>(), linhasServico: 0, clube: 0 }
     if (tipo === 'produto') a.produtos += l.valor
     else if (tipo === 'assinatura') a.assinaturas += l.valor
     else {
@@ -234,14 +262,8 @@ export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resum
     if (l.data) datas.add(l.data)
     const cliente = l.visita.split('|')[1]?.trim() ?? ''
     const nc = normalizar(cliente)
-    if (cliente && !NAO_CLIENTE.test(nc)) {
-      const v = `${l.data}|${l.visita}`
-      if (!visitasCliente.has(v)) {
-        visitasCliente.add(v)
-        clientes.set(nc, (clientes.get(nc) ?? 0) + 1)
-      }
-    }
-    por.set(chave, a)
+    if (cliente && !NAO_CLIENTE.test(nc)) visitas.set(`${l.data}|${l.visita}`, nc)
+    acc.set(chave, a)
   }
 
   // Quadro de resumo (quando há): o bruto de cada um vale mais que a soma.
@@ -254,17 +276,13 @@ export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resum
       produtos: t.produtos ?? null,
       assinaturas: t.assinaturas ?? null,
     })
-    if (!por.has(normalizar(t.nome))) {
-      por.set(normalizar(t.nome), { nome: t.nome.trim(), servicos: 0, produtos: 0, assinaturas: 0, visitas: new Set(), linhasServico: 0, clube: 0 })
+    if (!acc.has(normalizar(t.nome))) {
+      acc.set(normalizar(t.nome), { nome: t.nome.trim(), servicos: 0, produtos: 0, assinaturas: 0, visitas: new Set(), linhasServico: 0, clube: 0 })
     }
   }
 
-  const barbeiros: BarbeiroRaio[] = []
-  // Atendimentos pagos de cada um (para o ticket de serviço da mesa): sem o
-  // quadro e sem receita de assinatura, a visita do clube (R$ 0) puxaria o
-  // ticket para baixo de quem atende mais assinante.
-  const pagos = new Map<string, number>()
-  por.forEach((a, chave) => {
+  const por = new Map<string, SomaBarbeiro>()
+  acc.forEach((a, chave) => {
     const q = doResumo.get(chave)
     const servicos = q?.servicos ?? a.servicos
     const produtos = q?.produtos ?? a.produtos
@@ -272,15 +290,135 @@ export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resum
     const faturamento = q?.bruto ?? servicos + produtos + assinaturas
     const atendimentos = q?.atendimentos ?? (a.visitas.size || a.linhasServico)
     if (faturamento <= 0 && atendimentos <= 0) return
-    pagos.set(a.nome, !q && assinaturas <= 0 ? Math.max(0, atendimentos - a.clube) : atendimentos)
+    // Atendimentos pagos (para o ticket de serviço da mesa): sem o quadro e
+    // sem receita de assinatura, a visita do clube (R$ 0) puxaria o ticket
+    // para baixo de quem atende mais assinante.
+    const pagos = !q && assinaturas <= 0 ? Math.max(0, atendimentos - a.clube) : atendimentos
+    por.set(chave, { nome: a.nome, servicos, produtos, assinaturas, faturamento, atendimentos, pagos, clube: a.clube })
+  })
+  const periodo = opts.periodo || periodoDasDatas(datas)
+  return { por, datas, visitas, periodo, dias: datas.size || diasDoPeriodo(periodo) }
+}
+
+/** "01/09/2026 a 30/09/2026" → dias de trabalho (26 a cada 30 corridos). */
+function diasDoPeriodo(periodo: string): number {
+  const m = /(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4}).*?(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/.exec(periodo)
+  if (!m) return 0
+  const ano = (a: string) => (a.length === 2 ? 2000 + Number(a) : Number(a))
+  const ini = Date.UTC(ano(m[3]), Number(m[2]) - 1, Number(m[1]))
+  const fim = Date.UTC(ano(m[6]), Number(m[5]) - 1, Number(m[4]))
+  const corridos = Math.round((fim - ini) / 86_400_000) + 1
+  return corridos > 0 && corridos < 400 ? Math.round((corridos * 26) / 30) : 0
+}
+
+/** Primeira data do relatório, para pôr os relatórios em ordem. */
+function inicioDa(p: ParteRaio, anoPadrao: number): number {
+  let menor = Infinity
+  p.datas.forEach((d) => { menor = Math.min(menor, chaveData(d, anoPadrao)) })
+  if (menor < Infinity) return menor
+  const m = /(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/.exec(p.periodo)
+  return m ? chaveData(`${m[1]}/${m[2]}/${m[3]}`, anoPadrao) : 0
+}
+
+/**
+ * De quantos em quantos dias o cliente volta: a mediana, entre os clientes
+ * com 2 visitas ou mais, do intervalo de cada um. Precisa de uns 10 clientes
+ * que voltaram; senão, null.
+ */
+function intervaloDeVolta(visitas: Map<string, string>, anoPadrao: number): number | null {
+  const dias = new Map<string, Set<number>>()
+  visitas.forEach((c, v) => {
+    const k = chaveData(v.split('|')[0], anoPadrao)
+    const dia = Math.round(Date.UTC(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100) / 86_400_000)
+    if (!Number.isFinite(dia)) return
+    const s = dias.get(c) ?? new Set<number>()
+    s.add(dia)
+    dias.set(c, s)
+  })
+  const mediana = (xs: number[]) => {
+    const o = xs.slice().sort((a, b) => a - b)
+    const m = Math.floor(o.length / 2)
+    return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2
+  }
+  const porCliente: number[] = []
+  dias.forEach((s) => {
+    const o = Array.from(s).sort((a, b) => a - b)
+    if (o.length < 2) return
+    const gaps: number[] = []
+    for (let i = 1; i < o.length; i++) gaps.push(o[i] - o[i - 1])
+    porCliente.push(mediana(gaps))
+  })
+  if (porCliente.length < 10) return null
+  return Math.round(mediana(porCliente))
+}
+
+/** O período de vários relatórios: do começo do primeiro ao fim do último. */
+function juntarPeriodos(partes: ParteRaio[]): string {
+  const ps = partes.map((p) => p.periodo).filter(Boolean)
+  if (ps.length === 0) return ''
+  const ini = ps[0].split(/\s+a\s+/)[0]
+  const fimP = ps[ps.length - 1].split(/\s+a\s+/)
+  return `${ini} a ${fimP[fimP.length - 1]}`
+}
+
+/** "DD/MM/AAAA" → número para ordenar (sem ano, usa o ano dado). */
+function chaveData(d: string, anoPadrao: number): number {
+  const [dd, mm, aa] = d.split('/').map((x) => Number(x))
+  const ano = !aa ? anoPadrao : aa < 100 ? 2000 + aa : aa
+  return ano * 10000 + (mm || 0) * 100 + (dd || 0)
+}
+
+export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resumo?: ParteLida | null } = {}): RaioX | null {
+  return fecharRaio([acumularRaio(linhas, opts)])
+}
+
+/**
+ * Junta vários relatórios (ex.: 3 meses) num raio-x só. Cada relatório soma
+ * por barbeiro com o próprio quadro de resumo; depois os relatórios somam
+ * entre si. Os ganhos por mês saem da média (`fatorMes`).
+ */
+export function juntarRaioX(partes: ParteRaio[]): RaioX | null {
+  return fecharRaio(partes)
+}
+
+function fecharRaio(entrada: ParteRaio[]): RaioX | null {
+  const ano = new Date().getUTCFullYear()
+  const partes = entrada.slice().sort((a, b) => inicioDa(a, ano) - inicioDa(b, ano))
+  const por = new Map<string, SomaBarbeiro>()
+  const datas = new Set<string>()
+  const visitas = new Map<string, string>()
+  for (const p of partes) {
+    p.por.forEach((b, chave) => {
+      const a = por.get(chave)
+      if (!a) { por.set(chave, { ...b }); return }
+      a.servicos += b.servicos
+      a.produtos += b.produtos
+      a.assinaturas += b.assinaturas
+      a.faturamento += b.faturamento
+      a.atendimentos += b.atendimentos
+      a.pagos += b.pagos
+      a.clube += b.clube
+    })
+    p.datas.forEach((d) => datas.add(d))
+    p.visitas.forEach((c, v) => visitas.set(v, c))
+  }
+  const clientes = new Map<string, number>()
+  visitas.forEach((c) => clientes.set(c, (clientes.get(c) ?? 0) + 1))
+  const intervalo = intervaloDeVolta(visitas, ano)
+
+  const barbeiros: BarbeiroRaio[] = []
+  const pagos = new Map<string, number>()
+  por.forEach((a) => {
+    if (a.faturamento <= 0 && a.atendimentos <= 0) return
+    pagos.set(a.nome, a.pagos)
     barbeiros.push({
       nome: a.nome,
-      faturamento: r2(faturamento),
-      servicos: r2(servicos),
-      produtos: r2(produtos),
-      assinaturas: r2(assinaturas),
-      atendimentos,
-      ticket: atendimentos > 0 ? r2(faturamento / atendimentos) : null,
+      faturamento: r2(a.faturamento),
+      servicos: r2(a.servicos),
+      produtos: r2(a.produtos),
+      assinaturas: r2(a.assinaturas),
+      atendimentos: a.atendimentos,
+      ticket: a.atendimentos > 0 ? r2(a.faturamento / a.atendimentos) : null,
     })
   })
   if (barbeiros.length === 0) return null
@@ -342,9 +480,34 @@ export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resum
     sinais.push(`${nClientes} clientes diferentes no período; ${voltaram} vieram 2 vezes ou mais.`)
   }
 
+  const varios = partes.length > 1
+  const relatorios = varios
+    ? partes.map((p) => {
+        let f = 0
+        let a = 0
+        p.por.forEach((b) => { f += b.faturamento; a += b.atendimentos })
+        return { periodo: p.periodo, dias: p.dias, faturamento: r2(f), atendimentos: a, ticket: a > 0 ? r2(f / a) : null }
+      })
+    : undefined
+  if (relatorios && relatorios.length >= 2) {
+    const prim = relatorios[0]
+    const ult = relatorios[relatorios.length - 1]
+    // Compara a média por dia, para um mês curto não parecer queda.
+    const mPrim = prim.dias > 0 ? prim.faturamento / prim.dias : 0
+    const mUlt = ult.dias > 0 ? ult.faturamento / ult.dias : 0
+    if (mPrim > 0 && mUlt > 0) {
+      const v = ((mUlt - mPrim) / mPrim) * 100
+      if (Math.abs(v) >= 5) {
+        sinais.unshift(v > 0
+          ? `O faturamento por dia subiu ${pct(v)} do primeiro para o último relatório.`
+          : `O faturamento por dia caiu ${pct(-v)} do primeiro para o último relatório. Vale olhar o que mudou.`)
+      }
+    }
+  }
+  if (intervalo) sinais.push(`Quem volta, volta em média a cada ${intervalo} dias.`)
   const base = {
-    periodo: opts.periodo || periodoDasDatas(datas),
-    dias: datas.size,
+    periodo: varios ? juntarPeriodos(partes) : partes[0]?.periodo ?? '',
+    dias: varios ? partes.reduce((s, p) => s + p.dias, 0) : datas.size,
     barbeiros,
     total: {
       faturamento: r2(fat),
@@ -355,14 +518,16 @@ export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resum
       clube,
       clientes: nClientes,
       voltaram,
+      intervalo,
     },
+    ...(relatorios ? { relatorios } : {}),
     mesa: {
       ticket: porTicket,
       produto: porProduto,
       total: porTicket + porProduto,
       linhas: mesaLinhas.slice(0, 6).map((x) => x.t),
     },
-    sinais: sinais.slice(0, 4),
+    sinais: sinais.slice(0, 5),
   }
   return { ...base, ...conquistasDoRaio(base) }
 }

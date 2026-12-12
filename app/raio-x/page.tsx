@@ -28,7 +28,7 @@ export default function PaginaRaioX() {
           <p className="text-[12px] font-extrabold uppercase tracking-[0.18em] text-ouro-texto">Raio-x grátis</p>
           <h1 className="b2-titulo text-[30px] leading-[1.1] sm:text-[38px]">Quanto dinheiro a sua barbearia está deixando na mesa?</h1>
           <p className="mx-auto max-w-[520px] text-[15px] leading-relaxed text-suave">
-            Suba o relatório do seu sistema (Agenda Serviço, AppBarber, Cash Barber, Trinks…) e veja na hora o faturamento e o ticket de cada barbeiro, onde está o dinheiro que não entrou e quanto o BarberMeta pode trazer a mais por mês.
+            Suba os relatórios do seu sistema (Agenda Serviço, AppBarber, Cash Barber, Trinks…), de 1 a 3 meses, e veja na hora o faturamento e o ticket de cada barbeiro, onde está o dinheiro que não entrou e quanto o BarberMeta pode trazer a mais por mês.
           </p>
         </header>
         <RaioXCliente whatsapp={ZAP_SUPORTE_COMPRA} />
