@@ -6,22 +6,13 @@ import Icone from '@/components/bm2/Icone'
 
 /** Até quantos relatórios de uma vez (um por mês, com folga). */
 const MAX_ARQUIVOS = 6
-/** Uns 3,2 MB por arquivo (cada um vai num pedido). */
-const MAX_BYTES = 3_200_000
+/** Uns 4,3 MB por arquivo (cada um vai cru, num pedido próprio). */
+const MAX_BYTES = 4_300_000
 const ACEITA = '.xlsx,.xls,.csv,.txt,.pdf,.html,.htm,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel'
 
 type Resultado = { nome: string; ok: true; visitas: number; clientes: number; inicio: string; fim: string } | { nome: string; ok: false; erro: string }
 
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
-
-function paraBase64(arquivo: File): Promise<string> {
-  return new Promise((ok, falha) => {
-    const leitor = new FileReader()
-    leitor.onload = () => ok(String(leitor.result ?? '').replace(/^data:[^,]*,/, ''))
-    leitor.onerror = () => falha(leitor.error)
-    leitor.readAsDataURL(arquivo)
-  })
-}
 
 /**
  * Sobe um ou vários relatórios (ex.: os últimos 3 meses) só para o
@@ -49,19 +40,18 @@ export default function SubirRelatorios({ principal = false }: { principal?: boo
       const a = arquivos[i]
       setLendo({ atual: i + 1, total: arquivos.length, nome: a.name })
       if (a.size > MAX_BYTES) {
-        feitos.push({ nome: a.name, ok: false, erro: 'Passa de 3 MB. Exporte em Excel ou CSV, ou um mês por arquivo.' })
+        feitos.push({ nome: a.name, ok: false, erro: 'Passa de 4 MB. Exporte em Excel ou CSV, ou um mês por arquivo.' })
         setResultados(feitos.slice())
         continue
       }
       try {
-        const base64 = await paraBase64(a)
         const r = await fetch('/api/bm2/clientes/ler', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ arquivo: { base64 } }),
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: a,
         })
         const j = await r.json().catch(() => ({}))
-        if (!r.ok) feitos.push({ nome: a.name, ok: false, erro: j.error || 'Não deu para ler este arquivo.' })
+        if (!r.ok) feitos.push({ nome: a.name, ok: false, erro: j.error || (r.status === 413 ? 'Passa de 4 MB. Exporte em Excel ou CSV, ou um mês por arquivo.' : 'Não deu para ler este arquivo.') })
         else feitos.push({ nome: a.name, ok: true, visitas: j.visitas, clientes: j.clientes, inicio: j.inicio, fim: j.fim })
         if (r.status === 429) {
           setResultados(feitos.slice())

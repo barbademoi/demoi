@@ -24,32 +24,39 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 export const preferredRegion = 'pdx1'
 
-/** Uns 3,2 MB de arquivo (o corpo do pedido na Vercel vai até 4,5 MB). */
-const MAX_BASE64 = 4_400_000
+/** Arquivo cru: uns 4,3 MB (o corpo do pedido na Vercel vai até 4,5 MB). Em base64, uns 3,2 MB. */
+const MAX_BYTES = 4_400_000
 
 export async function POST(request: Request) {
   const quem = await quemEhDonoBm2()
   if (!quem.ok) return NextResponse.json({ error: quem.erro }, { status: quem.status })
 
-  let corpo: { arquivo?: { base64?: string }; sistema?: string }
-  try {
-    corpo = await request.json()
-  } catch {
-    return NextResponse.json({ error: 'Pedido inválido.' }, { status: 400 })
+  // O arquivo vem cru (application/octet-stream) ou, do jeito antigo, em base64 num JSON.
+  let buf: Buffer
+  let sistema = ''
+  const grande = 'O arquivo passa de 4 MB. Exporte em Excel ou CSV (fica bem menor), ou um mês por arquivo.'
+  if ((request.headers.get('content-type') ?? '').startsWith('application/octet-stream')) {
+    if (Number(request.headers.get('content-length') ?? 0) > MAX_BYTES) return NextResponse.json({ error: grande }, { status: 413 })
+    buf = Buffer.from(await request.arrayBuffer())
+  } else {
+    let corpo: { arquivo?: { base64?: string }; sistema?: string }
+    try {
+      corpo = await request.json()
+    } catch {
+      return NextResponse.json({ error: 'Pedido inválido.' }, { status: 400 })
+    }
+    sistema = String(corpo.sistema ?? '').slice(0, 40)
+    buf = Buffer.from(String(corpo.arquivo?.base64 ?? '').replace(/^data:[^,]+,/, ''), 'base64')
   }
-  const b64 = String(corpo.arquivo?.base64 ?? '').replace(/^data:[^,]+,/, '')
-  const sistema = String(corpo.sistema ?? '').slice(0, 40)
-  if (!b64) return NextResponse.json({ error: 'Faltou o arquivo.' }, { status: 400 })
-  if (b64.length > MAX_BASE64) {
-    return NextResponse.json({ error: 'O arquivo passa de 3 MB. Exporte em Excel ou CSV (fica bem menor), ou um mês por arquivo.' }, { status: 413 })
-  }
+  if (buf.length === 0) return NextResponse.json({ error: 'Faltou o arquivo.' }, { status: 400 })
+  if (buf.length > MAX_BYTES) return NextResponse.json({ error: grande }, { status: 413 })
 
   const { barbearia: b, db, userId } = quem
   if ((await usosHoje(b.id, 'clientes')) >= LIMITE_DIARIO.clientes) {
     return NextResponse.json({ error: `Chegou no limite de ${LIMITE_DIARIO.clientes} relatórios de clientes por dia. Amanhã libera de novo.` }, { status: 429 })
   }
 
-  const lido = await lerArquivoDoSistema(Buffer.from(b64, 'base64'))
+  const lido = await lerArquivoDoSistema(buf)
   if (lido.tipo === 'erro') return NextResponse.json({ error: lido.mensagem }, { status: 400 })
   if (lido.tipo === 'pdf') {
     return NextResponse.json({ error: 'Este PDF é uma imagem (escaneado). Exporte do sistema em PDF de texto, Excel ou CSV.' }, { status: 422 })
