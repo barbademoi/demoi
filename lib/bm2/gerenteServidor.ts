@@ -14,6 +14,9 @@ import {
   type EntradaGerente, type MensagemGerente, type ItemCampanha, type Bloco, type AcaoMensagem, type PremiosFaixa,
 } from './gerente'
 import { montarSugestoesMetas, proximoCiclo } from './sugestaoMetas'
+import { valoresDoMes } from './fase3'
+import { dinheiroNaMesa, diaDoLucro, blocoContas, previsaoDeQueda, janelaDaQueda, type ContasDoMes, type BarbeiroMesa } from './dinheiro'
+import { apareceNoMes, valorNoMes, type Conta } from '@/lib/financeiro/parcelas'
 import { nomeDoMes } from './formato'
 import type { NomeFaixa } from './numeros'
 
@@ -118,6 +121,11 @@ export async function rodarGerente(admin: Admin, barbeariaId: string, opts: { pu
     if (plano) msgs.push(plano)
   } catch (e) {
     console.error('[bm2] plano do mês:', e)
+  }
+  try {
+    await acrescentarDinheiro(admin, p, msgs)
+  } catch (e) {
+    console.error('[bm2] dinheiro:', e)
   }
   const novas = await gravarMensagens(admin, barbeariaId, msgs)
   if (!opts.push || novas.length === 0) return { novas: novas.length, avisos: 0 }
@@ -284,4 +292,151 @@ export async function copiarCampanha(admin: Admin, barbeariaId: string, origemId
   if (serv?.length) await admin.from('campanha_servicos').insert((serv as Record<string, unknown>[]).map((x) => ({ ...x, campanha_id: nova.id })))
   if (prem?.length) await admin.from('campanha_premios').insert((prem as Record<string, unknown>[]).map((x) => ({ ...x, campanha_id: nova.id })))
   return true
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DINHEIRO (na mesa, dia do lucro, previsão de queda)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const doisDig = (n: number) => String(n).padStart(2, '0')
+const cicloAnterior = (c: Ciclo): Ciclo => (c.mes === 1 ? { mes: 12, ano: c.ano - 1 } : { mes: c.mes - 1, ano: c.ano })
+
+/**
+ * Contas do mês no Financeiro do titular (o login de sempre da barbearia):
+ * a pagar da empresa que aparecem no mês + salários fixos. Comissões entram
+ * pelo que o dono lançou, nunca calculadas. null = sem Financeiro.
+ */
+export async function lerContasDoMes(admin: Admin, barbeariaId: string, ciclo: Ciclo, comissoesLancadas: number): Promise<ContasDoMes | null> {
+  const { data: users } = await admin.from('usuarios').select('id, origem, created_at')
+    .eq('barbearia_id', barbeariaId).order('created_at', { ascending: true }).limit(10)
+  const titular = ((users ?? []) as { id: string; origem: string | null }[]).find((u) => (u.origem ?? '') !== 'bm2_admin2')
+  if (!titular) return null
+  const { data: st } = await admin.from('financeiro_state').select('data').eq('user_id', titular.id).maybeSingle()
+  const d = (st?.data ?? null) as { payables?: Conta[]; collaborators?: { type?: string; scope?: string; amount?: number }[] } | null
+  if (!d) return null
+  const ym = `${ciclo.ano}-${doisDig(ciclo.mes)}`
+  const contas = (d.payables ?? [])
+    .filter((b) => (b.scope ?? 'empresa') === 'empresa' && b.startMonth && apareceNoMes({ ...b, recurrence: b.recurrence ?? 'once' } as Conta, ym))
+    .reduce((s, b) => s + valorNoMes(b, ym), 0)
+  const salarios = (d.collaborators ?? [])
+    .filter((c) => c.type === 'salario' && (c.scope ?? 'empresa') === 'empresa')
+    .reduce((s, c) => s + (Number(c.amount) || 0), 0)
+  if (contas + salarios <= 0) return null
+  return { contas: Math.round(contas + salarios), comissoes: Math.round(comissoesLancadas) }
+}
+
+async function equipeDoMes(admin: Admin, barbeariaId: string, c: Ciclo): Promise<BarbeiroMesa[]> {
+  const [{ data: lanc }, { data: meta }, { data: barbs }] = await Promise.all([
+    admin.from('lancamentos').select('barbeiro_id, comissao_acumulada, valor_faturamento, numero_atendimentos')
+      .eq('barbearia_id', barbeariaId).eq('mes', c.mes).eq('ano', c.ano),
+    admin.from('metas').select('id').eq('barbearia_id', barbeariaId).eq('mes', c.mes).eq('ano', c.ano).maybeSingle(),
+    admin.from('barbeiros').select('id, nome, tipo').eq('barbearia_id', barbeariaId),
+  ])
+  const bronze = new Map<string, number>()
+  if (meta?.id) {
+    const { data: ind } = await admin.from('metas_individuais').select('barbeiro_id, bronze_comm').eq('meta_id', meta.id)
+    for (const r of (ind ?? []) as { barbeiro_id: string; bronze_comm: number | null }[]) bronze.set(r.barbeiro_id, Number(r.bronze_comm) || 0)
+  }
+  const nomes = new Map(((barbs ?? []) as { id: string; nome: string; tipo: string | null }[]).filter((b) => b.tipo !== 'recepcionista').map((b) => [b.id, b.nome]))
+  return ((lanc ?? []) as { barbeiro_id: string; comissao_acumulada: number | null; valor_faturamento: number | null; numero_atendimentos: number | null }[])
+    .filter((l) => nomes.has(l.barbeiro_id))
+    .map((l) => ({
+      id: l.barbeiro_id,
+      nome: nomes.get(l.barbeiro_id)!,
+      valor: Number(l.comissao_acumulada) || 0,
+      faturamento: Number(l.valor_faturamento) || 0,
+      atendimentos: Number(l.numero_atendimentos) || 0,
+      bronze: bronze.get(l.barbeiro_id) ?? 0,
+    }))
+}
+
+/** Faturamento do mês: o da casa (se lançado) ou a soma dos barbeiros. */
+function faturamentoDoPainel(p: PainelDono): number {
+  if (p.casa.fonte === 'faturamento') return p.casa.valor
+  return p.equipe.reduce((s, b) => s + (Number(b.faturamento) || 0), 0)
+}
+
+export async function acrescentarDinheiro(admin: Admin, p: PainelDono, msgs: MensagemGerente[]): Promise<void> {
+  const id = p.barbearia.id
+  const ciclo = { mes: p.ciclo.mes, ano: p.ciclo.ano }
+  const i = p.calendario.indiceHoje
+  if (i < 0) return
+
+  // 1. Dinheiro na mesa: nos 5 primeiros dias, sobre o mês que fechou.
+  if (i <= 4) {
+    const ant = cicloAnterior(ciclo)
+    const equipe = await equipeDoMes(admin, id, ant)
+    const m = dinheiroNaMesa({ mes: ant.mes, ano: ant.ano, mesNome: nomeDoMes(ant.mes), rotuloBase: p.modo.rotuloBase, equipe })
+    if (m) msgs.push(m)
+  }
+
+  // 2. Dia do lucro (e a barra das contas no resumo da manhã).
+  const fat = faturamentoDoPainel(p)
+  if (fat > 0) {
+    const comissoes = p.equipe.reduce((s, b) => s + (Number(b.comissao) || 0), 0)
+    const contas = await lerContasDoMes(admin, id, ciclo, comissoes)
+    if (contas) {
+      const manha = msgs.find((m) => m.tipo === 'manha-dono')
+      if (manha) {
+        const k = manha.blocos.findIndex((b) => b.t === 'barra')
+        manha.blocos.splice(k >= 0 ? k + 1 : manha.blocos.length, 0, blocoContas(fat, contas))
+      }
+      const l = diaDoLucro({ mes: ciclo.mes, ano: ciclo.ano, mesNome: nomeDoMes(ciclo.mes), faturamento: fat, contas, diaDoCiclo: i + 1 })
+      if (l) msgs.push(l)
+    }
+  }
+
+  // 3. Previsão de queda: nos últimos 7 dias, pelo mesmo par de meses do ano passado.
+  if (janelaDaQueda(p.calendario.dias.length, i)) {
+    const prox = proximoCiclo(ciclo.mes, ciclo.ano)
+    const [a, b] = await Promise.all([
+      valoresDoMes(admin, id, ciclo.mes, ciclo.ano - 1).catch(() => null),
+      valoresDoMes(admin, id, prox.mes, prox.ano - 1).catch(() => null),
+    ])
+    const casaDe = (v: Awaited<ReturnType<typeof valoresDoMes>> | null) => (!v ? 0 : p.casa.fonte === 'faturamento' ? v.faturamento : v.soma)
+    const q = previsaoDeQueda({
+      alvo: prox,
+      atualNome: nomeDoMes(ciclo.mes),
+      alvoNome: nomeDoMes(prox.mes),
+      anoPassadoAtual: casaDe(a),
+      anoPassadoAlvo: casaDe(b),
+      atual: p.casa.projecao?.esperado ?? p.casa.valor,
+    })
+    if (q) msgs.push(q)
+  }
+}
+
+/**
+ * Base da "meta de trás pra frente": média de faturamento dos últimos 3 meses
+ * fechados e, se houver Financeiro, quanto sobrou de cada R$ 100 no último
+ * mês fechado (faturamento − contas − comissões lançadas).
+ */
+export async function baseDoTrasPraFrente(admin: Admin, p: PainelDono): Promise<{
+  media: number | null
+  margem: { valor: number; mesNome: string } | null
+}> {
+  const id = p.barbearia.id
+  const meses: Ciclo[] = []
+  for (let i = 0, c: Ciclo = { mes: p.ciclo.mes, ano: p.ciclo.ano }; i < 3; i++) {
+    c = cicloAnterior(c)
+    meses.push(c)
+  }
+  const valores = await Promise.all(meses.map((c) => valoresDoMes(admin, id, c.mes, c.ano)))
+  const fats = valores.map((v) => v.faturamento).filter((v) => v > 0)
+  const media = fats.length ? Math.round(fats.reduce((s, v) => s + v, 0) / fats.length) : null
+
+  let margem: { valor: number; mesNome: string } | null = null
+  const ultimo = meses[0]
+  const fatUltimo = valores[0].faturamento
+  if (fatUltimo > 0) {
+    const { data: lanc } = await admin.from('lancamentos').select('valor_comissao')
+      .eq('barbearia_id', id).eq('mes', ultimo.mes).eq('ano', ultimo.ano)
+    const comissoes = ((lanc ?? []) as { valor_comissao: number | string | null }[]).reduce((s, l) => s + (Number(l.valor_comissao) || 0), 0)
+    const contas = await lerContasDoMes(admin, id, ultimo, comissoes)
+    if (contas) {
+      const m = Math.round(((fatUltimo - contas.contas - contas.comissoes) / fatUltimo) * 100)
+      if (m >= 3 && m <= 70) margem = { valor: m, mesNome: nomeDoMes(ultimo.mes) }
+    }
+  }
+  return { media, margem }
 }

@@ -5,10 +5,11 @@ import Cabecalho from '@/components/bm2/Cabecalho'
 import BarraFaixas from '@/components/bm2/BarraFaixas'
 import Icone from '@/components/bm2/Icone'
 import Simulador from './Simulador'
+import TrasPraFrente from './TrasPraFrente'
 import type { PainelDono } from '@/lib/bm2/dono'
 import MetaSugerida, { type SugestaoMetas } from '@/components/bm2/MetaSugerida'
 
-export default function TelaMetas({ p, sugestao }: { p: PainelDono; sugestao: SugestaoMetas }) {
+export default function TelaMetas({ p, sugestao, tras }: { p: PainelDono; sugestao: SugestaoMetas; tras: React.ComponentProps<typeof TrasPraFrente> }) {
 
   const { casa, calendario } = p
   const faturamento = casa.fonte === 'faturamento'
@@ -53,6 +54,12 @@ export default function TelaMetas({ p, sugestao }: { p: PainelDono; sugestao: Su
                 : 'Cadastre a meta do mês para usar o simulador.'}
             </p>
           )}
+        </section>
+
+        <section className="b2-cartao p-4" aria-labelledby="t-tras">
+          <h2 id="t-tras" className="b2-titulo text-[17px] font-bold">Meta de trás pra frente</h2>
+          <p className="mb-3 text-[13px] text-b2-suave">Comece pelo que você quer tirar no mês. O BarberMeta mostra quanto a barbearia precisa faturar para isso.</p>
+          <TrasPraFrente {...tras} />
         </section>
 
         <section className="b2-cartao p-4" aria-labelledby="t-metas-ind">
