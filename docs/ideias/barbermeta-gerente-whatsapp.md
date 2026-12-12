@@ -1,6 +1,11 @@
 # BarberMeta novo: o gerente da barbearia no WhatsApp
 
-Plano fechado em dezembro de 2026, numa conversa de estratégia. Ainda não é código.
+Plano fechado em dezembro de 2026, numa conversa de estratégia.
+
+**Situação (12/12/2026):** as 6 fases estão no ar dentro do app (caixa Gerente do
+dono em /v2/gerente, Mensagens do barbeiro no link /b2 e avisos no celular), nos
+PRs #387 a #392, mais o raio-x grátis em /raio-x. O WhatsApp entra depois, como
+atualização: as mensagens já ficam guardadas sem depender do canal.
 Exemplo navegável (privado): https://claude.ai/artifact/7fZVhhRbufPZhTftDMbMii
 
 ## A promessa
@@ -22,6 +27,7 @@ Maior dor que o produto ataca: **equipe que não bate meta**.
 | Mensagens para clientes | Saem do celular do barbeiro, com o texto pronto. Assim não há custo nem risco para o número do BarberMeta. |
 | Contas e IA | O código calcula e confere com o total do relatório. A IA explica e sugere. **A comissão nunca é calculada**: vale o que o sistema mostra. |
 | Preço | Fica para depois do piloto. O dono pagaria de R$ 60 a R$ 99 por mês, e o custo deve ficar abaixo de R$ 30 por barbearia. |
+| O que a assinatura inclui | **O BarberMeta 2.0 por assinatura mensal leva junto o Tarefix, o Extrafix e todas as ferramentas que forem lançadas depois**, sem pagar a mais. Quando a assinatura mensal for montada, a liberação dos 3 apps entra junto com ela (hoje cada app ainda é liberado pelo que a pessoa comprou). |
 
 ## Funcionalidades por fase (29)
 

@@ -6,7 +6,7 @@ Conversa de dezembro de 2026. Nada disto está no ar. O plano é ligar tudo **s�
 
 1. **Só o admin vê.** Tudo do 2.0 fica atrás de uma trava por login (mesmo esquema da allowlist do preview da Reunião e da Brindoleta). Nenhum assinante vê nada até a gente decidir.
 2. **Rebranding junto.** O visual novo entra no mesmo pacote. O 2.0 tem que parecer outro sistema: mais bonito, mais rápido e pensado para o celular.
-3. **Assinatura mensal.** Hoje a base é quase toda vitalícia, com uma parte anual. O 2.0 é o motivo para migrar para o mensal: ele precisa resolver uma dor que o 1.0 não resolve.
+3. **Assinatura mensal.** Hoje a base é quase toda vitalícia, com uma parte anual. O 2.0 é o motivo para migrar para o mensal: ele precisa resolver uma dor que o 1.0 não resolve. **Decisão (12/12/2026):** quem assinar o 2.0 leva também o Tarefix, o Extrafix e todas as ferramentas novas que forem lançadas.
 
 ## A maior dor: lançar os números todo dia (deixada para depois)
 
