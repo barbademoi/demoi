@@ -193,3 +193,161 @@ export function listaDeVendas(itens: { nome: string; quantidade: number }[]): st
   if (lista.length <= 1) return lista.join('')
   return `${lista.slice(0, -1).join(', ')} e ${lista[lista.length - 1]}`
 }
+
+// ── Conferência com o relatório do sistema ──────────────────────────────────
+
+/** O que o relatório cobre: quem aparece nele, do primeiro ao último dia, e que extras ele mostra. */
+export type CoberturaDoRelatorio = { barbeiros: string[]; inicio: string | null; fim: string | null; vistos: string[] }
+
+/**
+ * Quem o relatório cobre e de que dia a que dia. Só com isso dá para tirar
+ * uma venda: barbeiro que não aparece no relatório, dia fora do período ou
+ * extra que o relatório nunca mostra (nome diferente no sistema) ficam como
+ * estão.
+ */
+export function coberturaDoRelatorio(
+  linhas: LinhaLida[],
+  tipos: Map<string, TipoItem>,
+  equipe: { id: string; nome: string }[],
+  catalogo: ItemCatalogo[],
+  hojeIso: string,
+): CoberturaDoRelatorio {
+  const barbeiros = new Set<string>()
+  const vistos = new Set<string>()
+  let inicio: string | null = null
+  let fim: string | null = null
+  for (const l of linhas) {
+    if (!l.prof || !l.item || l.valor < 0) continue
+    const data = dataDaLinha(l.data, hojeIso)
+    if (!data || data > hojeIso) continue
+    const barbeiroId = idDaEquipe(l.prof, equipe)
+    if (!barbeiroId) continue
+    barbeiros.add(barbeiroId)
+    if (!inicio || data < inicio) inicio = data
+    if (!fim || data > fim) fim = data
+    const tipo = l.tipo ?? tipos.get(normalizar(l.item)) ?? null
+    if (tipo === 'ignorar' || tipo === 'assinatura') continue
+    const extra = extraDoItem(l.item, tipo, catalogo)
+    if (extra) vistos.add(extra.id)
+  }
+  return { barbeiros: Array.from(barbeiros), inicio, fim, vistos: Array.from(vistos) }
+}
+
+/** O dia anterior: "2026-12-12" → "2026-12-11". */
+export function diaAnterior(iso: string): string {
+  const d = new Date(`${iso}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Uma venda de extra já gravada (tocada pelo barbeiro, lançada pelo dono ou vinda de outro relatório). */
+export type RegistroVenda = { id: string; colaboradorId: string; data: string; catalogoId: string | null; criadoEm: string; peloSistema: boolean }
+
+export type EntradaVenda = { barbeiroId: string; data: string; catalogoId: string; quantidade: number; valores: number[] }
+export type SaidaVenda = { barbeiroId: string; data: string; catalogoId: string; ids: string[] }
+export type ConferenciaVendas = {
+  /** Vendas que estão no relatório e faltam gravar. */
+  entra: EntradaVenda[]
+  /** Vendas gravadas a mais do que o relatório mostra (sai primeiro a tocada mais nova). */
+  sai: SaidaVenda[]
+  /** Extras com vendas gravadas no período que o relatório nunca mostra: ficam como estão. */
+  naoAchados: string[]
+  /** Dias em que o relatório manda (o ponto acompanha as vendas, mesmo lançado à mão). */
+  conferidos: { barbeiroId: string; inicio: string; fim: string }[]
+}
+
+/**
+ * Confere o relatório com as vendas gravadas. Falta → entra. Passa → sai,
+ * mas só nos dias fechados (até ontem): hoje o barbeiro pode ter tocado uma
+ * venda cuja comanda ainda não fechou no sistema. Venda gravada depois da
+ * leitura do relatório nunca sai.
+ */
+export function conferirVendas(o: {
+  extras: ExtraDoRelatorio[]
+  registros: RegistroVenda[]
+  cobertura: CoberturaDoRelatorio | null
+  colabDoBarbeiro: Map<string, string>
+  desde: string
+  hojeIso: string
+  lidoEm: string
+}): ConferenciaVendas {
+  const chave = (colab: string, data: string, cat: string) => `${colab}|${data}|${cat}`
+  const gravadas = new Map<string, RegistroVenda[]>()
+  for (const r of o.registros) {
+    if (!r.catalogoId) continue
+    const k = chave(r.colaboradorId, r.data, r.catalogoId)
+    const lista = gravadas.get(k) ?? []
+    lista.push(r)
+    gravadas.set(k, lista)
+  }
+
+  const noRelatorio = new Map<string, number>()
+  const entra: EntradaVenda[] = []
+  for (const e of o.extras) {
+    if (e.quantidade <= 0 || e.data < o.desde || e.data > o.hojeIso) continue
+    const colab = o.colabDoBarbeiro.get(e.barbeiroId)
+    if (!colab) continue
+    const k = chave(colab, e.data, e.catalogoId)
+    noRelatorio.set(k, (noRelatorio.get(k) ?? 0) + e.quantidade)
+    const ja = gravadas.get(k)?.length ?? 0
+    const falta = faltaGravar(e.quantidade, ja)
+    if (falta > 0) {
+      entra.push({
+        barbeiroId: e.barbeiroId, data: e.data, catalogoId: e.catalogoId, quantidade: falta,
+        valores: Array.from({ length: falta }, (_, i) => e.valores[ja + i] ?? e.valores[0] ?? 0),
+      })
+    }
+  }
+
+  const sai: SaidaVenda[] = []
+  const naoAchados = new Set<string>()
+  const conferidos: ConferenciaVendas['conferidos'] = []
+  const c = o.cobertura
+  const ontem = diaAnterior(o.hojeIso)
+  const de = c?.inicio ? (c.inicio > o.desde ? c.inicio : o.desde) : null
+  const ate = c?.fim ? (c.fim < ontem ? c.fim : ontem) : null
+  if (c && de && ate && de <= ate) {
+    const vistos = new Set(c.vistos)
+    const barbeiroDoColab = new Map<string, string>()
+    for (const b of c.barbeiros) {
+      const colab = o.colabDoBarbeiro.get(b)
+      if (!colab) continue
+      barbeiroDoColab.set(colab, b)
+      conferidos.push({ barbeiroId: b, inicio: de, fim: ate })
+    }
+    for (const [k, lista] of Array.from(gravadas.entries())) {
+      const [colab, data, cat] = k.split('|')
+      const barbeiroId = barbeiroDoColab.get(colab)
+      if (!barbeiroId || data < de || data > ate) continue
+      if (!vistos.has(cat)) {
+        naoAchados.add(cat)
+        continue
+      }
+      const excesso = lista.length - (noRelatorio.get(k) ?? 0)
+      if (excesso <= 0) continue
+      const ids = lista
+        .filter((r) => r.criadoEm < o.lidoEm)
+        .sort((a, b) => Number(a.peloSistema) - Number(b.peloSistema) || b.criadoEm.localeCompare(a.criadoEm))
+        .slice(0, excesso)
+        .map((r) => r.id)
+      if (ids.length) sai.push({ barbeiroId, data, catalogoId: cat, ids })
+    }
+    sai.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0))
+  }
+  return { entra, sai, naoAchados: Array.from(naoAchados), conferidos }
+}
+
+/**
+ * O ponto de um serviço ligado ao Turbo num dia conferido com o relatório:
+ * acompanha as vendas, mesmo que alguém tenha lançado à mão um número maior.
+ */
+export function pontoConferido(
+  existente: { quantidade: number; lancado_por: string | null } | null,
+  vendas: number,
+): { acao: 'manter' } | { acao: 'gravar'; quantidade: number } | { acao: 'apagar' } {
+  if (vendas > 0) {
+    if (existente && existente.lancado_por === 'vendas' && Number(existente.quantidade) === vendas) return { acao: 'manter' }
+    return { acao: 'gravar', quantidade: vendas }
+  }
+  return existente ? { acao: 'apagar' } : { acao: 'manter' }
+}

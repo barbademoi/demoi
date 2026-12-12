@@ -27,7 +27,7 @@ export default function VistaTurbo({ t }: { t: Awaited<ReturnType<typeof telaDoT
         <ul className="mt-4 space-y-2 text-[13.5px]">
           <li className="flex gap-2"><Icone nome="ok" tamanho={16} className="mt-0.5 shrink-0 text-b2-ouro-texto" />O barbeiro toca “vendi” uma vez: a venda entra e os pontos da campanha sobem na hora.</li>
           <li className="flex gap-2"><Icone nome="ok" tamanho={16} className="mt-0.5 shrink-0 text-b2-ouro-texto" />Se ele lançar os pontos na tela dele, a venda também entra. Nunca conta em dobro.</li>
-          <li className="flex gap-2"><Icone nome="ok" tamanho={16} className="mt-0.5 shrink-0 text-b2-ouro-texto" />Ao salvar o relatório do sistema no Lançar, as vendas que faltavam entram sozinhas e cada barbeiro recebe o aviso.</li>
+          <li className="flex gap-2"><Icone nome="ok" tamanho={16} className="mt-0.5 shrink-0 text-b2-ouro-texto" />Ao salvar o relatório do sistema no Lançar, as vendas são conferidas: a que faltou entra, a que sobrou sai, e cada barbeiro recebe o aviso.</li>
         </ul>
         {!ligado && (t.temPlanoDeVendas ? <BotaoLigar /> : <p className="mt-4 text-[13px] text-b2-alerta-texto">Monte o catálogo de extras e o plano de vendas da equipe primeiro (abas Catálogo e Planos).</p>)}
       </section>

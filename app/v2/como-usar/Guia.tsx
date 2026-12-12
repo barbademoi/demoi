@@ -249,7 +249,7 @@ export default function GuiaComoUsar() {
               itens={[
                 <><b>Turbo de Vendas:</b> o barbeiro toca &quot;vendi&quot; em cada extra (depilação, hidratação, produto). A venda entra e os pontos da campanha sobem na hora, sem lançar de novo na tela de pontos.</>,
                 <><b>Sem contar em dobro:</b> se o barbeiro lançar os pontos na tela dele, a venda também entra. O número de pontos de um extra nunca passa do que foi vendido.</>,
-                <><b>Relatório do sistema:</b> ao salvar o arquivo do sistema no Lançar, as vendas de extras que o barbeiro esqueceu de tocar entram sozinhas, com os pontos, e cada um recebe o aviso no celular.</>,
+                <><b>Relatório do sistema:</b> toda vez que você salva o arquivo do sistema no Lançar, o BarberMeta confere as vendas de extras de cada barbeiro, dia a dia. A que faltou tocar entra; a que foi marcada e não está no relatório sai. Os pontos acertam junto e cada um recebe o aviso no celular. As vendas de hoje só entram: o que sobrar hoje é conferido no próximo relatório.</>,
                 <><b>Pontos do Turbo:</b> mostra em que serviço da campanha cada extra pontua. O BarberMeta acha pelo nome; se errar, você troca.</>,
                 <><b>Tarefas:</b> a rotina da equipe (abrir, limpar, repor), com lembrete no celular de cada um e o placar do dia.</>,
               ]}
