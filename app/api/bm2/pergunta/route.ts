@@ -3,6 +3,7 @@ import { responderPergunta, ErroIa, type UsoIa } from '@/lib/bm2/ia'
 import { quemEhDonoBm2, usosHoje, registrarUsoIa, LIMITE_DIARIO } from '@/lib/bm2/servidor'
 import { carregarPainelDaBarbearia } from '@/lib/bm2/dono'
 import { montarContextoIa } from '@/lib/bm2/contextoIa'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 /**
  * BarberMeta 2.0 · Pergunte. Monta os números da barbearia no servidor (os
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
   const quem = await quemEhDonoBm2()
   if (!quem.ok) return NextResponse.json({ error: quem.erro }, { status: quem.status })
 
-  let corpo: { pergunta?: string; historico?: { pergunta?: string; resposta?: string }[] }
+  let corpo: { pergunta?: string; historico?: { pergunta?: string; resposta?: string }[]; gerente?: boolean }
   try {
     corpo = await request.json()
   } catch {
@@ -42,6 +43,16 @@ export async function POST(request: Request) {
     const r = await responderPergunta({ pergunta, historico, dados })
     uso = r.uso
     await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: 'pergunta', uso, ok: true })
+    // Na tela do gerente, a conversa fica guardada junto com as mensagens.
+    if (corpo.gerente === true) {
+      const agora = new Date().toISOString()
+      const marco = `p:${crypto.randomUUID()}`
+      const resp = r.resposta as { resposta?: string; fontes?: string[] }
+      await createAdminClient().from('bm2_mensagens').insert([
+        { barbearia_id: b.id, tipo: 'pergunta', marco: `${marco}:q`, titulo: pergunta.slice(0, 160), corpo: pergunta, lida_em: agora, criada_em: agora },
+        { barbearia_id: b.id, tipo: 'resposta', marco: `${marco}:r`, titulo: 'Resposta', corpo: String(resp.resposta ?? '').slice(0, 4000), dados: { fontes: Array.isArray(resp.fontes) ? resp.fontes : [] }, lida_em: agora, criada_em: new Date(Date.now() + 1).toISOString() },
+      ]).then(({ error }: { error: unknown }) => { if (error) console.error('[bm2] não guardou a conversa do gerente:', error) })
+    }
     return NextResponse.json(r.resposta)
   } catch (e) {
     await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: 'pergunta', uso, ok: false })

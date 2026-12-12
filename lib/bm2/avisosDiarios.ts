@@ -7,12 +7,12 @@
  */
 import type { Mensagem } from '@/lib/push/mensagens'
 import type { PainelDono } from './dono'
-import { avisoRitmoManha, avisoAlertaRitmo, avisoRetrospectiva, atrasadosNoRitmo, janelaAlertaRitmo } from './avisos'
+import { avisoRetrospectiva } from './avisos'
 
 export interface AvisoPlanejado {
   /** "barbeiro:<id>" ou "donos" (todos os aparelhos de dono da barbearia). */
   destino: string
-  tipo: 'bm2-ritmo' | 'bm2-alerta-ritmo' | 'bm2-retro'
+  tipo: 'bm2-retro'
   marco: string
   mensagem: Mensagem
 }
@@ -26,35 +26,9 @@ export function avisosDoDia(p: PainelDono, retro: { mes: number; ano: number; ba
   const cal = p.calendario
   if (cal.indiceHoje < 0) return out
   const diaDoCiclo = cal.indiceHoje + 1
-  const hojeAberto = !!cal.dias[cal.indiceHoje]?.aberto
 
-  // 1) De manhã, em dia de trabalho: quanto falta para a próxima faixa.
-  if (hojeAberto) {
-    for (const b of p.equipe) {
-      const s = b.situacao
-      if (!s.temMeta || !s.proxima || s.falta <= 0) continue
-      if (b.trabalho.restantes <= 0 || b.porDia <= 0) continue
-      out.push({
-        destino: `barbeiro:${b.id}`,
-        tipo: 'bm2-ritmo',
-        marco: `bm2-ritmo:${cal.hojeIso}`,
-        mensagem: avisoRitmoManha({ codigo: b.codigo, faixa: s.proxima.nome, falta: s.falta, porDia: b.porDia, diasRestantes: b.trabalho.restantes }),
-      })
-    }
-  }
-
-  // 2) Para o dono, uma vez por ciclo entre o 10º e o 20º dia: quem está atrás.
-  if (janelaAlertaRitmo(diaDoCiclo)) {
-    const atrasados = atrasadosNoRitmo(p.equipe.filter((b) => b.situacao.temMeta))
-    if (atrasados.length > 0) {
-      out.push({
-        destino: 'donos',
-        tipo: 'bm2-alerta-ritmo',
-        marco: `bm2-alerta-ritmo:${p.ciclo.ano}-${p.ciclo.mes}`,
-        mensagem: avisoAlertaRitmo(atrasados),
-      })
-    }
-  }
+  // O resumo da manhã e o alerta de ritmo agora são mensagens do gerente
+  // (lib/bm2/gerente.ts), que também vão para o celular.
 
   // 3) Nos 2 primeiros dias do ciclo: a retrospectiva do mês que fechou.
   if (retro && diaDoCiclo <= 2) {

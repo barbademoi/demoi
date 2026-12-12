@@ -15,7 +15,9 @@ import type { TelaBarbeiro } from '@/lib/bm2/barbeiro'
 import type { ExtrasBarbeiro } from '@/lib/bm2/extrasBarbeiro'
 import { CartaoSonhoBarbeiro, LinhaAnoPassado } from '@/components/bm2/Fase3Barbeiro'
 
-export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBarbeiro }) {
+export interface UltimaDoGerente { titulo: string; corpo: string; naoLidas: number }
+
+export default function TelaBarbeiroV2({ t, x, gerente = null }: { t: TelaBarbeiro; x: ExtrasBarbeiro; gerente?: UltimaDoGerente | null }) {
   const s = t.situacao
   const nome = primeiroNome(t.barbeiro.nome)
   const delta = variacao(t.valor, t.anterior)
@@ -45,6 +47,21 @@ export default function TelaBarbeiroV2({ t, x }: { t: TelaBarbeiro; x: ExtrasBar
       </header>
 
       <div className="space-y-4 px-4">
+        {/* ── A mensagem do gerente (pontos de ontem e missão do dia) ── */}
+        {gerente && (
+          <Link href={`${raiz}/mensagens`} className="b2-cartao flex items-start gap-3 p-4" aria-label="Abrir as mensagens do gerente">
+            <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto">
+              <Icone nome="brilho" tamanho={20} />
+              {gerente.naoLidas > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-b2-alerta px-1 text-[11px] font-bold text-white">{gerente.naoLidas}</span>}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold leading-snug">{gerente.titulo}</span>
+              <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-b2-suave">{gerente.corpo}</span>
+            </span>
+            <Icone nome="seta" tamanho={18} className="mt-1 shrink-0 text-b2-fraco" />
+          </Link>
+        )}
+
         {/* ── Minha meta ── */}
         <section className="b2-cartao b2-brilho flex flex-col items-center overflow-hidden p-5 text-center" aria-labelledby="t-minha">
           <h2 id="t-minha" className="sr-only">Minha meta do mês</h2>

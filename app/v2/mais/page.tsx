@@ -25,6 +25,7 @@ const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
     titulo: 'Sua barbearia',
     itens: [
       { href: '/v2/comecar', rotulo: 'Primeiros passos', detalhe: 'O que falta para o BarberMeta ficar pronto', icone: 'foguete' },
+      { href: '/v2/metas', rotulo: 'Metas do mês', detalhe: 'Faixas, simulador e meta sugerida', icone: 'metas' },
       { href: '/v2/metas/editar', rotulo: 'Cadastrar metas', detalhe: 'Faixas da casa e de cada barbeiro', icone: 'metas' },
       { href: '/v2/ajustes', rotulo: 'Configurações', detalhe: 'Dados, operação, equipe e senha', icone: 'ajustes' },
       { href: '/v2/como-usar', rotulo: 'Como usar', detalhe: 'O guia de cada tela do 2.0', icone: 'ajuda' },
