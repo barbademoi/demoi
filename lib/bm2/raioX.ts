@@ -58,11 +58,14 @@ export interface RaioX {
 export type AppConquista = 'barbermeta' | 'tarefix' | 'extrafix'
 
 export interface Conquista {
-  chave: 'metas' | 'produto' | 'clientes' | 'clube' | 'gerente' | 'rotina'
+  chave: 'metas' | 'produto' | 'clientes' | 'clube' | 'gerente' | 'dinheiro' | 'rotina'
   apps: AppConquista[]
+  /** O que o dono ganha, numa frase. */
   titulo: string
-  /** O que a ferramenta faz. */
-  como: string
+  /** Como é hoje, sem a ferramenta. */
+  dor: string
+  /** O que a ferramenta faz, em passos concretos. */
+  faz: string[]
   /** O resultado com os números do relatório. */
   resultado: string
   ganhoMes: number | null
@@ -85,15 +88,21 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
   const t = r.total
   const f = fatorMes(r.dias)
   const lista: Conquista[] = []
+  const nBarbeiros = r.barbeiros.length
 
   const gTicket = dezena(r.mesa.ticket * f)
   lista.push({
     chave: 'metas',
     apps: ['barbermeta'],
-    titulo: 'Metas e ranking no celular de cada barbeiro',
-    como: 'Cada um vê o bronze, a prata e o ouro do mês, quanto falta por dia e a posição no ranking. Quem está atrás sabe na hora, sem você precisar cobrar.',
+    titulo: 'Sua equipe correndo atrás da meta sem você precisar cobrar',
+    dor: 'Sem o número na mão, o barbeiro só descobre que o mês foi fraco quando ele já acabou.',
+    faz: [
+      'Cada barbeiro vê no celular a meta do mês em bronze, prata e ouro e quanto falta por dia.',
+      'O ranking da equipe se atualiza a cada lançamento: quem está atrás vê na hora e acelera sozinho.',
+      'Você define o bônus de cada faixa, e todo mundo sabe o que está em jogo.',
+    ],
     resultado: gTicket >= 50
-      ? `Levar quem está abaixo para o ticket de serviço da equipe: +${reais(gTicket)} por mês.`
+      ? `Quem está abaixo chegando ao ticket de serviço da equipe: +${reais(gTicket)} por mês.`
       : 'O ticket da equipe já está parelho: as metas seguram o ritmo e puxam todo mundo para a prata e o ouro.',
     ganhoMes: gTicket >= 50 ? gTicket : null,
   })
@@ -108,8 +117,13 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
     lista.push({
       chave: 'produto',
       apps: ['barbermeta', 'extrafix'],
-      titulo: 'Campanha de pontos e venda de produto',
-      como: 'Pontos por produto e extra vendido, prêmio no fim do mês e cada venda aparecendo no celular do barbeiro na hora.',
+      titulo: 'Cada cliente saindo com um extra ou um produto',
+      dor: 'Na correria, o barbeiro esquece de oferecer, e a pomada fica parada na prateleira.',
+      faz: [
+        'De hora em hora, o celular do barbeiro lembra o que oferecer, com a frase pronta.',
+        'Vendeu, tocou em "+1 vendi": comemora na tela e sobe na meta de vendas do mês.',
+        'Cada venda aparece no seu celular na hora, e na campanha de pontos quem mais vende leva o prêmio.',
+      ],
       resultado: g < 50
         ? `A equipe já vende ${reais(porAt)} de produto por atendimento: a campanha mantém esse ritmo.`
         : peloAlvo
@@ -119,14 +133,21 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
     })
   }
 
+  const fazClientes = [
+    'O BarberMeta acha os clientes de cada barbeiro que já passaram do tempo de voltar.',
+    'O barbeiro recebe a lista com a mensagem pronta: é só tocar e mandar no WhatsApp.',
+    'Os seus melhores clientes ganham atenção antes de sumir, e o cliente novo é chamado para a segunda visita.',
+  ]
+  const dorClientes = 'Cliente que vem uma vez e não volta vai para o concorrente, e ninguém percebe.'
   if (t.clientes != null && t.voltaram != null && r.dias >= 20 && t.ticket) {
     const umaVez = Math.max(0, t.clientes - t.voltaram)
     const g = dezena(umaVez * VOLTA_CLIENTES * t.ticket * f)
     lista.push({
       chave: 'clientes',
       apps: ['barbermeta'],
-      titulo: 'Clientes que sumiram de volta na cadeira',
-      como: 'Cada barbeiro recebe a lista dos clientes dele que estão passando do tempo de voltar, com a mensagem pronta para o WhatsApp.',
+      titulo: 'Cliente sumido de volta na cadeira',
+      dor: dorClientes,
+      faz: fazClientes,
       resultado: `${umaVez} clientes vieram só uma vez no período. Se 1 em cada 10 voltar: +${reais(g)} por mês.`,
       ganhoMes: g >= 50 ? g : null,
     })
@@ -134,9 +155,10 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
     lista.push({
       chave: 'clientes',
       apps: ['barbermeta'],
-      titulo: 'Clientes que sumiram de volta na cadeira',
-      como: 'Cada barbeiro recebe a lista dos clientes dele que estão passando do tempo de voltar, com a mensagem pronta para o WhatsApp.',
-      resultado: 'Com o relatório de atendimentos de um mês inteiro (com o nome do cliente), o BarberMeta mostra quantos são e quanto vale trazer de volta.',
+      titulo: 'Cliente sumido de volta na cadeira',
+      dor: dorClientes,
+      faz: fazClientes,
+      resultado: 'Com o relatório de atendimentos do mês inteiro (com o nome do cliente), o BarberMeta mostra quantos são e quanto vale trazer de volta.',
       ganhoMes: null,
     })
   }
@@ -144,31 +166,64 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
   lista.push({
     chave: 'clube',
     apps: ['barbermeta'],
-    titulo: 'Clube de assinatura que cresce',
-    como: 'Mostra quem gasta avulso mais do que o plano custa e entrega a oferta pronta ao barbeiro no dia do horário. E avisa quem está para cancelar.',
+    titulo: 'Mais assinantes no clube, todo mês',
+    dor: 'Tem cliente pagando avulso mais do que o plano custaria, e ninguém oferece o clube para ele.',
+    faz: [
+      'Mostra quem já gasta mais do que o plano custa.',
+      'No dia do horário desse cliente, o barbeiro recebe a oferta pronta para fechar na cadeira.',
+      'Acompanha o clube para você ver quem parou de vir antes de cancelar.',
+    ],
     resultado: t.voltaram
       ? `${t.voltaram} clientes vieram 2 vezes ou mais no período: são os primeiros candidatos ao clube.`
       : t.clube > 0 && t.atendimentos > 0
-        ? `${pct((t.clube / t.atendimentos) * 100)} dos atendimentos já são do clube: o BarberMeta cuida para ninguém sair.`
-        : 'Sem clube no relatório: o BarberMeta ajuda a montar os planos e a vender para quem já vem sempre.',
+        ? `${pct((t.clube / t.atendimentos) * 100)} dos atendimentos já são do clube: o BarberMeta ajuda a crescer e a segurar quem já assina.`
+        : 'Sem clube no relatório: o BarberMeta mostra para quem vender primeiro, entre os clientes que já vêm sempre.',
     ganhoMes: null,
   })
 
   lista.push({
     chave: 'gerente',
     apps: ['barbermeta'],
-    titulo: 'Um gerente que avisa antes do mês acabar',
-    como: 'Todo dia de manhã: quanto falta para a meta, quem está atrás e o que fazer hoje. No começo do mês, as metas e a campanha já prontas para você aprovar com um toque.',
-    resultado: `Com ${r.barbeiros.length} ${r.barbeiros.length === 1 ? 'barbeiro' : 'barbeiros'}, é o acompanhamento que hoje depende só de você.`,
+    titulo: 'Um gerente trabalhando por você todo dia',
+    dor: 'É você que precisa olhar os números, lembrar de cobrar e pensar na campanha do mês.',
+    faz: [
+      'Toda manhã: quanto falta para a meta, quem está atrás e o que fazer hoje.',
+      'No começo do mês, as metas e a campanha de pontos chegam prontas: você aprova com um toque.',
+      'Antes de cada data forte, como Dia dos Pais e Natal, a campanha já vem montada.',
+    ],
+    resultado: nBarbeiros > 1
+      ? `Com ${nBarbeiros} barbeiros, o acompanhamento diário deixa de depender só de você.`
+      : 'O acompanhamento diário deixa de depender só de você.',
+    ganhoMes: null,
+  })
+
+  lista.push({
+    chave: 'dinheiro',
+    apps: ['barbermeta'],
+    titulo: 'Saber quanto sobra de verdade no fim do mês',
+    dor: 'Faturar bem não quer dizer lucrar: sem controle, o dinheiro some entre contas, vales e caixa.',
+    faz: [
+      'Contas a pagar e a receber, vales e caixa no mesmo lugar das metas.',
+      'Um aviso no dia em que as contas do mês ficaram pagas: dali em diante é lucro.',
+      'Diga quanto quer tirar no mês, e o BarberMeta mostra o faturamento e a meta de cada barbeiro para chegar lá.',
+    ],
+    resultado: r.mesa.total > 0
+      ? `E todo mês o BarberMeta mostra quanto ficou na mesa, como os ${reais(r.mesa.total)} deste relatório.`
+      : 'E todo mês o BarberMeta mostra onde está o dinheiro que não entrou.',
     ganhoMes: null,
   })
 
   lista.push({
     chave: 'rotina',
     apps: ['tarefix'],
-    titulo: 'Rotina da equipe no automático',
-    como: 'Abertura, limpeza, estoque e as tarefas de cada um com lembrete no celular, e o que ficou para trás aparece no seu painel.',
-    resultado: 'Menos cobrança no dia a dia e nada esquecido quando você não está.',
+    titulo: 'A barbearia no padrão, com você lá ou não',
+    dor: 'Abertura atrasada, limpeza esquecida, estoque que acaba sem ninguém avisar.',
+    faz: [
+      'Cada um recebe as tarefas no celular, com horário e lembrete.',
+      'Prova com foto: você vê quem cumpriu sem precisar estar lá.',
+      'O que ficou para trás aparece no seu painel.',
+    ],
+    resultado: 'Menos cobrança no dia a dia e a barbearia funcionando até no seu dia de folga.',
     ganhoMes: null,
   })
 
