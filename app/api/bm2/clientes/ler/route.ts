@@ -83,7 +83,9 @@ export async function POST(request: Request) {
       : null
   }
   let res = serve(receitaPeloCabecalho(linhas))
-  if (!res && lido.tipo === 'longo') {
+  // Formato que o código não reconhece: a IA olha uma amostra e diz qual
+  // coluna é o quê (centavos); o código copia todas as linhas.
+  if (!res) {
     try {
       const { receita, uso } = await lerReceitaDoArquivo({ sistema, amostra: amostraDoArquivo(linhas) })
       somar(uso)

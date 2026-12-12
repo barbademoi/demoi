@@ -18,6 +18,7 @@
  */
 import { inflateRawSync } from 'zlib'
 import { tabelasDeResumo, tabelasDasCelulas, type ItemPdf, type TabelaResumo } from './arquivoResumo'
+import { remontarTabelasPdf } from './arquivoPdfTabela'
 
 export type ArquivoLido =
   /** PDF escaneado e curto: a IA lê o PDF inteiro. */
@@ -93,13 +94,21 @@ async function lerPdf(buf: Buffer): Promise<ArquivoLido> {
     return { tipo: 'erro', mensagem: `Esse PDF tem ${total} páginas, passa do que dá para ler (${MAX_PAGINAS_PDF}). Exporte um período menor.` }
   }
 
-  const linhas: string[] = []
+  let linhas: string[] = []
   let letras = 0
   for (const itens of paginas) {
     for (const l of linhasDaPagina(itens)) {
       linhas.push(l)
       letras += l.length
     }
+  }
+  // Tabela com a célula quebrada em várias linhas (cliente, serviço): remonta
+  // cada atendimento pela posição. Sem quebra, fica a leitura de sempre.
+  try {
+    const rem = remontarTabelasPdf(paginas)
+    if (rem.atendimentos >= 10 && rem.juntados + rem.divididos > 0) linhas = rem.linhas
+  } catch {
+    // Se a remontagem falhar, segue a leitura linha por linha.
   }
 
   // Quase sem texto: é imagem escaneada.
