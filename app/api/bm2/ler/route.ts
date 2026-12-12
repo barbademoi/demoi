@@ -6,15 +6,19 @@ import { lerArquivoDoSistema, type ArquivoLido } from '@/lib/bm2/arquivoSistema'
 import { dividirEmPartes, MAX_PARTES, type ParteLida } from '@/lib/bm2/arquivoPartes'
 import {
   amostraDoArquivo, aplicarReceita, parteDaReceita, receitaPeloCabecalho, periodoDoTexto,
-  COBERTURA_MINIMA, LINHAS_MINIMAS, type ReceitaArquivo, type TipoItem,
+  COBERTURA_MINIMA, LINHAS_MINIMAS, type ReceitaArquivo, type TipoItem, type LinhaLida,
 } from '@/lib/bm2/arquivoReceita'
 import { parteDoResumo, textoDoResumo } from '@/lib/bm2/arquivoResumo'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { guardarVisitas } from '@/lib/bm2/clientesServidor'
 
 /**
  * BarberMeta 2.0 · lê o que o dono falou ou digitou, o print do sistema ou o
  * arquivo exportado dele (Excel, CSV ou PDF) e devolve os números por
- * barbeiro. NÃO grava nada: a tela mostra o que foi lido, o dono confere e
- * salva pelo lançamento de sempre.
+ * barbeiro. Os números NÃO são gravados aqui: a tela mostra o que foi lido,
+ * o dono confere e salva pelo lançamento de sempre. Do arquivo com o nome
+ * dos clientes, só as visitas vão para bm2_visitas (o gerente usa para os
+ * clientes atrasados, clube e combo; o dono pode apagar em Configurações).
  *
  * Relatório longo (uma linha por atendimento, 30+ páginas):
  *   1. A receita diz onde fica cada coluna: primeiro pelo cabeçalho da
@@ -90,6 +94,16 @@ export async function POST(request: Request) {
   const equipe = ((equipeRaw ?? []) as { id: string; nome: string }[])
   if (equipe.length === 0) return NextResponse.json({ error: 'Nenhum barbeiro ativo.' }, { status: 400 })
 
+  // Visitas dos clientes (quando o relatório traz o nome): vão para o gerente.
+  const hojeIso = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
+  const aoLer = async (linhas: LinhaLida[], tipos: Map<string, TipoItem>) => {
+    try {
+      await guardarVisitas(createAdminClient(), b.id, linhas, tipos, equipe, hojeIso)
+    } catch (e) {
+      console.error('[bm2] visitas do arquivo:', e)
+    }
+  }
+
   // Quadro de resumo do começo do PDF (faturamento bruto e comissão de cada um).
   const resumo = arquivo && arquivo.tipo !== 'pdf' && arquivo.resumos?.length
     ? parteDoResumo(arquivo.resumos, equipe, arquivo.tipo === 'longo' ? periodoDoTexto(arquivo.linhas) : '')
@@ -101,7 +115,7 @@ export async function POST(request: Request) {
     const somar = (u: UsoIa) => { gasto.modelo = u.modelo; gasto.entrada += u.entrada; gasto.saida += u.saida }
     const usoGasto = (): UsoIa | null => (gasto.modelo ? { ...gasto } : null)
 
-    const pelaReceita = await lerPelaReceita(arquivo.linhas, !arquivo.pdf, equipe, sistema, somar)
+    const pelaReceita = await lerPelaReceita(arquivo.linhas, !arquivo.pdf, equipe, sistema, somar, { aoLer })
     if (pelaReceita) {
       await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: usoGasto(), ok: true })
       return NextResponse.json({
@@ -126,7 +140,7 @@ export async function POST(request: Request) {
     const gasto = { modelo: '', entrada: 0, saida: 0 }
     const somar = (u: UsoIa) => { gasto.modelo = u.modelo; gasto.entrada += u.entrada; gasto.saida += u.saida }
     const linhas = arquivo.texto.split('\n')
-    const pelaReceita = await lerPelaReceita(linhas, !arquivo.pdf, equipe, sistema, somar, { soCabecalho: true })
+    const pelaReceita = await lerPelaReceita(linhas, !arquivo.pdf, equipe, sistema, somar, { soCabecalho: true, aoLer })
     if (pelaReceita) {
       await registrarUsoIa({
         barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: gasto.modelo ? { ...gasto } : null, ok: true,
@@ -204,7 +218,7 @@ async function lerPelaReceita(
   equipe: { id: string; nome: string }[],
   sistema: string,
   somar: (u: UsoIa) => void,
-  opts: { soCabecalho?: boolean } = {},
+  opts: { soCabecalho?: boolean; aoLer?: (linhas: LinhaLida[], tipos: Map<string, TipoItem>) => Promise<void> } = {},
 ): Promise<ParteLida | null> {
   const serve = (r: ReceitaArquivo | null) => {
     if (!r) return null
@@ -227,6 +241,7 @@ async function lerPelaReceita(
       somar(c.uso)
       tipos = c.tipos
     }
+    if (opts.aoLer) await opts.aoLer(ok.res.linhas, tipos)
     return parteDaReceita(ok.res, ok.receita, equipe, tipos)
   } catch (e) {
     if (!(e instanceof ErroIa)) console.error('[bm2] receita do arquivo:', e)

@@ -17,6 +17,7 @@ import { montarSugestoesMetas, proximoCiclo } from './sugestaoMetas'
 import { valoresDoMes } from './fase3'
 import { dinheiroNaMesa, diaDoLucro, blocoContas, previsaoDeQueda, janelaDaQueda, type ContasDoMes, type BarbeiroMesa } from './dinheiro'
 import { apareceNoMes, valorNoMes, type Conta } from '@/lib/financeiro/parcelas'
+import { acrescentarClientes } from './clientesServidor'
 import { nomeDoMes } from './formato'
 import type { NomeFaixa } from './numeros'
 
@@ -126,6 +127,11 @@ export async function rodarGerente(admin: Admin, barbeariaId: string, opts: { pu
     await acrescentarDinheiro(admin, p, msgs)
   } catch (e) {
     console.error('[bm2] dinheiro:', e)
+  }
+  try {
+    await acrescentarClientes(admin, p, msgs)
+  } catch (e) {
+    console.error('[bm2] clientes:', e)
   }
   const novas = await gravarMensagens(admin, barbeariaId, msgs)
   if (!opts.push || novas.length === 0) return { novas: novas.length, avisos: 0 }

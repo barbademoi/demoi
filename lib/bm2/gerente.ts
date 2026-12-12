@@ -38,6 +38,7 @@ export type TipoMensagem =
   | 'dia10-dono' | 'dia10-barbeiro'
   | 'plano-mes' | 'pergunta' | 'resposta'
   | 'mesa-dono' | 'lucro-dono' | 'queda-dono'
+  | 'clientes-dono' | 'novos-dono' | 'clientes-barbeiro'
 
 export interface MensagemGerente {
   /** 'dono' ou o id do barbeiro. */
