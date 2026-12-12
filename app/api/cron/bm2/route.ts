@@ -8,11 +8,13 @@ import { aparelhosBm2, enviarUmaVez } from '@/lib/bm2/avisosServidor'
 import { avisosDoDia } from '@/lib/bm2/avisosDiarios'
 import { lerDiagnostico, gerarESalvarDiagnostico } from '@/lib/bm2/fase3'
 import { segundaDaSemana } from '@/lib/bm2/fase3Regras'
+import { rodarGerente } from '@/lib/bm2/gerenteServidor'
 import { hojeSP } from '@/lib/tarefix/datas'
 
 /**
- * BarberMeta 2.0 · avisos agendados (9h05 em Brasília). Na segunda também
- * gera o diagnóstico da semana de cada barbearia do 2.0 (com ou sem aparelho).
+ * BarberMeta 2.0 · avisos agendados (9h05 em Brasília). Gera as mensagens do
+ * gerente de cada barbearia do 2.0 (ficam na caixa do app mesmo sem aparelho)
+ * e, na segunda, o diagnóstico da semana.
  * Quem chama: o pg_cron (job barbermeta-bm2), com o segredo de push_config no
  * cabeçalho x-barbermeta-cron. Só vai para aparelhos ligados pelo 2.0.
  */
@@ -47,18 +49,27 @@ export async function GET(request: Request) {
   const { data: ligadas, error } = await admin.from('bm2_barbearias').select('barbearia_id')
   if (error) return NextResponse.json({ ok: false, erro: 'não deu para ler as barbearias' }, { status: 500 })
 
-  const resumo = { barbearias: 0, enviados: 0, pulados: 0, erros: 0, diagnosticos: 0 }
+  const resumo = { barbearias: 0, enviados: 0, pulados: 0, erros: 0, diagnosticos: 0, mensagens: 0 }
   const inicio = Date.now()
   const ehSegunda = new Date(`${hojeSP()}T12:00:00`).getDay() === 1
   for (const { barbearia_id: id } of (ligadas ?? []) as { barbearia_id: string }[]) {
     try {
       const aparelhos = await aparelhosBm2(admin, id)
-      if (aparelhos.size === 0 && !ehSegunda) continue
       const b = await lerBarbeariaPorId(admin, id)
       if (!b) continue
       resumo.barbearias++
       const p = await carregarPainelDaBarbearia(admin, b)
       const donos = Array.from(aparelhos.keys()).filter((k) => k.startsWith('dono:'))
+
+      // O gerente: grava as mensagens do dia e avisa quem tem aparelho.
+      try {
+        const g = await rodarGerente(admin, id, { push: true, painel: p, cfg, aparelhos })
+        resumo.mensagens += g.novas
+        resumo.enviados += g.avisos
+      } catch (e) {
+        resumo.erros++
+        console.error('[bm2] erro no gerente de', id, e)
+      }
 
       // Segunda: diagnóstico da semana (3 fatos + 1 ação). Se o tempo da rotina
       // estiver acabando, usa as regras em vez da IA, para não deixar ninguém sem.

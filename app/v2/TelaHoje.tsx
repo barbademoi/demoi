@@ -20,6 +20,8 @@ export interface ExtrasHoje {
   diagnostico: DiagnosticoSalvo | null
   anoPassado: AnoPassado | null
   passos: ResumoPassos | null
+  /** A última mensagem do gerente para o dono (dos últimos 2 dias). */
+  gerente?: { titulo: string; corpo: string; naoLidas: number } | null
 }
 
 export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
@@ -73,8 +75,9 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
         titulo={p.barbearia.nome}
         subtitulo={`${capitalizar(dataPorExtenso(calendario.hojeIso))} · ${p.ciclo.label}`}
         direita={
-          <Link href="/v2/pergunte" aria-label="Pergunte ao BarberMeta" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-b2-sup2 text-b2-ouro-texto ring-1 ring-b2-borda">
+          <Link href="/v2/gerente" aria-label="Gerente: mensagens e perguntas" className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-b2-sup2 text-b2-ouro-texto ring-1 ring-b2-borda">
             <Icone nome="conversa" />
+            {(x.gerente?.naoLidas ?? 0) > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-b2-alerta px-1 text-[11px] font-bold text-white">{x.gerente!.naoLidas}</span>}
           </Link>
         }
       />
@@ -83,6 +86,19 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
         {/* No celular as duas colunas somem (display: contents) e cada cartão
             segue a ordem de sempre (order-N). No computador viram duas colunas. */}
         <div className="contents lg:block lg:space-y-4">
+        {/* ── A mensagem do gerente ── */}
+        {x.gerente && (
+          <Link href="/v2/gerente" className="order-first lg:order-none b2-cartao flex items-start gap-3 p-4" aria-label="Abrir o gerente">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-b2-ouro/15 text-b2-ouro-texto"><Icone nome="brilho" tamanho={20} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12px] font-semibold uppercase tracking-wide text-b2-ouro-texto">Seu gerente{x.gerente.naoLidas > 0 ? ` · ${x.gerente.naoLidas} ${x.gerente.naoLidas === 1 ? 'nova' : 'novas'}` : ''}</span>
+              <span className="mt-0.5 block text-[15px] font-bold leading-snug">{x.gerente.titulo}</span>
+              <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-b2-suave">{x.gerente.corpo}</span>
+            </span>
+            <Icone nome="seta" tamanho={18} className="mt-1 shrink-0 text-b2-fraco" />
+          </Link>
+        )}
+
         {/* ── O mês da casa ── */}
         <section className="order-1 lg:order-none b2-cartao b2-brilho overflow-hidden p-5" aria-labelledby="t-casa">
           <h2 id="t-casa" className="text-[13px] font-semibold text-b2-suave">
