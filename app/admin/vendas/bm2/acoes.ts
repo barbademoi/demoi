@@ -7,6 +7,7 @@ import { ORIGEM_ADMIN2 } from '@/lib/bm2/acesso'
 import { lerIndicacao, donosReais, PREMIO_INDICACAO } from '@/lib/bm2/fase3'
 import { mudarAppAcao } from '@/app/admin/vendas/acessos/acoes'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
+import { ligarTurbo } from '@/lib/bm2/turboServidor'
 
 export type EstadoAdmin2 = { ok: boolean; msg: string } | null
 
@@ -167,6 +168,8 @@ export async function ligarBm2(_: EstadoAdmin2, fd: FormData): Promise<EstadoAdm
     { onConflict: 'barbearia_id', ignoreDuplicates: true },
   )
   if (error) return { ok: false, msg: 'Não consegui ligar agora. Tente de novo.' }
+  // Turbo de Vendas: se o dono já tem o plano de vendas, as vendas de extras viram pontos a partir de hoje.
+  await ligarTurbo(u.barbearia_id, undefined, db).catch(() => null)
   const logins = await loginsDeDono(db, u.barbearia_id)
   let marcados = 0
   for (const l of logins) if (await marcarLogin(db, l.id, true)) marcados++

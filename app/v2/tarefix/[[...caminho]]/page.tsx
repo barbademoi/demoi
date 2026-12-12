@@ -12,7 +12,7 @@ const caminhoDe = (p: Props['params']) => (p.caminho ?? []).join('/')
 
 export function generateMetadata({ params }: Props) {
   const t = acharTela(caminhoDe(params))
-  return { title: t ? `${t.titulo} · Tarefix` : 'Tarefix' }
+  return { title: t ? `${t.titulo} · Tarefas` : 'Tarefas' }
 }
 
 /** Cada tela do painel do Tarefix, aberta dentro do 2.0. */

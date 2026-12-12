@@ -17,6 +17,7 @@ import { buscarResumoBrindoletaBarbeiro, type ResumoBrindoletaBarbeiro } from '@
 import { pegarRegrasGerais } from '@/lib/regras'
 import { barbeariaTemBm2 } from './acesso'
 import type { CampanhaServico, MetaIndividual } from '@/types/database'
+import { servicosDoTurboHoje } from './turboServidor'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -143,6 +144,8 @@ export interface DadosLancar {
   pontosMes: number
   diasEmAberto: string[]
   diasMarcados: string[]
+  /** Serviços da campanha que vêm do Turbo de Vendas (a venda tocada já pontua). */
+  turbo: string[]
 }
 
 /** Pontos de cada serviço de TODAS as campanhas da barbearia (um lançamento antigo pode apontar para a campanha de outro mês). */
@@ -183,16 +186,17 @@ export async function carregarLancar(db: Db, base: BaseBarbeiro): Promise<DadosL
   const { pontos, campanha, quemLancaDono } = await lerCampanha(db, base)
   const vazio: DadosLancar = {
     pontos, bloqueadoDono: quemLancaDono, campanha: null, hojeIso: base.hojeIso,
-    controleHoje: {}, dias: [], pontosMes: 0, diasEmAberto: [], diasMarcados: [],
+    controleHoje: {}, dias: [], pontosMes: 0, diasEmAberto: [], diasMarcados: [], turbo: [],
   }
   if (!pontos || !campanha) return vazio
 
-  const [{ data: servRaw }, { controles, pontosPorServico }, { data: marcRaw }, excecoes] = await Promise.all([
+  const [{ data: servRaw }, { controles, pontosPorServico }, { data: marcRaw }, excecoes, turbo] = await Promise.all([
     db.from('campanha_servicos').select('id, emoji, nome, pontos, created_at').eq('campanha_id', campanha.id).order('created_at'),
     controlesDoCiclo(db, base),
     db.from('dias_sem_pontuacao').select('data').eq('barbeiro_id', base.eu.id)
       .gte('data', base.ciclo.inicioIso).lte('data', base.ciclo.fimIso),
     lerExcecoesCalendario(db, base.barbearia.id),
+    servicosDoTurboHoje(base.barbearia.id, base.eu.id, base.hojeIso),
   ])
   const servicos = ((servRaw ?? []) as CampanhaServico[]).map((s) => ({ id: s.id, emoji: s.emoji, nome: s.nome, pontos: Number(s.pontos) || 0 }))
   const controleHoje: Record<string, number> = {}
@@ -215,6 +219,7 @@ export async function carregarLancar(db: Db, base: BaseBarbeiro): Promise<DadosL
     pontosMes: dias.reduce((s, d) => s + d.pontos, 0),
     diasEmAberto: quemLancaDono ? [] : diasAbertos(abertosCal, lancados, marcados, base.hojeIso),
     diasMarcados: quemLancaDono ? [] : Array.from(marcados).sort(),
+    turbo,
   }
 }
 

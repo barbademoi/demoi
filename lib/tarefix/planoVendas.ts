@@ -62,6 +62,16 @@ export async function carregarPlano(colaboradorId: string, hoje: string, db: Db 
   return montarPlano(itens.map((i) => comDadosDoCatalogo(i, ctx)), regs, cfg, hoje, ctx)
 }
 
+/** Turbo de Vendas (BarberMeta 2.0): a venda vira ponto na campanha. Nunca derruba a venda. */
+async function pontosDaVenda(empresaId: string, colaboradorId: string, data: string) {
+  try {
+    const { depoisDeMudarVenda } = await import('@/lib/bm2/turboServidor')
+    await depoisDeMudarVenda(empresaId, colaboradorId, data)
+  } catch (e) {
+    console.error('[turbo] pontos da venda:', e)
+  }
+}
+
 /** Colaborador tocou "vendi". 'dia': uma vez por dia; 'mes': até bater a cota. */
 export type Venda = { titulo: string; tipo: 'dia' | 'mes'; feitas: number; meta: number; valor?: number; preco?: number | null; registroId?: string; assinante?: boolean; desconto?: number }
 
@@ -95,6 +105,7 @@ export async function registrarVenda(
     .select('id')
     .single()
   if (error) return { ok: false, erro: 'Não consegui registrar. Confira a internet.' }
+  await pontosDaVenda(ctx.empresaId, ctx.colaboradorId, data)
   const doMes = regs.length + 1
   return {
     ok: true,
@@ -150,6 +161,7 @@ export async function desfazerVenda(
   const { error } = await db.from('plano_vendas_registros').delete().eq('id', regs[0].id).eq('colaborador_id', colaboradorId)
   if (error) return { ok: false, erro: 'Não consegui desfazer.' }
   const r = regs[0]
+  if (item) await pontosDaVenda((item as ItemPlano).empresa_id, colaboradorId, hoje)
   return { ok: true, desfeita: item ? { registroId: r.id, titulo: item.titulo, valor: comissaoDoRegistro(r, item as ItemPlano), preco: cheioDoRegistro(r, item as ItemPlano) || null } : undefined }
 }
 
@@ -165,6 +177,7 @@ export async function excluirRegistro(
   const { data: item } = await db.from('plano_vendas_itens').select('*').eq('id', reg.item_id).maybeSingle()
   const { error } = await db.from('plano_vendas_registros').delete().eq('id', registroId).eq('empresa_id', empresaId)
   if (error) return { ok: false, erro: 'Não consegui tirar a venda.' }
+  await pontosDaVenda(empresaId, reg.colaborador_id, reg.data)
   const i = (item ?? null) as ItemPlano | null
   return { ok: true, removida: { colaboradorId: reg.colaborador_id, titulo: i?.titulo ?? 'Serviço', data: reg.data, preco: cheioDoRegistro(reg, i), comissao: comissaoDoRegistro(reg, i) } }
 }

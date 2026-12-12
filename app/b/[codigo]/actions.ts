@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { cicloDeData, cicloAtual, hojeBrasil } from '@/lib/ciclo'
 import { dataLocalStr } from '@/lib/utils'
 import { avisarDonoQuePontuou } from '@/lib/push/eventos'
+import { ajustarVendasDoDia, turboDoBarbeiro, type TurboDoDia } from '@/lib/bm2/turboServidor'
 
 // Valida que uma data ('YYYY-MM-DD') cai no CICLO ATUAL e não é futura — no
 // fuso America/Sao_Paulo. Bloqueia retroativo em ciclo já fechado/anterior.
@@ -77,6 +78,28 @@ export async function lancarDiaBarbeiro(params: {
   const campanha_id = (campRaw as { id: string }).id
   const barbeiro_id = (barbeiroRaw as { id: string }).id
   const lancado_por = params.lancado_por ?? 'barbeiro'
+  const admin = createAdminClient()
+
+  // TURBO DE VENDAS (2.0): serviço da campanha que vem das vendas de extras.
+  // O que mudou aqui também muda nas vendas, para não lançar em dois lugares.
+  let turbo: TurboDoDia | null = null
+  let mudouNoTurbo: { servicoId: string; quantidade: number }[] = []
+  try {
+    turbo = await turboDoBarbeiro(barbeiroRaw.barbearia_id, barbeiro_id, params.data, admin)
+    const ligados = turbo ? params.servicos.filter((s) => turbo!.ligados.has(s.servico_id)) : []
+    if (ligados.length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: antes } = await (admin as any).from('controle_diario').select('servico_id, quantidade')
+        .eq('barbeiro_id', barbeiro_id).eq('data', params.data).in('servico_id', ligados.map((s) => s.servico_id))
+      const tinha = new Map(((antes ?? []) as { servico_id: string; quantidade: number }[]).map((r) => [r.servico_id, Number(r.quantidade) || 0]))
+      mudouNoTurbo = ligados
+        .map((s) => ({ servicoId: s.servico_id, quantidade: Math.max(0, Number(s.quantidade) || 0) }))
+        .filter((s) => s.quantidade !== (tinha.get(s.servicoId) ?? 0))
+    }
+  } catch (e) {
+    console.error('[turbo] lançamento do dia:', e)
+    turbo = null
+  }
 
   for (const s of params.servicos) {
     if (s.quantidade <= 0) {
@@ -100,9 +123,13 @@ export async function lancarDiaBarbeiro(params: {
     }
   }
 
+  if (turbo && mudouNoTurbo.length > 0) {
+    await ajustarVendasDoDia(turbo, barbeiro_id, params.data, mudouNoTurbo, lancado_por, admin)
+      .catch((e: unknown) => console.error('[turbo] vendas do lançamento:', e))
+  }
+
   // Lançou o dia → limpa qualquer marcação de "não pontuei" desse dia (via
   // admin, pois a tabela tem RLS só-dono). Escopado pelo barbeiro do link.
-  const admin = createAdminClient()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await (admin as any).from('dias_sem_pontuacao')
     .delete().eq('barbeiro_id', barbeiro_id).eq('data', params.data)

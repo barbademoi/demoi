@@ -18,7 +18,7 @@ function telaDe(p: Props['params']) {
 
 export function generateMetadata({ params }: Props) {
   const t = telaDe(params)
-  return { title: t ? `${t.titulo} · Extrafix` : 'Extrafix' }
+  return { title: t ? `${t.titulo} · Turbo de Vendas` : 'Turbo de Vendas' }
 }
 
 /** Cada tela de vendas (Extrafix), aberta dentro do 2.0. */

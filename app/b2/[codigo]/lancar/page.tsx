@@ -38,6 +38,7 @@ export default async function LancarBarbeiroV2({ params }: { params: { codigo: s
           minPontos={d.campanha.minPontos}
           diasEmAberto={d.diasEmAberto}
           diasMarcados={d.diasMarcados}
+          turbo={d.turbo}
         />
       )}
     </main>

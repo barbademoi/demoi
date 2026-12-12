@@ -4,7 +4,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import Icone, { type NomeIcone } from './Icone'
-import MeusApps from '@/components/apps/MeusApps'
+import { NOME_TAREFAS, NOME_TURBO } from '@/lib/bm2/nomesApps'
 
 type Aba = { href: string; rotulo: string; icone: NomeIcone; centro?: boolean }
 
@@ -30,9 +30,16 @@ const LATERAL: { titulo?: string; itens: Aba[] }[] = [
     ],
   },
   {
+    titulo: 'Vendas e rotina',
+    itens: [
+      { href: '/v2/extrafix', rotulo: NOME_TURBO, icone: 'foguete' },
+      { href: '/v2/tarefix', rotulo: NOME_TAREFAS, icone: 'missao' },
+    ],
+  },
+  {
     titulo: 'Sua barbearia',
     itens: [
-      { href: '/v2/comecar', rotulo: 'Primeiros passos', icone: 'foguete' },
+      { href: '/v2/comecar', rotulo: 'Primeiros passos', icone: 'brilho' },
       { href: '/v2/ajustes', rotulo: 'Configurações', icone: 'ajustes' },
       { href: '/v2/como-usar', rotulo: 'Como usar', icone: 'ajuda' },
     ],
@@ -109,13 +116,6 @@ export default function NavDono({ fire = false }: { fire?: boolean }) {
         <div className="flex-1 overflow-y-auto px-3 pb-6">
           {grupos.map((g, i) => (
             <div key={i}>
-              {/* Meus apps logo depois do principal: Tarefix e Extrafix abrem aqui dentro;
-                  o que a conta não tem aparece com cadeado. */}
-              {i === 1 && (
-                <div className="mt-5">
-                  <MeusApps onde="barbermeta" tema="b2" />
-                </div>
-              )}
               <div className={i > 0 ? 'mt-5' : ''}>
                 {g.titulo && <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-b2-fraco">{g.titulo}</p>}
                 <ul className="space-y-0.5">

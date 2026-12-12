@@ -6,6 +6,7 @@ import { lancarDiaBarbeiro, marcarNaoPontuei, reabrirDia } from '@/app/b/[codigo
 import Icone from '@/components/bm2/Icone'
 import { dataCurta, dataPorExtenso } from '@/lib/bm2/formato'
 import type { ServicoLancar } from '@/lib/bm2/ferramentas'
+import { NOME_TURBO } from '@/lib/bm2/nomesApps'
 
 function Contador({ valor, onMenos, onMais, nome }: { valor: number; onMenos: () => void; onMais: () => void; nome: string }) {
   return (
@@ -19,7 +20,7 @@ function Contador({ valor, onMenos, onMais, nome }: { valor: number; onMenos: ()
   )
 }
 
-function ListaServicos({ servicos, contadores, mudar }: { servicos: ServicoLancar[]; contadores: Record<string, number>; mudar: (id: string, d: number) => void }) {
+function ListaServicos({ servicos, contadores, mudar, turbo }: { servicos: ServicoLancar[]; contadores: Record<string, number>; mudar: (id: string, d: number) => void; turbo?: Set<string> }) {
   return (
     <ul className="divide-y divide-b2-borda">
       {servicos.map((s) => (
@@ -27,7 +28,15 @@ function ListaServicos({ servicos, contadores, mudar }: { servicos: ServicoLanca
           <span className="w-8 shrink-0 text-center text-[24px]" aria-hidden>{s.emoji}</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-semibold">{s.nome}</p>
-            <p className="text-[12px] text-b2-suave">{s.pontos} {s.pontos === 1 ? 'ponto' : 'pontos'} cada</p>
+            <p className="flex flex-wrap items-center gap-x-2 text-[12px] text-b2-suave">
+              {s.pontos} {s.pontos === 1 ? 'ponto' : 'pontos'} cada
+              {turbo?.has(s.id) && (
+                <span className="inline-flex items-center gap-1 font-semibold text-b2-ouro-texto" title={`Vem do ${NOME_TURBO}`}>
+                  <Icone nome="foguete" tamanho={12} />
+                  Turbo
+                </span>
+              )}
+            </p>
           </div>
           <Contador valor={contadores[s.id] ?? 0} nome={s.nome} onMenos={() => mudar(s.id, -1)} onMais={() => mudar(s.id, 1)} />
         </li>
@@ -37,7 +46,7 @@ function ListaServicos({ servicos, contadores, mudar }: { servicos: ServicoLanca
 }
 
 export default function LancarV2({
-  codigo, servicos, controleHoje, hojeIso, dias, pontosMes, minPontos, diasEmAberto, diasMarcados,
+  codigo, servicos, controleHoje, hojeIso, dias, pontosMes, minPontos, diasEmAberto, diasMarcados, turbo = [],
 }: {
   codigo: string
   servicos: ServicoLancar[]
@@ -48,8 +57,11 @@ export default function LancarV2({
   minPontos: number
   diasEmAberto: string[]
   diasMarcados: string[]
+  /** Serviços que vêm das vendas de extras: a venda tocada já pontua. */
+  turbo?: string[]
 }) {
   const router = useRouter()
+  const doTurbo = useMemo(() => new Set(turbo), [turbo])
   const [pendente, iniciar] = useTransition()
   const [contadores, setContadores] = useState<Record<string, number>>(() => Object.fromEntries(servicos.map((s) => [s.id, controleHoje[s.id] ?? 0])))
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
@@ -135,7 +147,7 @@ export default function LancarV2({
                 </div>
                 {diaAberto === dia && (
                   <div className="mt-2">
-                    <ListaServicos servicos={servicos} contadores={contDia} mudar={(id, d) => setContDia((p) => ({ ...p, [id]: Math.max(0, (p[id] ?? 0) + d) }))} />
+                    <ListaServicos servicos={servicos} contadores={contDia} turbo={doTurbo} mudar={(id, d) => setContDia((p) => ({ ...p, [id]: Math.max(0, (p[id] ?? 0) + d) }))} />
                     <button type="button" onClick={() => salvarDia(dia)} disabled={pendente} className="b2-botao mt-2 w-full">
                       {pendente ? 'Salvando…' : `Salvar ${dataCurta(dia)}`}
                     </button>
@@ -155,7 +167,15 @@ export default function LancarV2({
         {servicos.length === 0 ? (
           <p className="mt-3 text-[14px] text-b2-suave">O dono ainda não cadastrou os serviços desta campanha.</p>
         ) : (
-          <ListaServicos servicos={servicos} contadores={contadores} mudar={mudar} />
+          <>
+            <ListaServicos servicos={servicos} contadores={contadores} mudar={mudar} turbo={doTurbo} />
+            {doTurbo.size > 0 && (
+              <p className="mt-2 flex gap-2 rounded-xl bg-b2-sup2 px-3 py-2 text-[12.5px] text-b2-suave">
+                <Icone nome="foguete" tamanho={15} className="mt-0.5 shrink-0 text-b2-ouro-texto" />
+                <span>Os serviços do {NOME_TURBO} já pontuam quando você toca “vendi” nas suas vendas. Não precisa lançar de novo: o número aqui já vem com elas.</span>
+              </p>
+            )}
+          </>
         )}
       </section>
 

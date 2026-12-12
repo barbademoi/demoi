@@ -11,6 +11,7 @@ import {
 import { parteDoResumo, textoDoResumo } from '@/lib/bm2/arquivoResumo'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { guardarVisitas } from '@/lib/bm2/clientesServidor'
+import { prepararExtrasDoRelatorio, type ResumoExtras } from '@/lib/bm2/turboServidor'
 
 /**
  * BarberMeta 2.0 · lê o que o dono falou ou digitou, o print do sistema ou o
@@ -96,11 +97,18 @@ export async function POST(request: Request) {
 
   // Visitas dos clientes (quando o relatório traz o nome): vão para o gerente.
   const hojeIso = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
+  // Turbo de Vendas: os extras de cada barbeiro ficam guardados até o dono salvar.
+  let vendas: ResumoExtras | null = null
   const aoLer = async (linhas: LinhaLida[], tipos: Map<string, TipoItem>) => {
     try {
       await guardarVisitas(createAdminClient(), b.id, linhas, tipos, equipe, hojeIso)
     } catch (e) {
       console.error('[bm2] visitas do arquivo:', e)
+    }
+    try {
+      vendas = await prepararExtrasDoRelatorio(b.id, linhas, tipos, equipe, hojeIso)
+    } catch (e) {
+      console.error('[turbo] extras do arquivo:', e)
     }
   }
 
@@ -120,6 +128,7 @@ export async function POST(request: Request) {
       await registrarUsoIa({ barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: usoGasto(), ok: true })
       return NextResponse.json({
         arquivoLido: { parte: pelaReceita, resumo, paginas: arquivo.paginas, linhas: arquivo.linhas.length },
+        vendas,
       })
     }
 
@@ -147,6 +156,7 @@ export async function POST(request: Request) {
       })
       return NextResponse.json({
         arquivoLido: { parte: pelaReceita, resumo, paginas: arquivo.paginas, linhas: linhas.length },
+        vendas,
       })
     }
     // Só o resumo por profissional (sem linhas de atendimento): os números

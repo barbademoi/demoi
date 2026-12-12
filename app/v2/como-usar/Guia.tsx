@@ -6,7 +6,7 @@ import { whatsappUrl } from '@/lib/suporte'
 type Secao = { id: string; titulo: string; icone: NomeIcone }
 
 const SECOES: Secao[] = [
-  { id: 'comeco', titulo: 'Começo rápido', icone: 'foguete' },
+  { id: 'comeco', titulo: 'Começo rápido', icone: 'brilho' },
   { id: 'hoje', titulo: 'Hoje', icone: 'hoje' },
   { id: 'lancar', titulo: 'Lançar', icone: 'somar' },
   { id: 'metas', titulo: 'Metas', icone: 'metas' },
@@ -14,6 +14,7 @@ const SECOES: Secao[] = [
   { id: 'barbeiro', titulo: 'Tela do barbeiro', icone: 'link' },
   { id: 'pergunte', titulo: 'Pergunte', icone: 'conversa' },
   { id: 'financeiro', titulo: 'Financeiro', icone: 'dinheiro' },
+  { id: 'turbo', titulo: 'Turbo de Vendas e Tarefas', icone: 'foguete' },
   { id: 'ferramentas', titulo: 'Mais ferramentas', icone: 'mais' },
   { id: 'avisos', titulo: 'Avisos no celular', icone: 'sino' },
   { id: 'ajustes', titulo: 'Configurações', icone: 'ajustes' },
@@ -243,10 +244,24 @@ export default function GuiaComoUsar() {
           </Bloco>
 
           <Bloco secao={SECOES[8]}>
+            <p>As vendas de extras e a rotina da equipe também moram no BarberMeta, no menu (ou em Mais → Vendas e rotina).</p>
+            <Lista
+              itens={[
+                <><b>Turbo de Vendas:</b> o barbeiro toca &quot;vendi&quot; em cada extra (depilação, hidratação, produto). A venda entra e os pontos da campanha sobem na hora, sem lançar de novo na tela de pontos.</>,
+                <><b>Sem contar em dobro:</b> se o barbeiro lançar os pontos na tela dele, a venda também entra. O número de pontos de um extra nunca passa do que foi vendido.</>,
+                <><b>Relatório do sistema:</b> ao salvar o arquivo do sistema no Lançar, as vendas de extras que o barbeiro esqueceu de tocar entram sozinhas, com os pontos, e cada um recebe o aviso no celular.</>,
+                <><b>Pontos do Turbo:</b> mostra em que serviço da campanha cada extra pontua. O BarberMeta acha pelo nome; se errar, você troca.</>,
+                <><b>Tarefas:</b> a rotina da equipe (abrir, limpar, repor), com lembrete no celular de cada um e o placar do dia.</>,
+              ]}
+            />
+            <Abrir href="/v2/extrafix/turbo">Abrir Pontos do Turbo</Abrir>
+          </Bloco>
+
+          <Bloco secao={SECOES[9]}>
             <p>Em <b>Mais</b> ficam as ferramentas que você não usa todo dia:</p>
             <Lista
               itens={[
-                <><b>Placar dos 3 apps:</b> meta, tarefas e vendas de cada barbeiro numa tabela só.</>,
+                <><b>Placar da equipe:</b> meta, tarefas e vendas de cada barbeiro numa tabela só.</>,
                 <><b>Rede:</b> compara as suas unidades.</>,
                 <><b>Retrospectiva:</b> o mês e o ano em números, com imagem pronta para os stories.</>,
                 <><b>Modo TV:</b> o ranking na TV da barbearia. Na TV, abra barbermeta.com.br/tv e digite o código em Mais → Modo TV. Por padrão a TV não mostra valores em R$.</>,
@@ -256,7 +271,7 @@ export default function GuiaComoUsar() {
             <Abrir href="/v2/mais">Abrir Mais</Abrir>
           </Bloco>
 
-          <Bloco secao={SECOES[9]}>
+          <Bloco secao={SECOES[10]}>
             <p>Cada pessoa liga os avisos no próprio celular: você em <b>Mais</b>, o barbeiro na tela dele.</p>
             <Lista
               itens={[
@@ -267,7 +282,7 @@ export default function GuiaComoUsar() {
             />
           </Bloco>
 
-          <Bloco secao={SECOES[10]}>
+          <Bloco secao={SECOES[11]}>
             <Lista
               itens={[
                 <><b>Barbearia:</b> nome, cidade, cor e logo, e o <b>metal do visual</b> (ouro, platina, rubi, cobre, rosé, esmeralda, safira ou violeta). O metal troca na hora e vale para as suas telas, as dos barbeiros e a TV. Também dá para trocar em Mais, em Aparência.</>,
@@ -279,7 +294,7 @@ export default function GuiaComoUsar() {
             <Abrir href="/v2/ajustes">Abrir Configurações</Abrir>
           </Bloco>
 
-          <Bloco secao={SECOES[11]}>
+          <Bloco secao={SECOES[12]}>
             <div className="divide-y divide-b2-borda">
               {DUVIDAS.map((d) => (
                 <details key={d.p} className="group py-1">
