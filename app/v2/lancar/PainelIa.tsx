@@ -8,6 +8,7 @@ import Icone from '@/components/bm2/Icone'
 import type { LeituraLancamento } from '@/lib/bm2/ia'
 import { juntarPartes, type DiarioBarbeiro, type ParteLida } from '@/lib/bm2/arquivoPartes'
 import NavegadorSistema, { type LidoDoNavegador } from '@/components/bm2/NavegadorSistema'
+import { NOME_TURBO } from '@/lib/bm2/nomesApps'
 
 export type ComoSomar = 'dia' | 'mes'
 
@@ -127,6 +128,8 @@ export default function PainelIa({
   const [partesLidas, setPartesLidas] = useState<{ partes: ParteLida[]; falhas: number; total: number; paginas: number | null } | null>(null)
   const [progresso, setProgresso] = useState<{ feitas: number; total: number } | null>(null)
   const [somarProdutos, setSomarProdutos] = useState(true)
+  /** Turbo de Vendas: extras do relatório que entram nas vendas e nos pontos ao salvar. */
+  const [vendasTurbo, setVendasTurbo] = useState<{ vendas: number; barbeiros: number; desde: string } | null>(null)
   const reconhecedor = useRef<Reconhecedor | null>(null)
   const finalRef = useRef('')
 
@@ -306,6 +309,7 @@ export default function PainelIa({
     setErro(null)
     setLeitura(null)
     setPartesLidas(null)
+    setVendasTurbo(null)
     reconhecedor.current?.stop()
     setLendo(true)
     try {
@@ -325,6 +329,7 @@ export default function PainelIa({
         // quadro de resumo do PDF, quando há).
         const partes = [j.arquivoLido.parte as ParteLida, ...(j.arquivoLido.resumo ? [j.arquivoLido.resumo as ParteLida] : [])]
         setPartesLidas({ partes, falhas: 0, total: 1, paginas: j.arquivoLido.paginas ?? null })
+        setVendasTurbo(j.vendas && j.vendas.vendas > 0 ? j.vendas : null)
         return
       }
       if (j.longo) {
@@ -554,6 +559,15 @@ export default function PainelIa({
               </ul>
               {resumo.soComissao && (
                 <p className="text-[12px] text-b2-suave">Este relatório só traz o que cada um recebe (a comissão), sem o preço dos serviços. O faturamento fica em branco: digite, ou suba o relatório de vendas do sistema. Gorjetas, vales e consumo do profissional não entram.</p>
+              )}
+              {vendasTurbo && (
+                <div className="flex gap-2.5 rounded-xl bg-b2-sup2 px-3 py-2.5">
+                  <Icone nome="foguete" tamanho={18} className="mt-0.5 shrink-0 text-b2-ouro" />
+                  <p className="text-[12.5px] leading-snug">
+                    <b>{NOME_TURBO}:</b> {vendasTurbo.vendas} {vendasTurbo.vendas === 1 ? 'venda de extra' : 'vendas de extras'} de {vendasTurbo.barbeiros} {vendasTurbo.barbeiros === 1 ? 'barbeiro' : 'barbeiros'}
+                    {` desde ${vendasTurbo.desde.slice(8, 10)}/${vendasTurbo.desde.slice(5, 7)}`}. Ao salvar, as que ainda não foram tocadas entram nas vendas e nos pontos da campanha, e cada barbeiro recebe o aviso no celular.
+                  </p>
+                </div>
               )}
               {resumo.doQuadro && (
                 <p className="text-[12px] text-b2-suave">Faturamento e comissão vieram do quadro de resumo do relatório (serviços, produtos e assinaturas de cada um).</p>

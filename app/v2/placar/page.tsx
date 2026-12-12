@@ -22,13 +22,13 @@ export default async function PlacarV2() {
 
   return (
     <main className="b2-entra b2-leitura">
-      <Cabecalho titulo="Placar dos 3 apps" subtitulo="Meta, tarefas e vendas de cada barbeiro, num lugar só" voltar="/v2/mais" />
+      <Cabecalho titulo="Placar da equipe" subtitulo="Meta, tarefas e vendas de cada barbeiro, num lugar só" voltar="/v2/mais" />
       <div className="space-y-4 px-4">
         {!temApps && (
           <section className="b2-cartao p-4">
-            <p className="font-semibold">Você ainda não usa o Tarefix ou o Extrafix nesta conta</p>
+            <p className="font-semibold">As Tarefas e o Turbo de Vendas ainda não estão ligados nesta conta</p>
             <p className="mt-1 text-[13px] text-b2-suave">Com eles, o placar junta as tarefas feitas e as vendas de serviços e produtos de cada barbeiro. Por enquanto aparece só a meta.</p>
-            <Link href="/dashboard/tarefix" className="b2-botao-2 mt-3 w-full">Conhecer o Tarefix e o Extrafix</Link>
+            <Link href="/v2/extrafix" className="b2-botao-2 mt-3 w-full">Conhecer o Turbo de Vendas</Link>
           </section>
         )}
 
@@ -65,7 +65,7 @@ export default async function PlacarV2() {
                         <p className="b2-num text-[16px] font-bold">{l.tarefas.pct}%</p>
                         <p className="b2-num text-[11px] text-b2-fraco">{l.tarefas.feitas} de {l.tarefas.total}</p>
                       </>
-                    ) : <p className="text-[12px] text-b2-fraco">{placar.empresa?.temTarefix ? (l.colaborador ? 'sem tarefas' : 'não ligado') : 'sem Tarefix'}</p>}
+                    ) : <p className="text-[12px] text-b2-fraco">{placar.empresa?.temTarefix ? (l.colaborador ? 'sem tarefas' : 'não ligado') : 'sem Tarefas'}</p>}
                   </div>
                 )}
                 {temApps && (
@@ -76,7 +76,7 @@ export default async function PlacarV2() {
                         <p className="b2-num text-[16px] font-bold">{l.vendas.quantidade}</p>
                         <p className="b2-num truncate text-[11px] text-b2-fraco">{reais(l.vendas.valor)}{l.vendas.produtos ? ` · ${l.vendas.produtos} prod.` : ''}</p>
                       </>
-                    ) : <p className="text-[12px] text-b2-fraco">{placar.empresa?.temExtrafix ? (l.colaborador ? '—' : 'não ligado') : 'sem Extrafix'}</p>}
+                    ) : <p className="text-[12px] text-b2-fraco">{placar.empresa?.temExtrafix ? (l.colaborador ? '—' : 'não ligado') : 'sem o Turbo'}</p>}
                   </div>
                 )}
               </div>

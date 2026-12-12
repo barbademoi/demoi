@@ -6,6 +6,8 @@ import { valorBase } from '@/lib/modoMeta'
 import { quemEhDonoBm2 } from '@/lib/bm2/servidor'
 import { lerFaixasDoMes, novasConquistas, textoConquista } from '@/lib/bm2/conquistasLancamento'
 import { avisarConquistas } from '@/lib/bm2/avisosServidor'
+import { aplicarExtrasPendentes } from '@/lib/bm2/turboServidor'
+import { NOME_TURBO } from '@/lib/bm2/nomesApps'
 import { registrarCurvaDoArquivo } from '@/lib/fotoDoDia'
 import { cicloDeData, hojeBrasil } from '@/lib/ciclo'
 import type { DiarioBarbeiro } from '@/lib/bm2/arquivoPartes'
@@ -70,6 +72,18 @@ export async function salvarLancamentoV2(
       rotuloBase: valorBase(b.modo_meta, b.base_meta) === 'faturamento' ? 'faturamento' : 'comissão',
       conquistas,
     })
+  }
+
+  // Turbo de Vendas: os extras do relatório viram vendas e pontos, e cada barbeiro recebe o aviso.
+  const extras = await aplicarExtrasPendentes(b.id).catch((e: unknown) => {
+    console.error('[turbo] extras do lançamento:', e)
+    return null
+  })
+  if (extras && extras.novas > 0) {
+    comemoracoes = [
+      ...comemoracoes,
+      `🚀 ${NOME_TURBO}: ${extras.novas} ${extras.novas === 1 ? 'venda de extra lançada' : 'vendas de extras lançadas'} para ${extras.barbeiros} ${extras.barbeiros === 1 ? 'barbeiro' : 'barbeiros'}, já com os pontos e o aviso no celular.`,
+    ]
   }
 
   revalidatePath('/v2')

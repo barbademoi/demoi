@@ -14,17 +14,24 @@ import { metalValido } from '@/lib/bm2/metal'
 import { createAdminClient } from '@/lib/supabase/admin'
 import CartaoTv from './CartaoTv'
 import AtivarAvisos from '@/components/bm2/AtivarAvisos'
-import MeusApps from '@/components/apps/MeusApps'
-import { appsDaConta } from '@/lib/apps/conta'
+import { NOME_TAREFAS, NOME_TURBO } from '@/lib/bm2/nomesApps'
 import { usuarioEhAdminFire } from '@/lib/centralVendas/adminFire'
 
 type ItemNovo = { href: string; rotulo: string; detalhe: string; icone: NomeIcone }
 
 const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
   {
+    titulo: 'Vendas e rotina',
+    itens: [
+      { href: '/v2/extrafix', rotulo: NOME_TURBO, detalhe: 'Vendas de extras de cada barbeiro, que já viram pontos na campanha', icone: 'foguete' },
+      { href: '/v2/extrafix/turbo', rotulo: 'Pontos do Turbo', detalhe: 'Em que serviço da campanha cada extra pontua', icone: 'trofeu' },
+      { href: '/v2/tarefix', rotulo: NOME_TAREFAS, detalhe: 'Rotina e tarefas da equipe, com lembrete no celular', icone: 'missao' },
+    ],
+  },
+  {
     titulo: 'Sua barbearia',
     itens: [
-      { href: '/v2/comecar', rotulo: 'Primeiros passos', detalhe: 'O que falta para o BarberMeta ficar pronto', icone: 'foguete' },
+      { href: '/v2/comecar', rotulo: 'Primeiros passos', detalhe: 'O que falta para o BarberMeta ficar pronto', icone: 'brilho' },
       { href: '/v2/metas', rotulo: 'Metas do mês', detalhe: 'Faixas, simulador e meta sugerida', icone: 'metas' },
       { href: '/v2/metas/editar', rotulo: 'Cadastrar metas', detalhe: 'Faixas da casa e de cada barbeiro', icone: 'metas' },
       { href: '/v2/ajustes', rotulo: 'Configurações', detalhe: 'Dados, operação, equipe e senha', icone: 'ajustes' },
@@ -44,7 +51,7 @@ const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
       { href: '/v2/financeiro', rotulo: 'Financeiro', detalhe: 'Caixa, contas a pagar e a receber, folha da equipe', icone: 'dinheiro' },
       { href: '/v2/clientes', rotulo: 'Clientes', detalhe: 'Atrasados, melhores clientes, clube e combo', icone: 'equipe' },
       { href: '/v2/conectar/agenda-servico', rotulo: 'Conectar o Agenda Serviço', detalhe: 'Atualize os números do mês com um toque', icone: 'atualizar' },
-      { href: '/v2/placar', rotulo: 'Placar dos 3 apps', detalhe: 'Meta, tarefas e vendas de cada barbeiro', icone: 'missao' },
+      { href: '/v2/placar', rotulo: 'Placar da equipe', detalhe: 'Meta, tarefas e vendas de cada barbeiro', icone: 'trofeu' },
       { href: '/v2/rede', rotulo: 'Rede', detalhe: 'Compare as suas unidades', icone: 'equipe' },
       { href: '/v2/pergunte', rotulo: 'Pergunte ao BarberMeta', detalhe: 'Respostas com os números da casa', icone: 'conversa' },
       { href: '/v2/retrospectiva', rotulo: 'Retrospectiva', detalhe: 'O mês e o ano em números, para os stories', icone: 'filme' },
@@ -79,9 +86,8 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
     .order('nome')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin: any = createAdminClient()
-  const [{ data: cfg }, apps, fire] = await Promise.all([
+  const [{ data: cfg }, fire] = await Promise.all([
     admin.from('bm2_barbearias').select('tv_token, tv_mostrar_valores, metal').eq('barbearia_id', b.id).maybeSingle(),
-    appsDaConta(user.id).catch(() => null),
     usuarioEhAdminFire(user),
   ])
 
@@ -101,11 +107,6 @@ export default async function MaisV2({ searchParams }: { searchParams: { tv?: st
             </span>
             <Icone nome="seta" tamanho={18} className="text-b2-fraco" />
           </Link>
-        )}
-        {apps && (
-          <section className="b2-cartao p-3" aria-label="Meus apps">
-            <MeusApps onde="barbermeta" tema="b2" tem={apps} variante="completa" />
-          </section>
         )}
         <AtivarAvisos
           alvo="dono"

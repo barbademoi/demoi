@@ -33,6 +33,7 @@ function abasExtrafix({ soExtrafix, naoLidos }: { soExtrafix: boolean; naoLidos:
     { href: `${X}/mes`, rotulo: 'Mês' },
     { href: `${X}/planos`, rotulo: 'Planos' },
     { href: `${X}/catalogo`, rotulo: 'Catálogo' },
+    { href: `${X}/turbo`, rotulo: 'Pontos' },
   ]
   // conta só Extrafix: a equipe, as unidades e os ajustes também ficam aqui
   const daConta: Aba[] = soExtrafix
@@ -52,7 +53,7 @@ function ativa(href: string, caminho: string): boolean {
   return caminho === href || caminho.startsWith(`${href}/`)
 }
 
-/** As abas do Tarefix ou do Extrafix no 2.0: uma linha de botões que rola de lado. */
+/** As abas das Tarefas ou do Turbo de Vendas no 2.0: uma linha de botões que rola de lado. */
 export default function AbasApp({
   app,
   equipe,
@@ -77,7 +78,7 @@ export default function AbasApp({
   }, [caminho])
 
   return (
-    <nav aria-label={app === 'extrafix' || soExtrafix ? 'Seções do Extrafix' : 'Seções do Tarefix'} className="mb-2">
+    <nav aria-label={app === 'extrafix' || soExtrafix ? 'Seções do Turbo de Vendas' : 'Seções das Tarefas'} className="mb-2">
       <ul ref={lista} className="flex gap-2 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none] lg:flex-wrap lg:gap-1.5">
         {abas.map((a) => {
           const on = ativa(a.href, caminho)

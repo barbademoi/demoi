@@ -7,26 +7,34 @@ import { contarEquipe } from '@/lib/tarefix/meuDia'
 import { extrafixLiberado, painelPausado, situacaoDoTarefix, tarefixLiberado } from '@/lib/tarefix/extrafix'
 import { hojeSP } from '@/lib/tarefix/datas'
 import { appsDaConta } from '@/lib/apps/conta'
-import { linkConhecer, NOME_DO_APP, RESUMO_DO_APP } from '@/lib/apps/regras'
+import { linkConhecer } from '@/lib/apps/regras'
+import { NOME_TAREFAS, NOME_TURBO } from '@/lib/bm2/nomesApps'
+import Icone from '@/components/bm2/Icone'
 import { SeletorUnidade } from '@/components/tarefix/SeletorUnidade'
 import { AvisoRenovarTarefix, RenovarTarefix } from '@/components/tarefix/RenovarTarefix'
 import { CartaoNovaUnidade } from '@/components/tarefix/CartaoNovaUnidade'
-import { IconeApp } from '@/components/apps/IconeApp'
 import AbasApp from './AbasApp'
 import LinksAppV2 from './LinksAppV2'
 import '@/app/tarefix/tarefix.css'
 
 type App = 'tarefix' | 'extrafix'
 
+/** No 2.0 não há Tarefix nem Extrafix: são ferramentas do BarberMeta, sem os logotipos antigos. */
+const NOME: Record<App, string> = { tarefix: NOME_TAREFAS, extrafix: NOME_TURBO }
+const RESUMO: Record<App, string> = {
+  tarefix: 'Rotina e tarefas da equipe, com lembrete no celular',
+  extrafix: 'Vendas de extras que já viram pontos na campanha',
+}
+
 function Cabecalho({ app, barbearia, direita }: { app: App; barbearia?: string; direita?: React.ReactNode }) {
   return (
     <header className="flex items-center gap-3 px-4 pb-2 pt-[max(16px,env(safe-area-inset-top))]">
-      <span className="shrink-0" aria-hidden>
-        <IconeApp app={app} tamanho={40} />
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl b2-metal-fundo text-b2-sobre-ouro" aria-hidden>
+        <Icone nome={app === 'extrafix' ? 'foguete' : 'missao'} tamanho={21} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="b2-titulo truncate text-[20px] font-bold leading-tight">{NOME_DO_APP[app]}</p>
-        <p className="truncate text-[13px] text-b2-suave">{barbearia ?? RESUMO_DO_APP[app]}</p>
+        <p className="b2-titulo truncate text-[20px] font-bold leading-tight">{NOME[app]}</p>
+        <p className="truncate text-[13px] text-b2-suave">{barbearia ?? RESUMO[app]}</p>
       </div>
       {direita}
     </header>
@@ -47,14 +55,14 @@ async function SemApp({ app, suspenso }: { app: App; suspenso?: boolean }) {
           {suspenso ? (
             <>
               <p className="b2-titulo text-[18px] font-bold">O acesso está suspenso</p>
-              <p className="mt-2 text-[14px] text-b2-suave">Fale com o suporte para voltar a usar o {NOME_DO_APP[app]}.</p>
+              <p className="mt-2 text-[14px] text-b2-suave">Fale com o suporte para voltar a usar {app === 'extrafix' ? 'o' : 'as'} {NOME[app]}.</p>
             </>
           ) : (
             <>
-              <p className="b2-titulo text-[18px] font-bold">Você ainda não tem o {NOME_DO_APP[app]}</p>
-              <p className="mt-2 text-[14px] text-b2-suave">{RESUMO_DO_APP[app]}. Com o mesmo login do BarberMeta, ele abre aqui dentro.</p>
+              <p className="b2-titulo text-[18px] font-bold">{app === 'extrafix' ? 'O' : 'As'} {NOME[app]} ainda não {app === 'extrafix' ? 'está liberado' : 'estão liberadas'} nesta conta</p>
+              <p className="mt-2 text-[14px] text-b2-suave">{RESUMO[app]}. Com o mesmo login, abre aqui dentro do BarberMeta.</p>
               <a href={href} className="b2-botao mt-5 inline-flex">
-                Conhecer o {NOME_DO_APP[app]}
+                Conhecer {app === 'extrafix' ? 'o' : 'as'} {NOME[app]}
               </a>
             </>
           )}
@@ -70,7 +78,8 @@ async function SemApp({ app, suspenso }: { app: App; suspenso?: boolean }) {
 }
 
 /**
- * Casca do Tarefix e do Extrafix dentro do BarberMeta 2.0: o cabeçalho do app,
+ * Casca das Tarefas (o antigo Tarefix) e do Turbo de Vendas (o antigo Extrafix)
+ * dentro do BarberMeta 2.0: o cabeçalho,
  * a troca de unidade, as abas e as mesmas telas do painel do Tarefix, com as
  * cores do metal da barbearia. Os dados são os da conta do Tarefix do login.
  */
