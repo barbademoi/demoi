@@ -138,7 +138,7 @@ export async function lerVisitas(admin: Admin, barbeariaId: string, desdeIso: st
 }
 
 /** Preço do plano mais barato do clube, se o dono cadastrou. */
-async function precoDoPlano(admin: Admin, barbeariaId: string): Promise<number | null> {
+export async function precoDoPlano(admin: Admin, barbeariaId: string): Promise<number | null> {
   const { data } = await admin.from('bm2_clube').select('valor').eq('barbearia_id', barbeariaId).gt('valor', 0).order('valor', { ascending: true }).limit(1)
   const v = Number((data ?? [])[0]?.valor)
   return Number.isFinite(v) && v > 0 ? v : null

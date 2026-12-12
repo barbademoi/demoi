@@ -18,6 +18,7 @@ import { valoresDoMes } from './fase3'
 import { dinheiroNaMesa, diaDoLucro, blocoContas, previsaoDeQueda, janelaDaQueda, type ContasDoMes, type BarbeiroMesa } from './dinheiro'
 import { apareceNoMes, valorNoMes, type Conta } from '@/lib/financeiro/parcelas'
 import { acrescentarClientes } from './clientesServidor'
+import { acrescentarCrescer } from './crescerServidor'
 import { nomeDoMes } from './formato'
 import type { NomeFaixa } from './numeros'
 
@@ -133,6 +134,11 @@ export async function rodarGerente(admin: Admin, barbeariaId: string, opts: { pu
   } catch (e) {
     console.error('[bm2] clientes:', e)
   }
+  try {
+    await acrescentarCrescer(admin, p, msgs)
+  } catch (e) {
+    console.error('[bm2] crescer:', e)
+  }
   const novas = await gravarMensagens(admin, barbeariaId, msgs)
   if (!opts.push || novas.length === 0) return { novas: novas.length, avisos: 0 }
 
@@ -182,7 +188,7 @@ export async function marcarLidas(admin: Admin, barbeariaId: string, destino: 'd
 // PLANO DO MÊS
 // ═══════════════════════════════════════════════════════════════════════════
 
-type Ciclo = { mes: number; ano: number }
+export type Ciclo = { mes: number; ano: number }
 const antesDe = (a: Ciclo, b: Ciclo) => a.ano < b.ano || (a.ano === b.ano && a.mes < b.mes)
 
 /** A meta mais recente antes do alvo (para copiar os prêmios). */
@@ -305,7 +311,7 @@ export async function copiarCampanha(admin: Admin, barbeariaId: string, origemId
 // ═══════════════════════════════════════════════════════════════════════════
 
 const doisDig = (n: number) => String(n).padStart(2, '0')
-const cicloAnterior = (c: Ciclo): Ciclo => (c.mes === 1 ? { mes: 12, ano: c.ano - 1 } : { mes: c.mes - 1, ano: c.ano })
+export const cicloAnterior = (c: Ciclo): Ciclo => (c.mes === 1 ? { mes: 12, ano: c.ano - 1 } : { mes: c.mes - 1, ano: c.ano })
 
 /**
  * Contas do mês no Financeiro do titular (o login de sempre da barbearia):
@@ -331,7 +337,7 @@ export async function lerContasDoMes(admin: Admin, barbeariaId: string, ciclo: C
   return { contas: Math.round(contas + salarios), comissoes: Math.round(comissoesLancadas) }
 }
 
-async function equipeDoMes(admin: Admin, barbeariaId: string, c: Ciclo): Promise<BarbeiroMesa[]> {
+export async function equipeDoMes(admin: Admin, barbeariaId: string, c: Ciclo): Promise<BarbeiroMesa[]> {
   const [{ data: lanc }, { data: meta }, { data: barbs }] = await Promise.all([
     admin.from('lancamentos').select('barbeiro_id, comissao_acumulada, valor_faturamento, numero_atendimentos')
       .eq('barbearia_id', barbeariaId).eq('mes', c.mes).eq('ano', c.ano),
