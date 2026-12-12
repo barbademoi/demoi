@@ -19,6 +19,7 @@ import { dinheiroNaMesa, diaDoLucro, blocoContas, previsaoDeQueda, janelaDaQueda
 import { apareceNoMes, valorNoMes, type Conta } from '@/lib/financeiro/parcelas'
 import { acrescentarClientes } from './clientesServidor'
 import { acrescentarCrescer } from './crescerServidor'
+import { acrescentarVender } from './venderServidor'
 import { nomeDoMes } from './formato'
 import type { NomeFaixa } from './numeros'
 
@@ -138,6 +139,11 @@ export async function rodarGerente(admin: Admin, barbeariaId: string, opts: { pu
     await acrescentarCrescer(admin, p, msgs)
   } catch (e) {
     console.error('[bm2] crescer:', e)
+  }
+  try {
+    await acrescentarVender(admin, p, msgs)
+  } catch (e) {
+    console.error('[bm2] vender:', e)
   }
   const novas = await gravarMensagens(admin, barbeariaId, msgs)
   if (!opts.push || novas.length === 0) return { novas: novas.length, avisos: 0 }

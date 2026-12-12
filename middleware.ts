@@ -111,7 +111,9 @@ export function classificar(pathname: string): Rota {
     // Extensão do Agenda Serviço: página e política de privacidade (pedidas
     // pela Chrome Web Store) e o zip para instalar sem a loja.
     pathname === '/extensao' ||
-    pathname.startsWith('/extensao/')
+    pathname.startsWith('/extensao/') ||
+    // Raio-x grátis da barbearia (página de venda, sem login).
+    pathname === '/raio-x'
 
   return { publica, login, onboarding: pathname.startsWith('/onboarding') }
 }
