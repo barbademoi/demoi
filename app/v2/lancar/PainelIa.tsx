@@ -477,6 +477,9 @@ export default function PainelIa({
           ) : (
             <p className="text-[13px] leading-snug text-b2-suave">
               Mande o print do relatório por profissional ou o arquivo que o sistema exporta (Excel, CSV ou PDF). Pode ser o relatório completo, com cada atendimento: o BarberMeta lê todas as páginas e soma.
+              <span className="mt-1.5 block text-[12px] text-b2-fraco">
+                Se o relatório traz o nome dos clientes, as visitas ficam guardadas só para a sua barbearia e alimentam a tela <a href="/v2/clientes" className="underline underline-offset-2">Clientes</a> (quem chamar, clube, combo). Dá para apagar lá quando quiser.
+              </span>
             </p>
           )}
         </div>

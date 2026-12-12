@@ -42,6 +42,7 @@ const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
     titulo: 'Negócio',
     itens: [
       { href: '/v2/financeiro', rotulo: 'Financeiro', detalhe: 'Caixa, contas a pagar e a receber, folha da equipe', icone: 'dinheiro' },
+      { href: '/v2/clientes', rotulo: 'Clientes', detalhe: 'Atrasados, melhores clientes, clube e combo', icone: 'equipe' },
       { href: '/v2/conectar/agenda-servico', rotulo: 'Conectar o Agenda Serviço', detalhe: 'Atualize os números do mês com um toque', icone: 'atualizar' },
       { href: '/v2/placar', rotulo: 'Placar dos 3 apps', detalhe: 'Meta, tarefas e vendas de cada barbeiro', icone: 'missao' },
       { href: '/v2/rede', rotulo: 'Rede', detalhe: 'Compare as suas unidades', icone: 'equipe' },
