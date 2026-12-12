@@ -11,7 +11,7 @@
  */
 import type { NomeIcone } from '@/components/bm2/Icone'
 import type { LinhaLida, TipoItem } from './arquivoReceita'
-import type { ParteLida } from './arquivoPartes'
+import type { TotalParte } from './arquivoPartes'
 import { normalizar } from './arquivoPartes'
 import { reais, pct, primeiroNome } from './formato'
 
@@ -196,7 +196,7 @@ export function tipoPeloNome(item: string): TipoItem {
   return 'servico'
 }
 
-const NAO_CLIENTE = /^(consumidor|cliente|avulso|nao informado|sem nome|-|\s*)$/
+export const NAO_CLIENTE = /^(consumidor|cliente|avulso|nao informado|sem nome|-|\s*)$/
 
 const r2 = (v: number) => Math.round(v * 100) / 100
 
@@ -225,6 +225,11 @@ interface SomaBarbeiro {
   clube: number
 }
 
+/** O quadro de resumo por profissional (só o que o raio-x usa). */
+export interface ResumoRaio {
+  totais: Array<Pick<TotalParte, 'nome' | 'faturamento' | 'atendimentos'> & Partial<Pick<TotalParte, 'bruto' | 'servicos' | 'produtos' | 'assinaturas'>>>
+}
+
 /** Um relatório lido, pronto para entrar no raio-x (sozinho ou junto com outros). */
 export interface ParteRaio {
   por: Map<string, SomaBarbeiro>
@@ -237,7 +242,7 @@ export interface ParteRaio {
 }
 
 /** Soma um relatório por barbeiro. O quadro de resumo, quando há, vale mais que a soma das linhas. */
-export function acumularRaio(linhas: LinhaLida[], opts: { periodo?: string; resumo?: ParteLida | null } = {}): ParteRaio {
+export function acumularRaio(linhas: LinhaLida[], opts: { periodo?: string; resumo?: ResumoRaio | null } = {}): ParteRaio {
   type Acc = { nome: string; servicos: number; produtos: number; assinaturas: number; visitas: Set<string>; linhasServico: number; clube: number }
   const acc = new Map<string, Acc>()
   const datas = new Set<string>()
@@ -368,7 +373,7 @@ function chaveData(d: string, anoPadrao: number): number {
   return ano * 10000 + (mm || 0) * 100 + (dd || 0)
 }
 
-export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resumo?: ParteLida | null } = {}): RaioX | null {
+export function montarRaioX(linhas: LinhaLida[], opts: { periodo?: string; resumo?: ResumoRaio | null } = {}): RaioX | null {
   return fecharRaio([acumularRaio(linhas, opts)])
 }
 

@@ -61,25 +61,16 @@ function Selo({ icone, tamanho = 32 }: { icone: NomeIcone; tamanho?: number }) {
 /** "R$ 420" sem quebrar a linha no meio. */
 const semQuebra = (t: string) => t.replace(/R\$ /g, 'R$\u00a0')
 
-/** Uns 3,2 MB somando os arquivos (o corpo do pedido vai em base64). */
-const MAX_BYTES = 3_200_000
+/** Uns 4,3 MB por arquivo (cada arquivo vai num pedido próprio). */
+const MAX_BYTES = 4_300_000
 /** Até 4 relatórios de uma vez (uns 3 meses, com folga). */
 const MAX_ARQUIVOS = 4
 
 type Estado =
   | { fase: 'inicio' }
-  | { fase: 'lendo'; nomes: string[] }
+  | { fase: 'lendo'; nomes: string[]; atual: number }
   | { fase: 'erro'; msg: string; whatsapp: boolean }
   | { fase: 'pronto'; raio: RaioX; avisos: string[] }
-
-function paraBase64(arquivo: File): Promise<string> {
-  return new Promise((ok, falha) => {
-    const leitor = new FileReader()
-    leitor.onload = () => ok(String(leitor.result ?? '').replace(/^data:[^,]*,/, ''))
-    leitor.onerror = () => falha(leitor.error)
-    leitor.readAsDataURL(arquivo)
-  })
-}
 
 function linkZap(base: string, texto: string): string {
   return `${base}${base.includes('?') ? '&' : '?'}text=${encodeURIComponent(texto)}`
@@ -91,42 +82,65 @@ export default function RaioXCliente({ whatsapp }: { whatsapp: string }) {
 
   async function enviar(lista: FileList | null) {
     const arquivos = Array.from(lista ?? [])
+    if (entrada.current) entrada.current.value = ''
     if (arquivos.length === 0) return
     if (arquivos.length > MAX_ARQUIVOS) {
       setEstado({ fase: 'erro', msg: `Escolha até ${MAX_ARQUIVOS} relatórios de uma vez (por exemplo, um de cada mês dos últimos 3 meses).`, whatsapp: false })
-      if (entrada.current) entrada.current.value = ''
       return
     }
-    if (arquivos.reduce((s, a) => s + a.size, 0) > MAX_BYTES) {
+    const grande = arquivos.find((a) => a.size > MAX_BYTES)
+    if (grande) {
       setEstado({
         fase: 'erro',
-        msg: arquivos.length > 1
-          ? 'Os arquivos passam de 3 MB juntos. Exporte em Excel ou CSV (fica bem menor), ou escolha menos meses.'
-          : 'O arquivo passa de 3 MB. Exporte em Excel ou CSV (fica bem menor), ou um período menor.',
+        msg: `${arquivos.length > 1 ? `${grande.name} passa` : 'O arquivo passa'} de 4 MB. Exporte em Excel ou CSV (fica bem menor), ou um mês por arquivo.`,
         whatsapp: false,
       })
-      if (entrada.current) entrada.current.value = ''
       return
     }
-    setEstado({ fase: 'lendo', nomes: arquivos.map((a) => a.name) })
+    const nomes = arquivos.map((a) => a.name)
+    // 1) Cada arquivo num pedido: volta a forma compacta dele.
+    const partes: unknown[] = []
+    const avisos: string[] = []
+    let primeiroErro: { msg: string; whatsapp: boolean } | null = null
     try {
-      const corpo = await Promise.all(arquivos.map(async (a) => ({ nome: a.name, base64: await paraBase64(a) })))
+      for (let i = 0; i < arquivos.length; i++) {
+        const a = arquivos[i]
+        setEstado({ fase: 'lendo', nomes, atual: i + 1 })
+        const r = await fetch('/api/raio-x/arquivo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream', 'x-nome-arquivo': encodeURIComponent(a.name.slice(0, 120)) },
+          body: a,
+        })
+        const j = await r.json().catch(() => ({}))
+        if (r.ok && j.parte) {
+          partes.push(j.parte)
+          continue
+        }
+        const msg = j.error || (r.status === 413 ? 'O arquivo passa de 4 MB. Exporte em Excel ou CSV, ou um mês por arquivo.' : 'Não deu para ler este arquivo. Tente de novo.')
+        primeiroErro ??= { msg, whatsapp: !!j.whatsapp }
+        if (arquivos.length > 1) avisos.push(`${a.name} não leu: ${msg}`)
+        if (r.status === 429) break
+      }
+      if (partes.length === 0) {
+        setEstado({ fase: 'erro', msg: primeiroErro?.msg ?? 'Não deu para ler os arquivos. Tente de novo.', whatsapp: primeiroErro?.whatsapp ?? false })
+        return
+      }
+      // 2) Junta as partes num raio-x só.
+      setEstado({ fase: 'lendo', nomes, atual: 0 })
       const r = await fetch('/api/raio-x', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ arquivos: corpo }),
+        body: JSON.stringify({ partes }),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok || !j.raio) {
-        setEstado({ fase: 'erro', msg: j.error || 'Não deu para ler este arquivo. Tente de novo.', whatsapp: !!j.whatsapp })
+        setEstado({ fase: 'erro', msg: j.error || (r.status === 413 ? 'São atendimentos demais para juntar de uma vez. Suba 2 meses por vez.' : 'Não deu para juntar os relatórios. Tente de novo.'), whatsapp: !!j.whatsapp })
         return
       }
-      setEstado({ fase: 'pronto', raio: j.raio as RaioX, avisos: Array.isArray(j.avisos) ? (j.avisos as string[]) : [] })
+      setEstado({ fase: 'pronto', raio: j.raio as RaioX, avisos: [...avisos, ...(Array.isArray(j.avisos) ? (j.avisos as string[]) : [])] })
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {
       setEstado({ fase: 'erro', msg: 'A internet caiu no meio do envio. Tente de novo.', whatsapp: false })
-    } finally {
-      if (entrada.current) entrada.current.value = ''
     }
   }
 
@@ -161,9 +175,15 @@ export default function RaioXCliente({ whatsapp }: { whatsapp: string }) {
         {estado.fase === 'lendo' ? (
           <div className="space-y-2" role="status" aria-live="polite">
             <p className="b2-titulo text-[20px] font-extrabold">
-              {estado.nomes.length > 1 ? `Lendo ${estado.nomes.length} relatórios…` : 'Lendo o relatório…'}
+              {estado.atual === 0
+                ? 'Juntando os relatórios…'
+                : estado.nomes.length > 1
+                  ? `Lendo ${estado.atual} de ${estado.nomes.length}…`
+                  : 'Lendo o relatório…'}
             </p>
-            <p className="break-words text-[14px] text-suave">{estado.nomes.join(' · ')}</p>
+            <p className="break-words text-[14px] text-suave">
+              {estado.atual === 0 ? `${estado.nomes.length} arquivos` : estado.nomes[estado.atual - 1]}
+            </p>
             <div className="mx-auto h-1.5 w-40 overflow-hidden rounded-full bg-[rgb(var(--b2-fio)/0.08)]">
               <div className="h-full w-1/2 animate-pulse rounded-full b2-enche" />
             </div>
@@ -182,7 +202,7 @@ export default function RaioXCliente({ whatsapp }: { whatsapp: string }) {
             <button type="button" onClick={escolher} className="b2-botao w-full sm:w-auto">
               <Icone nome="arquivo" tamanho={18} /> Escolher os arquivos
             </button>
-            <p className="text-[12px] text-suave">Até 3 MB somando todos.</p>
+            <p className="text-[12px] text-suave">Até 4 MB cada arquivo.</p>
           </>
         )}
       </div>
@@ -228,7 +248,7 @@ export default function RaioXCliente({ whatsapp }: { whatsapp: string }) {
           <li><strong className="text-[rgb(var(--b2-texto))]">Agenda Serviço:</strong> Relatórios → Faturamento total → escolha o mês → baixar PDF.</li>
           <li><strong className="text-[rgb(var(--b2-texto))]">AppBarber, Cash Barber, Trinks e outros:</strong> o relatório de atendimentos ou de faturamento por profissional, com o valor de cada serviço. O de comissões sozinho não basta.</li>
           <li>Se o sistema exportar em Excel ou CSV, prefira: é mais leve e lê melhor.</li>
-          <li>Para a média, exporte um relatório de cada mês (ou um só com os 3 meses) e escolha todos juntos.</li>
+          <li>Para a média, exporte um relatório de cada mês e escolha todos juntos (até 4 MB cada).</li>
         </ul>
       </details>
     </section>
