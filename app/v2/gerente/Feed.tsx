@@ -4,7 +4,32 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Icone from '@/components/bm2/Icone'
 import CartaoMensagem, { type DadosCartao } from '@/components/bm2/CartaoMensagem'
-import { gerarHoje } from './acoes'
+import { gerarHoje, executarAcao } from './acoes'
+import type { AcaoMensagem } from '@/lib/bm2/gerente'
+
+/** Botão que executa a ação no servidor e devolve o resultado para o cartão. */
+function BotaoAcao({ a, id, aoConcluir }: { a: AcaoMensagem; id: string; aoConcluir: (resultado: string, acoes?: AcaoMensagem[]) => void }) {
+  const [rodando, comecar] = useTransition()
+  const [erro, setErro] = useState<string | null>(null)
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <button
+        type="button"
+        className={`${a.principal ? 'b2-botao' : 'b2-botao-2'} !min-h-[42px] !text-[14px]`}
+        disabled={rodando}
+        onClick={() => comecar(async () => {
+          setErro(null)
+          const r = await executarAcao(id, a.acao!)
+          if (r.ok) aoConcluir(r.resultado, r.acoes)
+          else setErro(r.erro)
+        })}
+      >
+        {rodando ? 'Salvando…' : a.rotulo}
+      </button>
+      {erro && <span role="alert" className="text-[12px] text-b2-alerta-texto">{erro}</span>}
+    </span>
+  )
+}
 
 export interface ItemFeed extends DadosCartao {
   dados: Record<string, unknown> | null
@@ -218,7 +243,24 @@ export default function Feed({
                   </div>
                 )
               }
-              return <CartaoMensagem key={m.id} m={m} nova={novas.has(m.id)} />
+              return (
+                <CartaoMensagem
+                  key={m.id}
+                  m={m}
+                  nova={novas.has(m.id)}
+                  renderAcao={(a) => (
+                    <BotaoAcao
+                      a={a}
+                      id={m.id}
+                      aoConcluir={(resultado, acoes) => {
+                        const agora = new Date().toISOString()
+                        setItens((xs) => xs.map((x) => (x.id === m.id ? { ...x, resolvida_em: agora, resultado, acoes: acoes ?? x.acoes } : x)))
+                        router.refresh()
+                      }}
+                    />
+                  )}
+                />
+              )
             })}
           </section>
         ))}

@@ -482,3 +482,123 @@ export function mensagensDoDia(e: EntradaGerente): MensagemGerente[] {
   out.push(...dia10(p))
   return out
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PLANO DO MÊS (metas sugeridas + bônus + campanha, aprovado com um toque)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export interface FaixasValor { bronze: number; prata: number; ouro: number }
+export interface PremiosFaixa { bronze: string; prata: string; ouro: string }
+
+export interface EntradaPlano {
+  alvo: { mes: number; ano: number }
+  /** true = plano do mês que já começou (ainda sem meta). */
+  mesAtual: boolean
+  nomeMes: string
+  rotuloBase: 'comissão' | 'faturamento'
+  casa: FaixasValor | null
+  equipe: { id: string; nome: string; faixas: FaixasValor | null; base: number | null }[]
+  /** Prêmios que já valiam (ficam iguais no plano). */
+  premiosCasa: PremiosFaixa | null
+  premios: Map<string, PremiosFaixa>
+  /** A campanha que será copiada (do ciclo atual), ou null. */
+  campanha: { id: string; itens: ItemCampanha[]; premios: number[] } | null
+  /** O alvo já tem campanha (não copia). */
+  campanhaJaExiste: boolean
+}
+
+/**
+ * Janela do plano: nos últimos 5 dias do ciclo, o plano é para o próximo;
+ * nos 5 primeiros dias, só se o ciclo atual ainda não tem meta.
+ */
+export function janelaDoPlano(p: PainelDono): 'proximo' | 'atual' | null {
+  const dias = p.calendario.dias
+  const i = p.calendario.indiceHoje
+  if (i < 0 || dias.length === 0) return null
+  if (dias.length - 1 - i <= 4) return 'proximo'
+  if (i <= 4) return 'atual'
+  return null
+}
+
+const faixasTexto = (f: FaixasValor) => `Bronze ${reais(f.bronze)} · Prata ${reais(f.prata)} · Ouro ${reais(f.ouro)}`
+const temPremio = (p: PremiosFaixa | null | undefined) => !!p && !!(p.bronze || p.prata || p.ouro)
+
+export function planoDoMes(e: EntradaPlano): MensagemGerente | null {
+  const comMeta = e.equipe.filter((x) => x.faixas)
+  if (!e.casa && comMeta.length === 0) return null
+  const mes = e.nomeMes
+  const blocos: Bloco[] = []
+  blocos.push({
+    t: 'texto',
+    v: `Montei as metas de ${mes} pela média dos últimos meses (${e.rotuloBase}). Bronze é o ritmo de sempre, Prata +10% e Ouro +20%.`,
+  })
+  if (e.casa) {
+    blocos.push({
+      t: 'numeros',
+      itens: [
+        { rotulo: 'Casa · Bronze', valor: reais(e.casa.bronze) },
+        { rotulo: 'Casa · Prata', valor: reais(e.casa.prata) },
+        { rotulo: 'Casa · Ouro', valor: reais(e.casa.ouro) },
+      ],
+    })
+  }
+  if (comMeta.length) {
+    blocos.push({
+      t: 'lista',
+      titulo: 'Meta de cada barbeiro',
+      itens: comMeta.map((x) => `${primeiroNome(x.nome)}: ${faixasTexto(x.faixas!)}`),
+    })
+  }
+  const semHistorico = e.equipe.filter((x) => !x.faixas)
+  if (semHistorico.length) {
+    blocos.push({ t: 'texto', v: `Sem histórico para sugerir: ${semHistorico.map((x) => primeiroNome(x.nome)).join(', ')}. Ajuste à mão depois.` })
+  }
+  // Bônus: os prêmios que já existiam continuam.
+  const comPremio = comMeta.filter((x) => temPremio(e.premios.get(x.id)))
+  if (temPremio(e.premiosCasa) || comPremio.length) {
+    const itens: string[] = []
+    if (temPremio(e.premiosCasa)) {
+      const p = e.premiosCasa!
+      itens.push(`Casa: ${[p.bronze && `Bronze ${p.bronze}`, p.prata && `Prata ${p.prata}`, p.ouro && `Ouro ${p.ouro}`].filter(Boolean).join(' · ')}`)
+    }
+    for (const x of comPremio.slice(0, 8)) {
+      const p = e.premios.get(x.id)!
+      itens.push(`${primeiroNome(x.nome)}: ${[p.bronze && `Bronze ${p.bronze}`, p.prata && `Prata ${p.prata}`, p.ouro && `Ouro ${p.ouro}`].filter(Boolean).join(' · ')}`)
+    }
+    blocos.push({ t: 'lista', titulo: 'Bônus de cada faixa (continuam iguais)', itens })
+  } else {
+    blocos.push({ t: 'texto', v: 'Ainda não há bônus nas faixas. Um prêmio por faixa (ex.: Ouro = R$ 100) faz a equipe correr atrás. Dá para pôr em "Ajustar antes".' })
+  }
+  if (!e.campanhaJaExiste && e.campanha && e.campanha.itens.length) {
+    blocos.push({
+      t: 'lista',
+      titulo: `Campanha de pontos continua em ${mes}`,
+      itens: [
+        ...e.campanha.itens.slice(0, 6).map((i) => `${i.nome}: ${i.pontos} ${i.pontos === 1 ? 'ponto' : 'pontos'}`),
+        ...(e.campanha.premios.length ? [`Prêmios: ${e.campanha.premios.slice(0, 3).map((v, k) => `${k + 1}º ${reais(v)}`).join(' · ')}`] : []),
+      ],
+    })
+  }
+  const titulo = e.mesAtual ? `${mes[0].toUpperCase()}${mes.slice(1)} ainda está sem meta` : `Plano de ${mes} pronto para aprovar`
+  const corpo = e.casa
+    ? `Casa: Bronze ${reais(e.casa.bronze)}, Ouro ${reais(e.casa.ouro)}. ${comMeta.length} barbeiros com meta. Aprove com um toque.`
+    : `${comMeta.length} barbeiros com meta sugerida. Aprove com um toque.`
+  return {
+    para: 'dono',
+    tipo: 'plano-mes',
+    marco: `plano:${e.alvo.ano}-${e.alvo.mes}`,
+    titulo,
+    corpo,
+    blocos,
+    acoes: [
+      { rotulo: 'Aprovar o plano', acao: 'aprovar-plano', principal: true },
+      { rotulo: 'Ajustar antes', href: `/v2/metas/editar?mes=${e.alvo.mes}&ano=${e.alvo.ano}&usar=sugestao` },
+    ],
+    dados: {
+      alvo: e.alvo,
+      casa: e.casa,
+      equipe: comMeta.map((x) => ({ id: x.id, ...x.faixas! })),
+      campanhaOrigem: !e.campanhaJaExiste && e.campanha ? e.campanha.id : null,
+    },
+  }
+}

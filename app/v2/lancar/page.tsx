@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { cicloAtual, hojeBrasil } from '@/lib/ciclo'
+import { cicloAtual, cicloDeData, hojeBrasil } from '@/lib/ciclo'
 import { diaIso } from '@/lib/fotoDoDia'
 import { estaFechado } from '@/lib/mesFechado'
 import { valorBase, mostraFaturamento, mostraComissao } from '@/lib/modoMeta'
@@ -11,14 +11,23 @@ import Cabecalho from '@/components/bm2/Cabecalho'
 import LancarCliente, { type BarbeiroLancar } from './LancarCliente'
 import AgendaNoLancar from './AgendaNoLancar'
 
-export default async function LancarV2({ searchParams }: { searchParams?: { atualizado?: string } }) {
+export default async function LancarV2({ searchParams }: { searchParams?: { atualizado?: string; mes?: string; ano?: string } }) {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?proximo=/v2/lancar')
   const b = await lerBarbeariaDoUsuario(supabase, user.id)
   if (!b) redirect('/dashboard?v1=1')
 
-  const ciclo = cicloAtual(b.dia_fechamento ?? 1, hojeBrasil())
+  const diaFech = b.dia_fechamento ?? 1
+  const cicloHoje = cicloAtual(diaFech, hojeBrasil())
+  // Mês passado (primeiro acesso: subir os relatórios dos últimos meses).
+  // Vale até 12 ciclos para trás; mês futuro volta para o atual.
+  const mesUrl = Math.trunc(Number(searchParams?.mes))
+  const anoUrl = Math.trunc(Number(searchParams?.ano))
+  const idx = (m: number, a: number) => a * 12 + m
+  const atras = idx(cicloHoje.mesRef, cicloHoje.anoRef) - idx(mesUrl, anoUrl)
+  const passado = mesUrl >= 1 && mesUrl <= 12 && atras >= 1 && atras <= 12
+  const ciclo = passado ? cicloDeData(new Date(anoUrl, mesUrl - 1, diaFech, 12, 0, 0), diaFech) : cicloHoje
   const mes = ciclo.mesRef
   const ano = ciclo.anoRef
   const base = valorBase(b.modo_meta, b.base_meta)
@@ -62,13 +71,22 @@ export default async function LancarV2({ searchParams }: { searchParams?: { atua
     ? `hoje às ${new Date(ultimo).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}`
     : null
 
-  const hojeIso = diaIso(hojeBrasil())
+  const hojeIso = passado ? ciclo.fimIso : diaIso(hojeBrasil())
   const meta = metaRaw as { id: string; faturamento_acumulado: number | null; numero_atendimentos: number | null } | null
 
   return (
     <main className="b2-entra b2-leitura">
-      <Cabecalho titulo="Lançar" subtitulo={`Total do mês até agora · ${ciclo.label}`} voltar="/v2" />
-      {!trava.fechado && (
+      <Cabecalho
+        titulo={passado ? 'Lançar mês passado' : 'Lançar'}
+        subtitulo={passado ? `Total do mês fechado · ${ciclo.label}` : `Total do mês até agora · ${ciclo.label}`}
+        voltar={passado ? '/v2/comecar' : '/v2'}
+      />
+      {passado && (
+        <p className="mx-4 mb-4 rounded-xl bg-b2-sup2 px-4 py-3 text-[14px] text-b2-suave">
+          Suba o relatório do sistema de <b className="text-b2-texto">{ciclo.label}</b> (de {ciclo.inicioIso.split('-').reverse().join('/')} a {ciclo.fimIso.split('-').reverse().join('/')}). Esses meses viram o histórico que o gerente usa para sugerir metas e campanha.
+        </p>
+      )}
+      {!trava.fechado && !passado && (
         <div className="mb-4">
           <AgendaNoLancar ciclo={{ inicioIso: ciclo.inicioIso, ateIso: hojeIso < ciclo.fimIso ? hojeIso : ciclo.fimIso }} />
         </div>
@@ -87,7 +105,7 @@ export default async function LancarV2({ searchParams }: { searchParams?: { atua
         barbeiros={barbeiros}
         faturamentoCasa={Number(meta?.faturamento_acumulado) || 0}
         atendimentosCasa={Number(meta?.numero_atendimentos) || 0}
-        lancouHojeTexto={lancouHojeTexto}
+        lancouHojeTexto={passado ? null : lancouHojeTexto}
         iaLigada={temIa()}
         navegador={ehAdmin}
       />

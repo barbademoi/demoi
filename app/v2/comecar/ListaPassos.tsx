@@ -3,9 +3,10 @@ import type { ResumoPassos } from '@/lib/bm2/passos'
 import Cabecalho from '@/components/bm2/Cabecalho'
 import Icone from '@/components/bm2/Icone'
 import BotaoPasso from '@/components/bm2/BotaoPasso'
+import HistoricoInicial, { type MesHistorico } from './HistoricoInicial'
 
 /** A tela de Primeiros passos (separada da página para a prévia poder mostrar). */
-export default function ListaPassos({ r }: { r: ResumoPassos | null }) {
+export default function ListaPassos({ r, historico }: { r: ResumoPassos | null; historico?: MesHistorico[] }) {
   const pct = r ? Math.round((r.feitos / r.total) * 100) : 0
   return (
     <main className="b2-entra b2-leitura">
@@ -27,6 +28,8 @@ export default function ListaPassos({ r }: { r: ResumoPassos | null }) {
             <p className="mt-2 text-[14px] text-b2-suave">Não deu para conferir agora. Recarregue a página.</p>
           )}
         </section>
+
+        {historico && historico.length > 0 && <HistoricoInicial meses={historico} />}
 
         {r && (
           <ol className="space-y-3">
