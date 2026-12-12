@@ -9,6 +9,7 @@
  * Os nomes dos clientes só servem para contar clientes diferentes; nunca
  * saem daqui.
  */
+import type { NomeIcone } from '@/components/bm2/Icone'
 import type { LinhaLida, TipoItem } from './arquivoReceita'
 import type { ParteLida } from './arquivoPartes'
 import { normalizar } from './arquivoPartes'
@@ -55,11 +56,10 @@ export interface RaioX {
   potencialMes: number
 }
 
-export type AppConquista = 'barbermeta' | 'tarefix' | 'extrafix'
-
 export interface Conquista {
   chave: 'metas' | 'produto' | 'clientes' | 'clube' | 'gerente' | 'dinheiro' | 'rotina'
-  apps: AppConquista[]
+  /** Ícone da ferramenta do BarberMeta. */
+  icone: NomeIcone
   /** O que o dono ganha, numa frase. */
   titulo: string
   /** Como é hoje, sem a ferramenta. */
@@ -93,7 +93,7 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
   const gTicket = dezena(r.mesa.ticket * f)
   lista.push({
     chave: 'metas',
-    apps: ['barbermeta'],
+    icone: 'trofeu',
     titulo: 'Sua equipe correndo atrás da meta sem você precisar cobrar',
     dor: 'Sem o número na mão, o barbeiro só descobre que o mês foi fraco quando ele já acabou.',
     faz: [
@@ -116,13 +116,13 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
     const g = dezena(Math.max(gAlvo, r.mesa.produto) * f)
     lista.push({
       chave: 'produto',
-      apps: ['barbermeta', 'extrafix'],
+      icone: 'foguete',
       titulo: 'Cada cliente saindo com um extra ou um produto',
       dor: 'Na correria, o barbeiro esquece de oferecer, e a pomada fica parada na prateleira.',
       faz: [
         'De hora em hora, o celular do barbeiro lembra o que oferecer, com a frase pronta.',
-        'Vendeu, tocou em "+1 vendi": comemora na tela e sobe na meta de vendas do mês.',
-        'Cada venda aparece no seu celular na hora, e na campanha de pontos quem mais vende leva o prêmio.',
+        'Vendeu, tocou em "vendi": comemora na tela e os pontos da campanha sobem sozinhos.',
+        'Cada venda chega no seu celular na hora, e o relatório do seu sistema confere se tudo bate.',
       ],
       resultado: g < 50
         ? `A equipe já vende ${reais(porAt)} de produto por atendimento: a campanha mantém esse ritmo.`
@@ -144,7 +144,7 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
     const g = dezena(umaVez * VOLTA_CLIENTES * t.ticket * f)
     lista.push({
       chave: 'clientes',
-      apps: ['barbermeta'],
+      icone: 'conversa',
       titulo: 'Cliente sumido de volta na cadeira',
       dor: dorClientes,
       faz: fazClientes,
@@ -154,7 +154,7 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
   } else {
     lista.push({
       chave: 'clientes',
-      apps: ['barbermeta'],
+      icone: 'conversa',
       titulo: 'Cliente sumido de volta na cadeira',
       dor: dorClientes,
       faz: fazClientes,
@@ -165,7 +165,7 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
 
   lista.push({
     chave: 'clube',
-    apps: ['barbermeta'],
+    icone: 'estrela',
     titulo: 'Mais assinantes no clube, todo mês',
     dor: 'Tem cliente pagando avulso mais do que o plano custaria, e ninguém oferece o clube para ele.',
     faz: [
@@ -183,7 +183,7 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
 
   lista.push({
     chave: 'gerente',
-    apps: ['barbermeta'],
+    icone: 'brilho',
     titulo: 'Um gerente trabalhando por você todo dia',
     dor: 'É você que precisa olhar os números, lembrar de cobrar e pensar na campanha do mês.',
     faz: [
@@ -199,7 +199,7 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
 
   lista.push({
     chave: 'dinheiro',
-    apps: ['barbermeta'],
+    icone: 'dinheiro',
     titulo: 'Saber quanto sobra de verdade no fim do mês',
     dor: 'Faturar bem não quer dizer lucrar: sem controle, o dinheiro some entre contas, vales e caixa.',
     faz: [
@@ -215,7 +215,7 @@ export function conquistasDoRaio(r: Omit<RaioX, 'conquistas' | 'potencialMes'>):
 
   lista.push({
     chave: 'rotina',
-    apps: ['tarefix'],
+    icone: 'missao',
     titulo: 'A barbearia no padrão, com você lá ou não',
     dor: 'Abertura atrasada, limpeza esquecida, estoque que acaba sem ninguém avisar.',
     faz: [
