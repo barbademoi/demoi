@@ -8,11 +8,14 @@ import type { RaioX, AppConquista } from '@/lib/bm2/raioX'
 
 /** O que vem na assinatura do BarberMeta 2.0. */
 const INCLUSOS: Array<{ app: AppConquista | null; titulo: string; texto: string }> = [
-  { app: 'barbermeta', titulo: 'BarberMeta', texto: 'Metas, ranking no celular da equipe, campanha de pontos e o gerente que avisa todo dia.' },
-  { app: 'extrafix', titulo: 'Extrafix', texto: 'Venda de extras e produtos, com cada venda aparecendo no celular do barbeiro.' },
-  { app: 'tarefix', titulo: 'Tarefix', texto: 'Tarefas e rotina da equipe com lembrete, e o que ficou para trás no seu painel.' },
-  { app: null, titulo: 'E tudo o que for lançado', texto: 'Cada ferramenta nova entra na sua assinatura, sem pagar a mais.' },
+  { app: 'barbermeta', titulo: 'BarberMeta', texto: 'Metas e ranking no celular da equipe, campanha de pontos, o gerente que avisa todo dia e o Financeiro. Já vem com Brindoleta e Feedback Premiado.' },
+  { app: 'extrafix', titulo: 'Extrafix', texto: 'Seus barbeiros vendendo extras e produtos todo dia, com lembrete de hora em hora e aviso de cada venda no seu celular.' },
+  { app: 'tarefix', titulo: 'Tarefix', texto: 'Tarefas da equipe no celular, com horário e prova com foto. Você vê quem cumpriu sem estar lá.' },
+  { app: null, titulo: 'E tudo o que for lançado', texto: 'Cada ferramenta nova entra na sua assinatura, sem pagar nada a mais.' },
 ]
+
+/** "R$ 420" sem quebrar a linha no meio. */
+const semQuebra = (t: string) => t.replace(/R\$ /g, 'R$\u00a0')
 
 /** Uns 3,2 MB de arquivo (o corpo do pedido vai em base64). */
 const MAX_BYTES = 3_200_000
@@ -259,10 +262,14 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
 
       <div className="b2-cartao b2-brilho space-y-4 overflow-hidden p-5">
         <div className="space-y-1 text-center">
-          <h2 className="b2-titulo text-[20px] font-extrabold">O que o BarberMeta faz com esses números</h2>
+          <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-ouro-texto">BarberMeta 2.0</p>
+          <h2 className="b2-titulo text-[22px] font-extrabold leading-tight">O que muda na sua barbearia</h2>
+          <p className="mx-auto max-w-[480px] text-[14px] leading-relaxed text-suave">
+            Cada ferramenta resolve um problema que hoje toma o seu tempo ou deixa dinheiro na mesa.
+          </p>
           {raio.potencialMes > 0 && (
             <>
-              <p className="pt-1 text-[14px] text-suave">Com ele, essa barbearia pode ganhar até</p>
+              <p className="pt-3 text-[14px] text-suave">Com os números do seu relatório, dá para ganhar até</p>
               <p className="b2-num b2-metal text-[40px] font-extrabold leading-none">
                 {reais(raio.potencialMes)}<span className="text-[18px]"> por mês</span>
               </p>
@@ -274,7 +281,7 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
         </div>
         <ul className="grid gap-3 sm:grid-cols-2">
           {raio.conquistas.map((c) => (
-            <li key={c.chave} className="flex flex-col gap-2 rounded-2xl border border-[rgb(var(--b2-texto)/0.08)] bg-[rgb(var(--b2-texto)/0.03)] p-4">
+            <li key={c.chave} className="flex flex-col gap-2.5 rounded-2xl border border-[rgb(var(--b2-texto)/0.08)] bg-[rgb(var(--b2-texto)/0.03)] p-4">
               <div className="flex items-start justify-between gap-3">
                 <span className="flex shrink-0 gap-1">
                   {c.apps.map((a) => <IconeApp key={a} app={a} tamanho={22} />)}
@@ -285,11 +292,23 @@ function Resultado({ raio, whatsapp, deNovo }: { raio: RaioX; whatsapp: string; 
                   </span>
                 )}
               </div>
-              <p className="text-[15px] font-bold leading-snug">{c.titulo}</p>
-              <p className="text-[13px] leading-relaxed text-suave">{c.como}</p>
-              <p className="mt-auto flex gap-1.5 text-[13px] font-semibold leading-relaxed text-ouro-texto">
+              <p className="b2-titulo text-[17px] font-extrabold leading-snug">{c.titulo}</p>
+              <p className="text-[13px] leading-relaxed text-suave">
+                <span className="font-bold text-[rgb(var(--b2-alerta-texto))]">Hoje: </span>
+                {c.dor}
+              </p>
+              <p className="pt-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-ouro-texto">Com o BarberMeta 2.0</p>
+              <ul className="space-y-1.5">
+                {c.faz.map((x) => (
+                  <li key={x} className="flex gap-2 text-[13px] leading-relaxed">
+                    <Icone nome="ok" tamanho={15} className="mt-0.5 shrink-0 text-ouro-texto" />
+                    <span>{x}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-auto flex gap-1.5 rounded-xl bg-[rgb(var(--b2-texto)/0.05)] px-3 py-2 text-[13px] font-semibold leading-relaxed text-ouro-texto">
                 <Icone nome="subiu" tamanho={15} className="mt-0.5 shrink-0" />
-                <span>{c.resultado}</span>
+                <span>{semQuebra(c.resultado)}</span>
               </p>
             </li>
           ))}
