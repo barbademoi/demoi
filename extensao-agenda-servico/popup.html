@@ -46,8 +46,11 @@
          envia, não altera nada. -->
     <div id="capturaBloco" style="border:1px solid #1E2028;border-radius:10px;padding:10px;margin-top:14px">
       <p class="dica" style="margin:0 0 8px">Mostrar uma tela pro Claude: abra a tela no Agenda Serviço
-        (comissão, horários, regras, planos…) e clique aqui. O texto vai pra área de transferência — é só colar no chat.</p>
-      <button class="save destaque" id="capturar" type="button">Capturar esta tela (pro Claude)</button>
+        (comissão, horários, regras, planos…) e clique.<br />
+        <b>Tela grande, tipo a agenda?</b> Use <b>Baixar arquivo</b> e arraste o arquivo pro chat —
+        não precisa copiar nem colar nada.</p>
+      <button class="save destaque" id="capturar" type="button">Capturar e copiar</button>
+      <button class="save" id="baixarCaptura" type="button" style="margin-top:8px">Baixar como arquivo (.txt)</button>
       <textarea id="capturaTexto" hidden rows="6" style="width:100%;box-sizing:border-box;margin-top:8px;font-size:10px;font-family:monospace;background:#161820;color:#EEF0F6;border:1px solid #1E2028;border-radius:8px;padding:8px"></textarea>
       <div id="capturaStatus" class="muted" style="margin-top:8px;font-size:12px;line-height:1.45;white-space:pre-wrap;min-height:1em"></div>
     </div>

@@ -271,23 +271,31 @@ function mostrarCap(texto, classe) {
   capStatusEl.textContent = texto
   capStatusEl.className = classe || 'muted'
 }
+
+// Roda a captura na aba ativa e devolve o texto (ou null, já avisando na tela
+// o porquê). Dois botões usam isto: copiar e baixar.
+async function rodarCaptura() {
+  const [aba] = await chrome.tabs.query({ active: true, currentWindow: true })
+  if (!aba?.id) { mostrarCap('Não achei a aba ativa.', 'err'); return null }
+  if (/^(chrome|edge|about|chrome-extension):/i.test(aba.url || '')) {
+    mostrarCap('Abra a tela do Agenda Serviço que você quer me mostrar e clique de novo.', 'err')
+    return null
+  }
+  const [inj] = await chrome.scripting.executeScript({
+    target: { tabId: aba.id },
+    func: capturarTelaGenerica,
+  })
+  const texto = inj?.result
+  if (!texto) { mostrarCap('Não consegui ler a tela. Ela está aberta e logada?', 'err'); return null }
+  return texto
+}
+
+// Botão 1 — copiar pro clipboard. Bom pra tela pequena (comissão, regras).
 $('capturar')?.addEventListener('click', async () => {
   mostrarCap('Lendo a tela…', 'muted')
   try {
-    const [aba] = await chrome.tabs.query({ active: true, currentWindow: true })
-    if (!aba?.id) { mostrarCap('Não achei a aba ativa.', 'err'); return }
-    if (/^(chrome|edge|about|chrome-extension):/i.test(aba.url || '')) {
-      mostrarCap('Abra a tela do Agenda Serviço que você quer me mostrar e clique de novo.', 'err')
-      return
-    }
-
-    const [inj] = await chrome.scripting.executeScript({
-      target: { tabId: aba.id },
-      func: capturarTelaGenerica,
-    })
-    const texto = inj?.result
-    if (!texto) { mostrarCap('Não consegui ler a tela. Ela está aberta e logada?', 'err'); return }
-
+    const texto = await rodarCaptura()
+    if (texto == null) return
     try {
       await navigator.clipboard.writeText(texto)
       mostrarCap(`✓ Tela copiada (${texto.length} caracteres). Agora cole no chat do Claude.`, 'ok')
@@ -300,6 +308,44 @@ $('capturar')?.addEventListener('click', async () => {
     }
   } catch (e) {
     mostrarCap('Não consegui ler a tela: ' + (e?.message || e), 'err')
+  }
+})
+
+// Nome com data/hora, pra uma captura não sobrescrever a outra na pasta.
+function nomeArquivoCaptura() {
+  const d = new Date()
+  const p2 = (n) => String(n).padStart(2, '0')
+  return `captura-agenda-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}`
+    + `-${p2(d.getHours())}${p2(d.getMinutes())}.txt`
+}
+
+// Botão 2 — baixar como arquivo .txt. É o caminho pra tela GRANDE (a agenda):
+// em vez de copiar e colar um monte de texto, baixa um arquivo e a pessoa só
+// arrasta ele pro chat. Gera o arquivo aqui mesmo (Blob), sem mandar nada pra
+// lugar nenhum e sem precisar da permissão "downloads".
+$('baixarCaptura')?.addEventListener('click', async () => {
+  mostrarCap('Lendo a tela…', 'muted')
+  try {
+    const texto = await rodarCaptura()
+    if (texto == null) return
+    const nome = nomeArquivoCaptura()
+    const blob = new Blob([texto], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = nome
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    // Libera a memória do blob depois que o download já começou.
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+    mostrarCap(
+      `✓ Arquivo salvo: ${nome} (${texto.length} caracteres).\n`
+      + 'Agora arraste esse arquivo aqui pro chat do Claude — não precisa copiar nada.',
+      'ok',
+    )
+  } catch (e) {
+    mostrarCap('Não consegui salvar a tela: ' + (e?.message || e), 'err')
   }
 })
 
