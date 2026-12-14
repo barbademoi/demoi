@@ -151,8 +151,8 @@ Regras que valem pro sistema novo, confirmadas pelo Carlos:
   ExtraBold), texto enxuto, e **espaço marcado pra fotos** (barbearia, serviços e
   barbeiros, com selo de câmera). Segue o manual: fundo preto **ou** branco,
   vermelho como destaque, **azul só nas listras** da logo.
-- **Dois temas no mesmo arquivo** (escuro/claro) com um botão que alterna, pra
-  comparar. A logo troca sozinha: branca no escuro, colorida no claro. Falta o
-  Carlos escolher qual tema fica (ou se deixa o cliente escolher).
+- **Tema oficial: escuro** (decidido pelo Carlos). O botão de alternar foi
+  removido pra deixar a experiência limpa; a versão clara (e o toggle) ficam
+  guardados no histórico do Git, caso um dia queira retomar.
 - É protótipo de interface, não de integração. A ligação real com a agenda e o
   BarberMeta (Supabase) vem depois, em módulo separado.
