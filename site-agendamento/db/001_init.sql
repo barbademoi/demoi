@@ -153,7 +153,7 @@ create table if not exists ag_fila_espera(
 
 -- chave do telefone: DDD + 8 últimos dígitos (resolve cadastro antigo sem o 9)
 create or replace function ag_chave(p text) returns text
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   with d as (select regexp_replace(coalesce(p,''),'\D','','g') as x)
   select case
     when length(x) >= 12 and left(x,2)='55' then left(substr(x,3),2) || right(x,8)

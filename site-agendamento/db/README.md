@@ -52,10 +52,25 @@ Reconhecimento de assinante ✓ · horários livres com almoço ✓ · agendamen
 recusa de horário ocupado ✓ · limite 2/semana do clube ✓ · clube com número sem
 plano recusado ✓. Agendamentos de teste removidos depois.
 
+## Site publicado (teste)
+- Front: `../app/index.html` (mesma identidade escura premium do protótipo),
+  chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
+- No ar: **https://demoi-agendamento.vercel.app** (produção, pública).
+- Fluxos conferidos sem erro: assinante (clube + adicional), avulso (com nome),
+  e recusa (limite do clube) mostrando o aviso sem reenviar.
+
+## Revisão de segurança (advisors do Supabase, 14/12/2026)
+- Corrigido: `ag_chave` ganhou `search_path` fixo (igual às outras funções).
+- Por desenho (não é falha): tabelas sensíveis aparecem como "RLS sem policy" —
+  é o bloqueio proposital; o acesso é só pelas funções. As 4 RPCs podem ser
+  chamadas pela chave anon — é assim que o site público agenda.
+- A chave anon no HTML é pública por natureza (protegida por RLS + funções).
+  Anti-abuso (limite por número/captcha) fica pra fase de lapidação.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está
    desatualizada). A extensão já captura essa tela.
-2. Conectar o site (front) a essas funções e publicar pra teste.
+2. ~~Conectar o site (front) a essas funções e publicar pra teste.~~ **Feito.**
 3. Painel interno do Carlos (ver fila, agendamentos) — usa `service_role`.
 4. Pagamento (Asaas) — por último.
