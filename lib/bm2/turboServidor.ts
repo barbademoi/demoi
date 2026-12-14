@@ -141,6 +141,15 @@ async function catalogoDaEmpresa(empresaId: string, tf: Tf): Promise<Catalogo> {
 
 const numOuNull = (v: unknown) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
 
+/**
+ * Extra sem preço (Marketing, por exemplo): não é venda, não aparece no
+ * relatório do sistema e não tem como ser conferido. O serviço da campanha
+ * dele fica "só pontos": o barbeiro marca na tela dele e o relatório não mexe.
+ */
+function soPontos(c: { natureza?: string | null; preco?: unknown }): boolean {
+  return c.natureza !== 'produto' && !((numOuNull(c.preco) ?? 0) > 0)
+}
+
 /** O que o catálogo diz de cada item: preço cheio e comissão (% ou R$). */
 function valoresDoCatalogo(catalogo: Catalogo): Map<string, ValorDoCatalogo> {
   return new Map(catalogo.map((c) => [c.id, { preco: numOuNull(c.preco), pct: numOuNull(c.comissao_pct), fixa: numOuNull(c.comissao), produto: c.natureza === 'produto' }]))
@@ -164,6 +173,8 @@ export async function mapaDoTurbo(lig: Ligacao, servicos: ServicoCampanha[], cat
     })
     await admin.from('bm2_vendas_mapa').upsert(linhas, { onConflict: 'barbearia_id,catalogo_id', ignoreDuplicates: true })
   }
+  // Extra sem preço não liga o serviço às vendas (o que está gravado fica).
+  for (const c of catalogo) if (soPontos(c) && mapa.get(c.id)) mapa.set(c.id, null)
   return mapa
 }
 
@@ -565,8 +576,10 @@ async function conferir(lig: Ligacao, eq: Equipe, tf: Tf, p: Pendente, lidoEm: s
   const validas = datas.filter((d) => d >= lig.desde && d <= hojeIso).sort()
   const barbeiros = new Set([...p.extras.map((e) => e.barbeiroId), ...(p.cobertura?.barbeiros ?? [])])
   const colabs = Array.from(barbeiros).map((b) => eq.colabDoBarbeiro.get(b)).filter((c): c is string => Boolean(c))
-  const registros = validas.length ? await registrosDoPeriodo(tf, colabs, validas[0], validas[validas.length - 1]) : []
   const catalogo = await catalogoDaEmpresa(lig.empresaId, tf)
+  const semPreco = new Set(catalogo.filter(soPontos).map((c) => c.id))
+  const registros = (validas.length ? await registrosDoPeriodo(tf, colabs, validas[0], validas[validas.length - 1]) : [])
+    .filter((r) => !r.catalogoId || !semPreco.has(r.catalogoId))
   return conferirVendas({
     extras: p.extras, registros, cobertura: p.cobertura ?? null, colabDoBarbeiro: eq.colabDoBarbeiro,
     desde: lig.desde, hojeIso, lidoEm,
@@ -596,7 +609,7 @@ export async function prepararExtrasDoRelatorio(
   linhas = limparProdutos(linhas, tipos, [...equipe.map((e) => e.nome), ...entidades.map((e) => e.nome)])
   const tf = createTarefixAdmin()
   let todos = await catalogoDaEmpresa(lig.empresaId, tf)
-  let catalogo = todos.filter((c) => c.ativo)
+  let catalogo = todos.filter((c) => c.ativo && !soPontos(c))
   const eq = await equipeDaLigacao(lig, admin, tf)
   const temProduto = linhas.some((l) => (l.tipo ?? tipos.get(normalizar(l.item))) === 'produto')
   let liquidos: Map<number, number> | undefined
@@ -870,7 +883,7 @@ export async function telaDoTurbo(barbeariaId: string, hojeIso: string): Promise
   }
   const tf = createTarefixAdmin()
   const [catalogo, eq] = await Promise.all([catalogoDaEmpresa(lig.empresaId, tf), equipeDaLigacao(lig, admin, tf)])
-  const ativos = catalogo.filter((c) => c.ativo)
+  const ativos = catalogo.filter((c) => c.ativo && !soPontos(c))
   await mapaDoTurbo(lig, servicos, ativos, admin)
   const { data } = await admin.from('bm2_vendas_mapa').select('catalogo_id, servico_chave, manual').eq('barbearia_id', barbeariaId)
   const porCat = new Map(((data ?? []) as { catalogo_id: string; servico_chave: string | null; manual: boolean }[]).map((r) => [r.catalogo_id, r]))
