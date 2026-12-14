@@ -30,8 +30,10 @@ const LATERAL: { titulo?: string; itens: Aba[] }[] = [
     ],
   },
   {
-    titulo: 'Vendas e rotina',
+    titulo: 'Campanha, vendas e rotina',
     itens: [
+      { href: '/v2/campanha', rotulo: 'Campanha de pontos', icone: 'trofeu' },
+      { href: '/v2/pontos', rotulo: 'Pontos da equipe', icone: 'grafico' },
       { href: '/v2/extrafix', rotulo: NOME_TURBO, icone: 'foguete' },
       { href: '/v2/tarefix', rotulo: NOME_TAREFAS, icone: 'missao' },
     ],

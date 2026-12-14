@@ -187,6 +187,10 @@ export default function GuiaComoUsar() {
             />
             <p>Na tela Metas também tem o <b>simulador &quot;e se&quot;</b>: mostra o que muda no faturamento se o ticket, os atendimentos ou os dias trabalhados subirem.</p>
             <Abrir href="/v2/metas/editar">Cadastrar as metas</Abrir>
+            <p><b>Campanha de pontos:</b> em Mais → Campanha de pontos você monta o que vale ponto (cliente novo, assinatura, produto…), o prêmio de cada posição, o mínimo, o bônus de assinaturas e as regras. Dá para deixar o mês que vem pronto antes de virar o mês.</p>
+            <p><b>Pontos da equipe:</b> o ranking com o prêmio de cada um, os pontos por item e o dia a dia. Toque no lápis para corrigir um dia. Depois de pagar os prêmios, feche o mês ali mesmo.</p>
+            <Abrir href="/v2/campanha">Abrir a campanha</Abrir>
+            <Abrir href="/v2/pontos">Abrir Pontos da equipe</Abrir>
           </Bloco>
 
           <Bloco secao={SECOES[4]}>
@@ -244,7 +248,7 @@ export default function GuiaComoUsar() {
           </Bloco>
 
           <Bloco secao={SECOES[8]}>
-            <p>As vendas de extras e a rotina da equipe também moram no BarberMeta, no menu (ou em Mais → Vendas e rotina).</p>
+            <p>As vendas de extras e a rotina da equipe também moram no BarberMeta, no menu (ou em Mais → Campanha, vendas e rotina).</p>
             <Lista
               itens={[
                 <><b>Turbo de Vendas:</b> o barbeiro toca &quot;vendi&quot; em cada extra (depilação, hidratação, produto). A venda entra e os pontos da campanha sobem na hora, sem lançar de novo na tela de pontos.</>,

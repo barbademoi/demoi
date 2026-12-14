@@ -503,3 +503,10 @@ html[data-b2-tema='claro'] .bm2 .fin-v2 {
  * conferidas para daltonismo nos dois temas. */
 .bm2 { --b2-p-assinaturas: #E3B04B; --b2-p-avulso: #5B86DB; --b2-p-extras: #1E8A57; --b2-p-produtos: #B3BECC; }
 html[data-b2-tema='claro'] .bm2 { --b2-p-assinaturas: #B8862B; --b2-p-avulso: #2F5DB3; --b2-p-extras: #1E8A57; --b2-p-produtos: #A3ADBB; }
+
+/* Imprimir (ex.: Pontos da equipe): só o conteúdo, sem menus. */
+@media print {
+  .bm2 .b2-nav, .bm2 .b2-lateral, .bm2 .b2-nao-imprimir { display: none !important; }
+  .bm2 .b2-com-lateral { padding-left: 0 !important; }
+  .bm2 .b2-sob-nav { padding-bottom: 0 !important; }
+}
