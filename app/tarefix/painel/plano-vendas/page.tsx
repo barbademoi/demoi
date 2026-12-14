@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { exigirDono } from '@/lib/tarefix/dono'
 import { hojeSP } from '@/lib/tarefix/datas'
 import { CONFIG_PADRAO, lerConfig, lerItens, lerRegistrosMes } from '@/lib/tarefix/planoVendas'
+import { semMeta } from '@/lib/tarefix/planoVendasRegras'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { CabecalhoVendas } from '../vendas/Partes'
 import { ExtrafixBloqueado } from '../vendas/Bloqueado'
@@ -22,7 +23,9 @@ export default async function PlanoVendasPage({ searchParams }: { searchParams: 
   const atual = lista.find((c) => c.id === searchParams.c) ?? lista[0] ?? null
   const hoje = hojeSP()
   const admin = createTarefixAdmin()
-  const [itens, cfg, regs] = atual ? await Promise.all([lerItens(atual.id, admin), lerConfig(atual.id, admin), lerRegistrosMes(atual.id, hoje, admin)]) : [[], null, []]
+  const [todosItens, cfg, regs] = atual ? await Promise.all([lerItens(atual.id, admin), lerConfig(atual.id, admin), lerRegistrosMes(atual.id, hoje, admin)]) : [[], null, []]
+  // produtos sem meta (o barbeiro lança quando vende) não entram no plano com meta
+  const itens = todosItens.filter((i) => !semMeta(i))
   const { data: catalogo } = await db.from('extrafix_catalogo').select('*').eq('empresa_id', empresa.id).eq('ativo', true).order('ordem').order('nome')
 
   return (

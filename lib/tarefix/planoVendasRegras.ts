@@ -31,7 +31,14 @@ export type ItemPlano = {
   incluso_clube?: boolean
   /** Vindo do catálogo: comissão em % do preço (cai junto com o desconto do assinante). */
   comissao_por_pct?: boolean
+  /** Sem meta: produto que ele lança quando vende (fora da meta e do nível; a comissão conta). */
+  sem_meta?: boolean | null
 }
+
+/** Item sem meta (produto lançado quando vende): fica fora da meta e do nível. */
+export const semMeta = (i: Pick<ItemPlano, 'sem_meta'>) => i.sem_meta === true
+/** Item que entra na meta do mês (ativo, do mês e com meta). */
+const daMeta = (i: Pick<ItemPlano, 'ativo' | 'tipo' | 'sem_meta'>) => i.ativo && i.tipo === 'mes' && !semMeta(i)
 
 export type ConfigPlano = {
   colaborador_id: string
@@ -76,6 +83,10 @@ export type ItemTela = {
 
 export type PlanoTela = {
   itens: ItemTela[] // o que mostrar hoje (pendentes e os do dia já vendidos)
+  /** Produtos sem meta: ele lança quando vende (a comissão conta; ponto na campanha). */
+  produtos?: ItemTela[]
+  /** Serviços da campanha de pontos que não têm preço (cliente novo, assinatura...): só pontos. */
+  pontos?: PontosCampanhaTela | null
   batidasMes: { id: string; titulo: string; meta: number }[] // cotas do mês já batidas (somem da lista)
   lembrete: { ativo: boolean; inicio: string; fim: string } | null
   /** Valor aproximado no bolso (só se os itens tiverem comissão). */
@@ -84,6 +95,13 @@ export type PlanoTela = {
   extrato?: Extrato
   /** o dia da tela (AAAA-MM-DD), para marcar venda esquecida de ontem */
   dia?: string
+}
+
+/** Serviços da campanha de pontos na tela de vendas (Turbo do BarberMeta 2.0): só pontos, sem valor. */
+export type PontosCampanhaTela = {
+  servicos: { id: string; nome: string; pontos: number; hoje: number; mes: number }[]
+  /** Pontos do mês nesses serviços. */
+  totalMes: number
 }
 
 /** Uma venda no extrato do mês. */
@@ -99,12 +117,14 @@ export type LinhaExtrato = {
   depois: boolean
   /** lançada ou corrigida pelo dono */
   peloDono: boolean
+  /** veio do relatório do sistema (Agenda Serviço etc.), conferida pelo BarberMeta */
+  peloSistema: boolean
   /** venda antiga, sem valor gravado: estimada pelo item */
   estimado: boolean
 }
 export type Extrato = { linhas: LinhaExtrato[]; vendas: number; cheio: number; comissao: number; estimado: boolean; porItem: { titulo: string; vendas: number; assinantes: number; cheio: number; comissao: number }[] }
 
-export type RegistroExtrato = { id?: string; item_id: string; data: string; criado_em?: string | null; desconto_pct?: number | string | null; pelo_dono?: boolean | null } & ValoresRegistro
+export type RegistroExtrato = { id?: string; item_id: string; data: string; criado_em?: string | null; desconto_pct?: number | string | null; pelo_dono?: boolean | null; pelo_sistema?: boolean | null } & ValoresRegistro
 
 const centavos = (v: number) => Math.round(v * 100) / 100
 
@@ -141,7 +161,8 @@ export function extratoDoMes(itens: Pick<ItemPlano, 'id' | 'titulo' | 'comissao'
         preco: centavos(cheioDoRegistro(r, i)),
         comissao: centavos(comissaoDoRegistro(r, i)),
         depois: Boolean(r.criado_em) && hojeSP(new Date(r.criado_em as string)) > r.data,
-        peloDono: r.pelo_dono === true,
+        peloDono: r.pelo_dono === true && r.pelo_sistema !== true,
+        peloSistema: r.pelo_sistema === true,
         estimado: !temValor(r),
         criado: r.criado_em ?? '',
       }
@@ -255,8 +276,10 @@ export function situacaoBonusVendas(b: BonusVendas | null | undefined, ganho: nu
 export type ContextoVenda = { clube?: Clube | null; catalogo?: Map<string, CatalogoValor>; bonus?: BonusVendas | null }
 
 export function montarPlano(itens: ItemPlano[], registros: RegistroExtrato[], cfg: ConfigPlano | null, hoje: string, ctx: ContextoVenda = {}): PlanoTela | null {
-  const ativos = itens.filter((i) => valeHoje(i, hoje)).sort((a, b) => a.ordem - b.ordem || a.titulo.localeCompare(b.titulo))
-  if (!ativos.length) return null
+  const deHoje = itens.filter((i) => valeHoje(i, hoje)).sort((a, b) => a.ordem - b.ordem || a.titulo.localeCompare(b.titulo))
+  const ativos = deHoje.filter((i) => !semMeta(i))
+  const livres = deHoje.filter(semMeta)
+  if (!ativos.length && !livres.length) return null
   const mes = anoMesDe(hoje)
   const doMes = registros.filter((r) => anoMesDe(r.data) === mes)
   const lista: ItemTela[] = []
@@ -278,10 +301,26 @@ export function montarPlano(itens: ItemPlano[], registros: RegistroExtrato[], cf
       lista.push({ ...base, tipo: 'mes', meta: ajuste[i.id] ?? metaOriginal, metaOriginal, feitas })
     }
   }
+  const produtos: ItemTela[] = livres
+    .map((i) => {
+      const cat = i.catalogo_id ? ctx.catalogo?.get(i.catalogo_id) ?? null : null
+      const cheia = valorDaVenda(i, cat, 0)
+      const desc = descontoDoAssinante(i, ctx.clube)
+      const ass = desc > 0 ? valorDaVenda(i, cat, desc) : null
+      return {
+        id: i.id, titulo: i.titulo, dica: i.dica, tipo: 'mes' as const, meta: 0,
+        feitas: doMes.filter((r) => r.item_id === i.id).length,
+        hoje: doMes.filter((r) => r.item_id === i.id && r.data === hoje).length,
+        valor: cheia.comissao, preco: precoDe(i) ?? (cat ? precoDe({ preco: cat.preco }) : null), natureza: 'produto' as const,
+        ...(ass ? { assinante: { desconto: desc, valor: ass.comissao, preco: ass.preco } } : {}),
+      }
+    })
+    .sort((a, b) => b.feitas - a.feitas || a.titulo.localeCompare(b.titulo))
   const c = cfg ?? null
   const dinheiro = dinheiroDoMes(itens, doMes, c, hoje)
   return {
     itens: lista,
+    ...(produtos.length ? { produtos } : {}),
     batidasMes: [],
     lembrete: c ? { ativo: c.lembrete_ativo, inicio: hhmm(c.hora_inicio), fim: hhmm(c.hora_fim) } : null,
     dinheiro: dinheiro && ctx.bonus ? { ...dinheiro, bonus: situacaoBonusVendas(ctx.bonus, dinheiro.ganho, dinheiro.meta) } : dinheiro,
@@ -310,7 +349,7 @@ export function dinheiroDoMes(itens: ItemPlano[], doMes: ({ item_id: string; dat
       ganho += comissaoDoRegistro(r, i)
       if (!temValor(r)) estimado = true
     }
-    if (!i.ativo) continue
+    if (!i.ativo || semMeta(i)) continue
     const alvo = i.tipo === 'mes' ? Math.max(1, i.meta_mes ?? 1) : diasMes.filter((d) => valeHoje(i, d)).length
     meta += alvo * valorDe(i)
     faltam += Math.max(0, (i.tipo === 'mes' ? ajuste[i.id] ?? alvo : alvo) - n)
@@ -387,7 +426,7 @@ export function valorDaVenda(i: Pick<ItemPlano, 'comissao' | 'preco' | 'comissao
  */
 export const MINIMO_POR_SERVICO = 1
 export function reequilibrar(itens: ItemPlano[], doMes: { item_id: string }[]): Record<string, number> {
-  const mes = itens.filter((i) => i.ativo && i.tipo === 'mes' && valorDe(i) > 0)
+  const mes = itens.filter((i) => daMeta(i) && valorDe(i) > 0)
   const feitas = (id: string) => doMes.filter((r) => r.item_id === id).length
   const metaDe = (i: ItemPlano) => Math.max(1, i.meta_mes ?? 1)
   const total = mes.reduce((n, i) => n + metaDe(i) * valorDe(i), 0)
@@ -585,7 +624,7 @@ export type Situacao = {
  * não separa por serviço (conta como extra feito na hora, pelo preço médio).
  */
 export function situacaoAtual(itens: ItemPlano[], atendMes: number, ctx: Contexto = {}, semItem = 0): Situacao {
-  const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
+  const ativos = itens.filter(daMeta)
   const n = (i: ItemPlano) => Math.max(0, Number(i.base_mes ?? 0) || 0)
   const sobra = Math.max(0, Number(semItem) || 0)
   const conhecido = sobra > 0 || ativos.some((i) => i.base_mes !== null && i.base_mes !== undefined)
@@ -677,7 +716,7 @@ export function baseDoHistorico(itens: ItemPlano[], h: Historico | null | undefi
     return { ...i, base_mes: r === null ? null : porVenda > 0 ? r / porVenda : 0 }
   })
   const totalExtras = media(h?.extras)
-  const servicosComValor = comBase.filter((i) => i.ativo && i.tipo === 'mes' && naturezaDe(i) === 'servico').reduce((t, i) => t + (reaisPorItem[i.id] ?? 0), 0)
+  const servicosComValor = comBase.filter((i) => daMeta(i) && naturezaDe(i) === 'servico').reduce((t, i) => t + (reaisPorItem[i.id] ?? 0), 0)
   return {
     atendMes,
     meses: nMeses,
@@ -716,7 +755,7 @@ function dividir(total: number, pesos: { id: string; peso: number }[]): Record<s
  */
 export function simularNivel(itens: ItemPlano[], clientesMes: number, nivelId: NivelId, diasNoMes: number, baseMes: number | null, ctx: Contexto = {}): Simulacao {
   const nivel = nivelPorId(nivelId)!
-  const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
+  const ativos = itens.filter(daMeta)
   const servicos = ativos.filter((i) => naturezaDe(i) === 'servico')
   const produtos = ativos.filter((i) => naturezaDe(i) === 'produto')
   const rapidos = servicos.filter((i) => i.rapido)
@@ -846,7 +885,7 @@ export function resumoVendasMes(itens: ItemPlano[], registros: ({ item_id: strin
 
 /** Valor do plano com as metas atuais (ou com metas editadas na tela). */
 export function valorDoPlano(itens: ItemPlano[], metas: Record<string, number> = {}, baseMes: number | null = null, diasNoMes = 0, ctx: Contexto = {}) {
-  const ativos = itens.filter((i) => i.ativo && i.tipo === 'mes')
+  const ativos = itens.filter(daMeta)
   const meta = (i: ItemPlano) => Math.max(0, metas[i.id] ?? i.meta_mes ?? 0)
   const valor = Math.round(ativos.reduce((n, i) => n + meta(i) * bolsoPorVenda(i, ctx), 0))
   const faturamento = Math.round(ativos.reduce((n, i) => n + meta(i) * faturamentoPorVenda(i, ctx), 0))
