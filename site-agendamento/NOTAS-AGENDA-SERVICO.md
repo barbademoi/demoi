@@ -16,6 +16,8 @@
 - Equipe: 8 barbeiros + **Carlos** (dono, também atende).
 - Expediente: **08:30 às 19:00**. Blocos de "Almoço", "Reunião" e avulsos
   bloqueiam horários. Grade de 15 em 15 minutos.
+- Cada barbeiro tem **turno e almoço próprios** (configuráveis). Tudo no Agenda
+  Serviço é editável pelo dono: horários, serviços, planos, comissões e regras.
 - O faturamento vem de **3 fontes**: Serviços, Produtos e Assinaturas (clube).
 
 ## 2. Comissão ✅
@@ -103,10 +105,14 @@ leav-in, minoxidil etc.). Comissão do barbeiro em produto: **20%**.
    das 19h"). O site automatiza: sem horário → cliente entra na fila → Carlos vê
    no painel interno e chama pelo WhatsApp.
 
-## 7. A confirmar com o Carlos ❓
+## 7. Detalhes confirmados pelo Carlos ✅
 
-- **Taxas de cartão** (aba "Taxas" do relatório): como entram na conta.
-- **Horários/turnos por barbeiro** (tela Funcionamento): cada um começa/termina
-  em horário diferente? Almoço fixo?
-- Se o **valor-hora** do clube é calculado por mês fechado ou pelo período do
-  relatório.
+- **Taxas:** cada **forma de pagamento** tem uma taxa % configurável (o custo da
+  maquininha) — ex. vistos: ~0,99%, ~1,50%, ~2,50% (Pix costuma ser 0%).
+  Cadastra em Relatório → Configurar → Taxas → "+ Forma de pagamento". No sistema
+  próprio, essas taxas virão do gateway de pagamento que a gente adotar.
+- **Horários/turnos por barbeiro:** cada barbeiro tem horário e almoço próprios;
+  **todas** as configurações do Agenda Serviço são editáveis pelo dono.
+- **Valor-hora do clube:** calculado pelo período selecionado — serve pro mês
+  fechado **ou** pra qualquer intervalo. É sempre
+  `recebido no período ÷ horas de clube no período` (não é um valor fixo).
