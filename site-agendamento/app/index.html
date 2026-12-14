@@ -152,7 +152,6 @@
     <!-- 0 · telefone -->
     <section class="screen active" id="scrTel">
       <div class="hero">
-        <div class="ph"><svg><use href="#i-cam"/></svg> foto da barbearia</div>
         <div class="cap"><b>Demôi Barbearia</b>Agende em poucos toques</div>
       </div>
       <span class="lbl">Seu WhatsApp</span>
@@ -415,29 +414,34 @@ $('#dias').addEventListener('click',e=>{
   S.data=d.dataset.d; S.hora=null;
   montarDias(); carregarHorarios(); render();
 });
+let horReq=0;
 async function carregarHorarios(){
-  const wrap=$('#horarios');
+  const wrap=$('#horWrap');          // container fixo (nunca some do DOM)
+  const my=++horReq;                 // ignora respostas de cliques antigos
   wrap.innerHTML='<div class="spin"></div>';
   try{
     const slots=await rpc('ag_horarios_livres',{p_barbearia:BARBEARIA,p_barbeiro:S.barbeiro.id,p_data:S.data,p_duracao:dur()});
-    const arr=Array.isArray(slots)?slots:[];
+    if(my!==horReq) return;
+    const arr=Array.isArray(slots)?slots.map(h=>String(h).slice(0,5)):[];
     if(!arr.length){
-      $('#horWrap').innerHTML='<div class="empty">Sem horários livres nesse dia para '+(S.barbeiro.apelido||S.barbeiro.nome)+'.</div>'
+      wrap.innerHTML='<div class="empty">Sem horários livres nesse dia para '+(S.barbeiro.apelido||S.barbeiro.nome)+'.</div>'
         + (CFG.fila_ativa!==false? '<button class="btn" id="irFila" style="margin-top:6px">Entrar na fila de espera</button>':'');
       const f=$('#irFila'); if(f) f.onclick=()=>{ prepararFila(); go('scrFila'); };
+      S.hora=null; render();
       return;
     }
-    $('#horWrap').innerHTML='<div class="horarios" id="horarios"></div>';
-    $('#horarios').innerHTML=arr.map(h=>{
-      const hh=String(h).slice(0,5);
-      return '<button class="hr'+(S.hora===hh?' sel':'')+'" data-h="'+hh+'">'+hh+'</button>';
-    }).join('');
-    $('#horarios').addEventListener('click',e=>{
+    wrap.innerHTML='<div class="horarios" id="horarios"></div>';
+    const grid=$('#horarios');
+    grid.innerHTML=arr.map(hh=>'<button class="hr'+(S.hora===hh?' sel':'')+'" data-h="'+hh+'">'+hh+'</button>').join('');
+    grid.addEventListener('click',e=>{
       const b=e.target.closest('.hr'); if(!b) return;
-      S.hora=b.dataset.h; carregarHorarios(); render();
+      S.hora=b.dataset.h;
+      grid.querySelectorAll('.hr').forEach(x=>x.classList.toggle('sel', x.dataset.h===S.hora));
+      render();
     });
   }catch(e){
-    $('#horWrap').innerHTML='<div class="empty">Não consegui carregar os horários. Tente de novo.</div>';
+    if(my!==horReq) return;
+    wrap.innerHTML='<div class="empty">Não consegui carregar os horários agora. Toque no dia de novo.</div>';
   }
 }
 
@@ -549,7 +553,17 @@ function reiniciar(){
 $('#btn').addEventListener('click',()=>{
   if(tela==='scrTel') return reconhecer();
   if(tela==='scrServico'){ if(S.servico) go('scrBarbeiro'); return; }
-  if(tela==='scrBarbeiro'){ if(S.barbeiro){ montarDias(); $('#horWrap').innerHTML='<div class="horarios" id="horarios"></div>'; go('scrHorario'); } return; }
+  if(tela==='scrBarbeiro'){
+    if(S.barbeiro){
+      montarDias();
+      const first=document.querySelector('#dias .dia');
+      if(first){ S.data=first.dataset.d; S.hora=null; montarDias(); }
+      $('#horWrap').innerHTML='<div class="horarios" id="horarios"></div>';
+      go('scrHorario');
+      if(S.data) carregarHorarios();
+    }
+    return;
+  }
   if(tela==='scrHorario'){ if(S.hora){ montarConfirmar(); go('scrConfirmar'); } return; }
   if(tela==='scrConfirmar') return agendar();
   if(tela==='scrSucesso') return reiniciar();

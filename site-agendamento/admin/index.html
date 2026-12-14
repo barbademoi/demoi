@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Painel Demôi</title>
+<meta name="robots" content="noindex,nofollow" />
+<meta name="theme-color" content="#231F20" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --vermelho:#ED1C24;--vermelho-2:#C8161D;--vermelho-hi:#F5333B;--ok:#27AE60;--amar:#E0A33E;
+    --bg:#171415;--txt:#fff;--txt2:#A49FA1;--txt3:#776f71;
+    --surf:linear-gradient(160deg,#322c2d,#262021);--surf2:#221e1f;
+    --linha:#403a3b;--head:linear-gradient(180deg,#2d2829,#232021);--chip:#2b2627;
+    --shadow:0 10px 30px -12px rgba(0,0,0,.7);
+  }
+  html,body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+  body{min-height:100dvh;display:flex;justify-content:center}
+  .wrap{width:100%;max-width:560px;min-height:100dvh;display:flex;flex-direction:column}
+  a{color:inherit}
+  button{font-family:inherit;cursor:pointer}
+  input,select{font-family:inherit}
+
+  /* login */
+  .login{flex:1;display:flex;flex-direction:column;justify-content:center;padding:28px 24px;gap:14px}
+  .brand{text-align:center;margin-bottom:6px}
+  .brand .nm{font-size:30px;font-weight:900;letter-spacing:.02em}
+  .brand .nm i{font-style:italic;color:var(--vermelho-hi)}
+  .brand .sb{font-size:12px;font-weight:800;letter-spacing:.34em;color:var(--txt3);text-transform:uppercase;margin-top:2px}
+  .metal{height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,#7c7678,#cfcacb,#7c7678,transparent);opacity:.7;max-width:220px;margin:10px auto 2px}
+  label.lbl{display:block;font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--txt3);margin:12px 2px 7px}
+  input,select{width:100%;padding:14px 15px;border-radius:13px;border:1.5px solid var(--linha);background:var(--surf);color:var(--txt);font-size:16px;outline:none}
+  input:focus,select:focus{border-color:var(--vermelho)}
+  .chk{display:flex;align-items:center;gap:9px;color:var(--txt2);font-size:14px;margin:4px 2px}
+  .chk input{width:20px;height:20px}
+  .btn{width:100%;padding:15px;border-radius:13px;border:0;font-size:15.5px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:.02em;
+    background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2));box-shadow:0 10px 26px -10px rgba(237,28,36,.6)}
+  .btn:disabled{opacity:.4}
+  .btn.sec{background:var(--surf);border:1.5px solid var(--linha);box-shadow:none;color:var(--txt)}
+  .btn.sm{width:auto;padding:9px 13px;font-size:12.5px;border-radius:10px}
+  .err{color:#ff8a8f;font-size:13.5px;min-height:18px;margin:2px}
+  .ok{color:#7bdca0;font-size:13.5px;min-height:18px;margin:2px}
+
+  /* painel */
+  header{background:var(--head);border-bottom:1px solid var(--linha);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
+  header .t{font-size:17px;font-weight:900;letter-spacing:.02em}
+  header .t i{font-style:italic;color:var(--vermelho-hi)}
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:14px 16px 4px}
+  .mt{background:var(--surf);border:1px solid var(--linha);border-radius:13px;padding:11px 8px;text-align:center;box-shadow:var(--shadow)}
+  .mt b{display:block;font-size:22px;font-weight:900}.mt span{font-size:10.5px;color:var(--txt2);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  nav{display:flex;gap:6px;padding:10px 14px;overflow-x:auto;position:sticky;top:53px;background:var(--bg);z-index:4}
+  nav button{flex:0 0 auto;padding:9px 14px;border-radius:999px;border:1.5px solid var(--linha);background:var(--surf);color:var(--txt2);font-size:13.5px;font-weight:700}
+  nav button.on{border-color:var(--vermelho);color:#fff;background:linear-gradient(180deg,#43292a,#351f20)}
+  main{flex:1;padding:6px 14px 40px}
+  .pane{display:none}.pane.on{display:block}
+
+  .toolbar{display:flex;align-items:center;gap:8px;margin:8px 0 12px}
+  .toolbar input[type=date]{flex:1}
+  .nav-d{width:44px;height:44px;flex:0 0 auto;border-radius:12px;border:1.5px solid var(--linha);background:var(--surf);color:var(--txt);font-size:18px;font-weight:800}
+
+  .row{background:var(--surf);border:1px solid var(--linha);border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:var(--shadow);display:flex;gap:10px;align-items:flex-start}
+  .row .mn{flex:1;min-width:0}
+  .row .hh{font-size:16px;font-weight:900;white-space:nowrap}
+  .row .nm{font-size:15px;font-weight:700;margin-top:1px}
+  .row .meta{font-size:12.5px;color:var(--txt2);margin-top:3px;line-height:1.4}
+  .tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;margin-right:6px}
+  .tag.clube{background:rgba(224,163,62,.16);color:#E7B766;border:1px solid rgba(224,163,62,.35)}
+  .tag.site{background:rgba(46,48,146,.2);color:#9a9cf0;border:1px solid rgba(46,48,146,.4)}
+  .tag.canc{background:rgba(255,120,120,.14);color:#ff9aa0;border:1px solid rgba(255,120,120,.3)}
+  .row.off{opacity:.5}
+  .row.off .nm{text-decoration:line-through}
+  .xbtn{flex:0 0 auto;border:1.5px solid var(--linha);background:var(--surf2);color:var(--txt2);border-radius:10px;padding:8px 11px;font-size:12.5px;font-weight:700}
+  .xbtn.red{color:#ff9aa0;border-color:rgba(255,120,120,.3)}
+  .xbtn.grn{color:#7bdca0;border-color:rgba(39,174,96,.35)}
+  .empty{text-align:center;color:var(--txt2);font-size:14px;padding:30px 10px}
+  .spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--linha);border-top-color:var(--vermelho);animation:rot .8s linear infinite;margin:34px auto}
+  @keyframes rot{to{transform:rotate(360deg)}}
+  .card{background:var(--surf);border:1px solid var(--linha);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fld label{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--txt3);margin:0 2px 6px}
+  .hint{font-size:12px;color:var(--txt3);margin:2px 2px 0;line-height:1.4}
+  .sep{height:1px;background:var(--linha);margin:16px 0}
+  .muted{color:var(--txt2);font-size:13px;line-height:1.5}
+  .right{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- LOGIN -->
+  <section class="login" id="login">
+    <div class="brand">
+      <div class="nm">DE <i>MÔI</i></div>
+      <div class="sb">Painel do dono</div>
+      <div class="metal"></div>
+    </div>
+    <div>
+      <label class="lbl">Senha do painel</label>
+      <input id="pin" type="password" placeholder="sua senha" autocomplete="current-password" />
+    </div>
+    <label class="chk"><input type="checkbox" id="lembrar" checked /> Lembrar neste aparelho</label>
+    <div class="err" id="loginErr"></div>
+    <button class="btn" id="btnEntrar">Entrar</button>
+  </section>
+
+  <!-- PAINEL -->
+  <div id="painel" style="display:none">
+    <header>
+      <div class="t">DE <i>MÔI</i> · Painel</div>
+      <button class="btn sec sm" id="btnSair">Sair</button>
+    </header>
+
+    <div class="metrics">
+      <div class="mt"><b id="mHoje">–</b><span>Hoje</span></div>
+      <div class="mt"><b id="mProx">–</b><span>Próx. 7d</span></div>
+      <div class="mt"><b id="mFila">–</b><span>Fila</span></div>
+      <div class="mt"><b id="mAss">–</b><span>Clube</span></div>
+    </div>
+
+    <nav>
+      <button data-tab="agenda" class="on">Agenda</button>
+      <button data-tab="fila">Fila</button>
+      <button data-tab="assin">Clube</button>
+      <button data-tab="config">Config</button>
+    </nav>
+
+    <main>
+      <!-- AGENDA -->
+      <section class="pane on" id="pane-agenda">
+        <div class="toolbar">
+          <button class="nav-d" id="dPrev">‹</button>
+          <input type="date" id="dData" />
+          <button class="nav-d" id="dNext">›</button>
+        </div>
+        <div id="agendaLista"></div>
+      </section>
+
+      <!-- FILA -->
+      <section class="pane" id="pane-fila">
+        <div id="filaLista"></div>
+      </section>
+
+      <!-- CLUBE / ASSINANTES -->
+      <section class="pane" id="pane-assin">
+        <div class="card">
+          <div class="fld"><label>Adicionar / atualizar assinante</label></div>
+          <div style="margin-bottom:10px"><input id="aNome" placeholder="Nome" /></div>
+          <div class="grid2">
+            <input id="aTel" type="tel" inputmode="numeric" placeholder="(35) 99999-9999" />
+            <select id="aPlano">
+              <option>Cabelo + Barba Clube</option>
+              <option>Cabelo Clube</option>
+              <option>Barba Clube</option>
+              <option>Clube</option>
+            </select>
+          </div>
+          <div class="right"><button class="btn sm" id="aSalvar">Salvar assinante</button></div>
+          <div class="ok" id="aMsg"></div>
+        </div>
+        <div class="toolbar"><input id="aBusca" placeholder="Buscar por nome ou telefone" /></div>
+        <div id="assinLista"></div>
+      </section>
+
+      <!-- CONFIG -->
+      <section class="pane" id="pane-config">
+        <div class="card">
+          <div class="grid2">
+            <div class="fld"><label>Fecha às</label><input id="cFech" type="time" /></div>
+            <div class="fld"><label>Grade (min)</label><input id="cPasso" type="number" min="5" step="5" /></div>
+            <div class="fld"><label>Limite clube</label><input id="cLim" type="number" min="0" /></div>
+            <div class="fld"><label>Janela clube (dias)</label><input id="cJan" type="number" min="1" /></div>
+            <div class="fld"><label>Antecedência p/ marcar (min)</label><input id="cAnt" type="number" min="0" /></div>
+            <div class="fld"><label>Cancelar até (min antes)</label><input id="cCanc" type="number" min="0" /></div>
+          </div>
+          <label class="chk" style="margin-top:12px"><input type="checkbox" id="cFila" /> Fila de espera ligada</label>
+          <div class="right"><button class="btn sm" id="cSalvar">Salvar config</button></div>
+          <div class="ok" id="cMsg"></div>
+        </div>
+
+        <div class="card">
+          <div class="fld"><label>Trocar senha do painel</label></div>
+          <div style="margin-bottom:8px"><input id="sNova" type="password" placeholder="nova senha (mín. 4)" /></div>
+          <div class="right"><button class="btn sm sec" id="sTrocar">Trocar senha</button></div>
+          <div class="ok" id="sMsg"></div>
+        </div>
+        <p class="hint">Os agendamentos feitos no site entram aqui no seu banco (Supabase), não no
+        Agenda Serviço. Importar a lista real de assinantes e o pagamento ficam pras próximas etapas.</p>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+const SB='https://pibuakgjfphxlhvcilwv.supabase.co';
+const KEY='sb_publishable_6SYgpx-XNvLlausdgI_oow_L5y2of-E';
+const BARBEARIA='60cd4fbd-dc1b-45ba-97d1-052cb6c191c7';
+const HDR={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
+let PIN = localStorage.getItem('demoi_adm_pin') || '';
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const soD=s=>(s||'').replace(/\D/g,'');
+function mask(d){d=soD(d).slice(0,11);if(d.length<=2)return d;if(d.length<=6)return '('+d.slice(0,2)+') '+d.slice(2);
+  if(d.length<=10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);}
+function telBonito(t){const d=soD(t);if(d.length>=10)return mask(d);return t||'';}
+
+async function rpc(fn,body){
+  const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:HDR,body:JSON.stringify(body)});
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok) throw new Error((j&&j.message)||('Erro '+r.status));
+  return j;
+}
+function adm(fn,extra){ return rpc(fn, Object.assign({p_barbearia:BARBEARIA,p_pin:PIN}, extra||{})); }
+
+function hojeISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const DOW=['dom','seg','ter','qua','qui','sex','sáb'];
+function dataBonita(iso){const p=iso.split('-');const d=new Date(+p[0],+p[1]-1,+p[2]);return DOW[d.getDay()]+', '+(+p[2])+' '+MES[d.getMonth()];}
+
+/* ---------- login ---------- */
+async function entrar(pin){
+  $('#loginErr').textContent='';
+  try{
+    const r=await rpc('ag_adm_login',{p_barbearia:BARBEARIA,p_pin:pin});
+    if(r&&r.ok){
+      PIN=pin;
+      if($('#lembrar').checked) localStorage.setItem('demoi_adm_pin',pin); else localStorage.removeItem('demoi_adm_pin');
+      abrirPainel();
+    }else{ $('#loginErr').textContent='Senha incorreta.'; }
+  }catch(e){ $('#loginErr').textContent='Não consegui conectar. Tente de novo.'; }
+}
+$('#btnEntrar').onclick=()=>{ const p=$('#pin').value.trim(); if(!p){$('#loginErr').textContent='Digite a senha.';return;} entrar(p); };
+$('#pin').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#btnEntrar').click(); });
+$('#btnSair').onclick=()=>{ localStorage.removeItem('demoi_adm_pin'); PIN=''; $('#painel').style.display='none'; $('#login').style.display='flex'; $('#pin').value=''; };
+
+function abrirPainel(){
+  $('#login').style.display='none';
+  $('#painel').style.display='block';
+  $('#dData').value=hojeISO();
+  carregarMetrics();
+  carregarAgenda();
+}
+
+/* ---------- metrics ---------- */
+async function carregarMetrics(){
+  try{ const r=await adm('ag_adm_metrics');
+    if(r&&r.ok){ $('#mHoje').textContent=r.hoje; $('#mProx').textContent=r.prox7; $('#mFila').textContent=r.fila; $('#mAss').textContent=r.assinantes; }
+    else if(r&&r.motivo==='senha'){ $('#btnSair').click(); }
+  }catch(e){}
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  const t=b.dataset.tab;
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('on'));
+  $('#pane-'+t).classList.add('on');
+  if(t==='agenda') carregarAgenda();
+  if(t==='fila') carregarFila();
+  if(t==='assin') carregarAssinantes();
+  if(t==='config') carregarConfig();
+});
+
+/* ---------- agenda ---------- */
+$('#dData').onchange=carregarAgenda;
+$('#dPrev').onclick=()=>{ shiftDia(-1); };
+$('#dNext').onclick=()=>{ shiftDia(1); };
+function shiftDia(n){ const p=$('#dData').value.split('-'); const d=new Date(+p[0],+p[1]-1,+p[2]); d.setDate(d.getDate()+n);
+  $('#dData').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); carregarAgenda(); }
+
+async function carregarAgenda(){
+  const box=$('#agendaLista'); box.innerHTML='<div class="spin"></div>';
+  try{
+    const r=await adm('ag_adm_agenda',{p_data:$('#dData').value});
+    if(!r||!r.ok){ box.innerHTML='<div class="empty">Sessão expirada. Entre de novo.</div>'; return; }
+    const itens=r.itens||[];
+    if(!itens.length){ box.innerHTML='<div class="empty">Nenhum agendamento em '+dataBonita($('#dData').value)+'.</div>'; return; }
+    box.innerHTML=itens.map(a=>{
+      const off=a.status!=='confirmado';
+      return '<div class="row'+(off?' off':'')+'">'
+        +'<div class="mn"><div class="hh">'+esc(a.inicio)+'–'+esc(a.fim)+'</div>'
+        +'<div class="nm">'+esc(a.cliente_nome||'—')+'</div>'
+        +'<div class="meta">'
+          +(a.is_clube?'<span class="tag clube">Clube</span>':'')
+          +(a.origem==='site'?'<span class="tag site">Site</span>':'')
+          +(off?'<span class="tag canc">Cancelado</span>':'')
+          +esc(a.barbeiro)+' · '+esc(a.servicos||'')+'<br>'+telBonito(a.cliente_telefone)
+        +'</div></div>'
+        +(off?'':'<button class="xbtn red" data-cancel="'+a.id+'">Cancelar</button>')
+      +'</div>';
+    }).join('');
+    box.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>cancelar(b.dataset.cancel));
+  }catch(e){ box.innerHTML='<div class="empty">Não consegui carregar a agenda.</div>'; }
+}
+async function cancelar(id){
+  if(!confirm('Cancelar este agendamento?')) return;
+  try{ const r=await adm('ag_adm_cancelar',{p_id:id}); if(r&&r.ok){ carregarAgenda(); carregarMetrics(); } else alert('Não consegui cancelar.'); }
+  catch(e){ alert('Erro ao cancelar.'); }
+}
+
+/* ---------- fila ---------- */
+async function carregarFila(){
+  const box=$('#filaLista'); box.innerHTML='<div class="spin"></div>';
+  try{
+    const r=await adm('ag_adm_fila');
+    if(!r||!r.ok){ box.innerHTML='<div class="empty">Sessão expirada.</div>'; return; }
+    const itens=r.itens||[];
+    if(!itens.length){ box.innerHTML='<div class="empty">Ninguém na fila de espera.</div>'; return; }
+    box.innerHTML=itens.map(f=>'<div class="row">'
+      +'<div class="mn"><div class="nm">'+esc(f.cliente_nome||'—')+'</div>'
+      +'<div class="meta">'+dataBonita(String(f.data))+' · '+esc(f.barbeiro)+' · '+esc(f.servico_nome||'')+'<br>'+telBonito(f.cliente_telefone)+'</div></div>'
+      +'<button class="xbtn grn" data-fila="'+f.id+'">Atendido</button></div>').join('');
+    box.querySelectorAll('[data-fila]').forEach(b=>b.onclick=async()=>{
+      try{ const r=await adm('ag_adm_fila_atendido',{p_id:b.dataset.fila}); if(r&&r.ok){ carregarFila(); carregarMetrics(); } }catch(e){}
+    });
+  }catch(e){ box.innerHTML='<div class="empty">Não consegui carregar a fila.</div>'; }
+}
+
+/* ---------- assinantes ---------- */
+$('#aTel').addEventListener('input',e=>{ e.target.value=mask(e.target.value); });
+let buscaTimer=null;
+$('#aBusca').addEventListener('input',()=>{ clearTimeout(buscaTimer); buscaTimer=setTimeout(carregarAssinantes,250); });
+$('#aSalvar').onclick=async()=>{
+  const nome=$('#aNome').value.trim(), tel=$('#aTel').value.trim(), plano=$('#aPlano').value;
+  $('#aMsg').textContent='';
+  if(soD(tel).length<10){ $('#aMsg').style.color='#ff8a8f'; $('#aMsg').textContent='Telefone incompleto.'; return; }
+  try{
+    const r=await adm('ag_adm_assinante_salvar',{p_nome:nome,p_telefone:tel,p_plano:plano,p_status:'ativo'});
+    if(r&&r.ok){ $('#aMsg').style.color='#7bdca0'; $('#aMsg').textContent='Salvo!'; $('#aNome').value='';$('#aTel').value=''; carregarAssinantes(); carregarMetrics(); }
+    else { $('#aMsg').style.color='#ff8a8f'; $('#aMsg').textContent='Não consegui salvar ('+((r&&r.motivo)||'erro')+').'; }
+  }catch(e){ $('#aMsg').style.color='#ff8a8f'; $('#aMsg').textContent='Erro ao salvar.'; }
+};
+async function carregarAssinantes(){
+  const box=$('#assinLista'); box.innerHTML='<div class="spin"></div>';
+  try{
+    const r=await adm('ag_adm_assinantes',{p_busca:$('#aBusca').value||null});
+    if(!r||!r.ok){ box.innerHTML='<div class="empty">Sessão expirada.</div>'; return; }
+    const itens=r.itens||[];
+    if(!itens.length){ box.innerHTML='<div class="empty">Nenhum assinante.</div>'; return; }
+    box.innerHTML=itens.map(a=>'<div class="row">'
+      +'<div class="mn"><div class="nm">'+esc(a.nome||'—')+'</div>'
+      +'<div class="meta"><span class="tag clube">'+esc(a.plano||'Clube')+'</span>'+telBonito(a.telefone)+'</div></div>'
+      +'<button class="xbtn red" data-rem="'+esc(a.telefone_chave)+'">Remover</button></div>').join('');
+    box.querySelectorAll('[data-rem]').forEach(b=>b.onclick=()=>removerAssinante(b.dataset.rem));
+  }catch(e){ box.innerHTML='<div class="empty">Não consegui carregar.</div>'; }
+}
+async function removerAssinante(chave){
+  if(!confirm('Remover este assinante do clube?')) return;
+  try{ const r=await adm('ag_adm_assinante_remover',{p_chave:chave}); if(r&&r.ok){ carregarAssinantes(); carregarMetrics(); } }catch(e){}
+}
+
+/* ---------- config ---------- */
+async function carregarConfig(){
+  try{
+    const r=await adm('ag_adm_config');
+    if(!r||!r.ok||!r.config) return;
+    const c=r.config;
+    $('#cFech').value=(c.fechamento||'19:00:00').slice(0,5);
+    $('#cPasso').value=c.passo_min; $('#cLim').value=c.clube_limite; $('#cJan').value=c.clube_janela_dias;
+    $('#cAnt').value=c.antecedencia_min; $('#cCanc').value=c.cancelar_antecedencia_min;
+    $('#cFila').checked=!!c.fila_ativa;
+  }catch(e){}
+}
+$('#cSalvar').onclick=async()=>{
+  $('#cMsg').textContent='';
+  const patch={
+    fechamento:($('#cFech').value||'19:00')+':00',
+    passo_min:+$('#cPasso').value, clube_limite:+$('#cLim').value, clube_janela_dias:+$('#cJan').value,
+    antecedencia_min:+$('#cAnt').value, cancelar_antecedencia_min:+$('#cCanc').value,
+    fila_ativa:$('#cFila').checked
+  };
+  try{ const r=await adm('ag_adm_config_salvar',{p_patch:patch});
+    if(r&&r.ok){ $('#cMsg').style.color='#7bdca0'; $('#cMsg').textContent='Config salva!'; } else { $('#cMsg').style.color='#ff8a8f'; $('#cMsg').textContent='Não consegui salvar.'; }
+  }catch(e){ $('#cMsg').style.color='#ff8a8f'; $('#cMsg').textContent='Erro ao salvar.'; }
+};
+$('#sTrocar').onclick=async()=>{
+  const nova=$('#sNova').value.trim(); $('#sMsg').textContent='';
+  if(nova.length<4){ $('#sMsg').style.color='#ff8a8f'; $('#sMsg').textContent='Mínimo 4 caracteres.'; return; }
+  try{ const r=await adm('ag_adm_trocar_senha',{p_nova:nova});
+    if(r&&r.ok){ PIN=nova; if(localStorage.getItem('demoi_adm_pin')) localStorage.setItem('demoi_adm_pin',nova);
+      $('#sMsg').style.color='#7bdca0'; $('#sMsg').textContent='Senha trocada!'; $('#sNova').value=''; }
+    else { $('#sMsg').style.color='#ff8a8f'; $('#sMsg').textContent='Não consegui trocar.'; }
+  }catch(e){ $('#sMsg').style.color='#ff8a8f'; $('#sMsg').textContent='Erro.'; }
+};
+
+/* ---------- início ---------- */
+if(PIN){ abrirPainel(); } else { $('#login').style.display='flex'; }
+</script>
+</body>
+</html>
