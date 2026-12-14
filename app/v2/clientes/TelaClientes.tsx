@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import {
   coberturaDe, montarClientes, melhoresClientes, candidatosAoClube, saudeDoClube, atrasado,
   retencaoDeNovos, comboInteligente, horarioFraco, diasEntre, type Cliente, type Visita,
@@ -119,6 +120,15 @@ export default function TelaClientes({ visitas, hoje, preco }: { visitas: Visita
             <SubirRelatorios />
           </div>
         </section>
+
+        <Link href="/v2/clientes/mensagens" className="b2-cartao flex items-center gap-3 p-4 transition-colors hover:bg-b2-sup2">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl b2-metal-fundo text-b2-sobre-ouro"><Icone nome="enviar" tamanho={20} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold">Mandar mensagem no WhatsApp</span>
+            <span className="block text-[13px] text-b2-suave">{curto ? 'Fila com o texto pronto para novos, clube e campanhas' : `${atrasados.length} atrasados, novos e candidatos ao clube, com o texto pronto`}</span>
+          </span>
+          <Icone nome="seta" tamanho={18} className="shrink-0 text-b2-suave" />
+        </Link>
 
         <TodosClientes clientes={todos} />
 

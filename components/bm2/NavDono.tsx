@@ -26,6 +26,7 @@ const LATERAL: { titulo?: string; itens: Aba[] }[] = [
       { href: '/v2/metas', rotulo: 'Metas', icone: 'metas' },
       { href: '/v2/financeiro', rotulo: 'Financeiro', icone: 'dinheiro' },
       { href: '/v2/clientes', rotulo: 'Clientes', icone: 'estrela' },
+      { href: '/v2/clientes/mensagens', rotulo: 'Mensagens', icone: 'enviar' },
       { href: '/v2/mais', rotulo: 'Mais ferramentas', icone: 'mais' },
     ],
   },
@@ -122,7 +123,8 @@ export default function NavDono({ fire = false }: { fire?: boolean }) {
                 {g.titulo && <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-b2-fraco">{g.titulo}</p>}
                 <ul className="space-y-0.5">
                   {g.itens.map((a) => {
-                    const on = ativa(pathname, a.href)
+                    // Um item mais específico do grupo aberto (Clientes → Mensagens) acende só ele.
+                    const on = ativa(pathname, a.href) && !g.itens.some((o) => o.href !== a.href && o.href.startsWith(`${a.href}/`) && ativa(pathname, o.href))
                     return (
                       <li key={a.href}>
                         <Link
