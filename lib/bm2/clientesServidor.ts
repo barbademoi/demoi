@@ -67,10 +67,16 @@ export function visitasDasLinhas(
       servicos: [] as ItemVisita[], produtos: [] as ItemVisita[], valor: 0, assinatura: false,
     }
     const item = { n: l.item.trim().slice(0, 80), v: Math.round(l.valor * 100) / 100 }
+    // Linha sem o nome do serviço ("assinatura" no lugar do preço): só marca a visita do clube.
+    if (!item.n && item.v === 0) {
+      if (l.clube) v.assinatura = true
+      por.set(k, v)
+      continue
+    }
     if (tipo === 'produto') v.produtos.push(item)
     else v.servicos.push(item)
     v.valor = Math.round((v.valor + l.valor) * 100) / 100
-    if (tipo === 'assinatura' || (l.valor === 0 && ehClube(l.item))) v.assinatura = true
+    if (tipo === 'assinatura' || l.clube || (l.valor === 0 && ehClube(l.item))) v.assinatura = true
     por.set(k, v)
   }
   // Visita só com serviço sem valor (o relatório escreve "assinatura" no

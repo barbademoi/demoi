@@ -63,6 +63,8 @@ export interface LinhaLida {
   comissao: number | null
   /** Hora e cliente: junta as linhas da mesma visita ('' quando o relatório não mostra). */
   visita: string
+  /** O relatório escreveu "assinatura" (ou clube, plano) no lugar do preço. */
+  clube?: boolean
 }
 
 export interface ResultadoReceita {
@@ -361,6 +363,50 @@ export function aplicarReceita(
   let secao: TipoItem | null = null
   const itens = new Map<string, string>()
 
+  // O que aparece em cada coluna das linhas completas: serve para achar o
+  // lugar da célula que falta numa linha mais curta.
+  const vocab = new Map<FormatoLinha, Set<string>[]>()
+  for (const l of linhas) {
+    const cel = l.split(SEP).map((c) => c.trim())
+    const f = formatos.get(cel.length)
+    if (!f || !lerData(cel[f.col_data])) continue
+    const v = vocab.get(f) ?? Array.from({ length: f.colunas }, () => new Set<string>())
+    cel.forEach((c, j) => { const k = normalizar(c); if (k && v[j].size < 3000) v[j].add(k) })
+    vocab.set(f, v)
+  }
+  /**
+   * Linha com uma célula a menos que o formato da seção: o PDF não escreve a
+   * célula vazia (visita do clube sem o nome do serviço) e a linha fica do
+   * tamanho da de produto. Tenta cada lugar para a célula vazia e fica o que
+   * encaixa: data, hora e valor no lugar, e o resto parecido com o que
+   * aparece em cada coluna nas linhas completas.
+   */
+  const encaixar = (cel: string[], alvo: FormatoLinha): string[] | null => {
+    if (alvo.colunas - cel.length !== 1) return null
+    const v = vocab.get(alvo)
+    let melhor: string[] | null = null
+    let nota = -Infinity
+    for (let pos = 0; pos <= cel.length; pos++) {
+      const c = [...cel.slice(0, pos), '', ...cel.slice(pos)]
+      if (!lerData(c[alvo.col_data])) continue
+      if (alvo.col_hora >= 0 && !/\b\d{1,2}:\d{2}\b/.test(c[alvo.col_hora])) continue
+      if (alvo.col_valor >= 0 && lerDinheiro(c[alvo.col_valor]) == null && !/^[^\d]{3,30}$/.test(c[alvo.col_valor])) continue
+      let n = 0
+      if (v) {
+        c.forEach((x, j) => {
+          const k = normalizar(x)
+          if (!k) return
+          if (v[j].has(k)) n += 1
+          else if (v.some((s, i) => i !== j && s.has(k))) n -= 1
+        })
+      }
+      // Empate: o que falta é o nome do item (serviço em branco).
+      if (pos === alvo.col_item) n += 0.5
+      if (n > nota) { nota = n; melhor = c }
+    }
+    return melhor
+  }
+
   // Colunas que a linha precisa ter (cliente e tipo podem faltar).
   const usadas = (x: FormatoLinha) => Math.max(x.col_data, x.col_valor, x.col_comissao, x.col_profissional, x.col_item, x.col_hora)
   const temDinheiro = (c: string | undefined) => /R\$|\d,\d{2}\b/.test(c ?? '')
@@ -386,8 +432,16 @@ export function aplicarReceita(
 
   for (let iLinha = 0; iLinha < linhas.length; iLinha++) {
     const linha = linhas[iLinha]
-    const celulas = linha.split(SEP).map((c) => c.trim())
-    const f = formatoDe(celulas)
+    let celulas = linha.split(SEP).map((c) => c.trim())
+    let f = formatoDe(celulas)
+    // Linha da seção que caiu no formato de outro tipo (faltou uma célula):
+    // encaixa no formato da seção.
+    if (secao && (!f || (f.tipo && f.tipo !== secao))) {
+      const orig = linha.split(SEP).map((c) => c.trim())
+      const alvo = lista.find((x) => x.tipo === secao && x.colunas === orig.length + 1)
+      const enc = alvo ? encaixar(orig, alvo) : null
+      if (alvo && enc) { celulas = enc; f = alvo }
+    }
     if (f) {
       const data = lerData(celulas[f.col_data])
       const celValor = f.col_valor >= 0 ? celulas[f.col_valor] ?? '' : ''
@@ -415,6 +469,7 @@ export function aplicarReceita(
           valor: valor ?? 0,
           comissao,
           visita: conflito || (!hora && !cliente) ? '' : `${hora}|${cliente}`,
+          ...(semValor && /assinat|clube|plano|pacote|mensalid/.test(normalizar(celValor)) ? { clube: true } : {}),
         })
         if (valor != null) {
           comValor++

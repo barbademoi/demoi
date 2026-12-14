@@ -101,7 +101,8 @@ export function partesDoRelatorio(opts: {
   let fim: string | null = null
 
   for (const l of linhas) {
-    if (!l.prof || !l.item || !(l.valor >= 0)) continue
+    // Linha sem o nome do serviço só conta se marca a visita do clube ("assinatura" no lugar do preço).
+    if (!l.prof || !(l.valor >= 0) || (!l.item && !l.clube)) continue
     const tipo = tipoDaLinha(l, tipos)
     if (tipo === 'ignorar') continue
     const id = idDaEquipe(l.prof, equipe)
@@ -123,7 +124,7 @@ export function partesDoRelatorio(opts: {
       const doBarbeiro = visitas.get(id) ?? new Map()
       const k = `${data}|${l.visita}`
       const v = doBarbeiro.get(k) ?? { clube: false, valor: 0, servicos: 0, produtos: 0 }
-      if (tipo === 'assinatura' || (l.valor === 0 && ehClube(l.item))) v.clube = true
+      if (tipo === 'assinatura' || l.clube || (l.valor === 0 && ehClube(l.item))) v.clube = true
       v.valor += l.valor
       if (tipo === 'produto') v.produtos += 1
       else v.servicos += 1
