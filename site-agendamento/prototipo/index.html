@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demôi · Agendamento (protótipo)</title>
+<style>
+  :root{
+    --bg:#0e0f11; --card:#16181c; --card2:#1d2026; --line:#2a2e36;
+    --txt:#f4f5f7; --muted:#9aa2ad; --green:#02f392; --green-ink:#042b20;
+    --gold:#d8b26a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--txt);line-height:1.45;min-height:100vh}
+  .wrap{max-width:460px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;
+        background:radial-gradient(120% 60% at 50% 0%, #15171b 0%, var(--bg) 60%)}
+  .demo-bar{position:sticky;top:0;z-index:9;display:flex;gap:6px;justify-content:center;
+    padding:8px;background:#0a0b0d;border-bottom:1px solid var(--line);font-size:12px}
+  .demo-bar span{color:var(--muted);align-self:center;margin-right:4px}
+  .demo-bar a{color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    padding:4px 10px;border-radius:999px}
+  .demo-bar a.on{color:var(--green-ink);background:var(--green);border-color:var(--green);font-weight:600}
+  header{padding:30px 22px 14px;text-align:center}
+  .logo{width:66px;height:66px;border-radius:20px;margin:0 auto 12px;
+    background:linear-gradient(145deg,#20242b,#111317);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;
+    color:var(--green);letter-spacing:.5px}
+  .brand{font-size:20px;font-weight:700;letter-spacing:.3px}
+  .brand small{display:block;color:var(--muted);font-weight:500;font-size:13px;margin-top:3px;letter-spacing:.4px}
+  main{padding:10px 18px 30px;flex:1}
+  .step-label{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin:18px 2px 10px}
+  h2{font-size:19px;margin:4px 2px 2px}
+  .sub{color:var(--muted);font-size:14px;margin:0 2px 16px}
+  .field{margin:16px 2px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:7px}
+  .field input{width:100%;padding:15px 16px;border-radius:14px;border:1px solid var(--line);
+    background:var(--card);color:var(--txt);font-size:17px}
+  .field input:focus{outline:none;border-color:var(--green)}
+  .btn{display:block;width:100%;padding:16px;border:0;border-radius:14px;font-size:16px;font-weight:700;
+    background:var(--green);color:var(--green-ink);margin-top:8px;cursor:pointer}
+  .btn.sec{background:transparent;color:var(--txt);border:1px solid var(--line);font-weight:600}
+  .pill{display:inline-flex;align-items:center;gap:7px;background:rgba(2,243,146,.12);
+    color:var(--green);border:1px solid rgba(2,243,146,.3);padding:7px 13px;border-radius:999px;
+    font-size:13px;font-weight:600;margin-bottom:6px}
+  .pill.gold{background:rgba(216,178,106,.12);color:var(--gold);border-color:rgba(216,178,106,.35)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px 16px;
+    margin:10px 0;display:flex;align-items:center;gap:14px;cursor:pointer;transition:.15s}
+  .card:active{transform:scale(.99)}
+  .card .ico{width:42px;height:42px;border-radius:12px;background:var(--card2);flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;font-size:20px}
+  .card .info{flex:1;min-width:0}
+  .card .info b{font-size:15px;display:block}
+  .card .info span{font-size:12.5px;color:var(--muted)}
+  .card .price{font-size:14px;font-weight:700;color:var(--txt);white-space:nowrap}
+  .card .price small{display:block;font-size:11px;color:var(--muted);font-weight:500;text-align:right}
+  .note{background:var(--card2);border:1px dashed var(--line);border-radius:12px;padding:12px 14px;
+    font-size:13px;color:var(--muted);margin:14px 2px}
+  .note b{color:var(--txt)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 2px 4px}
+  .chip{padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);
+    font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .chip.on{background:var(--green);color:var(--green-ink);border-color:var(--green);font-weight:700}
+  .chip .fav{color:var(--gold);font-size:12px}
+  .daywrap{margin:14px 2px}
+  .day{font-size:13px;color:var(--muted);margin:14px 0 8px;font-weight:600}
+  .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .slot{text-align:center;padding:11px 0;border-radius:11px;border:1px solid var(--line);
+    background:var(--card);font-size:14px;cursor:pointer}
+  .slot.on{background:var(--green);color:var(--green-ink);border-color:var(--green);font-weight:700}
+  .back{color:var(--muted);font-size:14px;text-decoration:none;display:inline-block;margin:4px 2px 2px}
+  footer{padding:16px 22px 26px;color:var(--muted);font-size:11.5px;text-align:center;border-top:1px solid var(--line)}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="demo-bar">
+    <span>Pré-visualização:</span>
+    <a href="#inicio" id="t-inicio">Início</a>
+    <a href="#assinante" id="t-assin">Assinante</a>
+    <a href="#avulso" id="t-avul">Avulso</a>
+    <a href="#horarios" id="t-hor">Horários</a>
+  </div>
+
+  <header>
+    <div class="logo">D</div>
+    <div class="brand">Barbearia Demôi<small>AGENDAMENTO ONLINE</small></div>
+  </header>
+
+  <main id="app"></main>
+
+  <footer>Protótipo de demonstração · dados reais da sua agenda · ainda não agenda de verdade</footer>
+</div>
+
+<script>
+const BRL = c => "R$ " + (c/100).toFixed(2).replace(".",",");
+
+// ---- catálogo real (capturado da sua própria agenda) ----
+const BARBEIROS = [
+  {id:6,nome:"Zé",fav:true},{id:8,nome:"Rael"},{id:4,nome:"Caíque"},{id:7,nome:"Davi"},
+  {id:12,nome:"Ryan"},{id:15,nome:"Gustavo"},{id:19,nome:"Rangel"},{id:20,nome:"Saulo"}
+];
+const CLUBE = [
+  {id:124,nome:"CABELO + BARBA CLUBE",dur:"45 min",ico:"✂️"},
+  {id:80, nome:"CABELO CLUBE",dur:"30 min",ico:"💈"},
+  {id:81, nome:"BARBA CLUBE",dur:"30 min",ico:"🪒"},
+];
+const AVULSO = [
+  {id:95,nome:"CORTE DE CABELO",preco:3800,dur:"45 min",ico:"✂️"},
+  {id:96,nome:"BARBA",preco:3800,dur:"45 min",ico:"🪒"},
+  {id:97,nome:"CABELO + BARBA (com ozônio)",preco:6500,dur:"60 min",ico:"💈"},
+  {id:98,nome:"CORTE + SOBRANCELHAS",preco:4300,dur:"45 min",ico:"✨"},
+  {id:104,nome:"CORTE INFANTIL (0 a 5 anos)",preco:3800,dur:"45 min",ico:"🧒"},
+  {id:110,nome:"LIMPEZA DE PELE PROFUNDA",preco:5000,dur:"60 min",ico:"🧖"},
+];
+const HORARIOS = [
+  {dia:"Hoje · 14/12", slots:["10:30","11:15","14:00","15:30","16:15","17:00"]},
+  {dia:"Amanhã · 15/12", slots:["09:00","09:45","11:30","13:15","16:45"]},
+];
+
+const app = document.getElementById("app");
+
+function tela(hash){
+  // marca aba ativa
+  ["inicio","assin","avul","hor"].forEach(k=>document.getElementById("t-"+k).classList.remove("on"));
+  if(hash==="#assinante")document.getElementById("t-assin").classList.add("on");
+  else if(hash==="#avulso")document.getElementById("t-avul").classList.add("on");
+  else if(hash==="#horarios")document.getElementById("t-hor").classList.add("on");
+  else document.getElementById("t-inicio").classList.add("on");
+
+  if(hash==="#assinante") return telaAssinante();
+  if(hash==="#avulso")    return telaAvulso();
+  if(hash==="#horarios")  return telaHorarios();
+  return telaInicio();
+}
+
+function telaInicio(){
+  app.innerHTML = `
+    <div class="step-label">Passo 1 de 4</div>
+    <h2>Qual é o seu WhatsApp?</h2>
+    <p class="sub">Com o número a gente já reconhece se você é assinante do clube.</p>
+    <div class="field">
+      <label>Número com DDD</label>
+      <input type="tel" inputmode="numeric" placeholder="(35) 9 9999-9999" value="(35) 9 ">
+    </div>
+    <button class="btn" onclick="location.hash='#assinante'">Continuar</button>
+    <div class="note">Assim que você digita, o sistema confere no seu cadastro.
+      Se for <b>assinante</b>, mostramos os serviços do seu plano. Se for <b>avulso</b>,
+      seguimos direto para o agendamento.</div>
+  `;
+}
+
+function telaAssinante(){
+  app.innerHTML = `
+    <a class="back" href="#inicio">← voltar</a>
+    <div class="pill gold">★ Assinante reconhecido</div>
+    <h2>Olá, Carlos!</h2>
+    <p class="sub">Plano <b>Cabelo + Barba (ILIMITADO)</b> · ativo</p>
+    <div class="step-label">Escolha o serviço do seu plano</div>
+    ${CLUBE.map(s=>`
+      <div class="card" onclick="location.hash='#horarios'">
+        <div class="ico">${s.ico}</div>
+        <div class="info"><b>${s.nome}</b><span>${s.dur} · incluso no plano</span></div>
+        <div class="price">Incluso</div>
+      </div>`).join("")}
+    <div class="note">Você já usou <b>1 de 2</b> agendamentos do clube nos próximos 7 dias.
+      Para confirmar como assinante, vamos pedir um <b>código no seu WhatsApp</b> na hora de fechar.</div>
+    <a class="back" href="#avulso">Prefiro agendar um serviço avulso →</a>
+  `;
+}
+
+function telaAvulso(){
+  app.innerHTML = `
+    <a class="back" href="#inicio">← voltar</a>
+    <div class="pill">Agendamento avulso</div>
+    <h2>Como podemos te chamar?</h2>
+    <div class="field">
+      <label>Nome e sobrenome</label>
+      <input type="text" placeholder="Seu nome">
+    </div>
+    <div class="step-label">Escolha o serviço</div>
+    ${AVULSO.map(s=>`
+      <div class="card" onclick="location.hash='#horarios'">
+        <div class="ico">${s.ico}</div>
+        <div class="info"><b>${s.nome}</b><span>${s.dur}</span></div>
+        <div class="price">${BRL(s.preco)}<small>a partir de</small></div>
+      </div>`).join("")}
+  `;
+}
+
+function telaHorarios(){
+  app.innerHTML = `
+    <a class="back" href="#assinante">← voltar</a>
+    <div class="step-label">Passo 3 de 4 · escolha o profissional</div>
+    <div class="chips">
+      ${BARBEIROS.map((b,i)=>`<div class="chip ${i===0?'on':''}" onclick="selBarbeiro(this)">
+        ${b.nome}${b.fav?' <span class="fav">★</span>':''}</div>`).join("")}
+    </div>
+    <div class="step-label">Horários livres</div>
+    <div class="daywrap">
+      ${HORARIOS.map(d=>`
+        <div class="day">${d.dia}</div>
+        <div class="slots">${d.slots.map((h,i)=>`<div class="slot ${(i===3)?'on':''}" onclick="selSlot(this)">${h}</div>`).join("")}</div>
+      `).join("")}
+    </div>
+    <div class="note"><b>Etapa 1:</b> por enquanto só mostramos os horários livres —
+      ainda não marca de verdade. Isso entra na próxima etapa.</div>
+    <button class="btn" disabled style="opacity:.5;cursor:not-allowed">Confirmar agendamento (em breve)</button>
+  `;
+}
+function selBarbeiro(el){document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));el.classList.add('on');}
+function selSlot(el){document.querySelectorAll('.slot').forEach(c=>c.classList.remove('on'));el.classList.add('on');}
+
+window.addEventListener("hashchange",()=>tela(location.hash));
+tela(location.hash);
+</script>
+</body>
+</html>
