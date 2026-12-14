@@ -261,6 +261,48 @@ $('diag').addEventListener('click', async () => {
   }
 })
 
+// ── Captura genérica de QUALQUER tela, pra mostrar pro Claude ──
+// Espelha o #diag: injeta na aba ativa (sessão já logada), copia pro clipboard
+// e, se o navegador recusar a cópia, mostra o texto num campo pra copiar à mão.
+// Só LÊ a tela — não envia nada pra lugar nenhum.
+const capStatusEl = $('capturaStatus')
+function mostrarCap(texto, classe) {
+  if (!capStatusEl) return
+  capStatusEl.textContent = texto
+  capStatusEl.className = classe || 'muted'
+}
+$('capturar')?.addEventListener('click', async () => {
+  mostrarCap('Lendo a tela…', 'muted')
+  try {
+    const [aba] = await chrome.tabs.query({ active: true, currentWindow: true })
+    if (!aba?.id) { mostrarCap('Não achei a aba ativa.', 'err'); return }
+    if (/^(chrome|edge|about|chrome-extension):/i.test(aba.url || '')) {
+      mostrarCap('Abra a tela do Agenda Serviço que você quer me mostrar e clique de novo.', 'err')
+      return
+    }
+
+    const [inj] = await chrome.scripting.executeScript({
+      target: { tabId: aba.id },
+      func: capturarTelaGenerica,
+    })
+    const texto = inj?.result
+    if (!texto) { mostrarCap('Não consegui ler a tela. Ela está aberta e logada?', 'err'); return }
+
+    try {
+      await navigator.clipboard.writeText(texto)
+      mostrarCap(`✓ Tela copiada (${texto.length} caracteres). Agora cole no chat do Claude.`, 'ok')
+    } catch {
+      const caixa = $('capturaTexto')
+      caixa.value = texto
+      caixa.hidden = false
+      caixa.select()
+      mostrarCap('Não consegui copiar sozinho. O texto está aí embaixo — selecione tudo e copie.', 'muted')
+    }
+  } catch (e) {
+    mostrarCap('Não consegui ler a tela: ' + (e?.message || e), 'err')
+  }
+})
+
 // Sonda os dois caminhos e diz onde para. "Falha ao falar com o BarberMeta"
 // misturava três problemas diferentes — URL inalcançável, sessão ausente e
 // conta inexistente — e cada um pede uma ação distinta.

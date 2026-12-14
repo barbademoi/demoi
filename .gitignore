@@ -42,3 +42,6 @@ bussola/public/landing/*.MP4
 
 # Versionar apenas os otimizados
 !bussola/public/landing/optimized/
+
+# extensão — zip de build (gerado a partir da pasta)
+/extensao-agenda-servico-*.zip
