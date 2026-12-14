@@ -65,6 +65,11 @@ export interface TelaBarbeiro {
   nivel: ResumoNivel
   missoes: Missao[]
   medalhas: Medalha[]
+  /**
+   * A comissão do mês dividida (Turbo ligado e relatório salvo): produtos =
+   * as vendas de produto conferidas com o relatório; serviços = o resto.
+   */
+  divisao: { servicos: number; produtos: number; vendasProdutos: number; conferidoEm: string } | null
 }
 
 export type ResultadoTelaBarbeiro =
@@ -218,6 +223,24 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
     rotuloBase: base === 'faturamento' ? 'faturamento' : 'comissão',
   })
 
+  // ── Comissão dividida em serviços e produtos (Turbo + relatório do sistema) ──
+  let divisao: TelaBarbeiro['divisao'] = null
+  if (base !== 'faturamento' && !ehRecepcao && valor > 0 && diasIso.length) {
+    try {
+      const { data: lanc } = await db.from('lancamentos').select('updated_at').eq('barbeiro_id', eu.id).eq('mes', mes).eq('ano', ano).maybeSingle()
+      const conferidoEm = (lanc as { updated_at?: string } | null)?.updated_at
+      if (conferidoEm) {
+        const { produtosConferidos } = await import('./vendasBarbeiro')
+        const p = await produtosConferidos(b.id, eu.id, diasIso[0], diasIso[diasIso.length - 1], conferidoEm)
+        if (p && p.vendas > 0 && p.comissao <= valor) {
+          divisao = { servicos: Math.round((valor - p.comissao) * 100) / 100, produtos: p.comissao, vendasProdutos: p.vendas, conferidoEm }
+        }
+      }
+    } catch (e) {
+      console.error('[b2] divisão da comissão:', e)
+    }
+  }
+
   return {
     tipo: 'ok',
     tela: {
@@ -260,6 +283,7 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
       nivel,
       missoes,
       medalhas,
+      divisao,
     },
   }
 }

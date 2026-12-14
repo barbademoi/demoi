@@ -45,15 +45,27 @@ export function TelaHojeVendas({ v, hoje, entregas }: { v: VendasDia; hoje: stri
       ) : (
         <div className="space-y-5">
           <CartaoTotal
-            rotulo={ehHoje ? 'Extras vendidos hoje' : 'Extras vendidos no dia'}
+            rotulo={ehHoje ? 'Vendido hoje' : 'Vendido no dia'}
             valor={v.total.cheio}
             linhas={[
               <>
                 <b className="text-white">{v.total.vendas}</b> venda{v.total.vendas === 1 ? '' : 's'}
                 {v.total.comissao > 0 && <> · comissão dos barbeiros {v.estimado ? '≈ ' : ''}{reais(v.total.comissao)}</>}
               </>,
+              ...(v.totalMes.comissaoProdutos > 0
+                ? [
+                    <>
+                      Comissão hoje: serviços <b className="text-white">{reais(v.total.comissaoServicos)}</b> · produtos <b className="text-white">{reais(v.total.comissaoProdutos)}</b>
+                    </>,
+                  ]
+                : []),
               <>
                 Em {mes}: <b className="text-white">{reais(v.totalMes.cheio)}</b> em {v.totalMes.vendas} venda{v.totalMes.vendas === 1 ? '' : 's'}
+                {v.totalMes.comissaoProdutos > 0 && (
+                  <>
+                    {' '}· comissão: serviços <b className="text-white">{reais(v.totalMes.comissaoServicos)}</b> · produtos <b className="text-white">{reais(v.totalMes.comissaoProdutos)}</b>
+                  </>
+                )}
               </>,
             ]}
           />

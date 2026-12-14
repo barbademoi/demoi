@@ -48,8 +48,13 @@ export function Fechamento({ anoMes, barbeiros, ate, ultimoDia }: { anoMes: stri
                 <div className="min-w-0">
                   <p className="truncate font-extrabold">{b.nome}</p>
                   <p className="text-sm text-tf-suave">
-                    {e.vendas} venda{e.vendas === 1 ? '' : 's'} · {reais(e.cheio)} em extras
+                    {e.vendas} venda{e.vendas === 1 ? '' : 's'} · {reais(e.cheio)} vendidos
                   </p>
+                  {e.produtos.vendas > 0 && (
+                    <p className="text-sm">
+                      Serviços <b>{reais(e.servicos.comissao)}</b> · Produtos <b>{reais(e.produtos.comissao)}</b>
+                    </p>
+                  )}
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-xs font-bold text-tf-suave">{ate ? 'até agora' : 'a pagar'}</p>

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link'
 import { NOMES_FAIXA } from '@/lib/bm2/numeros'
-import { reais, reaisCurto, variacao, primeiroNome, dataPorExtenso, pct } from '@/lib/bm2/formato'
+import { reais, reaisCentavos, reaisCurto, variacao, primeiroNome, dataPorExtenso, pct, quandoFoi } from '@/lib/bm2/formato'
 import AneisTriplos, { type InfoAnel } from '@/components/bm2/AneisTriplos'
 import BarraFaixas from '@/components/bm2/BarraFaixas'
 import GraficoMes from '@/components/bm2/GraficoMes'
@@ -89,6 +89,19 @@ export default function TelaBarbeiroV2({ t, x, gerente = null }: { t: TelaBarbei
             </p>
           )}
           {t.hoje > 0 && <p className="mt-1 text-[13px] text-b2-suave">+{reais(t.hoje)} no lançamento de hoje</p>}
+          {t.divisao && (
+            <div className="mt-3 w-full rounded-xl bg-b2-sup2 px-4 py-3 text-left" aria-label="Sua comissão do mês dividida">
+              <div className="flex items-baseline justify-between gap-2 text-[14px]">
+                <span className="text-b2-suave">Serviços</span>
+                <b className="b2-num">{reaisCentavos(t.divisao.servicos)}</b>
+              </div>
+              <div className="mt-1 flex items-baseline justify-between gap-2 text-[14px]">
+                <span className="text-b2-suave">Produtos <span className="text-[12px]">({t.divisao.vendasProdutos} vendido{t.divisao.vendasProdutos === 1 ? '' : 's'})</span></span>
+                <b className="b2-num">{reaisCentavos(t.divisao.produtos)}</b>
+              </div>
+              <p className="mt-1.5 text-[12px] text-b2-fraco">Pelo relatório do sistema salvo {quandoFoi(t.divisao.conferidoEm) ?? 'por último'}.</p>
+            </div>
+          )}
           {s.temMeta && (
             <div className="mt-4 w-full text-left">
               <BarraFaixas valor={t.valor} situacao={s} />

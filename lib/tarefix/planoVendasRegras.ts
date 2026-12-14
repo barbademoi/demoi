@@ -123,8 +123,22 @@ export type LinhaExtrato = {
   peloSistema: boolean
   /** venda antiga, sem valor gravado: estimada pelo item */
   estimado: boolean
+  /** produto (pomada, shampoo...); senão é serviço extra */
+  produto: boolean
 }
-export type Extrato = { linhas: LinhaExtrato[]; vendas: number; cheio: number; comissao: number; estimado: boolean; porItem: { titulo: string; vendas: number; assinantes: number; cheio: number; comissao: number }[] }
+/** Vendas e comissão de uma parte (serviços extras ou produtos). */
+export type ParteComissao = { vendas: number; cheio: number; comissao: number }
+export type Extrato = {
+  linhas: LinhaExtrato[]
+  vendas: number
+  cheio: number
+  comissao: number
+  estimado: boolean
+  porItem: { titulo: string; vendas: number; assinantes: number; cheio: number; comissao: number }[]
+  /** a comissão separada: serviços extras e produtos (a soma é a comissão do mês) */
+  servicos: ParteComissao
+  produtos: ParteComissao
+}
 
 export type RegistroExtrato = { id?: string; item_id: string; data: string; criado_em?: string | null; desconto_pct?: number | string | null; pelo_dono?: boolean | null; pelo_sistema?: boolean | null } & ValoresRegistro
 
@@ -135,12 +149,23 @@ const centavos = (v: number) => Math.round(v * 100) / 100
  * bolso (a comissão gravada em cada venda). Os mesmos números do fechamento
  * das 20h no celular dele; nunca o total da barbearia.
  */
-export function resumoDoBarbeiro(extrato: Pick<Extrato, 'linhas' | 'vendas' | 'comissao'> | null | undefined, dia: string) {
-  const deHoje = (extrato?.linhas ?? []).filter((l) => l.data === dia)
-  return {
-    hoje: { vendas: deHoje.length, comissao: centavos(deHoje.reduce((n, l) => n + l.comissao, 0)) },
-    mes: { vendas: extrato?.vendas ?? 0, comissao: centavos(extrato?.comissao ?? 0) },
-  }
+export function resumoDoBarbeiro(extrato: Pick<Extrato, 'linhas'> | null | undefined, dia: string) {
+  const linhas = extrato?.linhas ?? []
+  return { hoje: resumoDasLinhas(linhas.filter((l) => l.data === dia)), mes: resumoDasLinhas(linhas) }
+}
+
+/** Total e a comissão separada em serviços extras e produtos. */
+export type ResumoComissao = { vendas: number; comissao: number; servicos: ParteComissao; produtos: ParteComissao }
+
+/** Soma uma parte (serviços ou produtos) das vendas. */
+export function parteDasLinhas(linhas: Pick<LinhaExtrato, 'preco' | 'comissao'>[]): ParteComissao {
+  return { vendas: linhas.length, cheio: centavos(linhas.reduce((n, l) => n + l.preco, 0)), comissao: centavos(linhas.reduce((n, l) => n + l.comissao, 0)) }
+}
+
+export function resumoDasLinhas(linhas: Pick<LinhaExtrato, 'preco' | 'comissao' | 'produto'>[]): ResumoComissao {
+  const servicos = parteDasLinhas(linhas.filter((l) => !l.produto))
+  const produtos = parteDasLinhas(linhas.filter((l) => l.produto))
+  return { vendas: linhas.length, comissao: centavos(servicos.comissao + produtos.comissao), servicos, produtos }
 }
 
 /**
@@ -148,7 +173,7 @@ export function resumoDoBarbeiro(extrato: Pick<Extrato, 'linhas' | 'vendas' | 'c
  * com o valor que o cliente pagou e a comissão (gravados na hora da venda),
  * o total e o resumo por item (para o fechamento das comissões).
  */
-export function extratoDoMes(itens: Pick<ItemPlano, 'id' | 'titulo' | 'comissao' | 'preco'>[], registros: RegistroExtrato[], anoMes: string, ate?: string): Extrato {
+export function extratoDoMes(itens: (Pick<ItemPlano, 'id' | 'titulo' | 'comissao' | 'preco'> & Partial<Pick<ItemPlano, 'natureza'>>)[], registros: RegistroExtrato[], anoMes: string, ate?: string): Extrato {
   const item = new Map(itens.map((i) => [i.id, i]))
   const doMes = registros.filter((r) => anoMesDe(r.data) === anoMes && (!ate || r.data <= ate))
   const linhas: LinhaExtrato[] = doMes
@@ -166,6 +191,7 @@ export function extratoDoMes(itens: Pick<ItemPlano, 'id' | 'titulo' | 'comissao'
         peloDono: r.pelo_dono === true && r.pelo_sistema !== true,
         peloSistema: r.pelo_sistema === true,
         estimado: !temValor(r),
+        produto: i ? naturezaDe(i) === 'produto' : false,
         criado: r.criado_em ?? '',
       }
     })
@@ -187,6 +213,8 @@ export function extratoDoMes(itens: Pick<ItemPlano, 'id' | 'titulo' | 'comissao'
     comissao: centavos(linhas.reduce((n, l) => n + l.comissao, 0)),
     estimado: linhas.some((l) => l.estimado && (l.preco > 0 || l.comissao > 0)),
     porItem: Array.from(porItem.values()).sort((a, b) => b.comissao - a.comissao || b.vendas - a.vendas || a.titulo.localeCompare(b.titulo)),
+    servicos: parteDasLinhas(linhas.filter((l) => !l.produto)),
+    produtos: parteDasLinhas(linhas.filter((l) => l.produto)),
   }
 }
 

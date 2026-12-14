@@ -16,6 +16,8 @@ import { carregarPlano, escolherLembrete, horaDoLembrete, pendentes, type Config
 import { FRASES_MARKETING, dicasDoLembrete, fraseDaVez } from '@/lib/tarefix/frasesVenda'
 import { comecamNoDia, textoVespera } from '@/lib/tarefix/repeticao'
 import { emParalelo } from '@/lib/tarefix/paralelo'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { colabsComAviso2, donoComAviso2, mandarAoBarbeiro2, turbo2DaEmpresa, type Turbo2 } from '@/lib/bm2/turboAvisos'
 
 /**
  * Rodado a cada ~5 min pelo agendador do Supabase (pg_cron → /tarefix/api/push/tick).
@@ -57,6 +59,14 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
   const agora = agoraSP(ref)
   const hoje = agora.data
   const res: ResultadoTick = { empresas: 0, enviados: 0, detalhes: [] }
+  // BarberMeta 2.0 com o Turbo ligado: as dicas de venda e o fechamento saem pelo 2.0
+  const comTurbo = new Set<string>()
+  try {
+    const { data: ligs } = await createAdminClient().from('bm2_vendas_ligacao').select('empresa_id').eq('ativo', true)
+    for (const l of (ligs ?? []) as { empresa_id: string }[]) comTurbo.add(l.empresa_id)
+  } catch (e) {
+    console.error('[tarefix tick] turbo do 2.0:', e)
+  }
 
   const { data: empresas } = await db.from('empresas').select('*')
   // dono com várias barbearias (principal + unidades): os avisos dele dizem de qual unidade são
@@ -80,7 +90,9 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     }
     const unidade = empresa.matriz_id || comUnidades.has(empresa.id) ? empresa.nome : null
     const doDono = <M extends Mensagem>(m: M) => mensagemDaUnidade(m, empresa.id, unidade)
-    if (inscricoes.length === 0) return
+    // Turbo do 2.0: os aparelhos do BarberMeta 2.0 (dono e barbeiros) também recebem
+    const t2 = comTurbo.has(empresa.id) && extrafixLiberado(empresa) ? await turbo2DaEmpresa(empresa.id) : null
+    if (inscricoes.length === 0 && !t2) return
     // cada parte roda sozinha: o erro de uma não pula as outras, e o tempo de cada uma vai para o log
     const medir = async (nome: string, parte: () => Promise<unknown>) => {
       const t0 = Date.now()
@@ -167,13 +179,14 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
 
     /* ---------------------------- plano de vendas ---------------------------- */
     const partePlano = async () => {
-      if (idsColab.length && extrafixLiberado(empresa)) await lembretesPlanoVendas(empresa, porColab, ref, db, res, estourou)
+      if ((idsColab.length || colabsComAviso2(t2).length) && extrafixLiberado(empresa)) await lembretesPlanoVendas(empresa, porColab, ref, db, res, estourou, t2)
     }
 
     /* ------------------- fechamento do Extrafix (20h, dono) ------------------- */
     const parteFechamentoVendas = async () => {
-      if (!(agora.minutosDoDia >= HORA_FECHAMENTO_VENDAS && agora.minutosDoDia < HORA_FECHAMENTO_VENDAS + TOLERANCIA_INICIO_MIN && extrafixLiberado(empresa) && inscricoes.some((i) => i.dono_id))) return
-      const f = await enviarFechamentoVendas(empresa, { ref }, db)
+      const alguem = inscricoes.some((i) => i.dono_id) || donoComAviso2(t2) || colabsComAviso2(t2).length > 0
+      if (!(agora.minutosDoDia >= HORA_FECHAMENTO_VENDAS && agora.minutosDoDia < HORA_FECHAMENTO_VENDAS + TOLERANCIA_INICIO_MIN && extrafixLiberado(empresa) && alguem)) return
+      const f = await enviarFechamentoVendas(empresa, { ref, turbo2: t2 }, db)
       if (f.enviado) {
         res.enviados += 2 * (f.aparelhos ?? 1)
         res.detalhes.push(`fechamento do Extrafix ${empresa.nome}`)
@@ -480,10 +493,19 @@ async function lembretesMentoria(empresa: Empresa, inscricoes: Inscricao[], ref:
 /* Plano de vendas: de hora em hora, o próximo serviço a oferecer          */
 /* ====================================================================== */
 
-async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, Inscricao[]>, ref: Date, db: Db, res: ResultadoTick, estourou: () => boolean = () => false) {
+async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, Inscricao[]>, ref: Date, db: Db, res: ResultadoTick, estourou: () => boolean = () => false, t2: Turbo2 | null = null) {
   const agora = agoraSP(ref)
   const hoje = agora.data
-  const { data: cfgs } = await db.from('plano_vendas_config').select('*').eq('empresa_id', empresa.id).eq('lembrete_ativo', true).in('colaborador_id', Object.keys(porColab))
+  // quem tem o app de vendas e quem ligou os avisos no link do 2.0
+  const alvos = Array.from(new Set([...Object.keys(porColab), ...colabsComAviso2(t2)]))
+  if (!alvos.length) return
+  // primeiro pelo 2.0 (abre a tela Vender do barbeiro); sem aviso do 2.0, pelo app de vendas
+  const mandar = async (colabId: string, marco: string, m: { titulo: string; corpo: string; tag: string }, url: string) => {
+    if (await mandarAoBarbeiro2(t2, colabId, 'bm2-dica', marco, m)) return 1
+    const lista = porColab[colabId] ?? []
+    return lista.length ? enviar(lista, { ...m, url, icone: ICONE_EXTRAFIX }, db) : 0
+  }
+  const { data: cfgs } = await db.from('plano_vendas_config').select('*').eq('empresa_id', empresa.id).eq('lembrete_ativo', true).in('colaborador_id', alvos)
   const naHora = ((cfgs ?? []) as ConfigPlano[]).map((c) => ({ c, h: horaDoLembrete(c, hoje, agora.minutosDoDia) })).filter((x) => x.h !== null)
   if (!naHora.length) return
   const ids = naHora.map((x) => x.c.colaborador_id)
@@ -502,7 +524,7 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
     // reforço diário de marketing: uma vez por dia, na 4ª hora da janela (ex.: 12h se começa às 9h)
     if (c.lembrete_marketing !== false && h === HORA_MARKETING && (await marcarEnviado(`pvm:${colab.id}:${hoje}`, empresa.id, db))) {
       const frase = fraseDaVez(FRASES_MARKETING, diaDoMes) as string
-      const n = await enviar(porColab[colab.id], { titulo: '📣 Marketing do dia', corpo: frase, url, tag: `pvm-${colab.id}`, icone: ICONE_EXTRAFIX }, db)
+      const n = await mandar(colab.id, `mkt-${hoje}`, { titulo: '📣 Marketing do dia', corpo: frase, tag: `pvm-${colab.id}` }, url)
       res.enviados += n
       res.detalhes.push(`marketing ${colab.nome} (${n})`)
     }
@@ -514,13 +536,11 @@ async function lembretesPlanoVendas(empresa: Empresa, porColab: Record<string, I
     const falta = item.tipo === 'mes' ? ` (faltam ${item.meta - item.feitas} no mês)` : ''
     // dica de venda geral (vale para qualquer extra), alternando com a frase do dono; muda com a hora e o dia
     const frase = fraseDaVez(dicasDoLembrete(item), (h as number) + diaDoMes)
-    const n = await enviar(porColab[colab.id], {
+    const n = await mandar(colab.id, `dica-${hoje}-${h}`, {
       titulo: `💈 Ofereça: ${item.titulo}${falta}`,
-      corpo: frase || 'Ofereça para o próximo cliente. Vendeu? Marque no Extrafix.',
-      url,
+      corpo: frase || 'Ofereça para o próximo cliente. Vendeu? Marque na hora.',
       tag: `pv-${colab.id}`,
-      icone: ICONE_EXTRAFIX,
-    }, db)
+    }, url)
     res.enviados += n
     res.detalhes.push(`plano de vendas ${colab.nome}: ${item.titulo} (${n})`)
   }, '[tarefix tick] plano de vendas')
