@@ -1,0 +1,61 @@
+# Banco do agendamento Demôi
+
+Backend do site de agendamento, no Supabase do BarberMeta (projeto `barbermeta`).
+Tudo em **tabelas novas e isoladas** com prefixo `ag_`. **Nenhuma tabela
+existente do BarberMeta é alterada** — seguro para os 662.
+
+Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
+
+## Arquivos
+- `001_init.sql` — tabelas, funções e segurança (RLS + grants).
+- `002_seed_demoi.sql` — dados iniciais da Demôi (config, barbeiros, serviços,
+  horários, assinantes de teste). Idempotente.
+
+## Tabelas (`ag_`)
+- `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
+  limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila
+  ligada, tema).
+- `ag_barbeiros` — barbeiros do site (cópia de `barbeiros`, com `barbeiro_ref`
+  apontando pro registro original; traz `foto_url`).
+- `ag_servicos` — serviços (clube / avulso / adicional), duração e preço.
+- `ag_barbeiro_servico` — override de **duração/preço por barbeiro** (a duração
+  muda de barbeiro pra barbeiro).
+- `ag_horarios` — blocos de trabalho por dia da semana (almoço = vão entre
+  blocos).
+- `ag_bloqueios` — folgas/almoços especiais/reuniões.
+- `ag_assinantes` — quem é do clube (telefone, plano, status). Alimentado pela
+  importação do **Agenda Serviço** (fonte da verdade). `telefone_chave` = DDD +
+  8 últimos dígitos, pra casar cadastro antigo sem o 9.
+- `ag_agendamentos` + `ag_agendamento_servicos` — os agendamentos e seus itens.
+- `ag_fila_espera` — fila quando não há horário.
+
+## Segurança (RLS)
+- **Catálogo** (`ag_config`, `ag_barbeiros`, `ag_servicos`, `ag_barbeiro_servico`,
+  `ag_horarios`, `ag_bloqueios`): leitura pública (não tem dado pessoal).
+- **Sensíveis** (`ag_assinantes`, `ag_agendamentos`, `ag_fila_espera`): **sem
+  leitura pública**. O site só chega nelas pelas funções abaixo, que devolvem
+  só o necessário.
+
+## Funções (o site chama via RPC)
+- `ag_reconhecer(barbearia, telefone)` → `{assinante, nome, plano}`. Não expõe a
+  lista de assinantes; só diz se aquele número é do clube.
+- `ag_horarios_livres(barbearia, barbeiro, data, duracao_min)` → lista de horários
+  livres (respeita expediente, almoço, bloqueios e agendamentos).
+- `ag_agendar(barbearia, barbeiro, data, inicio, nome, telefone, servico, adicional)`
+  → cria com todas as travas (relê a agenda, exige plano ativo pra clube, aplica
+  o limite 2/janela, evita horário ocupado/bloqueado). Devolve `{ok, ...}` ou
+  `{ok:false, motivo}`.
+- `ag_entrar_fila(...)` → coloca na fila de espera.
+
+## Testado (14/12/2026)
+Reconhecimento de assinante ✓ · horários livres com almoço ✓ · agendamento ✓ ·
+recusa de horário ocupado ✓ · limite 2/semana do clube ✓ · clube com número sem
+plano recusado ✓. Agendamentos de teste removidos depois.
+
+## Próximos passos
+1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
+   Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está
+   desatualizada). A extensão já captura essa tela.
+2. Conectar o site (front) a essas funções e publicar pra teste.
+3. Painel interno do Carlos (ver fila, agendamentos) — usa `service_role`.
+4. Pagamento (Asaas) — por último.
