@@ -56,6 +56,52 @@ function cabecalhoDe(l: Linha): Coluna[] | null {
   return cols
 }
 
+/**
+ * O eixo do meio da página: o centro dos títulos de seção sozinhos na linha
+ * ("Serviços", "Produtos"), que o sistema centraliza; sem eles, o meio entre
+ * o texto mais à esquerda e o mais à direita do PDF inteiro.
+ */
+function eixoDaPagina(paginas: ItemPdf[][]): { meio: number; folga: number } | null {
+  const todos = paginas.flat().filter((it) => it.str && it.str.trim())
+  if (!todos.length) return null
+  const x0 = Math.min(...todos.map((it) => it.x))
+  const x1 = Math.max(...todos.map((it) => it.x + largura(it)))
+  const folga = Math.max(4, (x1 - x0) * 0.012)
+  const centros: number[] = []
+  for (const itens of paginas) {
+    for (const l of emLinhas(itens)) {
+      if (l.itens.length === 1 && TITULO.test(l.itens[0].str.trim())) centros.push(l.itens[0].x + largura(l.itens[0]) / 2)
+    }
+  }
+  if (centros.length >= 2) {
+    centros.sort((a, b) => a - b)
+    const mediana = centros[Math.floor(centros.length / 2)]
+    // só vale se os títulos estão mesmo centralizados (e não na margem)
+    if (centros.filter((c) => Math.abs(c - mediana) <= folga).length >= centros.length * 0.6 && Math.abs(mediana - (x0 + x1) / 2) <= (x1 - x0) * 0.1) {
+      return { meio: mediana, folga }
+    }
+  }
+  return { meio: (x0 + x1) / 2, folga }
+}
+
+/**
+ * Linhas que são título da página: um texto curto, sem número, centralizado
+ * na página, no topo dela ou logo antes de um título de seção ("Serviços",
+ * "Produtos") ou do cabeçalho de uma tabela.
+ */
+function tituloCentralizado(linhas: Linha[], cab: boolean[], eixo: { meio: number; folga: number } | null): boolean[] {
+  if (!eixo) return linhas.map(() => false)
+  return linhas.map((l, i) => {
+    if (l.itens.length !== 1) return false
+    const it = l.itens[0]
+    const t = it.str.trim()
+    if (!t || t.length > 40 || /\d/.test(t) || TITULO.test(t)) return false
+    if (Math.abs(it.x + largura(it) / 2 - eixo.meio) > eixo.folga) return false
+    const prox = linhas[i + 1]
+    return i <= 1 || (!!prox && (cab[i + 1] || TITULO.test(textoDaLinha(prox))))
+  })
+}
+
 /** Coluna do pedaço: a que mais se sobrepõe a ele; sem sobreposição, a mais perto. */
 function colunaDe(cols: Coluna[], x0: number, x1: number): number {
   let melhor = -1
@@ -131,6 +177,7 @@ export function remontarTabelasPdf(paginas: ItemPdf[][]): TabelaRemontada {
   let juntados = 0
   let divididos = 0
   let atendimentos = 0
+  const eixo = eixoDaPagina(paginas)
 
   for (const itens of paginas) {
     const linhas = emLinhas(itens)
@@ -150,6 +197,12 @@ export function remontarTabelasPdf(paginas: ItemPdf[][]): TabelaRemontada {
       }))
     }
 
+    // Título centralizado na página (o nome do profissional no começo do
+    // bloco ou no topo de cada página): nunca é pedaço de célula. Sem isso,
+    // o nome logo abaixo da última linha de uma tabela era colado no cliente
+    // dela e o bloco seguinte ficava com o profissional anterior.
+    const titulo = tituloCentralizado(linhas, cab, eixo)
+
     // 2. Cada linha só de texto, nas colunas que quebram, vai para a âncora
     //    mais perto (na mesma tabela). Um nome em 4 ou 5 linhas fica até umas
     //    3 alturas de letra longe da linha da data.
@@ -157,7 +210,7 @@ export function remontarTabelasPdf(paginas: ItemPdf[][]): TabelaRemontada {
     const usada = new Set<number>()
     const soTexto = linhas.map((l, i) => {
       const c = colsDa[i]
-      return !!c && !cab[i] && !ancora[i] && !TITULO.test(textoDaLinha(l)) && l.itens.every((it) =>
+      return !!c && !cab[i] && !ancora[i] && !titulo[i] && !TITULO.test(textoDaLinha(l)) && l.itens.every((it) =>
         !/\d,\d{2}\b/.test(it.str) && !!c[colunaDe(c, it.x, it.x + largura(it))]?.texto)
     })
     for (let i = 0; i < linhas.length; i++) {

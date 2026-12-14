@@ -428,10 +428,10 @@ export type ConferenciaVendas = {
 }
 
 /**
- * Confere o relatório com as vendas gravadas. Falta → entra. Passa → sai,
- * mas só nos dias fechados (até ontem): hoje o barbeiro pode ter tocado uma
- * venda cuja comanda ainda não fechou no sistema. Venda gravada depois da
- * leitura do relatório nunca sai.
+ * Confere o relatório com as vendas gravadas. Falta → entra. Passa → sai
+ * nos dias fechados (até ontem). Hoje só sai o que veio de um relatório lido
+ * antes: o barbeiro pode ter tocado uma venda cuja comanda ainda não fechou
+ * no sistema. Venda gravada depois da leitura do relatório nunca sai.
  */
 export function conferirVendas(o: {
   extras: ExtraDoRelatorio[]
@@ -481,7 +481,11 @@ export function conferirVendas(o: {
   const ontem = diaAnterior(o.hojeIso)
   const de = c?.inicio ? (c.inicio > o.desde ? c.inicio : o.desde) : null
   const ate = c?.fim ? (c.fim < ontem ? c.fim : ontem) : null
-  if (c && de && ate && de <= ate) {
+  const temFechados = Boolean(de && ate && de <= ate)
+  // Hoje só sai venda a mais que veio de um relatório lido antes: a que o
+  // barbeiro tocou fica (a comanda pode ainda não ter fechado no sistema).
+  const cobreHoje = Boolean(de && c?.fim && c.fim >= o.hojeIso && de <= o.hojeIso)
+  if (c && de && (temFechados || cobreHoje)) {
     const vistos = new Set(c.vistos)
     const genericos = new Set(o.genericos ?? [])
     const mostraProduto = (o.produtos ?? []).some((p) => vistos.has(p))
@@ -490,12 +494,15 @@ export function conferirVendas(o: {
       const colab = o.colabDoBarbeiro.get(b)
       if (!colab) continue
       barbeiroDoColab.set(colab, b)
-      conferidos.push({ barbeiroId: b, inicio: de, fim: ate })
+      if (temFechados && ate) conferidos.push({ barbeiroId: b, inicio: de, fim: ate })
     }
     for (const [k, lista] of Array.from(gravadas.entries())) {
       const [colab, data, cat] = k.split('|')
       const barbeiroId = barbeiroDoColab.get(colab)
-      if (!barbeiroId || data < de || data > ate) continue
+      if (!barbeiroId) continue
+      const fechado = Boolean(temFechados && ate && data >= de && data <= ate)
+      const hoje = cobreHoje && data === o.hojeIso
+      if (!fechado && !hoje) continue
       if (!vistos.has(cat) && !(genericos.has(cat) && mostraProduto)) {
         naoAchados.add(cat)
         continue
@@ -503,7 +510,7 @@ export function conferirVendas(o: {
       const excesso = lista.length - (noRelatorio.get(k) ?? 0)
       if (excesso <= 0) continue
       const ids = lista
-        .filter((r) => r.criadoEm < o.lidoEm)
+        .filter((r) => r.criadoEm < o.lidoEm && (fechado || r.peloSistema))
         .sort((a, b) => Number(a.peloSistema) - Number(b.peloSistema) || b.criadoEm.localeCompare(a.criadoEm))
         .slice(0, excesso)
         .map((r) => r.id)

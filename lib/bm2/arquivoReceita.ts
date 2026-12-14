@@ -341,6 +341,16 @@ export function aplicarReceita(
   // não ser que seja o nome de alguém da equipe).
   const repeticoes = new Map<string, number>()
   if (soNome) for (const l of linhas) { const k = normalizar(l); repeticoes.set(k, (repeticoes.get(k) ?? 0) + 1) }
+  // ...a não ser também que abra um bloco: o nome logo antes de "Serviços",
+  // "Produtos" ou do cabeçalho da tabela (o profissional que não está na
+  // equipe, como o dono, repete o nome no topo de cada página dele).
+  const abreBloco = new Set<number>()
+  if (soNome) {
+    for (let i = 0; i < linhas.length - 1; i++) {
+      const prox = linhas[i + 1].trim()
+      if (secaoDaLinha(prox) || /^data\b.*\bvalor\b/.test(normalizar(prox))) abreBloco.add(i)
+    }
+  }
 
   const lidas: LinhaLida[] = []
   const semCobertura: string[] = []
@@ -368,7 +378,8 @@ export function aplicarReceita(
   // "TOTAL: 3201,30 | TOTAL LIQ: ... | TOTAL" + "DESCONTADO: 3143,44" na linha de baixo.
   let continuaTotal = 0
 
-  for (const linha of linhas) {
+  for (let iLinha = 0; iLinha < linhas.length; iLinha++) {
+    const linha = linhas[iLinha]
     const celulas = linha.split(SEP).map((c) => c.trim())
     const f = formatoDe(celulas)
     if (f) {
@@ -433,7 +444,7 @@ export function aplicarReceita(
         const t = linha.trim()
         if (celulas.length === 1 && t.length >= 2 && t.length <= 60 && !lerData(t) && !/^\d/.test(t) && !ehTitulo(t)) {
           const daEquipe = !!opts.equipe && !!idDaEquipe(t, opts.equipe)
-          if (daEquipe || (repeticoes.get(normalizar(t)) ?? 0) < 3) {
+          if (daEquipe || (repeticoes.get(normalizar(t)) ?? 0) < 3 || abreBloco.has(iLinha)) {
             if (t !== atual) secao = null
             atual = t
             continue
