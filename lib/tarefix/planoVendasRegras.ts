@@ -102,6 +102,8 @@ export type PontosCampanhaTela = {
   servicos: { id: string; nome: string; pontos: number; hoje: number; mes: number }[]
   /** Pontos do mês nesses serviços. */
   totalMes: number
+  /** Bônus da campanha por assinaturas vendidas no mês (ex.: 10 assinaturas = R$ 200). */
+  bonus?: { meta: number; valor: number; feitas: number } | null
 }
 
 /** Uma venda no extrato do mês. */

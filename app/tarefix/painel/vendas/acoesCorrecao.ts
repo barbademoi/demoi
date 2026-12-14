@@ -7,6 +7,7 @@ import { anoMesDe, hojeSP, mesAnterior } from '@/lib/tarefix/datas'
 import { extrafixLiberado, ICONE_EXTRAFIX, motivoBloqueio } from '@/lib/tarefix/extrafix'
 import { enviar, inscricoesDoColaborador } from '@/lib/tarefix/push'
 import { avisoDeCorrecao, excluirRegistro, registrarVenda } from '@/lib/tarefix/planoVendas'
+import { avisarVendaPelo2 } from '@/lib/bm2/turboAvisos'
 
 /**
  * Vendas › correções do dono: tirar uma venda marcada por engano ou lançar
@@ -19,7 +20,12 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/
 
 async function avisarBarbeiro(colaboradorId: string, msg: { titulo: string; corpo: string }, db: Db) {
   try {
-    const { data: c } = await db.from('colaboradores').select('token_acesso').eq('id', colaboradorId).maybeSingle()
+    const { data: c } = await db.from('colaboradores').select('token_acesso, empresa_id').eq('id', colaboradorId).maybeSingle()
+    // BarberMeta 2.0 com o Turbo: o aviso vai pelo 2.0; quem não ligou lá recebe no app de vendas
+    if (c?.empresa_id) {
+      const pelo2 = await avisarVendaPelo2({ empresaId: c.empresa_id, colaboradorId, chave: `correcao-${colaboradorId}-${Date.now()}`, barbeiro: msg })
+      if (pelo2.barbeiro) return
+    }
     await enviar(await inscricoesDoColaborador(colaboradorId, db), { ...msg, icone: ICONE_EXTRAFIX, url: c?.token_acesso ? `/tarefix/c/${c.token_acesso}` : '/tarefix', tag: `correcao-${Date.now()}` }, db)
   } catch (e) {
     console.error('[tarefix] aviso de correção para o colaborador', e)

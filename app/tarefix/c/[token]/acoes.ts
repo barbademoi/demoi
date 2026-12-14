@@ -11,6 +11,7 @@ import { apagarInscricao, gravarInscricao, type InscricaoNavegador } from '@/lib
 import { avisoDeCorrecao, avisoDeVendaDesfeita, avisosDaVenda, desfazerVenda, registrarVenda } from '@/lib/tarefix/planoVendas'
 import { extrafixLiberado, ICONE_EXTRAFIX, motivoBloqueio } from '@/lib/tarefix/extrafix'
 import type { TarefaDia } from '@/lib/tarefix/tipos'
+import { avisarVendaPelo2 } from '@/lib/bm2/turboAvisos'
 import { diaPassadoValido, montarDiaPassado, montarEstado, travaDoDiaPassado, type Ctx, type DiaPassado, type EstadoHoje } from '@/lib/tarefix/estadoHoje'
 
 const BUCKET = 'tarefix-provas'
@@ -445,9 +446,16 @@ export async function venderPlano(token: string, itemId: string, assinante = fal
     const db = createTarefixAdmin()
     // chave com o id da venda: se ela for desfeita, o aviso é marcado como desfeito
     await db.from('avisos').insert({ empresa_id: ctx.empresa.id, tipo: 'geral', texto: avisos.colaborador ? `${avisos.dono.titulo} ${avisos.dono.corpo} (${ctx.colaborador.nome.split(' ')[0]})` : `${avisos.dono.titulo} ${avisos.dono.corpo}`, link, chave: r.venda.registroId ? `venda:${r.venda.registroId}` : `venda:${ctx.colaborador.id}:${marca}` })
+    // BarberMeta 2.0 com o Turbo: o aviso vai pelos aparelhos do 2.0; quem não ligou lá recebe por aqui
+    const primeiro = ctx.colaborador.nome.split(' ')[0]
+    const pelo2 = await avisarVendaPelo2({
+      empresaId: ctx.empresa.id, colaboradorId: ctx.colaborador.id, chave: r.venda.registroId ?? `${ctx.colaborador.id}-${marca}`,
+      dono: avisos.colaborador ? { titulo: avisos.dono.titulo, corpo: `${avisos.dono.corpo} · ${primeiro}` } : avisos.dono,
+      barbeiro: avisos.colaborador,
+    })
     // tag com o id da venda: o painel mostra se o aviso chegou e deixa reenviar
-    await avisarDonos(ctx.empresa, 'extra', { ...avisos.dono, som: 'caixa', icone: ICONE_EXTRAFIX, url: link, tag: r.venda.registroId ? `venda-${r.venda.registroId}` : `venda-${ctx.colaborador.id}-${marca}` }, true)
-    if (avisos.colaborador) {
+    if (!pelo2.dono) await avisarDonos(ctx.empresa, 'extra', { ...avisos.dono, som: 'caixa', icone: ICONE_EXTRAFIX, url: link, tag: r.venda.registroId ? `venda-${r.venda.registroId}` : `venda-${ctx.colaborador.id}-${marca}` }, true)
+    if (avisos.colaborador && !pelo2.barbeiro) {
       try {
         await enviar(await inscricoesDoColaborador(ctx.colaborador.id, db), { ...avisos.colaborador, icone: ICONE_EXTRAFIX, url: `/tarefix/c/${ctx.colaborador.token_acesso}`, tag: `venda-eu-${marca}` }, db)
       } catch (e) {
@@ -475,7 +483,8 @@ export async function venderDiaAnterior(token: string, itemId: string, data: str
     const aviso = avisoDeCorrecao('esquecida', { titulo: r.venda.titulo, data, comissao: r.venda.valor ?? 0, preco: r.venda.preco, nome: ctx.colaborador.nome, assinante: r.venda.assinante })
     const link = '/tarefix/painel/vendas/mes'
     await db.from('avisos').insert({ empresa_id: ctx.empresa.id, tipo: 'geral', texto: `${aviso.titulo}: ${aviso.corpo}`, link, chave: r.venda.registroId ? `venda:${r.venda.registroId}` : `venda-depois:${ctx.colaborador.id}:${Date.now()}` })
-    await avisarDonos(ctx.empresa, 'extra', { ...aviso, icone: ICONE_EXTRAFIX, url: link, tag: `venda-depois-${r.venda.registroId ?? Date.now()}` })
+    const pelo2 = await avisarVendaPelo2({ empresaId: ctx.empresa.id, colaboradorId: ctx.colaborador.id, chave: `depois-${r.venda.registroId ?? Date.now()}`, dono: aviso })
+    if (!pelo2.dono) await avisarDonos(ctx.empresa, 'extra', { ...aviso, icone: ICONE_EXTRAFIX, url: link, tag: `venda-depois-${r.venda.registroId ?? Date.now()}` })
   }
   return { ok: true, estado: await montarEstado(ctx, false) }
 }
@@ -495,7 +504,8 @@ export async function desfazerPlano(token: string, itemId: string): Promise<Resp
     const { data: original } = await db.from('avisos').select('id, texto').eq('empresa_id', ctx.empresa.id).eq('chave', `venda:${r.desfeita.registroId}`).maybeSingle()
     if (original && !String(original.texto).startsWith('↩️')) await db.from('avisos').update({ texto: `↩️ Desfeita · ${original.texto}` }).eq('id', original.id)
     await db.from('avisos').insert({ empresa_id: ctx.empresa.id, tipo: 'geral', texto: `${aviso.titulo}: ${aviso.corpo}`, link, chave: `venda-desfeita:${r.desfeita.registroId}` })
-    await avisarDonos(ctx.empresa, 'extra', { ...aviso, icone: ICONE_EXTRAFIX, url: link, tag: `venda-desfeita-${r.desfeita.registroId}` })
+    const pelo2 = await avisarVendaPelo2({ empresaId: ctx.empresa.id, colaboradorId: ctx.colaborador.id, chave: `desfeita-${r.desfeita.registroId}`, dono: aviso })
+    if (!pelo2.dono) await avisarDonos(ctx.empresa, 'extra', { ...aviso, icone: ICONE_EXTRAFIX, url: link, tag: `venda-desfeita-${r.desfeita.registroId}` })
   }
   return { ok: true, estado: await montarEstado(ctx, false) }
 }

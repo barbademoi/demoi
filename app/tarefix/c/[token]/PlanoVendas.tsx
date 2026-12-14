@@ -352,6 +352,7 @@ function PontosCampanha({ p, ocupada, aoPonto }: { p: NonNullable<PlanoTela['pon
         {p.totalMes > 0 && <span className="text-xs font-bold text-tf-suave">{p.totalMes.toLocaleString('pt-BR')} pts no mês</span>}
       </div>
       <p className="mt-0.5 text-xs text-tf-suave">Não é venda com preço: cada toque vale pontos na campanha do mês.</p>
+      {p.bonus && <BonusAssinaturas b={p.bonus} />}
       <ul className="mt-1 divide-y divide-tf-borda">
         {p.servicos.map((s) => {
           const ocupado = ocupada === `pt-${s.id}`
@@ -386,6 +387,30 @@ function PontosCampanha({ p, ocupada, aoPonto }: { p: NonNullable<PlanoTela['pon
       </ul>
       {feito && <p className="mt-2 rounded-lg bg-[#D4A017]/15 px-3 py-2 text-xs font-bold">{feito} 🎉</p>}
     </section>
+  )
+}
+
+/** Bônus da campanha por assinaturas vendidas no mês (ex.: 10 = R$ 200). */
+function BonusAssinaturas({ b }: { b: NonNullable<NonNullable<PlanoTela['pontos']>['bonus']> }) {
+  const bateu = b.feitas >= b.meta
+  const falta = Math.max(0, b.meta - b.feitas)
+  const pct = Math.min(100, Math.round((b.feitas / Math.max(1, b.meta)) * 100))
+  const valor = b.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: b.valor % 1 ? 2 : 0 })
+  return (
+    <div className="mt-2 rounded-lg bg-[#D4A017]/15 px-3 py-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-xs font-extrabold">🏆 Bônus de assinaturas</span>
+        <span className="text-xs font-bold">
+          {b.feitas} de {b.meta}
+        </span>
+      </div>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-tf-borda" role="progressbar" aria-valuemin={0} aria-valuemax={b.meta} aria-valuenow={Math.min(b.feitas, b.meta)} aria-label="Assinaturas vendidas no mês">
+        <div className="h-full rounded-full bg-[#D4A017]" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-1.5 text-xs font-semibold">
+        {bateu ? `Bônus garantido: ${valor} 💰` : `${falta === 1 ? 'Falta 1 assinatura' : `Faltam ${falta} assinaturas`} para ganhar ${valor}.`}
+      </p>
+    </div>
   )
 }
 

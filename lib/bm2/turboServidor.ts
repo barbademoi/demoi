@@ -817,15 +817,20 @@ async function avisarBarbeiros(admin: Admin, tf: Tf, barbeariaId: string, eq: Eq
       if (!b) continue
       const { titulo, corpo } = textoDoAviso(m)
       const destino = `barbeiro:${barbeiroId}`
+      let no2 = false
       if (cfg) {
-        await enviarUmaVez({
+        no2 = await enviarUmaVez({
           admin, cfg, barbeariaId, destino, tipo: 'bm2-turbo', marco: `bm2-turbo:${marco}`,
           aparelhos: aparelhos.get(destino) ?? [],
-          mensagem: { titulo, corpo, url: `/b2/${encodeURIComponent(b.link_codigo)}/lancar`, tag: `turbo-${marco}` },
-        }).catch((e: unknown) => console.error('[turbo] aviso 2.0:', e))
+          mensagem: { titulo, corpo, url: `/b2/${encodeURIComponent(b.link_codigo)}/vendas`, tag: `turbo-${marco}` },
+        }).catch((e: unknown) => {
+          console.error('[turbo] aviso 2.0:', e)
+          return false
+        })
       }
+      // quem ainda não ligou os avisos do 2.0 recebe no app de vendas
       const colab = eq.colabDoBarbeiro.get(barbeiroId)
-      const c = colab ? eq.colabs.find((x) => x.id === colab) : null
+      const c = !no2 && colab ? eq.colabs.find((x) => x.id === colab) : null
       if (c) {
         await enviarTarefix(await inscricoesDoColaborador(c.id, tf), { titulo, corpo, url: `/tarefix/c/${c.token_acesso}`, tag: `turbo-${marco}` }, tf)
           .catch((e: unknown) => console.error('[turbo] aviso no app de vendas:', e))
@@ -891,14 +896,18 @@ async function campanhaSoPontos(empresaId: string, colaboradorId: string, hoje: 
   const cache: CacheCampanha = new Map()
   const campanha = await campanhaDoDia(lig.barbeariaId, hoje, admin, cache)
   if (!campanha) return null
-  const { data: c } = await admin.from('campanha').select('quem_lanca').eq('id', campanha.id).maybeSingle()
-  if ((c as { quem_lanca?: string } | null)?.quem_lanca === 'dono') return null
+  const { data: c } = await admin.from('campanha').select('quem_lanca, bonus_assin_qtd, bonus_assin_valor').eq('id', campanha.id).maybeSingle()
+  const cc = c as { quem_lanca?: string; bonus_assin_qtd?: number | null; bonus_assin_valor?: number | string | null } | null
+  if (cc?.quem_lanca === 'dono') return null
+  const meta = Number(cc?.bonus_assin_qtd) || 0
+  const valor = Number(cc?.bonus_assin_valor) || 0
+  const bonus = meta > 0 && valor > 0 ? { meta, valor } : null
   const catalogo = await catalogoDaEmpresa(lig.empresaId, tf)
   const mapa = await mapaDoTurbo(lig, campanha.servicos, catalogo, admin)
   const ligados = servicosLigados(campanha.servicos, mapa)
   const servicos = campanha.servicos.filter((s) => !ligados.has(s.id) && s.pontos > 0)
   const ciclo = cicloDeData(new Date(`${hoje}T12:00:00`), cache.fechamento ?? 1)
-  return { lig, barbeiroId, campanha, servicos, ciclo }
+  return { lig, barbeiroId, campanha, servicos, ciclo, bonus }
 }
 
 /**
@@ -922,7 +931,52 @@ export async function pontosDaCampanhaDoColaborador(empresaId: string, colaborad
       mes: dele.reduce((t, l) => t + (Number(l.quantidade) || 0), 0),
     }
   }).sort((a, b) => b.pontos - a.pontos || a.nome.localeCompare(b.nome))
-  return { servicos, totalMes: servicos.reduce((t, s) => t + s.mes * s.pontos, 0) }
+  return { servicos, totalMes: servicos.reduce((t, s) => t + s.mes * s.pontos, 0), bonus: await bonusDeAssinaturas(admin, c) }
+}
+
+/**
+ * Bônus da campanha por assinaturas (ex.: 10 no mês = R$ 200): conta os
+ * serviços marcados "conta como assinatura" (ou com "assinatura" no nome).
+ */
+async function bonusDeAssinaturas(
+  admin: Admin,
+  c: { barbeiroId: string; campanha: { id: string }; bonus: { meta: number; valor: number } | null },
+): Promise<PontosCampanhaTela['bonus']> {
+  if (!c.bonus) return null
+  const { data: s } = await admin.from('campanha_servicos').select('id, nome, conta_como_assinatura').eq('campanha_id', c.campanha.id)
+  const lista = (s ?? []) as { id: string; nome: string; conta_como_assinatura: boolean | null }[]
+  const marcados = lista.filter((x) => x.conta_como_assinatura === true)
+  const ids = (marcados.length ? marcados : lista.filter((x) => /assinatura/i.test(x.nome))).map((x) => x.id)
+  if (!ids.length) return null
+  const { data } = await admin.from('controle_diario').select('quantidade').eq('barbeiro_id', c.barbeiroId).eq('campanha_id', c.campanha.id).in('servico_id', ids)
+  const feitas = ((data ?? []) as { quantidade: number }[]).reduce((t, l) => t + (Number(l.quantidade) || 0), 0)
+  return { ...c.bonus, feitas }
+}
+
+/** O contrário: o barbeiro (e o link dele) de um colaborador do app de vendas, com o Turbo ligado. */
+export async function barbeiroDoVendedor(empresaId: string, colaboradorId: string): Promise<{ barbeariaId: string; barbeiroId: string | null; codigo: string | null } | null> {
+  const admin = createAdminClient()
+  const lig = await ligacaoDaEmpresa(empresaId, admin)
+  if (!lig?.ativo) return null
+  const eq = await equipeDaLigacao(lig, admin, createTarefixAdmin())
+  const barbeiroId = eq.barbeiroDoColab.get(colaboradorId) ?? null
+  const b = barbeiroId ? eq.barbeiros.find((x) => x.id === barbeiroId) : null
+  return { barbeariaId: lig.barbeariaId, barbeiroId, codigo: b?.link_codigo ?? null }
+}
+
+/**
+ * O barbeiro do BarberMeta 2.0 no app de vendas: com o Turbo ligado, a
+ * empresa e o colaborador casados com ele. Sem isso, null.
+ */
+export async function vendedorDoBarbeiro(barbeariaId: string, barbeiroId: string): Promise<{ empresaId: string; colaboradorId: string; nome: string } | null> {
+  const admin = createAdminClient()
+  const lig = await ligacaoDaBarbearia(barbeariaId, admin)
+  if (!lig?.ativo) return null
+  const tf = createTarefixAdmin()
+  const eq = await equipeDaLigacao(lig, admin, tf)
+  const colab = eq.colabDoBarbeiro.get(barbeiroId)
+  const c = colab ? eq.colabs.find((x) => x.id === colab) : null
+  return c ? { empresaId: lig.empresaId, colaboradorId: c.id, nome: c.nome } : null
 }
 
 /** +1 ou −1 num serviço só de pontos, hoje (lançado pelo barbeiro). */
