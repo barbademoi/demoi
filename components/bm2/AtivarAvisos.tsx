@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icone from './Icone'
-import { ativar, estadoAtual, ehIOS, type EstadoPush } from '@/lib/push/navegador'
-import { chavePublicaAvisos, ligarAvisosDono, ligarAvisosBarbeiro, avisosLigadosAqui } from '@/lib/bm2/inscricaoAvisos'
+import { ativar, estadoAtual, ehIOS, pedirPermissaoNaHora, type EstadoPush } from '@/lib/push/navegador'
+import { chavePublicaAvisos, ligarAvisosDono, ligarAvisosBarbeiro, avisosLigadosAqui, registrarFalhaAvisos } from '@/lib/bm2/inscricaoAvisos'
 
 type Estado = EstadoPush | 'carregando' | 'ligando'
 
@@ -15,6 +15,13 @@ type Estado = EstadoPush | 'carregando' | 'ligando'
 export default function AtivarAvisos({ alvo, codigo, itens }: { alvo: 'dono' | 'barbeiro'; codigo?: string; itens: string[] }) {
   const [estado, setEstado] = useState<Estado>('carregando')
   const [erro, setErro] = useState<string | null>(null)
+  // A chave vem antes do toque: buscar no servidor DEPOIS do toque faz o
+  // iPhone esquecer o gesto e negar o pedido de permissão sem mostrar nada.
+  const chave = useRef<string | null>(null)
+
+  useEffect(() => {
+    chavePublicaAvisos().then((c) => { if ('chave' in c) chave.current = c.chave }).catch(() => {})
+  }, [])
 
   useEffect(() => {
     let vivo = true
@@ -37,15 +44,29 @@ export default function AtivarAvisos({ alvo, codigo, itens }: { alvo: 'dono' | '
     return () => { vivo = false }
   }, [])
 
+  function falhou(msg: string | null, novo: Estado, etapa: string) {
+    setErro(msg)
+    setEstado(novo)
+    registrarFalhaAvisos({ alvo, etapa, erro: msg ?? novo, navegador: navigator.userAgent }).catch(() => {})
+  }
+
   async function ligar() {
     setErro(null)
     setEstado('ligando')
-    const chave = await chavePublicaAvisos()
-    if ('error' in chave) { setErro(chave.error); setEstado('pode-ativar'); return }
-    const r = await ativar(chave.chave)
-    if (!r.ok) { setErro(r.erro ?? null); setEstado(r.estado); return }
+    // Primeiro o pedido de permissão, ainda dentro do toque.
+    const permissao = await pedirPermissaoNaHora()
+    if (permissao === 'denied') { falhou(null, 'bloqueado', 'permissao'); return }
+    if (permissao === 'default') { falhou('O celular não confirmou a permissão. Toque de novo e escolha Permitir.', 'pode-ativar', 'permissao'); return }
+    let publica = chave.current
+    if (!publica) {
+      const c = await chavePublicaAvisos()
+      if ('error' in c) { falhou(c.error, 'pode-ativar', 'chave'); return }
+      publica = c.chave
+    }
+    const r = await ativar(publica)
+    if (!r.ok) { falhou(r.erro ?? null, r.estado, 'inscricao'); return }
     const g = alvo === 'dono' ? await ligarAvisosDono(r.inscricao) : await ligarAvisosBarbeiro(codigo ?? '', r.inscricao)
-    if ('error' in g) { setErro(g.error); setEstado('pode-ativar'); return }
+    if ('error' in g) { falhou(g.error, 'pode-ativar', 'servidor'); return }
     setEstado('ativo')
   }
 
