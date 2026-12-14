@@ -12,7 +12,7 @@ import { Avatar, Erro, Modal, SeloRepeticao } from '@/components/tarefix/ui'
 import { aindaNoPrazo, textoSelo } from '@/lib/tarefix/repeticao'
 import { Termometro } from '@/components/tarefix/Termometro'
 import { escolherMomento, preencher, sortearMensagem, variaveisDa, type Momento } from '@/lib/tarefix/mensagens'
-import { desfazerPlano, venderDiaAnterior, venderPlano } from './acoes'
+import { desfazerPlano, pontoCampanha, venderDiaAnterior, venderPlano } from './acoes'
 import { adiarTarefa, adicionarRapida, ativarPush, chavePush, desativarPush, marcarItem, moverIdeia, recarregar, verDia, desmarcarTarefa, marcarTarefa, prepararUpload, registrarExtra, salvarObservacao } from './acoes'
 import { ativarPushDono, chavePushDono, desativarPushDono } from '@/app/tarefix/painel/acoesPush'
 import { AlgumDia, BarraRapida, Checklist, EtiquetaCategoria, FiltroCategorias, MenuAdiar, ProximosDias, corDe } from './PessoalExtras'
@@ -697,6 +697,7 @@ export function TelaHoje({ token, colaborador, empresa, inicial, linkTarefas, ag
           aoVender={(id, assinante) => rodarPessoal(venderPlano(token, id, assinante), `pv-${id}`)}
           aoDesfazer={(id) => rodarPessoal(desfazerPlano(token, id), `pv-${id}`)}
           aoVenderDia={(id, assinante, data) => rodarPessoal(venderDiaAnterior(token, id, data, assinante), `pv-${id}`)}
+          aoPonto={(id, delta) => rodarPessoal(pontoCampanha(token, id, delta), `pt-${id}`)}
         />
       )}
 

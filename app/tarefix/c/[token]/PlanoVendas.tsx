@@ -17,6 +17,7 @@ export function PlanoVendas({
   aoVender,
   aoDesfazer,
   aoVenderDia,
+  aoPonto,
 }: {
   plano: PlanoTela
   ocupada: string | null
@@ -24,6 +25,8 @@ export function PlanoVendas({
   aoDesfazer: (id: string) => void
   /** venda esquecida: marca num dia anterior (ontem/anteontem) */
   aoVenderDia?: (id: string, assinante: boolean, data: string) => Promise<boolean>
+  /** ponto da campanha que não é venda (cliente novo, assinatura...): +1 ou desfaz o de hoje */
+  aoPonto?: (servicoId: string, delta: 1 | -1) => Promise<boolean> | void
 }) {
   const faltam = plano.itens.filter((i) => i.feitas < i.meta).length
   const [festa, setFesta] = useState<{ valor: number; titulo: string; n: number } | null>(null)
@@ -169,6 +172,10 @@ export function PlanoVendas({
           )
         })}
       </ul>
+      {plano.produtos && plano.produtos.length > 0 && (
+        <Produtos produtos={plano.produtos} ocupada={ocupada} aoVender={(i, assinante) => void vender(i, assinante)} aoDesfazer={aoDesfazer} />
+      )}
+      {plano.pontos && plano.pontos.servicos.length > 0 && aoPonto && <PontosCampanha p={plano.pontos} ocupada={ocupada} aoPonto={aoPonto} />}
       {plano.batidasMes.length > 0 && (
         <p className="border-t border-[#D4A017]/30 px-4 py-3 text-sm font-bold">
           🏆 Meta do mês batida: {plano.batidasMes.map((b) => `${b.titulo} (${b.meta})`).join(', ')}
@@ -188,7 +195,7 @@ function VendaEsquecida({ plano, hoje, ocupada, aoVender }: { plano: PlanoTela; 
   const [dia, setDia] = useState(ontem)
   const [feito, setFeito] = useState<string | null>(null)
   const nomeDia = (d: string) => `${NOMES_DIAS_CURTOS[diaDaSemana(d)]} ${dataCurta(d)}`
-  const itens = plano.itens.filter((i) => i.tipo === 'mes')
+  const itens = [...plano.itens.filter((i) => i.tipo === 'mes'), ...(plano.produtos ?? [])]
   if (!itens.length) return null
   async function marcar(i: PlanoTela['itens'][number], assinante: boolean) {
     setFeito(null)
@@ -250,6 +257,138 @@ function VendaEsquecida({ plano, hoje, ocupada, aoVender }: { plano: PlanoTela; 
   )
 }
 
+/**
+ * Produtos da barbearia (sem meta): ele toca quando vende. A comissão entra no
+ * mês e a venda vira ponto na campanha. Com muitos produtos, tem busca.
+ */
+function Produtos({
+  produtos,
+  ocupada,
+  aoVender,
+  aoDesfazer,
+}: {
+  produtos: NonNullable<PlanoTela['produtos']>
+  ocupada: string | null
+  aoVender: (i: PlanoTela['itens'][number], assinante: boolean) => void
+  aoDesfazer: (id: string) => void
+}) {
+  const [busca, setBusca] = useState('')
+  const sem = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const lista = busca.trim() ? produtos.filter((p) => sem(p.titulo).includes(sem(busca.trim()))) : produtos
+  const vendidosMes = produtos.reduce((t, p) => t + p.feitas, 0)
+  return (
+    <details className="mx-3 mb-3 rounded-xl bg-tf-card px-3 py-2 text-sm" open={produtos.some((p) => p.hoje > 0)}>
+      <summary className="cursor-pointer select-none py-1 font-bold">
+        🧴 Vendeu um produto?
+        <span className="font-semibold text-tf-suave"> · {produtos.length} produto{produtos.length === 1 ? '' : 's'}{vendidosMes ? ` · ${vendidosMes} vendido${vendidosMes === 1 ? '' : 's'} no mês` : ''}</span>
+      </summary>
+      <p className="mt-0.5 text-xs text-tf-suave">Toque no produto que você vendeu. A comissão entra no seu mês e o ponto vai para a campanha. Quando o dono sobe o relatório do sistema, tudo é conferido.</p>
+      {produtos.length > 8 && (
+        <input
+          type="search"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Procurar produto"
+          aria-label="Procurar produto"
+          className="mt-2 min-h-[44px] w-full rounded-xl border border-tf-borda bg-tf-fundo px-3 text-sm"
+        />
+      )}
+      <ul className="mt-1 divide-y divide-tf-borda">
+        {lista.map((i) => {
+          const ocupado = ocupada === `pv-${i.id}`
+          return (
+            <li key={i.id} className="py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="block font-semibold leading-snug">{i.titulo}</span>
+                  <span className="block text-xs text-tf-suave">
+                    {i.preco ? reaisC(i.preco) : 'preço do sistema'}
+                    {!!i.valor && <b className="text-[#0E7A3B]"> · {reaisC(i.valor)} no seu bolso</b>}
+                    {i.feitas > 0 && ` · ${i.feitas} no mês`}
+                  </span>
+                </span>
+                <span className="flex shrink-0 gap-1.5">
+                  <button type="button" disabled={ocupado} onClick={() => aoVender(i, false)} className="min-h-[40px] rounded-full bg-[#0E7A3B] px-3 text-xs font-extrabold text-white disabled:opacity-50">
+                    {ocupado ? '…' : '+1 vendi'}
+                  </button>
+                  {i.assinante && (
+                    <button type="button" disabled={ocupado} onClick={() => aoVender(i, true)} className="min-h-[40px] rounded-full border-2 border-[#0E7A3B] px-2.5 text-xs font-extrabold text-[#0E7A3B] disabled:opacity-50">
+                      +1 assinante
+                    </button>
+                  )}
+                </span>
+              </div>
+              {i.hoje > 0 && (
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => window.confirm(`Desfazer a última venda de ${i.titulo} hoje?\n\nUse só se marcou por engano. O dono é avisado.`) && aoDesfazer(i.id)}
+                  className="mt-1 text-xs font-bold text-tf-suave underline"
+                >
+                  Desfazer a última de hoje ({i.hoje})
+                </button>
+              )}
+            </li>
+          )
+        })}
+        {!lista.length && <li className="py-2 text-xs text-tf-suave">Nenhum produto com esse nome.</li>}
+      </ul>
+    </details>
+  )
+}
+
+/** Itens da campanha que valem só pontos (cliente novo, assinatura vendida, marketing...). */
+function PontosCampanha({ p, ocupada, aoPonto }: { p: NonNullable<PlanoTela['pontos']>; ocupada: string | null; aoPonto: (servicoId: string, delta: 1 | -1) => Promise<boolean> | void }) {
+  const [feito, setFeito] = useState<string | null>(null)
+  async function somar(s: NonNullable<PlanoTela['pontos']>['servicos'][number]) {
+    setFeito(null)
+    const ok = await aoPonto(s.id, 1)
+    if (ok !== false) setFeito(`+${s.pontos} pontos: ${s.nome}`)
+  }
+  return (
+    <section className="mx-3 mb-3 rounded-xl bg-tf-card px-3 py-3 text-sm">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-extrabold">⭐ Pontos da campanha</h3>
+        {p.totalMes > 0 && <span className="text-xs font-bold text-tf-suave">{p.totalMes.toLocaleString('pt-BR')} pts no mês</span>}
+      </div>
+      <p className="mt-0.5 text-xs text-tf-suave">Não é venda com preço: cada toque vale pontos na campanha do mês.</p>
+      <ul className="mt-1 divide-y divide-tf-borda">
+        {p.servicos.map((s) => {
+          const ocupado = ocupada === `pt-${s.id}`
+          return (
+            <li key={s.id} className="py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="block font-semibold leading-snug">{s.nome}</span>
+                  <span className="block text-xs text-tf-suave">
+                    <b className="text-[#B8860B]">{s.pontos.toLocaleString('pt-BR')} pts</b> cada
+                    {s.mes > 0 && ` · ${s.mes} no mês`}
+                    {s.hoje > 0 && ` · ${s.hoje} hoje`}
+                  </span>
+                </span>
+                <button type="button" disabled={ocupado} onClick={() => void somar(s)} className="min-h-[40px] shrink-0 rounded-full bg-[#D4A017] px-3 text-xs font-extrabold text-black disabled:opacity-50">
+                  {ocupado ? '…' : '+1'}
+                </button>
+              </div>
+              {s.hoje > 0 && (
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => window.confirm(`Desfazer o último ${s.nome} de hoje?`) && void aoPonto(s.id, -1)}
+                  className="mt-1 text-xs font-bold text-tf-suave underline"
+                >
+                  Desfazer o último de hoje
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {feito && <p className="mt-2 rounded-lg bg-[#D4A017]/15 px-3 py-2 text-xs font-bold">{feito} 🎉</p>}
+    </section>
+  )
+}
+
 /** Extrato do mês: cada venda, o valor e a comissão (o mesmo que o dono vê no fechamento). */
 function MeuExtrato({ e }: { e: Extrato }) {
   const dias = Array.from(new Set(e.linhas.map((l) => l.data)))
@@ -282,6 +421,7 @@ function MeuExtrato({ e }: { e: Extrato }) {
                         {l.assinante && <span className="ml-1 text-xs font-bold text-tf-suave">· assinante{l.desconto ? ` −${l.desconto.toLocaleString('pt-BR')}%` : ''}</span>}
                         {l.depois && <span className="ml-1 text-xs font-bold text-tf-suave">· marcada depois</span>}
                         {l.peloDono && <span className="ml-1 text-xs font-bold text-tf-suave">· pelo dono</span>}
+                        {l.peloSistema && <span className="ml-1 text-xs font-bold text-tf-suave">· do sistema</span>}
                       </span>
                       <span className="shrink-0 text-right text-xs text-tf-suave">
                         {reaisC(l.preco)} · <b className="text-[#0E7A3B]">{l.estimado ? '≈ ' : ''}{reaisC(l.comissao)}</b>

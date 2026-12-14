@@ -27,8 +27,8 @@ export async function lerConfig(colaboradorId: string, db: Db): Promise<ConfigPl
   return (data as ConfigPlano | null) ?? null
 }
 
-export type RegistroGravado = { id: string; item_id: string; data: string; criado_em: string; preco: number | string | null; comissao: number | string | null; assinante: boolean; desconto_pct: number | string | null; pelo_dono: boolean }
-export const CAMPOS_REGISTRO = 'id, item_id, data, criado_em, preco, comissao, assinante, desconto_pct, pelo_dono'
+export type RegistroGravado = { id: string; item_id: string; data: string; criado_em: string; preco: number | string | null; comissao: number | string | null; assinante: boolean; desconto_pct: number | string | null; pelo_dono: boolean; pelo_sistema?: boolean }
+export const CAMPOS_REGISTRO = 'id, item_id, data, criado_em, preco, comissao, assinante, desconto_pct, pelo_dono, pelo_sistema'
 
 /** Vendas do mês (de `hoje`) do colaborador. */
 export async function lerRegistrosMes(colaboradorId: string, hoje: string, db: Db) {

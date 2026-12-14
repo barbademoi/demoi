@@ -115,6 +115,7 @@ export function Fechamento({ anoMes, barbeiros, ate, ultimoDia }: { anoMes: stri
                               {l.assinante && <span className="text-xs text-tf-suave"> · assinante</span>}
                               {l.depois && <span className="text-xs text-tf-suave"> · marcada depois</span>}
                               {l.peloDono && <span className="text-xs text-tf-suave"> · pelo dono</span>}
+                              {l.peloSistema && <span className="text-xs text-tf-suave"> · do sistema</span>}
                             </span>
                             <span className="shrink-0 text-xs text-tf-suave">
                               {reais(l.preco)} · <b className="text-[#0E7A3B]">{reais(l.comissao)}</b>

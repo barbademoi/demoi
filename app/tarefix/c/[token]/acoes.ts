@@ -500,6 +500,20 @@ export async function desfazerPlano(token: string, itemId: string): Promise<Resp
   return { ok: true, estado: await montarEstado(ctx, false) }
 }
 
+/**
+ * Ponto da campanha que não é venda (cliente novo, assinatura vendida,
+ * marketing...): +1 ou desfaz o último de hoje. Só no BarberMeta 2.0 com o
+ * Turbo ligado; o ponto entra na campanha do barbeiro.
+ */
+export async function pontoCampanha(token: string, servicoId: string, delta: 1 | -1): Promise<Resposta> {
+  const ctx = await contexto(token)
+  if ('ok' in ctx) return ctx
+  if (ctx.colaborador.eh_dono) return { ok: false, erro: 'Só a equipe lança pontos por aqui.' }
+  const { somarPontoCampanha } = await import('@/lib/bm2/turboServidor')
+  const r = await somarPontoCampanha(ctx.empresa.id, ctx.colaborador.id, String(servicoId), delta === -1 ? -1 : 1, hojeSP())
+  return r.ok ? { ok: true, estado: await montarEstado(ctx, false) } : { ok: false, erro: r.erro, estado: await montarEstado(ctx, false) }
+}
+
 /* ====================================================================== */
 /* Checklist (qualquer colaborador) e Meu dia (só o do próprio dono)       */
 /* ====================================================================== */

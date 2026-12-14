@@ -106,7 +106,8 @@ export async function POST(request: Request) {
       console.error('[bm2] visitas do arquivo:', e)
     }
     try {
-      vendas = await prepararExtrasDoRelatorio(b.id, linhas, tipos, equipe, hojeIso)
+      const entidades = (arquivo && arquivo.tipo !== 'pdf' ? arquivo.resumos ?? [] : []).flatMap((r) => r.entidades)
+      vendas = await prepararExtrasDoRelatorio(b.id, linhas, tipos, equipe, hojeIso, entidades)
     } catch (e) {
       console.error('[turbo] extras do arquivo:', e)
     }

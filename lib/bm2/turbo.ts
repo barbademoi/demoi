@@ -68,6 +68,9 @@ export type ServicoCampanha = { id: string; nome: string; pontos: number }
 
 const ehServicoDeProduto = (nome: string) => tokens(nome).some((t) => mesmoToken(t, 'produto') || mesmoToken(t, 'produtos'))
 
+/** O produto genérico do catálogo ("Produto vendido"): recebe o produto que não tem nome no catálogo. */
+export const ehProdutoGenerico = (c: Pick<ItemCatalogo, 'nome' | 'natureza'>) => c.natureza === 'produto' && ehServicoDeProduto(c.nome)
+
 /**
  * Em que serviço da campanha cada extra do catálogo pontua. Produto vai para
  * o serviço "Produto vendido" (ou o que tiver "produto" no nome). Sem nada
@@ -94,7 +97,7 @@ export function servicoDoExtra(extra: ItemCatalogo, servicos: ServicoCampanha[])
  */
 export function extraDoItem(item: string, tipo: TipoItem | null | undefined, catalogo: ItemCatalogo[]): ItemCatalogo | null {
   const candidatos = tipo === 'produto'
-    ? catalogo.filter((c) => c.natureza === 'produto')
+    ? catalogo.filter((c) => c.natureza === 'produto' && !ehProdutoGenerico(c))
     : catalogo.filter((c) => c.natureza !== 'produto')
   const melhorPara = (nome: string) => {
     let m: ItemCatalogo | null = null
@@ -119,8 +122,173 @@ export function extraDoItem(item: string, tipo: TipoItem | null | undefined, cat
   }
   if (inteiro.m && inteiro.nota >= PARECIDO_MINIMO) return inteiro.m
   // Produto sem nome no catálogo: cai no produto genérico ("Produto vendido").
-  if (tipo === 'produto') return candidatos.find((c) => ehServicoDeProduto(c.nome)) ?? null
+  if (tipo === 'produto') return catalogo.find(ehProdutoGenerico) ?? null
   return null
+}
+
+// ── Produtos do relatório ───────────────────────────────────────────────────
+
+const ehProdutoDaLinha = (l: LinhaLida, tipos: Map<string, TipoItem>) => (l.tipo ?? tipos.get(normalizar(l.item)) ?? null) === 'produto'
+const centavos = (v: number) => Math.round(v * 100) / 100
+/** Nome do produto como o sistema escreve, sem espaços sobrando (até 80 letras). */
+const nomeDoProduto = (s: string) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
+
+/**
+ * Tira do nome do produto o nome do profissional que o PDF grudou nele
+ * ("Carlos Demôi Pomada Demôi" → "Pomada Demôi"). Só tira quando o que sobra
+ * é outro produto do mesmo relatório: "Pomada Demôi" (marca da casa) fica.
+ */
+export function limparProdutos(linhas: LinhaLida[], tipos: Map<string, TipoItem>, nomesEquipe: string[]): LinhaLida[] {
+  const chaves = new Set<string>()
+  for (const l of linhas) if (l.item && ehProdutoDaLinha(l, tipos)) chaves.add(normalizar(nomeDoProduto(l.item)))
+  const nomes = Array.from(new Set(nomesEquipe.map((n) => normalizar(n)).filter((n) => n.length >= 3))).sort((a, b) => b.length - a.length)
+  const limpo = new Map<string, string>()
+  for (const k of Array.from(chaves)) {
+    for (const n of nomes) {
+      const sem = k.startsWith(`${n} `) ? k.slice(n.length + 1) : k.endsWith(` ${n}`) ? k.slice(0, -n.length - 1) : null
+      if (sem && sem !== k && chaves.has(sem)) { limpo.set(k, sem); break }
+    }
+  }
+  if (!limpo.size) return linhas
+  return linhas.map((l) => {
+    if (!l.item || !ehProdutoDaLinha(l, tipos)) return l
+    const nome = nomeDoProduto(l.item)
+    const alvo = limpo.get(normalizar(nome))
+    if (!alvo) return l
+    // a palavra do jeito que o sistema escreve, sem o nome do profissional
+    const palavras = nome.split(' ')
+    for (let i = 0; i < palavras.length; i++) {
+      for (let j = palavras.length; j > i; j--) {
+        const pedaco = palavras.slice(i, j).join(' ')
+        if (normalizar(pedaco) === alvo) return { ...l, item: pedaco }
+      }
+    }
+    return l
+  })
+}
+
+/**
+ * Os produtos que o relatório mostra e o catálogo ainda não tem: nome (como o
+ * sistema escreve mais vezes) e o preço mais comum. Produto com nome parecido
+ * no catálogo (nota 0,75 ou mais) já existe.
+ */
+export function produtosNovosDoRelatorio(linhas: LinhaLida[], tipos: Map<string, TipoItem>, catalogo: ItemCatalogo[], max = 80): { nome: string; preco: number | null }[] {
+  const existentes = catalogo.filter((c) => c.natureza === 'produto' && !ehProdutoGenerico(c))
+  const grupos = new Map<string, { nomes: Map<string, number>; precos: Map<number, number> }>()
+  for (const l of linhas) {
+    if (!l.item || !ehProdutoDaLinha(l, tipos)) continue
+    const nome = nomeDoProduto(l.item)
+    const k = normalizar(nome)
+    if (k.length < 2 || !/[a-z]/.test(k)) continue
+    if (existentes.some((c) => parecido(nome, c.nome) >= 0.75)) continue
+    const g = grupos.get(k) ?? { nomes: new Map(), precos: new Map() }
+    g.nomes.set(nome, (g.nomes.get(nome) ?? 0) + 1)
+    const v = centavos(l.valor)
+    if (v > 0) g.precos.set(v, (g.precos.get(v) ?? 0) + 1)
+    grupos.set(k, g)
+  }
+  const maisVezes = <T,>(m: Map<T, number>): T | null => {
+    let melhor: T | null = null
+    let n = 0
+    for (const [v, q] of Array.from(m.entries())) if (q > n) { n = q; melhor = v }
+    return melhor
+  }
+  const novos: { nome: string; preco: number | null }[] = []
+  for (const g of Array.from(grupos.values())) {
+    const nome = maisVezes(g.nomes)
+    if (!nome) continue
+    // nomes quase iguais (uma letra a mais) viram um só
+    if (novos.some((n) => parecido(n.nome, nome) >= 0.9)) continue
+    novos.push({ nome, preco: maisVezes(g.precos) })
+  }
+  return novos.sort((a, b) => a.nome.localeCompare(b.nome)).slice(0, max)
+}
+
+/** Uma linha do quadro de resumo do relatório (por profissional). */
+export type EntidadeResumo = { nome: string; valores: Partial<Record<'servicos' | 'produtos' | 'assinaturas' | 'bruto' | 'comissao', number | null>> }
+
+/**
+ * A comissão dos produtos em %: a que o catálogo já usa nos produtos; sem
+ * isso, a do quadro do relatório, numa linha só de produtos (ex.: "Demôi":
+ * produtos R$ 105, comissão R$ 21 → 20%). Sem nenhum dos dois: null (o dono
+ * põe no catálogo). O BarberMeta não inventa comissão.
+ */
+export function pctDosProdutos(catalogo: (ItemCatalogo & { comissao_pct?: number | string | null })[], entidades: EntidadeResumo[] = []): number | null {
+  const vezes = new Map<number, number>()
+  for (const c of catalogo) {
+    if (c.natureza !== 'produto' || ehProdutoGenerico(c)) continue
+    const p = Number(c.comissao_pct)
+    if (c.comissao_pct === null || c.comissao_pct === undefined || c.comissao_pct === '' || !Number.isFinite(p) || p <= 0) continue
+    vezes.set(p, (vezes.get(p) ?? 0) + 1)
+  }
+  if (vezes.size) return Array.from(vezes.entries()).sort((a, b) => b[1] - a[1])[0][0]
+  for (const e of entidades) {
+    const prod = Number(e.valores.produtos ?? 0)
+    const serv = Number(e.valores.servicos ?? 0)
+    const ass = Number(e.valores.assinaturas ?? 0)
+    const com = Number(e.valores.comissao ?? 0)
+    if (!(prod > 0) || serv > 0.004 || ass > 0.004 || !(com > 0)) continue
+    const pct = Math.round((com / prod) * 1000) / 10
+    if (pct >= 1 && pct <= 60) return pct
+  }
+  return null
+}
+
+/** Cliente do clube na linha (o sistema escreve "assinatura", "clube"...). */
+const ehDoClube = (l: LinhaLida, tipos: Map<string, TipoItem>) =>
+  (l.tipo ?? tipos.get(normalizar(l.item)) ?? null) === 'assinatura' || /\b(assinatura|assinante|clube)\b/i.test(l.item ?? '')
+
+/**
+ * O valor de cada produto como o sistema paga a comissão. Nas linhas o
+ * produto aparece com o preço cheio; no quadro de resumo, já sem o desconto do
+ * clube. A diferença de cada barbeiro sai dos produtos de clientes do clube
+ * (ou de todos, se não der para saber quem é do clube), na mesma proporção,
+ * e o último centavo acerta no maior: a soma fica igual ao quadro.
+ * Devolve o valor líquido por posição da linha (só onde muda).
+ */
+export function liquidoDosProdutos(
+  linhas: LinhaLida[],
+  tipos: Map<string, TipoItem>,
+  equipe: { id: string; nome: string }[],
+  quadro: Map<string, number>,
+): Map<number, number> {
+  const clube = new Set<string>()
+  for (const l of linhas) {
+    if (!ehDoClube(l, tipos)) continue
+    const cliente = (l.visita ?? '').split('|')[1]
+    if (cliente) clube.add(cliente)
+  }
+  const porBarbeiro = new Map<string, number[]>()
+  linhas.forEach((l, i) => {
+    if (!l.prof || !(l.valor > 0) || !ehProdutoDaLinha(l, tipos)) return
+    const b = idDaEquipe(l.prof, equipe)
+    if (!b) return
+    const lista = porBarbeiro.get(b) ?? []
+    lista.push(i)
+    porBarbeiro.set(b, lista)
+  })
+  const out = new Map<number, number>()
+  for (const [b, idx] of Array.from(porBarbeiro.entries())) {
+    const alvo = quadro.get(b)
+    if (alvo === undefined || !(alvo > 0)) continue
+    const total = centavos(idx.reduce((t, i) => t + linhas[i].valor, 0))
+    const desconto = centavos(total - alvo)
+    // só desconto (o quadro menor que as linhas) e até metade do valor
+    if (desconto <= 0.004 || desconto > total / 2) continue
+    const doClube = idx.filter((i) => clube.has((linhas[i].visita ?? '').split('|')[1] ?? ''))
+    const somaClube = doClube.reduce((t, i) => t + linhas[i].valor, 0)
+    const alvos = doClube.length && somaClube + 0.004 >= desconto && desconto / somaClube <= 0.5 ? doClube : idx
+    const base = alvos.reduce((t, i) => t + linhas[i].valor, 0)
+    const fator = 1 - desconto / base
+    for (const i of alvos) out.set(i, centavos(linhas[i].valor * fator))
+    const soma = centavos(idx.reduce((t, i) => t + (out.get(i) ?? linhas[i].valor), 0))
+    const resto = centavos(alvo - soma)
+    if (resto !== 0) {
+      const maior = alvos.reduce((m, i) => (linhas[i].valor > linhas[m].valor ? i : m), alvos[0])
+      out.set(maior, centavos((out.get(maior) ?? linhas[maior].valor) + resto))
+    }
+  }
+  return out
 }
 
 /** Uma venda de extra achada no relatório: barbeiro, dia, extra e quantas. */
@@ -138,9 +306,12 @@ export function extrasDasLinhas(
   catalogo: ItemCatalogo[],
   hojeIso: string,
   desdeIso: string,
+  /** Valor líquido do produto por posição da linha (sem o desconto do clube). */
+  liquidos?: Map<number, number>,
 ): ExtraDoRelatorio[] {
   const por = new Map<string, ExtraDoRelatorio>()
-  for (const l of linhas) {
+  for (let i = 0; i < linhas.length; i++) {
+    const l = linhas[i]
     if (!l.prof || !l.item || l.valor < 0) continue
     const tipo = l.tipo ?? tipos.get(normalizar(l.item)) ?? null
     if (tipo === 'ignorar' || tipo === 'assinatura') continue
@@ -153,7 +324,7 @@ export function extrasDasLinhas(
     const k = `${barbeiroId}|${data}|${extra.id}`
     const v = por.get(k) ?? { barbeiroId, data, catalogoId: extra.id, quantidade: 0, valores: [] }
     v.quantidade += 1
-    v.valores.push(Math.round(l.valor * 100) / 100)
+    v.valores.push(Math.round((liquidos?.get(i) ?? l.valor) * 100) / 100)
     por.set(k, v)
   }
   return Array.from(por.values()).sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0))
@@ -270,6 +441,10 @@ export function conferirVendas(o: {
   desde: string
   hojeIso: string
   lidoEm: string
+  /** Produto genérico ("Produto vendido"): sai quando o relatório traz o produto com nome. */
+  genericos?: string[]
+  /** Todos os produtos do catálogo (para saber se o relatório mostra produto). */
+  produtos?: string[]
 }): ConferenciaVendas {
   const chave = (colab: string, data: string, cat: string) => `${colab}|${data}|${cat}`
   const gravadas = new Map<string, RegistroVenda[]>()
@@ -308,6 +483,8 @@ export function conferirVendas(o: {
   const ate = c?.fim ? (c.fim < ontem ? c.fim : ontem) : null
   if (c && de && ate && de <= ate) {
     const vistos = new Set(c.vistos)
+    const genericos = new Set(o.genericos ?? [])
+    const mostraProduto = (o.produtos ?? []).some((p) => vistos.has(p))
     const barbeiroDoColab = new Map<string, string>()
     for (const b of c.barbeiros) {
       const colab = o.colabDoBarbeiro.get(b)
@@ -319,7 +496,7 @@ export function conferirVendas(o: {
       const [colab, data, cat] = k.split('|')
       const barbeiroId = barbeiroDoColab.get(colab)
       if (!barbeiroId || data < de || data > ate) continue
-      if (!vistos.has(cat)) {
+      if (!vistos.has(cat) && !(genericos.has(cat) && mostraProduto)) {
         naoAchados.add(cat)
         continue
       }
@@ -350,4 +527,95 @@ export function pontoConferido(
     return { acao: 'gravar', quantidade: vendas }
   }
   return existente ? { acao: 'apagar' } : { acao: 'manter' }
+}
+
+// ── Valor e comissão iguais ao relatório ────────────────────────────────────
+
+/** Uma venda gravada com os valores (para acertar com o relatório). */
+export type RegistroComValor = RegistroVenda & {
+  peloDono: boolean
+  preco: number | null
+  comissao: number | null
+  assinante: boolean
+  descontoPct: number
+}
+/** O que o catálogo diz do item: preço cheio e a comissão (em % ou em R$ fixo). */
+export type ValorDoCatalogo = { preco: number | null; pct: number | null; fixa: number | null; produto: boolean }
+export type AcertoValor = { id: string; preco: number; comissao: number; assinante: boolean; desconto_pct: number; pelo_dono: boolean }
+
+/**
+ * Deixa cada venda com o valor do relatório: o preço que o cliente pagou
+ * (com o desconto do clube) e a comissão desse valor, pela regra do catálogo
+ * (% ou R$ fixo). O BarberMeta não calcula comissão por conta própria: usa a
+ * do catálogo do dono. Nos produtos, o último centavo acerta no maior, para a
+ * comissão somar igual à do sistema.
+ *
+ * Linha do relatório que custa bem mais que o extra (um combo "Corte +
+ * Lanbena") não muda o valor da venda. Venda que o barbeiro tocou depois da
+ * leitura só é usada se faltar venda antiga para casar.
+ */
+export function acertarValores(o: {
+  extras: ExtraDoRelatorio[]
+  registros: RegistroComValor[]
+  colabDoBarbeiro: Map<string, string>
+  catalogo: Map<string, ValorDoCatalogo>
+  desde: string
+  hojeIso: string
+  lidoEm: string
+}): AcertoValor[] {
+  const grupos = new Map<string, RegistroComValor[]>()
+  for (const r of o.registros) {
+    if (!r.catalogoId) continue
+    const k = `${r.colaboradorId}|${r.data}|${r.catalogoId}`
+    const l = grupos.get(k) ?? []
+    l.push(r)
+    grupos.set(k, l)
+  }
+  type Par = { r: RegistroComValor; v: number; cat: ValorDoCatalogo; colab: string; comissao: number }
+  const pares: Par[] = []
+  for (const e of o.extras) {
+    if (e.data < o.desde || e.data > o.hojeIso) continue
+    const colab = o.colabDoBarbeiro.get(e.barbeiroId)
+    const cat = o.catalogo.get(e.catalogoId)
+    if (!colab || !cat) continue
+    const lista = (grupos.get(`${colab}|${e.data}|${e.catalogoId}`) ?? []).slice().sort((a, b) => {
+      const ea = Number(a.criadoEm < o.lidoEm || a.peloSistema)
+      const eb = Number(b.criadoEm < o.lidoEm || b.peloSistema)
+      return eb - ea || (b.preco ?? 0) - (a.preco ?? 0) || a.criadoEm.localeCompare(b.criadoEm)
+    })
+    const valores = e.valores.slice().sort((a, b) => b - a)
+    for (let i = 0; i < Math.min(lista.length, valores.length); i++) {
+      const v = centavos(valores[i])
+      if (!(v > 0)) continue
+      if (cat.preco !== null && cat.preco > 0 && v > cat.preco * 1.3 + 0.004) continue // combo: o valor não é só do extra
+      const comissao = cat.pct !== null ? centavos((v * cat.pct) / 100) : cat.fixa !== null ? cat.fixa : lista[i].comissao ?? 0
+      pares.push({ r: lista[i], v, cat, colab, comissao })
+    }
+  }
+  // produtos: a comissão soma igual à do sistema (o último centavo no maior)
+  const porPct = new Map<string, Par[]>()
+  for (const p of pares) {
+    if (!p.cat.produto || p.cat.pct === null) continue
+    const k = `${p.colab}|${p.cat.pct}`
+    porPct.set(k, [...(porPct.get(k) ?? []), p])
+  }
+  for (const lista of Array.from(porPct.values())) {
+    const pct = lista[0].cat.pct as number
+    const ideal = centavos((lista.reduce((t, p) => t + p.v, 0) * pct) / 100)
+    const resto = centavos(ideal - lista.reduce((t, p) => t + p.comissao, 0))
+    if (resto !== 0) {
+      const maior = lista.reduce((m, p) => (p.v > m.v ? p : m), lista[0])
+      maior.comissao = centavos(maior.comissao + resto)
+    }
+  }
+  const out: AcertoValor[] = []
+  for (const p of pares) {
+    const cheio = p.cat.preco
+    const desconto = cheio !== null && cheio > p.v + 0.004 ? Math.min(99.99, centavos((1 - p.v / cheio) * 100)) : 0
+    const a: AcertoValor = { id: p.r.id, preco: p.v, comissao: p.comissao, assinante: desconto > 0, desconto_pct: desconto, pelo_dono: p.r.peloSistema ? false : p.r.peloDono }
+    const igual = (x: number | null, y: number) => x !== null && Math.abs(x - y) < 0.005
+    if (igual(p.r.preco, a.preco) && igual(p.r.comissao, a.comissao) && p.r.assinante === a.assinante && igual(p.r.descontoPct, a.desconto_pct) && p.r.peloDono === a.pelo_dono) continue
+    out.push(a)
+  }
+  return out
 }

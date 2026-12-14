@@ -166,6 +166,15 @@ export async function montarEstado({ colaborador, empresa }: Ctx, gerar: boolean
   }
 
   const vendas = colaborador.eh_dono || !extrafixLiberado(empresa) ? null : await carregarPlano(colaborador.id, hoje, db, empresa.id)
+  // BarberMeta 2.0 (Turbo ligado): os itens da campanha que valem só pontos (cliente novo, assinatura...)
+  if (vendas) {
+    try {
+      const { pontosDaCampanhaDoColaborador } = await import('@/lib/bm2/turboServidor')
+      vendas.pontos = await pontosDaCampanhaDoColaborador(empresa.id, colaborador.id, hoje)
+    } catch (e) {
+      console.error('[turbo] pontos na tela de vendas:', e)
+    }
+  }
 
   return {
     hoje,

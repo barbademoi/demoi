@@ -79,16 +79,19 @@ export async function salvarLancamentoV2(
     console.error('[turbo] extras do lançamento:', e)
     return null
   })
-  if (extras && extras.barbeiros > 0) {
+  if (extras && (extras.barbeiros > 0 || extras.acertadas > 0)) {
     const partes: string[] = []
     if (extras.novas > 0) partes.push(`${extras.novas} ${extras.novas === 1 ? 'venda de extra entrou' : 'vendas de extras entraram'}`)
     if (extras.tiradas > 0) partes.push(`${extras.tiradas} ${extras.tiradas === 1 ? 'saiu porque não está' : 'saíram porque não estão'} no relatório`)
-    const quem = `${extras.barbeiros} ${extras.barbeiros === 1 ? 'barbeiro recebeu' : 'barbeiros receberam'} o aviso no celular`
+    const valores = extras.acertadas > 0
+      ? ` ${extras.acertadas} ${extras.acertadas === 1 ? 'venda ficou' : 'vendas ficaram'} com o valor e a comissão do relatório.`
+      : ''
+    const quem = extras.barbeiros > 0 ? ` e ${extras.barbeiros} ${extras.barbeiros === 1 ? 'barbeiro recebeu' : 'barbeiros receberam'} o aviso no celular` : ''
     comemoracoes = [
       ...comemoracoes,
       partes.length
-        ? `🚀 ${NOME_TURBO} conferido com o relatório: ${partes.join(' e ')}. Os pontos da campanha acertaram e ${quem}.`
-        : `🚀 ${NOME_TURBO} conferido com o relatório: os pontos da campanha acertaram com as vendas e ${quem}.`,
+        ? `🚀 ${NOME_TURBO} conferido com o relatório: ${partes.join(' e ')}. Os pontos da campanha acertaram${quem}.${valores}`
+        : `🚀 ${NOME_TURBO} conferido com o relatório: os pontos da campanha acertaram com as vendas${quem}.${valores}`,
     ]
   }
 

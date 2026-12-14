@@ -14,22 +14,27 @@
  *    dias a partir de `desde`: o passado não muda.
  *
  * Nada aqui calcula comissão do BarberMeta. O valor gravado em cada venda é
- * o mesmo que o app de vendas já gravava (preço e comissão do catálogo).
+ * o mesmo que o app de vendas já gravava (preço e comissão do catálogo); com o
+ * relatório do sistema, o preço é o que o cliente pagou e a comissão segue a
+ * regra do catálogo do dono (igual à do sistema).
  */
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { cicloDeData } from '@/lib/ciclo'
-import { valorDaVenda, type CatalogoValor } from '@/lib/tarefix/planoVendasRegras'
+import { valorDaVenda, type CatalogoValor, type PontosCampanhaTela } from '@/lib/tarefix/planoVendasRegras'
+import { camposParaPlano, type ItemCatalogo as LinhaCatalogo } from '@/lib/tarefix/catalogoRegras'
 import { configPush } from '@/lib/push/config'
 import { enviar as enviarTarefix, inscricoesDoColaborador } from '@/lib/tarefix/push'
 import { aparelhosBm2, enviarUmaVez } from './avisosServidor'
 import { casarPorNome } from './fase3Regras'
 import { empresaDoDono } from './fase3'
-import type { LinhaLida, TipoItem } from './arquivoReceita'
+import { idDaEquipe, type LinhaLida, type TipoItem } from './arquivoReceita'
 import { normalizar } from './arquivoPartes'
 import {
-  NOME_TURBO, chaveServico, conferirVendas, coberturaDoRelatorio, extrasDasLinhas, listaDeVendas, pontoConferido, pontoDoDia, servicoDoExtra,
-  type CoberturaDoRelatorio, type ConferenciaVendas, type ExtraDoRelatorio, type ItemCatalogo, type RegistroVenda, type ServicoCampanha,
+  NOME_TURBO, acertarValores, chaveServico, conferirVendas, coberturaDoRelatorio, ehProdutoGenerico, extrasDasLinhas, limparProdutos, liquidoDosProdutos, listaDeVendas,
+  pctDosProdutos, pontoConferido, pontoDoDia, produtosNovosDoRelatorio, servicoDoExtra,
+  type CoberturaDoRelatorio, type ConferenciaVendas, type EntidadeResumo, type ExtraDoRelatorio, type ItemCatalogo, type RegistroComValor, type RegistroVenda,
+  type ServicoCampanha, type ValorDoCatalogo,
 } from './turbo'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -125,11 +130,20 @@ async function campanhaDoDia(barbeariaId: string, data: string, admin: Admin, ca
   return out
 }
 
-type Catalogo = (ItemCatalogo & CatalogoValor & { ativo: boolean })[]
+type Catalogo = (ItemCatalogo & CatalogoValor & { ativo: boolean; rapido?: boolean | null; frase?: string | null })[]
+
+const CAMPOS_CATALOGO = 'id, nome, natureza, preco, comissao_pct, comissao, incluso_clube, ativo, ordem, rapido, frase'
 
 async function catalogoDaEmpresa(empresaId: string, tf: Tf): Promise<Catalogo> {
-  const { data } = await tf.from('extrafix_catalogo').select('id, nome, natureza, preco, comissao_pct, comissao, incluso_clube, ativo, ordem').eq('empresa_id', empresaId).order('ordem')
+  const { data } = await tf.from('extrafix_catalogo').select(CAMPOS_CATALOGO).eq('empresa_id', empresaId).order('ordem')
   return (data ?? []) as Catalogo
+}
+
+const numOuNull = (v: unknown) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+
+/** O que o catálogo diz de cada item: preço cheio e comissão (% ou R$). */
+function valoresDoCatalogo(catalogo: Catalogo): Map<string, ValorDoCatalogo> {
+  return new Map(catalogo.map((c) => [c.id, { preco: numOuNull(c.preco), pct: numOuNull(c.comissao_pct), fixa: numOuNull(c.comissao), produto: c.natureza === 'produto' }]))
 }
 
 /**
@@ -419,7 +433,8 @@ export async function ajustarVendasDoDia(t: TurboDoDia, barbeiroId: string, data
     const desejado = Math.max(0, Math.min(99, Math.round(Number(q.quantidade) || 0)))
     const diff = desejado - doServico.length
     if (diff > 0) {
-      const extra = extras.find((e) => e.ativo) ?? extras[0]
+      // ponto de "produto" lançado à mão: vai para o produto genérico (o relatório troca pelo produto certo)
+      const extra = extras.find((e) => e.ativo && ehProdutoGenerico(e)) ?? extras.find((e) => e.ativo) ?? extras[0]
       const item = await itemDoPlano(tf, t.lig, t.colaboradorId, extra)
       if (!item) continue
       const v = valorDe(extra, item)
@@ -465,6 +480,73 @@ async function garantirProdutoGenerico(tf: Tf, lig: Ligacao, catalogo: Catalogo)
   return [...catalogo, data as Catalogo[number]]
 }
 
+/**
+ * Cada produto que o relatório mostra entra no catálogo do Turbo (nome e
+ * preço do sistema; comissão em % igual à dos outros produtos ou à do quadro
+ * do relatório). Assim o barbeiro lança o produto certo e a conferência casa
+ * produto por produto.
+ */
+async function garantirProdutosDoRelatorio(tf: Tf, lig: Ligacao, catalogo: Catalogo, linhas: LinhaLida[], tipos: Map<string, TipoItem>, entidades: EntidadeResumo[]): Promise<Catalogo> {
+  const todos = await catalogoDaEmpresa(lig.empresaId, tf)
+  const novos = produtosNovosDoRelatorio(linhas, tipos, todos)
+  if (!novos.length) return catalogo
+  const pct = pctDosProdutos(todos, entidades)
+  const ordem = Math.max(500, ...todos.map((c) => Number(c.ordem) || 0)) + 1
+  const { data, error } = await tf.from('extrafix_catalogo').insert(novos.map((n, k) => ({
+    empresa_id: lig.empresaId, nome: n.nome, natureza: 'produto', preco: n.preco, comissao_pct: pct, comissao: null,
+    rapido: false, ativo: true, ordem: ordem + k,
+  }))).select(CAMPOS_CATALOGO)
+  if (error) {
+    console.error('[turbo] produtos do relatório:', error)
+    return catalogo
+  }
+  return [...catalogo, ...((data ?? []) as Catalogo)]
+}
+
+/**
+ * Os produtos do catálogo na tela de vendas de cada barbeiro, sem meta: ele
+ * toca quando vende, a comissão conta e vira ponto na campanha. Produto que o
+ * dono já pôs no plano dele (com meta) fica como está.
+ */
+async function produtosNosPlanos(tf: Tf, lig: Ligacao, eq: Equipe, catalogo: Catalogo): Promise<number> {
+  const produtos = catalogo.filter((c) => c.ativo && c.natureza === 'produto' && !ehProdutoGenerico(c))
+  const colabs = eq.colabs.map((c) => c.id)
+  if (!produtos.length || !colabs.length) return 0
+  const { data: tem } = await tf.from('plano_vendas_itens').select('id, colaborador_id, catalogo_id, ativo, meta_mes, sem_meta')
+    .in('colaborador_id', colabs).in('catalogo_id', produtos.map((p) => p.id))
+  const existentes = (tem ?? []) as { id: string; colaborador_id: string; catalogo_id: string; ativo: boolean; meta_mes: number | null; sem_meta: boolean }[]
+  const ja = new Set(existentes.map((i) => `${i.colaborador_id}|${i.catalogo_id}`))
+  // o item escondido que a conferência criou (sem meta, pausado) passa a aparecer
+  const acordar = existentes.filter((i) => !i.ativo && i.meta_mes === null).map((i) => i.id)
+  if (acordar.length) await tf.from('plano_vendas_itens').update({ ativo: true, sem_meta: true }).in('id', acordar)
+  const linhas = colabs.flatMap((colab) => produtos
+    .filter((p) => !ja.has(`${colab}|${p.id}`))
+    .map((p, k) => ({
+      ...camposParaPlano(p as unknown as LinhaCatalogo), empresa_id: lig.empresaId, colaborador_id: colab, catalogo_id: p.id,
+      tipo: 'mes', dias_semana: [], meta_mes: null, ativo: true, ordem: 900 + k, sem_meta: true,
+    })))
+  for (let i = 0; i < linhas.length; i += 500) {
+    const { error } = await tf.from('plano_vendas_itens').insert(linhas.slice(i, i + 500))
+    if (error) {
+      console.error('[turbo] produtos nos planos:', error)
+      break
+    }
+  }
+  return linhas.length + acordar.length
+}
+
+/** O produto de cada barbeiro no quadro de resumo do relatório (já sem o desconto do clube). */
+function produtosDoQuadro(entidades: EntidadeResumo[], equipe: { id: string; nome: string }[]): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const e of entidades) {
+    const v = Number(e.valores.produtos ?? 0)
+    if (!(v > 0)) continue
+    const id = idDaEquipe(e.nome, equipe)
+    if (id) out.set(id, Math.round(((out.get(id) ?? 0) + v) * 100) / 100)
+  }
+  return out
+}
+
 /** O que fica guardado entre a leitura do relatório e o dono salvar. */
 type Pendente = { extras: ExtraDoRelatorio[]; cobertura?: CoberturaDoRelatorio; hojeIso?: string; lidoEm?: string }
 
@@ -477,9 +559,12 @@ async function conferir(lig: Ligacao, eq: Equipe, tf: Tf, p: Pendente, lidoEm: s
   const barbeiros = new Set([...p.extras.map((e) => e.barbeiroId), ...(p.cobertura?.barbeiros ?? [])])
   const colabs = Array.from(barbeiros).map((b) => eq.colabDoBarbeiro.get(b)).filter((c): c is string => Boolean(c))
   const registros = validas.length ? await registrosDoPeriodo(tf, colabs, validas[0], validas[validas.length - 1]) : []
+  const catalogo = await catalogoDaEmpresa(lig.empresaId, tf)
   return conferirVendas({
     extras: p.extras, registros, cobertura: p.cobertura ?? null, colabDoBarbeiro: eq.colabDoBarbeiro,
     desde: lig.desde, hojeIso, lidoEm,
+    genericos: catalogo.filter(ehProdutoGenerico).map((c) => c.id),
+    produtos: catalogo.filter((c) => c.natureza === 'produto').map((c) => c.id),
   })
 }
 
@@ -494,25 +579,34 @@ export async function prepararExtrasDoRelatorio(
   tipos: Map<string, TipoItem>,
   equipe: { id: string; nome: string }[],
   hojeIso: string,
+  /** Quadro de resumo do relatório (por profissional), quando tem. */
+  entidades: EntidadeResumo[] = [],
 ): Promise<ResumoExtras | null> {
   const admin = createAdminClient()
   const lig = await ligacaoDaBarbearia(barbeariaId, admin)
   if (!lig?.ativo) return null
+  // nome do profissional grudado no nome do produto (PDF): sai
+  linhas = limparProdutos(linhas, tipos, [...equipe.map((e) => e.nome), ...entidades.map((e) => e.nome)])
   const tf = createTarefixAdmin()
-  const todos = await catalogoDaEmpresa(lig.empresaId, tf)
+  let todos = await catalogoDaEmpresa(lig.empresaId, tf)
   let catalogo = todos.filter((c) => c.ativo)
+  const eq = await equipeDaLigacao(lig, admin, tf)
   const temProduto = linhas.some((l) => (l.tipo ?? tipos.get(normalizar(l.item))) === 'produto')
+  let liquidos: Map<number, number> | undefined
   if (temProduto) {
     const campanha = await campanhaDoDia(barbeariaId, hojeIso, admin)
     if (campanha?.servicos.some((s) => /produto/i.test(chaveServico(s.nome)))) catalogo = await garantirProdutoGenerico(tf, lig, catalogo)
+    catalogo = await garantirProdutosDoRelatorio(tf, lig, catalogo, linhas, tipos, entidades)
+    todos = [...todos, ...catalogo.filter((c) => !todos.some((t) => t.id === c.id))]
+    await produtosNosPlanos(tf, lig, eq, catalogo).catch((e: unknown) => console.error('[turbo] produtos nos planos:', e))
+    liquidos = liquidoDosProdutos(linhas, tipos, equipe, produtosDoQuadro(entidades, equipe))
   }
-  const extras = extrasDasLinhas(linhas, tipos, equipe, catalogo, hojeIso, lig.desde)
+  const extras = extrasDasLinhas(linhas, tipos, equipe, catalogo, hojeIso, lig.desde, liquidos)
   const cobertura = coberturaDoRelatorio(linhas, tipos, equipe, catalogo, hojeIso)
   const lidoEm = new Date().toISOString()
   const pendente: Pendente = { extras, cobertura, hojeIso, lidoEm }
   await admin.from('bm2_vendas_pendentes').upsert({ barbearia_id: barbeariaId, dados: pendente, criado_em: lidoEm }, { onConflict: 'barbearia_id' })
 
-  const eq = await equipeDaLigacao(lig, admin, tf)
   const conf = await conferir(lig, eq, tf, pendente, lidoEm, hojeIso)
   const nomes = new Map(todos.map((c) => [c.id, c.nome]))
   return {
@@ -536,7 +630,7 @@ type Mudancas = { entrou: { nome: string; quantidade: number }[]; saiu: { nome: 
  * falta entra, o que passa sai (até ontem), os pontos da campanha acertam e
  * cada barbeiro recebe o aviso do que mudou.
  */
-export async function aplicarExtrasPendentes(barbeariaId: string): Promise<{ novas: number; tiradas: number; barbeiros: number } | null> {
+export async function aplicarExtrasPendentes(barbeariaId: string): Promise<{ novas: number; tiradas: number; barbeiros: number; acertadas: number } | null> {
   const admin = createAdminClient()
   const { data: linha } = await admin.from('bm2_vendas_pendentes').select('dados, criado_em').eq('barbearia_id', barbeariaId).maybeSingle()
   if (!linha) return null
@@ -574,7 +668,7 @@ export async function aplicarExtrasPendentes(barbeariaId: string): Promise<{ nov
     if (!item) continue
     const linhas = e.valores.map((valor) => {
       const v = valorDe(extra, item, valor)
-      return { empresa_id: lig.empresaId, colaborador_id: colab, item_id: item.id, data: e.data, preco: v.preco, comissao: v.comissao, assinante: false, desconto_pct: 0, pelo_dono: true, pelo_sistema: true }
+      return { empresa_id: lig.empresaId, colaborador_id: colab, item_id: item.id, data: e.data, preco: v.preco, comissao: v.comissao, assinante: false, desconto_pct: 0, pelo_dono: false, pelo_sistema: true }
     })
     const { error } = await tf.from('plano_vendas_registros').insert(linhas)
     if (error) {
@@ -596,8 +690,17 @@ export async function aplicarExtrasPendentes(barbeariaId: string): Promise<{ nov
       continue
     }
     const m = doBarbeiro(s.barbeiroId)
-    m.saiu.push({ nome: extra?.nome ?? 'extra', quantidade: s.ids.length })
+    // o produto genérico só troca de nome (vira o produto do relatório): não vira aviso de "saiu"
+    if (!extra || !ehProdutoGenerico(extra)) m.saiu.push({ nome: extra?.nome ?? 'extra', quantidade: s.ids.length })
     m.dias.add(s.data)
+  }
+
+  // Valor e comissão de cada venda iguais aos do relatório (o que o sistema paga).
+  let acertadas = 0
+  try {
+    acertadas = await acertarValoresDoRelatorio(lig, eq, tf, p, catalogo, lidoEm, hojeIso)
+  } catch (e) {
+    console.error('[turbo] valores do relatório:', e)
   }
 
   // Pontos: nos dias conferidos o ponto acompanha as vendas; nos outros, a regra de sempre.
@@ -628,7 +731,58 @@ export async function aplicarExtrasPendentes(barbeariaId: string): Promise<{ nov
     novas: avisar.reduce((t, [, m]) => t + soma(m.entrou), 0),
     tiradas: avisar.reduce((t, [, m]) => t + soma(m.saiu), 0),
     barbeiros: avisar.length,
+    acertadas,
   }
+}
+
+/** Grava preço e comissão do relatório nas vendas do período (só as que mudam). Devolve quantas mudaram. */
+async function acertarValoresDoRelatorio(lig: Ligacao, eq: Equipe, tf: Tf, p: Pendente, catalogo: Catalogo, lidoEm: string, hojeIso: string): Promise<number> {
+  const datas = p.extras.map((e) => e.data).filter((d) => d >= lig.desde && d <= hojeIso).sort()
+  if (!datas.length) return 0
+  const colabs = Array.from(new Set(p.extras.map((e) => eq.colabDoBarbeiro.get(e.barbeiroId)).filter((c): c is string => Boolean(c))))
+  const registros = await registrosComValor(tf, colabs, datas[0], datas[datas.length - 1])
+  const acertos = acertarValores({
+    extras: p.extras, registros, colabDoBarbeiro: eq.colabDoBarbeiro, catalogo: valoresDoCatalogo(catalogo),
+    desde: lig.desde, hojeIso, lidoEm,
+  })
+  let n = 0
+  for (let i = 0; i < acertos.length; i += 20) {
+    const feitos = await Promise.all(acertos.slice(i, i + 20).map(async (a) => {
+      const { error } = await tf.from('plano_vendas_registros')
+        .update({ preco: a.preco, comissao: a.comissao, assinante: a.assinante, desconto_pct: a.desconto_pct, pelo_dono: a.pelo_dono })
+        .eq('id', a.id).eq('empresa_id', lig.empresaId)
+      if (error) console.error('[turbo] acertar valor:', error)
+      return !error
+    }))
+    n += feitos.filter(Boolean).length
+  }
+  return n
+}
+
+/** As vendas do período com preço, comissão e quem lançou (para acertar com o relatório). */
+async function registrosComValor(tf: Tf, colaboradores: string[], de: string, ate: string): Promise<RegistroComValor[]> {
+  if (colaboradores.length === 0 || de > ate) return []
+  type Linha = { id: string; item_id: string; colaborador_id: string; data: string; criado_em: string; pelo_sistema: boolean | null; pelo_dono: boolean | null; preco: string | number | null; comissao: string | number | null; assinante: boolean | null; desconto_pct: string | number | null }
+  const lista: Linha[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await tf.from('plano_vendas_registros').select('id, item_id, colaborador_id, data, criado_em, pelo_sistema, pelo_dono, preco, comissao, assinante, desconto_pct')
+      .in('colaborador_id', colaboradores).gte('data', de).lte('data', ate).order('id').range(desde, desde + 999)
+    if (error) throw new Error(`vendas do período: ${error.message}`)
+    const pagina = (data ?? []) as Linha[]
+    lista.push(...pagina)
+    if (pagina.length < 1000) break
+  }
+  const ids = Array.from(new Set(lista.map((r) => r.item_id)))
+  const catDoItem = new Map<string, string | null>()
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data: itens } = await tf.from('plano_vendas_itens').select('id, catalogo_id').in('id', ids.slice(i, i + 200))
+    for (const it of (itens ?? []) as { id: string; catalogo_id: string | null }[]) catDoItem.set(it.id, it.catalogo_id)
+  }
+  return lista.map((r) => ({
+    id: r.id, colaboradorId: r.colaborador_id, data: r.data, catalogoId: catDoItem.get(r.item_id) ?? null,
+    criadoEm: r.criado_em, peloSistema: Boolean(r.pelo_sistema), peloDono: Boolean(r.pelo_dono),
+    preco: numOuNull(r.preco), comissao: numOuNull(r.comissao), assinante: Boolean(r.assinante), descontoPct: numOuNull(r.desconto_pct) ?? 0,
+  }))
 }
 
 function diaSeguinte(iso: string): string {
@@ -723,4 +877,76 @@ export async function trocarServicoDoExtra(barbeariaId: string, catalogoId: stri
     { onConflict: 'barbearia_id,catalogo_id' },
   )
   return !error
+}
+
+// ── Pontos da campanha na tela de vendas ────────────────────────────────────
+
+/** O barbeiro, a campanha de hoje e os serviços que não vêm das vendas (só pontos). */
+async function campanhaSoPontos(empresaId: string, colaboradorId: string, hoje: string, admin: Admin, tf: Tf) {
+  const lig = await ligacaoDaEmpresa(empresaId, admin)
+  if (!lig?.ativo) return null
+  const eq = await equipeDaLigacao(lig, admin, tf)
+  const barbeiroId = eq.barbeiroDoColab.get(colaboradorId)
+  if (!barbeiroId) return null
+  const cache: CacheCampanha = new Map()
+  const campanha = await campanhaDoDia(lig.barbeariaId, hoje, admin, cache)
+  if (!campanha) return null
+  const { data: c } = await admin.from('campanha').select('quem_lanca').eq('id', campanha.id).maybeSingle()
+  if ((c as { quem_lanca?: string } | null)?.quem_lanca === 'dono') return null
+  const catalogo = await catalogoDaEmpresa(lig.empresaId, tf)
+  const mapa = await mapaDoTurbo(lig, campanha.servicos, catalogo, admin)
+  const ligados = servicosLigados(campanha.servicos, mapa)
+  const servicos = campanha.servicos.filter((s) => !ligados.has(s.id) && s.pontos > 0)
+  const ciclo = cicloDeData(new Date(`${hoje}T12:00:00`), cache.fechamento ?? 1)
+  return { lig, barbeiroId, campanha, servicos, ciclo }
+}
+
+/**
+ * Os serviços da campanha que não têm preço (cliente novo, assinatura
+ * vendida, marketing...): aparecem na tela de vendas do barbeiro valendo só
+ * pontos. Só com o Turbo ligado e quando o barbeiro pode lançar.
+ */
+export async function pontosDaCampanhaDoColaborador(empresaId: string, colaboradorId: string, hoje: string): Promise<PontosCampanhaTela | null> {
+  const admin = createAdminClient()
+  const tf = createTarefixAdmin()
+  const c = await campanhaSoPontos(empresaId, colaboradorId, hoje, admin, tf)
+  if (!c || !c.servicos.length) return null
+  const { data } = await admin.from('controle_diario').select('data, servico_id, quantidade')
+    .eq('barbeiro_id', c.barbeiroId).eq('campanha_id', c.campanha.id).in('servico_id', c.servicos.map((s) => s.id))
+  const linhas = (data ?? []) as { data: string; servico_id: string; quantidade: number }[]
+  const servicos = c.servicos.map((s) => {
+    const dele = linhas.filter((l) => l.servico_id === s.id)
+    return {
+      id: s.id, nome: s.nome, pontos: s.pontos,
+      hoje: dele.filter((l) => l.data === hoje).reduce((t, l) => t + (Number(l.quantidade) || 0), 0),
+      mes: dele.reduce((t, l) => t + (Number(l.quantidade) || 0), 0),
+    }
+  }).sort((a, b) => b.pontos - a.pontos || a.nome.localeCompare(b.nome))
+  return { servicos, totalMes: servicos.reduce((t, s) => t + s.mes * s.pontos, 0) }
+}
+
+/** +1 ou −1 num serviço só de pontos, hoje (lançado pelo barbeiro). */
+export async function somarPontoCampanha(empresaId: string, colaboradorId: string, servicoId: string, delta: 1 | -1, hoje: string): Promise<{ ok: true } | { ok: false; erro: string }> {
+  const admin = createAdminClient()
+  const tf = createTarefixAdmin()
+  const c = await campanhaSoPontos(empresaId, colaboradorId, hoje, admin, tf)
+  if (!c) return { ok: false, erro: 'A campanha de pontos não está aberta para você lançar.' }
+  if (!c.servicos.some((s) => s.id === servicoId)) return { ok: false, erro: 'Este item não está na campanha deste mês.' }
+  const { data: ex } = await admin.from('controle_diario').select('id, quantidade')
+    .eq('barbeiro_id', c.barbeiroId).eq('data', hoje).eq('servico_id', servicoId).maybeSingle()
+  const atual = Number((ex as { quantidade?: number } | null)?.quantidade ?? 0) || 0
+  const nova = Math.max(0, Math.min(99, atual + delta))
+  if (nova === atual) return delta < 0 ? { ok: false, erro: 'Hoje não tem nada lançado aqui para desfazer.' } : { ok: true }
+  if (nova === 0) {
+    const { error } = await admin.from('controle_diario').delete().eq('barbeiro_id', c.barbeiroId).eq('data', hoje).eq('servico_id', servicoId)
+    if (error) return { ok: false, erro: 'Não consegui desfazer. Tente de novo.' }
+  } else {
+    const { error } = await admin.from('controle_diario').upsert({
+      barbeiro_id: c.barbeiroId, campanha_id: c.campanha.id, data: hoje, servico_id: servicoId, quantidade: nova, lancado_por: 'barbeiro',
+    }, { onConflict: 'barbeiro_id,data,servico_id' })
+    if (error) return { ok: false, erro: 'Não consegui lançar. Tente de novo.' }
+    // lançou o dia: o alerta de "não pontuou" some
+    await admin.from('dias_sem_pontuacao').delete().eq('barbeiro_id', c.barbeiroId).eq('data', hoje)
+  }
+  return { ok: true }
 }
