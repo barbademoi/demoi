@@ -1,0 +1,112 @@
+# Como o Agenda Serviço funciona (Barbearia Demôi)
+
+> Notas de engenharia reversa do painel do Agenda Serviço (agendas.link), feitas
+> a partir de capturas do próprio painel da Demôi. Servem de base para o sistema
+> de agendamento próprio. **Não** são a API deles (que não foi liberada) — é só o
+> entendimento das **regras** do negócio, pra replicar o comportamento certo.
+>
+> Este arquivo registra o MODELO (regras e percentuais), não números de
+> faturamento. Os valores reais ficam no painel do Agenda Serviço / BarberMeta.
+>
+> Marcações: ✅ = conferido com os números reais do painel · ❓ = a confirmar.
+
+## 1. Visão geral
+
+- Plataforma atual: **agendas.link**, link público `agendas.link/barbademoi`.
+- Equipe: 8 barbeiros + **Carlos** (dono, também atende).
+- Expediente: **08:30 às 19:00**. Blocos de "Almoço", "Reunião" e avulsos
+  bloqueiam horários. Grade de 15 em 15 minutos.
+- O faturamento vem de **3 fontes**: Serviços, Produtos e Assinaturas (clube).
+
+## 2. Comissão ✅
+
+Conferido no centavo com o relatório de uma quinzena.
+
+Cada fonte é dividida entre o **profissional** e a **casa**:
+
+| Fonte | Profissional | Casa |
+|---|---|---|
+| **Serviço** (corte, barba avulsa…) | 50% | 50% |
+| **Produto** (pomada, shampoo…) | 20% | 80% |
+| **Assinatura / clube** (ver §3) | 50% | 50% |
+
+- Os percentuais de serviço são **configuráveis por serviço** (a maioria em 50%,
+  alguns em 0%). Abas de configuração: Comissões · Taxas · Serviços ·
+  Planos/Pacotes, com "Herdar regra" e "Replicar" (aplicar a todos).
+- O **dono (Carlos)** não tira comissão de funcionário: fica com **100%** do que
+  ele mesmo produz.
+- No relatório: **"Faturamento bruto"** = soma das 3 fontes; a linha de comissão
+  é o que o profissional recebe; **"Saldos"** é a parte da casa (não é desconto
+  de taxa — é o complemento da comissão). Ex.: no produto, profissional 20% +
+  casa 80% = 100%.
+
+Exemplo do modelo (números redondos, só pra ilustrar a conta):
+serviços R$ 1.000 → R$ 500 pro profissional; produto R$ 100 → R$ 20; a fatia de
+assinatura do mês (ver §3) também entra a 50%.
+
+## 3. Clube / assinatura — "distribui por hora" ✅
+
+Este é o ponto central e o mais importante pro sistema novo.
+
+- O dinheiro do clube **não fica com quem vendeu a mensalidade**. Todo o valor
+  recebido do clube no período vira um bolo.
+- Esse bolo é convertido num **valor por hora**:
+  `valor_hora = total recebido do clube ÷ horas de clube atendidas`.
+  (No período que observamos deu ~R$ 57/hora — mas o número muda a cada período.)
+- Cada barbeiro recebe `valor_hora × horas de clube que ele atendeu`. Quem atende
+  mais clube, leva uma fatia maior. Sobre essa fatia incide a comissão de 50%.
+- Por isso, na agenda, os serviços de clube aparecem **R$ 0,00** no atendimento:
+  o cliente já pagou a mensalidade; o rateio acontece depois, por hora.
+
+### Planos do clube (preços públicos, no link de assinatura)
+
+| Plano | Preço/mês | Visibilidade |
+|---|---|---|
+| Cabelo (ILIMITADO) | R$ 79,90 | Para todos |
+| Barba (ILIMITADO) | R$ 84,90 | Para todos |
+| Cabelo+Barba (ILIMITADO) | R$ 129,90 | Para todos |
+| PAC. CABELO E BARBA CH | R$ 109,90 | Somente com link |
+
+Serviços do clube: CABELO CLUBE, BARBA CLUBE, CABELO + BARBA CLUBE.
+
+### Cobrança recorrente (AS Pay)
+
+- Avisos automáticos por WhatsApp: **5 dias antes**, **no dia** do vencimento e
+  quando o **cartão é recusado**. Mandam link de pagamento + opção de PIX.
+- Painel de recebimento: recebidos / a receber / vencidos / inadimplentes /
+  novos / encerrados.
+- É a parte que, no sistema próprio, um dia seria feita por um gateway
+  (ex.: Asaas). **Por ora a cobrança continua no Agenda Serviço.**
+
+## 4. Regras de agendamento (Preferências) ✅
+
+- **Cancelamento pelo cliente:** permitido, 0 min de antecedência.
+- **Remarcação pelo cliente:** permitida, 0 min de antecedência.
+- **Horários disponíveis:** mostrados sem antecedência mínima.
+- Cliente consegue cancelar/remarcar sozinho pelo login dele (avulso ou
+  assinante).
+
+## 5. Produtos (referência)
+
+Linha de produtos vendida no balcão (pomada, balm, body splash, shampoo,
+leav-in, minoxidil etc.). Comissão do barbeiro em produto: **20%**.
+
+## 6. O que o site próprio precisa resolver (observado)
+
+1. **Reconhecer o cliente pelo WhatsApp** logo na entrada: assinante vê os
+   serviços do plano dele; avulso segue o fluxo normal.
+2. **Fechar a brecha do clube:** hoje o assinante com 2 agendamentos ativos
+   consegue burlar marcando como "avulso". O site deve barrar: limite de **2
+   agendamentos de clube por 7 dias** pelo telefone (DDD + 8 últimos dígitos,
+   por causa de cadastros antigos sem o 9).
+3. **Fila de espera:** hoje é feita **na mão** (anotações tipo "colocar depois
+   das 19h"). O site automatiza: sem horário → cliente entra na fila → Carlos vê
+   no painel interno e chama pelo WhatsApp.
+
+## 7. A confirmar com o Carlos ❓
+
+- **Taxas de cartão** (aba "Taxas" do relatório): como entram na conta.
+- **Horários/turnos por barbeiro** (tela Funcionamento): cada um começa/termina
+  em horário diferente? Almoço fixo?
+- Se o **valor-hora** do clube é calculado por mês fechado ou pelo período do
+  relatório.
