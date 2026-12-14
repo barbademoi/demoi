@@ -21,8 +21,10 @@ type ItemNovo = { href: string; rotulo: string; detalhe: string; icone: NomeIcon
 
 const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
   {
-    titulo: 'Vendas e rotina',
+    titulo: 'Campanha, vendas e rotina',
     itens: [
+      { href: '/v2/campanha', rotulo: 'Campanha de pontos', detalhe: 'O que vale ponto, prêmios, bônus e regras do mês', icone: 'trofeu' },
+      { href: '/v2/pontos', rotulo: 'Pontos da equipe', detalhe: 'Ranking com prêmios, correções e fechar o mês', icone: 'grafico' },
       { href: '/v2/extrafix', rotulo: NOME_TURBO, detalhe: 'Vendas de extras de cada barbeiro, que já viram pontos na campanha', icone: 'foguete' },
       { href: '/v2/extrafix/turbo', rotulo: 'Pontos do Turbo', detalhe: 'Em que serviço da campanha cada extra pontua', icone: 'trofeu' },
       { href: '/v2/tarefix', rotulo: NOME_TAREFAS, detalhe: 'Rotina e tarefas da equipe, com lembrete no celular', icone: 'missao' },
@@ -61,12 +63,9 @@ const GRUPOS: { titulo: string; itens: ItemNovo[] }[] = [
 ]
 
 const ATALHOS: { href: string; rotulo: string; icone: NomeIcone }[] = [
-  { href: '/dashboard?v1=1', rotulo: 'Campanha de pontos (botão no painel)', icone: 'trofeu' },
   { href: '/dashboard/lancamento-diario', rotulo: 'Lançamento completo (comandas do dia)', icone: 'calendario' },
   { href: '/dashboard/feedback-cliente', rotulo: 'Feedback dos clientes', icone: 'estrela' },
   { href: '/dashboard/brindoleta', rotulo: 'Brindoleta', icone: 'presente' },
-  { href: '/dashboard/historico-lancamentos', rotulo: 'Histórico de lançamentos', icone: 'grafico' },
-  { href: '/dashboard?v1=1', rotulo: 'Fechar o mês (botão no painel)', icone: 'ok' },
 ]
 
 

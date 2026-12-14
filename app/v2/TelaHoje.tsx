@@ -196,7 +196,7 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
                     </li>
                   ))}
                 </ol>
-                <Link href="/dashboard?v1=1" className="mt-3 inline-block text-[13px] font-semibold text-b2-ouro-texto">Abrir a campanha</Link>
+                <Link href="/v2/pontos" className="mt-3 inline-block text-[13px] font-semibold text-b2-ouro-texto">Ver os pontos da equipe</Link>
               </div>
             )}
             {p.premiacao && p.premiacao.jaGarantido > 0 && (
