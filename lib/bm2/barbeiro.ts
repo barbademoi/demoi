@@ -10,6 +10,7 @@
  * Nada aqui escreve no banco.
  */
 import { cicloAtual, hojeBrasil } from '@/lib/ciclo'
+import { turboLigado } from './ferramentas'
 import { carregarBaseDoCiclo, carregarGamificacao } from '@/lib/premios/servidor'
 import { carregarProjecao } from '@/lib/projecao/servidor'
 import { montarComparativoPeriodo } from '@/lib/comparativoPeriodo'
@@ -30,7 +31,7 @@ type Db = any
 
 export interface TelaBarbeiro {
   barbeiro: { id: string; nome: string; foto: string | null; codigo: string; recepcao: boolean }
-  barbearia: { nome: string; logoUrl: string | null }
+  barbearia: { id: string; nome: string; logoUrl: string | null }
   ciclo: { label: string; mes: number; ano: number }
   rotuloBase: 'comissão' | 'faturamento'
   calendario: Calendario
@@ -120,12 +121,13 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
   const valor = meuItem?.comissao ?? 0
 
   const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
-  const [gam, fotos, { data: fotoHoje }, historico, passadosPor] = await Promise.all([
+  const [gam, fotos, { data: fotoHoje }, historico, passadosPor, turbo] = await Promise.all([
     carregarGamificacao(db, { barbeariaId: b.id, mes, ano, ciclo, ehPeriodoAtual: true, hoje, barbeiros, ranking, garantirCampanha: false }),
     lerFotos(db, b.id, [eu.id], ciclo),
     db.from('lancamentos_diarios').select('id').eq('barbearia_id', b.id).eq('data', hojeIso).limit(1),
     buscarHistoricoMeses(db, eu.id, mes, ano, 4, diaFechamento),
     carregarMesesPassados(db, b.id, mes, ano, 6, eu.id),
+    turboLigado(db, b.id).catch(() => false),
   ])
 
   const lancouHoje = ((fotoHoje ?? []) as unknown[]).length > 0
@@ -197,7 +199,7 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
       posicao: i >= 0 ? i + 1 : 0,
       total: lista.length,
       minimo: Number(ehRecepcao ? gam.campanha?.min_pontos_recep : gam.campanha?.min_pontos) || 0,
-      podeLancar: gam.campanha?.quem_lanca !== 'dono',
+      podeLancar: gam.campanha?.quem_lanca !== 'dono' && !(turbo && !ehRecepcao),
     }
   }
   const pb = gam.premiacao?.temPremiacao ? gam.premiacao.barbeiros.find((x) => x.barbeiroId === eu.id) : null
@@ -245,7 +247,7 @@ export async function carregarTelaBarbeiro(db: Db, codigo: string): Promise<Resu
     tipo: 'ok',
     tela: {
       barbeiro: { id: eu.id, nome: eu.nome, foto: eu.foto_url ?? null, codigo: eu.link_codigo, recepcao: ehRecepcao },
-      barbearia: { nome: b.nome, logoUrl: b.logo_url ?? null },
+      barbearia: { id: b.id, nome: b.nome, logoUrl: b.logo_url ?? null },
       ciclo: { label: ciclo.label, mes, ano },
       rotuloBase: base === 'faturamento' ? 'faturamento' : 'comissão',
       calendario,

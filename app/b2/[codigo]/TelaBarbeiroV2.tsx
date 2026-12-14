@@ -1,7 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link'
 import { NOMES_FAIXA } from '@/lib/bm2/numeros'
-import { reais, reaisCentavos, reaisCurto, variacao, primeiroNome, dataPorExtenso, pct, quandoFoi } from '@/lib/bm2/formato'
+import { reais, reaisCentavos, reaisCurto, variacao, primeiroNome, dataPorExtenso, pct, quandoFoi, nomeDoMes } from '@/lib/bm2/formato'
+import { CartaoPartes } from '@/components/bm2/PartesFaturamento'
+import type { Partes } from '@/lib/bm2/partesFaturamento'
 import AneisTriplos, { type InfoAnel } from '@/components/bm2/AneisTriplos'
 import BarraFaixas from '@/components/bm2/BarraFaixas'
 import GraficoMes from '@/components/bm2/GraficoMes'
@@ -17,7 +19,10 @@ import { CartaoSonhoBarbeiro, LinhaAnoPassado } from '@/components/bm2/Fase3Barb
 
 export interface UltimaDoGerente { titulo: string; corpo: string; naoLidas: number }
 
-export default function TelaBarbeiroV2({ t, x, gerente = null }: { t: TelaBarbeiro; x: ExtrasBarbeiro; gerente?: UltimaDoGerente | null }) {
+/** De onde vem o faturamento do barbeiro (último mês com o relatório salvo). */
+export interface PartesDoBarbeiro { mes: number; partes: Partes; extras: boolean }
+
+export default function TelaBarbeiroV2({ t, x, gerente = null, partes = null }: { t: TelaBarbeiro; x: ExtrasBarbeiro; gerente?: UltimaDoGerente | null; partes?: PartesDoBarbeiro | null }) {
   const s = t.situacao
   const nome = primeiroNome(t.barbeiro.nome)
   const delta = variacao(t.valor, t.anterior)
@@ -200,6 +205,11 @@ export default function TelaBarbeiroV2({ t, x, gerente = null }: { t: TelaBarbei
         <CartaoMissoes missoes={t.missoes} />
         <CartaoNivel n={t.nivel} />
         <CartaoMedalhas medalhas={t.medalhas} titulo="Suas medalhas" />
+
+        {/* ── De onde vem o faturamento ── */}
+        {partes && (
+          <CartaoPartes href={`${raiz}/faturamento`} rotulo={`Seu ${nomeDoMes(partes.mes)}`} partes={partes.partes} comExtras={partes.extras} />
+        )}
 
         {/* ── Sonho ── */}
         <CartaoSonhoBarbeiro x={x} raiz={raiz} />

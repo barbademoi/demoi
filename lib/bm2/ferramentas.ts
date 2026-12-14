@@ -107,6 +107,12 @@ async function lerCampanha(db: Db, base: BaseBarbeiro) {
   return { pontos, campanha: ativa, quemLancaDono: ativa?.quem_lanca === 'dono' }
 }
 
+/** Turbo de Vendas ligado na barbearia (vendas viram pontos sozinhas). */
+export async function turboLigado(db: Db, barbeariaId: string): Promise<boolean> {
+  const { data } = await db.from('bm2_vendas_ligacao').select('ativo').eq('barbearia_id', barbeariaId).eq('ativo', true).maybeSingle()
+  return Boolean((data as { ativo?: boolean } | null)?.ativo)
+}
+
 export async function carregarMenuBarbeiro(db: Db, base: BaseBarbeiro): Promise<MenuBarbeiro> {
   const { pontos, quemLancaDono } = await lerCampanha(db, base)
   const [fb, oc, msg, brind, lig] = await Promise.all([
@@ -124,11 +130,14 @@ export async function carregarMenuBarbeiro(db: Db, base: BaseBarbeiro): Promise<
       ? Promise.resolve({ data: null })
       : db.from('bm2_vendas_ligacao').select('ativo').eq('barbearia_id', base.barbearia.id).eq('ativo', true).maybeSingle(),
   ])
+  // Turbo ligado: as vendas viram pontos sozinhas e o relatório do sistema
+  // confere tudo. O barbeiro só acompanha: sem lançar e sem recados.
+  const vender = Boolean((lig as { data: { ativo?: boolean } | null } | null)?.data?.ativo)
   return {
     pontos,
-    lancar: pontos && !quemLancaDono,
-    vender: Boolean((lig as { data: { ativo?: boolean } | null } | null)?.data?.ativo),
-    recados: base.barbearia.comportamento,
+    lancar: pontos && !quemLancaDono && !vender,
+    vender,
+    recados: base.barbearia.comportamento && !vender,
     naoVistos: (oc?.count ?? 0) + (msg?.count ?? 0),
     feedbacks: fb?.count ?? 0,
     brindoleta: !!brind,

@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import Cabecalho from '@/components/bm2/Cabecalho'
-import { carregarConferencia } from '@/lib/bm2/ferramentas'
+import { carregarConferencia, turboLigado } from '@/lib/bm2/ferramentas'
 import { dataPorExtenso } from '@/lib/bm2/formato'
 import { exigirBaseBarbeiro } from '../base'
 
 export default async function ConferenciaBarbeiroV2({ params }: { params: { codigo: string } }) {
   const { db, base } = await exigirBaseBarbeiro(params.codigo)
-  const d = await carregarConferencia(db, base)
+  const [d, ligado] = await Promise.all([carregarConferencia(db, base), turboLigado(db, base.barbearia.id).catch(() => false)])
+  const turbo = ligado && !base.eu.recepcao
   const raiz = `/b2/${encodeURIComponent(base.eu.codigo)}`
   const max = Math.max(1, ...d.relatorio.atividades.map((a) => a.pontosTotais))
 
@@ -59,7 +60,9 @@ export default async function ConferenciaBarbeiroV2({ params }: { params: { codi
                 </ul>
               </section>
             )}
-            <Link href={`${raiz}/lancar`} className="b2-botao-2 w-full">Ir para Lançar</Link>
+            {turbo
+              ? <Link href={`${raiz}/vendas`} className="b2-botao-2 w-full">Ir para Vender</Link>
+              : <Link href={`${raiz}/lancar`} className="b2-botao-2 w-full">Ir para Lançar</Link>}
           </>
         )}
       </div>
