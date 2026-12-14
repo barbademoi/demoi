@@ -31,7 +31,7 @@ import { empresaDoDono } from './fase3'
 import { idDaEquipe, type LinhaLida, type TipoItem } from './arquivoReceita'
 import { normalizar } from './arquivoPartes'
 import {
-  NOME_TURBO, acertarValores, chaveServico, conferirVendas, coberturaDoRelatorio, ehProdutoGenerico, extrasDasLinhas, limparProdutos, liquidoDosProdutos, listaDeVendas,
+  NOME_TURBO, acertarValores, chaveServico, conferirVendas, coberturaDoRelatorio, ehProdutoGenerico, extraDoItem, extrasDasLinhas, limparProdutos, liquidoDosProdutos, listaDeVendas,
   pctDosProdutos, pontoConferido, pontoDoDia, produtosNovosDoRelatorio, servicoDoExtra,
   type CoberturaDoRelatorio, type ConferenciaVendas, type EntidadeResumo, type ExtraDoRelatorio, type ItemCatalogo, type RegistroComValor, type RegistroVenda,
   type ServicoCampanha, type ValorDoCatalogo,
@@ -1020,4 +1020,17 @@ export async function somarPontoCampanha(empresaId: string, colaboradorId: strin
     await admin.from('dias_sem_pontuacao').delete().eq('barbeiro_id', c.barbeiroId).eq('data', hoje)
   }
   return { ok: true }
+}
+
+/**
+ * Os serviços extras da barbearia (catálogo do Turbo): diz se um serviço do
+ * relatório é extra. null quando o Turbo não está ligado.
+ */
+export async function ehExtraDaBarbearia(barbeariaId: string): Promise<((item: string) => boolean) | null> {
+  const lig = await ligacaoDaBarbearia(barbeariaId)
+  if (!lig?.ativo) return null
+  const catalogo = (await catalogoDaEmpresa(lig.empresaId, createTarefixAdmin()))
+    .filter((c) => c.ativo && c.natureza !== 'produto')
+  if (!catalogo.length) return null
+  return (item: string) => Boolean(extraDoItem(item, 'servico', catalogo))
 }

@@ -7,6 +7,7 @@ import { quemEhDonoBm2 } from '@/lib/bm2/servidor'
 import { lerFaixasDoMes, novasConquistas, textoConquista } from '@/lib/bm2/conquistasLancamento'
 import { avisarConquistas } from '@/lib/bm2/avisosServidor'
 import { aplicarExtrasPendentes } from '@/lib/bm2/turboServidor'
+import { confirmarPartes } from '@/lib/bm2/partesServidor'
 import { NOME_TURBO } from '@/lib/bm2/nomesApps'
 import { registrarCurvaDoArquivo } from '@/lib/fotoDoDia'
 import { cicloDeData, hojeBrasil } from '@/lib/ciclo'
@@ -55,6 +56,14 @@ export async function salvarLancamentoV2(
       cicloFimIso: ciclo.fimIso,
       curva: diario.map((d) => ({ barbeiroId: String(d.barbeiro_id), pontos: Array.isArray(d.pontos) ? d.pontos : [] })),
     })
+  }
+
+  // De onde vem o faturamento: a conta da última leitura do relatório vira a do mês.
+  {
+    const diaFech = b.dia_fechamento ?? 1
+    const ciclo = cicloDeData(new Date(ano, mes - 1, diaFech, 12, 0, 0), diaFech)
+    await confirmarPartes(b.id, mes, ano, { inicioIso: ciclo.inicioIso, fimIso: ciclo.fimIso })
+      .catch((e: unknown) => console.error('[bm2] partes do faturamento:', e))
   }
 
   const depois = await lerFaixasDoMes(db, b.id, mes, ano)

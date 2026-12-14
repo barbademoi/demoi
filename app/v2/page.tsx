@@ -6,6 +6,8 @@ import { lerDiagnostico, carregarAnoPassado, fatorDoPainel } from '@/lib/bm2/fas
 import { segundaDaSemana } from '@/lib/bm2/fase3Regras'
 import { lerPassos } from '@/lib/bm2/passos'
 import { naoLidas } from '@/lib/bm2/gerenteServidor'
+import { lerPartesDaBarbearia } from '@/lib/bm2/partesServidor'
+import { partesDaCasa } from '@/lib/bm2/partesFaturamento'
 import TelaHoje, { type ExtrasHoje } from './TelaHoje'
 
 export default async function HojeV2() {
@@ -18,7 +20,7 @@ export default async function HojeV2() {
   // As tabelas da fase 3 só o servidor lê (o layout já conferiu o login do 2.0).
   const admin = createAdminClient()
   const hojeIso = p.calendario.hojeIso
-  const [diagnostico, anoPassado, passos, gerente] = await Promise.all([
+  const [diagnostico, anoPassado, passos, gerente, partes] = await Promise.all([
     lerDiagnostico(admin, p.barbearia.id, segundaDaSemana(hojeIso)).catch(() => null),
     carregarAnoPassado(admin, p.barbearia.id, p.ciclo.mes, p.ciclo.ano, {
       casa: p.casa.valor,
@@ -30,8 +32,12 @@ export default async function HojeV2() {
       lancouNoMes: !!p.casa.ultimoLancamento,
     }),
     ultimaDoGerente(admin, p.barbearia.id),
+    lerPartesDaBarbearia(admin, p.barbearia.id, { mes: p.ciclo.mes, ano: p.ciclo.ano }).catch(() => null),
   ])
-  const x: ExtrasHoje = { diagnostico, anoPassado, passos, gerente }
+  const x: ExtrasHoje = {
+    diagnostico, anoPassado, passos, gerente,
+    partes: partes ? { mes: partes.atual.mes, partes: partesDaCasa(partes.atual.dados).partes, extras: partes.atual.dados.extras } : null,
+  }
   return <TelaHoje p={p} x={x} />
 }
 

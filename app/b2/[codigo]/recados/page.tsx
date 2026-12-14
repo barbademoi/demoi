@@ -1,10 +1,13 @@
+import { redirect } from 'next/navigation'
 import Cabecalho from '@/components/bm2/Cabecalho'
-import { carregarRecados } from '@/lib/bm2/ferramentas'
+import { carregarRecados, turboLigado } from '@/lib/bm2/ferramentas'
 import { exigirBaseBarbeiro } from '../base'
 import RecadosV2 from './RecadosV2'
 
 export default async function RecadosBarbeiroV2({ params }: { params: { codigo: string } }) {
   const { db, base } = await exigirBaseBarbeiro(params.codigo)
+  // Turbo ligado: o link do barbeiro é só para acompanhar, sem recados.
+  if (!base.eu.recepcao && (await turboLigado(db, base.barbearia.id).catch(() => false))) redirect(`/b2/${encodeURIComponent(base.eu.codigo)}`)
   const d = await carregarRecados(db, base)
   return (
     <main className="b2-entra">

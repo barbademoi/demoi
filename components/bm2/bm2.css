@@ -498,3 +498,8 @@ html[data-b2-tema='claro'] .bm2 .fin-v2 {
   --fin-out: rgb(190 38 48);
 }
 .bm2 .fin-v2 input, .bm2 .fin-v2 select, .bm2 .fin-v2 textarea { color-scheme: inherit; }
+
+/* De onde vem o faturamento: uma cor fixa por parte (não segue o metal),
+ * conferidas para daltonismo nos dois temas. */
+.bm2 { --b2-p-assinaturas: #E3B04B; --b2-p-avulso: #5B86DB; --b2-p-extras: #1E8A57; --b2-p-produtos: #B3BECC; }
+html[data-b2-tema='claro'] .bm2 { --b2-p-assinaturas: #B8862B; --b2-p-avulso: #2F5DB3; --b2-p-extras: #1E8A57; --b2-p-produtos: #A3ADBB; }

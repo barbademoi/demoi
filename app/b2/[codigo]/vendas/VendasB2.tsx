@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import type { PlanoTela } from '@/lib/tarefix/planoVendasRegras'
 import { NOME_TURBO } from '@/lib/bm2/nomesApps'
 import { PlanoVendas } from '@/app/tarefix/c/[token]/PlanoVendas'
@@ -62,10 +61,6 @@ export default function VendasB2({ codigo, plano: inicial }: { codigo: string; p
           codigo={codigo}
           itens={['Na hora de cada venda: quanto você ganhou.', 'Quando o relatório do sistema confere as suas vendas.', 'Quando você bate o bônus de assinaturas.']}
         />
-        <p className="mt-4 text-center text-[13px] text-b2-suave">
-          Esqueceu de marcar um dia mais antigo?{' '}
-          <Link href={`/b2/${encodeURIComponent(codigo)}/lancar`} className="underline underline-offset-4">Lançar pontos de outro dia</Link>
-        </p>
       </div>
     </main>
   )

@@ -60,6 +60,23 @@ const ehData = (s: string) => /\d{1,2}[/.-]\d{1,2}/.test(s) || /\d{1,2}:\d{2}/.t
 interface Pedaco { s: string; x: number; y: number; w: number; fs: number }
 interface Linha { y: number; itens: Pedaco[] }
 
+/** Um valor em reais ("R$ 4.619,25", "10.127,35"). */
+const VALOR = /(?:R\$\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}/g
+
+/**
+ * O PDF às vezes junta os valores de duas colunas vizinhas num pedaço só
+ * ("R$ 4.619,25 R$ 5.584,00"). Cada valor vira um pedaço, na posição em que
+ * fica dentro do texto: assim cada um cai na coluna certa.
+ */
+function partirValores(p: Pedaco): Pedaco[] {
+  const achados: { s: string; i: number }[] = []
+  const re = new RegExp(VALOR.source, 'g')
+  for (let m = re.exec(p.s); m; m = re.exec(p.s)) achados.push({ s: m[0].trim(), i: m.index })
+  if (achados.length < 2 || p.s.replace(re, '').trim()) return [p]
+  const n = p.s.length
+  return achados.map((a) => ({ ...p, s: a.s, x: p.x + (p.w * a.i) / n, w: (p.w * a.s.length) / n }))
+}
+
 function linhasDe(itens: ItemPdf[]): Linha[] {
   const ps: Pedaco[] = itens
     .filter((i) => i.str && i.str.trim())
@@ -67,6 +84,7 @@ function linhasDe(itens: ItemPdf[]): Linha[] {
       const fs = i.fontSize || 8
       return { s: i.str.trim(), x: i.x, y: i.y, w: i.width || i.str.length * fs * 0.5, fs }
     })
+    .flatMap(partirValores)
   ps.sort((a, b) => (Math.abs(b.y - a.y) > 0.5 ? b.y - a.y : a.x - b.x))
   const linhas: Linha[] = []
   for (const p of ps) {

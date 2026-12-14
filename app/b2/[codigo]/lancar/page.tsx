@@ -1,14 +1,17 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import Cabecalho from '@/components/bm2/Cabecalho'
 import Icone from '@/components/bm2/Icone'
-import { carregarLancar } from '@/lib/bm2/ferramentas'
+import { carregarLancar, turboLigado } from '@/lib/bm2/ferramentas'
 import { exigirBaseBarbeiro } from '../base'
 import LancarV2 from './LancarV2'
 
 export default async function LancarBarbeiroV2({ params }: { params: { codigo: string } }) {
   const { db, base } = await exigirBaseBarbeiro(params.codigo)
-  const d = await carregarLancar(db, base)
   const raiz = `/b2/${encodeURIComponent(base.eu.codigo)}`
+  // Turbo ligado: as vendas viram pontos sozinhas e o relatório confere tudo.
+  if (!base.eu.recepcao && (await turboLigado(db, base.barbearia.id).catch(() => false))) redirect(`${raiz}/vendas`)
+  const d = await carregarLancar(db, base)
 
   let aviso: { titulo: string; texto: string } | null = null
   if (!d.pontos) aviso = { titulo: 'Este mês não tem campanha de pontos', texto: 'Quem lança a sua comissão é o dono. Acompanhe o seu mês no Início.' }

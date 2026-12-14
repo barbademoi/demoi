@@ -15,6 +15,8 @@ import { CartaoDiagnostico, CartaoAnoPassado } from '@/components/bm2/Fase3Dono'
 import OfertaAppsCard from '@/components/apps/OfertaAppsCard'
 import CartaoPrimeirosPassos from '@/components/bm2/CartaoPrimeirosPassos'
 import type { ResumoPassos } from '@/lib/bm2/passos'
+import { CartaoPartes } from '@/components/bm2/PartesFaturamento'
+import type { Partes } from '@/lib/bm2/partesFaturamento'
 
 export interface ExtrasHoje {
   diagnostico: DiagnosticoSalvo | null
@@ -22,6 +24,8 @@ export interface ExtrasHoje {
   passos: ResumoPassos | null
   /** A última mensagem do gerente para o dono (dos últimos 2 dias). */
   gerente?: { titulo: string; corpo: string; naoLidas: number } | null
+  /** De onde vem o faturamento: o último mês com o relatório do sistema salvo. */
+  partes?: { mes: number; partes: Partes; extras: boolean } | null
 }
 
 export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
@@ -223,6 +227,10 @@ export default function TelaHoje({ p, x }: { p: PainelDono; x: ExtrasHoje }) {
         </section>
 
         <div className="order-3 lg:order-none"><CartaoDiagnostico d={x.diagnostico} /></div>
+        {/* ── De onde vem o faturamento ── */}
+        {x.partes && (
+          <CartaoPartes href="/v2/faturamento" rotulo={nomeMes(x.partes.mes)} partes={x.partes.partes} comExtras={x.partes.extras} className="order-5 lg:order-none" />
+        )}
         {/* ── Retrospectiva (primeira semana do mês) ── */}
         {calendario.indiceHoje >= 0 && calendario.indiceHoje <= 6 && (
           <Link href="/v2/retrospectiva" className="order-4 lg:order-none b2-cartao b2-brilho flex items-center gap-3 p-4">

@@ -125,6 +125,12 @@ export async function carregarEstado(
     id: string; barbearia_id: string; mes: number; ano: number
     ativo: boolean | null; quem_lanca: string | null
   }
+  // Turbo de Vendas ligado: as vendas viram pontos sozinhas; ninguém precisa
+  // lançar à noite.
+  const { data: turboRaw } = await admin
+    .from('bm2_vendas_ligacao').select('barbearia_id').in('barbearia_id', ids).eq('ativo', true)
+  const comTurbo = new Set(((turboRaw ?? []) as { barbearia_id: string }[]).map((t) => t.barbearia_id))
+
   const campanhaPorBarbearia = new Map<string, Camp>()
   for (const c of (campanhasRaw ?? []) as Camp[]) {
     const ciclo = ciclosPorBarbearia.get(c.barbearia_id)
@@ -220,7 +226,7 @@ export async function carregarEstado(
       link: b.link_codigo,
       abreHoje: abreHoje.get(b.barbearia_id) ?? true,
       temCampanha: !!camp,
-      eleLanca: (camp?.quem_lanca ?? 'barbeiro') !== 'dono',
+      eleLanca: (camp?.quem_lanca ?? 'barbeiro') !== 'dono' && !(comTurbo.has(b.barbearia_id) && b.tipo !== 'recepcionista'),
       lancouHoje: resolveuHoje.has(b.id),
       // Pontos e prêmio exigem a apuração inteira da gamificação, que é cara
       // e por barbearia. Em v1 o aviso de pontos sai sem o número exato — o

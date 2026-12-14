@@ -3,7 +3,7 @@ import { valorBase, mostraFaturamento, mostraComissao } from '@/lib/modoMeta'
 import { lerLancamento, lerReceitaDoArquivo, classificarItens, ErroIa, type UsoIa } from '@/lib/bm2/ia'
 import { quemEhDonoBm2, usosHoje, registrarUsoIa, LIMITE_DIARIO } from '@/lib/bm2/servidor'
 import { lerArquivoDoSistema, type ArquivoLido } from '@/lib/bm2/arquivoSistema'
-import { dividirEmPartes, MAX_PARTES, type ParteLida } from '@/lib/bm2/arquivoPartes'
+import { dividirEmPartes, MAX_PARTES, type ParteLida, type TotalParte } from '@/lib/bm2/arquivoPartes'
 import {
   amostraDoArquivo, aplicarReceita, parteDaReceita, receitaPeloCabecalho, periodoDoTexto,
   COBERTURA_MINIMA, LINHAS_MINIMAS, type ReceitaArquivo, type TipoItem, type LinhaLida,
@@ -11,6 +11,9 @@ import {
 import { parteDoResumo, textoDoResumo } from '@/lib/bm2/arquivoResumo'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { guardarVisitas } from '@/lib/bm2/clientesServidor'
+import { partesDoRelatorio } from '@/lib/bm2/partesFaturamento'
+import { guardarPartesPendentes } from '@/lib/bm2/partesServidor'
+import { ehExtraDaBarbearia } from '@/lib/bm2/turboServidor'
 import { prepararExtrasDoRelatorio, type ResumoExtras } from '@/lib/bm2/turboServidor'
 
 /**
@@ -99,12 +102,25 @@ export async function POST(request: Request) {
   const hojeIso = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
   // Turbo de Vendas: os extras de cada barbeiro ficam guardados até o dono salvar.
   let vendas: ResumoExtras | null = null
+  // De onde vem o faturamento (assinatura, avulso, extras, produtos): a leitura
+  // nova troca a anterior; vira a conta do mês quando o dono salvar.
+  if (arquivo) await guardarPartesPendentes(b.id, null).catch(() => {})
+  const guardarPartes = async (linhas: LinhaLida[], tipos: Map<string, TipoItem>, quadro: TotalParte[] | null) => {
+    try {
+      const ehExtra = await ehExtraDaBarbearia(b.id).catch(() => null)
+      await guardarPartesPendentes(b.id, partesDoRelatorio({ linhas, tipos, equipe, hojeIso, quadro, ehExtra }))
+    } catch (e) {
+      console.error('[bm2] partes do faturamento:', e)
+    }
+  }
   const aoLer = async (linhas: LinhaLida[], tipos: Map<string, TipoItem>) => {
     try {
       await guardarVisitas(createAdminClient(), b.id, linhas, tipos, equipe, hojeIso)
     } catch (e) {
       console.error('[bm2] visitas do arquivo:', e)
     }
+    const quadro = arquivo && arquivo.tipo !== 'pdf' && arquivo.resumos?.length ? parteDoResumo(arquivo.resumos, equipe)?.totais ?? null : null
+    await guardarPartes(linhas, tipos, quadro)
     try {
       const entidades = (arquivo && arquivo.tipo !== 'pdf' ? arquivo.resumos ?? [] : []).flatMap((r) => r.entidades)
       vendas = await prepararExtrasDoRelatorio(b.id, linhas, tipos, equipe, hojeIso, entidades)
@@ -163,6 +179,7 @@ export async function POST(request: Request) {
     // Só o resumo por profissional (sem linhas de atendimento): os números
     // já estão no quadro, não precisa da IA copiar.
     if (resumo && resumo.totais.some((t) => t.barbeiro_id && (t.faturamento || t.comissao))) {
+      await guardarPartes([], new Map(), resumo.totais)
       await registrarUsoIa({
         barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: gasto.modelo ? { ...gasto } : null, ok: true,
       })
