@@ -79,7 +79,7 @@ export function PlanoVendas({
           {plano.lembrete?.ativo && ` Lembrete de hora em hora, das ${plano.lembrete.inicio} às ${plano.lembrete.fim}.`}
         </p>
       </div>
-      {plano.dia && <SeuResumo r={resumoDoBarbeiro(plano.extrato, plano.dia)} />}
+      {plano.dia && <SeuResumo r={resumoDoBarbeiro(plano.extrato, plano.dia)} comProdutos={Boolean(plano.produtos?.length) || Boolean(plano.extrato?.produtos.vendas)} />}
       {plano.dinheiro && <Dinheiro d={plano.dinheiro} />}
       <details className="mx-3 mt-2 rounded-xl bg-tf-card px-3 py-2 text-sm">
         <summary className="cursor-pointer select-none py-1 font-bold">💡 Como oferecer sem empurrar</summary>
@@ -304,7 +304,12 @@ function Produtos({
                   <span className="block text-xs text-tf-suave">
                     {i.preco ? reaisC(i.preco) : 'preço do sistema'}
                     {!!i.valor && <b className="text-[#0E7A3B]"> · {reaisC(i.valor)} no seu bolso</b>}
-                    {i.feitas > 0 && ` · ${i.feitas} no mês`}
+                    {i.assinante && (
+                      <span className="block">
+                        Assinante (−{i.assinante.desconto.toLocaleString('pt-BR')}%): {reaisC(i.assinante.preco)} · <b className="text-[#0E7A3B]">{reaisC(i.assinante.valor)} no seu bolso</b>
+                      </span>
+                    )}
+                    {i.feitas > 0 && <span className="block">{i.feitas} no mês</span>}
                   </span>
                 </span>
                 <span className="flex shrink-0 gap-1.5">
@@ -456,10 +461,16 @@ function MeuExtrato({ e }: { e: Extrato }) {
               </ul>
             </div>
           ))}
+          {e.produtos.vendas > 0 && (
+            <div className="mt-2 space-y-0.5 border-t-2 border-tf-borda pt-2 text-sm">
+              <ParteLinha rotulo="Serviços" p={e.servicos} estimado={e.estimado} />
+              <ParteLinha rotulo="Produtos" p={e.produtos} estimado={e.estimado} />
+            </div>
+          )}
           <div className="mt-2 flex items-baseline justify-between gap-2 border-t-2 border-tf-borda pt-2 font-extrabold">
             <span>Total do mês</span>
             <span className="text-right">
-              <span className="text-xs font-bold text-tf-suave">{reaisC(e.cheio)} em extras · </span>
+              <span className="text-xs font-bold text-tf-suave">{reaisC(e.cheio)} vendidos · </span>
               <span className="text-[#0E7A3B]">{e.estimado ? '≈ ' : ''}{reaisC(e.comissao)}</span>
             </span>
           </div>
@@ -467,6 +478,21 @@ function MeuExtrato({ e }: { e: Extrato }) {
         </div>
       )}
     </details>
+  )
+}
+
+/** Uma parte do extrato (serviços ou produtos): vendas, valor e a comissão. */
+function ParteLinha({ rotulo, p, estimado }: { rotulo: string; p: { vendas: number; cheio: number; comissao: number }; estimado: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <span className="font-bold">
+        {rotulo} <span className="text-xs font-semibold text-tf-suave">· {p.vendas} venda{p.vendas === 1 ? '' : 's'} · {reaisC(p.cheio)}</span>
+      </span>
+      <b className="shrink-0 text-[#0E7A3B]">
+        {estimado ? '≈ ' : ''}
+        {reaisC(p.comissao)}
+      </b>
+    </div>
   )
 }
 
@@ -560,9 +586,9 @@ function Anel({ pct }: { pct: number }) {
 }
 
 /** Seu resumo: os extras DELE hoje e no mês, com o que ficou no bolso (não é o total da barbearia). */
-function SeuResumo({ r }: { r: ReturnType<typeof resumoDoBarbeiro> }) {
-  const extras = (n: number) => (n === 0 ? 'Nenhum extra ainda' : `${n} extra${n === 1 ? '' : 's'} vendido${n === 1 ? '' : 's'}`)
-  const bloco = (rotulo: string, v: { vendas: number; comissao: number }) => (
+function SeuResumo({ r, comProdutos }: { r: ReturnType<typeof resumoDoBarbeiro>; comProdutos: boolean }) {
+  const extras = (n: number) => (n === 0 ? 'Nenhuma venda ainda' : `${n} venda${n === 1 ? '' : 's'}`)
+  const bloco = (rotulo: string, v: ReturnType<typeof resumoDoBarbeiro>['hoje']) => (
     <div className="rounded-xl bg-tf-card p-3">
       <p className="text-[11px] font-black uppercase tracking-[0.14em] text-tf-suave">{rotulo}</p>
       {v.comissao > 0 || v.vendas === 0 ? (
@@ -573,6 +599,18 @@ function SeuResumo({ r }: { r: ReturnType<typeof resumoDoBarbeiro> }) {
       ) : (
         <p className="mt-0.5 text-2xl font-black leading-tight text-[#0E7A3B]">{extras(v.vendas)}</p>
       )}
+      {comProdutos && (
+        <dl className="mt-1.5 space-y-0.5 border-t border-tf-borda pt-1.5 text-xs">
+          <div className="flex justify-between gap-1">
+            <dt className="text-tf-suave">Serviços</dt>
+            <dd className="font-bold">{reaisC(v.servicos.comissao)}</dd>
+          </div>
+          <div className="flex justify-between gap-1">
+            <dt className="text-tf-suave">Produtos</dt>
+            <dd className="font-bold">{reaisC(v.produtos.comissao)}</dd>
+          </div>
+        </dl>
+      )}
     </div>
   )
   return (
@@ -581,6 +619,7 @@ function SeuResumo({ r }: { r: ReturnType<typeof resumoDoBarbeiro> }) {
         {bloco('Seu dia hoje', r.hoje)}
         {bloco('Seu mês', r.mes)}
       </div>
+      {comProdutos && <p className="mt-1 px-1 text-[11px] text-tf-suave">Comissão dos extras e dos produtos que você marcou. Os cortes e serviços da agenda entram pelo relatório do sistema.</p>}
     </div>
   )
 }

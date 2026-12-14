@@ -4,6 +4,7 @@ import { extrafixLiberado, ICONE_EXTRAFIX } from '@/lib/tarefix/extrafix'
 import { alvosDoDono, donosDaEmpresa, enviar, inscricoesDoColaborador, marcarEnviado, tiposLigados } from '@/lib/tarefix/push'
 import { mensagemDaUnidade } from '@/lib/tarefix/unidades'
 import { carregarVendasDia, carregarVendasMes } from '@/lib/tarefix/vendasPainel'
+import type { Turbo2 } from '@/lib/bm2/turboAvisos'
 
 /**
  * EXTRAFIX · fechamento do dia, todo dia às 20h:
@@ -113,7 +114,7 @@ async function mandarEmOrdem(alvos: Parameters<typeof enviar>[0], avisos: Aviso[
  */
 export async function enviarFechamentoVendas(
   empresa: { id: string; push_tipos?: unknown; extrafix?: boolean | null; extrafix_ate?: string | null },
-  opcoes: { forcar?: boolean; ref?: Date; barbeiros?: boolean } = {},
+  opcoes: { forcar?: boolean; ref?: Date; barbeiros?: boolean; /** Turbo do 2.0 (já carregado pelo tick); sem isso, busca aqui */ turbo2?: Turbo2 | null } = {},
   db: Db = createTarefixAdmin()
 ): Promise<{ enviado: boolean; motivo?: string; aparelhos?: number; barbeiros?: number }> {
   if (!extrafixLiberado(empresa)) return { enviado: false, motivo: 'extrafix bloqueado' }
@@ -142,12 +143,27 @@ export async function enviarFechamentoVendas(
     link: '/tarefix/painel/vendas',
     chave: `xf-fechamento:${hoje}:${Date.now()}`,
   })
+  // BarberMeta 2.0 com o Turbo ligado: dono e barbeiros recebem pelo 2.0 (sem o aviso do 2.0, pelo app de vendas)
+  const b2 = await import('@/lib/bm2/turboAvisos')
+  const t2 = opcoes.turbo2 !== undefined ? opcoes.turbo2 : await b2.turbo2DaEmpresa(empresa.id)
+  const vez = opcoes.forcar ? `-${Date.now()}` : ''
+  const pelo2 = async (enviar2: (m: { titulo: string; corpo: string; tag: string }, marco: string) => Promise<boolean>, avisos: Aviso[], tag: string) => {
+    let ok = false
+    const lista = avisos.filter((x): x is NonNullable<Aviso> => Boolean(x))
+    for (let i = 0; i < lista.length; i++) {
+      if (i > 0) await esperar(900)
+      ok = (await enviar2({ titulo: lista[i].titulo, corpo: lista[i].corpo, tag: `${tag}-${i}` }, `fech-${hoje}-${i}${vez}`)) || ok
+    }
+    return ok
+  }
+
   // dono com várias barbearias: o aviso diz a unidade e abre nela
-  const { inscricoes: doDono, unidade } = await donosDaEmpresa(empresa.id, db)
-  const alvosDono = alvosDoDono(doDono, 'extrafix')
-  const envioDono = alvosDono.length
-    ? mandarEmOrdem(alvosDono, [a.dia, a.mes, a.previsao], '/tarefix/painel/vendas', `xf-fechamento-${hoje}`, db, (m) => mensagemDaUnidade(m, empresa.id, unidade))
-    : Promise.resolve(0)
+  const envioDono = (async () => {
+    if (b2.donoComAviso2(t2) && (await pelo2((m, marco) => b2.mandarAoDono2(t2, 'bm2-fechamento', marco, m), [a.dia, a.mes, a.previsao], `xf-fechamento-${hoje}`))) return 1
+    const { inscricoes: doDono, unidade } = await donosDaEmpresa(empresa.id, db)
+    const alvosDono = alvosDoDono(doDono, 'extrafix')
+    return alvosDono.length ? mandarEmOrdem(alvosDono, [a.dia, a.mes, a.previsao], '/tarefix/painel/vendas', `xf-fechamento-${hoje}`, db, (m) => mensagemDaUnidade(m, empresa.id, unidade)) : 0
+  })()
 
   // barbeiros (cada um com os números dele), em paralelo
   const envioBarbeiros =
@@ -155,11 +171,12 @@ export async function enviarFechamentoVendas(
       ? Promise.resolve([] as number[])
       : Promise.all(
           dia.barbeiros.map(async (b) => {
-            const alvos = await inscricoesDoColaborador(b.id, db)
-            if (!alvos.length) return 0
             const doMes = mes.barbeiros.find((x) => x.id === b.id)
             const comissaoMes = doMes?.comissao ?? 0
             const av = avisosDoFechamentoBarbeiro(hoje, { vendas: b.vendas, comissao: b.comissao }, { vendas: doMes?.vendas ?? 0, comissao: comissaoMes }, previsaoDoMes(comissaoMes, hoje, diasDe.get(b.id)), b.folga && b.vendas === 0)
+            if (b2.colabsComAviso2(t2).includes(b.id) && (await pelo2((m, marco) => b2.mandarAoBarbeiro2(t2, b.id, 'bm2-fechamento', marco, m), [av.dia, av.mes, av.previsao], `xf-fechamento-${hoje}-${b.id}`))) return 1
+            const alvos = await inscricoesDoColaborador(b.id, db)
+            if (!alvos.length) return 0
             return mandarEmOrdem(alvos, [av.dia, av.mes, av.previsao], linkDe.get(b.id) ?? '/tarefix', `xf-fechamento-${hoje}-${b.id}`, db)
           })
         )

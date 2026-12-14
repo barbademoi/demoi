@@ -965,6 +965,23 @@ export async function barbeiroDoVendedor(empresaId: string, colaboradorId: strin
 }
 
 /**
+ * Todos os vendedores casados com um barbeiro do 2.0 (Turbo ligado): para os
+ * avisos agendados (dicas de venda, fechamento) saírem pelo 2.0.
+ */
+export async function barbeirosDoTurbo(empresaId: string): Promise<{ barbeariaId: string; porColab: Map<string, { barbeiroId: string; codigo: string | null }> } | null> {
+  const admin = createAdminClient()
+  const lig = await ligacaoDaEmpresa(empresaId, admin)
+  if (!lig?.ativo) return null
+  const eq = await equipeDaLigacao(lig, admin, createTarefixAdmin())
+  const porColab = new Map<string, { barbeiroId: string; codigo: string | null }>()
+  for (const [colab, barbeiroId] of Array.from(eq.barbeiroDoColab.entries())) {
+    const b = eq.barbeiros.find((x) => x.id === barbeiroId)
+    porColab.set(colab, { barbeiroId, codigo: b?.link_codigo ?? null })
+  }
+  return { barbeariaId: lig.barbeariaId, porColab }
+}
+
+/**
  * O barbeiro do BarberMeta 2.0 no app de vendas: com o Turbo ligado, a
  * empresa e o colaborador casados com ele. Sem isso, null.
  */

@@ -37,8 +37,8 @@ export type VendasDia = {
   dia: string
   /** alguma venda (antiga) sem valor gravado: o total é estimado */
   estimado: boolean
-  total: { vendas: number; cheio: number; comissao: number }
-  totalMes: { vendas: number; cheio: number }
+  total: { vendas: number; cheio: number; comissao: number; /** comissão dos serviços extras e dos produtos */ comissaoServicos: number; comissaoProdutos: number }
+  totalMes: { vendas: number; cheio: number; comissao: number; comissaoServicos: number; comissaoProdutos: number }
   feed: VendaFeed[]
   barbeiros: BarbeiroDia[]
 }
@@ -46,6 +46,7 @@ export type VendasDia = {
 const soma = (xs: number[]) => Math.round(xs.reduce((n, x) => n + x, 0) * 100) / 100
 /** Valor que entrou na barbearia e comissão de cada venda (gravados na hora; antiga: pelo item). */
 const cheioR = (r: RegistroVenda, item: Map<string, ItemPlano>) => cheioDoRegistro(r, item.get(r.item_id))
+const ehProduto = (r: RegistroVenda, item: Map<string, ItemPlano>) => item.get(r.item_id)?.natureza === 'produto'
 const comissaoR = (r: RegistroVenda, item: Map<string, ItemPlano>) => comissaoDoRegistro(r, item.get(r.item_id))
 
 function progresso(itens: ItemPlano[], doMes: { item_id: string; data: string }[], cfg: ConfigPlano | null, ate: string): ProgressoMes | null {
@@ -136,8 +137,20 @@ export function montarVendasDia(
   return {
     dia,
     estimado: ateDia.some((r) => !temValor(r) && (cheioR(r, item) > 0 || comissaoR(r, item) > 0)),
-    total: { vendas: doDia.length, cheio: soma(barbeiros.map((b) => b.cheio)), comissao: soma(barbeiros.map((b) => b.comissao)) },
-    totalMes: { vendas: ateDia.length, cheio: soma(barbeiros.map((b) => b.cheioMes)) },
+    total: {
+      vendas: doDia.length,
+      cheio: soma(barbeiros.map((b) => b.cheio)),
+      comissao: soma(barbeiros.map((b) => b.comissao)),
+      comissaoServicos: soma(doDia.filter((r) => !ehProduto(r, item)).map((r) => comissaoR(r, item))),
+      comissaoProdutos: soma(doDia.filter((r) => ehProduto(r, item)).map((r) => comissaoR(r, item))),
+    },
+    totalMes: {
+      vendas: ateDia.length,
+      cheio: soma(barbeiros.map((b) => b.cheioMes)),
+      comissao: soma(ateDia.map((r) => comissaoR(r, item))),
+      comissaoServicos: soma(ateDia.filter((r) => !ehProduto(r, item)).map((r) => comissaoR(r, item))),
+      comissaoProdutos: soma(ateDia.filter((r) => ehProduto(r, item)).map((r) => comissaoR(r, item))),
+    },
     feed,
     barbeiros,
   }
@@ -209,7 +222,11 @@ export function textoFechamento(nome: string, anoMes: string, e: Extrato, ate?: 
     linhas.push(`${g.titulo}: ${g.vendas} venda${g.vendas > 1 ? 's' : ''}${ass} → ${brl(g.comissao)}`)
   }
   if (e.vendas) {
-    linhas.push('', `${e.vendas} venda${e.vendas > 1 ? 's' : ''} · ${brl(e.cheio)} em extras`)
+    linhas.push('', `${e.vendas} venda${e.vendas > 1 ? 's' : ''} · ${brl(e.cheio)} vendidos`)
+    if (e.produtos.vendas > 0) {
+      linhas.push(`Comissão de serviços: ${e.estimado ? '≈ ' : ''}${brl(e.servicos.comissao)}`)
+      linhas.push(`Comissão de produtos: ${brl(e.produtos.comissao)}`)
+    }
     const pct = bonus ? ` (${bonus.pct.toLocaleString('pt-BR')}% da meta)` : ''
     if (!bonus?.atingido) linhas.push(`*Comissão a receber: ${e.estimado ? '≈ ' : ''}${brl(e.comissao)}*${pct}`)
     else {
