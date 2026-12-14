@@ -363,14 +363,20 @@ export function aplicarReceita(
 
   // Colunas que a linha precisa ter (cliente e tipo podem faltar).
   const usadas = (x: FormatoLinha) => Math.max(x.col_data, x.col_valor, x.col_comissao, x.col_profissional, x.col_item, x.col_hora)
+  const temDinheiro = (c: string | undefined) => /R\$|\d,\d{2}\b/.test(c ?? '')
   const formatoDe = (cel: string[]): FormatoLinha | null => {
     const f = formatos.get(cel.length)
-    if (f) return f
     // Planilha: a célula vazia do fim some. PDF: duas colunas do fim grudam
     // quando o texto encosta ("Paulo Henrique de Dinheiro"). Data e valor
     // conferem que as colunas usadas estão no lugar.
     const g = lista.find((x) => x.colunas > cel.length && cel.length > usadas(x) &&
       (opts.completarFim || x.colunas - cel.length <= 2))
+    // Linha sem a última coluna que também cabe num formato menor
+    // ("12/12 | 1 | R$ 36,00 | Leav-in", produto sem cliente): fica o
+    // formato que acha dinheiro na coluna do valor.
+    const melhorG = Boolean(f && g && f.col_valor >= 0 && g.col_valor >= 0 &&
+      !temDinheiro(cel[f.col_valor]) && temDinheiro(cel[g.col_valor]))
+    if (f && !melhorG) return f
     if (g) while (cel.length < g.colunas) cel.push('')
     return g ?? null
   }
