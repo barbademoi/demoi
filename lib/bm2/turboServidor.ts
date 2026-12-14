@@ -254,7 +254,8 @@ async function registrosDoPeriodo(tf: Tf, colaboradores: string[], de: string, a
  */
 async function recalcularPeriodo(o: {
   lig: Ligacao; admin: Admin; tf: Tf; barbeiroId: string; colaboradorId: string; datas: string[]
-  conferidos?: { inicio: string; fim: string } | null; catalogo: Catalogo
+  /** Dias conferidos com o relatório e os extras que ele mostra (ids do catálogo). */
+  conferidos?: { inicio: string; fim: string; vistos?: string[] } | null; catalogo: Catalogo
   cache: CacheCampanha; mapas: Map<string, Map<string, string | null>>
 }): Promise<number> {
   const datas = Array.from(new Set(o.datas)).filter((d) => d >= o.lig.desde).sort()
@@ -296,11 +297,17 @@ async function recalcularPeriodo(o: {
       const chave = x.mapa.get(r.catalogoId)
       if (chave) porChave.set(chave, (porChave.get(chave) ?? 0) + 1)
     }
-    const conferido = Boolean(o.conferidos && d >= o.conferidos.inicio && d <= o.conferidos.fim)
+    const diaConferido = Boolean(o.conferidos && d >= o.conferidos.inicio && d <= o.conferidos.fim)
+    // Só manda o relatório no que ele mostra: item que nunca aparece nele
+    // (Marketing, por exemplo) segue a regra de sempre e nunca perde o que foi lançado.
+    const visiveis = o.conferidos?.vistos
+      ? new Set(o.conferidos.vistos.map((cat) => x.mapa.get(cat)).filter((ch): ch is string => Boolean(ch)))
+      : null
     let algum = false
     for (const [servicoId, chave] of Array.from(x.ligados.entries())) {
       const n = porChave.get(chave) ?? 0
       if (n > 0) algum = true
+      const conferido = diaConferido && (!visiveis || visiveis.has(chave))
       const e = existente.get(`${d}|${servicoId}`) ?? null
       const passo = conferido ? pontoConferido(e, n) : pontoDoDia(e, n)
       const pontos = x.campanha.servicos.find((s) => s.id === servicoId)?.pontos ?? 0
@@ -717,7 +724,8 @@ export async function aplicarExtrasPendentes(barbeariaId: string): Promise<{ nov
       for (let d = janela.inicio; d <= janela.fim; d = diaSeguinte(d)) datas.push(d)
     }
     try {
-      const delta = await recalcularPeriodo({ lig, admin, tf, barbeiroId, colaboradorId: colab, datas, conferidos: janela, catalogo, cache, mapas })
+      const conferidos = janela ? { inicio: janela.inicio, fim: janela.fim, vistos: p.cobertura?.vistos ?? [] } : null
+      const delta = await recalcularPeriodo({ lig, admin, tf, barbeiroId, colaboradorId: colab, datas, conferidos, catalogo, cache, mapas })
       if (delta !== 0) doBarbeiro(barbeiroId).pontos += delta
     } catch (e) {
       console.error('[turbo] pontos da conferência:', e)
