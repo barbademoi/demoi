@@ -84,6 +84,8 @@ export async function carregarBaseBarbeiro(db: Db, codigo: string): Promise<Resu
 /** O que o menu de baixo precisa saber (quais abas aparecem e os avisos). */
 export interface MenuBarbeiro {
   lancar: boolean
+  /** Turbo de Vendas ligado: o barbeiro vende com um toque (/vendas) e não precisa lançar o dia */
+  vender: boolean
   pontos: boolean
   recados: boolean
   naoVistos: number
@@ -107,7 +109,7 @@ async function lerCampanha(db: Db, base: BaseBarbeiro) {
 
 export async function carregarMenuBarbeiro(db: Db, base: BaseBarbeiro): Promise<MenuBarbeiro> {
   const { pontos, quemLancaDono } = await lerCampanha(db, base)
-  const [fb, oc, msg, brind] = await Promise.all([
+  const [fb, oc, msg, brind, lig] = await Promise.all([
     db.from('feedbacks_cliente').select('id', { count: 'exact', head: true }).eq('barbeiro_id', base.eu.id).eq('arquivado', false),
     base.barbearia.comportamento
       ? db.from('ocorrencias_conduta').select('id', { count: 'exact', head: true }).eq('barbeiro_id', base.eu.id)
@@ -118,10 +120,14 @@ export async function carregarMenuBarbeiro(db: Db, base: BaseBarbeiro): Promise<
         .eq('autor', 'dono').is('lida_em', null)
       : Promise.resolve({ count: 0 }),
     buscarResumoBrindoletaBarbeiro(db, base.eu.codigo).catch(() => null),
+    base.eu.recepcao
+      ? Promise.resolve({ data: null })
+      : db.from('bm2_vendas_ligacao').select('ativo').eq('barbearia_id', base.barbearia.id).eq('ativo', true).maybeSingle(),
   ])
   return {
     pontos,
     lancar: pontos && !quemLancaDono,
+    vender: Boolean((lig as { data: { ativo?: boolean } | null } | null)?.data?.ativo),
     recados: base.barbearia.comportamento,
     naoVistos: (oc?.count ?? 0) + (msg?.count ?? 0),
     feedbacks: fb?.count ?? 0,

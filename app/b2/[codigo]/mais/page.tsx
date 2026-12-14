@@ -32,7 +32,8 @@ export default async function MaisBarbeiroV2({ params }: { params: { codigo: str
       <div className="space-y-4 px-4">
         <section className="b2-cartao overflow-hidden">
           <ul className="divide-y divide-b2-borda">
-            {menu.lancar && <Linha href={`${raiz}/lancar`} icone="somar" rotulo="Lançar meu dia" detalhe="Serviços de hoje e dias que ficaram para trás" />}
+            {menu.vender && <Linha href={`${raiz}/vendas`} icone="foguete" rotulo="Vender" detalhe="Toque a cada extra, produto ou assinatura: vira ponto na hora" />}
+            {menu.lancar && <Linha href={`${raiz}/lancar`} icone="somar" rotulo={menu.vender ? 'Lançar pontos de outro dia' : 'Lançar meu dia'} detalhe={menu.vender ? 'Só para corrigir um dia que ficou para trás' : 'Serviços de hoje e dias que ficaram para trás'} />}
             {menu.pontos && <Linha href={`${raiz}/conferencia`} icone="grafico" rotulo="Conferência dos pontos" detalhe="De onde veio cada ponto do mês" />}
             <Linha href={`${raiz}/regras`} icone="missao" rotulo="Regras do mês" detalhe="Suas faixas, pontos, prêmios e combinados" />
             <Linha href={`${raiz}/feedbacks`} icone="estrela" rotulo="Feedbacks dos clientes" detalhe={menu.feedbacks ? `${menu.feedbacks} ${menu.feedbacks === 1 ? 'avaliação' : 'avaliações'}` : 'O que os clientes disseram'} />

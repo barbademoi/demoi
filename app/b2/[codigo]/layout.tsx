@@ -17,7 +17,7 @@ export default async function LayoutBarbeiroV2({ children, params }: { children:
   return (
     <div className="contents" data-b2-metal={metal}>
       <div className="b2-sob-nav">{children}</div>
-      <NavBarbeiro codigo={r.base.eu.codigo} menu={{ lancar: menu.lancar, recados: menu.recados, naoVistos: menu.naoVistos }} />
+      <NavBarbeiro codigo={r.base.eu.codigo} menu={{ lancar: menu.lancar, vender: menu.vender, recados: menu.recados, naoVistos: menu.naoVistos }} />
     </div>
   )
 }

@@ -6,11 +6,13 @@ import Icone, { type NomeIcone } from './Icone'
 
 export interface MenuNav {
   lancar: boolean
+  /** Turbo ligado: o botão do meio vira "Vender" */
+  vender?: boolean
   recados: boolean
   naoVistos: number
 }
 
-/** Barra de baixo do barbeiro: Início, Feedbacks, Lançar (dourado), Recados e Mais. */
+/** Barra de baixo do barbeiro: Início, Feedbacks, Lançar ou Vender (dourado), Recados e Mais. */
 export default function NavBarbeiro({ codigo, menu }: { codigo: string; menu: MenuNav }) {
   const pathname = usePathname() ?? ''
   const raiz = `/b2/${encodeURIComponent(codigo)}`
@@ -20,7 +22,9 @@ export default function NavBarbeiro({ codigo, menu }: { codigo: string; menu: Me
   const abas: { href: string; rotulo: string; icone: NomeIcone; centro?: boolean; aviso?: number }[] = [
     { href: raiz, rotulo: 'Início', icone: 'hoje' },
     { href: `${raiz}/feedbacks`, rotulo: 'Feedbacks', icone: 'estrela' },
-    ...(menu.lancar ? [{ href: `${raiz}/lancar`, rotulo: 'Lançar', icone: 'somar' as NomeIcone, centro: true }] : []),
+    ...(menu.vender
+      ? [{ href: `${raiz}/vendas`, rotulo: 'Vender', icone: 'foguete' as NomeIcone, centro: true }]
+      : menu.lancar ? [{ href: `${raiz}/lancar`, rotulo: 'Lançar', icone: 'somar' as NomeIcone, centro: true }] : []),
     ...(menu.recados ? [{ href: `${raiz}/recados`, rotulo: 'Recados', icone: 'conversa' as NomeIcone, aviso: menu.naoVistos }] : []),
     { href: `${raiz}/mais`, rotulo: 'Mais', icone: 'mais' },
   ]
