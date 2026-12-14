@@ -78,6 +78,42 @@ export async function lerArquivoDoSistema(buf: Buffer): Promise<ArquivoLido> {
   return tabelaParaTexto(lerCsv(texto), null)
 }
 
+/**
+ * Planilha crua (abas e células), para a lista de clientes com telefone:
+ * Excel, CSV, tabela HTML ou PDF com texto. Não vai para a IA.
+ */
+export async function lerPlanilhaCrua(buf: Buffer): Promise<{ abas: { nome: string; linhas: string[][] }[] } | { erro: string }> {
+  if (buf.length < 4) return { erro: 'O arquivo está vazio.' }
+  if (buf.subarray(0, 4).toString('latin1') === '%PDF') {
+    try {
+      const { extractTextItems } = await import('unpdf')
+      const r = await extractTextItems(new Uint8Array(buf))
+      const paginas = r.items as unknown as ItemPdf[][]
+      if (paginas.length > MAX_PAGINAS_PDF) return { erro: `Esse PDF tem ${paginas.length} páginas. Exporte em Excel ou CSV.` }
+      const linhas: string[][] = []
+      for (const itens of paginas) for (const l of linhasDaPagina(itens)) linhas.push(l.split(' | '))
+      if (linhas.length === 0) return { erro: 'Esse PDF não tem texto para ler. Exporte em Excel ou CSV.' }
+      return { abas: [{ nome: 'PDF', linhas }] }
+    } catch {
+      return { erro: 'Não deu para abrir este PDF. Exporte em Excel ou CSV.' }
+    }
+  }
+  if (buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
+    try {
+      return { abas: lerXlsx(buf) }
+    } catch {
+      return { erro: 'Não deu para abrir esta planilha. Exporte em CSV ou salve de novo como .xlsx.' }
+    }
+  }
+  if (buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0) {
+    return { erro: 'Este Excel é do formato antigo (.xls). Exporte em CSV ou salve como .xlsx.' }
+  }
+  const texto = decodificar(buf)
+  if (/<table[\s>]/i.test(texto)) return { abas: lerTabelaHtml(texto) }
+  if (/[\u0000-\u0008\u000e-\u001f]/.test(texto.slice(0, 2000))) return { erro: 'Este tipo de arquivo não dá para ler. Mande em Excel (.xlsx) ou CSV.' }
+  return { abas: lerCsv(texto) }
+}
+
 // ─── PDF: texto de cada página, em linhas e colunas ─────────────────────────
 
 async function lerPdf(buf: Buffer): Promise<ArquivoLido> {

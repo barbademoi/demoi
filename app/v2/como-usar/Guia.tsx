@@ -15,6 +15,7 @@ const SECOES: Secao[] = [
   { id: 'pergunte', titulo: 'Pergunte', icone: 'conversa' },
   { id: 'financeiro', titulo: 'Financeiro', icone: 'dinheiro' },
   { id: 'turbo', titulo: 'Turbo de Vendas e Tarefas', icone: 'foguete' },
+  { id: 'mensagens', titulo: 'Mensagens para clientes', icone: 'enviar' },
   { id: 'ferramentas', titulo: 'Mais ferramentas', icone: 'mais' },
   { id: 'avisos', titulo: 'Avisos no celular', icone: 'sino' },
   { id: 'ajustes', titulo: 'Configurações', icone: 'ajustes' },
@@ -262,6 +263,20 @@ export default function GuiaComoUsar() {
           </Bloco>
 
           <Bloco secao={SECOES[9]}>
+            <p>Uma fila de WhatsApp com a mensagem pronta para cada cliente. Fica em Clientes → Mandar mensagem no WhatsApp (ou no menu, em Mensagens).</p>
+            <Lista
+              itens={[
+                <><b>Telefones:</b> exporte a lista de clientes do seu sistema (Excel ou CSV, com nome e telefone) e suba em Mensagens. Pode subir de novo quando quiser: o mesmo telefone só atualiza.</>,
+                <><b>Para quem mandar:</b> Sumidos (passaram do tempo de voltar, pelo ritmo de cada um), Novos que não voltaram, Candidatos ao clube e Campanha (todos, só o clube ou só os avulsos).</>,
+                <><b>A fila:</b> escolha os clientes e ajuste o texto. Toque em Abrir no WhatsApp: a conversa abre com a mensagem pronta, você manda e volta para o próximo.</>,
+                <><b>Cuidado com o número:</b> mande do WhatsApp da barbearia, uns 50 por dia no máximo, só para quem já é cliente. Quem recebeu fica 14 dias fora das listas, e quem pediu para sair não entra mais.</>,
+                <><b>Resultado:</b> depois, suba o relatório dos dias seguintes. A fila mostra quantos voltaram em até 30 dias e quanto gastaram.</>,
+              ]}
+            />
+            <Abrir href="/v2/clientes/mensagens">Abrir Mensagens</Abrir>
+          </Bloco>
+
+          <Bloco secao={SECOES[10]}>
             <p>Em <b>Mais</b> ficam as ferramentas que você não usa todo dia:</p>
             <Lista
               itens={[
@@ -275,7 +290,7 @@ export default function GuiaComoUsar() {
             <Abrir href="/v2/mais">Abrir Mais</Abrir>
           </Bloco>
 
-          <Bloco secao={SECOES[10]}>
+          <Bloco secao={SECOES[11]}>
             <p>Cada pessoa liga os avisos no próprio celular: você em <b>Mais</b>, o barbeiro na tela dele.</p>
             <Lista
               itens={[
@@ -286,7 +301,7 @@ export default function GuiaComoUsar() {
             />
           </Bloco>
 
-          <Bloco secao={SECOES[11]}>
+          <Bloco secao={SECOES[12]}>
             <Lista
               itens={[
                 <><b>Barbearia:</b> nome, cidade, cor e logo, e o <b>metal do visual</b> (ouro, platina, rubi, cobre, rosé, esmeralda, safira ou violeta). O metal troca na hora e vale para as suas telas, as dos barbeiros e a TV. Também dá para trocar em Mais, em Aparência.</>,
@@ -298,7 +313,7 @@ export default function GuiaComoUsar() {
             <Abrir href="/v2/ajustes">Abrir Configurações</Abrir>
           </Bloco>
 
-          <Bloco secao={SECOES[12]}>
+          <Bloco secao={SECOES[13]}>
             <div className="divide-y divide-b2-borda">
               {DUVIDAS.map((d) => (
                 <details key={d.p} className="group py-1">
