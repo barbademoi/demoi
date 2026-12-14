@@ -140,11 +140,19 @@ Regras que valem pro sistema novo, confirmadas pelo Carlos:
 
 ### Protótipo clicável (demonstração)
 
-- Local: `site-agendamento/prototipo/index.html` — HTML único, mobile-first, com a
-  identidade da Demôi (Inter + logo + cores da marca), sem back-end. Dados de
-  exemplo embutidos só pra sentir o fluxo; **não marca nada de verdade**.
+- Local: `site-agendamento/prototipo/index.html` — HTML único, mobile-first, sem
+  back-end. Dados de exemplo embutidos só pra sentir o fluxo; **não marca nada de
+  verdade**.
 - Fluxo das telas: WhatsApp → reconhece Clube/avulso → serviço (+adicional só no
   clube) → barbeiro → horário (com os ocupados riscados) → confere → agendado; e o
   caminho de **fila de espera** quando não há horário.
+- **Visual (decidido com o Carlos):** acabamento premium — degradês sutis, toques
+  metálicos (grafite/prata, dentro da paleta), títulos em **CAIXA ALTA** (Inter
+  ExtraBold), texto enxuto, e **espaço marcado pra fotos** (barbearia, serviços e
+  barbeiros, com selo de câmera). Segue o manual: fundo preto **ou** branco,
+  vermelho como destaque, **azul só nas listras** da logo.
+- **Dois temas no mesmo arquivo** (escuro/claro) com um botão que alterna, pra
+  comparar. A logo troca sozinha: branca no escuro, colorida no claro. Falta o
+  Carlos escolher qual tema fica (ou se deixa o cliente escolher).
 - É protótipo de interface, não de integração. A ligação real com a agenda e o
   BarberMeta (Supabase) vem depois, em módulo separado.
