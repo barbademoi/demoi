@@ -82,6 +82,34 @@ function chaveParaBytes(base64: string): Uint8Array {
   return bytes
 }
 
+/** As duas chaves são a mesma? (a do navegador vem em bytes; a nossa em base64url) */
+function mesmaChave(atual: ArrayBuffer | null | undefined, base64: string): boolean {
+  if (!atual) return true
+  const a = new Uint8Array(atual)
+  const b = chaveParaBytes(base64)
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
+/**
+ * Pede a permissão JÁ, como primeira coisa do toque.
+ *
+ * O iPhone só mostra o pedido enquanto o toque ainda "vale": se antes vier
+ * uma ida ao servidor (buscar a chave, por exemplo), o gesto expira e o
+ * pedido volta negado sem nem aparecer. Quem chama faz isto antes de
+ * qualquer outro `await` e só depois segue para `ativar`.
+ */
+export async function pedirPermissaoNaHora(): Promise<NotificationPermission | null> {
+  if (typeof window === 'undefined' || !('Notification' in window)) return null
+  if (Notification.permission !== 'default') return Notification.permission
+  try {
+    return await Notification.requestPermission()
+  } catch {
+    return null
+  }
+}
+
 export interface InscricaoCriada {
   endpoint: string
   p256dh: string
@@ -120,7 +148,13 @@ export async function ativar(chavePublica: string): Promise<ResultadoAtivar> {
     // parte dos aparelhos, com um erro que não diz nada.
     await navigator.serviceWorker.ready
 
-    const existente = await reg.pushManager.getSubscription()
+    let existente = await reg.pushManager.getSubscription()
+    // Inscrição antiga feita com outra chave: os avisos assinados com a chave
+    // de hoje nunca chegariam nela. Cancela e faz de novo.
+    if (existente && !mesmaChave(existente.options?.applicationServerKey, chavePublica)) {
+      await existente.unsubscribe().catch(() => false)
+      existente = null
+    }
     const inscricao = existente ?? await reg.pushManager.subscribe({
       userVisibleOnly: true,
       // O `lib.dom` tipa isso como BufferSource com ArrayBuffer estrito; o
@@ -144,7 +178,10 @@ export async function ativar(chavePublica: string): Promise<ResultadoAtivar> {
     }
   } catch (e) {
     console.error('[push] erro ao ativar:', e)
-    return { ok: false, estado: 'pode-ativar', erro: 'Não deu pra ativar agora. Tente de novo.' }
+    // DOMException (NotAllowedError, AbortError…) diz mais que a mensagem.
+    const n = typeof e === 'object' && e && 'name' in e ? String((e as { name?: unknown }).name ?? '') : ''
+    const nome = n && n !== 'Error' ? ` (${n.slice(0, 40)})` : ''
+    return { ok: false, estado: 'pode-ativar', erro: `Não deu pra ativar agora${nome}. Tente de novo.` }
   }
 }
 

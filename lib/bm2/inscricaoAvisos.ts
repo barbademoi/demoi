@@ -93,3 +93,18 @@ export async function avisosLigadosAqui(endpoint: string): Promise<boolean> {
   const { data } = await admin.from('push_inscricoes').select('origem').eq('endpoint', endpoint).maybeSingle()
   return data?.origem === 'bm2'
 }
+
+/**
+ * O celular não conseguiu ligar os avisos: deixa o motivo no log do servidor
+ * (sem dado pessoal, só a etapa, o erro e o navegador) para dar para ver
+ * por que falhou sem precisar do aparelho na mão.
+ */
+export async function registrarFalhaAvisos(d: { alvo?: string; etapa?: string; erro?: string; navegador?: string }): Promise<void> {
+  const curto = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').slice(0, n)
+  console.warn('[bm2] avisos não ligaram:', JSON.stringify({
+    alvo: curto(d?.alvo, 10),
+    etapa: curto(d?.etapa, 20),
+    erro: curto(d?.erro, 160),
+    navegador: curto(d?.navegador, 200),
+  }))
+}

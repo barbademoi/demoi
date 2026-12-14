@@ -65,6 +65,10 @@ export function classificar(pathname: string): Rota {
     // manifesto do app (o Safari busca antes do login, ao adicionar à tela de início)
     pathname === '/manifest.webmanifest' ||
     pathname === '/v2/manifest.webmanifest' ||
+    // Service worker dos avisos no celular. O barbeiro liga os avisos pelo
+    // link dele, sem login: se o /sw.js mandasse para o /login, o celular
+    // receberia a página de login no lugar do script e a ativação falharia.
+    pathname === '/sw.js' ||
     // Demôi Fire: página de instalar, manifesto e service worker dos avisos
     // (a Central em si fica em /admin/vendas e segue protegida)
     pathname === '/fire' ||
