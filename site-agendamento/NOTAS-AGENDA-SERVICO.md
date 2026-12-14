@@ -116,3 +116,35 @@ leav-in, minoxidil etc.). Comissão do barbeiro em produto: **20%**.
 - **Valor-hora do clube:** calculado pelo período selecionado — serve pro mês
   fechado **ou** pra qualquer intervalo. É sempre
   `recebido no período ÷ horas de clube no período` (não é um valor fixo).
+
+## 8. Decisões de produto do site próprio (Carlos)
+
+Regras que valem pro sistema novo, confirmadas pelo Carlos:
+
+- **Clube não mostra opção de avulso.** Quando o número é reconhecido como
+  assinante, o fluxo oferece **só os serviços do plano** dele. Se quiser algo a
+  mais, usa **adicional** dentro do próprio serviço de clube (pago à parte) — não
+  precisa (nem deve) cair no caminho de avulso. Isso também fecha a brecha do §6.2
+  pela própria interface.
+- **Todas as travas e regras são configuráveis pelo dono.** Nada de valor
+  "chumbado" no código. Precisa de painel de configuração pra, no mínimo:
+  limite de agendamentos de clube por período (hoje 2 / 7 dias) e a janela;
+  antecedência mínima pra marcar, cancelar e remarcar;
+  fila de espera ligada/desligada; horário de funcionamento e almoço por barbeiro;
+  serviços, durações e preços; adicionais permitidos; planos e quais serviços cada
+  plano libera. (O Agenda Serviço já deixa tudo editável — o site tem que manter
+  essa liberdade.)
+- **Pagamento fica pro final.** Enquanto o site não cobra, a cobrança segue no
+  Agenda Serviço. Gateway candidato: **Asaas** (mesma engine de recorrência que o
+  Agenda Serviço usa).
+
+### Protótipo clicável (demonstração)
+
+- Local: `site-agendamento/prototipo/index.html` — HTML único, mobile-first, com a
+  identidade da Demôi (Inter + logo + cores da marca), sem back-end. Dados de
+  exemplo embutidos só pra sentir o fluxo; **não marca nada de verdade**.
+- Fluxo das telas: WhatsApp → reconhece Clube/avulso → serviço (+adicional só no
+  clube) → barbeiro → horário (com os ocupados riscados) → confere → agendado; e o
+  caminho de **fila de espera** quando não há horário.
+- É protótipo de interface, não de integração. A ligação real com a agenda e o
+  BarberMeta (Supabase) vem depois, em módulo separado.
