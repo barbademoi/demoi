@@ -4,11 +4,13 @@ import type { VendasMes } from '@/lib/tarefix/vendasPainelRegras'
 import { Avatar } from '@/components/tarefix/ui'
 import { CabecalhoVendas, CartaoTotal, MetaMes, reais, SemPlano, ServicosMes } from '../Partes'
 import { Fechamento } from './Fechamento'
+import { PontosCampanha } from '../PontosCampanha'
+import type { PontosSoCampanha } from '@/lib/bm2/turboServidor'
 
 const MEDALHA = ['🥇', '🥈', '🥉']
 
 /** Vendas › Mês (sem banco: recebe os dados prontos). */
-export function TelaMesVendas({ v, hoje, anterior, proximo }: { v: VendasMes; hoje: string; anterior?: string; proximo?: string }) {
+export function TelaMesVendas({ v, hoje, anterior, proximo, pontos }: { v: VendasMes; hoje: string; anterior?: string; proximo?: string; pontos?: PontosSoCampanha | null }) {
   const anoMes = v.anoMes
   const atual = anoMes === anoMesDe(hoje)
   const seta = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl font-bold hover:bg-tf-marca-clara'
@@ -50,6 +52,7 @@ export function TelaMesVendas({ v, hoje, anterior, proximo }: { v: VendasMes; ho
             ate={atual ? hoje : undefined}
             ultimoDia={atual ? hoje : fimDoMes(anoMes)}
           />
+          {pontos && <PontosCampanha p={pontos} periodo={`de ${mesPorExtenso(anoMes).split(' ')[0]}`} />}
           {v.barbeiros.map((b, i) => (
             <section key={b.id} className="tf-cartao p-5">
               <div className="flex items-center gap-3">

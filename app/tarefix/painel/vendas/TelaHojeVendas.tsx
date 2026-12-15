@@ -5,12 +5,14 @@ import { Avatar } from '@/components/tarefix/ui'
 import { ReenviarUmaVenda } from '@/components/extrafix/ReenviarUmaVenda'
 import { ExcluirVenda } from '@/components/extrafix/CorrigirVenda'
 import { CabecalhoVendas, CartaoTotal, MetaMes, reais, SemPlano } from './Partes'
+import { PontosCampanha } from './PontosCampanha'
+import type { PontosSoCampanha } from '@/lib/bm2/turboServidor'
 
 export const DIAS_PARA_TRAS = 60
 
 /** Vendas › Hoje (sem banco: recebe os dados prontos). */
 /** entregas: se o aviso de cada venda de hoje chegou no celular do dono (null = não dá para saber) */
-export function TelaHojeVendas({ v, hoje, entregas }: { v: VendasDia; hoje: string; entregas?: Record<string, 'chegou' | 'nao' | null> }) {
+export function TelaHojeVendas({ v, hoje, entregas, pontos }: { v: VendasDia; hoje: string; entregas?: Record<string, 'chegou' | 'nao' | null>; pontos?: PontosSoCampanha | null }) {
   const dia = v.dia
   const ehHoje = dia === hoje
   const anterior = somarDias(dia, -1)
@@ -103,6 +105,8 @@ export function TelaHojeVendas({ v, hoje, entregas }: { v: VendasDia; hoje: stri
               </div>
             ))}
           </section>
+
+          {pontos && <PontosCampanha p={pontos} periodo={ehHoje ? 'de hoje' : 'do dia'} />}
 
           {/* Linha do tempo */}
           <section className="tf-cartao p-5">

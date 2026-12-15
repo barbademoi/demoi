@@ -1,6 +1,7 @@
 import { exigirDono } from '@/lib/tarefix/dono'
 import { hojeSP, somarDias } from '@/lib/tarefix/datas'
 import { carregarVendasDia } from '@/lib/tarefix/vendasPainel'
+import { pontosSoCampanhaDaEmpresa } from '@/lib/bm2/turboServidor'
 import { entregasDasVendas } from '@/lib/tarefix/entregas'
 import { DIAS_PARA_TRAS, TelaHojeVendas } from './TelaHojeVendas'
 import { AvisosVendaNoApp } from '@/components/extrafix/AvisosVendaNoApp'
@@ -23,12 +24,16 @@ export default async function VendasHoje({ searchParams }: { searchParams: { d?:
   const hoje = hojeSP()
   const d = searchParams.d
   const dia = d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < hoje && d >= somarDias(hoje, -DIAS_PARA_TRAS) ? d : hoje
-  const v = await carregarVendasDia(empresa.id, dia)
+  const [v, pontos] = await Promise.all([
+    carregarVendasDia(empresa.id, dia),
+    // marketing, cliente novo, assinatura: pontos da campanha que não são venda (só com o Turbo do 2.0)
+    pontosSoCampanhaDaEmpresa(empresa.id, dia, dia).catch(() => null),
+  ])
   // hoje: se o aviso de cada venda chegou no celular do dono (e o botão de reenviar)
   const entregas = dia === hoje ? await entregasDasVendas(empresa.id, v.feed.map((f) => f.id), `${somarDias(hoje, -1)}T00:00:00Z`) : undefined
   const tela = (
     <>
-      <TelaHojeVendas v={v} hoje={hoje} entregas={entregas} />
+      <TelaHojeVendas v={v} hoje={hoje} entregas={entregas} pontos={pontos} />
       {dia === hoje && <ReenviarVendas />}
     </>
   )
