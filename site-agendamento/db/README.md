@@ -28,6 +28,13 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   as cobranças são calculadas pelo contrato e só viram linha gravada quando o
   dono marca recebido, edita, cancela ou cria uma avulsa. Quem paga pelo Agenda
   Serviço aparece como "No Agenda Serviço" e nunca vira vencido.
+- `009_historico_cliente.sql` — histórico do cliente. O horário cancelado sai da
+  agenda do painel, mas o registro fica no banco: `ag_agendamentos` ganha
+  `cancelado_em`, `cancelado_por` (cliente|barbearia) e `remarcacoes`, gravados
+  por um gatilho. A ficha do cliente conta atendimentos, faltas, cancelamentos
+  (e quantos em cima da hora), cancelamentos da barbearia (não contam contra o
+  cliente) e remarcações. Uma série recorrente cancelada de uma vez conta 1.
+  "Em cima da hora" = menos que `ag_config.cancel_em_cima_min` (padrão 120 min).
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007 e 008 em 15/12/2026.
 
@@ -55,6 +62,8 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   editada, cancelada ou avulsa. As outras são calculadas na hora pelo contrato.
   No máximo uma mensalidade por assinante por mês.
 - `ag_agendamentos` + `ag_agendamento_servicos` — os agendamentos e seus itens.
+  Cancelado não é apagado: fica com `status = cancelado`, quando e por quem
+  (009), e some da agenda do painel.
 - `ag_fila_espera` — fila quando não há horário. `data` vazia = qualquer dia.
 - `ag_notificacoes` — avisos do painel: agendamento novo (site ou painel),
   cancelamento, remarcação, pedido na fila, horário bloqueado e liberado. Guarda
@@ -95,11 +104,16 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   clube (horas, valor-hora, retorno médio), panorama de 12 meses, cobranças com
   filtros, contratos, ficha do assinante, cadastro em passos e mensagem de
   cobrança pronta (modelo `cobranca`, enviada à mão pelo WhatsApp).
+- Cancelar (009): o painel pergunta "Cliente desmarcou" ou "Barbearia cancelou",
+  tira o horário da agenda e mostra "Desfazer" por 10 segundos. A ficha do
+  cliente mostra o quadro "Presença"; a lista de clientes, a busca do
+  agendamento e o detalhe do horário mostram "Faltou N×" e "Cancelou N×".
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 008 e roda:
-250 verificações das funções (painel, site, avisos, clube e segurança), 52 passos
-do painel no navegador e 14 do site (15/12/2026: tudo ok). Nunca roda no banco real.
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 009 e roda:
+295 verificações das funções (painel, site, avisos, clube, histórico do cliente e
+segurança), 53 passos do painel no navegador e 14 do site (15/12/2026: tudo ok).
+Nunca roda no banco real.
 
 ## Testado (14/12/2026)
 Reconhecimento de assinante ✓ · horários livres com almoço ✓ · agendamento ✓ ·

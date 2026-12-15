@@ -328,6 +328,8 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .toast .tx{min-width:0}
 .toast .tx b{display:block;font-size:13.5px;font-weight:850}
 .toast .tx span{display:block;font-size:12.5px;color:var(--txt2);font-weight:500;margin-top:2px}
+.toast.tdesf{align-items:center}.toast.tdesf .tx{flex:1}.toast.tdesf .btn{flex:0 0 auto;color:#fff}
+.ctags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ctags:empty{display:none}
 @media print{#menu,header,.fab,#toasts{display:none!important}.col{margin:0!important}body{background:#fff}}
 /* ---------- clube ---------- */
 .tag.blue{background:#1C1E57;color:#B7B9FF;border-color:#3D41AD}
@@ -382,6 +384,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .cbst .k{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--txt3)}
 .cbst .v{font-size:19px;font-weight:900;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cbst .s{font-size:11.5px;color:var(--txt2);margin-top:2px;line-height:1.35}
+.cbst.amar .v{color:var(--amar)}.cbst.red .v{color:var(--vermelho-hi)}
 .sb1{padding:6px 0}
 .sbt{display:flex;align-items:baseline;gap:8px;font-size:13px}
 .sbt .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
@@ -633,6 +636,13 @@ const FORCAVEL=['fora_horario','fora_expediente','ocupado','bloqueado'];
 
 /* ================= interface base ================= */
 function toast(t,tipo){ const el=document.createElement('div'); el.className='toast '+(tipo||''); el.textContent=t; $('#toasts').appendChild(el); setTimeout(()=>el.remove(),tipo==='er'?6500:3200); }
+function toastDesfazer(t,fn){
+  const el=document.createElement('div'); el.className='toast ok tdesf';
+  el.innerHTML='<div class="tx">'+esc(t)+'</div><button type="button" class="btn ghost xs">Desfazer</button>';
+  $('#toasts').appendChild(el);
+  const tm=setTimeout(()=>el.remove(),10000);
+  $('button',el).onclick=()=>{ clearTimeout(tm); el.remove(); fn(); };
+}
 const MODAIS=[];
 function modal(titulo,html,opt){
   opt=opt||{};
@@ -772,7 +782,7 @@ function fab(botoes){ const f=document.createElement('div'); f.className='fab'; 
 /* =====================================================================
    AGENDA
    ===================================================================== */
-const AG={data:null,barb:null,cancel:false,dia:null};
+const AG={data:null,barb:null,dia:null};
 VIEWS.agenda=function(){
   if(!AG.data) AG.data=hojeSP();
   if(!AG.barb||(AG.barb!=='todos'&&!barb(AG.barb))) AG.barb=(window.innerWidth>=980?'todos':((barbAtivos()[0]||{}).id||'todos'));
@@ -812,9 +822,7 @@ function desenharAgenda(){
   const stt=(cls,v,t,i)=>'<div class="stt '+cls+'"><b>'+v+'</b><span>'+(i?ico(i):'')+t+'</span></div>';
   $('#resumo').innerHTML=stt('g',rs.agendados||0,'agendados')+stt('',rs.concluidos||0,'concluídos')+
     stt('o',nCl,'clube','star')+stt('b',nAv,nAv===1?'avulso':'avulsos')+
-    (rs.faltas?stt('y',rs.faltas,'faltas'):'')+stt('',brl(rs.faturado),'recebido')+
-    (rs.cancelados?'<button class="btn ghost xs" id="tgCanc">'+(AG.cancel?'Ocultar':'Mostrar')+' '+rs.cancelados+' cancelado(s)</button>':'');
-  const tg=$('#tgCanc'); if(tg) tg.onclick=()=>{ AG.cancel=!AG.cancel; desenharAgenda(); };
+    (rs.faltas?stt('y',rs.faltas,'faltas'):'')+(rs.cancelados?stt('',rs.cancelados,rs.cancelados===1?'cancelado':'cancelados'):'')+stt('',brl(rs.faturado),'recebido');
   let lista=AG.barb==='todos'?barbAtivos():[barb(AG.barb)].filter(Boolean);
   if(AG.barb==='todos') r.agendamentos.forEach(a=>{ if(a.status!=='cancelado'&&!lista.find(b=>b.id===a.barbeiro_id)){ const b=barb(a.barbeiro_id); if(b) lista.push(b); } });
   if(!lista.length){ $('#agCols').innerHTML=vazio('Nenhum profissional ativo. Cadastre em Profissionais.'); return; }
@@ -831,9 +839,9 @@ function colunaHTML(b,r){
   const passo=Math.max(5,+(D.config&&D.config.passo_min)||15);
   const fech=t2m((D.config&&D.config.fechamento)||'19:00');
   const ints=(b.horarios||[]).filter(h=>h.dow===r.dow).map(h=>[t2m(h.inicio),t2m(h.fim)]).sort((x,y)=>x[0]-y[0]);
-  const ags=r.agendamentos.filter(a=>a.barbeiro_id===b.id&&(AG.cancel||a.status!=='cancelado'));
+  const ags=r.agendamentos.filter(a=>a.barbeiro_id===b.id&&a.status!=='cancelado');
   const bqs=r.bloqueios.filter(x=>x.barbeiro_id===b.id||!x.barbeiro_id);
-  const ocup=[...ags.filter(a=>a.status!=='cancelado'),...bqs].map(e=>[t2m(e.inicio),t2m(e.fim)]);
+  const ocup=[...ags,...bqs].map(e=>[t2m(e.inicio),t2m(e.fim)]);
   const itens=[];
   ags.forEach(a=>itens.push({m:t2m(a.inicio),o:1,h:evHTML(a)}));
   bqs.forEach(x=>itens.push({m:t2m(x.inicio),o:0,h:'<div class="ev bloq" data-bq="'+x.id+'"><div class="hr">'+(x.inicio==='00:00'&&x.fim>='23:55'?'Dia<small>inteiro</small>':x.inicio+'<small>'+x.fim+'</small>')+'</div><div class="mn"><div class="nm">'+esc(x.motivo||'Bloqueado')+'</div><div class="sv">'+(x.barbeiro_id?'Horário bloqueado':'Bloqueio de todos')+'</div></div></div>'}));
@@ -948,7 +956,8 @@ function formAgendar(p){
     if(dig(E('#fTel').value)!==d) return;
     const c=r.ok&&r.itens&&r.itens[0];
     if(c){ if(!E('#fNome').value.trim()) E('#fNome').value=c.nome||'';
-      E('#fCli').innerHTML='Cliente: <b>'+esc(c.nome||'(sem nome)')+'</b> · '+(c.visitas||0)+' visita(s)'+(c.assinante?' · <span class="tag clube">Clube · '+esc(c.plano||'')+'</span>':'')+(c.proxima?' · próximo: '+ddmm(c.proxima):''); }
+      E('#fCli').innerHTML='Cliente: <b>'+esc(c.nome||'(sem nome)')+'</b> · '+(c.visitas||0)+' visita(s)'+(c.assinante?' · <span class="tag clube">Clube · '+esc(c.plano||'')+'</span>':'')+(c.proxima?' · próximo: '+ddmm(c.proxima):'')+
+        ((c.faltas||c.cancelamentos)?'<div class="ctags">'+tagsCli(c)+'</div>':''); }
     else E('#fCli').textContent='Cliente novo.';
   }
   E('#fTel').addEventListener('input',e=>{ e.target.value=mask(e.target.value); clearTimeout(tmr); tmr=setTimeout(buscarCli,350); });
@@ -981,11 +990,25 @@ function formAgendar(p){
 
 /* ---------- detalhe do agendamento ---------- */
 const STL={confirmado:'<span class="tag grn">Agendado</span>',concluido:'<span class="tag cin">Concluído</span>',nao_compareceu:'<span class="tag amar">Faltou</span>',cancelado:'<span class="tag red">Cancelado</span>'};
+// faltas e cancelamentos do cliente (lista, busca do agendamento e detalhe do horário)
+function tagsCli(c){
+  if(!c) return '';
+  return (c.faltas?'<span class="tag amar">Faltou '+c.faltas+'×</span>':'')+
+    (c.cancelamentos?'<span class="tag red">Cancelou '+c.cancelamentos+'×'+(c.em_cima_da_hora?' · '+c.em_cima_da_hora+' em cima da hora':'')+'</span>':'');
+}
+async function desfazerCancel(ids){
+  let ok=0, falha=null;
+  for(const id of ids){ const r=await adm('status',{id,status:'confirmado'}); if(r.ok) ok++; else if(!falha) falha=r; }
+  if(falha) toast((ok?ok+' voltaram para agendado. ':'')+'Não deu para voltar: '+msg(falha),'er');
+  else toast(ok>1?ok+' horários voltaram para agendado.':'Voltou para agendado.','ok');
+  if(rotaAtual==='agenda') carregarDia();
+}
 function abrirAg(a){
   if(!a) return;
   const svs=a.servicos||[];
   let h='<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px">'+STL[a.status]+(a.is_clube?'<span class="tag clube">Clube</span>':'')+(a.origem==='site'?'<span class="tag site">Pelo site</span>':'<span class="tag cin">Pelo painel</span>')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+'</div>'+
     '<div style="font-size:20px;font-weight:900;margin:6px 0 2px">'+esc(a.cliente_nome)+'</div><div class="muted">'+esc(mask(a.cliente_telefone))+'</div>'+
+    '<div class="ctags" id="agHist"></div>'+
     '<div class="kv"><span>Quando</span><span>'+a.inicio+' – '+a.fim+' · '+DOWS[dowOf(a.data)]+' '+ddmmyy(a.data)+'</span></div>'+
     '<div class="kv"><span>Profissional</span><span>'+esc(bnome(barb(a.barbeiro_id)))+'</span></div>';
   if(a.is_clube&&!a.assinante&&a.status==='confirmado') h+='<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>';
@@ -1007,16 +1030,22 @@ function abrirAg(a){
   else h+='<button class="btn sec w" data-a="reat">Voltar para agendado</button>';
   h+='</div>';
   const m=modal('Agendamento',h);
+  if(a.cliente_chave) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok) el.innerHTML=tagsCli(r.contagem); }).catch(()=>{});
   const act=(k,fn)=>{ const el=$('[data-a="'+k+'"]',m.el); if(el) el.onclick=fn; };
   const recarregar=()=>{ m.fechar(); if(rotaAtual==='agenda') carregarDia(); };
   act('fin',()=>{ m.fechar(); checkout(a); });
   act('rem',()=>{ m.fechar(); remarcar(a); });
-  act('falta',async()=>{ if(!(await confirmar('Marcar que <b>'+esc(a.cliente_nome)+'</b> faltou?'))) return; const r=await adm('status',{id:a.id,status:'nao_compareceu'}); if(r.ok){ toast('Marcado como falta.','ok'); recarregar(); } else toast(msg(r),'er'); });
+  act('falta',async()=>{ if(!(await confirmar('Marcar que <b>'+esc(a.cliente_nome)+'</b> faltou?<br><span class="muted">Fica guardado na ficha do cliente.</span>'))) return; const r=await adm('status',{id:a.id,status:'nao_compareceu'}); if(r.ok){ toast('Marcado como falta.','ok'); recarregar(); } else toast(msg(r),'er'); });
   act('canc',async()=>{
+    const por=await confirmar('Cancelar o horário de <b>'+esc(a.cliente_nome)+'</b> ('+a.inicio+')?<br><span class="muted">Sai da agenda e fica guardado na ficha do cliente.</span>',
+      [{v:'cliente',t:'Cliente desmarcou'},{v:'barbearia',t:'Barbearia cancelou',c:'sec'},{v:false,t:'Voltar',c:'ghost'}]);
+    if(!por) return;
     let serie=false;
-    if(a.recorrente){ const v=await confirmar('Esse horário é recorrente. O que você quer cancelar?',[{v:'um',t:'Só este'},{v:'serie',t:'Este e os próximos',c:'sec'},{v:false,t:'Voltar',c:'ghost'}]); if(!v) return; serie=v==='serie'; }
-    else if(!(await confirmar('Cancelar o horário de <b>'+esc(a.cliente_nome)+'</b> ('+a.inicio+')?',[{v:true,t:'Cancelar horário'},{v:false,t:'Voltar',c:'sec'}]))) return;
-    const r=await adm('status',{id:a.id,status:'cancelado',serie}); if(r.ok){ toast(r.alterados>1?r.alterados+' horários cancelados.':'Cancelado.','ok'); recarregar(); } else toast(msg(r),'er');
+    if(a.recorrente){ const v=await confirmar('Esse horário é recorrente. Cancelar só este ou este e os próximos?',[{v:'um',t:'Só este'},{v:'serie',t:'Este e os próximos',c:'sec'},{v:false,t:'Voltar',c:'ghost'}]); if(!v) return; serie=v==='serie'; }
+    const r=await adm('status',{id:a.id,status:'cancelado',serie,por});
+    if(r.ok){ const ids=(r.ids&&r.ids.length)?r.ids:[a.id];
+      toastDesfazer(r.alterados>1?r.alterados+' horários cancelados.':'Horário cancelado.',()=>desfazerCancel(ids)); recarregar(); }
+    else toast(msg(r),'er');
   });
   act('reat',async()=>{ const r=await adm('status',{id:a.id,status:'confirmado'}); if(r.ok){ toast('Voltou para agendado.','ok'); recarregar(); } else toast(msg(r),'er'); });
   act('desf',async()=>{ if(!(await confirmar('Desfazer o registro? Os pagamentos e produtos desse atendimento serão apagados e ele volta para "agendado".',[{v:true,t:'Desfazer'},{v:false,t:'Voltar',c:'sec'}]))) return;
@@ -1359,9 +1388,26 @@ async function listarClientes(){
   if(rotaAtual!=='clientes'||busca!==CL.busca||!$('#cL')) return;
   if(!r.ok){ $('#cL').innerHTML=vazio(esc(msg(r))); return; }
   $('#cL').innerHTML='<div class="hint" style="margin:0 2px 8px">'+r.total+' clientes cadastrados'+(busca?' · '+r.itens.length+' encontrado(s)':' · mais recentes primeiro')+'</div>'+
-    (r.itens.length?'<div class="list">'+r.itens.map(c=>'<div class="it" data-c="'+esc(c.chave)+'"><div class="mn"><div class="t1">'+esc(c.nome||'(sem nome)')+' '+(c.assinante?'<span class="tag clube">Clube</span>':'')+'</div>'+
+    (r.itens.length?'<div class="list">'+r.itens.map(c=>'<div class="it" data-c="'+esc(c.chave)+'"><div class="mn"><div class="t1">'+esc(c.nome||'(sem nome)')+' '+(c.assinante?'<span class="tag clube">Clube</span>':'')+tagsCli(c)+'</div>'+
       '<div class="t2">'+esc(mask(c.telefone||c.chave))+' · '+(c.visitas||0)+' visita(s)'+(c.ultima?' · última '+ddmm(c.ultima):'')+(c.proxima?' · próxima '+ddmm(c.proxima):'')+'</div></div><div class="rt">'+(Number(c.gasto)>0?brl(c.gasto):'')+'</div></div>').join('')+'</div>':vazio('Nenhum cliente encontrado.'));
   $$('#cL [data-c]').forEach(el=>el.onclick=()=>abrirCliente(el.dataset.c));
+}
+function cardPresenca(k){
+  k=k||{};
+  const lim=k.em_cima_min!=null?+k.em_cima_min:120, limT=lim>=60&&lim%60===0?(lim/60)+'h':lim+' min';
+  const st=(t,v,sub,cls)=>'<div class="cbst'+(cls?' '+cls:'')+'"><div class="k">'+t+'</div><div class="v">'+v+'</div><div class="s">'+sub+'</div></div>';
+  return '<h4>Presença</h4><div class="cbgrid" id="kPres">'+
+    st('Atendimentos',k.atendimentos||0,k.agendados?k.agendados+' marcado(s) agora':'já feitos')+
+    st('Faltas',k.faltas||0,k.faltas?'última em '+ddmmyy(k.ultima_falta):'nunca faltou',k.faltas?'amar':'')+
+    st('Cancelamentos',k.cancelamentos||0,k.cancelamentos?(k.em_cima_da_hora||0)+' em cima da hora (menos de '+limT+' antes)':'nunca cancelou',k.cancelamentos?'red':'')+
+    st('Remarcações',k.remarcacoes||0,k.remarcacoes?'horário trocado':'nunca trocou')+'</div>'+
+    (k.cancelados_barbearia?'<div class="hint">'+k.cancelados_barbearia+' cancelado(s) pela barbearia: não contam como cancelamento do cliente.</div>':'');
+}
+function histCanc(h){
+  if(h.status!=='cancelado') return '';
+  const q=h.cancelado_por==='barbearia'?'pela barbearia':h.cancelado_por==='cliente'?'pelo cliente':'';
+  const t=[q,h.em_cima?'em cima da hora':''].filter(Boolean).join(' · ');
+  return t?'<br><small class="muted">'+t+'</small>':'';
 }
 async function abrirCliente(chave){
   const r=await adm('cliente',{chave}); if(!r.ok){ toast(msg(r),'er'); return; }
@@ -1370,9 +1416,10 @@ async function abrirCliente(chave){
   const m=modal('Cliente','<div style="font-size:20px;font-weight:900">'+esc(c.nome||'(sem nome)')+'</div><div class="muted">'+esc(mask(c.telefone||c.chave))+'</div>'+
     (s?'<div class="kv"><span>Clube</span><span>'+esc(s.plano_nome||s.plano||'')+' · '+esc(s.status)+'</span></div>':'')+
     '<div class="kv"><span>Total gasto</span><span>'+brl(r.gasto)+'</span></div>'+(c.nascimento?'<div class="kv"><span>Nascimento</span><span>'+ddmmyy(c.nascimento)+'</span></div>':'')+(c.obs?'<div class="kv"><span>Obs.</span><span>'+esc(c.obs)+'</span></div>':'')+
+    cardPresenca(r.contagem)+
     '<h4>WhatsApp</h4>'+waBotoes(c.telefone||c.chave,vars,s?['clube','pos']:['pos'])+
     '<div class="acts"><button class="btn" id="kAg">'+ico('plus')+'Agendar</button><button class="btn sec" id="kEd">Editar</button>'+(s?'<button class="btn sec" id="kCb">'+ico('star')+'Ver no Clube</button>':'')+'</div>'+
-    '<h4>Histórico</h4>'+(r.historico.length?r.historico.map(h=>'<div class="kv"><span>'+ddmmyy(h.data)+' '+h.inicio+' · '+esc(h.barbeiro||'')+'<br><small class="muted">'+esc(h.servicos||'')+'</small></span><span>'+(STL[h.status]||'')+(h.total!=null?'<br>'+brl(h.total):'')+'</span></div>').join(''):'<div class="hint">Sem atendimentos ainda.</div>'));
+    '<h4>Histórico</h4>'+(r.historico.length?r.historico.map(h=>'<div class="kv"><span>'+ddmmyy(h.data)+' '+h.inicio+' · '+esc(h.barbeiro||'')+'<br><small class="muted">'+esc(h.servicos||'')+(h.remarcacoes?' · remarcado '+h.remarcacoes+'×':'')+'</small></span><span>'+(STL[h.status]||'')+histCanc(h)+(h.total!=null?'<br>'+brl(h.total):'')+'</span></div>').join(''):'<div class="hint">Sem atendimentos ainda.</div>'));
   $('#kAg',m.el).onclick=()=>{ m.fechar(); formAgendar({telefone:c.telefone||c.chave,nome:c.nome}); };
   $('#kEd',m.el).onclick=()=>{ m.fechar(); editarCliente(c); };
   if(s) $('#kCb',m.el).onclick=()=>{ m.fechar(); if(rotaAtual==='clube'){ CB.ver=c.chave; VIEWS.clube(); } else { CB.abrir=c.chave; location.hash='#clube'; } };
@@ -2214,6 +2261,8 @@ VIEWS.config=function(){
       '<div class="hint">Vale para os próximos atendimentos finalizados. A porcentagem de cada profissional fica em Profissionais.</div></div>'+
     '<div class="card"><h3>Cancelar e remarcar (cliente)</h3><div class="row2">'+f('gC','Cancelar até (min antes)',c.cancelar_antecedencia_min,'type="number" min="0"')+f('gR','Remarcar até (min antes)',c.remarcar_antecedencia_min,'type="number" min="0"')+'</div>'+
       '<div class="hint">Regras guardadas para quando o cliente puder cancelar ou remarcar sozinho pelo site.</div>'+
+      '<div class="row2">'+f('gEc','Cancelou "em cima da hora" (min antes)',c.cancel_em_cima_min??120,'type="number" min="0"')+'</div>'+
+      '<div class="hint">Cancelamento com menos antecedência que isso aparece como "em cima da hora" na ficha do cliente (120 = 2 horas).</div>'+
       '<div class="err" id="gE"></div><div class="acts"><button class="btn w" id="gOk">Salvar configurações</button></div></div>'+
     '<div class="card"><h3>Formas de pagamento e taxas</h3><div id="gFp" class="list"></div><button class="btn ghost sm" id="gFpAdd" style="margin-top:4px">'+ico('plus')+'Nova forma</button>'+
       '<div class="hint">Confira as taxas da sua maquininha. A taxa entra no relatório e no caixa.</div></div>'+
@@ -2231,7 +2280,7 @@ VIEWS.config=function(){
   $('#gOk').onclick=async()=>{
     const v=id=>$('#'+id).value;
     const r=await adm('config_salvar',{barbearia_nome:v('gN'),fechamento:v('gF'),passo_min:v('gP'),dias_a_frente:v('gD'),antecedencia_min:v('gA'),clube_limite:v('gL'),clube_janela_dias:v('gJ'),
-      fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR')});
+      fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc')});
     if(r.ok){ toast('Configurações salvas.','ok'); await carregarDados(); refazer('config'); } else $('#gE').textContent=msg(r);
   };
   $('#sOk').onclick=async()=>{

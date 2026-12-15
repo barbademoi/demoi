@@ -114,14 +114,32 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector('.ev.conf');
         const pg = await q('select count(*)::int n from ag_pagamentos'); if (pg[0].n !== 0) throw new Error('pagamentos=' + pg[0].n);
       });
-      await passo('faltou e voltar para agendado', async () => {
+      await passo('faltou: detalhe mostra "Faltou 1×" e volta para agendado', async () => {
         await page.click('.ev.conf'); await page.click('[data-a="falta"]'); await confirma(0); await toast(/falta/); await semModal();
-        await page.waitForSelector('.ev.falta'); await page.click('.ev.falta'); await page.click('[data-a="reat"]'); await toast(/agendado/i); await semModal();
+        await page.waitForSelector('.ev.falta'); await page.click('.ev.falta');
+        await page.waitForSelector('#agHist .tag.amar:has-text("Faltou 1×")');
+        await page.click('[data-a="reat"]'); await toast(/agendado/i); await semModal();
       });
-      await passo('cancelar some da agenda e aparece no botão "cancelado(s)"', async () => {
-        await page.click('.ev.conf'); await page.click('[data-a="canc"]'); await confirma(0); await toast(/Cancelado/); await semModal();
-        await page.waitForSelector('#tgCanc'); if (await page.$('.ev.conf')) throw new Error('ainda aparece');
-        await page.click('#tgCanc'); await page.waitForSelector('.ev.canc');
+      await passo('cancelar: barbearia cancelou e "Desfazer" volta o horário', async () => {
+        await page.click('.ev.conf'); await page.click('[data-a="canc"]');
+        const t = await page.textContent('.ov:last-of-type .sheet'); if (!/Cliente desmarcou/.test(t) || !/Barbearia cancelou/.test(t)) throw new Error('sem as duas opções: ' + t);
+        await confirma(1); await semModal();
+        await page.waitForSelector('.toast.tdesf:has-text("Horário cancelado")');
+        if (await page.$('.ev.conf')) throw new Error('cancelado ainda aparece');
+        const g = await q("select status, cancelado_por, cancelado_em from ag_agendamentos where cliente_nome='Teste Ponta'");
+        if (g[0].status !== 'cancelado' || g[0].cancelado_por !== 'barbearia' || !g[0].cancelado_em) throw new Error(JSON.stringify(g[0]));
+        await page.click('.toast.tdesf button'); await toast(/Voltou para agendado/); await page.waitForSelector('.ev.conf');
+        const g2 = await q("select status, cancelado_por, cancelado_em from ag_agendamentos where cliente_nome='Teste Ponta'");
+        if (g2[0].status !== 'confirmado' || g2[0].cancelado_por !== null || g2[0].cancelado_em !== null) throw new Error(JSON.stringify(g2[0]));
+      });
+      await passo('cancelar: cliente desmarcou some da agenda (sem botão de mostrar)', async () => {
+        await page.click('.ev.conf'); await page.click('[data-a="canc"]'); await confirma(0); await semModal();
+        await page.waitForSelector('.toast.tdesf:has-text("Horário cancelado")');
+        await page.waitForFunction(() => !document.querySelector('#agCols .ev.conf'), null, { timeout: 5000 });
+        if (await page.$('#agCols .ev.canc, #tgCanc')) throw new Error('cancelado continua na tela');
+        const r = await page.textContent('#resumo'); if (!/1\s*cancelado/i.test(r)) throw new Error('resumo: ' + r);
+        const g = await q("select status, cancelado_por from ag_agendamentos where cliente_nome='Teste Ponta'");
+        if (g[0].status !== 'cancelado' || g[0].cancelado_por !== 'cliente') throw new Error(JSON.stringify(g[0]));
       });
       await passo('clube: assinante marca Cabelo Clube (preço 0, tag Clube)', async () => {
         await page.click(`.slot[data-b="${CAIQUE}"][data-livre="09:00"]`); await page.click('#aAg');
@@ -281,7 +299,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.$eval('#dPick', (el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, QUINTA); await page.waitForSelector('#agCols .colb');
         await page.click('.toast.aviso:has-text("Agendamento cancelado")');
         await page.waitForFunction(d => document.querySelector('#dPick').value === d, DIA, { timeout: 5000 });
-        await page.waitForFunction(() => [...document.querySelectorAll('#agCols .ev')].some(e => /Cliente Site/.test(e.textContent)) && ![...document.querySelectorAll('#agCols .ev.conf')].some(e => /Cliente Site/.test(e.textContent)), null, { timeout: 5000 });
+        await page.waitForFunction(d => AG.dia && AG.dia.data === d && AG.dia.agendamentos.some(a => a.cliente_nome === 'Cliente Site' && a.status === 'cancelado')
+          && document.querySelector('#agCols .colb') && ![...document.querySelectorAll('#agCols .ev')].some(e => /Cliente Site/.test(e.textContent)), DIA, { timeout: 5000 });
         // abrir o sino marca como visto
         await page.click('#btnNotif'); await page.waitForSelector('#ntLista .nti.novo:has-text("Agendamento cancelado")'); await page.click('.ov [data-x]'); await semModal();
         if (!(await page.$eval('#nBadge', b => b.hidden))) throw new Error('sino continuou contando');
@@ -430,8 +449,13 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       });
       await passo('clientes: busca e histórico', async () => {
         await page.goto(HOST + '#clientes'); await page.fill('#cB', 'Teste Ponta'); await page.waitForSelector('#cL [data-c]:has-text("Teste Ponta")');
+        if (!(await page.textContent('#cL [data-c]:has-text("Teste Ponta")')).includes('Cancelou 1×')) throw new Error('lista sem "Cancelou 1×"');
         await page.click('#cL [data-c]:has-text("Teste Ponta")'); await page.waitForSelector('.ov'); const t = await page.textContent('.ov .sheet'); if (!/Histórico/.test(t) || !/Cancelado/.test(t)) throw new Error('histórico incompleto');
-        await page.click('.ov [data-x]');
+        const pres = await page.$$eval('#kPres .cbst', e => e.map(x => x.querySelector('.k').textContent + '=' + x.querySelector('.v').textContent));
+        if (!pres.includes('Cancelamentos=1') || !pres.includes('Faltas=0')) throw new Error('presença: ' + pres.join(', '));
+        if (!/pelo cliente/.test(t)) throw new Error('histórico sem "pelo cliente"');
+        await page.click('#kAg'); await page.waitForFunction(() => /Cancelou 1×/.test(document.querySelector('#fCli') ? document.querySelector('#fCli').textContent : ''), null, { timeout: 5000 });
+        await page.click('.ov [data-x]'); await semModal();
       });
       await passo('relatório do mês calcula sem erro', async () => {
         await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rC .kpis', { timeout: 6000 });
@@ -449,8 +473,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const pv = await page.textContent('#tP'); if (!/Oi João/.test(pv)) throw new Error(pv); await page.click('#tOk'); await toast(/Mensagem salva/);
       });
       await passo('config: salvar regras e forma de pagamento', async () => {
-        await page.goto(HOST + '#config'); await page.fill('#gL', '3'); await page.click('#gOk'); await toast(/Configurações salvas/);
-        const c = await q('select clube_limite from ag_config'); if (c[0].clube_limite !== 3) throw new Error('limite=' + c[0].clube_limite);
+        await page.goto(HOST + '#config'); await page.fill('#gL', '3'); await page.fill('#gEc', '90'); await page.click('#gOk'); await toast(/Configurações salvas/);
+        const c = await q('select clube_limite, cancel_em_cima_min from ag_config'); if (c[0].clube_limite !== 3 || c[0].cancel_em_cima_min !== 90) throw new Error('config=' + JSON.stringify(c[0]));
         await page.click('#gFp [data-f]'); await page.fill('#wT', '1,5'); await page.click('#wOk'); await toast(/Forma salva/);
         await page.fill('#gL', '2'); await page.click('#gOk'); await toast(/Configurações salvas/);
       });
