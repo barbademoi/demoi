@@ -53,8 +53,24 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   pública). Encaixe: painel e remarcar só gravam `encaixe` quando o horário
   precisou (fora do expediente, depois do fechamento, em cima de outro horário
   ou de bloqueio); os antigos em horário normal perdem a etiqueta.
+- `012_whatsapp.sql` — WhatsApp automático pelo número da barbearia, conectado
+  por QR code num gateway (hoje a Z-API). Manda confirmação, lembrete na véspera
+  e no dia, aviso de horário mudado ou desmarcado e lembrete de mensalidade do
+  clube (só cobrança **manual**), e lê as respostas: 1 confirma, 2 quer
+  remarcar, 3 quer desmarcar, SAIR para de receber, VOLTAR volta a receber. Vem
+  **desligado e em modo de teste** (só os números de teste recebem). O texto de
+  cada mensagem é montado na hora de sair: se o horário mudou ou foi
+  desmarcado, a mensagem antiga não sai. Sai uma por vez, com intervalo,
+  horário de envio, limite do dia e no máximo 8 por cliente no dia. O relógio é
+  o pg_cron (`ag-wa-tick`, a cada 30 s), que só existe enquanto houver conexão
+  cadastrada; o envio usa o pg_net. Os avisos da Z-API (resposta, entregue,
+  lida, desconectou) chegam pela função `../supabase/functions/ag-wa-webhook`,
+  que roda sem login do Supabase, só aceita a chave `k` da URL (que só o banco
+  conhece) e chama `ag_wa_receber`. Gatilhos novos em `ag_agendamentos` (nunca
+  travam o agendamento) e coluna `ag_config.wa_aviso_site` (o site mostra "você
+  vai receber pelo WhatsApp").
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010 e 011 em 15/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011 e 012 em 15/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -88,6 +104,16 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   de qual aparelho do painel veio a ação (`disp`), pra não avisar quem fez.
   Várias datas na mesma operação viram um aviso só. Apaga sozinho depois de 60
   dias. Sem acesso público: só pelo painel (`ag_adm` → `notificacoes`).
+- `ag_wa_config` — WhatsApp (012): ligado, modo de teste, números de teste,
+  conexão (instância, token e Client-Token: o painel nunca recebe o token de
+  volta, só o final), chave do webhook, horário de envio, intervalo, limites,
+  quais mensagens saem e os textos que o dono mudou.
+- `ag_wa_saida` — fila e histórico das mensagens (pendente, enviada, entregue,
+  lida, falhou, não enviada e por quê). Apaga sozinho depois de 180 dias.
+- `ag_wa_contatos` — quem pediu SAIR (e o "LID" do WhatsApp, pra reconhecer
+  quem respondeu sem o número).
+- `ag_wa_entrada` — só as respostas que são comando (1, 2, 3, SAIR, VOLTAR);
+  conversa normal não é gravada. Apaga sozinho depois de 180 dias.
 
 ## Segurança (RLS)
 - **Catálogo** (`ag_config`, `ag_barbeiros`, `ag_servicos`, `ag_barbeiro_servico`,
@@ -95,6 +121,9 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
 - **Sensíveis** (`ag_assinantes`, `ag_cobrancas`, `ag_agendamentos`, `ag_fila_espera`): **sem
   leitura pública**. O site só chega nelas pelas funções abaixo, que devolvem
   só o necessário.
+- **WhatsApp** (`ag_wa_*`, 012): nenhum acesso público. Só pelo painel (`ag_adm`
+  → ações `wa*`), pelo relógio (pg_cron) e pela função do webhook
+  (`service_role` chama `ag_wa_receber`). O site lê só `ag_config.wa_aviso_site`.
 
 ## Funções (o site chama via RPC)
 - `ag_reconhecer(barbearia, telefone)` → `{assinante, nome, plano}`. Não expõe a
@@ -140,12 +169,18 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   pagamento, se o site deixa marcar e depois de quantos dias bloqueia (com o site
   travado só aparece "Pagar agora"). Cada plano pode ter o próprio link.
 - Encaixe (011): a etiqueta só aparece quando o horário precisou de encaixe.
+- WhatsApp automático (012): Início (situação, conferir conexão, ligar e
+  desligar, modo de teste, mensagem de teste), Enviadas, Respostas, Textos (com
+  variáveis e prévia) e Ajustes (conexão, endereço do webhook, números de teste,
+  horário de envio, intervalo, limites, quais mensagens saem). Na agenda o
+  horário mostra "Confirmou", "Quer remarcar" ou "Pediu p/ desmarcar"; a ficha do
+  cliente tem "Recebe as mensagens automáticas".
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 011 e roda:
-409 verificações das funções (painel, site, avisos, clube, histórico do cliente,
-comanda do clube, mensalidade em atraso, encaixe e segurança), 58 passos do
-painel no navegador e 18 do site (15/12/2026: tudo ok).
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 012 e roda:
+565 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+comanda do clube, mensalidade em atraso, encaixe, WhatsApp e segurança), 71
+passos do painel no navegador e 18 do site (15/12/2026: tudo ok).
 Nunca roda no banco real.
 
 ## Testado (14/12/2026)
@@ -216,6 +251,27 @@ encaixe em horário normal não marca, fora do expediente marca, remarcar
 recalcula ✓ · permissões ✓ (19 de 19). Painel e site publicados em seguida
 (mesmos arquivos do GitHub).
 
+## Testado no banco real (15/12/2026, depois da 012)
+Instalada desligada e em modo de teste. As 49 funções do WhatsApp e o `ag_adm`,
+as 79 colunas, os 15 índices e os 2 gatilhos conferem (md5) com os testados no
+local; nenhum agendamento novo no pg_cron (os 5 do BarberMeta seguem iguais).
+Função `ag-wa-webhook` publicada: sem chave ou com chave falsa recusa (401),
+JSON quebrado 400, outro método 405. A chave pública lê só `wa_aviso_site` e não
+lê as tabelas `ag_wa_*` nem chama `ag_wa_receber` ou `ag_wa_tick`. Teste com
+telefones falsos e conexão de mentira, desfeito no fim (nada ficou gravado e
+nada foi enviado): ligar cria o relógio e pergunta o status à Z-API com o
+Client-Token ✓ · agendar põe confirmação e 2 lembretes ✓ · remarcar antes de
+sair troca pelo horário novo ✓ · modo de teste: o número de teste sai (POST
+certo) e outro número fica "não enviada" ✓ · resposta da Z-API grava o id ✓ ·
+"1" confirma e responde ✓ · "2" avisa no painel ✓ · lida ✓ · SAIR para tudo e
+VOLTAR refaz os lembretes ✓ · painel não recebe o token e mostra o telefone
+escondido ✓ · desmarcar para os lembretes e avisa em 2 min ✓ · cobrança do
+clube com os dados reais: nenhuma mensalidade manual perto do vencimento ✓ ·
+desligar e apagar a conexão tiram o relógio ✓. Ao ligar, nenhum lembrete de
+cliente foi programado: ainda não há horários futuros marcados no sistema novo
+(os de hoje estão no Agenda Serviço). Painel e site publicados em seguida
+(mesmos arquivos do GitHub).
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -249,6 +305,12 @@ recalcula ✓ · permissões ✓ (19 de 19). Painel e site publicados em seguida
   podem e nascem com `search_path` fixo. Atenção: quem digitar o número de um
   assinante em atraso no site vê a data do vencimento (não o valor), até existir
   a confirmação por código no WhatsApp.
+- 15/12/2026 (012): nenhum aviso de risco novo. As 4 tabelas `ag_wa_*` aparecem
+  como "RLS sem policy" (proposital: sem acesso público). Nenhuma função do
+  WhatsApp (`ag_wa_*`, `ag_x_wa*`) pode ser chamada pela chave pública, e todas
+  nascem com `search_path` fixo. A função `ag-wa-webhook` roda sem login do
+  Supabase (a Z-API não tem) e só aceita aviso com a chave certa da barbearia;
+  não grava o conteúdo das conversas.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
@@ -257,3 +319,9 @@ recalcula ✓ · permissões ✓ (19 de 19). Painel e site publicados em seguida
 2. ~~Conectar o site (front) a essas funções e publicar pra teste.~~ **Feito.**
 3. Painel interno do Carlos (ver fila, agendamentos) — usa `service_role`.
 4. Pagamento (Asaas) — por último.
+5. **Ligar o WhatsApp**: criar a instância na Z-API, ler o QR code (de
+   preferência primeiro com um chip de teste), digitar Instance ID, Token e
+   Client-Token no painel (WhatsApp automático › Ajustes), colar o endereço do
+   webhook na Z-API, cadastrar os números de teste e mandar a mensagem de teste.
+   No dia da troca, desligar os lembretes do Agenda Serviço (senão o cliente
+   recebe dobrado).
