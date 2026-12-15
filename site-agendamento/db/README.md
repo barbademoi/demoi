@@ -29,8 +29,7 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   dono marca recebido, edita, cancela ou cria uma avulsa. Quem paga pelo Agenda
   Serviço aparece como "No Agenda Serviço" e nunca vira vencido.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006 e 007 em 15/12/2026.
-**008 ainda não**: o painel com o Clube novo só vai ao ar depois dela.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007 e 008 em 15/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -116,6 +115,21 @@ com dia e com "qualquer dia" → "Novo pedido na fila de espera" ✓ · fila em 
 passado ou além do prazo → recusada ✓ · lista do painel com os 7 avisos ✓.
 As 16 funções da 006 no banco real conferem (md5) com as testadas no local.
 
+## Testado no banco real (15/12/2026, depois da 008)
+Antes de instalar: a estrutura das tabelas `ag_` no banco real conferia com a do
+banco de teste, e nenhum assinante cadastrado precisava de correção. Depois:
+as 20 funções da 008 conferem (md5) com as testadas no local; a chave pública só
+chama o `ag_adm`; `ag_cobrancas` sem leitura pública. Teste com telefones falsos,
+desfeito no fim (nada ficou gravado): contrato manual e contrato pago no Agenda
+Serviço ✓ · mesmo telefone de novo recusado ✓ · cobranças calculadas (vencidas,
+"No Agenda Serviço", primeira conta como "novo") ✓ · receber → lançamento no
+valor-hora ✓ · receber de novo e com data futura recusados ✓ · resumo do mês e
+panorama de 12 meses ✓ · desfazer o recebimento → lançamento some e a cobrança
+volta a ser calculada ✓ · cobrança avulsa, editar no mesmo mês e mudar de mês
+(recusado) ✓ · cancelar ✓ · ficha do assinante ✓ · importar lista sem desativar
+ninguém, com e sem data de início ✓ · assinantes já cadastrados sem nenhuma
+mudança ✓. Painel novo publicado em seguida (mesmo arquivo do GitHub).
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -134,6 +148,10 @@ As 16 funções da 006 no banco real conferem (md5) com as testadas no local.
   às outras). As 4 ajudantes dos avisos ganharam `search_path` fixo (007). Os 15
   avisos de `search_path` que sobram são de funções do BarberMeta, que o sistema
   novo não altera.
+- 15/12/2026 (008): nenhum aviso novo. `ag_cobrancas` aparece como "RLS sem
+  policy" (proposital). As funções antigas do primeiro painel (`ag_adm_*`) ainda
+  podem ser chamadas pela chave pública (pedem a senha): desligar quando o painel
+  novo for aprovado.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
