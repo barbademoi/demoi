@@ -469,7 +469,23 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .sug button:last-child{border-bottom:0}
 .sug button:hover{background:var(--surf3)}
 .sug .mn{flex:1;min-width:0}
+/* ---------- WhatsApp automático ---------- */
+.wast{display:flex;align-items:center;gap:12px;padding:12px 13px;border-radius:16px;border:1px solid var(--linha2);background:var(--surf3);margin-bottom:6px}
+.wast .tic{width:42px;height:42px}
+.wast .tic svg.i{width:19px;height:19px}
+.wast b{display:block;font-size:16px;font-weight:900}
+.wast span{display:block;font-size:12.5px;color:var(--txt2);margin-top:2px;line-height:1.4}
+.wast.on{border-color:#1E6E41;background:#0D2618}
+.wast.tst{border-color:#7A581A;background:#2A1F08}
+.wabub{white-space:pre-wrap;word-break:break-word;background:#0F2A1B;border:1px solid #1E6E41;color:#E8FFF1;border-radius:14px 14px 14px 4px;padding:11px 13px;font-size:14px;line-height:1.45;margin-top:8px}
+.wabub.in{background:var(--surf3);border-color:var(--linha2);color:#fff;border-radius:14px 14px 4px 14px}
+.vchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
+.vchips button{border:1px solid var(--linha2);background:var(--surf3);color:var(--txt2);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700}
+.vchips button:hover{border-color:#3D41AD;color:#fff}
+.wahook{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;line-height:1.45;user-select:all}
+ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;line-height:1.6}
 @media (max-width:640px){
+  .warow{grid-template-columns:1fr}
   .cbl1 .vl{min-width:78px}
   .cbtabs .btn{flex:1 1 auto}
   .cbtabs .seg button{flex:1 0 auto;padding:8px 9px;font-size:12.5px}
@@ -583,6 +599,7 @@ const ICO={
  vol:'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
  shieldok:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>',
+ wa:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
  minus:'<line x1="5" y1="12" x2="19" y2="12"/>',
 };
 const ico=n=>'<svg class="i" viewBox="0 0 24 24">'+(ICO[n]||'')+'</svg>';
@@ -653,6 +670,15 @@ const MOT={
   qtd_cobrancas:'Quantidade de cobranças inválida (de 1 a 120).',
   dia_vencimento:'Dia de vencimento inválido (de 1 a 31).',
   desde:'Data da primeira cobrança inválida (no máximo 1 ano para frente).',
+  sem_conexao:'Conecte o WhatsApp primeiro: preencha o ID da instância e o token em WhatsApp automático › Ajustes.',
+  instancia:'ID da instância inválido (só letras, números, - e _).',
+  token:'Token inválido (só letras, números, - e _).',
+  client_token:'Token de segurança inválido (só letras, números, - e _).',
+  telefone_teste:'Número de teste inválido (DDD + número; no máximo 10 números).',
+  janela:'O horário em que os envios param tem que ser depois do horário em que começam.',
+  texto_longo:'Texto muito longo (máximo de 1000 letras).',
+  nao_teste:'Esse número não está na lista de números de teste.',
+  telefone:'Telefone inválido.',
 };
 const msg=r=>{ const m=(r&&r.motivo)||'erro'; return (MOT[m]||('Não deu certo ('+m+').'))+(m==='erro'&&r&&r.detalhe?' '+r.detalhe:''); };
 const FORCAVEL=['fora_horario','fora_expediente','ocupado','bloqueado'];
@@ -772,6 +798,7 @@ const ROTAS=[
   {id:'funcionamento',t:'Funcionamento',i:'clock'},
   {id:'bloqueios',t:'Horários bloqueados',i:'lock'},
   {id:'templates',t:'Mensagens',i:'msg'},
+  {id:'whatsapp',t:'WhatsApp automático',i:'wa'},
   {id:'config',t:'Configurações',i:'cfg'},
 ];
 function montarMenu(){
@@ -835,9 +862,10 @@ async function carregarDia(){
   $('#dPick').onchange=e=>{ if(e.target.value){ AG.data=e.target.value; carregarDia(); } };
   desenharChips();
   $('#agCols').innerHTML=spin;
-  const r=await adm('dia',{data});
+  const [r,w]=await Promise.all([adm('dia',{data}),adm('wa_dia',{data})]);   // wa_dia: quem confirmou ou pediu algo pelo WhatsApp
   if(data!==AG.data||rotaAtual!=='agenda') return;
   if(!r.ok){ $('#agCols').innerHTML=vazio(esc(msg(r))); return; }
+  AG.wa=(w&&w.ok&&w.itens)||{};
   (r.agendamentos||[]).forEach(a=>{ if(!a.data) a.data=r.data||data; });
   AG.dia=r; desenharAgenda();
 }
@@ -909,11 +937,17 @@ function avisoCob(a){
   const txt=q?(q===1?'1 cobrança em aberto':q+' cobranças em aberto')+' · '+brl(c.valor)+' · '+quando:'Contrato marcado como inadimplente.';
   return '<div class="cobav" id="agCob">'+ico('shield')+'<div class="ct"><b>'+(atras?'Inadimplente no clube':'Mensalidade do clube')+'</b><span>'+txt+'</span></div><button class="btn sm" data-a="cob">Ver cobranças</button></div>';
 }
+function tagWa(a){   // resposta do cliente pelo WhatsApp automático
+  const w=AG.wa&&AG.wa[a.id]; if(!w||a.status!=='confirmado') return '';
+  if(w.pedido==='remarcar') return '<span class="tag amar">'+ico('wa')+'Quer remarcar</span>';
+  if(w.pedido==='cancelar') return '<span class="tag red">'+ico('wa')+'Pediu p/ desmarcar</span>';
+  return w.confirmou?'<span class="tag grn">'+ico('check')+'Confirmou</span>':'';
+}
 function evHTML(a){
   const cls={confirmado:'conf',concluido:'concl',nao_compareceu:'falta',cancelado:'canc'}[a.status]||'conf';
   const tags=(a.is_clube?'<span class="tag clube">'+ico('star')+'Clube</span>':'')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+
     (a.origem==='site'?'<span class="tag site">Site</span>':'')+(a.status==='nao_compareceu'?'<span class="tag amar">Faltou</span>':'')+(a.status==='cancelado'?'<span class="tag red">Cancelado</span>':'')+
-    tagCob(a);
+    tagCob(a)+tagWa(a);
   const p=precoAg(a);
   return '<div class="ev '+cls+(a.is_clube?' clb':'')+(agVenc(a)?' venc':'')+(a.origem==='site'?' site':'')+'" data-ag="'+a.id+'"><div class="hr">'+a.inicio+'<small>'+a.fim+'</small></div><div class="mn"><div class="nm">'+esc(a.cliente_nome)+'</div>'+
     '<div class="sv">'+esc(svResumo(a))+'</div>'+(tags?'<div class="tl">'+tags+'</div>':'')+'</div><div class="pr">'+(p>0?brl(p):'')+'</div></div>';
@@ -1088,6 +1122,7 @@ function abrirAg(a){
   }
   h+='<div class="kv"><span>Descrição</span><span>'+esc(a.obs||'Sem descrição anexada')+'</span></div>';
   h+='<h4>WhatsApp</h4>'+waBotoes(a.cliente_telefone,varsAg(a),['confirmacao','lembrete','falta','pos'].concat(a.is_clube?['clube']:[]));
+  h+='<div id="agWa"></div>';
   h+='<div class="acts">';
   if(a.status==='confirmado') h+='<button class="btn grn w" data-a="fin">'+ico('check')+'Finalizar atendimento</button><button class="btn sec" data-a="rem">Remarcar</button><button class="btn sec" data-a="falta">Faltou</button><button class="btn red-o" data-a="canc">Cancelar</button>';
   else if(a.status==='concluido') h+='<button class="btn sec" data-a="print">'+ico('print')+'Imprimir</button><button class="btn red-o" data-a="desf">Desfazer registro</button>';
@@ -1095,6 +1130,9 @@ function abrirAg(a){
   h+='</div>';
   const m=modal('Agendamento',h);
   if(a.cliente_chave) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok) el.innerHTML=tagsCli(r.contagem); }).catch(()=>{});
+  adm('wa_ag',{id:a.id}).then(r=>{ const el=$('#agWa',m.el); if(!el||!r||!r.ok) return; el.innerHTML=waAgHTML(r);
+    const b=$('#agWaVisto',el); if(b) b.onclick=async()=>{ const x=await adm('wa_resposta_vista',{agendamento_id:a.id}); if(x.ok){ b.remove(); toast('Pedido marcado como resolvido.','ok'); if(rotaAtual==='agenda') carregarDia(); } else toast(msg(x),'er'); };
+  }).catch(()=>{});
   const act=(k,fn)=>{ const el=$('[data-a="'+k+'"]',m.el); if(el) el.onclick=fn; };
   const recarregar=()=>{ m.fechar(); if(rotaAtual==='agenda') carregarDia(); };
   act('fin',()=>{ m.fechar(); checkout(a); });
@@ -1485,10 +1523,18 @@ async function abrirCliente(chave){
     '<div class="kv"><span>Total gasto</span><span>'+brl(r.gasto)+'</span></div>'+(c.nascimento?'<div class="kv"><span>Nascimento</span><span>'+ddmmyy(c.nascimento)+'</span></div>':'')+(c.obs?'<div class="kv"><span>Obs.</span><span>'+esc(c.obs)+'</span></div>':'')+
     cardPresenca(r.contagem)+
     '<h4>WhatsApp</h4>'+waBotoes(c.telefone||c.chave,vars,s?['clube','pos']:['pos'])+
+    '<label class="chk" id="kWaL" hidden><input type="checkbox" id="kWa"> Recebe as mensagens automáticas (confirmação e lembretes)</label>'+
     '<div class="acts"><button class="btn" id="kAg">'+ico('plus')+'Agendar</button><button class="btn sec" id="kEd">Editar</button>'+(s?'<button class="btn sec" id="kCb">'+ico('star')+'Ver no Clube</button>':'')+'</div>'+
     '<h4>Histórico</h4>'+(r.historico.length?r.historico.map(h=>'<div class="kv"><span>'+ddmmyy(h.data)+' '+h.inicio+' · '+esc(h.barbeiro||'')+'<br><small class="muted">'+esc(h.servicos||'')+(h.remarcacoes?' · remarcado '+h.remarcacoes+'×':'')+'</small></span><span>'+(STL[h.status]||'')+histCanc(h)+(h.total!=null?'<br>'+brl(h.total):'')+'</span></div>').join(''):'<div class="hint">Sem atendimentos ainda.</div>'));
   $('#kAg',m.el).onclick=()=>{ m.fechar(); formAgendar({telefone:c.telefone||c.chave,nome:c.nome}); };
   $('#kEd',m.el).onclick=()=>{ m.fechar(); editarCliente(c); };
+  adm('wa_contato',{chave:c.chave}).then(x=>{ const l=$('#kWaL',m.el), cb=$('#kWa',m.el); if(!l||!x||!x.ok) return;
+    cb.checked=!x.sair; l.hidden=false;
+    cb.onchange=async()=>{ const quer=cb.checked;
+      if(quer&&!(await confirmar('Voltar a enviar as mensagens automáticas para esse cliente? Faça isso só se ele pediu.',[{v:true,t:'Voltar a enviar'},{v:false,t:'Cancelar',c:'sec'}]))){ cb.checked=false; return; }
+      const y=await adm('wa_contato',{chave:c.chave,telefone:c.telefone||c.chave,sair:!quer});
+      if(y.ok) toast(quer?'Esse cliente volta a receber.':'Esse cliente não recebe mais as mensagens automáticas.','ok'); else { cb.checked=!quer; toast(msg(y),'er'); } };
+  }).catch(()=>{});
   if(s) $('#kCb',m.el).onclick=()=>{ m.fechar(); if(rotaAtual==='clube'){ CB.ver=c.chave; VIEWS.clube(); } else { CB.abrir=c.chave; location.hash='#clube'; } };
 }
 function editarCliente(c){
@@ -2312,6 +2358,320 @@ function editarTemplate(t){
 }
 
 /* =====================================================================
+   WHATSAPP AUTOMÁTICO (celular da barbearia conectado por QR code na Z-API)
+   ===================================================================== */
+const WA={aba:'inicio',filtro:'',r:null,seq:0,tmr:null,poll:null};
+const WA_ST={pendente:['Na fila','blue'],enviando:['Enviando','blue'],enviado:['Enviada','cin'],entregue:['Entregue','grn'],lido:['Lida','grn'],
+  falhou:['Falhou','red'],expirado:['Não saiu a tempo','amar'],cancelado:['Cancelada','cin'],pulado:['Não enviada','cin']};
+const WA_CMD={confirmar:'Respondeu 1 (confirmar)',remarcar:'Respondeu 2 (remarcar)',cancelar:'Respondeu 3 (desmarcar)',sair:'Pediu SAIR',voltar:'Pediu VOLTAR'};
+const WA_RES={confirmado:['Confirmou','grn'],avisado:['Equipe avisada','amar'],cancelado:['Desmarcado sozinho','red'],sem_dono:['Sem horário ligado','cin'],
+  sair:['Não recebe mais','cin'],voltar:['Voltou a receber','grn'],recebido:['Recebida','cin']};
+const WA_CON={conectado:['Conectado','grn'],desconectado:['Desconectado','red'],erro:['Dados recusados','red'],desconhecido:['Não conferido','cin']};
+const WA_GRUPOS=[['Agendamento',['confirmacao','lembrete_vespera','lembrete_dia','remarcado','cancelado','cancelado_serie']],
+  ['Cobrança do clube',['cobranca_antes','cobranca_dia','cobranca_atraso']],
+  ['Respostas automáticas',['resp_confirmou','resp_remarcar','resp_cancelou','resp_cancelar','resp_sair','resp_voltar']],['Teste',['teste']]];
+const WA_VARS_AG=['primeiro_nome','nome','dia_semana','data','hora','quando','barbeiro','servicos','barbearia','link'];
+function waVars(tipo){
+  if(/^cobranca_/.test(tipo)) return ['primeiro_nome','nome','plano','valor','vencimento','pagamento','barbearia','link'];
+  if(tipo==='resp_sair'||tipo==='teste') return ['barbearia'];
+  if(tipo==='resp_voltar') return ['primeiro_nome','barbearia'];
+  return WA_VARS_AG;
+}
+function waExemplo(){
+  const c=(WA.r&&WA.r.config)||{}, lk=(D.config&&D.config.clube_link_pagamento)||'';
+  return {primeiro_nome:'João',nome:'João Silva',barbearia:(D.config&&D.config.barbearia_nome)||'Demôi Barbearia',dia_semana:'quarta-feira',data:'16/12',hora:'09:00',
+    quando:'amanhã',barbeiro:'Zé',servicos:'Corte de cabelo',link:c.site_url||SITE_URL,plano:'Cabelo + Barba',valor:'R$ 84,90',vencimento:'16/12',
+    pagamento:lk?'Para pagar: '+lk:'Você pode pagar na barbearia.'};
+}
+function waQ(s){ if(!s) return ''; const d=String(s).slice(0,10), h=String(s).slice(11,16), hj=hojeSP();
+  return (d===hj?'hoje':d===addD(hj,-1)?'ontem':d===addD(hj,1)?'amanhã':ddmm(d))+' '+h; }
+const waTag=(m,k)=>{ const x=m[k]||[k||'—','cin']; return '<span class="tag '+x[1]+'">'+esc(x[0])+'</span>'; };
+const waHook=c=>SB+'/functions/v1/ag-wa-webhook?b='+BARBEARIA+'&k='+(c.webhook_chave||'');
+
+VIEWS.whatsapp=function(){
+  topBtn(ico('ref'),()=>waCarregar());
+  $('#main').innerHTML='<div class="bar cbtabs"><div class="seg" id="waTabs">'+
+    [['inicio','Início'],['enviadas','Enviadas'],['respostas','Respostas'],['textos','Textos'],['ajustes','Ajustes']].map(([k,t])=>'<button data-k="'+k+'"'+(WA.aba===k?' class="on"':'')+'>'+t+'</button>').join('')+
+    '</div></div><div id="waBody">'+spin+'</div>';
+  $$('#waTabs [data-k]').forEach(b=>b.onclick=()=>{ WA.aba=b.dataset.k; $$('#waTabs button').forEach(x=>x.classList.toggle('on',x===b)); waDesenhar(); });
+  clearInterval(WA.tmr);
+  // atualiza sozinho a cada 30 s (menos em Ajustes e Textos, pra não apagar o que está sendo digitado)
+  WA.tmr=setInterval(()=>{ if(rotaAtual!=='whatsapp'){ clearInterval(WA.tmr); return; }
+    if(!MODAIS.length&&!document.hidden&&['inicio','enviadas','respostas'].includes(WA.aba)) waCarregar(); },30000);
+  waCarregar();
+};
+async function waCarregar(){
+  const seq=++WA.seq;
+  const r=await adm('wa',{filtro:WA.filtro});
+  if(seq!==WA.seq||rotaAtual!=='whatsapp'||!$('#waBody')) return;
+  if(!r.ok){ $('#waBody').innerHTML=vazio(r.motivo==='acao'?'O WhatsApp automático ainda não foi instalado no banco.':esc(msg(r))); return; }
+  WA.r=r; waDesenhar();
+}
+function waDesenhar(){ if(!WA.r||!$('#waBody')) return;
+  ({inicio:waInicio,enviadas:waEnviadas,respostas:waRespostas,textos:waTextos,ajustes:waAjustes}[WA.aba]||waInicio)(); }
+async function waSalvar(d,okTxt){
+  const r=await adm('wa_salvar',d);
+  if(r.ok){ if(okTxt) toast(okTxt,'ok'); await waCarregar(); } else toast(msg(r),'er');
+  return r;
+}
+
+/* ---------- início ---------- */
+function waInicio(){
+  const r=WA.r, c=r.config, h=r.hoje||{}, temCon=!!(c.instancia&&c.tem_token);
+  const est=!c.ligado?['Desligado','cin','Nenhuma mensagem automática sai.',' ']:
+    c.modo_teste?['Ligado em modo de teste','amar','Só os números de teste recebem. Os clientes não recebem nada.',' tst']:
+    ['Ligado','grn','Os clientes recebem as mensagens automáticas.',' on'];
+  const novas=(r.entrada||[]).filter(e=>!e.visto);
+  const tels=c.teste_telefones||[];
+  let html='';
+  if(!temCon) html+='<div class="card"><h3>Primeiros passos</h3><ol class="wasteps"><li>Crie a conta na Z-API e uma instância.</li><li>Na Z-API, leia o QR code com o WhatsApp da barbearia (Aparelhos conectados).</li>'+
+    '<li>Em <b>Ajustes</b>, cole o ID da instância e os tokens, e cadastre seu número de teste.</li><li>Cole o endereço do webhook na Z-API e envie uma mensagem de teste.</li></ol>'+
+    '<div class="acts"><button class="btn" id="waIr">'+ico('cfg')+'Abrir Ajustes</button></div></div>';
+  html+='<div class="card"><h3>Situação</h3><div class="wast'+est[3]+'"><div class="tic k-'+est[1]+'">'+ico('wa')+'</div><div><b>'+est[0]+'</b><span>'+est[2]+'</span></div></div>'+
+    '<div class="kv"><span>Celular na Z-API</span><span>'+(temCon?waTag(WA_CON,c.status_conexao||'desconhecido'):'<span class="tag cin">Sem conexão</span>')+(c.conferindo?' <span class="muted small">conferindo…</span>':'')+'</span></div>'+
+    (c.status_em?'<div class="kv"><span>Conferido</span><span>'+waQ(c.status_em)+'</span></div>':'')+
+    (c.status_detalhe&&c.status_conexao!=='conectado'?'<div class="hint">'+esc(c.status_detalhe)+'</div>':'')+
+    (c.ultimo_erro?'<div class="err">Último problema'+(c.ultimo_erro_em?' ('+waQ(c.ultimo_erro_em)+')':'')+': '+esc(c.ultimo_erro)+'</div>':'')+
+    '<label class="chk"><input type="checkbox" id="waLig"'+(c.ligado?' checked':'')+'> Enviar mensagens automáticas</label>'+
+    '<label class="chk"><input type="checkbox" id="waTes"'+(c.modo_teste?' checked':'')+'> Modo de teste (só os números de teste recebem)</label>'+
+    '<div class="acts"><button class="btn sec" id="waConf"'+(temCon?'':' disabled')+'>'+ico('ref')+'Conferir conexão</button></div></div>';
+  html+='<div class="kpis"><div class="kpi"><div class="k">Enviadas hoje</div><div class="v">'+(h.enviadas||0)+'</div></div>'+
+    '<div class="kpi"><div class="k">Entregues</div><div class="v">'+(h.entregues||0)+'</div><div class="s">'+(h.lidas||0)+' lidas</div></div>'+
+    '<div class="kpi"><div class="k">Na fila</div><div class="v">'+(r.pendentes||0)+'</div></div>'+
+    '<div class="kpi"><div class="k">Falhas hoje</div><div class="v"'+(h.falhas?' style="color:#FF9BA1"':'')+'>'+(h.falhas||0)+'</div></div></div>';
+  html+='<div class="card"><h3>Respostas para ver</h3>'+(novas.length?'<div class="list">'+novas.slice(0,8).map(waEntradaItem).join('')+'</div>'+
+      '<div class="acts"><button class="btn ghost sm" id="waVerResp">Ver todas as respostas</button></div>':
+      '<div class="hint">Nenhuma resposta pendente. Quando o cliente pedir para remarcar ou desmarcar, aparece aqui e no sininho.</div>')+'</div>';
+  html+='<div class="card"><h3>Mensagem de teste</h3>'+(tels.length?
+    '<div class="row2 warow"><div><label class="lbl" for="waTt">Enviar para</label><select class="inp" id="waTt">'+tels.map(t=>'<option value="'+esc(t)+'">'+esc(mask(t))+'</option>').join('')+'</select></div>'+
+    '<div style="display:flex;align-items:flex-end"><button class="btn w" id="waTst"'+(temCon?'':' disabled')+'>'+ico('wa')+'Enviar teste</button></div></div>'+
+    '<div class="hint">Sai mesmo com o envio desligado, mas só para os números de teste.</div>':
+    '<div class="hint">Cadastre seu número em <b>Ajustes › Números de teste</b> para enviar um teste.</div>')+'</div>';
+  $('#waBody').innerHTML=html;
+  const ir=$('#waIr'); if(ir) ir.onclick=()=>waAba('ajustes');
+  const vr=$('#waVerResp'); if(vr) vr.onclick=()=>waAba('respostas');
+  waLigarEntradas($('#waBody'));
+  $('#waConf').onclick=()=>waConferir($('#waConf'));
+  $('#waLig').onchange=async e=>{
+    const on=e.target.checked; e.target.checked=!on;
+    if(on&&!temCon){ toast(MOT.sem_conexao,'er'); return; }
+    if(on&&!c.modo_teste&&!(await confirmar('Ligar o envio para os <b>clientes de verdade</b>?<br><span class="muted">Antes, desligue os lembretes do WhatsApp no Agenda Serviço, para ninguém receber em dobro.</span>',[{v:true,t:'Ligar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    if(!on&&r.pendentes&&!(await confirmar('Desligar? As '+r.pendentes+' mensagens que estão na fila não vão mais sair.',[{v:true,t:'Desligar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    waSalvar({ligado:on},on?'Envio automático ligado.':'Envio automático desligado.');
+  };
+  $('#waTes').onchange=async e=>{
+    const on=e.target.checked; e.target.checked=!on;
+    if(!on&&c.ligado&&!(await confirmar('Sair do modo de teste? Os <b>clientes</b> começam a receber as mensagens.<br><span class="muted">Antes, desligue os lembretes do WhatsApp no Agenda Serviço, para ninguém receber em dobro.</span>',[{v:true,t:'Sair do modo de teste'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    waSalvar({modo_teste:on},on?'Modo de teste ligado: só os números de teste recebem.':'Modo de teste desligado.');
+  };
+  const tb=$('#waTst'); if(tb) tb.onclick=async()=>{
+    ocupado(tb,true,'Enviando…');
+    const x=await adm('wa_teste',{telefone:$('#waTt').value});
+    ocupado(tb,false);
+    if(x.ok){ toast('Teste enviado para a fila. Confira o celular em alguns segundos.','ok'); setTimeout(()=>{ if(rotaAtual==='whatsapp') waCarregar(); },5000); }
+    else toast(msg(x),'er');
+  };
+}
+function waAba(k){ WA.aba=k; $$('#waTabs button').forEach(x=>x.classList.toggle('on',x.dataset.k===k)); waDesenhar(); window.scrollTo(0,0); }
+async function waConferir(btn){
+  ocupado(btn,true,'Conferindo…');
+  let x=await adm('wa_conexao',{pedir:true});
+  for(let i=0;x.ok&&x.conferindo&&i<6;i++){ await new Promise(res=>setTimeout(res,2000)); x=await adm('wa_conexao',{}); }
+  ocupado(btn,false);
+  if(!x.ok){ toast(msg(x),'er'); return; }
+  const st=WA_CON[x.status_conexao]||WA_CON.desconhecido;
+  if(x.conferindo) toast('A Z-API ainda não respondeu. Tente de novo em instantes.','er');
+  else toast('Celular: '+st[0]+'.'+(x.status_conexao==='desconectado'?' Leia o QR code de novo na Z-API.':x.status_conexao==='erro'?' Confira o ID e os tokens em Ajustes.':''),x.status_conexao==='conectado'?'ok':'er');
+  waCarregar();
+}
+
+/* ---------- enviadas ---------- */
+function waEnviadas(){
+  const r=WA.r, s=r.saida||[];
+  $('#waBody').innerHTML='<div class="bar"><div class="seg" id="waF">'+[['','Todas'],['pendentes','Na fila'],['problemas','Com problema']].map(([k,t])=>'<button data-f="'+k+'"'+(WA.filtro===k?' class="on"':'')+'>'+t+'</button>').join('')+'</div></div>'+
+    (s.length?'<div class="list">'+s.map(m=>{ const quando=m.status==='pendente'?'sai '+waQ(m.enviar_em):waQ(m.enviado_em||m.enviar_em);
+      return '<div class="it" data-m="'+m.id+'"><div class="mn"><div class="t1">'+esc(m.nome||m.telefone||'—')+'</div><div class="t2">'+esc(m.nome_tipo)+' · '+esc(m.telefone||'')+' · '+esc(quando)+
+        (m.motivo&&['pulado','cancelado','expirado','falhou'].includes(m.status)?'<br><span class="muted">'+esc(m.motivo)+'</span>':'')+'</div></div><div class="rt2">'+waTag(WA_ST,m.status)+'</div></div>'; }).join('')+'</div>'+
+      (s.length>=120?'<div class="hint">Mostrando as 120 mais recentes.</div>':''):
+      vazio(WA.filtro==='pendentes'?'Nenhuma mensagem esperando para sair.':WA.filtro==='problemas'?'Nenhuma mensagem com problema.':'Nenhuma mensagem enviada ainda.'));
+  $$('#waF [data-f]').forEach(b=>b.onclick=()=>{ WA.filtro=b.dataset.f; $$('#waF button').forEach(x=>x.classList.toggle('on',x===b)); $('.list',$('#waBody'))&&($('.list',$('#waBody')).style.opacity='.5'); waCarregar(); });
+  $$('#waBody [data-m]').forEach(el=>el.onclick=()=>waVerMsg(s.find(m=>String(m.id)===el.dataset.m)));
+}
+function waVerMsg(m){
+  if(!m) return;
+  const md=modal('Mensagem','<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+waTag(WA_ST,m.status)+'<span class="tag cin">'+esc(m.nome_tipo)+'</span></div>'+
+    '<div class="kv"><span>Para</span><span>'+esc(m.nome||'—')+'<br><small class="muted">'+esc(m.telefone||'')+'</small></span></div>'+
+    (m.status==='pendente'?'<div class="kv"><span>Sai</span><span>'+esc(waQ(m.enviar_em))+'</span></div>':'')+
+    (m.enviado_em?'<div class="kv"><span>Enviada</span><span>'+esc(waQ(m.enviado_em))+'</span></div>':'')+
+    (m.motivo?'<div class="kv"><span>Observação</span><span>'+esc(m.motivo)+'</span></div>':'')+
+    (m.erro?'<div class="err">'+esc(m.erro)+'</div>':'')+
+    (m.texto?'<div class="wabub">'+esc(m.texto)+'</div>':m.status==='pendente'?'<div class="hint">O texto é montado na hora de enviar. Se o horário mudar, for desmarcado ou já tiver passado, esta mensagem não sai.</div>':'')+
+    (m.status==='pendente'?'<div class="acts"><button class="btn red-o w" id="mNao">'+ico('x')+'Não enviar esta mensagem</button></div>':''));
+  const b=$('#mNao',md.el); if(b) b.onclick=async()=>{
+    if(!(await confirmar('Essa mensagem não vai sair. Confirma?',[{v:true,t:'Não enviar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    const x=await adm('wa_msg_cancelar',{id:m.id});
+    if(x.ok){ toast('Mensagem cancelada.','ok'); md.fechar(); waCarregar(); } else toast(msg(x),'er');
+  };
+}
+
+/* ---------- respostas ---------- */
+function waEntradaItem(e){
+  return '<div class="it'+(e.visto?'':' prox')+'" data-e="'+e.id+'"><div class="mn"><div class="t1">'+esc(e.nome||e.telefone||'—')+'</div><div class="t2">'+esc(WA_CMD[e.comando]||e.comando||'')+' · '+esc(e.telefone||'')+' · '+esc(waQ(e.recebido_em))+
+    (e.texto?'<br><span class="muted">“'+esc(e.texto)+'”</span>':'')+'</div></div><div class="rt2">'+waTag(WA_RES,e.resultado)+(e.visto?'':'<button class="btn sec xs" data-v="'+e.id+'">Visto</button>')+'</div></div>';
+}
+function waLigarEntradas(root){
+  $$('[data-v]',root).forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const x=await adm('wa_resposta_vista',{id:+b.dataset.v}); if(x.ok) waCarregar(); else toast(msg(x),'er'); });
+  $$('[data-e]',root).forEach(el=>el.onclick=()=>waVerEntrada((WA.r.entrada||[]).find(e=>String(e.id)===el.dataset.e)));
+}
+function waVerEntrada(e){
+  if(!e) return;
+  const oque={remarcar:'O cliente quer outro horário. Chame ele no WhatsApp para combinar e remarque pela agenda.',
+    cancelar:e.resultado==='cancelado'?'O horário já foi desmarcado sozinho.':'O cliente quer desmarcar. Desmarque pela agenda (Cancelar › Cliente desmarcou).',
+    confirmar:'O cliente confirmou que vem.',sair:'Esse número não recebe mais as mensagens automáticas.',voltar:'Esse número voltou a receber as mensagens automáticas.'}[e.comando]||'';
+  const md=modal('Resposta do cliente','<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+waTag(WA_RES,e.resultado)+(e.visto?'':'<span class="tag amar">Nova</span>')+'</div>'+
+    '<div class="kv"><span>Cliente</span><span>'+esc(e.nome||'—')+'<br><small class="muted">'+esc(e.telefone||'')+'</small></span></div>'+
+    '<div class="kv"><span>Recebida</span><span>'+esc(waQ(e.recebido_em))+'</span></div>'+
+    '<div class="kv"><span>Respondeu</span><span>'+esc(WA_CMD[e.comando]||e.comando||'')+'</span></div>'+
+    (e.texto?'<div class="wabub in">'+esc(e.texto)+'</div>':'')+
+    (e.resultado==='sem_dono'?'<div class="hint">Não achei um horário marcado ligado a essa resposta (ou o horário já passou ou foi desmarcado). Confira com o cliente.</div>':'')+
+    (oque?'<div class="hint" style="margin-top:10px">'+esc(oque)+'</div>':'')+
+    (e.visto?'':'<div class="acts"><button class="btn w" id="eVis">'+ico('check')+'Marcar como visto</button></div>'));
+  const b=$('#eVis',md.el); if(b) b.onclick=async()=>{ const x=await adm('wa_resposta_vista',{id:e.id}); if(x.ok){ md.fechar(); waCarregar(); } else toast(msg(x),'er'); };
+}
+function waRespostas(){
+  const r=WA.r, en=r.entrada||[], sai=r.sair||[], nv=en.filter(e=>!e.visto).length;
+  $('#waBody').innerHTML='<div class="bar"><span class="muted small grow">'+(nv?nv+(nv===1?' resposta nova':' respostas novas'):'Tudo visto')+'</span>'+(nv?'<button class="btn ghost sm" id="waTodas">Marcar todas como vistas</button>':'')+'</div>'+
+    (en.length?'<div class="list">'+en.map(waEntradaItem).join('')+'</div>':vazio('Nenhuma resposta ainda. Só ficam guardadas as respostas 1, 2, 3, SAIR e VOLTAR; conversa normal não é gravada.'))+
+    '<div class="card" style="margin-top:12px"><h3>Não recebem mensagens automáticas</h3>'+(sai.length?sai.map(k=>'<div class="kv"><span>'+esc(k.nome||k.telefone||'—')+'<br><small class="muted">'+esc(k.telefone||'')+(k.sair_em?' · desde '+esc(waQ(k.sair_em)):'')+'</small></span>'+
+      '<span><button class="btn sec xs" data-volta="'+esc(k.chave)+'">Voltar a enviar</button></span></div>').join(''):'<div class="hint">Ninguém pediu SAIR.</div>')+
+    '<div class="hint">Quem responde SAIR para de receber. Só volte a enviar se o cliente pedir.</div></div>';
+  waLigarEntradas($('#waBody'));
+  const t=$('#waTodas'); if(t) t.onclick=async()=>{ const x=await adm('wa_resposta_vista',{todas:true}); if(x.ok) waCarregar(); else toast(msg(x),'er'); };
+  $$('[data-volta]',$('#waBody')).forEach(b=>b.onclick=async()=>{
+    if(!(await confirmar('Voltar a enviar as mensagens automáticas para esse número? Faça isso só se o cliente pediu.',[{v:true,t:'Voltar a enviar'},{v:false,t:'Cancelar',c:'sec'}]))) return;
+    const x=await adm('wa_contato',{chave:b.dataset.volta,sair:false}); if(x.ok){ toast('Esse número volta a receber.','ok'); waCarregar(); } else toast(msg(x),'er'); });
+}
+
+/* ---------- textos ---------- */
+function waTextos(){
+  const ts=WA.r.textos||[], ex=waExemplo();
+  $('#waBody').innerHTML='<p class="muted small" style="margin:0 2px 10px;line-height:1.5">Os textos que saem sozinhos. As palavras entre chaves, como <b>{primeiro_nome}</b>, são trocadas pelos dados de cada cliente. Toque para editar.</p>'+
+    WA_GRUPOS.map(([g,tipos])=>{ const itens=ts.filter(t=>tipos.includes(t.tipo)); if(!itens.length) return '';
+      return '<div class="mh">'+g+'</div><div class="list">'+itens.map(t=>'<div class="it" data-x="'+t.tipo+'"><div class="mn"><div class="t1">'+esc(t.nome)+(t.mudou?' <span class="tag blue">Alterado</span>':'')+'</div>'+
+        '<div class="t2">'+esc(preencher(t.texto,ex)).replace(/\n/g,'<br>')+'</div></div></div>').join('')+'</div>'; }).join('');
+  $$('#waBody [data-x]').forEach(el=>el.onclick=()=>waEditarTexto(ts.find(t=>t.tipo===el.dataset.x)));
+}
+function waEditarTexto(t){
+  if(!t) return;
+  const ex=waExemplo(), vs=waVars(t.tipo);
+  const md=modal(t.nome,'<label class="lbl" for="xT">Texto</label><textarea class="inp" id="xT" maxlength="1000" style="min-height:160px">'+esc(t.texto)+'</textarea>'+
+    '<div class="vchips">'+vs.map(v=>'<button type="button" data-var="'+v+'">{'+v+'}</button>').join('')+'</div>'+
+    '<div class="hint">Toque numa palavra acima para colocar no texto. Como fica (exemplo):</div><div class="wabub" id="xP"></div>'+
+    '<div class="err" id="xE"></div><div class="acts"><button class="btn sec" id="xPad">Voltar ao padrão</button><button class="btn" id="xOk">Salvar</button></div>');
+  const ta=$('#xT',md.el);
+  const pv=()=>{ $('#xP',md.el).textContent=preencher(ta.value,ex)||' '; const n=ta.value.length; $('#xE',md.el).textContent=n>1000?MOT.texto_longo:''; };
+  ta.oninput=pv; pv();
+  $$('[data-var]',md.el).forEach(b=>b.onclick=()=>{ ta.setRangeText('{'+b.dataset.var+'}',ta.selectionStart,ta.selectionEnd,'end'); ta.focus(); pv(); });
+  $('#xPad',md.el).onclick=()=>{ ta.value=t.padrao; pv(); };
+  $('#xOk',md.el).onclick=async()=>{
+    const v=ta.value.trim(); if(v.length>1000){ $('#xE',md.el).textContent=MOT.texto_longo; return; }
+    const desconhecidas=(v.match(/\{(\w+)\}/g)||[]).map(x=>x.slice(1,-1)).filter(x=>!vs.includes(x));
+    if(desconhecidas.length&&!(await confirmar('Essas palavras não existem nesta mensagem e vão sair em branco: <b>'+esc(desconhecidas.map(x=>'{'+x+'}').join(' '))+'</b>. Salvar assim mesmo?',[{v:true,t:'Salvar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    const btn=$('#xOk',md.el); ocupado(btn,true,'Salvando…');
+    const x=await adm('wa_salvar',{textos:{[t.tipo]:v}});
+    ocupado(btn,false);
+    if(x.ok){ toast(v===''||v===t.padrao?'Texto padrão restaurado.':'Texto salvo.','ok'); md.fechar(); waCarregar(); } else $('#xE',md.el).textContent=msg(x);
+  };
+}
+
+/* ---------- ajustes ---------- */
+function waAjustes(){
+  const c=WA.r.config, temCon=!!(c.instancia&&c.tem_token);
+  const f=(id,l,v,extra)=>'<div><label class="lbl" for="'+id+'">'+l+'</label><input class="inp" id="'+id+'" value="'+esc(v??'')+'" '+(extra||'')+'></div>';
+  const horas=[0,1,2,3,4,6,12].map(n=>'<option value="'+n+'"'+(+c.lembrete_horas===n?' selected':'')+'>'+(n?n+(n===1?' hora antes':' horas antes'):'Não enviar')+'</option>').join('');
+  $('#waBody').innerHTML=
+    '<div class="card"><h3>Conexão (Z-API)</h3>'+
+      '<ol class="wasteps"><li>Na Z-API, crie uma instância e leia o QR code com o WhatsApp da barbearia.</li><li>Copie o <b>ID da instância</b> e o <b>Token</b> (tela da instância) e o <b>Token de segurança da conta</b> (Client-Token, em Segurança).</li><li>Cole aqui e salve. Depois, cole o endereço do webhook (abaixo) na Z-API.</li></ol>'+
+      f('waI','ID da instância',c.instancia||'','autocomplete="off" spellcheck="false"')+
+      f('waT','Token da instância','','type="password" autocomplete="new-password" spellcheck="false" placeholder="'+(c.tem_token?'Salvo (termina em '+esc(c.token_fim)+'). Vazio = mantém':'Cole o token')+'"')+
+      f('waC','Token de segurança (Client-Token)','','type="password" autocomplete="new-password" spellcheck="false" placeholder="'+(c.tem_client_token?'Salvo (termina em '+esc(c.client_token_fim)+'). Vazio = mantém':'Cole o token de segurança')+'"')+
+      '<div class="hint">Os tokens ficam guardados no servidor; o painel nunca mostra eles de novo. Não mande esses códigos por mensagem para ninguém.</div>'+
+      '<div class="err" id="waCE"></div><div class="acts"><button class="btn" id="waCOk">Salvar conexão</button>'+(temCon||c.tem_client_token?'<button class="btn red-o" id="waCDel">'+ico('trash')+'Apagar conexão</button>':'')+'</div></div>'+
+    '<div class="card"><h3>Webhook (cole na Z-API)</h3><div class="inp ro wahook" id="waH">'+esc(waHook(c))+'</div>'+
+      '<div class="hint">Na Z-API, em <b>Webhooks</b>, cole esse endereço em: <b>Ao receber</b>, <b>Status da mensagem</b>, <b>Ao desconectar</b> e <b>Ao conectar</b>. É por ele que chegam as respostas dos clientes e os avisos de entregue e lido.</div>'+
+      '<div class="acts"><button class="btn sec" id="waHCp">'+ico('copy')+'Copiar endereço</button><button class="btn ghost" id="waHNovo">Gerar endereço novo</button></div></div>'+
+    '<div class="card"><h3>Números de teste</h3><label class="lbl" for="waNT">Um por linha (até 10)</label><textarea class="inp" id="waNT" placeholder="(35) 99999-9999">'+esc((c.teste_telefones||[]).map(mask).join('\n'))+'</textarea>'+
+      '<div class="hint">No modo de teste, só esses números recebem as mensagens. Use o seu celular (não o da barbearia).</div></div>'+
+    '<div class="card"><h3>Quando enviar</h3><div class="row2">'+f('waJi','Começa às',c.janela_ini,'type="time" step="300"')+f('waJf','Para às',c.janela_fim,'type="time" step="300"')+
+      f('waIv','Intervalo entre mensagens (seg)',c.intervalo_seg,'type="number" min="15" max="600"')+f('waLd','Máximo por dia',c.limite_dia,'type="number" min="1" max="2000"')+'</div>'+
+      '<div class="hint">Fora desse horário, as mensagens esperam (as respostas aos clientes saem na hora). Um intervalo de 40 segundos ou mais, como um atendente faria, diminui o risco de bloqueio do número.</div></div>'+
+    '<div class="card"><h3>Mensagens de agendamento</h3>'+
+      '<label class="chk"><input type="checkbox" id="waCf"'+(c.confirmacao?' checked':'')+'> Confirmação logo depois de marcar</label>'+
+      '<label class="chk"><input type="checkbox" id="waLv"'+(c.lembrete_vespera?' checked':'')+'> Lembrete na véspera</label>'+
+      '<div class="row2">'+f('waVh','Lembrete da véspera às',c.vespera_hora,'type="time" step="300"')+
+      '<div><label class="lbl" for="waLh">Lembrete no dia</label><select class="inp" id="waLh">'+horas+'</select></div></div>'+
+      '<label class="chk"><input type="checkbox" id="waRm"'+(c.avisar_remarcado?' checked':'')+'> Avisar quando o horário mudar</label>'+
+      '<label class="chk"><input type="checkbox" id="waCc"'+(c.avisar_cancelado?' checked':'')+'> Avisar quando o horário for desmarcado</label>'+
+      f('waU','Link do site (vai no lugar de {link})',c.site_url||'','type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://..."')+
+      '<div class="hint">Vale para o que for marcado aqui no sistema novo (site e painel). Horário que só existe no Agenda Serviço não recebe daqui.</div></div>'+
+    '<div class="card"><h3>Cobrança do clube</h3><div class="row2">'+f('waBa','Avisar quantos dias antes (0 = não)',c.cobranca_antes,'type="number" min="0" max="15"')+
+      f('waBh','Enviar às',c.cobranca_hora,'type="time" step="300"')+'</div>'+
+      '<label class="chk"><input type="checkbox" id="waBd"'+(c.cobranca_no_dia?' checked':'')+'> Avisar no dia do vencimento</label>'+
+      '<div class="row2">'+f('waBp','Cobrar quantos dias depois (0 = não)',c.cobranca_depois,'type="number" min="0" max="30"')+'</div>'+
+      '<div class="hint">Só para quem tem cobrança <b>Manual</b> no Clube (quem paga pelo Agenda Serviço continua recebendo de lá). O link de pagamento vem de Configurações › Clube.</div></div>'+
+    '<div class="card"><h3>Respostas do cliente</h3>'+
+      '<label class="chk"><input type="checkbox" id="waRs"'+(c.respostas?' checked':'')+'> Responder sozinho quando o cliente mandar 1, 2, 3, SAIR ou VOLTAR</label>'+
+      '<label class="chk"><input type="checkbox" id="waRc"'+(c.cancelar_resposta?' checked':'')+'> Quando o cliente responder 3, desmarcar sozinho</label>'+
+      '<div class="hint">Desmarcar sozinho respeita o prazo de cancelamento de Configurações. Desligado, o 3 só avisa vocês no sininho e aqui em Respostas.</div>'+
+      '<div class="err" id="waAE"></div><div class="acts"><button class="btn w" id="waAOk">Salvar ajustes</button></div></div>';
+  const E=s=>$(s,$('#waBody')), v=id=>E('#'+id).value;
+  E('#waHCp').onclick=()=>copiar(waHook(c));
+  E('#waHNovo').onclick=async()=>{
+    if(!(await confirmar('Gerar um endereço novo? O endereço antigo para de funcionar e você precisa colar o novo na Z-API.',[{v:true,t:'Gerar novo'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    waSalvar({nova_chave:true},'Endereço novo gerado. Cole na Z-API.');
+  };
+  E('#waCOk').onclick=async()=>{
+    const d={instancia:v('waI').trim(),token:v('waT').trim(),client_token:v('waC').trim()}; E('#waCE').textContent='';
+    if(!d.instancia){ E('#waCE').textContent='Coloque o ID da instância.'; return; }
+    if(!c.tem_token&&!d.token){ E('#waCE').textContent='Cole o token da instância.'; return; }
+    const btn=E('#waCOk'); ocupado(btn,true,'Salvando…');
+    const x=await adm('wa_salvar',d);
+    ocupado(btn,false);
+    if(x.ok){ toast('Conexão salva. Conferindo o celular…','ok'); WA.aba='inicio'; await waCarregar(); waAba('inicio'); const b=$('#waConf'); if(b) waConferir(b); }
+    else E('#waCE').textContent=msg(x);
+  };
+  const del=E('#waCDel'); if(del) del.onclick=async()=>{
+    if(!(await confirmar('Apagar o ID e os tokens da Z-API? O envio automático é desligado. (Para desconectar o celular de vez, desconecte também na Z-API.)',[{v:true,t:'Apagar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    waSalvar({limpar_conexao:true},'Conexão apagada. O envio automático foi desligado.');
+  };
+  E('#waAOk').onclick=async()=>{
+    const er=E('#waAE'); er.textContent='';
+    const tels=v('waNT').split(/[\n,;]+/).map(s=>dig(s).replace(/^55(?=\d{10,11}$)/,'')).filter(Boolean);
+    if(tels.some(t=>t.length<10||t.length>11)){ er.textContent='Número de teste inválido: use DDD + número.'; return; }
+    if(tels.length>10){ er.textContent='No máximo 10 números de teste.'; return; }
+    const site=v('waU').trim();
+    if(site&&!/^https:\/\/\S+$/i.test(site)){ er.textContent='O link do site precisa começar com https://'; return; }
+    if(!v('waJi')||!v('waJf')||v('waJf')<=v('waJi')){ er.textContent=MOT.janela; return; }
+    const btn=E('#waAOk'); ocupado(btn,true,'Salvando…');
+    const x=await adm('wa_salvar',{teste_telefones:tels,site_url:site,janela_ini:v('waJi'),janela_fim:v('waJf'),intervalo_seg:v('waIv'),limite_dia:v('waLd'),
+      confirmacao:E('#waCf').checked,lembrete_vespera:E('#waLv').checked,vespera_hora:v('waVh'),lembrete_horas:v('waLh'),avisar_remarcado:E('#waRm').checked,avisar_cancelado:E('#waCc').checked,
+      cobranca_antes:v('waBa'),cobranca_no_dia:E('#waBd').checked,cobranca_depois:v('waBp'),cobranca_hora:v('waBh'),respostas:E('#waRs').checked,cancelar_resposta:E('#waRc').checked});
+    ocupado(btn,false);
+    if(x.ok){ toast('Ajustes do WhatsApp salvos.','ok'); waCarregar(); } else er.textContent=msg(x);
+  };
+}
+
+/* ---------- WhatsApp automático dentro do agendamento ---------- */
+function waAgHTML(r){
+  const s=r.saida||[], e=r.entrada||[];
+  if(!s.length&&!e.length) return '';
+  const pend=e.some(x=>!x.visto&&x.resultado==='avisado');
+  return '<h4>WhatsApp automático</h4>'+s.map(m=>'<div class="kv"><span>'+esc(m.nome_tipo)+'<br><small class="muted">'+esc(m.status==='pendente'?'sai '+waQ(m.enviar_em):waQ(m.enviado_em||m.enviar_em))+'</small></span><span>'+waTag(WA_ST,m.status)+'</span></div>').join('')+
+    e.map(x=>'<div class="kv"><span>'+esc(WA_CMD[x.comando]||x.comando)+'<br><small class="muted">'+esc(waQ(x.recebido_em))+'</small></span><span>'+waTag(WA_RES,x.resultado)+'</span></div>').join('')+
+    (pend?'<div class="acts"><button class="btn sec sm" id="agWaVisto">'+ico('check')+'Já resolvi o pedido do cliente</button></div>':'');
+}
+
+/* =====================================================================
    CONFIGURAÇÕES
    ===================================================================== */
 VIEWS.config=function(){
@@ -2386,6 +2746,7 @@ const NT_TIPOS={
   fila:{t:'Fila de espera',i:'fila',k:'amar'},
   bloqueio:{t:'Horário bloqueado',i:'lock',k:'pink'},
   desbloqueio:{t:'Horário liberado',i:'unlock',k:'teal'},
+  whatsapp:{t:'WhatsApp',i:'wa',k:'grn'},
 };
 const NT={itens:[],ultimo:null,tmr:null,buscando:false};
 const NT_SEG=20;

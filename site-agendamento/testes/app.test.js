@@ -77,10 +77,12 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     await page.fill('#nome', 'Cliente Site'); await continuar(); await naTela('scrSucesso');
     const a = await q("select a.origem, a.cliente_nome, (select sum(preco) from ag_agendamento_servicos i where i.agendamento_id=a.id)::text t from ag_agendamentos a where cliente_chave=ag_chave('35999990101')");
     if (a.length !== 1 || a[0].origem !== 'site' || a[0].t !== '55.00') throw new Error(JSON.stringify(a));
+    if (await page.isVisible('#okWa')) throw new Error('aviso do WhatsApp apareceu com o envio desligado');
   });
   await page.screenshot({ path: OUT+'app-sucesso.png' });
   await page.close();
 
+  await q('update ag_config set wa_aviso_site = true');   // WhatsApp automático ligado: o site avisa
   await abrir();
   await passo('clube: assinante vê só o serviço do plano dele', async () => {
     await page.fill('#tel', '(35) 9 0000-0002'); await continuar(); await naTela('scrServico');
@@ -95,6 +97,9 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     if (await page.isVisible('#nome')) throw new Error('pediu nome do assinante');
     const tot = await page.textContent('#totalVal'); if (!/Incluso/.test(tot)) throw new Error(tot);
     await continuar(); await naTela('scrSucesso');
+    await q('update ag_config set wa_aviso_site = false');
+    if (!/responda SAIR/.test(await page.textContent('#okWa')) || !(await page.isVisible('#okWa'))) throw new Error('não avisou do WhatsApp');
+    await page.screenshot({ path: OUT+'app-sucesso-wa.png' });
   });
   await passo('clube: 2º horário em outro dia passa', async () => {
     await continuar(); await naTela('scrServico'); // fazer outro

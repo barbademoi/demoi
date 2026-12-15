@@ -595,6 +595,118 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.fill('#sA', PIN); await page.fill('#sN', '123'); await page.click('#sOk');
         const t = await page.textContent('#sE'); if (!/8 caracteres/.test(t)) throw new Error(t);
       });
+      // ---------------- WhatsApp automático (o banco de teste não fala com a Z-API: as respostas dela são escritas à mão)
+      const waCfg = async () => (await q('select ligado, modo_teste, instancia, token, client_token, teste_telefones, textos, status_conexao, status_req from ag_wa_config'))[0];
+      const respZ = async () => { const c = await waCfg(); if (c && c.status_req) await q("insert into net._http_response(id, status_code, content) values ($1, 200, $2) on conflict do nothing", [c.status_req, '{"connected":true,"smartphoneConnected":true}']); };
+      await passo('whatsapp: tela abre desligada, em modo de teste e com os primeiros passos', async () => {
+        await page.goto(HOST + '#whatsapp'); await page.waitForSelector('#waBody .wast');
+        const t = await page.textContent('#waBody'); if (!/Desligado/.test(t) || !/Primeiros passos/.test(t)) throw new Error(t.slice(0, 200));
+        if (!(await page.isChecked('#waTes')) || (await page.isChecked('#waLig'))) throw new Error('deveria vir desligado e em modo de teste');
+        if (!(await page.isDisabled('#waConf'))) throw new Error('"Conferir conexão" deveria ficar apagado sem conexão');
+      });
+      await passo('whatsapp: ligar sem conexão é recusado', async () => {
+        await page.click('#waLig'); await toast(/Conecte o WhatsApp primeiro/);
+        if ((await waCfg()).ligado) throw new Error('ligou sem conexão'); if (await page.isChecked('#waLig')) throw new Error('a caixa ficou marcada');
+      });
+      await passo('whatsapp: salvar conexão confere o celular', async () => {
+        await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waI');
+        await page.click('#waCOk'); if (!/ID da instância/.test(await page.textContent('#waCE'))) throw new Error('não pediu o ID');
+        await page.fill('#waI', 'INST-TESTE-123'); await page.fill('#waT', 'TOKEN-TESTE-123456'); await page.fill('#waC', 'CLIENTE-TOKEN-9876');
+        await page.click('#waCOk'); await toast(/Conexão salva/);
+        let ok = false;
+        for (let i = 0; i < 30 && !ok; i++){ await respZ(); await espera(300); ok = await page.$$eval('.toast', els => els.some(e => /Celular: Conectado/.test(e.textContent))); }
+        await toast(/Celular: Conectado/, 3000);
+        const c = await waCfg(); if (c.instancia !== 'INST-TESTE-123' || c.token !== 'TOKEN-TESTE-123456' || c.client_token !== 'CLIENTE-TOKEN-9876' || c.status_conexao !== 'conectado') throw new Error(JSON.stringify(c));
+        await page.waitForSelector('#waBody .tag.grn:has-text("Conectado")');
+        const html = await page.content(); if (html.includes('TOKEN-TESTE-123456') || html.includes('CLIENTE-TOKEN-9876')) throw new Error('o token apareceu na página');
+      });
+      await passo('whatsapp: endereço do webhook, número de teste e ajustes', async () => {
+        await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waH');
+        const h = await page.textContent('#waH'); if (!h.includes('/functions/v1/ag-wa-webhook?b=' + BARBEARIA + '&k=')) throw new Error(h);
+        if (!/termina em 3456/.test(await page.getAttribute('#waT', 'placeholder'))) throw new Error('não mostrou o fim do token');
+        await page.fill('#waNT', '(11) 9000'); await page.click('#waAOk'); if (!/inválido/.test(await page.textContent('#waAE'))) throw new Error('aceitou número errado');
+        await page.fill('#waNT', '(11) 90000-0301'); await page.fill('#waJf', '07:00'); await page.click('#waAOk');
+        if (!/depois do horário/.test(await page.textContent('#waAE'))) throw new Error('aceitou janela invertida');
+        await page.fill('#waJf', '20:00'); await page.fill('#waIv', '45'); await page.uncheck('#waCc'); await page.click('#waAOk'); await toast(/Ajustes do WhatsApp salvos/);
+        const c = (await q('select teste_telefones t, intervalo_seg i, avisar_cancelado ac from ag_wa_config'))[0];
+        if (JSON.stringify(c.t) !== '["11900000301"]' || c.i !== 45 || c.ac !== false) throw new Error(JSON.stringify(c));
+        await page.waitForSelector('#waCc'); await page.check('#waCc'); await page.click('#waAOk'); await toast(/Ajustes do WhatsApp salvos/);
+        await page.waitForSelector('#waH'); await espera(200); await page.screenshot({ path: OUT + 'admin-wa-ajustes.png', fullPage: true });
+      });
+      await passo('whatsapp: ligar em modo de teste e mandar a mensagem de teste', async () => {
+        await page.click('#waTabs [data-k="inicio"]'); await page.waitForSelector('#waLig');
+        await page.click('#waLig'); await toast(/Envio automático ligado/);
+        let c = await waCfg(); if (!c.ligado || !c.modo_teste) throw new Error(JSON.stringify(c));
+        if ((await q('select wa_aviso_site a from ag_config'))[0].a) throw new Error('em modo de teste o site não avisa');
+        await page.waitForSelector('#waTst:not([disabled])'); await page.click('#waTst'); await toast(/Teste enviado/);
+        const n = (await q("select count(*)::int n from ag_wa_saida where tipo='teste' and telefone like '%11900000301'"))[0].n; if (n !== 1) throw new Error('testes na fila: ' + n);
+        await page.waitForSelector('#waBody .wast.tst'); await espera(200); await page.screenshot({ path: OUT + 'admin-wa-inicio.png', fullPage: true });
+      });
+      await passo('whatsapp: sair do modo de teste pede confirmação', async () => {
+        await page.click('#waTes'); await page.waitForSelector('.ov [data-i="1"]');
+        if (!/Agenda Serviço/.test(await page.textContent('.ov:last-of-type'))) throw new Error('não lembrou de desligar o Agenda Serviço');
+        await confirma(1); await semModal();
+        if (!(await waCfg()).modo_teste) throw new Error('saiu do modo de teste sem confirmar'); if (!(await page.isChecked('#waTes'))) throw new Error('a caixa mudou');
+      });
+      await passo('whatsapp: enviadas, ver a mensagem e não enviar a que está na fila', async () => {
+        const ag = (await q("select a.id, a.cliente_chave, a.cliente_telefone from ag_agendamentos a where a.data=$1 and a.status='confirmado' order by a.inicio limit 1", [DIA]))[0];
+        await q("insert into ag_wa_saida(barbearia_id, tipo, ref_id, ref_txt, chave, telefone, nome, enviar_em, validade, unico) select $1, 'lembrete_vespera', a.id, ag_wa_ref(a), a.cliente_chave, a.cliente_telefone, 'Cliente Fila', now() + interval '1 day', now() + interval '2 days', 'teste-painel-1' from ag_agendamentos a where a.id = $2",
+          [BARBEARIA, ag.id]);
+        await page.click('#waTabs [data-k="enviadas"]'); await page.waitForSelector('#waF');
+        await page.click('#waF [data-f="pendentes"]'); await page.waitForSelector('#waBody .it:has-text("Cliente Fila")');
+        await page.click('#waBody .it:has-text("Cliente Fila")'); await page.waitForSelector('.ov .wabub');
+        if (!/Passando para lembrar/.test(await page.textContent('.ov .wabub'))) throw new Error('não mostrou o texto');
+        await page.click('.ov #mNao'); await confirma(0); await toast(/Mensagem cancelada/);
+        const st = (await q("select status from ag_wa_saida where unico='teste-painel-1'"))[0].status; if (st !== 'cancelado') throw new Error(st);
+        await page.click('#waF [data-f=""]'); await page.waitForSelector('#waBody .it');
+      });
+      await passo('whatsapp: textos com variáveis e volta ao padrão', async () => {
+        await page.click('#waTabs [data-k="textos"]'); await page.waitForSelector('#waBody [data-x="confirmacao"]');
+        await page.click('#waBody [data-x="confirmacao"]'); await page.waitForSelector('.ov #xT');
+        await page.fill('.ov #xT', 'Oi {primeiro_nome}! Te esperamos {quando} às '); await page.click('.ov [data-var="hora"]');
+        const pv = await page.textContent('.ov #xP'); if (pv !== 'Oi João! Te esperamos amanhã às 09:00') throw new Error(pv);
+        await page.click('.ov #xOk'); await toast(/Texto salvo/); await semModal();
+        if ((await waCfg()).textos.confirmacao !== 'Oi {primeiro_nome}! Te esperamos {quando} às {hora}') throw new Error(JSON.stringify((await waCfg()).textos));
+        await page.waitForSelector('#waBody [data-x="confirmacao"] .tag.blue'); await page.screenshot({ path: OUT + 'admin-wa-textos.png', fullPage: true });
+        await page.click('#waBody [data-x="confirmacao"]'); await page.waitForSelector('.ov #xPad'); await page.click('.ov #xPad'); await page.click('.ov #xOk');
+        await toast(/padrão restaurado/); await semModal();
+        if ('confirmacao' in (await waCfg()).textos) throw new Error('não voltou ao padrão');
+      });
+      await passo('whatsapp: cliente pediu para remarcar aparece na agenda, no agendamento e em Respostas', async () => {
+        const ag = (await q("select a.id, a.cliente_nome, a.cliente_chave, a.cliente_telefone from ag_agendamentos a where a.data=$1 and a.status='confirmado' order by a.inicio limit 1", [DIA]))[0];
+        await q("insert into ag_wa_entrada(barbearia_id, telefone, chave, nome, texto, comando, msg_id, agendamento_id, resultado) values ($1, $2, $3, $4, '2', 'remarcar', 'MSG-PAINEL-1', $5, 'avisado')",
+          [BARBEARIA, ag.cliente_telefone, ag.cliente_chave, ag.cliente_nome, ag.id]);
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', DIA);
+        await page.waitForSelector(`#agCols [data-ag="${ag.id}"] .tag.amar:has-text("Quer remarcar")`);
+        await page.click(`#agCols [data-ag="${ag.id}"]`); await page.waitForSelector('.ov #agWa h4');
+        const t = await page.textContent('.ov #agWa'); if (!/Respondeu 2/.test(t) || !/Equipe avisada/.test(t)) throw new Error(t);
+        await page.click('.ov #agWaVisto'); await toast(/marcado como resolvido/);
+        const v = (await q("select visto from ag_wa_entrada where msg_id='MSG-PAINEL-1'"))[0].visto; if (!v) throw new Error('não marcou como visto');
+        await page.keyboard.press('Escape'); await semModal();
+        await page.waitForFunction(id => { const e = document.querySelector(`#agCols [data-ag="${id}"]`); return e && !/Quer remarcar/.test(e.textContent); }, ag.id, { timeout: 5000 });
+        await q("insert into ag_wa_entrada(barbearia_id, telefone, chave, nome, texto, comando, msg_id, resultado) values ($1, '5511900000399', '1100000399', 'Sem Horario', '3', 'cancelar', 'MSG-PAINEL-2', 'sem_dono')", [BARBEARIA]);
+        await page.goto(HOST + '#whatsapp'); await page.click('#waTabs [data-k="inicio"]'); await page.waitForSelector('#waBody .it.prox:has-text("Sem Horario")');
+        await page.click('#waTabs [data-k="respostas"]'); await page.waitForSelector('#waBody [data-v]');
+        await page.click('#waBody .it:has-text("Sem Horario")'); await page.waitForSelector('.ov #eVis');
+        if (!/Não achei um horário/.test(await page.textContent('.ov:last-of-type'))) throw new Error('não explicou o "sem horário"');
+        await page.click('.ov #eVis'); await semModal(); await page.waitForFunction(() => !document.querySelector('#waBody [data-v]'), null, { timeout: 5000 });
+      });
+      await passo('whatsapp: ficha do cliente para e volta a enviar', async () => {
+        const k = (await q("select chave, telefone from ag_clientes where telefone is not null order by nome limit 1"))[0];
+        await page.evaluate(ch => abrirCliente(ch), k.chave); await page.waitForSelector('.ov #kWaL:not([hidden])');
+        if (!(await page.isChecked('.ov #kWa'))) throw new Error('deveria vir marcado');
+        await page.uncheck('.ov #kWa'); await toast(/não recebe mais/);
+        if (!(await q('select sair from ag_wa_contatos where chave=$1', [k.chave]))[0].sair) throw new Error('não gravou o SAIR');
+        await page.check('.ov #kWa'); await confirma(0); await toast(/volta a receber/);
+        if ((await q('select sair from ag_wa_contatos where chave=$1', [k.chave]))[0].sair) throw new Error('não voltou');
+        await page.keyboard.press('Escape'); await semModal();
+      });
+      await passo('whatsapp: desligar', async () => {
+        await page.goto(HOST + '#whatsapp'); await page.click('#waTabs [data-k="inicio"]'); await page.waitForSelector('#waLig:checked');
+        await page.click('#waLig'); if (await page.$('.ov [data-i="0"]')) await confirma(0);
+        await toast(/Envio automático desligado/);
+        if ((await waCfg()).ligado) throw new Error('não desligou');
+      });
       await passo('avisos: desligar "Fila de espera" neste aparelho e testar o aviso', async () => {
         await page.goto(HOST + '#config'); await page.waitForSelector('#cardAvisos [data-nt="fila"]');
         await page.uncheck('#cardAvisos [data-nt="fila"]');
@@ -720,6 +832,14 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       await passo('celular: sino de avisos no topo', async () => {
         if (!(await page.isVisible('#btnNotif'))) throw new Error('sino escondido');
         await page.click('#btnNotif'); await page.waitForSelector('#ntLista'); await page.click('.ov [data-x]'); await semModal();
+      });
+      await passo('celular: tela do WhatsApp cabe na tela', async () => {
+        await page.goto(HOST + '#whatsapp'); await page.waitForSelector('#waBody .wast');
+        for (const k of ['inicio', 'enviadas', 'respostas', 'textos', 'ajustes']){
+          await page.click('#waTabs [data-k="' + k + '"]'); await espera(150);
+          const lg = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); if (lg[0] > lg[1]) throw new Error(k + ' ficou mais larga que a tela: ' + lg);
+        }
+        await page.click('#waTabs [data-k="inicio"]'); await espera(200); await page.screenshot({ path: OUT + 'admin-wa-celular.png', fullPage: true });
       });
       await passo('celular: sair volta para o login', async () => {
         await page.goto(HOST + '#config'); await page.click('#gSair'); await page.waitForSelector('#login:not([hidden])');

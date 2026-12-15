@@ -243,6 +243,7 @@
       <h1 class="center">Agendado!</h1>
       <p class="sub center" id="okMsg"></p>
       <div class="resumo" id="okResumo" style="margin-top:6px"></div>
+      <p class="sub center" id="okWa" hidden style="margin-top:14px;font-size:13.5px">Você vai receber a confirmação e um lembrete pelo WhatsApp. Para não receber, responda SAIR.</p>
     </section>
 
     <!-- 6 · fila de espera -->
@@ -397,6 +398,8 @@ async function carregar(){
     }
     SERVICOS=serv; BARBEIROS=barb; HOR=hor; BS=bs; HORD=hord;
     if(cfg&&cfg[0]){ CFG=Object.assign({},CFG,cfg[0]); passoMin=cfg[0].passo_min||15; }
+    // aviso do WhatsApp automático: pedido à parte, pra nunca travar o site se falhar
+    tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=wa_aviso_site').then(x=>{ CFG.wa_aviso=!!(x&&x[0]&&x[0].wa_aviso_site); }).catch(()=>{ CFG.wa_aviso=false; });
     carregou=true;
   }catch(e){ carregou=false; }
 }
@@ -667,6 +670,7 @@ function montarSucesso(){
   r+=linhaResumo('Dia', dataBonita(S.data));
   r+=linhaResumo('Horário', S.hora);
   $('#okResumo').innerHTML=r;
+  $('#okWa').hidden=!CFG.wa_aviso;
 }
 
 /* ---------- fila ---------- */
