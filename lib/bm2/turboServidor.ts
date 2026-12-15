@@ -1055,3 +1055,51 @@ export async function ehExtraDaBarbearia(barbeariaId: string): Promise<((item: s
   if (!catalogo.length) return null
   return (item: string) => Boolean(extraDoItem(item, 'servico', catalogo))
 }
+
+// ── Pontos só da campanha nas abas Hoje e Mês do Turbo ──────────────────────
+
+export type PontosSoCampanha = {
+  servicos: { id: string; nome: string; pontos: number }[]
+  barbeiros: { colaboradorId: string; nome: string; itens: Record<string, number>; pontos: number }[]
+}
+
+/**
+ * Marketing, cliente novo, assinatura vendida...: o que pontua na campanha e
+ * não é venda. Fica no controle da campanha (não nas vendas), então as abas
+ * de vendas mostram à parte, somado de `de` até `ate`. null sem o Turbo ligado.
+ */
+export async function pontosSoCampanhaDaEmpresa(empresaId: string, de: string, ate: string): Promise<PontosSoCampanha | null> {
+  const admin = createAdminClient()
+  const tf = createTarefixAdmin()
+  const lig = await ligacaoDaEmpresa(empresaId, admin)
+  if (!lig?.ativo) return null
+  const cache: CacheCampanha = new Map()
+  const campanha = await campanhaDoDia(lig.barbeariaId, ate, admin, cache)
+  if (!campanha) return null
+  const [eq, catalogo] = await Promise.all([equipeDaLigacao(lig, admin, tf), catalogoDaEmpresa(lig.empresaId, tf)])
+  const mapa = await mapaDoTurbo(lig, campanha.servicos, catalogo, admin)
+  const ligados = servicosLigados(campanha.servicos, mapa)
+  const servicos = campanha.servicos.filter((s) => !ligados.has(s.id) && s.pontos > 0)
+    .sort((a, b) => b.pontos - a.pontos || a.nome.localeCompare(b.nome))
+  const barbeiroIds = Array.from(eq.colabDoBarbeiro.keys())
+  if (!servicos.length || !barbeiroIds.length) return null
+  const { data } = await admin.from('controle_diario').select('barbeiro_id, servico_id, quantidade')
+    .eq('campanha_id', campanha.id).in('servico_id', servicos.map((s) => s.id)).in('barbeiro_id', barbeiroIds)
+    .gte('data', de).lte('data', ate)
+  const pts = new Map(servicos.map((s) => [s.id, s.pontos]))
+  const porBarbeiro = new Map<string, Record<string, number>>()
+  for (const r of (data ?? []) as { barbeiro_id: string; servico_id: string; quantidade: number }[]) {
+    const itens = porBarbeiro.get(r.barbeiro_id) ?? {}
+    itens[r.servico_id] = (itens[r.servico_id] ?? 0) + (Number(r.quantidade) || 0)
+    porBarbeiro.set(r.barbeiro_id, itens)
+  }
+  const barbeiros = eq.barbeiros
+    .filter((b) => eq.colabDoBarbeiro.has(b.id))
+    .map((b) => {
+      const itens = porBarbeiro.get(b.id) ?? {}
+      const pontos = Object.entries(itens).reduce((t, [id, q]) => t + q * (pts.get(id) ?? 0), 0)
+      return { colaboradorId: eq.colabDoBarbeiro.get(b.id) as string, nome: String(b.nome ?? ''), itens, pontos }
+    })
+    .sort((a, b) => b.pontos - a.pontos || a.nome.localeCompare(b.nome))
+  return { servicos: servicos.map((s) => ({ id: s.id, nome: s.nome, pontos: s.pontos })), barbeiros }
+}
