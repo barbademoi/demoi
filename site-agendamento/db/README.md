@@ -15,6 +15,11 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   completo, regras do site e motor do painel (`ag_adm`).
 - `005_fila_perguntas.sql` — a fila de espera guarda as respostas do cliente:
   horário desejado, serviço e profissional de preferência.
+- `006_notificacoes.sql` — avisos do painel (`ag_notificacoes`, preenchida por
+  gatilhos), fila com escolha do dia (ou "qualquer dia") e remarcar usado pelo
+  "arrastar" da agenda (confere se o profissional faz o serviço e passa a usar o
+  preço dele). Os gatilhos nunca travam um agendamento: se o aviso falhar, é só
+  pulado.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -32,7 +37,12 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   importação do **Agenda Serviço** (fonte da verdade). `telefone_chave` = DDD +
   8 últimos dígitos, pra casar cadastro antigo sem o 9.
 - `ag_agendamentos` + `ag_agendamento_servicos` — os agendamentos e seus itens.
-- `ag_fila_espera` — fila quando não há horário.
+- `ag_fila_espera` — fila quando não há horário. `data` vazia = qualquer dia.
+- `ag_notificacoes` — avisos do painel: agendamento novo (site ou painel),
+  cancelamento, remarcação, pedido na fila, horário bloqueado e liberado. Guarda
+  de qual aparelho do painel veio a ação (`disp`), pra não avisar quem fez.
+  Várias datas na mesma operação viram um aviso só. Apaga sozinho depois de 60
+  dias. Sem acesso público: só pelo painel (`ag_adm` → `notificacoes`).
 
 ## Segurança (RLS)
 - **Catálogo** (`ag_config`, `ag_barbeiros`, `ag_servicos`, `ag_barbeiro_servico`,
@@ -53,7 +63,21 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
 - `ag_entrar_fila(barbearia, barbeiro, data, nome, telefone, servico, horario)` →
   coloca na fila de espera com as respostas do cliente. `horario`: `qualquer`,
   `manha`, `tarde`, `fim` ou um horário certo (`17:30`); `barbeiro` vazio =
-  sem preferência. Sem `horario` (site antigo) também entra.
+  sem preferência. Sem `horario` (site antigo) também entra. `data` vazia =
+  qualquer dia; um dia fora do prazo do site (passado ou além de
+  `dias_a_frente`) é recusado com `motivo: data`.
+
+## Painel
+- Uma porta só: `ag_adm(barbearia, senha, acao, dados)`. Confere a senha e chama
+  a função da ação (lista fechada). As funções de cada ação não podem ser
+  chamadas direto pela chave pública.
+- Os avisos chegam no painel aberto a cada 20 segundos (sino com contador, som
+  e aviso do sistema opcionais, escolha por aparelho).
+
+## Testes
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 006 e roda:
+164 verificações das funções (painel, site, avisos e segurança), 45 passos do
+painel no navegador e 14 do site (15/12/2026: tudo ok). Nunca roda no banco real.
 
 ## Testado (14/12/2026)
 Reconhecimento de assinante ✓ · horários livres com almoço ✓ · agendamento ✓ ·
