@@ -26,7 +26,8 @@
 // Import NOMEADO, e não default: `web-push` é CommonJS e não expõe default
 // na interoperabilidade do Next — `import webpush from` compila e quebra em
 // produção, no primeiro envio.
-import { sendNotification, type VapidKeys } from 'web-push'
+import type { VapidKeys } from 'web-push'
+import { entregarPush } from './rede'
 import type { Mensagem } from './mensagens'
 import type { ConfigPush } from './config'
 
@@ -97,7 +98,7 @@ export async function enviarPara(
 
   await Promise.all(inscricoes.map(async (ins) => {
     try {
-      await sendNotification(
+      await entregarPush(
         { endpoint: ins.endpoint, keys: { p256dh: ins.p256dh, auth: ins.auth } },
         carga,
         // TTL de 6 horas: um lembrete das 18h entregue às 3 da manhã não é
@@ -120,6 +121,12 @@ export async function enviarPara(
       }
 
       falhas++
+      console.error('[push] falha ao entregar:', status ?? err, ins.endpoint.slice(0, 48))
+
+      // Sem resposta do serviço (rede, nome, tempo esgotado): o problema foi
+      // do nosso lado, não do aparelho. Não conta para apagar a inscrição.
+      if (typeof status !== 'number') return
+
       const novas = (ins.falhas ?? 0) + 1
       if (novas >= MAX_FALHAS) {
         await admin.from('push_inscricoes').delete().eq('id', ins.id)
@@ -127,7 +134,6 @@ export async function enviarPara(
       } else {
         await admin.from('push_inscricoes').update({ falhas: novas }).eq('id', ins.id)
       }
-      console.error('[push] falha ao entregar:', status ?? err, ins.endpoint.slice(0, 48))
     }
   }))
 

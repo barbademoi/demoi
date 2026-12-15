@@ -2,6 +2,7 @@ import webpush from 'web-push'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { depois } from '@/lib/tarefix/depois'
 import { mensagemDaUnidade } from '@/lib/tarefix/unidades'
+import { entregarPush } from '@/lib/push/rede'
 
 /**
  * Notificações push do Tarefix (Web Push + VAPID).
@@ -139,7 +140,7 @@ export async function enviarDetalhado(inscricoes: Inscricao[], msg: Mensagem, db
   await Promise.all(
     inscricoes.map(async (i) => {
       try {
-        await webpush.sendNotification({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, payload, { TTL: 60 * 60, urgency: 'high', vapidDetails })
+        await entregarPush({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, payload, { TTL: 60 * 60, urgency: 'high', vapidDetails })
         ok++
         aceitas.push(i.id)
       } catch (e) {
