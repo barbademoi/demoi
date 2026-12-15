@@ -273,3 +273,7 @@ grant execute on function ag_reconhecer(uuid,text), ag_horarios_livres(uuid,uuid
   ag_agendar(uuid,uuid,date,time,text,text,uuid,uuid), ag_entrar_fila(uuid,uuid,date,text,text,uuid),
   ag_adm_login(uuid,text), ag_adm_trocar_senha(uuid,text,text)
   to anon, authenticated;
+
+-- a senha do painel só é lida pelas funções acima, nunca direto pela API.
+-- O Supabase dá permissão automática a toda tabela nova; aqui ela é retirada.
+revoke all on table ag_admin, ag_admin_falhas from public, anon, authenticated;
