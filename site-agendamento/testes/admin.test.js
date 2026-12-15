@@ -33,11 +33,22 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
   const id = async (t, nome) => (await q(`select id from ${t} where nome=$1`, [nome]))[0].id;
   const DAVI = await id('ag_barbeiros','Davi'), CAIQUE = await id('ag_barbeiros','Caique');
   const CORTE = await id('ag_servicos','Corte de cabelo'), SOBR = await id('ag_servicos','Sobrancelha'), CABCLUBE = await id('ag_servicos','Cabelo Clube');
-  const DIA = '2026-12-16'; // quarta
+  // próxima quarta-feira depois de hoje (Davi e Caique trabalham 08:30–19:00 na quarta)
+  const DIA = (() => { const h = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })); const d = new Date(h); d.setDate(h.getDate() + (((3 - h.getDay()) + 7) % 7 || 7)); return d.toLocaleDateString('sv-SE'); })();
+  const QUINTA = (() => { const d = new Date(DIA + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toLocaleDateString('sv-SE'); })();
+  const DIA_BR = DIA.split('-').reverse().join('/');
+  const BARBEARIA = (await q('select barbearia_id from ag_config limit 1'))[0].barbearia_id;
+  // a coluna de um profissional na agenda (pelo nome no topo da coluna)
+  const coluna = nome => page.evaluateHandle(n => [...document.querySelectorAll('#agCols .colb')].find(c => c.querySelector('.cn') && c.querySelector('.cn').textContent.trim() === n), nome);
+  // pede os avisos agora (sem esperar os 20 s do painel); repete se uma busca já estava em andamento
+  async function buscarAvisos(cond){
+    for (let i = 0; i < 15; i++){ await page.evaluate(() => ntBuscar()); await espera(150); if (await page.evaluate(cond)) return; await espera(250); }
+    throw new Error('os avisos não chegaram');
+  }
 
   const browser = await chromium.launch();
   for (const vp of [{ nome: 'desktop', width: 1280, height: 900 }, { nome: 'celular', width: 390, height: 844 }]) {
-    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.nome === 'celular' });
     page = await ctx.newPage();
     page.setDefaultTimeout(8000);
     page.on('pageerror', e => erros.push(vp.nome + ' pageerror: ' + e.message));
@@ -61,7 +72,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
     });
 
     if (vp.nome === 'desktop') {
-      await passo('agenda: vai para quarta 16/12 e mostra 8 colunas', async () => {
+      await passo('agenda: vai para a próxima quarta e mostra 8 colunas', async () => {
         await setData('#dPick', DIA);
         await page.waitForSelector(`.slot[data-b="${DAVI}"][data-livre="10:00"]`, { timeout: 6000 });
         const n = await page.$$eval('#agCols .colb', e => e.length); if (n !== 8) throw new Error('colunas=' + n);
@@ -79,7 +90,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector('.ev.conf', { timeout: 5000 });
       });
       await passo('choque de horário bloqueia segundo agendamento', async () => {
-        await page.click('.fab .btn.sec'); // Agendar
+        await page.click('#fabAg');
         await page.selectOption('#fBarb', DAVI); await page.fill('#fData', DIA); await page.fill('#fHora', '10:30');
         await page.fill('#fTel', '35999990002'); await page.fill('#fNome', 'Outro Cliente');
         await page.check(`#fServs input[data-s="${CORTE}"]`); await page.click('#fOk');
@@ -132,10 +143,33 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const n = await q("select count(*)::int n from ag_agendamentos where cliente_nome='Fixo Semanal' and status='confirmado'"); if (n[0].n !== 3) throw new Error('n=' + n[0].n);
         await page.waitForSelector('.ev.conf .tag.cin');
       });
-      await passo('bloquear pelo horário livre (Almoço teste)', async () => {
-        await page.click(`.slot[data-b="${DAVI}"][data-livre="11:15"]`); await page.click('#aBq');
-        await page.fill('#kM', 'Almoço teste'); await page.click('#kOk'); await toast(/bloqueio/); await semModal();
+      await passo('agenda: mostra quantos são do clube e quantos avulsos (no dia e por profissional)', async () => {
+        await page.waitForFunction(() => document.querySelector('#resumo .stt.o b') && document.querySelector('#resumo .stt.o b').textContent === '1' && document.querySelector('#resumo .stt.b b').textContent === '1');
+        const rs = await page.textContent('#resumo'); if (!/clube/.test(rs) || !/1avulso/.test(rs.replace(/\s+/g, ''))) throw new Error('resumo: ' + rs);
+        const cnt = async nome => (await (await coluna(nome)).asElement().$eval('.cnt', e => e.querySelector('.cl').textContent.trim() + '|' + e.querySelector('.avu').textContent.trim()));
+        const c = await cnt('Caique'), d = await cnt('Davi');
+        if (c !== '1|0 avulsos') throw new Error('Caique: ' + c);
+        if (d !== '0|1 avulso') throw new Error('Davi: ' + d);
+      });
+      await passo('bloqueio rápido: clicar no horário livre bloqueia só 15 min (Almoço teste)', async () => {
+        await page.click(`.slot[data-b="${DAVI}"][data-livre="11:15"]`);
+        const ate = await page.$eval('#aAte', s => s.value); if (ate !== '11:30') throw new Error('até veio ' + ate);
+        const rot = await page.textContent('#aBq'); if (!/11:15 às 11:30 \(15 min\)/.test(rot)) throw new Error('botão: ' + rot);
+        await page.fill('#aMot', 'Almoço teste'); await page.click('#aBq'); await toast(/Horário bloqueado: 11:15 às 11:30/); await semModal();
         await page.waitForSelector('.ev.bloq'); const t = await page.textContent('.ev.bloq'); if (!/Almoço teste/i.test(t)) throw new Error(t);
+        const k = await q("select to_char(inicio,'HH24:MI') i, to_char(fim,'HH24:MI') f, motivo from ag_bloqueios where barbeiro_id=$1", [DAVI]);
+        if (k.length !== 1 || k[0].i !== '11:15' || k[0].f !== '11:30' || k[0].motivo !== 'Almoço teste') throw new Error(JSON.stringify(k));
+        await page.waitForSelector(`.slot[data-b="${DAVI}"][data-livre="11:30"]`);
+      });
+      await passo('bloqueio rápido: escolher "até 18:00" bloqueia das 17:00 às 18:00', async () => {
+        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="17:00"]`);
+        await page.selectOption('#aAte', '18:00');
+        const rot = await page.textContent('#aBq'); if (!/17:00 às 18:00 \(1h\)/.test(rot)) throw new Error('botão: ' + rot);
+        await page.click('#aBq'); await toast(/Horário bloqueado: 17:00 às 18:00/); await semModal();
+        const k = await q("select to_char(inicio,'HH24:MI') i, to_char(fim,'HH24:MI') f, motivo from ag_bloqueios where barbeiro_id=$1", [CAIQUE]);
+        if (k.length !== 1 || k[0].i !== '17:00' || k[0].f !== '18:00' || k[0].motivo !== null) throw new Error(JSON.stringify(k));
+        await page.waitForSelector(`.slot[data-b="${CAIQUE}"][data-livre="18:00"]`);
+        for (const h of ['17:00', '17:15', '17:30', '17:45']) if (await page.$(`.slot[data-b="${CAIQUE}"][data-livre="${h}"]`)) throw new Error(h + ' continua livre');
       });
       await passo('folga: bloquear o dia inteiro do Rangel', async () => {
         const RANGEL = (await q("select id from ag_barbeiros where nome='Rangel'"))[0].id;
@@ -150,10 +184,89 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const r = await q("select to_char(inicio,'HH24:MI') h from ag_agendamentos where cliente_chave=ag_chave('35900000002') and status='confirmado'"); if (r[0].h !== '14:00') throw new Error(r[0].h);
       });
       await passo('encaixe fora do expediente (19:15)', async () => {
-        await page.click('.fab .btn:not(.sec)'); // Encaixe
+        await page.click('#fabEnc');
         await page.selectOption('#fBarb', DAVI); await page.fill('#fData', DIA); await page.fill('#fHora', '19:15');
         await page.fill('#fTel', '35999990004'); await page.fill('#fNome', 'Encaixe Tarde'); await page.check(`#fServs input[data-s="${CORTE}"]`);
         await page.click('#fOk'); await toast(/Agendado/); await semModal(); await page.waitForSelector('.ev .tag.amar');
+      });
+      // arrastar com o mouse
+      async function arrastar(origem, destinoSel, antes){
+        const src = await page.waitForSelector(origem).catch(() => { throw new Error('não achei o horário a arrastar: ' + origem); });
+        // no meio da tela: perto da borda a agenda rola sozinha durante o arraste (de propósito)
+        await src.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await espera(80);
+        const a = await src.boundingBox();
+        await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+        await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 4, { steps: 3 });
+        if (!(await page.$('.drag-ghost'))) { await page.mouse.up(); throw new Error('não começou a arrastar'); }
+        if (antes) await antes();
+        const el = await page.waitForSelector(destinoSel).catch(() => { throw new Error('não achei o destino: ' + destinoSel); });
+        await el.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await espera(80);
+        const b = await el.boundingBox(); const x = b.x + b.width / 2, y = b.y + b.height / 2;
+        await page.mouse.move(x, y, { steps: 12 }); await espera(150);
+        const info = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); const s = e && e.closest('.slot');
+          return 'no ponto: ' + (s ? s.dataset.livre : (e ? e.tagName + '.' + e.className : 'nada')) + ' · alvo marcado: ' + (DR.alvo ? DR.alvo.dataset.livre : 'nenhum') + ' · arrastando: ' + DR.on + ' · rolagem: ' + scrollY; }, [x, y]);
+        await page.mouse.up();
+        await page.waitForSelector('.ov .sheet', { timeout: 4000 }).catch(() => { throw new Error('não pediu confirmação (' + info + ')'); });
+      }
+      await passo('arrastar: horário do Davi para o Caique às 15:00', async () => {
+        await arrastar(`.ev.conf[data-ag]:has-text("Fixo Semanal")`, `.slot[data-b="${CAIQUE}"][data-livre="15:00"]`);
+        const t = await page.textContent('.ov .sheet');
+        if (!/Mover Fixo Semanal para Caique às 15:00/.test(t.replace(/\s+/g, ' '))) throw new Error('confirmação: ' + t);
+        if (await page.$('.drag-ghost')) throw new Error('o fantasma ficou na tela');
+        await confirma(0); await toast(/Remarcado: Caique às 15:00/);
+        const r = await q("select b.nome, to_char(a.inicio,'HH24:MI') h, a.data::text d from ag_agendamentos a join ag_barbeiros b on b.id=a.barbeiro_id where a.cliente_nome='Fixo Semanal' and a.status='confirmado' order by a.data");
+        if (r[0].d !== DIA || r[0].nome !== 'Caique' || r[0].h !== '15:00') throw new Error(JSON.stringify(r[0]));
+        if (r.length !== 3 || r.slice(1).some(x => x.nome !== 'Davi' || x.h !== '16:00')) throw new Error('mexeu nas outras semanas: ' + JSON.stringify(r));
+        await page.waitForFunction(() => { const c = [...document.querySelectorAll('#agCols .colb')].find(x => x.querySelector('.cn') && x.querySelector('.cn').textContent.trim() === 'Caique'); return c && /Fixo Semanal/.test(c.textContent); });
+      });
+      await passo('arrastar: empurrar 15 min dentro do próprio horário (14:00 → 14:15)', async () => {
+        await arrastar('.ev.conf[data-ag]:has(.tag.clube)', `.slot.tmp[data-b="${CAIQUE}"][data-livre="14:15"]`);
+        await confirma(0); await toast(/Remarcado: Caique às 14:15/);
+        const r = await q("select to_char(inicio,'HH24:MI') h from ag_agendamentos where cliente_chave=ag_chave('35900000002') and status='confirmado'"); if (r[0].h !== '14:15') throw new Error(r[0].h);
+      });
+      await passo('arrastar e desistir não muda nada', async () => {
+        await arrastar('.ev.conf[data-ag]:has(.tag.clube)', `.slot[data-b="${CAIQUE}"][data-livre="16:00"]`);
+        await confirma(1); await semModal();
+        const r = await q("select to_char(inicio,'HH24:MI') h from ag_agendamentos where cliente_chave=ag_chave('35900000002') and status='confirmado'"); if (r[0].h !== '14:15') throw new Error(r[0].h);
+        if (await page.$('.drag-ghost, .slot.tmp, body.arrastando')) throw new Error('sobrou coisa do arraste na tela');
+      });
+      await passo('arrastar para fora do horário pede confirmação e marca como encaixe', async () => {
+        await arrastar('.ev.conf[data-ag]:has(.tag.clube)', `.slot[data-b="${CAIQUE}"][data-livre="18:30"]`);
+        await confirma(0);
+        await page.waitForFunction(() => /mesmo assim/.test(document.querySelector('.ov:last-of-type .sheet') ? document.querySelector('.ov:last-of-type .sheet').textContent : ''));
+        await confirma(0); await toast(/Remarcado: Caique às 18:30/);
+        const r = await q("select to_char(inicio,'HH24:MI') h, encaixe from ag_agendamentos where cliente_chave=ag_chave('35900000002') and status='confirmado'");
+        if (r[0].h !== '18:30' || r[0].encaixe !== true) throw new Error(JSON.stringify(r[0]));
+      });
+      await passo('avisos: agendamento feito pelo site aparece, conta no sino e a agenda se atualiza', async () => {
+        const r = await m.rpc('ag_agendar', { p_barbearia: BARBEARIA, p_barbeiro: DAVI, p_data: DIA, p_inicio: '09:00', p_cliente_nome: 'Cliente Site', p_cliente_telefone: '35999990090', p_servico_id: CORTE, p_adicional_id: null });
+        if (!r || !r.ok) throw new Error('site não agendou: ' + JSON.stringify(r));
+        await buscarAvisos(() => !document.querySelector('#nBadge').hidden);
+        const t = await toast(/Novo agendamento pelo site/); if (!/Cliente Site/.test(t)) throw new Error('aviso: ' + t);
+        const n = await page.textContent('#nBadge'); if (n !== '1') throw new Error('sino=' + n);
+        if (!/^\(1\) /.test(await page.title())) throw new Error('título da aba: ' + await page.title());
+        await page.waitForSelector('#agCols .ev.conf.site:has-text("Cliente Site")', { timeout: 5000 });
+        await page.click('#btnNotif'); await page.waitForSelector('#ntLista .nti');
+        const novos = await page.$$eval('#ntLista .nti.novo', e => e.map(x => x.textContent));
+        if (novos.length !== 1 || !/Novo agendamento pelo site/.test(novos[0]) || !/pelo site/.test(novos[0])) throw new Error('lista: ' + JSON.stringify(novos));
+        const meus = await page.$$eval('#ntLista .nti', e => e.filter(x => /por este aparelho/.test(x.textContent)).length); if (meus < 5) throw new Error('ações do painel na lista: ' + meus);
+        if (!(await page.$eval('#nBadge', b => b.hidden))) throw new Error('sino continuou contando depois de abrir');
+        await page.click('.ov [data-x]'); await semModal();
+      });
+      await passo('avisos: cancelamento feito em outro aparelho avisa e some da agenda', async () => {
+        const ag = (await q("select id from ag_agendamentos where cliente_nome='Cliente Site'"))[0].id;
+        const r = await m.rpc('ag_adm', { p_barbearia: BARBEARIA, p_pin: PIN, p_acao: 'status', p_dados: { id: ag, status: 'cancelado', _disp: 'outro-aparelho' } });
+        if (!r || !r.ok) throw new Error(JSON.stringify(r));
+        await buscarAvisos(() => !document.querySelector('#nBadge').hidden);
+        await page.waitForSelector('.toast.aviso:has-text("Agendamento cancelado")');
+        // clicar no aviso leva para o dia do agendamento
+        await page.$eval('#dPick', (el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, QUINTA); await page.waitForSelector('#agCols .colb');
+        await page.click('.toast.aviso:has-text("Agendamento cancelado")');
+        await page.waitForFunction(d => document.querySelector('#dPick').value === d, DIA, { timeout: 5000 });
+        await page.waitForFunction(() => [...document.querySelectorAll('#agCols .ev')].some(e => /Cliente Site/.test(e.textContent)) && ![...document.querySelectorAll('#agCols .ev.conf')].some(e => /Cliente Site/.test(e.textContent)), null, { timeout: 5000 });
+        // abrir o sino marca como visto
+        await page.click('#btnNotif'); await page.waitForSelector('#ntLista .nti.novo:has-text("Agendamento cancelado")'); await page.click('.ov [data-x]'); await semModal();
+        if (!(await page.$eval('#nBadge', b => b.hidden))) throw new Error('sino continuou contando');
       });
       // cadastros
       await passo('produto: cadastrar Pomada', async () => {
@@ -215,7 +328,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       });
       await passo('fila: adicionar, abrir e agendar a partir dela', async () => {
         await page.goto(HOST + '#fila'); await page.waitForSelector('#fL'); await page.click('#topActs .icobtn');
-        await page.fill('#qT', '35999990070'); await page.fill('#qN', 'Na Fila'); await setData('#qD', '2026-12-17');
+        await page.fill('#qT', '35999990070'); await page.fill('#qN', 'Na Fila'); await setData('#qD', QUINTA);
         await page.selectOption('#qS', CORTE); await page.selectOption('#qH', 'tarde'); await page.click('#qOk'); await toast(/fila/);
         await page.waitForSelector('#fL [data-f]');
         const lin = await page.textContent('#fL'); if (!/Tarde \(12h às 17h\)/.test(lin) || !/sem preferência/.test(lin)) throw new Error('lista sem horário: ' + lin);
@@ -227,17 +340,19 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const f = await q("select status from ag_fila_espera where cliente_nome='Na Fila'"); if (f[0].status !== 'resolvido') throw new Error(f[0].status);
       });
       await passo('clientes: busca e histórico', async () => {
-        await page.goto(HOST + '#clientes'); await page.fill('#cB', 'Teste Ponta'); await page.waitForSelector('#cL [data-c]');
-        await page.click('#cL [data-c]'); await page.waitForSelector('.ov'); const t = await page.textContent('.ov .sheet'); if (!/Histórico/.test(t) || !/Cancelado/.test(t)) throw new Error('histórico incompleto');
+        await page.goto(HOST + '#clientes'); await page.fill('#cB', 'Teste Ponta'); await page.waitForSelector('#cL [data-c]:has-text("Teste Ponta")');
+        await page.click('#cL [data-c]:has-text("Teste Ponta")'); await page.waitForSelector('.ov'); const t = await page.textContent('.ov .sheet'); if (!/Histórico/.test(t) || !/Cancelado/.test(t)) throw new Error('histórico incompleto');
         await page.click('.ov [data-x]');
       });
       await passo('relatório do mês calcula sem erro', async () => {
         await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rC .kpis', { timeout: 6000 });
         const t = await page.textContent('#rC'); if (!/Comissões por profissional/.test(t)) throw new Error('sem tabela');
+        if (!/Clube/.test(t) || !/Avulsos/.test(t)) throw new Error('sem clube/avulsos no relatório');
       });
       await passo('bloqueios: lista e apaga', async () => {
-        await page.goto(HOST + '#bloqueios'); await page.waitForSelector('#kL [data-k]'); await page.click('#kL [data-k]'); await confirma(0); await toast(/apagado/);
-        await page.waitForSelector('#kL [data-k]'); await page.$$eval('.toast', els => els.forEach(e => e.remove())); await page.click('#kL [data-k]'); await confirma(0); await toast(/apagado/);
+        await page.goto(HOST + '#bloqueios'); await page.waitForSelector('#kL [data-k]');
+        const total = (await q('select count(*)::int n from ag_bloqueios'))[0].n; if (total !== 3) throw new Error('bloqueios antes=' + total);
+        for (let i = 0; i < total; i++){ await page.waitForSelector('#kL [data-k]'); await page.$$eval('.toast', els => els.forEach(e => e.remove())); await page.click('#kL [data-k]'); await confirma(0); await toast(/apagado/); await semModal(); }
         const n = await q('select count(*)::int n from ag_bloqueios'); if (n[0].n !== 0) throw new Error('bloqueios=' + n[0].n);
       });
       await passo('mensagens: criar modelo livre', async () => {
@@ -254,6 +369,19 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.fill('#sA', PIN); await page.fill('#sN', '123'); await page.click('#sOk');
         const t = await page.textContent('#sE'); if (!/8 caracteres/.test(t)) throw new Error(t);
       });
+      await passo('avisos: desligar "Fila de espera" neste aparelho e testar o aviso', async () => {
+        await page.goto(HOST + '#config'); await page.waitForSelector('#cardAvisos [data-nt="fila"]');
+        await page.uncheck('#cardAvisos [data-nt="fila"]');
+        const cfg = await page.evaluate(() => JSON.parse(localStorage.getItem('demoi_notif_cfg'))); if (!cfg || cfg.tipos.fila !== false || cfg.tipos.novo !== true) throw new Error(JSON.stringify(cfg));
+        const r = await m.rpc('ag_entrar_fila', { p_barbearia: BARBEARIA, p_barbeiro: null, p_data: QUINTA, p_cliente_nome: 'Fila Site', p_cliente_telefone: '35999990091', p_servico_id: CORTE, p_horario: 'manha' });
+        if (!r || !r.ok) throw new Error('fila: ' + JSON.stringify(r));
+        await buscarAvisos(() => NT.itens.some(n => n.tipo === 'fila' && /Fila Site/.test(n.texto)));
+        if (!(await page.$eval('#nBadge', b => b.hidden))) throw new Error('contou a fila mesmo desligada');
+        if (await page.$('.toast.aviso')) throw new Error('avisou a fila mesmo desligada');
+        await page.check('#cardAvisos [data-nt="fila"]');
+        await page.waitForFunction(() => !document.querySelector('#nBadge').hidden && document.querySelector('#nBadge').textContent === '1');
+        await page.click('#ntTeste'); await toast(/Aviso de teste/);
+      });
       await page.screenshot({ path: OUT+'admin-config.png', fullPage: false });
       await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', DIA); await page.waitForSelector('.ev'); await espera(300);
       await page.screenshot({ path: OUT+'admin-agenda-desktop.png' });
@@ -269,9 +397,36 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click(`#chips [data-b="${DAVI}"]`); await page.waitForSelector('.ev'); await espera(300);
         await page.screenshot({ path: OUT+'admin-agenda-celular.png' });
         await page.click('.ev.conf'); await page.waitForSelector('.ov .sheet'); await espera(250);
-        const det = await page.textContent('.ov .sheet'); if (/undefined/.test(det) || !/16\/12\/2026/.test(det)) throw new Error('data errada no detalhe');
+        const det = await page.textContent('.ov .sheet'); if (/undefined/.test(det) || !det.includes(DIA_BR)) throw new Error('data errada no detalhe');
         await page.screenshot({ path: OUT+'admin-detalhe-celular.png' });
         await page.click('.ov [data-x]');
+      });
+      await passo('celular: segurar e arrastar até a foto do Caique muda o profissional', async () => {
+        await semModal();
+        const ag = (await q("select id from ag_agendamentos where cliente_nome='Encaixe Tarde'"))[0].id;
+        const ev = await page.waitForSelector(`#agCols .ev.conf[data-ag="${ag}"]`); await ev.scrollIntoViewIfNeeded();
+        const cdp = await ctx.newCDPSession(page);
+        const a = await ev.boundingBox(); const x0 = a.x + a.width / 2, y0 = a.y + a.height / 2;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
+        await espera(650);
+        if (!(await page.$('.drag-ghost'))) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); throw new Error('segurar não começou o arraste'); }
+        await page.evaluate(() => window.scrollTo(0, 0)); await espera(100);
+        const c = await (await page.$(`#chips .chipb[data-b="${CAIQUE}"]`)).boundingBox(); const x1 = c.x + c.width / 2, y1 = c.y + c.height / 2;
+        for (let i = 1; i <= 10; i++){ await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 10, y: Math.max(y1, y0 + (y1 - y0) * i / 10) }] }); await espera(30); }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1, y: y1 }] }); await espera(80);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForSelector('.ov .sheet'); const t = await page.textContent('.ov .sheet');
+        if (!/Mover Encaixe Tarde para Caique às 19:15/.test(t.replace(/\s+/g, ' '))) throw new Error('confirmação: ' + t);
+        await confirma(0);
+        await page.waitForFunction(() => /mesmo assim/.test(document.querySelector('.ov:last-of-type .sheet') ? document.querySelector('.ov:last-of-type .sheet').textContent : ''));
+        await confirma(0); await toast(/Remarcado: Caique às 19:15/);
+        const r = await q("select b.nome, to_char(a.inicio,'HH24:MI') h from ag_agendamentos a join ag_barbeiros b on b.id=a.barbeiro_id where a.id=$1", [ag]);
+        if (r[0].nome !== 'Caique' || r[0].h !== '19:15') throw new Error(JSON.stringify(r[0]));
+        if (await page.$('.drag-ghost')) throw new Error('o fantasma ficou na tela');
+      });
+      await passo('celular: sino de avisos no topo', async () => {
+        if (!(await page.isVisible('#btnNotif'))) throw new Error('sino escondido');
+        await page.click('#btnNotif'); await page.waitForSelector('#ntLista'); await page.click('.ov [data-x]'); await semModal();
       });
       await passo('celular: sair volta para o login', async () => {
         await page.goto(HOST + '#config'); await page.click('#gSair'); await page.waitForSelector('#login:not([hidden])');
@@ -283,7 +438,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
   const rpcErros = m.LOG.filter(x => x.erro || x.motivo === 'erro');
   console.log(R.map(r => r.join(' | ')).join('\n'));
   console.log('\nRESULTADO: ' + R.filter(r => r[0] === 'ok').length + ' ok / ' + R.filter(r => r[0] !== 'ok').length + ' falhas');
-  console.log('erros de página: ' + erros.length + (erros.length ? '\n  ' + erros.slice(0, 10).join('\n  ') : ''));
+  const fotos = erros.filter(e => /status of 404/.test(e)).length; erros = erros.filter(e => !/status of 404/.test(e));
+  console.log('erros de página: ' + erros.length + ' (fora ' + fotos + ' fotos de mentira do banco de teste)' + (erros.length ? '\n  ' + erros.slice(0, 10).join('\n  ') : ''));
   console.log('erros no servidor: ' + rpcErros.length + (rpcErros.length ? '\n  ' + JSON.stringify(rpcErros.slice(0, 5)) : ''));
   await m.pool.end();
 })().catch(async e => { console.error('ERRO GERAL', e); try { await m.pool.end(); } catch (_) {} process.exit(1); });

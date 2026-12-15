@@ -122,7 +122,10 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
     await page.click(`#barbLista .barber[data-id="${RANGEL}"]`); await continuar(); await naTela('scrHorario');
     await page.waitForSelector('#irFila', { timeout: 12000 }); await page.click('#irFila'); await naTela('scrFila');
-    for (const s of ['#filaHoras .op', '#filaHoraCerta', '#filaServico', '#filaBarbs .pill', '#filaNome']) if (!(await page.isVisible(s))) throw new Error('faltou ' + s);
+    for (const s of ['#filaDias .dia', '#filaHoras .op', '#filaHoraCerta', '#filaServico', '#filaBarbs .pill', '#filaNome']) if (!(await page.isVisible(s))) throw new Error('faltou ' + s);
+    const viu = await page.$eval('#dias .dia.sel', e => e.dataset.d), dsel = await page.$eval('#filaDias .dia.sel', e => e.dataset.d);
+    if (dsel !== viu) throw new Error('o dia não veio marcado: ' + dsel + ' (estava vendo ' + viu + ')');
+    if (!(await page.$('#filaDias .dia[data-d="qualquer"]'))) throw new Error('sem "Qualquer dia"');
     const serv = await page.$eval('#filaServico', e => e.value); if (serv !== CORTE) throw new Error('serviço não veio marcado: ' + serv);
     const bsel = await page.$eval('#filaBarbs .pill.sel', e => e.dataset.b); if (bsel !== RANGEL) throw new Error('profissional não veio marcado: ' + bsel);
     if (await page.$('#filaHoras .op.sel')) throw new Error('horário já veio marcado');
@@ -132,11 +135,14 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     await page.click('#filaHoras .op[data-h="fim"]');
     if (!(await page.$('#filaHoras .op.sel[data-h="fim"]'))) throw new Error('fim da tarde não ficou marcado');
     await page.click('#filaBarbs .pill[data-b=""]');
+    await page.click('#filaDias .dia[data-d="qualquer"]');
+    if (!(await page.$('#filaDias .dia.sel[data-d="qualquer"]'))) throw new Error('"Qualquer dia" não ficou marcado');
+    if (!(await page.$('#filaHoras .op.sel[data-h="fim"]'))) throw new Error('trocar o dia apagou o horário escolhido');
     await page.fill('#filaNome', ''); await page.click('#btn'); e = await page.textContent('#filaErr'); if (!/nome/.test(e)) throw new Error('sem aviso de nome: ' + e);
     await page.fill('#filaNome', 'Quer Vaga'); await page.click('#btn'); await naTela('scrFilaOk');
-    const res = await page.textContent('#filaOkResumo'); if (!/Fim da tarde/.test(res) || !/Sem preferência/.test(res)) throw new Error('resumo: ' + res);
-    const f = await q("select cliente_nome, servico_id, barbeiro_id, horario_desejado, to_char(hora_de,'HH24:MI') de, hora_ate from ag_fila_espera where cliente_chave=ag_chave('35999990202')");
-    if (f.length !== 1 || f[0].cliente_nome !== 'Quer Vaga' || f[0].barbeiro_id !== null || f[0].servico_id !== CORTE
+    const res = await page.textContent('#filaOkResumo'); if (!/Fim da tarde/.test(res) || !/Sem preferência/.test(res) || !/Qualquer dia/.test(res)) throw new Error('resumo: ' + res);
+    const f = await q("select cliente_nome, servico_id, barbeiro_id, horario_desejado, to_char(hora_de,'HH24:MI') de, hora_ate, data from ag_fila_espera where cliente_chave=ag_chave('35999990202')");
+    if (f.length !== 1 || f[0].cliente_nome !== 'Quer Vaga' || f[0].barbeiro_id !== null || f[0].servico_id !== CORTE || f[0].data !== null
         || !/^Fim da tarde/.test(f[0].horario_desejado) || f[0].de !== '17:00' || f[0].hora_ate !== null) throw new Error(JSON.stringify(f));
   });
   await page.screenshot({ path: OUT+'app-fila.png' });
@@ -175,6 +181,24 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     if (f.length !== 1 || f[0].servico_id !== BARBA || f[0].barbeiro_id !== CAIQUE || f[0].horario_desejado !== '18:30' || f[0].de !== '18:30' || f[0].ate !== '18:30') throw new Error(JSON.stringify(f));
   });
   await page.screenshot({ path: OUT+'app-fila-ok.png' });
+  await page.close();
+
+  await abrir();
+  await passo('fila: escolher outro dia (o pedido vai para o dia escolhido)', async () => {
+    await page.fill('#tel', '35999990204'); await continuar(); await naTela('scrServico');
+    await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+    await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+    await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#irFila2'); await naTela('scrFila');
+    const outro = await page.$eval('#filaDias .dia.sel + .dia', e => e.dataset.d);
+    await page.click(`#filaDias .dia[data-d="${outro}"]`);
+    const sel = await page.$eval('#filaDias .dia.sel', e => e.dataset.d); if (sel !== outro) throw new Error('dia marcado: ' + sel);
+    if (await page.$eval('#filaDias', w => w.querySelectorAll('.dia.sel').length) !== 1) throw new Error('mais de um dia marcado');
+    await page.click('#filaHoras .op[data-h="qualquer"]');
+    await page.fill('#filaNome', 'Outro Dia'); await page.click('#btn'); await naTela('scrFilaOk');
+    const f = await q("select data::text d from ag_fila_espera where cliente_chave=ag_chave('35999990204')");
+    if (f.length !== 1 || f[0].d !== outro) throw new Error(JSON.stringify(f) + ' esperado ' + outro);
+    const res = await page.textContent('#filaOkResumo'); if (/Qualquer dia/.test(res)) throw new Error('resumo: ' + res);
+  });
   await page.close();
   await browser.close();
   console.log(R.map(r => r.join(' | ')).join('\n'));

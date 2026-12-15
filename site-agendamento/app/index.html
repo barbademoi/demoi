@@ -89,6 +89,7 @@
   .dia{flex:0 0 auto;padding:9px 13px;border-radius:13px;border:1.5px solid var(--linha);background:var(--surf);cursor:pointer;text-align:center;min-width:62px;box-shadow:var(--shadow)}
   .dia.sel{border-color:var(--vermelho);background:var(--surf-sel)}
   .dia span{display:block;font-size:10.5px;font-weight:700;letter-spacing:.05em;color:var(--txt2)} .dia b{font-size:15px}
+.dia.qq{display:flex;flex-direction:column;justify-content:center;min-width:84px;position:sticky;left:0;z-index:2;box-shadow:var(--shadow),12px 0 14px -8px rgba(0,0,0,.85)}.dia.qq b{font-size:13px;line-height:1.2}
   .horarios{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
   .hr{padding:12px 0;border-radius:12px;border:1.5px solid var(--linha);background:var(--surf);color:var(--txt);font-size:15px;font-weight:700;font-family:inherit;cursor:pointer}
   .hr.sel{border-color:var(--vermelho);background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2));color:#fff;box-shadow:0 8px 20px -8px rgba(237,28,36,.6)}
@@ -233,7 +234,8 @@
       <div class="ico-big wait sm"><svg><use href="#i-clock"/></svg></div>
       <h1 class="center">Fila de espera</h1>
       <p class="sub center" id="filaSub">Responda rapidinho. Se abrir vaga, a gente te chama no WhatsApp.</p>
-      <div class="resumo" id="filaResumo"></div>
+      <span class="lbl">Qual dia?</span>
+      <div class="dias" id="filaDias"></div>
 
       <span class="lbl">Qual horário gostaria?</span>
       <div class="opcoes" id="filaHoras"></div>
@@ -621,16 +623,36 @@ const PERIODOS=[
   {c:'tarde',t:'Tarde',s:'12h às 17h',de:720,ate:1020},
   {c:'fim',t:'Fim da tarde',s:'depois das 17h',de:1020,ate:1440}
 ];
-const F={horario:null,servico:null,barbeiro:null};   // respostas da fila (barbeiro vazio = sem preferência)
+const F={data:null,horario:null,servico:null,barbeiro:null};   // respostas da fila (data 'qualquer' = qualquer dia; barbeiro vazio = sem preferência)
+const SEMANA=[0,1,2,3,4,5,6];
+function filaDow(){ return (F.data&&F.data!=='qualquer')? dowDe(F.data) : null; }
+function blocosFila(){ const d=filaDow(); return d==null? SEMANA.flatMap(blocosDoDia) : blocosDoDia(d); }
 function dowDe(key){ const p=String(key||'').split('-'); return new Date(+p[0],+p[1]-1,+p[2]).getDay(); }
 function blocosDoDia(dow){ return BARBEIROS.flatMap(b=>(HORD[b.id]&&HORD[b.id][dow])||[]); }
 function rotuloHorario(c){ const p=PERIODOS.find(x=>x.c===c); return p? (p.c==='qualquer'? p.t : p.t+' ('+p.s+')') : (c||'—'); }
+function montarFilaDias(){
+  const p=hojeBR().split('-').map(Number); const hoje=new Date(p[0],p[1]-1,p[2]);
+  const lim=Math.max(1, Number(CFG.dias_a_frente)||30);
+  const quem=BARBEIROS.filter(b=>faz(b,F.servico));
+  const dias=[];
+  for(let i=0;i<=lim&&dias.length<30;i++){
+    const d=new Date(hoje); d.setDate(hoje.getDate()+i);
+    if(quem.length&&!quem.some(b=>trabalha(b,d.getDay()))) continue;
+    dias.push(d);
+  }
+  if(F.data!=='qualquer'&&!dias.some(d=>iso(d)===F.data)) F.data='qualquer';
+  $('#filaDias').innerHTML='<div class="dia qq'+(F.data==='qualquer'?' sel':'')+'" data-d="qualquer"><span>Qualquer</span><b>dia</b></div>'
+    +dias.map(d=>{ const k=iso(d); return '<div class="dia'+(F.data===k?' sel':'')+'" data-d="'+k+'"><span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span>'+MES[d.getMonth()]+'</span></div>'; }).join('');
+  requestAnimationFrame(()=>{ const w=$('#filaDias'), sel=w.querySelector('.dia.sel'); if(sel) w.scrollLeft=Math.max(0, sel.offsetLeft-w.offsetLeft-(w.clientWidth-sel.offsetWidth)/2); });
+}
 function montarFilaHoras(){
-  const bl=blocosDoDia(dowDe(S.data));
+  const bl=blocosFila();
   const per=PERIODOS.filter(p=>p.c==='qualquer'||!bl.length||bl.some(([a,z])=>a<p.ate&&z>p.de));
+  if(F.horario&&!/^\d\d:\d\d$/.test(F.horario)&&!per.some(p=>p.c===F.horario)) F.horario=null;
   $('#filaHoras').innerHTML=per.map(p=>'<button class="op'+(F.horario===p.c?' sel':'')+'" data-h="'+p.c+'"><b>'+p.t+'</b><span>'+p.s+'</span></button>').join('');
   let hs=[]; (bl.length?bl:[[510,1140]]).forEach(([a,z])=>{ for(let m=a;m+30<=z;m+=30) hs.push(m); });
   hs=[...new Set(hs)].sort((x,y)=>x-y).map(hm);
+  if(F.horario&&/^\d\d:\d\d$/.test(F.horario)&&!hs.includes(F.horario)) F.horario=null;
   const certo=!!F.horario&&/^\d\d:\d\d$/.test(F.horario);
   const sel=$('#filaHoraCerta');
   sel.innerHTML='<option value="">Ou escolha um horário certo</option>'+hs.map(h=>'<option value="'+h+'"'+(F.horario===h?' selected':'')+'>'+h+'</option>').join('');
@@ -643,26 +665,27 @@ function montarFilaServicos(){
   $('#filaServico').innerHTML=lst.map(s=>'<option value="'+s.id+'"'+(F.servico&&F.servico.id===s.id?' selected':'')+'>'+esc(s.nome)+'</option>').join('');
 }
 function montarFilaBarbs(){
-  const dow=dowDe(S.data);
-  const lst=BARBEIROS.filter(b=>faz(b,F.servico)&&trabalha(b,dow));
+  const dow=filaDow();
+  const lst=BARBEIROS.filter(b=>faz(b,F.servico)&&(dow==null? SEMANA.some(d=>trabalha(b,d)) : trabalha(b,dow)));
   if(F.barbeiro&&!lst.some(b=>b.id===F.barbeiro.id)) F.barbeiro=null;
   $('#filaBarbs').innerHTML='<button class="pill'+(F.barbeiro?'':' sel')+'" data-b="">Sem preferência</button>'
     +lst.map(b=>'<button class="pill'+(F.barbeiro&&F.barbeiro.id===b.id?' sel':'')+'" data-b="'+b.id+'">'+esc(b.apelido||b.nome)+'</button>').join('');
 }
 function prepararFila(){
-  F.horario=null; F.servico=S.servico; F.barbeiro=S.barbeiro;
-  $('#filaResumo').innerHTML=linhaResumo('Dia', dataBonita(S.data));
-  montarFilaHoras(); montarFilaServicos(); montarFilaBarbs();
+  F.data=S.data||'qualquer'; F.horario=null; F.servico=S.servico; F.barbeiro=S.barbeiro;
+  montarFilaServicos(); montarFilaDias(); montarFilaHoras(); montarFilaBarbs();
   $('#filaNomeWrap').style.display = S.assinante? 'none':'block';
   if(!S.assinante && !$('#filaNome').value) $('#filaNome').value = ($('#nome').value||S.nome||'').trim();
   $('#filaErr').textContent='';
 }
+$('#filaDias').addEventListener('click',e=>{ const d=e.target.closest('.dia'); if(!d) return; F.data=d.dataset.d; $('#filaErr').textContent=''; montarFilaDias(); montarFilaHoras(); montarFilaBarbs(); });
 $('#filaHoras').addEventListener('click',e=>{ const b=e.target.closest('.op'); if(!b) return; F.horario=b.dataset.h; $('#filaErr').textContent=''; montarFilaHoras(); });
 $('#filaHoraCerta').addEventListener('change',e=>{ F.horario=e.target.value||null; $('#filaErr').textContent=''; montarFilaHoras(); });
-$('#filaServico').addEventListener('change',e=>{ F.servico=SERVICOS.find(s=>s.id===e.target.value)||null; montarFilaBarbs(); });
+$('#filaServico').addEventListener('change',e=>{ F.servico=SERVICOS.find(s=>s.id===e.target.value)||null; montarFilaDias(); montarFilaHoras(); montarFilaBarbs(); });
 $('#filaBarbs').addEventListener('click',e=>{ const b=e.target.closest('.pill'); if(!b) return; F.barbeiro=BARBEIROS.find(x=>x.id===b.dataset.b)||null; montarFilaBarbs(); });
 async function entrarFila(){
   if(enviando) return;
+  if(!F.data){ $('#filaErr').textContent='Escolha o dia.'; return; }
   if(!F.horario){ $('#filaErr').textContent=MOTIVO.horario; return; }
   if(!F.servico){ $('#filaErr').textContent='Escolha o serviço.'; return; }
   const nome = S.assinante? (S.nome||'Cliente Clube') : ($('#filaNome').value||'').trim();
@@ -670,7 +693,7 @@ async function entrarFila(){
   enviando=true; render();
   try{
     const r=await rpc('ag_entrar_fila',{
-      p_barbearia:BARBEARIA, p_barbeiro:F.barbeiro?F.barbeiro.id:null, p_data:S.data,
+      p_barbearia:BARBEARIA, p_barbeiro:F.barbeiro?F.barbeiro.id:null, p_data:F.data==='qualquer'?null:F.data,
       p_cliente_nome:nome, p_cliente_telefone:S.tel, p_servico_id:F.servico.id, p_horario:F.horario
     });
     enviando=false;
@@ -691,7 +714,7 @@ function montarFilaOk(repetido){
   $('#filaOkMsg').innerHTML = repetido? '' : 'Se abrir vaga'+(bn?' com <b>'+esc(bn)+'</b>':'')+', a Demôi te chama no WhatsApp.';
   let r='';
   if(!repetido){
-    r+=linhaResumo('Dia', dataBonita(S.data));
+    r+=linhaResumo('Dia', F.data==='qualquer'? 'Qualquer dia' : dataBonita(F.data));
     r+=linhaResumo('Horário', esc(rotuloHorario(F.horario)));
     r+=linhaResumo('Serviço', esc(F.servico.nome));
     r+=linhaResumo('Profissional', bn? esc(bn) : 'Sem preferência');
