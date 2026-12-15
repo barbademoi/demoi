@@ -48,7 +48,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
 
   const browser = await chromium.launch();
   for (const vp of [{ nome: 'desktop', width: 1280, height: 900 }, { nome: 'celular', width: 390, height: 844 }]) {
-    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.nome === 'celular' });
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: +(process.env.DPR || 1), hasTouch: vp.nome === 'celular' });
     page = await ctx.newPage();
     page.setDefaultTimeout(8000);
     page.on('pageerror', e => erros.push(vp.nome + ' pageerror: ' + e.message));
@@ -190,29 +190,41 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('#fOk'); await toast(/Agendado/); await semModal(); await page.waitForSelector('.ev .tag.amar');
       });
       // arrastar com o mouse
-      async function arrastar(origem, destinoSel, antes){
+      async function arrastar(origem, destinoSel, antes, noAlvo){
         const src = await page.waitForSelector(origem).catch(() => { throw new Error('não achei o horário a arrastar: ' + origem); });
         // no meio da tela: perto da borda a agenda rola sozinha durante o arraste (de propósito)
         await src.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await espera(80);
         const a = await src.boundingBox();
         await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
         await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 4, { steps: 3 });
-        if (!(await page.$('.drag-ghost'))) { await page.mouse.up(); throw new Error('não começou a arrastar'); }
+        if (!(await page.$('.drag-pill'))) { await page.mouse.up(); throw new Error('não começou a arrastar'); }
         if (antes) await antes();
         const el = await page.waitForSelector(destinoSel).catch(() => { throw new Error('não achei o destino: ' + destinoSel); });
         await el.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await espera(80);
         const b = await el.boundingBox(); const x = b.x + b.width / 2, y = b.y + b.height / 2;
         await page.mouse.move(x, y, { steps: 12 }); await espera(150);
+        if (noAlvo) { try { await noAlvo(x, y); } catch (e) { await page.mouse.up(); throw e; } }
         const info = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); const s = e && e.closest('.slot');
           return 'no ponto: ' + (s ? s.dataset.livre : (e ? e.tagName + '.' + e.className : 'nada')) + ' · alvo marcado: ' + (DR.alvo ? DR.alvo.dataset.livre : 'nenhum') + ' · arrastando: ' + DR.on + ' · rolagem: ' + scrollY; }, [x, y]);
         await page.mouse.up();
         await page.waitForSelector('.ov .sheet', { timeout: 4000 }).catch(() => { throw new Error('não pediu confirmação (' + info + ')'); });
       }
       await passo('arrastar: horário do Davi para o Caique às 15:00', async () => {
-        await arrastar(`.ev.conf[data-ag]:has-text("Fixo Semanal")`, `.slot[data-b="${CAIQUE}"][data-livre="15:00"]`);
+        await arrastar(`.ev.conf[data-ag]:has-text("Fixo Semanal")`, `.slot[data-b="${CAIQUE}"][data-livre="15:00"]`, null, async (x, y) => {
+          // a etiqueta mostra pra onde vai, sem cobrir o ponto de soltar; a agenda marca o início e a faixa que ele ocupa
+          const e = await page.evaluate(([x, y]) => { const g = document.querySelector('.drag-pill'); const r = g.getBoundingClientRect(); const al = document.querySelector('.slot.drop');
+            return { txt: g.textContent.replace(/\s+/g, ' '), cobre: x >= r.left && x <= r.right && y >= r.top && y <= r.bottom, alvo: al && al.dataset.livre,
+              lv: al && al.querySelector('.lv').textContent, span: [...document.querySelectorAll('.slot.drop-span')].map(s => s.dataset.b + '|' + s.dataset.livre) }; }, [x, y]);
+          const m = e.txt.match(/15:00 – (\d\d:\d\d)/);
+          if (!/Fixo Semanal → Caique/.test(e.txt) || !m) throw new Error('etiqueta: ' + e.txt);
+          if (e.cobre) throw new Error('a etiqueta cobre o ponto de soltar');
+          if (e.alvo !== '15:00' || e.lv !== 'Solte aqui · até ' + m[1]) throw new Error('destino: ' + JSON.stringify(e));
+          if (e.span.some(v => !v.startsWith(CAIQUE + '|') || v.split('|')[1] <= '15:00' || v.split('|')[1] >= m[1])) throw new Error('faixa marcada errada: ' + JSON.stringify(e.span));
+          await page.screenshot({ path: OUT + 'admin-arrastar.png' });
+        });
         const t = await page.textContent('.ov .sheet');
         if (!/Mover Fixo Semanal para Caique às 15:00/.test(t.replace(/\s+/g, ' '))) throw new Error('confirmação: ' + t);
-        if (await page.$('.drag-ghost')) throw new Error('o fantasma ficou na tela');
+        if (await page.$('.drag-pill')) throw new Error('a etiqueta do arraste ficou na tela');
         await confirma(0); await toast(/Remarcado: Caique às 15:00/);
         const r = await q("select b.nome, to_char(a.inicio,'HH24:MI') h, a.data::text d from ag_agendamentos a join ag_barbeiros b on b.id=a.barbeiro_id where a.cliente_nome='Fixo Semanal' and a.status='confirmado' order by a.data");
         if (r[0].d !== DIA || r[0].nome !== 'Caique' || r[0].h !== '15:00') throw new Error(JSON.stringify(r[0]));
@@ -228,10 +240,13 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await arrastar('.ev.conf[data-ag]:has(.tag.clube)', `.slot[data-b="${CAIQUE}"][data-livre="16:00"]`);
         await confirma(1); await semModal();
         const r = await q("select to_char(inicio,'HH24:MI') h from ag_agendamentos where cliente_chave=ag_chave('35900000002') and status='confirmado'"); if (r[0].h !== '14:15') throw new Error(r[0].h);
-        if (await page.$('.drag-ghost, .slot.tmp, body.arrastando')) throw new Error('sobrou coisa do arraste na tela');
+        if (await page.$('.drag-pill, .slot.tmp, .slot.drop, .slot.drop-span, body.arrastando')) throw new Error('sobrou coisa do arraste na tela');
       });
       await passo('arrastar para fora do horário pede confirmação e marca como encaixe', async () => {
-        await arrastar('.ev.conf[data-ag]:has(.tag.clube)', `.slot[data-b="${CAIQUE}"][data-livre="18:30"]`);
+        await arrastar('.ev.conf[data-ag]:has(.tag.clube)', `.slot[data-b="${CAIQUE}"][data-livre="18:30"]`, null, async () => {
+          const e = await page.evaluate(() => { const g = document.querySelector('.drag-pill'); return { cls: g.className, txt: g.textContent, warn: !!document.querySelector('.slot.drop.warn') }; });
+          if (!/\bwarn\b/.test(e.cls) || !/vai pedir confirmação/.test(e.txt) || !e.warn) throw new Error('não avisou antes de soltar: ' + JSON.stringify(e));
+        });
         await confirma(0);
         await page.waitForFunction(() => /mesmo assim/.test(document.querySelector('.ov:last-of-type .sheet') ? document.querySelector('.ov:last-of-type .sheet').textContent : ''));
         await confirma(0); await toast(/Remarcado: Caique às 18:30/);
@@ -401,6 +416,49 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.screenshot({ path: OUT+'admin-detalhe-celular.png' });
         await page.click('.ov [data-x]');
       });
+      await passo('celular: arrastar na mesma coluna mostra para onde vai (sem tapar o destino)', async () => {
+        await semModal();
+        // um agendamento do Davi com um horário livre perto (2 a 5 linhas acima ou abaixo), pra não precisar rolar
+        const par = await page.evaluate((b) => {
+          const linhas = [...document.querySelectorAll('#agCols .ev.conf[data-ag], #agCols .slot[data-livre]')].map(e => ({ e, top: e.getBoundingClientRect().top + scrollY }));
+          const perto = (ev, l) => l.e.matches(`.slot[data-livre][data-b="${b}"]`) && Math.abs(l.top - ev.top) >= 100 && Math.abs(l.top - ev.top) <= 260;
+          for (const ev of linhas.filter(l => l.e.matches('.ev.conf'))) {
+            const s = linhas.find(l => perto(ev, l) && l.top > ev.top) || linhas.find(l => perto(ev, l));
+            if (s) return { ag: ev.e.dataset.ag, hora: s.e.dataset.livre, top: s.top };
+          }
+          return { erro: linhas.map(l => (l.e.dataset.livre || 'ev') + '@' + Math.round(l.top)).join(' ') };
+        }, DAVI);
+        if (!par || par.erro) throw new Error('não achei agendamento com horário livre perto: ' + (par && par.erro));
+        const antes = (await q("select cliente_nome n, to_char(inicio,'HH24:MI') h, barbeiro_id b from ag_agendamentos where id=$1", [par.ag]))[0];
+        await page.evaluate((t) => window.scrollTo(0, t - 420), par.top); await espera(150); // destino no meio da tela, longe das bordas que rolam sozinhas
+        const ev = await page.$(`#agCols .ev.conf[data-ag="${par.ag}"]`); const a = await ev.boundingBox();
+        const x0 = a.x + a.width / 2, y0 = a.y + a.height / 2;
+        const cdp = await ctx.newCDPSession(page);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
+        await espera(650);
+        if (!(await page.$('.drag-pill'))) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); throw new Error('segurar não começou o arraste'); }
+        const alvo = await (await page.$(`#agCols .slot[data-livre="${par.hora}"][data-b="${DAVI}"]:not(.tmp)`)).boundingBox();
+        const x1 = alvo.x + alvo.width / 2, y1 = alvo.y + alvo.height / 2;
+        for (let i = 1; i <= 8; i++){ await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 8, y: y0 + (y1 - y0) * i / 8 }] }); await espera(30); }
+        await espera(80);
+        const e = await page.evaluate(([x, y]) => {
+          const g = document.querySelector('.drag-pill').getBoundingClientRect(), d = document.querySelector('#agCols .slot.drop');
+          const r = d ? d.getBoundingClientRect() : null, cruza = (A, B) => A.left < B.right && B.left < A.right && A.top < B.bottom && B.top < A.bottom;
+          return { txt: document.querySelector('.drag-pill').textContent.replace(/\s+/g, ' '), alvo: d ? d.dataset.livre : null, lv: d ? d.textContent.replace(/\s+/g, ' ') : '',
+            dedo: x >= g.left && x <= g.right && y >= g.top && y <= g.bottom, tapa: r ? cruza(g, r) : true, acima: g.bottom < y, faixa: document.querySelectorAll('#agCols .slot.drop-span').length };
+        }, [x1, y1]);
+        const ok = e.alvo === par.hora && /Solte aqui · até \d\d:\d\d/.test(e.lv) && e.txt.includes(antes.n) && !e.txt.includes('→') &&
+          e.txt.includes(par.hora + ' – ') && !e.dedo && !e.tapa && e.acima;
+        if (!ok) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); throw new Error('destino no celular: ' + JSON.stringify(e)); }
+        await page.screenshot({ path: OUT + 'admin-arrastar-celular-coluna.png' });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForSelector('.ov .sheet'); const t = (await page.textContent('.ov .sheet')).replace(/\s+/g, ' ');
+        if (!t.includes('Mover ' + antes.n + ' para as ' + par.hora)) throw new Error('confirmação: ' + t);
+        await confirma(1); await semModal(); // "Voltar": não move
+        const depois = (await q("select to_char(inicio,'HH24:MI') h, barbeiro_id b from ag_agendamentos where id=$1", [par.ag]))[0];
+        if (depois.h !== antes.h || depois.b !== antes.b) throw new Error('moveu mesmo com Voltar: ' + JSON.stringify(depois));
+        if (await page.$('.drag-pill, .slot.drop, .slot.drop-span, .slot.tmp')) throw new Error('sobrou marca do arraste na tela');
+      });
       await passo('celular: segurar e arrastar até a foto do Caique muda o profissional', async () => {
         await semModal();
         const ag = (await q("select id from ag_agendamentos where cliente_nome='Encaixe Tarde'"))[0].id;
@@ -409,11 +467,16 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const a = await ev.boundingBox(); const x0 = a.x + a.width / 2, y0 = a.y + a.height / 2;
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
         await espera(650);
-        if (!(await page.$('.drag-ghost'))) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); throw new Error('segurar não começou o arraste'); }
+        if (!(await page.$('.drag-pill'))) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); throw new Error('segurar não começou o arraste'); }
         await page.evaluate(() => window.scrollTo(0, 0)); await espera(100);
         const c = await (await page.$(`#chips .chipb[data-b="${CAIQUE}"]`)).boundingBox(); const x1 = c.x + c.width / 2, y1 = c.y + c.height / 2;
         for (let i = 1; i <= 10; i++){ await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 10, y: Math.max(y1, y0 + (y1 - y0) * i / 10) }] }); await espera(30); }
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1, y: y1 }] }); await espera(80);
+        const e = await page.evaluate(([x, y]) => { const g = document.querySelector('.drag-pill'); const r = g.getBoundingClientRect();
+          return { txt: g.textContent.replace(/\s+/g, ' '), cobre: x >= r.left && x <= r.right && y >= r.top && y <= r.bottom, ambar: !!document.querySelector('#chips .chipb.drop.warn') }; }, [x1, y1]);
+        if (!/Encaixe Tarde → Caique/.test(e.txt) || !/19:15 – \d\d:\d\d/.test(e.txt) || e.cobre || !e.ambar) {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); throw new Error('etiqueta no celular: ' + JSON.stringify(e)); }
+        await page.screenshot({ path: OUT + 'admin-arrastar-celular.png' });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await page.waitForSelector('.ov .sheet'); const t = await page.textContent('.ov .sheet');
         if (!/Mover Encaixe Tarde para Caique às 19:15/.test(t.replace(/\s+/g, ' '))) throw new Error('confirmação: ' + t);
@@ -422,7 +485,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await confirma(0); await toast(/Remarcado: Caique às 19:15/);
         const r = await q("select b.nome, to_char(a.inicio,'HH24:MI') h from ag_agendamentos a join ag_barbeiros b on b.id=a.barbeiro_id where a.id=$1", [ag]);
         if (r[0].nome !== 'Caique' || r[0].h !== '19:15') throw new Error(JSON.stringify(r[0]));
-        if (await page.$('.drag-ghost')) throw new Error('o fantasma ficou na tela');
+        if (await page.$('.drag-pill')) throw new Error('a etiqueta do arraste ficou na tela');
       });
       await passo('celular: sino de avisos no topo', async () => {
         if (!(await page.isVisible('#btnNotif'))) throw new Error('sino escondido');

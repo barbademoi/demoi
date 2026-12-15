@@ -182,6 +182,7 @@ table.tb tr.tot td{font-weight:900;border-top:1px solid var(--linha2)}
 .chipb.on .av{border-color:var(--vermelho);box-shadow:0 0 0 3px rgba(237,28,36,.35),0 12px 24px -10px rgba(237,28,36,.95)}
 .chipb.on span{color:#fff}
 .chipb.drop .av{border-color:var(--azul-hi);box-shadow:0 0 0 4px rgba(128,132,255,.5)}
+.chipb.drop.warn .av{border-color:var(--amar);box-shadow:0 0 0 4px rgba(245,165,36,.5)}
 .resumo{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:stretch}
 @media (max-width:640px){.resumo{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px 10px;padding:0 14px 2px}.resumo::-webkit-scrollbar{display:none}.resumo .stt{flex:0 0 auto;min-width:0;padding:6px 11px;border-radius:13px}.resumo .stt b{font-size:16px}.resumo .btn{flex:0 0 auto;align-self:center;white-space:nowrap}}
 .stt{display:flex;flex-direction:column;justify-content:center;min-width:86px;padding:8px 12px;border-radius:15px;background:var(--surf);border:1px solid var(--linha);box-shadow:var(--hl)}
@@ -207,18 +208,23 @@ table.tb tr.tot td{font-weight:900;border-top:1px solid var(--linha2)}
 .cnt .cl{background:#3B2A08;color:#FFD47E;border:1px solid #735416}
 .cnt .avu{background:#1C1E57;color:#B7B9FF;border:1px solid #3D41AD}
 .slot{display:flex;align-items:center;gap:10px;padding:0 12px;min-height:44px;border-radius:13px;border:1px dashed #3A3334;margin-bottom:6px;cursor:pointer;color:var(--txt3);transition:border-color .12s,background .12s,color .12s}
-.slot:hover{border-style:solid;border-color:var(--vermelho);background:rgba(237,28,36,.09);color:#fff}
+@media (hover:hover){.slot:hover{border-style:solid;border-color:var(--vermelho);background:rgba(237,28,36,.09);color:#fff}} /* no celular o toque não deixa o horário marcado de vermelho */
 .slot b{font-size:14.5px;color:var(--txt2);font-weight:800;width:46px}
 .slot.pass{opacity:.4}
 .slot .lv{font-size:12.5px}
 .slot.tmp{border-color:rgba(128,132,255,.6);color:var(--azul-hi)}
-.slot.drop{border-style:solid;border-color:var(--azul-hi);background:rgba(128,132,255,.22);color:#fff;box-shadow:0 0 0 3px rgba(128,132,255,.28)}
-body.arrastando .slot:not(.pass){border-color:rgba(128,132,255,.5)}
+body.arrastando :where(.slot:not(.pass)){border-color:rgba(128,132,255,.5)}
+.slot.drop{border-style:solid;border-color:var(--azul-hi);background:linear-gradient(100deg,rgba(128,132,255,.5),rgba(67,71,224,.3));color:#fff;box-shadow:0 0 0 3px rgba(128,132,255,.38),0 12px 26px -12px rgba(67,71,224,.95)}
+.slot.drop b,.slot.drop .lv{color:#fff;font-weight:800}
+.slot.drop-span{border-style:solid;border-color:rgba(128,132,255,.6);background:rgba(128,132,255,.17);color:#DCDDFF}
+.slot.drop-span b{color:#DCDDFF}
+.slot.drop.warn,.slot.drop-span.warn{border-color:var(--amar);background:rgba(245,165,36,.2);box-shadow:0 0 0 3px rgba(245,165,36,.28);color:#FFE2AE}
+.slot.drop.warn b,.slot.drop.warn .lv,.slot.drop-span.warn b{color:#FFE2AE}
 body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
 .ev{position:relative;overflow:hidden;display:flex;gap:10px;padding:11px 12px 11px 15px;border-radius:14px;margin-bottom:7px;cursor:pointer;background:var(--surf3);border:1px solid var(--linha);
   box-shadow:var(--hl);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:box-shadow .15s,opacity .15s}
 .ev::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--linha2))}
-.ev:hover{box-shadow:0 12px 26px -14px rgba(0,0,0,.95),var(--hl)}
+@media (hover:hover){.ev:hover{box-shadow:0 12px 26px -14px rgba(0,0,0,.95),var(--hl)}}
 .ev .hr{width:46px;flex:0 0 auto;font-weight:900;font-size:14.5px;line-height:1.15;color:var(--c,#fff)}
 .ev .hr small{display:block;font-size:11px;font-weight:700;color:var(--txt2)}
 .ev .mn{flex:1;min-width:0}
@@ -236,8 +242,14 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .ev.canc .nm{text-decoration:line-through}
 .ev.bloq{--c:var(--rosa);background:repeating-linear-gradient(135deg,#3B1A2B 0 10px,#311624 10px 20px);border-color:#6E3152;color:#FFD5E8}
 .ev.bloq .nm{text-transform:uppercase;letter-spacing:.03em}
-.ev.drag-src{opacity:.32}
-.drag-ghost{position:fixed!important;z-index:85;pointer-events:none;margin:0!important;opacity:.97;transform:rotate(-1.2deg) scale(1.03);box-shadow:0 28px 60px -14px rgba(0,0,0,.95),0 0 0 2px var(--azul-hi)!important}
+.ev.drag-src{opacity:.4;outline:2px dashed rgba(255,255,255,.4);outline-offset:-2px}
+.drag-pill{position:fixed;left:0;top:0;z-index:95;pointer-events:none;min-width:180px;max-width:min(300px,calc(100vw - 20px));padding:10px 15px 11px;border-radius:17px;color:#fff;background:var(--g-blue);
+  box-shadow:0 22px 44px -14px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.22);will-change:transform}
+.drag-pill .pn{font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.95}
+.drag-pill .pt{font-size:22px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.drag-pill .ps{font-size:11.5px;font-weight:700;opacity:.9;margin-top:1px}
+.drag-pill.sem{background:linear-gradient(135deg,#3D3536,#231E1F);color:var(--txt2)}
+.drag-pill.warn{background:linear-gradient(135deg,#FFCB6B 0%,#F5A524 55%,#B8730A 100%);color:#241603}
 .gap{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--txt3);margin:8px 2px 12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
 .gap::before,.gap::after{content:"";flex:1;height:1px;background:var(--linha2)}
 .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:25;display:flex;gap:10px}
@@ -977,7 +989,7 @@ const agDoEl=el=>AG.dia&&AG.dia.agendamentos.find(x=>x.id===el.dataset.ag);
 function arrastoMouse(e,el){
   if(DR.on) return; const a=agDoEl(el); if(!a) return;
   const x0=e.clientX, y0=e.clientY;
-  const mv=ev=>{ if(!DR.on){ if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<6) return; dragIni(a,el,x0,y0); } dragMove(ev.clientX,ev.clientY); };
+  const mv=ev=>{ if(!DR.on){ if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<6) return; dragIni(a,el,x0,y0,false); } dragMove(ev.clientX,ev.clientY); };
   const up=ev=>{ fim(); if(DR.on) dragFim(ev.clientX,ev.clientY); };
   const cc=()=>{ fim(); if(DR.on) dragLimpar(); };
   const fim=()=>{ window.removeEventListener('pointermove',mv); window.removeEventListener('pointerup',up); window.removeEventListener('pointercancel',cc); };
@@ -986,7 +998,7 @@ function arrastoMouse(e,el){
 function arrastoToque(e,el){
   if(DR.on||e.touches.length!==1) return; const a=agDoEl(el); if(!a) return;
   const x0=e.touches[0].clientX, y0=e.touches[0].clientY; let lx=x0, ly=y0;
-  const tmr=setTimeout(()=>{ dragIni(a,el,x0,y0); dragMove(lx,ly); try{ if(navigator.vibrate) navigator.vibrate(12); }catch(_){} },380);
+  const tmr=setTimeout(()=>{ dragIni(a,el,x0,y0,true); dragMove(lx,ly); try{ if(navigator.vibrate) navigator.vibrate(12); }catch(_){} },380);
   const mv=ev=>{ const t=ev.touches[0]; if(!t) return; lx=t.clientX; ly=t.clientY;
     if(!DR.on){ if(Math.hypot(lx-x0,ly-y0)>10) fim(); return; }
     if(ev.cancelable) ev.preventDefault(); dragMove(lx,ly); };
@@ -995,25 +1007,83 @@ function arrastoToque(e,el){
   const fim=()=>{ clearTimeout(tmr); document.removeEventListener('touchmove',mv); document.removeEventListener('touchend',up); document.removeEventListener('touchcancel',cc); };
   document.addEventListener('touchmove',mv,{passive:false}); document.addEventListener('touchend',up); document.addEventListener('touchcancel',cc);
 }
-function dragIni(a,el,x0,y0){
+function dragIni(a,el,x0,y0,toque){
   if(DR.on) return;
-  const r=el.getBoundingClientRect();
-  Object.assign(DR,{on:true,a,el,dx:x0-r.left,dy:y0-r.top,x:x0,y:y0,alvo:null,raf:null});
-  const g=el.cloneNode(true); g.classList.add('drag-ghost'); g.removeAttribute('data-ag');
-  g.style.width=r.width+'px'; g.style.left=r.left+'px'; g.style.top=r.top+'px';
+  Object.assign(DR,{on:true,a,el,toque:!!toque,x:x0,y:y0,alvo:null,raf:null,span:[]});
+  // etiqueta pequena que acompanha o dedo/mouse e mostra pra onde vai (não cobre a agenda)
+  const g=document.createElement('div'); g.className='drag-pill sem'; g.setAttribute('aria-hidden','true');
   document.body.appendChild(g); DR.g=g;
   el.classList.add('drag-src'); document.body.classList.add('arrastando');
   // os horários que o próprio agendamento ocupa também servem de destino (ex.: empurrar 15 min)
   const passo=Math.max(5,+(D.config&&D.config.passo_min)||15); let h='';
   for(let t=t2m(a.inicio)+passo;t<t2m(a.fim);t+=passo) h+='<div class="slot tmp" data-livre="'+m2t(t)+'" data-b="'+a.barbeiro_id+'"><b>'+m2t(t)+'</b><span class="lv">Mover para cá</span></div>';
   el.insertAdjacentHTML('afterend',h);
+  marcarAlvo(true);
 }
 function alvoEm(x,y){ const el=document.elementFromPoint(x,y); return el&&el.closest('#agCols .slot[data-livre], #chips .chipb[data-b]:not([data-b="todos"])'); }
-function marcarAlvo(){ const alvo=alvoEm(DR.x,DR.y); if(alvo!==DR.alvo){ if(DR.alvo) DR.alvo.classList.remove('drop'); DR.alvo=alvo; if(alvo) alvo.classList.add('drop'); } }
+// quanto tempo o agendamento vai ter com esse profissional (cada um tem a sua duração)
+function durPara(a,bid){
+  const b=barb(bid); let t=0, ok=!!b;
+  (a.servicos||[]).forEach(x=>{ const s=x.servico_id&&serv(x.servico_id); if(s&&b) t+=sDur(b,s); else if(+x.duracao_min>0) t+=+x.duracao_min; else ok=false; });
+  return ok&&t>0?t:Math.max(5,t2m(a.fim)-t2m(a.inicio));
+}
+// o que impede a mudança direta (o painel ainda pergunta "mover mesmo assim")
+function conflitoMover(a,bid,ini,fim){
+  const r=AG.dia, b=barb(bid); if(!r||!b) return '';
+  if(bid!==a.barbeiro_id&&(a.servicos||[]).some(x=>{ const s=x.servico_id&&serv(x.servico_id); return s&&!sFaz(b,s); })) return bnome(b)+' não faz esse serviço';
+  if(fim>t2m((D.config&&D.config.fechamento)||'19:00')) return 'Passa do horário de fechamento';
+  if(!(b.horarios||[]).some(h=>h.dow===r.dow&&t2m(h.inicio)<=ini&&fim<=t2m(h.fim))) return 'Fora do horário de '+bnome(b);
+  if(r.agendamentos.some(x=>x.id!==a.id&&x.barbeiro_id===bid&&x.status!=='cancelado'&&t2m(x.inicio)<fim&&ini<t2m(x.fim))) return 'Choca com outro agendamento';
+  if((r.bloqueios||[]).some(x=>(x.barbeiro_id===bid||!x.barbeiro_id)&&t2m(x.inicio)<fim&&ini<t2m(x.fim))) return 'Pega um horário bloqueado';
+  return '';
+}
+function limparAlvo(){
+  (DR.span||[]).forEach(x=>x.classList.remove('drop-span','warn')); DR.span=[];
+  const al=DR.alvo; if(!al) return;
+  al.classList.remove('drop','warn');
+  const lv=al.querySelector('.lv'); if(lv&&lv.dataset.o!=null){ lv.textContent=lv.dataset.o; delete lv.dataset.o; }
+}
+function marcarAlvo(sempre){
+  const alvo=alvoEm(DR.x,DR.y);
+  if(alvo!==DR.alvo||sempre){
+    limparAlvo(); DR.alvo=alvo;
+    if(alvo){
+      alvo.classList.add('drop');
+      if(alvo.dataset.livre){ // pinta também os horários seguintes que o agendamento vai ocupar
+        const ini=t2m(alvo.dataset.livre), fim=ini+durPara(DR.a,alvo.dataset.b);
+        DR.span=$$('#agCols .slot[data-livre][data-b="'+alvo.dataset.b+'"]').filter(x=>x!==alvo&&t2m(x.dataset.livre)>ini&&t2m(x.dataset.livre)<fim);
+        DR.span.forEach(x=>x.classList.add('drop-span'));
+        const lv=alvo.querySelector('.lv'); if(lv){ lv.dataset.o=lv.textContent; lv.textContent='Solte aqui · até '+m2t(fim); }
+      }
+      if(!sempre&&DR.toque) try{ if(navigator.vibrate) navigator.vibrate(8); }catch(_){}
+    }
+    pintarEtiqueta();
+  }
+  posEtiqueta();
+}
+function pintarEtiqueta(){
+  const g=DR.g, a=DR.a, alvo=DR.alvo; if(!g||!a) return;
+  if(!alvo){ g.className='drag-pill sem';
+    g.innerHTML='<div class="pn">'+esc(a.cliente_nome)+'</div><div class="pt">'+a.inicio+' – '+a.fim+'</div><div class="ps">Arraste até um horário livre</div>'; return; }
+  const bid=alvo.dataset.b, hora=alvo.dataset.livre||a.inicio, ini=t2m(hora), fim=ini+durPara(a,bid);
+  const outro=bid!==a.barbeiro_id, mesmo=!outro&&hora===a.inicio, av=mesmo?'':conflitoMover(a,bid,ini,fim);
+  g.className='drag-pill'+(mesmo?' sem':av?' warn':'');
+  g.innerHTML='<div class="pn">'+esc(a.cliente_nome)+(outro?' → '+esc(bnome(barb(bid))):'')+'</div><div class="pt">'+hora+' – '+m2t(fim)+'</div>'+
+    '<div class="ps">'+(mesmo?'Horário atual':av?esc(av)+' · vai pedir confirmação':'Solte para mover')+'</div>';
+  [alvo,...DR.span].forEach(x=>x.classList.toggle('warn',!!av)); // também a foto do barbeiro, no celular
+}
+function posEtiqueta(){
+  const g=DR.g; if(!g) return;
+  const w=g.offsetWidth, h=g.offsetHeight, vw=document.documentElement.clientWidth, vh=window.innerHeight;
+  let x, y;
+  if(DR.toque){ x=DR.x-w/2; y=DR.y-h-64; if(y<10) y=Math.min(vh-h-10,DR.y+56); } // acima do dedo, pra não ficar escondida
+  else { x=DR.x+18; y=DR.y+18; if(x+w>vw-10) x=DR.x-w-18; if(y+h>vh-10) y=DR.y-h-18; }
+  x=Math.max(10,Math.min(vw-w-10,x)); y=Math.max(10,y);
+  g.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0)';
+}
 function dragMove(x,y){
   if(!DR.on) return;
-  DR.x=x; DR.y=y; DR.g.style.left=(x-DR.dx)+'px'; DR.g.style.top=(y-DR.dy)+'px';
-  marcarAlvo();
+  DR.x=x; DR.y=y; marcarAlvo();
   if(!DR.raf) DR.raf=requestAnimationFrame(autoRolar);
 }
 function autoRolar(){
@@ -1028,9 +1098,10 @@ function autoRolar(){
 }
 function dragLimpar(){
   if(DR.raf) cancelAnimationFrame(DR.raf);
-  if(DR.g) DR.g.remove(); if(DR.alvo) DR.alvo.classList.remove('drop'); if(DR.el) DR.el.classList.remove('drag-src');
+  limparAlvo();
+  if(DR.g) DR.g.remove(); if(DR.el) DR.el.classList.remove('drag-src');
   $$('#agCols .slot.tmp').forEach(x=>x.remove()); document.body.classList.remove('arrastando');
-  Object.assign(DR,{on:false,g:null,alvo:null,el:null,raf:null});
+  Object.assign(DR,{on:false,g:null,alvo:null,el:null,raf:null,span:[]});
 }
 function dragFim(x,y){
   if(!DR.on) return;
