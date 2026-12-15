@@ -25,6 +25,7 @@
     --head:linear-gradient(180deg,#2d2829,#232021);
     --fade:#1b1819; --chip:#2b2627; --thumb:linear-gradient(145deg,#3c3637,#2a2425);
     --shadow:0 10px 30px -12px rgba(0,0,0,.7);
+    --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A49FA1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   }
 
   header{position:relative;padding:16px 18px 12px;background:var(--head);border-bottom:1px solid var(--linha);display:flex;flex-direction:column;align-items:center;gap:11px}
@@ -125,6 +126,25 @@
   @keyframes rot{to{transform:rotate(360deg)}}
   .err{color:#ff8a8f;font-size:13.5px;margin:10px 2px 0;min-height:18px}
   .empty{text-align:center;color:var(--txt2);font-size:14px;padding:26px 10px}
+
+  /* fila de espera: perguntas */
+  .ico-big.sm{width:58px;height:58px;margin:8px auto 10px}
+  .ico-big.sm svg{width:28px;height:28px}
+  .opcoes{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:9px}
+  .op{padding:11px 13px;border-radius:13px;border:1.5px solid var(--linha);background:var(--surf);color:var(--txt);font-family:inherit;cursor:pointer;text-align:left;box-shadow:var(--shadow);transition:.15s}
+  .op:active{transform:scale(.98)}
+  .op b{display:block;font-size:14.5px;font-weight:700}
+  .op span{display:block;font-size:12px;color:var(--txt2);margin-top:2px}
+  .op.sel{border-color:var(--vermelho);background:var(--surf-sel)}
+  .pills{display:flex;flex-wrap:wrap;gap:8px}
+  .pill{padding:10px 16px;border-radius:999px;border:1.5px solid var(--linha);background:var(--surf);color:var(--txt);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:var(--shadow);transition:.15s}
+  .pill.sel{border-color:var(--vermelho);background:var(--surf-sel)}
+  select.campo{width:100%;padding:14px 44px 14px 16px;border-radius:14px;border:1.5px solid var(--linha);color:var(--txt);font-size:16px;font-weight:600;font-family:inherit;outline:none;cursor:pointer;
+    -webkit-appearance:none;appearance:none;box-shadow:inset 0 1px 0 var(--linha-hi);background:var(--chev) no-repeat right 15px center/16px,var(--surf)}
+  select.campo:focus{border-color:var(--vermelho)}
+  select.campo.on{border-color:var(--vermelho);background:var(--chev) no-repeat right 15px center/16px,var(--surf-sel)}
+  select.campo.vazio{color:var(--txt2);font-weight:500}
+  select.campo option{background:#262021;color:#fff}
 </style>
 </head>
 <body>
@@ -210,10 +230,21 @@
 
     <!-- 6 · fila de espera -->
     <section class="screen" id="scrFila">
-      <div class="ico-big wait"><svg><use href="#i-clock"/></svg></div>
+      <div class="ico-big wait sm"><svg><use href="#i-clock"/></svg></div>
       <h1 class="center">Fila de espera</h1>
-      <p class="sub center" id="filaSub">Não achou horário? Entre na fila e a gente te chama no WhatsApp se abrir vaga.</p>
-      <div class="resumo" id="filaResumo" style="margin-top:6px"></div>
+      <p class="sub center" id="filaSub">Responda rapidinho. Se abrir vaga, a gente te chama no WhatsApp.</p>
+      <div class="resumo" id="filaResumo"></div>
+
+      <span class="lbl">Qual horário gostaria?</span>
+      <div class="opcoes" id="filaHoras"></div>
+      <select class="campo vazio" id="filaHoraCerta" aria-label="Horário certo"></select>
+
+      <span class="lbl">Qual serviço?</span>
+      <select class="campo" id="filaServico" aria-label="Serviço"></select>
+
+      <span class="lbl">Profissional de preferência?</span>
+      <div class="pills" id="filaBarbs"></div>
+
       <div id="filaNomeWrap" style="display:none">
         <span class="lbl">Seu nome</span>
         <input id="filaNome" type="text" placeholder="Nome e sobrenome" autocomplete="name" />
@@ -225,7 +256,8 @@
     <section class="screen" id="scrFilaOk">
       <div class="ico-big"><svg><use href="#i-chat"/></svg></div>
       <h1 class="center">Você está na fila!</h1>
-      <p class="sub center">Se abrir um horário com <b id="filaBarb"></b>, a Demôi te chama no WhatsApp.</p>
+      <p class="sub center" id="filaOkMsg"></p>
+      <div class="resumo" id="filaOkResumo" style="margin-top:6px"></div>
       <p class="sub center" id="filaRep" style="display:none">Você já fez pedidos na fila hoje. A gente já tem seu contato e te chama se abrir vaga.</p>
     </section>
   </main>
@@ -256,6 +288,9 @@ async function tbl(path){
 }
 
 const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const minDe=t=>{ const p=String(t||'').split(':'); return (+p[0]||0)*60+(+p[1]||0); };
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const money=v=>'R$ '+Number(v||0).toFixed(2).replace('.',',');
 const soDigitos=s=>(s||'').replace(/\D/g,'');
 function mascara(d){
@@ -273,6 +308,7 @@ const S={tel:'',assinante:false,nome:'',plano:'',planoServ:null,servico:null,adi
 let CFG={clube_limite:2,fila_ativa:true,dias_a_frente:30};
 let SERVICOS=[],BARBEIROS=[],passoMin=15;
 let HOR={}, BS={};   // HOR[barbeiro]=Set(dias da semana que trabalha) · BS['barbeiro|servico']={faz,duracao_min,preco}
+let HORD={};         // HORD[barbeiro][dia da semana]=[[início,fim] em minutos] (expediente, usado na fila)
 function hojeBR(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date()); }catch(e){ return iso(new Date()); } }
 function ov(b,s){ return (b&&s)? BS[b.id+'|'+s.id] : null; }
 function faz(b,s){ if(!s) return true; const o=ov(b,s); return !o || o.faz!==false; }
@@ -329,17 +365,18 @@ async function carregar(){
       tbl('ag_barbeiros?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,apelido,foto_url,ordem&order=ordem'),
       tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=clube_limite,clube_janela_dias,fila_ativa,passo_min,dias_a_frente,antecedencia_min,fechamento')
     ]);
-    const hor={}, bs={};
+    const hor={}, bs={}, hord={};
     if(barb.length){
       const lst='in.('+barb.map(b=>b.id).join(',')+')';
       const [h,o]=await Promise.all([
-        tbl('ag_horarios?barbeiro_id='+lst+'&select=barbeiro_id,dow'),
+        tbl('ag_horarios?barbeiro_id='+lst+'&select=barbeiro_id,dow,inicio,fim'),
         tbl('ag_barbeiro_servico?barbeiro_id='+lst+'&select=barbeiro_id,servico_id,faz,duracao_min,preco')
       ]);
-      h.forEach(x=>{ (hor[x.barbeiro_id]=hor[x.barbeiro_id]||new Set()).add(x.dow); });
+      h.forEach(x=>{ (hor[x.barbeiro_id]=hor[x.barbeiro_id]||new Set()).add(x.dow);
+        const d=(hord[x.barbeiro_id]=hord[x.barbeiro_id]||{}); (d[x.dow]=d[x.dow]||[]).push([minDe(x.inicio),minDe(x.fim)]); });
       o.forEach(x=>{ bs[x.barbeiro_id+'|'+x.servico_id]=x; });
     }
-    SERVICOS=serv; BARBEIROS=barb; HOR=hor; BS=bs;
+    SERVICOS=serv; BARBEIROS=barb; HOR=hor; BS=bs; HORD=hord;
     if(cfg&&cfg[0]){ CFG=Object.assign({},CFG,cfg[0]); passoMin=cfg[0].passo_min||15; }
     carregou=true;
   }catch(e){ carregou=false; }
@@ -478,7 +515,9 @@ async function carregarHorarios(auto){
       S.hora=null; render();
       return;
     }
-    wrap.innerHTML='<div class="horarios" id="horarios"></div>';
+    wrap.innerHTML='<div class="horarios" id="horarios"></div>'
+      + (CFG.fila_ativa!==false? '<button class="link" id="irFila2" style="margin-top:14px">Não achou o horário que queria? Entre na fila de espera</button>':'');
+    const f2=$('#irFila2'); if(f2) f2.onclick=()=>{ prepararFila(); go('scrFila'); };
     const grid=$('#horarios');
     grid.innerHTML=arr.map(hh=>'<button class="hr'+(S.hora===hh?' sel':'')+'" data-h="'+hh+'">'+hh+'</button>').join('');
     grid.addEventListener('click',e=>{
@@ -533,7 +572,8 @@ const MOTIVO={
   barbeiro_servico:'Esse profissional não faz esse serviço. Escolha outro.',
   fora_expediente:'Esse horário passa do fechamento da barbearia.',
   servico:'Escolha o serviço de novo.',
-  fila_off:'A fila de espera está fechada no momento.'
+  fila_off:'A fila de espera está fechada no momento.',
+  horario:'Escolha o horário que você gostaria.'
 };
 async function agendar(){
   if(enviando) return;
@@ -574,39 +614,91 @@ function montarSucesso(){
 }
 
 /* ---------- fila ---------- */
+// "Qual horário gostaria?": períodos do dia (o banco traduz o código) ou um horário certo
+const PERIODOS=[
+  {c:'qualquer',t:'Qualquer horário',s:'o primeiro que abrir',de:0,ate:1440},
+  {c:'manha',t:'Manhã',s:'até 12h',de:0,ate:720},
+  {c:'tarde',t:'Tarde',s:'12h às 17h',de:720,ate:1020},
+  {c:'fim',t:'Fim da tarde',s:'depois das 17h',de:1020,ate:1440}
+];
+const F={horario:null,servico:null,barbeiro:null};   // respostas da fila (barbeiro vazio = sem preferência)
+function dowDe(key){ const p=String(key||'').split('-'); return new Date(+p[0],+p[1]-1,+p[2]).getDay(); }
+function blocosDoDia(dow){ return BARBEIROS.flatMap(b=>(HORD[b.id]&&HORD[b.id][dow])||[]); }
+function rotuloHorario(c){ const p=PERIODOS.find(x=>x.c===c); return p? (p.c==='qualquer'? p.t : p.t+' ('+p.s+')') : (c||'—'); }
+function montarFilaHoras(){
+  const bl=blocosDoDia(dowDe(S.data));
+  const per=PERIODOS.filter(p=>p.c==='qualquer'||!bl.length||bl.some(([a,z])=>a<p.ate&&z>p.de));
+  $('#filaHoras').innerHTML=per.map(p=>'<button class="op'+(F.horario===p.c?' sel':'')+'" data-h="'+p.c+'"><b>'+p.t+'</b><span>'+p.s+'</span></button>').join('');
+  let hs=[]; (bl.length?bl:[[510,1140]]).forEach(([a,z])=>{ for(let m=a;m+30<=z;m+=30) hs.push(m); });
+  hs=[...new Set(hs)].sort((x,y)=>x-y).map(hm);
+  const certo=!!F.horario&&/^\d\d:\d\d$/.test(F.horario);
+  const sel=$('#filaHoraCerta');
+  sel.innerHTML='<option value="">Ou escolha um horário certo</option>'+hs.map(h=>'<option value="'+h+'"'+(F.horario===h?' selected':'')+'>'+h+'</option>').join('');
+  sel.classList.toggle('on',certo); sel.classList.toggle('vazio',!certo);
+}
+function montarFilaServicos(){
+  const lst=SERVICOS.filter(s=>servicoVisivel(s)&&!s.is_adicional);
+  if(F.servico&&!lst.some(s=>s.id===F.servico.id)) F.servico=null;
+  if(!F.servico&&lst.length) F.servico=lst[0];
+  $('#filaServico').innerHTML=lst.map(s=>'<option value="'+s.id+'"'+(F.servico&&F.servico.id===s.id?' selected':'')+'>'+esc(s.nome)+'</option>').join('');
+}
+function montarFilaBarbs(){
+  const dow=dowDe(S.data);
+  const lst=BARBEIROS.filter(b=>faz(b,F.servico)&&trabalha(b,dow));
+  if(F.barbeiro&&!lst.some(b=>b.id===F.barbeiro.id)) F.barbeiro=null;
+  $('#filaBarbs').innerHTML='<button class="pill'+(F.barbeiro?'':' sel')+'" data-b="">Sem preferência</button>'
+    +lst.map(b=>'<button class="pill'+(F.barbeiro&&F.barbeiro.id===b.id?' sel':'')+'" data-b="'+b.id+'">'+esc(b.apelido||b.nome)+'</button>').join('');
+}
 function prepararFila(){
-  let r='';
-  r+=linhaResumo('Serviço', S.servico?S.servico.nome:'—');
-  r+=linhaResumo('Profissional', S.barbeiro?(S.barbeiro.apelido||S.barbeiro.nome):'—');
-  r+=linhaResumo('Dia', dataBonita(S.data));
-  $('#filaResumo').innerHTML=r;
+  F.horario=null; F.servico=S.servico; F.barbeiro=S.barbeiro;
+  $('#filaResumo').innerHTML=linhaResumo('Dia', dataBonita(S.data));
+  montarFilaHoras(); montarFilaServicos(); montarFilaBarbs();
   $('#filaNomeWrap').style.display = S.assinante? 'none':'block';
   if(!S.assinante && !$('#filaNome').value) $('#filaNome').value = ($('#nome').value||S.nome||'').trim();
   $('#filaErr').textContent='';
 }
+$('#filaHoras').addEventListener('click',e=>{ const b=e.target.closest('.op'); if(!b) return; F.horario=b.dataset.h; $('#filaErr').textContent=''; montarFilaHoras(); });
+$('#filaHoraCerta').addEventListener('change',e=>{ F.horario=e.target.value||null; $('#filaErr').textContent=''; montarFilaHoras(); });
+$('#filaServico').addEventListener('change',e=>{ F.servico=SERVICOS.find(s=>s.id===e.target.value)||null; montarFilaBarbs(); });
+$('#filaBarbs').addEventListener('click',e=>{ const b=e.target.closest('.pill'); if(!b) return; F.barbeiro=BARBEIROS.find(x=>x.id===b.dataset.b)||null; montarFilaBarbs(); });
 async function entrarFila(){
   if(enviando) return;
+  if(!F.horario){ $('#filaErr').textContent=MOTIVO.horario; return; }
+  if(!F.servico){ $('#filaErr').textContent='Escolha o serviço.'; return; }
   const nome = S.assinante? (S.nome||'Cliente Clube') : ($('#filaNome').value||'').trim();
   if(!S.assinante && nome.length<2){ $('#filaErr').textContent='Digite seu nome para entrar na fila.'; return; }
   enviando=true; render();
   try{
     const r=await rpc('ag_entrar_fila',{
-      p_barbearia:BARBEARIA, p_barbeiro:S.barbeiro.id, p_data:S.data,
-      p_cliente_nome:nome, p_cliente_telefone:S.tel, p_servico_id:S.servico.id
+      p_barbearia:BARBEARIA, p_barbeiro:F.barbeiro?F.barbeiro.id:null, p_data:S.data,
+      p_cliente_nome:nome, p_cliente_telefone:S.tel, p_servico_id:F.servico.id, p_horario:F.horario
     });
     enviando=false;
     if(r&&r.ok===false){
       $('#filaErr').textContent=MOTIVO[r.motivo]||'Não consegui te colocar na fila agora. Tente de novo.';
       render(); return;
     }
-    $('#filaBarb').textContent=S.barbeiro.apelido||S.barbeiro.nome;
-    $('#filaRep').style.display=(r&&r.repetido)?'block':'none';
+    montarFilaOk(!!(r&&r.repetido));
     go('scrFilaOk');
   }catch(e){
     enviando=false;
     $('#filaErr').textContent='Não consegui te colocar na fila agora. Tente de novo.';
     render();
   }
+}
+function montarFilaOk(repetido){
+  const bn=F.barbeiro? (F.barbeiro.apelido||F.barbeiro.nome) : '';
+  $('#filaOkMsg').innerHTML = repetido? '' : 'Se abrir vaga'+(bn?' com <b>'+esc(bn)+'</b>':'')+', a Demôi te chama no WhatsApp.';
+  let r='';
+  if(!repetido){
+    r+=linhaResumo('Dia', dataBonita(S.data));
+    r+=linhaResumo('Horário', esc(rotuloHorario(F.horario)));
+    r+=linhaResumo('Serviço', esc(F.servico.nome));
+    r+=linhaResumo('Profissional', bn? esc(bn) : 'Sem preferência');
+  }
+  $('#filaOkResumo').innerHTML=r;
+  $('#filaOkResumo').style.display=repetido?'none':'block';
+  $('#filaRep').style.display=repetido?'block':'none';
 }
 
 /* ---------- navegação ---------- */

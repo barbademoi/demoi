@@ -35,6 +35,24 @@ begin
   r := ag_entrar_fila(B, null, '2026-12-16', 'Fila X', '35999990020', corte);
   r := ag_entrar_fila(B, null, '2026-12-16', 'Fila X', '35999990020', corte);
   r := ag_entrar_fila(B, null, '2026-12-16', 'Fila X', '35999990020', corte); perform chk('fila limite por dia', (r->>'repetido')::boolean, r::jsonb);
+  -- fila com as perguntas: horário desejado, serviço e profissional de preferência
+  r := ag_entrar_fila(B, null, '2026-12-16', 'Fila Fim', '35999990030', corte, 'fim');
+  perform chk('fila: fim da tarde, sem preferência de profissional', (r->>'ok')::boolean and exists(select 1 from ag_fila_espera
+     where cliente_chave=ag_chave('35999990030') and horario_desejado like 'Fim da tarde%' and hora_de='17:00' and hora_ate is null
+       and barbeiro_id is null and servico_id=corte), r::jsonb);
+  r := ag_entrar_fila(B, caique, '2026-12-16', 'Fila Certa', '35999990031', corte, '17:30');
+  perform chk('fila: horário certo + profissional', (r->>'ok')::boolean and exists(select 1 from ag_fila_espera
+     where cliente_chave=ag_chave('35999990031') and horario_desejado='17:30' and hora_de='17:30' and hora_ate='17:30' and barbeiro_id=caique), r::jsonb);
+  r := ag_entrar_fila(B, null, '2026-12-16', 'Fila Manha', '35999990035', corte, 'manha');
+  perform chk('fila: manhã guarda até 12h', exists(select 1 from ag_fila_espera
+     where cliente_chave=ag_chave('35999990035') and horario_desejado like 'Manhã%' and hora_de is null and hora_ate='12:00'), r::jsonb);
+  r := ag_entrar_fila(B, null, '2026-12-16', 'Fila Ruim', '35999990032', corte, '25:00'); perform chk('fila: horário inválido recusado', r->>'motivo'='horario', r::jsonb);
+  r := ag_entrar_fila(B, null, '2026-12-16', 'Fila Ruim', '35999990032', corte, 'madrugada'); perform chk('fila: resposta desconhecida recusada', r->>'motivo'='horario', r::jsonb);
+  perform chk('fila: recusado não entra', not exists(select 1 from ag_fila_espera where cliente_chave=ag_chave('35999990032')));
+  r := ag_entrar_fila(B, null, '2026-12-16', 'Fila Velha', '35999990033', corte);
+  perform chk('fila: site antigo (sem horário) continua entrando', (r->>'ok')::boolean and exists(select 1 from ag_fila_espera
+     where cliente_chave=ag_chave('35999990033') and horario_desejado is null), r::jsonb);
+  select count(*) into n from pg_proc where proname='ag_entrar_fila'; perform chk('fila: só existe uma versão da função pública', n=1, to_jsonb(n));
 end $$;
 
 -- permissões como anon
@@ -51,6 +69,12 @@ do $$ begin perform 1 from ag_bloqueios limit 1; perform chk('anon NÃO lê bloq
 exception when insufficient_privilege then perform chk('anon NÃO lê bloqueios', true); end $$;
 do $$ declare n int; begin select count(*) into n from ag_barbeiros; perform chk('anon lê só barbeiros ativos do site', n = 9, to_jsonb(n)); end $$;
 do $$ declare r jsonb; begin r := ag_adm('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7','TROQUE-ESTA-SENHA','metrics','{}'); perform chk('anon chama ag_adm', (r->>'ok')::boolean, r); end $$;
+do $$ begin perform ag_fila_horario('manha'); perform chk('anon NÃO chama o tradutor da fila', false);
+exception when insufficient_privilege then perform chk('anon NÃO chama o tradutor da fila', true); end $$;
+do $$ declare r json; begin
+  r := ag_entrar_fila(p_barbearia := '60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', p_barbeiro := null, p_data := '2026-12-18', p_cliente_nome := 'Anon Fila',
+                      p_cliente_telefone := '35999990034', p_servico_id := null, p_horario := 'tarde');
+  perform chk('anon entra na fila com horário (como o site chama)', (r->>'ok')::boolean, r::jsonb); end $$;
 reset role;
 -- trava de tentativas
 do $$ declare r json; i int; begin

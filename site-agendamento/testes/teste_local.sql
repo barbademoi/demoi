@@ -195,9 +195,13 @@ begin
 
   -- fila
   r := to_jsonb(ag_entrar_fila(B, null, d1, 'Fila Um', '35999990005', corte)::text); perform chk('fila pública', r::text like '%ok%', r);
-  r := tt('fila_add', jsonb_build_object('cliente_nome','Fila Dois','cliente_telefone','35999990006','data',d2,'servico_id',combo));
+  r := tt('fila_add', jsonb_build_object('cliente_nome','Fila Dois','cliente_telefone','35999990006','data',d2,'servico_id',combo,'horario','manha'));
   perform chk('fila_add', (r->>'ok')::boolean, r);
+  r := tt('fila_add', jsonb_build_object('cliente_nome','Fila Tres','cliente_telefone','35999990007','horario','meia-noite'));
+  perform chk('fila_add recusa horário inválido', r->>'motivo'='horario', r);
   r := tt('fila'); fila := (r->'itens'->0->>'id')::uuid; perform chk('fila lista 2', jsonb_array_length(r->'itens')=2, r);
+  perform chk('fila lista mostra o horário desejado', exists(select 1 from jsonb_array_elements(r->'itens') e
+     where e->>'cliente_nome'='Fila Dois' and e->>'horario' like 'Manhã%' and e->>'hora_ate'='12:00' and e->>'hora_de' is null), r);
   r := tt('fila_status', jsonb_build_object('id',fila,'status','resolvido')); perform chk('fila resolvido', (r->>'ok')::boolean, r);
   r := tt('fila'); perform chk('fila 1 aberta', jsonb_array_length(r->'itens')=1, r);
   r := tt('fila', '{"todos":true}'); perform chk('fila todos 2', jsonb_array_length(r->'itens')=2, r);

@@ -216,8 +216,12 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       await passo('fila: adicionar, abrir e agendar a partir dela', async () => {
         await page.goto(HOST + '#fila'); await page.waitForSelector('#fL'); await page.click('#topActs .icobtn');
         await page.fill('#qT', '35999990070'); await page.fill('#qN', 'Na Fila'); await setData('#qD', '2026-12-17');
-        await page.selectOption('#qS', CORTE); await page.click('#qOk'); await toast(/fila/);
-        await page.waitForSelector('#fL [data-f]'); await page.click('#fL [data-f]'); await page.click('#qAg');
+        await page.selectOption('#qS', CORTE); await page.selectOption('#qH', 'tarde'); await page.click('#qOk'); await toast(/fila/);
+        await page.waitForSelector('#fL [data-f]');
+        const lin = await page.textContent('#fL'); if (!/Tarde \(12h às 17h\)/.test(lin) || !/sem preferência/.test(lin)) throw new Error('lista sem horário: ' + lin);
+        await page.click('#fL [data-f]');
+        const det = await page.textContent('.ov .sheet'); if (!/Horário desejado/.test(det) || !/Sem preferência/.test(det)) throw new Error('detalhe: ' + det.slice(0, 200));
+        await page.click('#qAg');
         await page.selectOption('#fBarb', CAIQUE); await page.fill('#fHora', '10:00'); await page.click('#fOk'); await toast(/Agendado/);
         await page.waitForFunction(() => /Resolvido/.test(document.querySelector('#fL') ? document.querySelector('#fL').textContent : '') || /Ninguém/.test(document.querySelector('#fL') ? document.querySelector('#fL').textContent : ''), null, { timeout: 5000 });
         const f = await q("select status from ag_fila_espera where cliente_nome='Na Fila'"); if (f[0].status !== 'resolvido') throw new Error(f[0].status);

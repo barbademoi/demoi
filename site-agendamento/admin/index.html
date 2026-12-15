@@ -356,6 +356,7 @@ const MOT={
   telefone_invalido:'Telefone inválido: coloque DDD + número.',
   nome:'Coloque o nome (pelo menos 2 letras).',
   servico:'Escolha pelo menos um serviço.',
+  horario:'Escolha o horário desejado.',
   barbeiro:'Escolha o profissional.',
   data:'Data ou horário inválido.',
   status:'Esse agendamento mudou. Atualize a agenda.',
@@ -871,27 +872,36 @@ VIEWS.fila=async function(){
   if(!r.itens.length){ $('#fL').innerHTML=vazio('Ninguém na fila de espera agora.'); return; }
   const ST={aguardando:'<span class="tag amar">Aguardando</span>',chamado:'<span class="tag site">Chamado</span>',resolvido:'<span class="tag grn">Resolvido</span>',removido:'<span class="tag cin">Removido</span>'};
   $('#fL').innerHTML='<div class="list">'+r.itens.map(f=>'<div class="it" data-f="'+f.id+'"><div class="mn"><div class="t1">'+esc(f.cliente_nome||'—')+' '+(f.assinante?'<span class="tag clube">Clube</span>':'')+'</div>'+
-    '<div class="t2">'+(f.data?'Quer: '+DOWS[dowOf(f.data)]+' '+ddmm(f.data):'Qualquer dia')+' · '+esc(f.barbeiro||'qualquer profissional')+' · '+esc(f.servico_nome||'—')+'<br>'+esc(mask(f.cliente_telefone))+' · entrou '+new Date(f.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</div></div>'+(ST[f.status]||'')+'</div>').join('')+'</div>';
+    '<div class="t2">'+(f.data?'Quer: '+DOWS[dowOf(f.data)]+' '+ddmm(f.data):'Qualquer dia')+(f.horario?' · '+esc(f.horario):'')+' · '+esc(f.barbeiro||'sem preferência de profissional')+' · '+esc(f.servico_nome||'—')+'<br>'+esc(mask(f.cliente_telefone))+' · entrou '+new Date(f.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</div></div>'+(ST[f.status]||'')+'</div>').join('')+'</div>';
   $$('#fL [data-f]').forEach(el=>el.onclick=()=>abrirFila(r.itens.find(f=>f.id===el.dataset.f)));
 };
 function abrirFila(f){
   const vars={primeiro_nome:String(f.cliente_nome||'').trim().split(/\s+/)[0],data:f.data?ddmm(f.data):'os próximos dias',dia_semana:f.data?DOWL[dowOf(f.data)]:'',barbeiro:f.barbeiro||'',servicos:f.servico_nome||'',quando:f.data?quando(f.data):''};
   const m=modal('Fila de espera','<div style="font-size:19px;font-weight:900">'+esc(f.cliente_nome||'—')+'</div><div class="muted">'+esc(mask(f.cliente_telefone))+'</div>'+
-    '<div class="kv"><span>Dia desejado</span><span>'+(f.data?DOWL[dowOf(f.data)]+', '+ddmm(f.data):'Qualquer')+'</span></div><div class="kv"><span>Profissional</span><span>'+esc(f.barbeiro||'Qualquer')+'</span></div>'+
+    '<div class="kv"><span>Dia desejado</span><span>'+(f.data?DOWL[dowOf(f.data)]+', '+ddmm(f.data):'Qualquer')+'</span></div>'+
+    '<div class="kv"><span>Horário desejado</span><span>'+esc(f.horario||'Não informado')+'</span></div><div class="kv"><span>Profissional</span><span>'+esc(f.barbeiro||'Sem preferência')+'</span></div>'+
     '<div class="kv"><span>Serviço</span><span>'+esc(f.servico_nome||'—')+'</span></div>'+(f.obs?'<div class="kv"><span>Obs.</span><span>'+esc(f.obs)+'</span></div>':'')+
     '<h4>WhatsApp</h4>'+waBotoes(f.cliente_telefone,vars,['fila'])+
     '<div class="acts"><button class="btn w" id="qAg">'+ico('plus')+'Agendar agora</button><button class="btn sec" data-s="chamado">Marcar como chamado</button><button class="btn sec" data-s="resolvido">Resolvido</button><button class="btn red-o" data-s="removido">Remover</button></div>');
   $('#qAg',m.el).onclick=()=>{ m.fechar(); formAgendar({telefone:f.cliente_telefone,nome:f.cliente_nome,data:f.data||hojeSP(),barbeiro_id:f.barbeiro_id,servicos:f.servico_id?[f.servico_id]:[],
+    inicio:(f.hora_de&&f.hora_de===f.hora_ate)?f.hora_de:'',
     aposAgendar:async()=>{ await adm('fila_status',{id:f.id,status:'resolvido'}); if(rotaAtual==='fila') VIEWS.fila(); }}); };
   $$('[data-s]',m.el).forEach(b=>b.onclick=async()=>{ const r=await adm('fila_status',{id:f.id,status:b.dataset.s}); if(r.ok){ toast('Atualizado.','ok'); m.fechar(); refazer('fila'); } else toast(msg(r),'er'); });
 }
+// mesmas respostas de "Qual horário gostaria?" do site (o banco traduz o código)
+function opcoesHorarioFila(){
+  let h='<option value="qualquer">Qualquer horário</option><option value="manha">Manhã (até 12h)</option><option value="tarde">Tarde (12h às 17h)</option><option value="fim">Fim da tarde (depois das 17h)</option><optgroup label="Horário certo">';
+  for(let m=8*60;m<=19*60;m+=30) h+='<option>'+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')+'</option>';
+  return h+'</optgroup>';
+}
 function formFila(){
   const m=modal('Adicionar à fila','<label class="lbl">Telefone</label><input class="inp" id="qT" type="tel" placeholder="(35) 99999-9999"><label class="lbl">Nome</label><input class="inp" id="qN">'+
-    '<div class="row2"><div><label class="lbl">Dia desejado</label><input class="inp" type="date" id="qD" value="'+hojeSP()+'"></div><div><label class="lbl">Profissional</label><select class="inp" id="qB"><option value="">Qualquer</option>'+barbAtivos().map(b=>'<option value="'+b.id+'">'+esc(bnome(b))+'</option>').join('')+'</select></div></div>'+
+    '<div class="row2"><div><label class="lbl">Dia desejado</label><input class="inp" type="date" id="qD" value="'+hojeSP()+'"></div><div><label class="lbl">Profissional</label><select class="inp" id="qB"><option value="">Sem preferência</option>'+barbAtivos().map(b=>'<option value="'+b.id+'">'+esc(bnome(b))+'</option>').join('')+'</select></div></div>'+
+    '<label class="lbl">Horário desejado</label><select class="inp" id="qH">'+opcoesHorarioFila()+'</select>'+
     '<label class="lbl">Serviço</label><select class="inp" id="qS"><option value="">—</option>'+D.servicos.filter(s=>s.ativo&&!s.is_adicional).map(s=>'<option value="'+s.id+'">'+esc(s.nome)+'</option>').join('')+'</select>'+
     '<label class="lbl">Obs.</label><input class="inp" id="qO"><div class="err" id="qE"></div><div class="acts"><button class="btn w" id="qOk">Adicionar</button></div>');
   $('#qT',m.el).oninput=e=>{ e.target.value=mask(e.target.value); };
-  $('#qOk',m.el).onclick=async()=>{ const r=await adm('fila_add',{cliente_telefone:$('#qT',m.el).value,cliente_nome:$('#qN',m.el).value,data:$('#qD',m.el).value||null,barbeiro_id:$('#qB',m.el).value||null,servico_id:$('#qS',m.el).value||null,obs:$('#qO',m.el).value});
+  $('#qOk',m.el).onclick=async()=>{ const r=await adm('fila_add',{cliente_telefone:$('#qT',m.el).value,cliente_nome:$('#qN',m.el).value,data:$('#qD',m.el).value||null,barbeiro_id:$('#qB',m.el).value||null,servico_id:$('#qS',m.el).value||null,horario:$('#qH',m.el).value,obs:$('#qO',m.el).value});
     if(r.ok){ toast('Adicionado à fila.','ok'); m.fechar(); refazer('fila'); } else $('#qE',m.el).textContent=msg(r); };
 }
 

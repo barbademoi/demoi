@@ -117,16 +117,27 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
   await page.close();
 
   await abrir();
-  await passo('fila: sem vaga nenhuma → oferece a fila e pede o nome', async () => {
+  await passo('fila: sem vaga → pergunta horário, serviço e profissional (e o nome)', async () => {
     await page.fill('#tel', '35999990202'); await continuar(); await naTela('scrServico');
     await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
     await page.click(`#barbLista .barber[data-id="${RANGEL}"]`); await continuar(); await naTela('scrHorario');
     await page.waitForSelector('#irFila', { timeout: 12000 }); await page.click('#irFila'); await naTela('scrFila');
-    if (!(await page.isVisible('#filaNome'))) throw new Error('não pediu nome');
-    await page.click('#btn'); const e = await page.textContent('#filaErr'); if (!/nome/.test(e)) throw new Error('sem aviso de nome: ' + e);
+    for (const s of ['#filaHoras .op', '#filaHoraCerta', '#filaServico', '#filaBarbs .pill', '#filaNome']) if (!(await page.isVisible(s))) throw new Error('faltou ' + s);
+    const serv = await page.$eval('#filaServico', e => e.value); if (serv !== CORTE) throw new Error('serviço não veio marcado: ' + serv);
+    const bsel = await page.$eval('#filaBarbs .pill.sel', e => e.dataset.b); if (bsel !== RANGEL) throw new Error('profissional não veio marcado: ' + bsel);
+    if (await page.$('#filaHoras .op.sel')) throw new Error('horário já veio marcado');
+    await page.screenshot({ path: OUT+'app-fila-perguntas.png', fullPage: true });
+    await page.fill('#filaNome', 'Quer Vaga');
+    await page.click('#btn'); let e = await page.textContent('#filaErr'); if (!/horário/.test(e)) throw new Error('sem aviso de horário: ' + e);
+    await page.click('#filaHoras .op[data-h="fim"]');
+    if (!(await page.$('#filaHoras .op.sel[data-h="fim"]'))) throw new Error('fim da tarde não ficou marcado');
+    await page.click('#filaBarbs .pill[data-b=""]');
+    await page.fill('#filaNome', ''); await page.click('#btn'); e = await page.textContent('#filaErr'); if (!/nome/.test(e)) throw new Error('sem aviso de nome: ' + e);
     await page.fill('#filaNome', 'Quer Vaga'); await page.click('#btn'); await naTela('scrFilaOk');
-    const f = await q("select cliente_nome, servico_nome, barbeiro_id from ag_fila_espera where cliente_chave=ag_chave('35999990202')");
-    if (f.length !== 1 || f[0].cliente_nome !== 'Quer Vaga' || f[0].barbeiro_id !== RANGEL) throw new Error(JSON.stringify(f));
+    const res = await page.textContent('#filaOkResumo'); if (!/Fim da tarde/.test(res) || !/Sem preferência/.test(res)) throw new Error('resumo: ' + res);
+    const f = await q("select cliente_nome, servico_id, barbeiro_id, horario_desejado, to_char(hora_de,'HH24:MI') de, hora_ate from ag_fila_espera where cliente_chave=ag_chave('35999990202')");
+    if (f.length !== 1 || f[0].cliente_nome !== 'Quer Vaga' || f[0].barbeiro_id !== null || f[0].servico_id !== CORTE
+        || !/^Fim da tarde/.test(f[0].horario_desejado) || f[0].de !== '17:00' || f[0].hora_ate !== null) throw new Error(JSON.stringify(f));
   });
   await page.screenshot({ path: OUT+'app-fila.png' });
   await passo('fila desligada no painel → aviso, sem entrar', async () => {
@@ -135,11 +146,35 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     await page.click(`#barbLista .barber[data-id="${RANGEL}"]`); await continuar(); await naTela('scrHorario');
     await page.waitForFunction(() => /Sem horários/.test(document.querySelector('#horWrap').textContent), null, { timeout: 12000 });
     // o site guardou a config antiga (fila ligada): o servidor recusa e o site avisa
-    const temBotao = await page.$('#irFila');
-    if (temBotao) { await page.click('#irFila'); await naTela('scrFila'); await page.click('#btn'); await page.waitForFunction(() => document.querySelector('#filaErr').textContent.length > 3);
-      const t = await page.textContent('#filaErr'); if (!/fechada/.test(t)) throw new Error(t); }
-    await q('update ag_config set fila_ativa=true');
+    try {
+      const temBotao = await page.$('#irFila');
+      if (temBotao) { await page.click('#irFila'); await naTela('scrFila'); await page.click('#filaHoras .op[data-h="qualquer"]');
+        await page.click('#btn'); await page.waitForFunction(() => /fechada/.test(document.querySelector('#filaErr').textContent), null, { timeout: 5000 }).catch(() => {});
+        const t = await page.textContent('#filaErr'); if (!/fechada/.test(t)) throw new Error(t); }
+    } finally { await q('update ag_config set fila_ativa=true'); }
   });
+  await page.close();
+
+  await abrir();
+  await passo('fila pelo link "não achou o horário": horário certo, outro serviço e profissional', async () => {
+    await page.fill('#tel', '35999990203'); await continuar(); await naTela('scrServico');
+    await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+    await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+    await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#irFila2'); await naTela('scrFila');
+    const horas = await page.$$eval('#filaHoraCerta option', e => e.map(x => x.value).filter(Boolean));
+    if (!horas.includes('08:30') || !horas.includes('18:30') || horas.includes('12:00') || horas.includes('19:00')) throw new Error('horários: ' + horas.join(','));
+    await page.click('#filaHoras .op[data-h="manha"]'); await page.selectOption('#filaHoraCerta', '18:30');
+    if (await page.$('#filaHoras .op.sel')) throw new Error('período continuou marcado');
+    await page.selectOption('#filaServico', BARBA);
+    const bs = await page.$$eval('#filaBarbs .pill', e => e.map(x => x.dataset.b)); if (bs.includes(DAVI)) throw new Error('Davi aparece para Barba (não faz)');
+    const sel = await page.$eval('#filaBarbs .pill.sel', e => e.dataset.b); if (sel !== '') throw new Error('não voltou para sem preferência');
+    await page.click(`#filaBarbs .pill[data-b="${CAIQUE}"]`);
+    await page.fill('#filaNome', 'Quer Outro'); await page.click('#btn'); await naTela('scrFilaOk');
+    const ok = await page.textContent('#filaOkMsg'); if (!/Caique/.test(ok)) throw new Error('mensagem: ' + ok);
+    const f = await q("select servico_id, barbeiro_id, horario_desejado, to_char(hora_de,'HH24:MI') de, to_char(hora_ate,'HH24:MI') ate from ag_fila_espera where cliente_chave=ag_chave('35999990203')");
+    if (f.length !== 1 || f[0].servico_id !== BARBA || f[0].barbeiro_id !== CAIQUE || f[0].horario_desejado !== '18:30' || f[0].de !== '18:30' || f[0].ate !== '18:30') throw new Error(JSON.stringify(f));
+  });
+  await page.screenshot({ path: OUT+'app-fila-ok.png' });
   await page.close();
   await browser.close();
   console.log(R.map(r => r.join(' | ')).join('\n'));
