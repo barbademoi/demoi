@@ -144,10 +144,10 @@ export async function enviarDetalhado(inscricoes: Inscricao[], msg: Mensagem, db
         ok++
         aceitas.push(i.id)
       } catch (e) {
-        const err = e as { statusCode?: number; body?: string; message?: string }
+        const err = e as { statusCode?: number; body?: string; message?: string; code?: string }
         const status = err.statusCode ?? null
         if (status === 404 || status === 410) mortas.push(i.id) // inscrição expirada ou removida
-        const falha = { servico: servicoDe(i.endpoint), status, motivo: String(err.body || err.message || '').slice(0, 160) }
+        const falha = { servico: servicoDe(i.endpoint), status, motivo: String(err.body || err.message || err.code || '').slice(0, 160) }
         falhas.push(falha)
         console.error('[tarefix push] falhou', i.id, falha.servico, falha.status, falha.motivo)
       }

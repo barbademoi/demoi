@@ -29,7 +29,7 @@ const perguntando = new Map<string, Promise<Endereco[]>>()
 
 /** Erros de rede que passam sozinhos: vale tentar de novo. */
 const PASSAGEIROS = new Set([
-  'EBUSY', 'EAI_AGAIN', 'EAI_FAIL', 'ENOTFOUND', 'ECONNRESET', 'ECONNREFUSED',
+  'EBUSY', 'EMFILE', 'ENFILE', 'EAI_AGAIN', 'EAI_FAIL', 'ENOTFOUND', 'ECONNRESET', 'ECONNREFUSED',
   'ETIMEDOUT', 'EPIPE', 'ESOCKETTIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH',
 ])
 
