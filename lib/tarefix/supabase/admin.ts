@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { fetchLimitado } from '@/lib/servidor/fetchLimitado'
 
 /**
  * Service role — IGNORA RLS. Só no servidor, schema "tarefix".
@@ -10,7 +11,7 @@ import { createClient } from '@supabase/supabase-js'
  * (ex.: /extrafix/comprar/obrigado) guardaria as leituras do banco no Data
  * Cache e mostraria dado velho.
  */
-const semCache: typeof fetch = (url, init) => fetch(url, { ...init, cache: 'no-store' })
+const semCache: typeof fetch = (url, init) => fetchLimitado(url, { ...init, cache: 'no-store' })
 
 export function createTarefixAdmin() {
   if (typeof window !== 'undefined') throw new Error('createTarefixAdmin só no servidor')
