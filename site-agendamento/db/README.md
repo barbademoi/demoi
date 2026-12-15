@@ -20,6 +20,10 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   "arrastar" da agenda (confere se o profissional faz o serviço e passa a usar o
   preço dele). Os gatilhos nunca travam um agendamento: se o aviso falhar, é só
   pulado.
+- `007_search_path.sql` — as 4 ajudantes dos avisos (`ag_n_origem`, `ag_n_disp`,
+  `ag_n_dia`, `ag_n_fila_txt`) ganham `search_path` fixo, como as outras `ag_*`.
+
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006 e 007 em 15/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -75,7 +79,7 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   e aviso do sistema opcionais, escolha por aparelho).
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 006 e roda:
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 007 e roda:
 164 verificações das funções (painel, site, avisos e segurança), 45 passos do
 painel no navegador e 14 do site (15/12/2026: tudo ok). Nunca roda no banco real.
 
@@ -83,6 +87,15 @@ painel no navegador e 14 do site (15/12/2026: tudo ok). Nunca roda no banco real
 Reconhecimento de assinante ✓ · horários livres com almoço ✓ · agendamento ✓ ·
 recusa de horário ocupado ✓ · limite 2/semana do clube ✓ · clube com número sem
 plano recusado ✓. Agendamentos de teste removidos depois.
+
+## Testado no banco real (15/12/2026, depois da 006)
+Teste com telefones falsos, desfeito no fim (nada ficou gravado): agendamento
+pelo site → aviso "Novo agendamento pelo site" ✓ · arrastar para outro horário →
+"Agendamento remarcado" ✓ · bloquear 15 min e liberar → "Horário bloqueado" e
+"Horário liberado" ✓ · cancelar pelo painel → "Agendamento cancelado" ✓ · fila
+com dia e com "qualquer dia" → "Novo pedido na fila de espera" ✓ · fila em dia
+passado ou além do prazo → recusada ✓ · lista do painel com os 7 avisos ✓.
+As 16 funções da 006 no banco real conferem (md5) com as testadas no local.
 
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
@@ -98,6 +111,10 @@ plano recusado ✓. Agendamentos de teste removidos depois.
   chamadas pela chave anon — é assim que o site público agenda.
 - A chave anon no HTML é pública por natureza (protegida por RLS + funções).
   Anti-abuso (limite por número/captcha) fica pra fase de lapidação.
+- 15/12/2026: `ag_notificacoes` aparece como "RLS sem policy" (proposital, igual
+  às outras). As 4 ajudantes dos avisos ganharam `search_path` fixo (007). Os 15
+  avisos de `search_path` que sobram são de funções do BarberMeta, que o sistema
+  novo não altera.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
