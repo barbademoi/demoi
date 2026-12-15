@@ -37,6 +37,9 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
   const DIA = (() => { const h = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })); const d = new Date(h); d.setDate(h.getDate() + (((3 - h.getDay()) + 7) % 7 || 7)); return d.toLocaleDateString('sv-SE'); })();
   const QUINTA = (() => { const d = new Date(DIA + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toLocaleDateString('sv-SE'); })();
   const DIA_BR = DIA.split('-').reverse().join('/');
+  const HOJE = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  // 1ª cobrança no dia 10 do mês passado: garante ao menos uma mensalidade vencida
+  const DESDE = (() => { const d = new Date(HOJE + 'T12:00:00'); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString('sv-SE').slice(0, 8) + '10'; })();
   const BARBEARIA = (await q('select barbearia_id from ag_config limit 1'))[0].barbearia_id;
   // a coluna de um profissional na agenda (pelo nome no topo da coluna)
   const coluna = nome => page.evaluateHandle(n => [...document.querySelectorAll('#agCols .colb')].find(c => c.querySelector('.cn') && c.querySelector('.cn').textContent.trim() === n), nome);
@@ -326,20 +329,91 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const h = await q("select b.nome, to_char(h.fim,'HH24:MI') f from ag_horarios h join ag_barbeiros b on b.id=h.barbeiro_id where h.dow=6 and b.id in ($1,$2)", [DAVI, ze]);
         if (h.length !== 2 || h.some(x => x.f !== '13:00')) throw new Error(JSON.stringify(h));
       });
-      await passo('clube: novo assinante e importar lista', async () => {
-        await page.goto(HOST + '#clube'); await page.waitForSelector('#aL .list, #aL .empty');
-        await page.click('#topActs .icobtn'); await page.fill('#sN', 'Assinante Novo'); await page.fill('#sT', '35999990050');
-        const pl = await page.$eval('#sP', s => [...s.options].find(o => /^Cabelo \(/i.test(o.text)).value); await page.selectOption('#sP', pl);
-        await page.click('#sOk'); await toast(/Assinante salvo/); await semModal();
-        await page.click('#aImp'); await page.fill('#iT', 'Fulano Import; (35) 99999-0060; CABELO + BARBA CLUBE\nBeltrano; 35 99999-0061; BARBA CLUBE');
-        await page.click('#iOk'); await page.waitForSelector('.ov [data-i]'); const t = await page.textContent('.ov .sheet');
-        if (!/2 novo/.test(t)) throw new Error(t); await confirma(0);
+      const NOVO = (await q("select ag_chave('35999990050') c"))[0].c, BELT = (await q("select ag_chave('35999990061') c"))[0].c;
+      // linha da ficha (aba Cobranças) cuja etiqueta de situação bate com o texto
+      const linhaFicha = st => page.$$eval('#fT [data-c]', (els, st) => { const e = els.find(x => x.querySelector('.rt2 .tag') && x.querySelector('.rt2 .tag').textContent.trim() === st); return e ? e.dataset.c : null; }, st);
+      await passo('clube: tela nova com resumo, quadros e gráfico', async () => {
+        await page.goto(HOST + '#clube'); await page.waitForSelector('#cbRes .cbl'); await page.waitForSelector('#coL .list, #coL .empty');
+        const n = await page.$$eval('#cbCar > .card', e => e.length); if (n !== 4) throw new Error('quadros=' + n);
+        await page.waitForSelector('#pnA svg'); await page.waitForSelector('#pnB svg');
+        const abas = await page.$$eval('#cbTabs button', e => e.map(x => x.textContent.trim()).join('|')); if (abas !== 'Cobranças|Contratos|Planos|Recebimentos') throw new Error(abas);
+        if (!(await page.$('#cbMeses .mchip.on.hoje'))) throw new Error('mês atual não está marcado na faixa');
+        if (await page.$('#cbAlerta .alerta')) throw new Error('aviso de vencidas sem nenhuma vencida');
+      });
+      await passo('clube: novo assinante pelo passo a passo', async () => {
+        await page.click('#cbNovo'); await page.waitForSelector('.ov #wA'); await page.click('.ov #wN'); await page.waitForSelector('.ov #wNo');
+        await page.click('.ov #wN'); if (!/nome é obrigatório/.test(await page.textContent('.ov #wE'))) throw new Error('sem aviso de nome');
+        await page.fill('.ov #wNo', 'Assinante Novo'); await page.fill('.ov #wTe', '3599999');
+        await page.click('.ov #wN'); if (!/Telefone inválido/.test(await page.textContent('.ov #wE'))) throw new Error('sem aviso de telefone');
+        await page.fill('.ov #wTe', '35999990050');
+        for (let i = 0; i < 6 && !/^Cabelo \(/.test(await page.textContent('.ov .plsel .pc b')); i++) await page.click('.ov #wPp');
+        if (!/^Cabelo \(/.test(await page.textContent('.ov .plsel .pc b'))) throw new Error('não achei o plano Cabelo');
+        await page.click('.ov #wN'); await page.waitForSelector('.ov [data-c="manual"]');
+        await page.click('.ov [data-c="manual"]'); await page.selectOption('.ov #wFp', 'pix'); await setData('.ov #wDe', DESDE);
+        if (await page.inputValue('.ov #wDi') !== '10') throw new Error('o dia do vencimento não veio da data: ' + await page.inputValue('.ov #wDi'));
+        await espera(250); await page.screenshot({ path: OUT + 'admin-clube-novo.png' });
+        await page.click('.ov #wOk'); await toast(/Assinante cadastrado/); await semModal();
+        await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return h && h.textContent === 'Assinante Novo'; });
+        const a = await q("select status, cobranca, forma_pagamento f, to_char(desde,'YYYY-MM-DD') d, dia_vencimento dv, importado from ag_assinantes where telefone_chave=$1", [NOVO]);
+        if (a.length !== 1 || a[0].status !== 'ativo' || a[0].cobranca !== 'manual' || a[0].f !== 'pix' || a[0].d !== DESDE || a[0].dv !== 10 || a[0].importado) throw new Error(JSON.stringify(a));
+        await page.waitForSelector('#fT [data-c]');
+        const t = await page.textContent('#fichaBox'); if (!/Primeira transação/.test(t) || !/Indeterminado/.test(t) || !/Manual/.test(t)) throw new Error('contrato incompleto na ficha');
+        if (!(await page.$('#fT .it.prox'))) throw new Error('próxima cobrança não destacada');
+      });
+      await passo('clube: receber cobrança vencida e desfazer', async () => {
+        const i = await linhaFicha('Vencida'); if (i == null) throw new Error('nenhuma vencida na ficha');
+        await page.click(`#fT [data-c="${i}"]`); await page.waitForSelector('.ov #cgOk');
+        await page.selectOption('.ov #cgF', 'Pix'); await espera(250); await page.screenshot({ path: OUT + 'admin-clube-cobranca.png' });
+        await page.click('.ov #cgOk'); await toast(/Cobrança recebida/); await semModal();
+        const p = await q("select c.receb_id, r.valor::text v, r.forma_nome f from ag_cobrancas c join ag_clube_receb r on r.id = c.receb_id where c.assinante_chave=$1 and c.status='paga'", [NOVO]);
+        if (p.length !== 1 || p[0].v !== '79.90' || p[0].f !== 'Pix') throw new Error('recebimento: ' + JSON.stringify(p));
+        await page.waitForFunction(() => [...document.querySelectorAll('#fT [data-c] .rt2 .tag')].some(t => t.textContent.trim() === 'Recebida'));
+        const j = await linhaFicha('Recebida'); await page.click(`#fT [data-c="${j}"]`); await page.waitForSelector('.ov #cgDes');
+        await page.click('.ov #cgDes'); await confirma(0); await toast(/Recebimento desfeito/); await semModal();
+        const d = await q("select (select count(*)::int from ag_cobrancas where assinante_chave=$1 and status='paga') pagas, (select count(*)::int from ag_clube_receb where id=$2) receb", [NOVO, p[0].receb_id]);
+        if (d[0].pagas !== 0 || d[0].receb !== 0) throw new Error('desfazer: ' + JSON.stringify(d));
+      });
+      await passo('clube: cobrança avulsa e editar contrato', async () => {
+        await page.waitForSelector('#fAv'); await page.click('#fAv'); await page.waitForSelector('.ov #avOk');
+        await page.fill('.ov #avV', '25,00'); await page.fill('.ov #avX', 'Pomada'); await page.click('.ov #avOk'); await toast(/Cobrança criada/); await semModal();
+        await page.waitForFunction(() => /Pomada/.test(document.querySelector('#fT').textContent));
+        const a = await q("select valor::text v, status from ag_cobrancas where assinante_chave=$1 and tipo='avulsa'", [NOVO]); if (a.length !== 1 || a[0].v !== '25.00') throw new Error(JSON.stringify(a));
+        await page.click('#fEd'); await page.waitForSelector('.ov #eOk');
+        await page.fill('.ov #eO', 'Paga no começo do mês'); await page.click('.ov #eOk'); await toast(/Contrato salvo/); await semModal();
+        await page.waitForFunction(() => /Paga no começo do mês/.test(document.querySelector('#fichaBox').textContent));
+        const o = await q('select obs from ag_assinantes where telefone_chave=$1', [NOVO]); if (o[0].obs !== 'Paga no começo do mês') throw new Error(JSON.stringify(o));
+        await espera(250); await page.screenshot({ path: OUT + 'admin-clube-ficha.png', fullPage: true });
+      });
+      await passo('clube: aviso de vencidas e quadros levam à lista filtrada', async () => {
+        await page.click('#fVolta'); await page.waitForSelector('#cbAlerta .alerta');
+        await page.click('#alVer'); await page.waitForSelector('#coF .on[data-f="vencidas"]'); await page.waitForSelector('.perpill');
+        await page.waitForFunction(() => /Assinante Novo/.test(document.querySelector('#coL').textContent));
+        await page.click('#cbPerX'); await page.waitForSelector('#cbMeses .mchip.on.hoje');
+        await page.waitForSelector('#cbRes .cbl[data-f="a_receber"]'); await page.click('#cbRes .cbl[data-f="a_receber"]');
+        await page.waitForSelector('#coF .on[data-f="a_receber"]');
+        await page.waitForFunction(() => /Pomada/.test(document.querySelector('#coL').textContent));
+        await page.click('#coF [data-f="todas"]'); await page.waitForSelector('#coF .on[data-f="todas"]'); await page.waitForSelector('#coL .list');
+        await espera(300); await page.screenshot({ path: OUT + 'admin-clube.png', fullPage: true });
+      });
+      await passo('clube: importar lista pela aba Contratos', async () => {
+        await page.click('#cbTabs [data-a="contratos"]'); await page.waitForSelector('#aL .list');
+        await page.click('#aImp'); await page.fill('.ov #iT', 'Fulano Import; (35) 99999-0060; CABELO + BARBA CLUBE; 01/10/2026\nBeltrano; 35 99999-0061; BARBA CLUBE');
+        await page.waitForFunction(() => /1 com data de início/.test(document.querySelector('.ov #iP').textContent));
+        await page.click('.ov #iOk'); await page.waitForSelector('.ov [data-i]'); const t = await page.textContent('.ov .sheet');
+        if (!/2 novo/.test(t)) throw new Error(t); await confirma(0); await semModal();
         const n = await q("select count(*)::int n from ag_assinantes where status='ativo'"); if (n[0].n !== 5) throw new Error('ativos=' + n[0].n);
+        const d = await q("select to_char(desde,'YYYY-MM-DD') d, importado from ag_assinantes where telefone_chave=ag_chave('35999990060')");
+        if (d[0].d !== '2026-10-01' || d[0].importado) throw new Error('data de início: ' + JSON.stringify(d));
+        await page.waitForFunction(() => /Ativos 5/.test(document.querySelector('#aS [data-s="ativo"]').textContent));
+        await page.click(`#aL [data-a="${BELT}"]`); await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return h && h.textContent === 'Beltrano'; });
+        if (!/não informada/.test(await page.textContent('#fichaBox'))) throw new Error('importado sem data deveria dizer "não informada"');
+        await page.click('#fVolta'); await page.waitForSelector('#cbTabs .on[data-a="contratos"]');
       });
       await passo('clube: lançar recebimento', async () => {
-        await page.click('#cbTabs [data-a="receb"]'); await page.waitForSelector('#rL .kpi'); await page.click('#topActs .icobtn');
-        await page.fill('#nD', '2026-12-14'); await page.fill('#nV', '1.000,00'); await page.fill('#nX', 'Total dezembro'); await page.click('#nOk'); await toast(/Lançado/);
-        const v = await q("select valor::text v from ag_clube_receb"); if (v[0].v !== '1000.00') throw new Error(v[0].v);
+        await page.click('#cbTabs [data-a="receb"]'); await page.waitForSelector('#rL .kpi'); await page.click('#rNovo');
+        await page.fill('.ov #nD', HOJE); await page.fill('.ov #nV', '1.000,00'); await page.fill('.ov #nX', 'Total dezembro'); await page.click('.ov #nOk'); await toast(/Lançado/);
+        const v = await q("select valor::text v from ag_clube_receb where descricao='Total dezembro'"); if (v.length !== 1 || v[0].v !== '1000.00') throw new Error(JSON.stringify(v));
+        await page.waitForFunction(() => /1\.000,00/.test(document.querySelector('#rL .kpi').textContent));
       });
       await passo('fila: adicionar, abrir e agendar a partir dela', async () => {
         await page.goto(HOST + '#fila'); await page.waitForSelector('#fL'); await page.click('#topActs .icobtn');
@@ -486,6 +560,25 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const r = await q("select b.nome, to_char(a.inicio,'HH24:MI') h from ag_agendamentos a join ag_barbeiros b on b.id=a.barbeiro_id where a.id=$1", [ag]);
         if (r[0].nome !== 'Caique' || r[0].h !== '19:15') throw new Error(JSON.stringify(r[0]));
         if (await page.$('.drag-pill')) throw new Error('a etiqueta do arraste ficou na tela');
+      });
+      await passo('celular: clube com quadros deslizando e ficha', async () => {
+        await semModal(); await page.evaluate(() => window.scrollTo(0, 0));
+        await page.click('#btnMenu'); await page.click('#nav a[data-r="clube"]'); await page.waitForSelector('#cbRes .cbl');
+        const w = await page.evaluate(() => { const c = document.querySelector('#cbCar'); return [c.scrollWidth, c.clientWidth, document.documentElement.scrollWidth, innerWidth]; });
+        if (!(w[0] > w[1])) throw new Error('os quadros não deslizam: ' + w);
+        if (w[2] > w[3]) throw new Error('a página ficou mais larga que a tela: ' + w);
+        await page.click('#cbDots [data-i="3"]'); await page.waitForFunction(() => document.querySelector('#cbN').textContent === '4/4');
+        await page.waitForSelector('#pnA svg'); await espera(300);
+        await page.screenshot({ path: OUT + 'admin-clube-celular-panorama.png' });
+        await page.click('#cbDots [data-i="0"]'); await page.waitForFunction(() => document.querySelector('#cbN').textContent === '1/4'); await espera(300);
+        await page.screenshot({ path: OUT + 'admin-clube-celular.png' });
+        await page.click('#cbTabs [data-a="contratos"]'); await page.waitForSelector('#aL .list');
+        const nv = (await q("select ag_chave('35999990050') c"))[0].c;
+        await page.click(`#aL [data-a="${nv}"]`); await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return h && h.textContent === 'Assinante Novo'; });
+        await page.waitForSelector('#fT [data-c]'); await espera(250);
+        const lg = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); if (lg[0] > lg[1]) throw new Error('a ficha ficou mais larga que a tela: ' + lg);
+        await page.screenshot({ path: OUT + 'admin-clube-celular-ficha.png', fullPage: true });
+        await page.click('#fVolta'); await page.waitForSelector('#cbTabs');
       });
       await passo('celular: sino de avisos no topo', async () => {
         if (!(await page.isVisible('#btnNotif'))) throw new Error('sino escondido');

@@ -22,8 +22,15 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   pulado.
 - `007_search_path.sql` — as 4 ajudantes dos avisos (`ag_n_origem`, `ag_n_disp`,
   `ag_n_dia`, `ag_n_fila_txt`) ganham `search_path` fixo, como as outras `ag_*`.
+- `008_clube_cobrancas.sql` — Clube no formato da tela "Assinatura" do Agenda
+  Serviço: contrato de cada assinante, cobranças (`ag_cobrancas`), resumo do
+  período, panorama de 12 meses e a ficha do assinante. **Não cobra ninguém**:
+  as cobranças são calculadas pelo contrato e só viram linha gravada quando o
+  dono marca recebido, edita, cancela ou cria uma avulsa. Quem paga pelo Agenda
+  Serviço aparece como "No Agenda Serviço" e nunca vira vencido.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006 e 007 em 15/12/2026.
+**008 ainda não**: o painel com o Clube novo só vai ao ar depois dela.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -39,7 +46,15 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006 e 
 - `ag_bloqueios` — folgas/almoços especiais/reuniões.
 - `ag_assinantes` — quem é do clube (telefone, plano, status). Alimentado pela
   importação do **Agenda Serviço** (fonte da verdade). `telefone_chave` = DDD +
-  8 últimos dígitos, pra casar cadastro antigo sem o 9.
+  8 últimos dígitos, pra casar cadastro antigo sem o 9. Desde a 008 guarda
+  também o contrato: `recorrencia` (mensal, trimestral, semestral, anual),
+  `cobranca` (`agenda_servico` ou `manual`), `forma_pagamento`, `qtd_cobrancas`
+  (vazio = sem prazo), `pausado_desde` e `importado` (veio da lista: o início
+  real não é conhecido, então não conta como assinante novo).
+- `ag_cobrancas` — só as cobranças que o dono mexeu: recebida (com a forma de
+  pagamento e o lançamento em `ag_clube_receb`, que entra no valor-hora),
+  editada, cancelada ou avulsa. As outras são calculadas na hora pelo contrato.
+  No máximo uma mensalidade por assinante por mês.
 - `ag_agendamentos` + `ag_agendamento_servicos` — os agendamentos e seus itens.
 - `ag_fila_espera` — fila quando não há horário. `data` vazia = qualquer dia.
 - `ag_notificacoes` — avisos do painel: agendamento novo (site ou painel),
@@ -51,7 +66,7 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006 e 
 ## Segurança (RLS)
 - **Catálogo** (`ag_config`, `ag_barbeiros`, `ag_servicos`, `ag_barbeiro_servico`,
   `ag_horarios`, `ag_bloqueios`): leitura pública (não tem dado pessoal).
-- **Sensíveis** (`ag_assinantes`, `ag_agendamentos`, `ag_fila_espera`): **sem
+- **Sensíveis** (`ag_assinantes`, `ag_cobrancas`, `ag_agendamentos`, `ag_fila_espera`): **sem
   leitura pública**. O site só chega nelas pelas funções abaixo, que devolvem
   só o necessário.
 
@@ -77,11 +92,15 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006 e 
   chamadas direto pela chave pública.
 - Os avisos chegam no painel aberto a cada 20 segundos (sino com contador, som
   e aviso do sistema opcionais, escolha por aparelho).
+- Clube (008): resumo do período (recebidos, a receber, vencidos, novos), uso do
+  clube (horas, valor-hora, retorno médio), panorama de 12 meses, cobranças com
+  filtros, contratos, ficha do assinante, cadastro em passos e mensagem de
+  cobrança pronta (modelo `cobranca`, enviada à mão pelo WhatsApp).
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 007 e roda:
-164 verificações das funções (painel, site, avisos e segurança), 45 passos do
-painel no navegador e 14 do site (15/12/2026: tudo ok). Nunca roda no banco real.
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 008 e roda:
+250 verificações das funções (painel, site, avisos, clube e segurança), 52 passos
+do painel no navegador e 14 do site (15/12/2026: tudo ok). Nunca roda no banco real.
 
 ## Testado (14/12/2026)
 Reconhecimento de assinante ✓ · horários livres com almoço ✓ · agendamento ✓ ·

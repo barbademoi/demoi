@@ -329,6 +329,128 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .toast .tx b{display:block;font-size:13.5px;font-weight:850}
 .toast .tx span{display:block;font-size:12.5px;color:var(--txt2);font-weight:500;margin-top:2px}
 @media print{#menu,header,.fab,#toasts{display:none!important}.col{margin:0!important}body{background:#fff}}
+/* ---------- clube ---------- */
+.tag.blue{background:#1C1E57;color:#B7B9FF;border-color:#3D41AD}
+.mstrip{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.mrow{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px}
+.mrow::-webkit-scrollbar{display:none}
+.mchip{flex:0 0 auto;border:1.5px solid var(--linha2);background:var(--surf3);color:var(--txt2);padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:800;white-space:nowrap;transition:background .15s}
+.mchip:hover{background:var(--surf4)}
+.mchip.hoje{color:#fff;border-color:#6A5E60}
+.mchip.on{background:var(--g-red);border-color:transparent;color:#fff;box-shadow:0 8px 18px -10px rgba(237,28,36,.9),inset 0 1px 0 rgba(255,255,255,.2)}
+.perpill{display:inline-flex;align-items:center;gap:8px;margin:0 0 10px;padding:5px 5px 5px 12px;border-radius:999px;background:linear-gradient(135deg,rgba(67,71,224,.22),rgba(67,71,224,.08));border:1px solid #3D41AD;font-size:13px;font-weight:750;color:#DCDDFF}
+.perpill svg.i{width:15px;height:15px}
+.perpill button{border:0;background:rgba(255,255,255,.08);width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff}
+.perpill button svg.i{width:14px;height:14px}
+.alerta{display:flex;align-items:center;gap:10px;padding:11px 10px 11px 14px;border-radius:16px;background:linear-gradient(135deg,rgba(237,28,36,.2),rgba(237,28,36,.06));border:1px solid #7E2229;margin:0 0 12px}
+.alerta>svg.i{color:#FF9BA1}
+.alerta .tx{flex:1;min-width:0}
+.alerta .tx b{display:block;font-size:13.5px}
+.alerta .tx span{display:block;font-size:12.5px;color:var(--txt2);margin-top:1px;line-height:1.4}
+.cbcar{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -14px;padding:0 14px;scroll-padding:0 14px}
+.cbcar::-webkit-scrollbar{display:none}
+.cbcar>.card{flex:0 0 100%;min-width:0;scroll-snap-align:start;margin-bottom:0}
+.dots{display:flex;align-items:center;justify-content:center;gap:7px;margin:10px 0 14px}
+.dots button{width:8px;height:8px;border-radius:4px;border:0;background:var(--linha2);padding:0;transition:width .2s,background .2s}
+.dots button.on{width:22px;background:var(--vermelho)}
+.dots .n{font-size:11.5px;color:var(--txt3);font-weight:800;margin-left:4px;min-width:26px}
+@media (min-width:980px){
+  .cbcar{display:grid;grid-template-columns:1fr 1fr;overflow:visible;margin:0 0 14px;padding:0}
+  .dots{display:none}
+}
+.cbtot{margin:-2px 2px 8px}
+.cbtot .v{font-size:28px;font-weight:900;letter-spacing:-.01em}
+.cbtot .s{font-size:12.5px;color:var(--txt2);margin-top:1px}
+.cbl{display:block;width:100%;text-align:left;border:0;background:transparent;padding:8px 6px;border-radius:12px;color:inherit;transition:background .15s}
+.cbl:hover{background:rgba(255,255,255,.035)}
+.cbl1{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.cbl1 .nm{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cbl1 .qt{min-width:28px;text-align:center;padding:1px 7px;border-radius:999px;background:var(--surf4);border:1px solid var(--linha2);font-size:11.5px;font-weight:850}
+.cbl1 .pc{width:36px;text-align:right;color:var(--txt3);font-size:12px;font-weight:700}
+.cbl1 .vl{min-width:88px;text-align:right;font-weight:850;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto;display:inline-block}
+.trk{height:6px;border-radius:4px;background:var(--surf4);margin:6px 0 0 18px;overflow:hidden}
+.trk i{display:block;height:100%;border-radius:0 4px 4px 0}
+.dot.grn,.trk i.grn{background:var(--ok)}
+.dot.blue,.trk i.blue{background:var(--azul-hi)}
+.dot.red,.trk i.red{background:var(--vermelho-hi)}
+.dot.cin,.trk i.cin{background:#8E8587}
+.dot.ouro,.trk i.ouro{background:var(--ouro)}
+.cbgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cbst{position:relative;overflow:hidden;background:var(--surf3);border:1px solid var(--linha);border-radius:14px;padding:11px 12px;box-shadow:var(--hl)}
+.cbst::after{content:"";position:absolute;left:12px;right:12px;top:0;height:2px;background:var(--g-metal);opacity:.3}
+.cbst .k{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--txt3)}
+.cbst .v{font-size:19px;font-weight:900;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cbst .s{font-size:11.5px;color:var(--txt2);margin-top:2px;line-height:1.35}
+.sb1{padding:6px 0}
+.sbt{display:flex;align-items:baseline;gap:8px;font-size:13px}
+.sbt .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.sbt .q{font-weight:850}
+.sbtrk{height:14px;margin-top:5px}
+.sbtrk i{display:block;height:100%;background:#8084FF;border-radius:0 4px 4px 0}
+.pnh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.pnh h3{margin:0}
+.pnt{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--txt3);margin:4px 2px 4px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--txt2);margin:0 2px 2px}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg i{width:14px;height:3px;border-radius:2px;display:inline-block}
+.pnc{min-height:40px}
+.pnc svg{display:block;max-width:100%;overflow:visible;touch-action:pan-y}
+.pnc .gl{stroke:rgba(255,255,255,.07);stroke-width:1}
+.pnc .ax{fill:var(--txt3);font-size:10px;font-family:Inter,system-ui,sans-serif}
+.pnc .el{fill:var(--txt2);font-size:11px;font-weight:700;font-family:Inter,system-ui,sans-serif}
+.pnc .xh{stroke:rgba(255,255,255,.35);stroke-width:1}
+.pnvz{padding:18px 8px;text-align:center;color:var(--txt2);font-size:13px;line-height:1.45;border:1px dashed var(--linha2);border-radius:12px}
+#cbTip{position:fixed;z-index:95;pointer-events:none;background:#241E1F;border:1px solid var(--linha2);border-radius:12px;padding:8px 11px;font-size:12.5px;box-shadow:0 18px 40px -16px rgba(0,0,0,.95);min-width:130px;max-width:260px;display:none;line-height:1.4}
+#cbTip b{display:block;font-size:12px;margin-bottom:3px;color:#fff}
+#cbTip .r{display:flex;align-items:center;gap:7px;color:var(--txt2);line-height:1.65}
+#cbTip .r em{font-style:normal;color:#fff;font-weight:800;margin-left:auto;padding-left:12px}
+.cbtabs .seg{flex:1 1 auto;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.cbtabs .seg::-webkit-scrollbar{display:none}
+.cbtabs .seg button{flex:0 0 auto;white-space:nowrap}
+.chips>.pill{flex:0 0 auto;white-space:nowrap}
+.mh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:14px 4px 8px;font-size:11.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--txt3)}
+.mh b{color:#fff;font-size:13px;letter-spacing:0}
+.it .rt2,.cbh .rt2{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;white-space:nowrap}
+.rt2 b{font-size:14px;font-weight:850}
+.rt2 .tag{margin:0}
+.list .it.prox{border-color:#3D41AD;background:linear-gradient(135deg,rgba(67,71,224,.16),rgba(67,71,224,.03))}
+.cbh{display:flex;align-items:center;gap:12px;padding:6px 0 10px;border-bottom:1px solid var(--linha)}
+.cbh .mn{flex:1;min-width:0}
+.cbh .t1{font-weight:850;font-size:16px}
+.cbh .t2{font-size:12.5px;color:var(--txt2);margin-top:2px}
+.cbh .rt2 b{font-size:18px}
+.fh{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.fh h2{flex:1;min-width:0;margin:0;font-size:19px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;letter-spacing:.02em}
+.ctr .ch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.ctr .ch h3{margin:0}
+.ctr .vp{padding:6px 12px;border-radius:999px;background:var(--g-blue);font-weight:900;font-size:13.5px;white-space:nowrap;box-shadow:0 10px 22px -12px rgba(67,71,224,.9),inset 0 1px 0 rgba(255,255,255,.2)}
+.ctr .kv>span:last-child{max-width:62%}
+.prog{height:4px;border-radius:4px;background:var(--surf4);margin:2px 0 14px;overflow:hidden}
+.prog i{display:block;height:100%;width:33%;background:var(--faixa);transition:width .25s ease}
+.wt{font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:.03em;margin:2px 2px 10px}
+.opc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 14px;border-radius:16px;border:1.5px solid var(--linha2);background:var(--surf3);margin-bottom:8px;color:inherit;transition:border-color .15s,background .15s}
+.opc.on{border-color:var(--vermelho);background:linear-gradient(135deg,rgba(237,28,36,.16),rgba(237,28,36,.03))}
+.opc:disabled{opacity:.45;cursor:default}
+.opc .t1{font-weight:850;font-size:15px}
+.opc .t2{font-size:12.5px;color:var(--txt2);margin-top:2px;line-height:1.35}
+.plsel{display:flex;align-items:center;gap:8px}
+.plsel .pc{flex:1;min-width:0;text-align:center;padding:10px 12px;border-radius:14px;background:var(--surf2);border:1.5px solid var(--linha2)}
+.plsel .pc b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plsel .pc span{font-size:12.5px;color:var(--txt2)}
+.qty{display:flex;align-items:center;gap:10px;margin-top:4px}
+.qty input[type=range]{flex:1;min-width:0;accent-color:var(--vermelho)}
+.qty .q{min-width:34px;text-align:center;font-weight:900;font-size:17px}
+.sug{border:1px solid var(--linha2);border-radius:12px;margin-top:6px;overflow:hidden;background:var(--surf2)}
+.sug button{display:flex;width:100%;text-align:left;gap:8px;align-items:center;padding:10px 12px;border:0;border-bottom:1px solid var(--linha);background:transparent;color:inherit;font-size:14px}
+.sug button:last-child{border-bottom:0}
+.sug button:hover{background:var(--surf3)}
+.sug .mn{flex:1;min-width:0}
+@media (max-width:640px){
+  .cbl1 .vl{min-width:78px}
+  .cbtabs .btn{flex:1 1 auto}
+  .cbtabs .seg button{flex:1 0 auto;padding:8px 9px;font-size:12.5px}
+}
 </style>
 </head>
 <body>
@@ -435,6 +557,9 @@ const ICO={
  unlock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
  move:'<polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/>',
  vol:'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+ shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+ shieldok:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>',
+ minus:'<line x1="5" y1="12" x2="19" y2="12"/>',
 };
 const ico=n=>'<svg class="i" viewBox="0 0 24 24">'+(ICO[n]||'')+'</svg>';
 const DISP=(()=>{ let v=localStorage.getItem('demoi_disp'); if(!v){ v='ap'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); try{ localStorage.setItem('demoi_disp',v); }catch(e){} } return v; })();
@@ -488,6 +613,20 @@ const MOT={
   acao:'Ação desconhecida. Atualize a página.',
   curta:'A nova senha precisa ter pelo menos 8 caracteres.',
   nao_faz:'Esse profissional não faz um dos serviços desse agendamento.',
+  data_futura:'A data do recebimento não pode ser no futuro.',
+  ja_paga:'Essa cobrança já está recebida. Desfaça o recebimento antes.',
+  cobranca_cancelada:'Essa cobrança está cancelada. Reabra antes.',
+  cobranca:'Cobrança não encontrada (o contrato pode ter mudado). Atualize.',
+  cobranca_aberta:'Essa cobrança já está em aberto.',
+  mesmo_mes:'Na mensalidade o vencimento tem que ficar no mesmo mês.',
+  vencimento:'Coloque a data de vencimento.',
+  assinante:'Assinante não encontrado. Atualize a lista.',
+  vinculado:'Esse recebimento veio de uma cobrança. Desfaça pela cobrança, no Clube.',
+  recorrencia:'Recorrência inválida.',
+  forma_cobranca:'Forma de cobrança inválida.',
+  qtd_cobrancas:'Quantidade de cobranças inválida (de 1 a 120).',
+  dia_vencimento:'Dia de vencimento inválido (de 1 a 31).',
+  desde:'Data da primeira cobrança inválida (no máximo 1 ano para frente).',
 };
 const msg=r=>{ const m=(r&&r.motivo)||'erro'; return (MOT[m]||('Não deu certo ('+m+').'))+(m==='erro'&&r&&r.detalhe?' '+r.detalhe:''); };
 const FORCAVEL=['fora_horario','fora_expediente','ocupado','bloqueado'];
@@ -602,6 +741,7 @@ function montarMenu(){
   $('#btnNotif').onclick=ntAbrirLista;
   $('#btnMenu').onclick=()=>{ $('#menu').classList.add('on'); $('#scrim').classList.add('on'); };
   $('#scrim').onclick=fecharMenu;
+  $('#nav a[data-r="clube"]').addEventListener('click',()=>{ if(rotaAtual==='clube'&&CB.ver){ CB.ver=null; fecharMenu(); VIEWS.clube(); } });
 }
 function fecharMenu(){ $('#menu').classList.remove('on'); $('#scrim').classList.remove('on'); }
 const VIEWS={};
@@ -610,6 +750,7 @@ function refazer(id){ if(rotaAtual===id&&VIEWS[id]) VIEWS[id](); } // só redese
 function rota(){
   const id=(location.hash||'#agenda').slice(1);
   const r=ROTAS.find(x=>x.id===id)||ROTAS[1];
+  if(r.id==='clube'&&rotaAtual!=='clube'){ CB.ver=CB.abrir||null; CB.abrir=null; }
   rotaAtual=r.id; document.body.dataset.rota=r.id; fecharMenu();
   $$('#nav a[data-r]').forEach(a=>a.classList.toggle('on',a.dataset.r===r.id));
   $('#ttl').textContent=r.t; $('#topActs').innerHTML=''; const f=$('#fabs'); if(f) f.remove();
@@ -1230,10 +1371,11 @@ async function abrirCliente(chave){
     (s?'<div class="kv"><span>Clube</span><span>'+esc(s.plano_nome||s.plano||'')+' · '+esc(s.status)+'</span></div>':'')+
     '<div class="kv"><span>Total gasto</span><span>'+brl(r.gasto)+'</span></div>'+(c.nascimento?'<div class="kv"><span>Nascimento</span><span>'+ddmmyy(c.nascimento)+'</span></div>':'')+(c.obs?'<div class="kv"><span>Obs.</span><span>'+esc(c.obs)+'</span></div>':'')+
     '<h4>WhatsApp</h4>'+waBotoes(c.telefone||c.chave,vars,s?['clube','pos']:['pos'])+
-    '<div class="acts"><button class="btn" id="kAg">'+ico('plus')+'Agendar</button><button class="btn sec" id="kEd">Editar</button></div>'+
+    '<div class="acts"><button class="btn" id="kAg">'+ico('plus')+'Agendar</button><button class="btn sec" id="kEd">Editar</button>'+(s?'<button class="btn sec" id="kCb">'+ico('star')+'Ver no Clube</button>':'')+'</div>'+
     '<h4>Histórico</h4>'+(r.historico.length?r.historico.map(h=>'<div class="kv"><span>'+ddmmyy(h.data)+' '+h.inicio+' · '+esc(h.barbeiro||'')+'<br><small class="muted">'+esc(h.servicos||'')+'</small></span><span>'+(STL[h.status]||'')+(h.total!=null?'<br>'+brl(h.total):'')+'</span></div>').join(''):'<div class="hint">Sem atendimentos ainda.</div>'));
   $('#kAg',m.el).onclick=()=>{ m.fechar(); formAgendar({telefone:c.telefone||c.chave,nome:c.nome}); };
   $('#kEd',m.el).onclick=()=>{ m.fechar(); editarCliente(c); };
+  if(s) $('#kCb',m.el).onclick=()=>{ m.fechar(); if(rotaAtual==='clube'){ CB.ver=c.chave; VIEWS.clube(); } else { CB.abrir=c.chave; location.hash='#clube'; } };
 }
 function editarCliente(c){
   c=c||{};
@@ -1249,58 +1391,459 @@ function editarCliente(c){
 /* =====================================================================
    CLUBE
    ===================================================================== */
-const CB={aba:'assinantes',busca:'',status:'',de:null,ate:null};
+const CB={aba:'cobrancas',filtro:'todas',busca:'',cbusca:'',status:'',de:null,ate:null,ver:null,abrir:null,ftab:'cob',slide:0,tabela:false,alerta:true,res:null,rseq:0,lseq:0,fseq:0};
+const MES3=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const mesIni=s=>String(s).slice(0,8)+'01';
+const mesFim=s=>{ const d=pd(s); return iso(new Date(d.getFullYear(),d.getMonth()+1,0)); };
+const addM=(s,n)=>{ const d=pd(s); return iso(new Date(d.getFullYear(),d.getMonth()+n,1)); };
+const mesNome=s=>{ const d=pd(s), m=MESES[d.getMonth()]; return m[0].toUpperCase()+m.slice(1)+' de '+d.getFullYear(); };
+const hm=m=>{ m=Math.round(num(m)); return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0'); };
+const n1=v=>(Number(v)||0).toLocaleString('pt-BR',{maximumFractionDigits:1});
+const COB={paga:['Recebida','grn'],aberta:['A receber','blue'],vencida:['Vencida','red'],externa:['No Agenda Serviço','cin'],cancelada:['Cancelada','cin']};
+const STC={ativo:['Ativo','grn'],inadimplente:['Inadimplente','red'],pausado:['Pausado','amar'],cancelado:['Encerrado','cin']};
+const RECN={mensal:'Mensal',trimestral:'Trimestral',semestral:'Semestral',anual:'Anual'};
+const FPAG={cartao_pix:'Cartão ou Pix',pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro',boleto:'Boleto'};
+const ASPAY='Agenda Serviço / AS Pay';
+function cobTxt(cob,rec,dia){ const d=dia||'—';
+  return (cob==='manual'?'Manual':'Agenda Serviço')+' · '+({trimestral:'a cada 3 meses, dia '+d,semestral:'a cada 6 meses, dia '+d,anual:'todo ano, dia '+d}[rec]||'todo dia '+d); }
+function valTxt(v,rec){ return brl(v)+({trimestral:' a cada 3 meses',semestral:' a cada 6 meses',anual:'/ano'}[rec]||'/mês'); }
+function diaDe(a){ return a.dia_vencimento||(a.desde?pd(a.desde).getDate():null); }
+function cbPer(){ if(!CB.de){ const h=hojeSP(); CB.de=mesIni(h); CB.ate=mesFim(h); } return {de:CB.de,ate:CB.ate}; }
+
+/* ---------- período: faixa de meses + período livre ---------- */
+function faixaMeses(){
+  const base=mesIni(hojeSP()); let s='', achou=false;
+  for(let i=-9;i<=2;i++){ const m=addM(base,i), d=pd(m), on=CB.de===m&&CB.ate===mesFim(m); if(on) achou=true;
+    s+='<button class="mchip'+(on?' on':'')+(m===base?' hoje':'')+'" data-m="'+m+'">'+MES3[d.getMonth()]+' '+String(d.getFullYear()).slice(2)+'</button>'; }
+  return '<div class="mstrip"><div class="mrow" id="cbMeses">'+s+'</div><button class="icobtn sm" id="cbCal" aria-label="Escolher período">'+ico('cal')+'</button></div>'+
+    (achou?'':'<div class="perpill">'+ico('cal')+'<span>'+ddmmyy(CB.de)+' até '+ddmmyy(CB.ate)+'</span><button id="cbPerX" aria-label="Voltar para este mês">'+ico('x')+'</button></div>');
+}
+function ligarFaixa(depois){
+  $$('#cbMeses [data-m]').forEach(b=>b.onclick=()=>{ CB.de=b.dataset.m; CB.ate=mesFim(b.dataset.m); depois(); });
+  $('#cbCal').onclick=()=>escolherPeriodo(depois);
+  const x=$('#cbPerX'); if(x) x.onclick=()=>{ const h=hojeSP(); CB.de=mesIni(h); CB.ate=mesFim(h); depois(); };
+  const row=$('#cbMeses'), on=$('#cbMeses .on')||$('#cbMeses .hoje'); if(row&&on) row.scrollLeft+=on.getBoundingClientRect().left-row.getBoundingClientRect().left-(row.clientWidth-on.offsetWidth)/2;
+}
+function escolherPeriodo(depois){
+  const m=modal('Escolher período','<div class="row2"><div><label class="lbl">De</label><input class="inp" type="date" id="pDe" value="'+CB.de+'"></div><div><label class="lbl">Até</label><input class="inp" type="date" id="pAte" value="'+CB.ate+'"></div></div>'+
+    '<div class="hint">Vale para o resumo, as cobranças e os recebimentos. A cobrança entra no período pelo dia do vencimento. Máximo de 2 anos.</div><div class="err" id="pE"></div><div class="acts"><button class="btn w" id="pOk">Aplicar</button></div>');
+  $('#pOk',m.el).onclick=()=>{ const de=$('#pDe',m.el).value, ate=$('#pAte',m.el).value;
+    if(!de||!ate||ate<de){ $('#pE',m.el).textContent='Escolha as duas datas (o fim depois do início).'; return; }
+    if((pd(ate)-pd(de))/864e5>731){ $('#pE',m.el).textContent='O período pode ter no máximo 2 anos.'; return; }
+    CB.de=de; CB.ate=ate; m.fechar(); depois(); };
+}
+
+/* ---------- dica (tooltip) dos gráficos ---------- */
+function dica(html,x,y){
+  let t=$('#cbTip'); if(html==null){ if(t) t.style.display='none'; return; }
+  if(!t){ t=document.createElement('div'); t.id='cbTip'; t.setAttribute('role','tooltip'); document.body.appendChild(t); }
+  t.innerHTML=html; t.style.display='block';
+  const w=t.offsetWidth, h=t.offsetHeight; let l=x+14, tp=y-h-14;
+  if(l+w>innerWidth-8) l=x-w-14; if(l<8) l=8; if(tp<8) tp=y+18; if(tp+h>innerHeight-8) tp=innerHeight-h-8;
+  t.style.left=l+'px'; t.style.top=tp+'px';
+}
+function ligarDicas(root){ $$('[data-tip]',root).forEach(el=>{ const f=e=>dica(esc(el.dataset.tip),e.clientX,e.clientY);
+  el.addEventListener('pointerenter',f); el.addEventListener('pointermove',f); el.addEventListener('pointerdown',f);
+  el.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') dica(null); }); }); }
+document.addEventListener('pointerdown',e=>{ if(!(e.target.closest&&e.target.closest('[data-tip],.pnhit'))) dica(null); },true);
+window.addEventListener('scroll',()=>dica(null),{passive:true});
+
+/* ---------- tela principal ---------- */
 VIEWS.clube=function(){
-  $('#topActs').innerHTML='';
-  $('#main').innerHTML='<div class="bar"><div class="seg" id="cbTabs"><button data-a="assinantes">Assinantes</button><button data-a="planos">Planos</button><button data-a="receb">Recebimentos</button></div></div><div id="cbC"></div>';
-  $$('#cbTabs button').forEach(b=>{ b.classList.toggle('on',b.dataset.a===CB.aba); b.onclick=()=>{ CB.aba=b.dataset.a; VIEWS.clube(); }; });
-  ({assinantes:clubeAssinantes,planos:clubePlanos,receb:clubeReceb})[CB.aba]();
+  cbPer(); $('#topActs').innerHTML=''; dica(null);
+  if(CB.ver){ fichaAssinante(); return; }
+  topBtn(ico('ref'),()=>VIEWS.clube());
+  $('#main').innerHTML=faixaMeses()+'<div id="cbAlerta"></div><div id="cbRes">'+spin+'</div>'+
+    '<div class="bar cbtabs" id="cbBar"><div class="seg" id="cbTabs">'+[['cobrancas','Cobranças'],['contratos','Contratos'],['planos','Planos'],['receb','Recebimentos']].map(([k,t])=>'<button data-a="'+k+'">'+t+'</button>').join('')+'</div>'+
+    '<button class="btn sm" id="cbNovo">'+ico('plus')+'Assinante</button></div><div id="cbC"></div>';
+  ligarFaixa(()=>VIEWS.clube());
+  $$('#cbTabs button').forEach(b=>{ b.classList.toggle('on',b.dataset.a===CB.aba); b.onclick=()=>irAba(b.dataset.a); });
+  $('#cbNovo').onclick=()=>novoAssinante();
+  resumoClube(); abaClube();
 };
-function clubeAssinantes(){
-  topBtn(ico('plus'),()=>editarAssinante(null));
-  $('#cbC').innerHTML='<div id="cbRes"></div><div class="bar"><input class="inp grow" id="aB" placeholder="Buscar nome ou telefone" value="'+esc(CB.busca)+'">'+
-    '<select class="inp" id="aS"><option value="">Todos</option><option value="ativo">Ativos</option><option value="inadimplente">Inadimplentes</option><option value="pausado">Pausados</option><option value="cancelado">Cancelados</option></select>'+
-    '<button class="btn sec sm" id="aImp">'+ico('down')+'Importar lista</button></div><div id="aL">'+spin+'</div>';
-  $('#aS').value=CB.status;
-  let t=null; $('#aB').oninput=e=>{ CB.busca=e.target.value; clearTimeout(t); t=setTimeout(listarAssinantes,350); };
-  $('#aS').onchange=e=>{ CB.status=e.target.value; listarAssinantes(); };
+function irAba(a,rolar){ CB.aba=a; $$('#cbTabs button').forEach(x=>x.classList.toggle('on',x.dataset.a===a)); abaClube();
+  const b=$('#cbBar'); if(rolar&&b) window.scrollTo({top:b.getBoundingClientRect().top+scrollY-74,behavior:'smooth'}); }
+function abaClube(){ ({cobrancas:clubeCobrancas,contratos:clubeContratos,planos:clubePlanos,receb:clubeReceb})[CB.aba](); }
+function atualizarClube(){ if(rotaAtual!=='clube') return; if(CB.ver) fichaAssinante(); else { resumoClube(); abaClube(); } }
+
+async function resumoClube(){
+  const s=++CB.rseq, r=await adm('clube_resumo',cbPer());
+  if(rotaAtual!=='clube'||CB.ver||s!==CB.rseq||!$('#cbRes')) return;
+  if(!r.ok){ $('#cbRes').innerHTML=vazio(esc(msg(r))); return; }
+  CB.res=r;
+  const al=$('#cbAlerta');
+  al.innerHTML=(r.vencidas>0&&CB.alerta)?'<div class="alerta">'+ico('bell')+'<div class="tx"><b>Atenção</b><span>'+(r.vencidas===1?'1 cobrança manual está vencida':r.vencidas+' cobranças manuais estão vencidas')+' e sem recebimento.</span></div>'+
+    '<button class="btn xs sec" id="alVer">Ver</button><button class="icobtn sm" id="alX" aria-label="Fechar aviso">'+ico('x')+'</button></div>':'';
+  if($('#alVer')){ $('#alVer').onclick=()=>{ const h=hojeSP(); CB.de=addD(h,-400); CB.ate=addD(h,-1); CB.aba='cobrancas'; CB.filtro='vencidas'; CB.busca=''; VIEWS.clube(); };
+    $('#alX').onclick=()=>{ CB.alerta=false; al.innerHTML=''; }; }
+  const cards=[cardCobrancas(r),cardUso(r.uso||{},true),cardServicos(r.servicos||[]),'<div class="pnh"><h3>Panorama 12 meses</h3><button class="btn xs ghost" id="pnTab"></button></div><div id="pnBox"></div>'];
+  $('#cbRes').innerHTML='<div class="cbcar" id="cbCar">'+cards.map((h,i)=>'<section class="card" data-i="'+i+'">'+h+'</section>').join('')+'</div>'+
+    '<div class="dots" id="cbDots">'+cards.map((_,i)=>'<button data-i="'+i+'" aria-label="Quadro '+(i+1)+' de 4"></button>').join('')+'<span class="n" id="cbN"></span></div>';
+  $$('#cbRes .cbl[data-f]').forEach(b=>b.onclick=()=>{ CB.filtro=b.dataset.f; irAba('cobrancas',true); });
+  ligarCarrossel(); ligarDicas($('#cbRes')); desenharPanorama();
+}
+function ligarCarrossel(){
+  const car=$('#cbCar'), dots=$$('#cbDots button'); if(!car) return;
+  const larg=()=>(car.firstElementChild.offsetWidth+12)||1;
+  const marcar=()=>{ const i=Math.max(0,Math.min(3,Math.round(car.scrollLeft/larg()))); CB.slide=i; dots.forEach((d,k)=>d.classList.toggle('on',k===i)); const n=$('#cbN'); if(n) n.textContent=(i+1)+'/4'; };
+  dots.forEach(d=>d.onclick=()=>car.scrollTo({left:(+d.dataset.i)*larg(),behavior:'smooth'}));
+  car.addEventListener('scroll',()=>{ dica(null); cancelAnimationFrame(car._r); car._r=requestAnimationFrame(marcar); },{passive:true});
+  if(CB.slide) car.scrollLeft=CB.slide*larg();
+  marcar();
+}
+function cardCobrancas(r){
+  const c=r.cobrancas||{}, tot=num((c.total||{}).valor);
+  const L=[['recebidos','recebidas','Recebidas','grn'],['a_receber','a_receber','A receber','blue'],['vencidos','vencidas','Vencidas','red'],['externas','externas','No Agenda Serviço','cin'],['novos','novos','Novos clientes','ouro']];
+  return '<h3>Cobranças</h3><div class="cbtot"><div class="v">'+brl(tot)+'</div><div class="s">'+((c.total||{}).qtd||0)+' cobrança(s) com vencimento no período</div></div>'+
+    L.map(([k,f,t,cor])=>{ const x=c[k]||{qtd:0,valor:0}, p=tot>0?Math.round(num(x.valor)/tot*100):0;
+      return '<button class="cbl" data-f="'+f+'" aria-label="Ver '+t+'"><div class="cbl1"><span class="dot '+cor+'"></span><span class="nm">'+t+'</span><span class="qt">'+x.qtd+'</span><span class="pc">'+p+'%</span><span class="vl">'+brl(x.valor)+'</span></div>'+
+        '<div class="trk"><i class="'+cor+'" style="width:'+Math.min(100,p)+'%"></i></div></button>'; }).join('')+
+    '<div class="hint">As do Agenda Serviço continuam sendo cobradas lá; aqui é para acompanhar. Toque numa linha para ver a lista.</div>';
+}
+function cardUso(u,geral){
+  const vh=num(u.recebido)>0?[brl(u.valor_hora),'recebido ÷ horas']:(num(u.valor_hora_previsto)>0?[brl(u.valor_hora_previsto),'previsto ÷ horas (nada recebido ainda)']:['—','sem horas no período']);
+  const T=[['Horas de atendimento',hm(u.minutos),'serviços do clube'],['Valor-hora',vh[0],vh[1]],['Atendimentos',u.atendimentos||0,'do clube, já feitos']];
+  if(geral) T.push(['Clientes atendidos',u.clientes||0,'assinantes diferentes'],['Frequência média',num(u.frequencia)?n1(u.frequencia)+'x':'—','visitas por cliente']);
+  T.push(['Retorno médio',u.retorno_dias!=null?'a cada '+n1(u.retorno_dias)+' dias':'—','entre uma visita e outra'],['Recebido',brl(u.recebido),'lançado no período'],['Previsto',brl(u.previsto),'cobranças do período']);
+  if(geral&&u.marcados) T.push(['Ainda marcados',u.marcados,'atendimentos do clube no período']);
+  return (geral?'<h3>Uso do clube</h3>':'')+'<div class="cbgrid">'+T.map(([k,v,s])=>'<div class="cbst"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>').join('')+'</div>';
+}
+function cardServicos(S){
+  if(!S.length) return '<h3>Serviços do clube</h3>'+vazio('Nenhum atendimento do clube feito no período.');
+  const mx=Math.max(1,...S.map(s=>s.qtd));
+  return '<h3>Serviços do clube</h3><div class="sbars">'+S.map(s=>'<div class="sb1" data-tip="'+esc(s.nome+': '+s.qtd+' atendimento(s) · '+hm(s.minutos))+'"><div class="sbt"><span class="nm">'+esc(s.nome)+'</span><span class="q">'+s.qtd+'</span></div>'+
+    '<div class="sbtrk"><i style="width:'+Math.max(2,s.qtd/mx*100)+'%"></i></div></div>').join('')+'</div><div class="hint">Atendimentos do clube já feitos no período, por serviço.</div>';
+}
+
+/* ---------- panorama: 2 gráficos de linha (um eixo cada) + tabela ---------- */
+const PN={ativos:'#8084FF',novos:'#00a888',encerrados:'#e76624',inadimplentes:'#9887ef'};
+function desenharPanorama(){
+  const box=$('#pnBox'), r=CB.res, tb=$('#pnTab'); if(!box||!r) return;
+  const P=r.panorama||[];
+  if(tb){ tb.textContent=CB.tabela?'Ver gráfico':'Ver em tabela'; tb.onclick=()=>{ CB.tabela=!CB.tabela; dica(null); desenharPanorama(); }; }
+  if(CB.tabela){
+    box.innerHTML='<div class="tbw"><table class="tb"><thead><tr><th>Mês</th><th class="n">Ativos</th><th class="n">Novos</th><th class="n">Encerrados</th><th class="n">Inadimpl.</th></tr></thead><tbody>'+
+      P.slice().reverse().map(m=>{ const d=pd(m.mes); return '<tr><td>'+MES3[d.getMonth()]+'/'+String(d.getFullYear()).slice(2)+'</td><td class="n">'+(m.ativos==null?'—':m.ativos)+'</td><td class="n">'+m.novos+'</td><td class="n">'+m.encerrados+'</td><td class="n">'+m.inadimplentes+'</td></tr>'; }).join('')+
+      '</tbody></table></div><div class="hint">"—": antes da lista de assinantes ser importada o total não é conhecido.</div>';
+    return;
+  }
+  box.innerHTML='<div class="pnt">Assinantes ativos</div><div class="pnc" id="pnA"></div>'+
+    '<div class="pnt" style="margin-top:12px">Entradas e saídas</div><div class="leg">'+[['novos','Novos'],['encerrados','Encerrados'],['inadimplentes','Inadimplentes']].map(([k,t])=>'<span><i style="background:'+PN[k]+'"></i>'+t+'</span>').join('')+'</div><div class="pnc" id="pnB"></div>'+
+    '<div class="hint">Novos: primeira cobrança no mês. Inadimplentes: cobrança manual vencida e não paga no fim do mês.</div>';
+  const M=P.map(m=>m.mes);
+  grafLinhas($('#pnA'),M,[{nome:'Ativos',cor:PN.ativos,vals:P.map(m=>m.ativos)}],{h:150,fim:'valor',mr:100,vazio:'Aparece depois que a lista de assinantes for importada (Contratos → Importar lista).'});
+  grafLinhas($('#pnB'),M,[{nome:'Novos',cor:PN.novos,vals:P.map(m=>m.novos)},{nome:'Encerrados',cor:PN.encerrados,vals:P.map(m=>m.encerrados)},{nome:'Inadimplentes',cor:PN.inadimplentes,vals:P.map(m=>m.inadimplentes)}],{h:170,fim:'nome',mr:100});
+}
+function passoY(mx){ const raw=mx/4, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p; return Math.max(1,(f<=1?1:f<=2?2:f<=5?5:10)*p); }
+function grafLinhas(el,meses,series,o){
+  if(!el) return; o=o||{};
+  const vals=series.flatMap(s=>s.vals).filter(v=>v!=null);
+  if(!vals.length){ el.innerHTML='<div class="pnvz">'+esc(o.vazio||'Sem dados ainda.')+'</div>'; return; }
+  const W=Math.max(240,Math.floor(el.clientWidth||300)), H=o.h||160, n=meses.length, SURF='#181415';
+  const st=passoY(Math.max(1,...vals)), ymax=Math.ceil(Math.max(1,...vals)/st)*st;
+  const ml=30, mr=o.mr!=null?o.mr:(o.fim==='nome'?100:34), mt=8, mb=22, pw=W-ml-mr, ph=H-mt-mb, step=pw/Math.max(1,n-1);
+  const X=i=>ml+(n<=1?pw/2:i*step), Y=v=>mt+ph-(v/ymax)*ph;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="img" aria-label="'+esc(series.map(x=>x.nome).join(', '))+' nos últimos 12 meses">';
+  for(let v=0;v<=ymax+1e-9;v+=st){ const y=Y(v).toFixed(1); s+='<line class="gl" x1="'+ml+'" x2="'+(W-mr+6)+'" y1="'+y+'" y2="'+y+'"/><text class="ax" x="'+(ml-7)+'" y="'+(+y+3.5)+'" text-anchor="end">'+n1(v)+'</text>'; }
+  const cada=step<17?3:step<30?2:1;
+  meses.forEach((m,i)=>{ if((n-1-i)%cada) return; const d=pd(m); s+='<text class="ax" x="'+X(i).toFixed(1)+'" y="'+(H-5)+'" text-anchor="middle">'+MES3[d.getMonth()]+(d.getMonth()===0?'/'+String(d.getFullYear()).slice(2):'')+'</text>'; });
+  series.forEach(se=>{ let d='', pen=false; se.vals.forEach((v,i)=>{ if(v==null){ pen=false; return; } d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1); pen=true; });
+    s+='<path d="'+d+'" fill="none" stroke="'+se.cor+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'; });
+  const ends=series.map(se=>{ let i=se.vals.length-1; while(i>=0&&se.vals[i]==null) i--; return i<0?null:{se,i,v:se.vals[i],y:Y(se.vals[i])}; }).filter(Boolean);
+  ends.forEach(e=>{ s+='<circle cx="'+X(e.i).toFixed(1)+'" cy="'+e.y.toFixed(1)+'" r="4" fill="'+e.se.cor+'" stroke="'+SURF+'" stroke-width="2"/>'; });
+  const lab=ends.slice().sort((a,b)=>a.y-b.y); lab.forEach((e,k)=>{ e.ly=e.y; if(k&&e.ly<lab[k-1].ly+14) e.ly=lab[k-1].ly+14; });
+  const sobra=lab.length?lab[lab.length-1].ly-(mt+ph):0; if(sobra>0) lab.forEach(e=>e.ly-=sobra);
+  lab.forEach(e=>{ const x=X(e.i)+10;
+    s+=o.fim==='nome'?'<circle cx="'+(x+3)+'" cy="'+e.ly.toFixed(1)+'" r="3.5" fill="'+e.se.cor+'"/><text class="el" x="'+(x+11)+'" y="'+(e.ly+4).toFixed(1)+'">'+esc(e.se.nome)+'</text>'
+                      :'<text class="el" x="'+x+'" y="'+(e.ly+4).toFixed(1)+'">'+n1(e.v)+'</text>'; });
+  s+='<line class="xh" x1="0" x2="0" y1="'+mt+'" y2="'+(mt+ph)+'" style="display:none"/><g class="hov"></g>';
+  meses.forEach((m,i)=>{ const x0=i===0?0:X(i)-step/2, x1=i===n-1?W:X(i)+step/2; s+='<rect class="pnhit" data-i="'+i+'" x="'+x0.toFixed(1)+'" y="0" width="'+(x1-x0).toFixed(1)+'" height="'+H+'" fill="transparent"/>'; });
+  el.innerHTML=s+'</svg>';
+  const svg=el.firstElementChild, xh=svg.querySelector('.xh'), hov=svg.querySelector('.hov');
+  const mostrar=(i,cx,cy)=>{ const x=X(i).toFixed(1); xh.setAttribute('x1',x); xh.setAttribute('x2',x); xh.style.display='';
+    hov.innerHTML=series.map(se=>se.vals[i]==null?'':'<circle cx="'+x+'" cy="'+Y(se.vals[i]).toFixed(1)+'" r="4.5" fill="'+se.cor+'" stroke="'+SURF+'" stroke-width="2"/>').join('');
+    const d=pd(meses[i]);
+    dica('<b>'+esc(MESES[d.getMonth()]+' de '+d.getFullYear())+'</b>'+series.map(se=>'<div class="r"><span class="dot" style="background:'+se.cor+'"></span>'+esc(se.nome)+'<em>'+(se.vals[i]==null?'—':n1(se.vals[i]))+'</em></div>').join(''),cx,cy); };
+  svg.querySelectorAll('.pnhit').forEach(rc=>{ const i=+rc.dataset.i, f=e=>mostrar(i,e.clientX,e.clientY);
+    rc.addEventListener('pointerenter',f); rc.addEventListener('pointermove',f); rc.addEventListener('pointerdown',f); });
+  svg.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse'){ xh.style.display='none'; hov.innerHTML=''; dica(null); } });
+}
+let cbRz=null; window.addEventListener('resize',()=>{ clearTimeout(cbRz); cbRz=setTimeout(()=>{ if(rotaAtual==='clube'&&!CB.tabela&&$('#pnBox')) desenharPanorama(); },160); });
+
+/* ---------- aba Cobranças ---------- */
+const FILTROS=[['todas','Todas'],['recebidas','Recebidas'],['a_receber','A receber'],['vencidas','Vencidas'],['externas','No Agenda Serviço'],['novos','Novos'],['canceladas','Canceladas']];
+function clubeCobrancas(){
+  $('#cbC').innerHTML='<div class="bar"><input class="inp grow" id="coB" placeholder="Buscar nome ou telefone" value="'+esc(CB.busca)+'"></div><div class="chips" id="coF"></div><div id="coL">'+spin+'</div>';
+  let t=null; $('#coB').oninput=e=>{ CB.busca=e.target.value; clearTimeout(t); t=setTimeout(listarCobrancas,350); };
+  listarCobrancas();
+}
+async function listarCobrancas(){
+  const s=++CB.lseq, per=cbPer(), busca=CB.busca;
+  const r=await adm('cobrancas',{de:per.de,ate:per.ate,busca,filtro:CB.filtro});
+  if(rotaAtual!=='clube'||CB.ver||CB.aba!=='cobrancas'||s!==CB.lseq||!$('#coL')) return;
+  if(!r.ok){ $('#coL').innerHTML=vazio(esc(msg(r))); return; }
+  const n=r.contagem||{};
+  $('#coF').innerHTML=FILTROS.map(([k,t])=>'<button class="pill'+(k===CB.filtro?' on':'')+'" data-f="'+k+'">'+t+' <b>'+(n[k]||0)+'</b></button>').join('');
+  $$('#coF [data-f]').forEach(b=>b.onclick=()=>{ CB.filtro=b.dataset.f; listarCobrancas(); });
+  const on=$('#coF .on'), cf=$('#coF'); if(on&&cf) cf.scrollLeft+=on.getBoundingClientRect().left-cf.getBoundingClientRect().left-30;
+  const G=[]; r.itens.forEach((c,i)=>{ const k=c.vencimento.slice(0,7); let g=G[G.length-1]; if(!g||g.k!==k){ g={k,ii:[],tot:0}; G.push(g); } g.ii.push(i); if(c.status!=='cancelada') g.tot+=num(c.valor); });
+  $('#coL').innerHTML=r.itens.length?G.map(g=>'<div class="mh"><span>'+mesNome(g.k+'-01')+'</span><b>'+brl(g.tot)+'</b></div><div class="list">'+g.ii.map(i=>linhaCob(r.itens[i],i)).join('')+'</div>').join('')+
+      (r.itens.length>=2000?'<div class="hint">Mostrando as 2000 primeiras. Use a busca ou um período menor.</div>':'')
+    :vazio('Nenhuma cobrança'+(CB.filtro!=='todas'?' "'+esc((FILTROS.find(f=>f[0]===CB.filtro)||[])[1]||'')+'"':'')+' com vencimento nesse período'+(busca?' para essa busca':'')+'.');
+  $$('#coL [data-c]').forEach(el=>el.onclick=()=>abrirCobranca(r.itens[+el.dataset.c],atualizarClube));
+}
+function linhaCob(c,i,ficha,prox){
+  const [st,cor]=COB[c.status]||[c.status,'cin'], dc=c.competencia?pd(c.competencia):null;
+  const tit=c.tipo==='avulsa'?(c.descricao||'Cobrança avulsa'):'Mensalidade '+(dc?MES3[dc.getMonth()].toLowerCase()+'/'+dc.getFullYear():'');
+  const quando=c.status==='paga'?'recebida '+ddmm(c.pago_em)+(c.forma_nome?' · '+c.forma_nome:''):c.status==='cancelada'?'cancelada'+(c.descricao&&c.tipo!=='avulsa'?' · '+c.descricao:''):(c.status==='vencida'?'venceu ':'vence ')+ddmm(c.vencimento);
+  return '<div class="it'+(c.status==='cancelada'?' off':'')+(prox?' prox':'')+'" data-c="'+i+'"><span class="tic k-'+cor+'">'+ico(c.status==='paga'?'shieldok':'shield')+'</span>'+
+    '<div class="mn"><div class="t1">'+esc(ficha?tit:(c.nome||'(sem nome)'))+(prox?' <span class="tag blue">Próxima</span>':'')+(c.primeira?' <span class="tag clube">Novo</span>':'')+(!ficha&&c.tipo==='avulsa'?' <span class="tag cin">Avulsa</span>':'')+'</div>'+
+    '<div class="t2">'+esc(ficha?quando:(c.plano||'Clube')+(c.tipo==='avulsa'?' · '+tit:(RECN[c.recorrencia]&&c.recorrencia!=='mensal'?' · '+RECN[c.recorrencia].toLowerCase():'')))+(ficha?'':'<br>'+esc(quando))+'</div></div>'+
+    '<div class="rt2"><b>'+brl(c.valor)+'</b><span class="tag '+cor+'">'+st+'</span></div></div>';
+}
+function abrirCobranca(c,depois){
+  const [st,cor]=COB[c.status]||[c.status,'cin'], dc=c.competencia?pd(c.competencia):null;
+  const ref=c.id?{id:c.id}:{chave:c.chave,competencia:c.competencia};
+  const mens=c.tipo==='mensalidade', fechada=c.status==='paga'||c.status==='cancelada';
+  const tit=mens?'Mensalidade de '+MESES[dc.getMonth()]+'/'+dc.getFullYear():(c.descricao||'Cobrança avulsa');
+  const pronto=t=>{ toast(t,'ok'); m.fechar(); if(depois) depois(); };
+  const m=modal('Cobrança','<div class="cbh"><span class="tic k-'+cor+'">'+ico(c.status==='paga'?'shieldok':'shield')+'</span><div class="mn"><div class="t1">'+esc(c.nome||'(sem nome)')+'</div><div class="t2">'+esc(tit+(c.plano?' · '+c.plano:''))+'</div></div>'+
+      '<div class="rt2"><b>'+brl(c.valor)+'</b><span class="tag '+cor+'">'+st+'</span></div></div>'+
+    '<div class="kv"><span>Vencimento</span><span>'+ddmmyy(c.vencimento)+'</span></div>'+
+    '<div class="kv"><span>Cobrança</span><span>'+esc(mens?cobTxt(c.cobranca,c.recorrencia,c.dia):'Avulsa')+'</span></div>'+
+    (c.primeira?'<div class="kv"><span>Primeira transação</span><span>Sim</span></div>':'')+
+    '<div class="seg" id="cgSeg" style="margin:14px 0 2px"><button data-t="pag" class="on">Pagamento</button><button data-t="dad">Dados</button></div><div id="cgPag"></div><div id="cgDad" hidden></div>');
+  const P=$('#cgPag',m.el), Dd=$('#cgDad',m.el);
+  if(c.status==='paga'){
+    P.innerHTML='<div class="kv"><span>Recebida em</span><span>'+ddmmyy(c.pago_em)+'</span></div><div class="kv"><span>Forma</span><span>'+esc(c.forma_nome||'—')+'</span></div>'+
+      '<div class="acts"><button class="btn red-o" id="cgDes">'+ico('ref')+'Desfazer recebimento</button></div><div class="hint">Desfazer apaga o lançamento em Recebimentos (sai do valor-hora).</div>';
+    $('#cgDes',m.el).onclick=async()=>{ if(!(await confirmar('Desfazer o recebimento de <b>'+brl(c.valor)+'</b> de '+esc(c.nome||'')+'?',[{v:true,t:'Desfazer'},{v:false,t:'Voltar',c:'sec'}]))) return;
+      const r=await adm('cobranca_desfazer',{id:c.id}); if(r.ok) pronto('Recebimento desfeito.'); else toast(msg(r),'er'); };
+  } else if(c.status==='cancelada'){
+    P.innerHTML='<p class="muted" style="line-height:1.5;margin:10px 2px">Cobrança cancelada'+(c.descricao?': '+esc(c.descricao):'')+'.</p><div class="acts"><button class="btn sec" id="cgRe">'+ico('ref')+'Reabrir cobrança</button></div>';
+    $('#cgRe',m.el).onclick=async()=>{ const r=await adm('cobranca_desfazer',{id:c.id}); if(r.ok) pronto('Cobrança reaberta.'); else toast(msg(r),'er'); };
+  } else {
+    const ext=c.status==='externa', hoje=hojeSP();
+    P.innerHTML=(ext?'<div class="hint" style="margin:10px 2px 0">Essa é cobrada pelo Agenda Serviço. Se quiser, marque aqui quando cair, para entrar no valor-hora do clube.</div>':'')+
+      '<div class="row2"><div><label class="lbl">Forma de pagamento</label><select class="inp" id="cgF"><option value="">—</option>'+D.formas.filter(f=>f.ativo!==false).map(f=>'<option>'+esc(f.nome)+'</option>').join('')+'<option'+(ext?' selected':'')+'>'+ASPAY+'</option></select></div>'+
+      '<div><label class="lbl">Data do recebimento</label><input class="inp" type="date" id="cgD" value="'+hoje+'" max="'+hoje+'"></div></div><div class="err" id="cgE"></div>'+
+      '<div class="acts"><button class="btn grn w" id="cgOk">'+ico('check')+'Marcar como recebida</button></div>'+
+      '<h4>WhatsApp</h4>'+waBotoes(c.telefone||c.chave,{primeiro_nome:String(c.nome||'').trim().split(/\s+/)[0],nome:c.nome||'',plano:c.plano||'',valor:brl(c.valor),vencimento:ddmm(c.vencimento),data:ddmm(c.vencimento)},['clube','cobranca']);
+    $('#cgOk',m.el).onclick=async()=>{ const b=$('#cgOk',m.el); ocupado(b,true,'Salvando…');
+      const r=await adm('cobranca_pagar',Object.assign({},ref,{data:$('#cgD',m.el).value||null,forma_nome:$('#cgF',m.el).value||null})); ocupado(b,false);
+      if(r.ok) pronto('Cobrança recebida.'); else $('#cgE',m.el).textContent=msg(r); };
+  }
+  const dis=fechada?' disabled':'';
+  Dd.innerHTML='<div class="row2"><div><label class="lbl">Valor (R$)</label><input class="inp" id="cgV" inputmode="decimal" value="'+vbr(c.valor)+'"'+dis+'></div>'+
+    '<div><label class="lbl">Vencimento</label><input class="inp" type="date" id="cgVe" value="'+c.vencimento+'"'+(mens?' min="'+mesIni(c.competencia)+'" max="'+mesFim(c.competencia)+'"':'')+dis+'></div></div>'+
+    '<label class="lbl">Descrição</label><input class="inp" id="cgX" value="'+esc(c.descricao||'')+'" placeholder="'+(mens?'Mensalidade':'Cobrança avulsa')+'"'+dis+'>'+
+    (mens?'<div class="hint">Na mensalidade o vencimento só muda dentro do mesmo mês. Para mudar todas, edite o contrato.</div>':'')+
+    (fechada?'<div class="hint">'+(c.status==='paga'?'Desfaça o recebimento para editar.':'Reabra a cobrança para editar.')+'</div>'
+      :'<div class="err" id="cgE2"></div><div class="acts"><button class="btn w" id="cgS">Salvar</button></div><div class="acts"><button class="btn red-o" id="cgC">'+ico('x')+'Cancelar cobrança</button></div>');
+  if(!fechada){
+    $('#cgS',m.el).onclick=async()=>{ const b=$('#cgS',m.el); ocupado(b,true,'Salvando…');
+      const r=await adm('cobranca_salvar',Object.assign({},ref,{valor:numIn($('#cgV',m.el).value),vencimento:$('#cgVe',m.el).value||null,descricao:$('#cgX',m.el).value})); ocupado(b,false);
+      if(r.ok) pronto('Cobrança salva.'); else $('#cgE2',m.el).textContent=msg(r); };
+    $('#cgC',m.el).onclick=async()=>{ if(!(await confirmar('Cancelar a cobrança de <b>'+brl(c.valor)+'</b> ('+esc(tit)+')? Ela deixa de contar como a receber ou vencida.',[{v:true,t:'Cancelar cobrança',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
+      const r=await adm('cobranca_cancelar',ref); if(r.ok) pronto('Cobrança cancelada.'); else toast(msg(r),'er'); };
+  }
+  $$('#cgSeg button',m.el).forEach(b=>b.onclick=()=>{ $$('#cgSeg button',m.el).forEach(x=>x.classList.toggle('on',x===b)); P.hidden=b.dataset.t!=='pag'; Dd.hidden=b.dataset.t!=='dad'; });
+}
+
+/* ---------- aba Contratos ---------- */
+function clubeContratos(){
+  const ST=[['','Todos'],['ativo','Ativos'],['inadimplente','Inadimplentes'],['pausado','Pausados'],['cancelado','Encerrados']];
+  $('#cbC').innerHTML='<div class="bar"><input class="inp grow" id="aB" placeholder="Buscar nome ou telefone" value="'+esc(CB.cbusca)+'"><button class="btn sec sm" id="aImp">'+ico('down')+'Importar lista</button></div>'+
+    '<div class="chips" id="aS">'+ST.map(([k,t])=>'<button class="pill'+(k===CB.status?' on':'')+'" data-s="'+k+'" data-t="'+t+'">'+t+'</button>').join('')+'</div><div id="aL">'+spin+'</div>';
+  let t=null; $('#aB').oninput=e=>{ CB.cbusca=e.target.value; clearTimeout(t); t=setTimeout(listarContratos,350); };
+  $$('#aS [data-s]').forEach(b=>b.onclick=()=>{ CB.status=b.dataset.s; $$('#aS [data-s]').forEach(x=>x.classList.toggle('on',x===b)); listarContratos(); });
   $('#aImp').onclick=importarAssinantes;
-  listarAssinantes();
+  listarContratos();
 }
-async function listarAssinantes(){
-  const busca=CB.busca, status=CB.status;
+async function listarContratos(){
+  const s=++CB.lseq, busca=CB.cbusca, status=CB.status;
   const r=await adm('assinantes',{busca,status:status||null});
-  if(rotaAtual!=='clube'||CB.aba!=='assinantes'||busca!==CB.busca||status!==CB.status||!$('#aL')) return;
+  if(rotaAtual!=='clube'||CB.ver||CB.aba!=='contratos'||s!==CB.lseq||!$('#aL')) return;
   if(!r.ok){ $('#aL').innerHTML=vazio(esc(msg(r))); return; }
-  const z=r.resumo||{};
-  $('#cbRes').innerHTML='<div class="kpis"><div class="kpi dest"><div class="k">Ativos</div><div class="v">'+(z.ativos||0)+'</div><div class="s">'+brl(z.mensal)+'/mês (estimado)</div></div>'+
-    '<div class="kpi"><div class="k">Inadimplentes</div><div class="v">'+(z.inadimplentes||0)+'</div></div><div class="kpi"><div class="k">Pausados</div><div class="v">'+(z.pausados||0)+'</div></div><div class="kpi"><div class="k">Cancelados</div><div class="v">'+(z.cancelados||0)+'</div></div></div>';
-  const STA={ativo:'grn',inadimplente:'red',pausado:'amar',cancelado:'cin'};
-  $('#aL').innerHTML=r.itens.length?'<div class="list">'+r.itens.map(a=>'<div class="it'+(a.status==='cancelado'?' off':'')+'" data-a="'+esc(a.chave)+'"><div class="mn"><div class="t1">'+esc(a.nome||'(sem nome)')+'</div>'+
-    '<div class="t2">'+esc(mask(a.telefone||a.chave))+' · '+esc(a.plano||'sem plano')+(a.valor_mensal!=null?' · '+brl(a.valor_mensal):'')+(a.dia_vencimento?' · vence dia '+a.dia_vencimento:'')+(a.clube_7d?' · '+a.clube_7d+' marcado(s) em 7 dias':'')+'</div></div>'+
-    '<span class="tag '+(STA[a.status]||'cin')+'">'+esc(a.status)+'</span></div>').join('')+'</div>':vazio('Nenhum assinante'+(busca||status?' com esse filtro':'')+'.<br><span class="small">Use "Importar lista" para trazer os assinantes do Agenda Serviço.</span>');
-  $$('#aL [data-a]').forEach(el=>el.onclick=()=>editarAssinante(r.itens.find(a=>a.chave===el.dataset.a)));
+  const z=r.resumo||{}, q={'':(z.ativos||0)+(z.inadimplentes||0)+(z.pausados||0)+(z.cancelados||0),ativo:z.ativos||0,inadimplente:z.inadimplentes||0,pausado:z.pausados||0,cancelado:z.cancelados||0};
+  $$('#aS [data-s]').forEach(b=>{ b.innerHTML=esc(b.dataset.t)+' <b>'+q[b.dataset.s]+'</b>'; });
+  $('#aL').innerHTML=r.itens.length?'<div class="hint" style="margin:0 2px 8px">'+brl(z.mensal)+' por mês nos contratos ativos (estimado).</div><div class="list">'+r.itens.map(a=>{ const [st,cor]=STC[a.status]||[a.status,'cin'];
+      return '<div class="it'+(a.status==='cancelado'?' off':'')+'" data-a="'+esc(a.chave)+'"><span class="tic k-'+cor+'">'+ico(a.status==='ativo'?'shieldok':'shield')+'</span><div class="mn"><div class="t1">'+esc(a.nome||'(sem nome)')+'</div>'+
+        '<div class="t2">'+esc((a.plano||'sem plano')+(a.valor_mensal!=null?' · '+valTxt(a.valor_mensal,a.recorrencia):''))+'<br>'+esc(cobTxt(a.cobranca,a.recorrencia,diaDe(a)))+(a.clube_7d?' · '+a.clube_7d+' marcado(s) em 7 dias':'')+'</div></div>'+
+        '<div class="rt2"><span class="tag '+cor+'">'+st+'</span>'+(a.vencidas?'<span class="tag red">'+a.vencidas+' vencida'+(a.vencidas>1?'s':'')+'</span>':'')+'</div></div>'; }).join('')+'</div>'
+    :vazio('Nenhum assinante'+(busca||status?' com esse filtro':'')+'.<br><span class="small">Use "Importar lista" para trazer os assinantes do Agenda Serviço, ou "+ Assinante" para cadastrar um.</span>');
+  $$('#aL [data-a]').forEach(el=>el.onclick=()=>abrirFicha(el.dataset.a));
 }
-function editarAssinante(a){
-  a=a||{status:'ativo'};
-  const m=modal(a.chave?'Assinante':'Novo assinante','<label class="lbl">Nome</label><input class="inp" id="sN" value="'+esc(a.nome||'')+'">'+
-    '<label class="lbl">Telefone</label><input class="inp" id="sT" type="tel" value="'+esc(mask(a.telefone||a.chave||''))+'">'+
-    '<label class="lbl">Plano</label><select class="inp" id="sP"><option value="">—</option>'+D.planos.map(p=>'<option value="'+p.id+'"'+(p.id===a.plano_id?' selected':'')+'>'+esc(p.nome)+' · '+brl(p.preco)+(p.ativo?'':' (inativo)')+'</option>').join('')+'</select>'+
-    '<div class="row3"><div><label class="lbl">Valor (R$)</label><input class="inp" id="sV" inputmode="decimal" placeholder="do plano" value="'+vbr(a.valor)+'"></div>'+
-    '<div><label class="lbl">Vence dia</label><input class="inp" id="sDv" type="number" min="1" max="31" value="'+(a.dia_vencimento||'')+'"></div>'+
-    '<div><label class="lbl">Desde</label><input class="inp" id="sDe" type="date" value="'+(a.desde||'')+'"></div></div>'+
-    '<label class="lbl">Situação</label><select class="inp" id="sS">'+['ativo','inadimplente','pausado','cancelado'].map(s=>'<option'+(s===a.status?' selected':'')+'>'+s+'</option>').join('')+'</select>'+
-    '<div class="hint">Só "ativo" consegue marcar serviços do clube.</div>'+
-    '<label class="lbl">Observações</label><input class="inp" id="sO" value="'+esc(a.obs||'')+'"><div class="err" id="sE"></div>'+
-    '<div class="acts"><button class="btn w" id="sOk">Salvar</button>'+(a.chave?'<button class="btn red-o" id="sDel">'+ico('trash')+'Excluir</button>':'')+'</div>'+
-    (a.chave?'<h4>WhatsApp</h4>'+waBotoes(a.telefone||a.chave,{primeiro_nome:String(a.nome||'').trim().split(/\s+/)[0],plano:a.plano||''},['clube']):''));
-  $('#sT',m.el).oninput=e=>{ e.target.value=mask(e.target.value); };
-  $('#sOk',m.el).onclick=async()=>{ const r=await adm('assinante_salvar',{chave:a.chave||null,nome:$('#sN',m.el).value,telefone:$('#sT',m.el).value,plano_id:$('#sP',m.el).value||null,
-      valor:numIn($('#sV',m.el).value),dia_vencimento:$('#sDv',m.el).value||null,desde:$('#sDe',m.el).value||null,status:$('#sS',m.el).value,obs:$('#sO',m.el).value});
-    if(r.ok){ toast('Assinante salvo.','ok'); m.fechar(); listarAssinantes(); } else $('#sE',m.el).textContent=msg(r); };
-  if(a.chave) $('#sDel',m.el).onclick=async()=>{ if(!(await confirmar('Excluir <b>'+esc(a.nome||a.chave)+'</b> do clube? Ele deixa de conseguir marcar serviços do clube.',[{v:true,t:'Excluir'},{v:false,t:'Voltar',c:'sec'}]))) return;
-    const r=await adm('assinante_remover',{chave:a.chave}); if(r.ok){ toast('Excluído do clube.','ok'); m.fechar(); listarAssinantes(); } else toast(msg(r),'er'); };
+
+/* ---------- ficha do assinante ---------- */
+function abrirFicha(ch){ CB.ver=ch; window.scrollTo(0,0); VIEWS.clube(); }
+async function fichaAssinante(){
+  const ch=CB.ver, s=++CB.fseq, per=cbPer();
+  $('#topActs').innerHTML=''; topBtn(ico('ref'),()=>fichaAssinante());
+  if(!$('#fichaBox')||$('#fichaBox').dataset.ch!==ch) $('#main').innerHTML='<div id="fichaBox" data-ch="'+esc(ch)+'">'+spin+'</div>';
+  const r=await adm('assinante',{chave:ch,de:per.de,ate:per.ate});
+  if(rotaAtual!=='clube'||CB.ver!==ch||s!==CB.fseq) return;
+  if(!r.ok){ if(r.motivo==='assinante'){ CB.ver=null; toast(msg(r),'er'); VIEWS.clube(); } else $('#fichaBox').innerHTML=vazio(esc(msg(r))); return; }
+  const a=r.assinante, [st,cor]=STC[a.status]||[a.status,'cin'], hoje=r.hoje||hojeSP();
+  const C=r.cobrancas||[];
+  let px=-1; C.forEach((c,i)=>{ if((c.status==='aberta'||c.status==='externa')&&c.vencimento>=hoje&&(px<0||c.vencimento<C[px].vencimento)) px=i; });
+  const vars={primeiro_nome:String(a.nome||'').trim().split(/\s+/)[0],nome:a.nome||'',plano:a.plano||'',valor:brl(px>=0?C[px].valor:a.valor_mensal),vencimento:px>=0?ddmm(C[px].vencimento):''};
+  const situ=a.status==='pausado'&&a.pausado_desde?' desde '+ddmmyy(a.pausado_desde):a.status==='cancelado'&&a.cancelado_em?' em '+ddmmyy(a.cancelado_em):'';
+  $('#fichaBox').innerHTML='<div class="fh"><button class="icobtn" id="fVolta" aria-label="Voltar">'+ico('l')+'</button><h2>'+esc(a.nome||'(sem nome)')+'</h2><button class="btn sm sec" id="fEd">Editar</button></div>'+
+    faixaMeses()+
+    '<div class="card ctr"><div class="ch"><h3>Assinatura '+esc((RECN[a.recorrencia]||'Mensal').toLowerCase())+'</h3><span class="vp">'+valTxt(a.valor_mensal,a.recorrencia)+'</span></div>'+
+      '<div class="kv"><span>Plano</span><span>'+esc(a.plano||'—')+(a.valor==null?' <span class="muted small">(preço do plano)</span>':'')+'</span></div>'+
+      '<div class="kv"><span>Cobrança</span><span>'+esc(cobTxt(a.cobranca,a.recorrencia,diaDe(a))+(a.forma_pagamento?' · '+(FPAG[a.forma_pagamento]||a.forma_pagamento):''))+'</span></div>'+
+      '<div class="kv"><span>Primeira transação</span><span>'+(a.importado?'<span class="muted">não informada (lista importada)</span>':a.desde?ddmmyy(a.desde):'—')+'</span></div>'+
+      '<div class="kv"><span>Contrato</span><span>'+(a.qtd_cobrancas?a.cobrancas_feitas+' de '+a.qtd_cobrancas+' cobranças':'Indeterminado')+'</span></div>'+
+      '<div class="kv"><span>Situação</span><span><span class="tag '+cor+'">'+st+'</span>'+esc(situ)+'</span></div>'+
+      '<div class="kv"><span>Telefone</span><span>'+esc(mask(a.telefone||a.chave))+'</span></div>'+
+      (a.clube_7d?'<div class="kv"><span>Clube nos próximos 7 dias</span><span>'+a.clube_7d+' marcado(s)</span></div>':'')+
+      (a.obs?'<div class="kv"><span>Obs.</span><span>'+esc(a.obs)+'</span></div>':'')+'</div>'+
+    '<div class="card"><h3>Uso no período</h3>'+cardUso(r.uso||{},false)+
+      ((r.servicos||[]).length?'<div class="hint" style="margin-top:10px">'+r.servicos.map(x=>esc(x.nome)+': '+x.qtd).join(' · ')+'</div>':'')+'</div>'+
+    '<div class="bar"><div class="seg" id="fTabs"><button data-t="cob" class="on">Cobranças</button><button data-t="at">Atendimentos</button><button data-t="wa">WhatsApp</button></div>'+
+      (a.status!=='cancelado'?'<button class="btn sm sec" id="fAv">'+ico('plus')+'Cobrança avulsa</button>':'')+'</div>'+
+    '<div id="fT"></div>';
+  $('#fVolta').onclick=()=>{ CB.ver=null; VIEWS.clube(); };
+  $('#fEd').onclick=()=>editarContrato(a);
+  if($('#fAv')) $('#fAv').onclick=()=>novaAvulsa(a);
+  ligarFaixa(()=>fichaAssinante());
+  const abas={
+    cob:()=>C.length?'<div class="list">'+C.map((c,i)=>linhaCob(c,i,true,i===px)).join('')+'</div><div class="hint">Cobranças desde o início do contrato (até 2 anos) e as dos próximos 2 meses.</div>':vazio('Nenhuma cobrança ainda.'),
+    at:()=>(r.atendimentos||[]).length?'<div class="list">'+r.atendimentos.map(g=>'<div class="it" data-d="'+g.data+'"><div class="mn"><div class="t1">'+DOWS[dowOf(g.data)]+', '+ddmmyy(g.data)+' · '+esc(g.inicio)+'–'+esc(g.fim)+'</div>'+
+        '<div class="t2">'+esc((g.barbeiro||'')+' · '+(g.servicos||''))+'</div></div><div class="rt2">'+(STL[g.status]||'')+(g.is_clube?'<span class="tag clube">Clube</span>':'')+'</div></div>').join('')+'</div><div class="hint">Os 40 mais recentes. Toque para abrir o dia na agenda.</div>':vazio('Nenhum atendimento ainda.'),
+    wa:()=>'<div class="card">'+waBotoes(a.telefone||a.chave,vars,['clube','cobranca'])+'<div class="hint" style="margin-top:8px">Mensagens prontas do clube. Edite os textos em Mensagens.</div></div>'
+  };
+  const pinta=t=>{ CB.ftab=t; $$('#fTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t)); $('#fT').innerHTML=abas[t]();
+    $$('#fT [data-c]').forEach(el=>el.onclick=()=>abrirCobranca(C[+el.dataset.c],()=>fichaAssinante()));
+    $$('#fT [data-d]').forEach(el=>el.onclick=()=>{ AG.data=el.dataset.d; CB.ver=null; location.hash='#agenda'; }); };
+  $$('#fTabs button').forEach(b=>b.onclick=()=>pinta(b.dataset.t));
+  pinta(abas[CB.ftab]?CB.ftab:'cob');
 }
+function novaAvulsa(a){
+  const m=modal('Cobrança avulsa','<p class="muted small" style="margin:2px 2px 6px;line-height:1.5">Para cobrar de <b>'+esc(a.nome||'')+'</b> algo fora da mensalidade (um serviço extra, uma diferença…).</p>'+
+    '<div class="row2"><div><label class="lbl">Valor (R$)</label><input class="inp" id="avV" inputmode="decimal"></div><div><label class="lbl">Vencimento</label><input class="inp" type="date" id="avD" value="'+hojeSP()+'"></div></div>'+
+    '<label class="lbl">Descrição</label><input class="inp" id="avX" placeholder="Cobrança avulsa"><div class="err" id="avE"></div><div class="acts"><button class="btn w" id="avOk">Criar cobrança</button></div>');
+  $('#avOk',m.el).onclick=async()=>{ const r=await adm('cobranca_salvar',{tipo:'avulsa',chave:a.chave,valor:numIn($('#avV',m.el).value),vencimento:$('#avD',m.el).value||null,descricao:$('#avX',m.el).value});
+    if(r.ok){ toast('Cobrança criada.','ok'); m.fechar(); atualizarClube(); } else $('#avE',m.el).textContent=msg(r); };
+}
+function editarContrato(a){
+  const [st,cor]=STC[a.status]||[a.status,'cin'];
+  const m=modal('Editar contrato','<div style="margin:0 0 4px"><span class="tag '+cor+'">'+(a.status==='ativo'?'Contrato ativo':st)+'</span></div>'+
+    '<label class="lbl">Nome</label><input class="inp" id="eN" value="'+esc(a.nome||'')+'">'+
+    '<label class="lbl">Telefone</label><input class="inp" id="eT" type="tel" value="'+esc(mask(a.telefone||a.chave))+'">'+
+    '<label class="lbl">Plano</label><select class="inp" id="eP"><option value="">—</option>'+D.planos.map(p=>'<option value="'+p.id+'"'+(p.id===a.plano_id?' selected':'')+'>'+esc(p.nome)+' · '+brl(p.preco)+(p.ativo?'':' (inativo)')+'</option>').join('')+'</select>'+
+    '<div class="row2"><div><label class="lbl">Valor (R$)</label><input class="inp" id="eV" inputmode="decimal" placeholder="o do plano" value="'+vbr(a.valor)+'"></div>'+
+      '<div><label class="lbl">Recorrência</label><select class="inp" id="eR">'+Object.entries(RECN).map(([k,t])=>'<option value="'+k+'"'+(k===a.recorrencia?' selected':'')+'>'+t+'</option>').join('')+'</select></div></div>'+
+    '<div class="row2"><div><label class="lbl">Vence todo dia</label><input class="inp" id="eD" type="number" min="1" max="31" value="'+(a.dia_vencimento||'')+'" placeholder="'+(a.desde?pd(a.desde).getDate():'')+'"></div>'+
+      '<div><label class="lbl">Primeira transação</label><input class="inp" id="eDe" type="date" value="'+(a.desde||'')+'"></div></div>'+
+    (a.importado?'<div class="hint">Veio da lista importada: a data real de início não é conhecida. Se souber, coloque aqui.</div>':'')+
+    '<label class="lbl">Forma de cobrança</label><select class="inp" id="eC"><option value="agenda_servico">Pelo Agenda Serviço (AS Pay)</option><option value="manual"'+(a.cobranca==='manual'?' selected':'')+'>Manual (marco aqui quando receber)</option><option disabled>Automática pelo app (em breve)</option></select>'+
+    '<label class="lbl">Forma de pagamento</label><select class="inp" id="eF"><option value="">—</option>'+Object.entries(FPAG).map(([k,t])=>'<option value="'+k+'"'+(k===a.forma_pagamento?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
+    '<label class="lbl">Quantidade de cobranças</label><div class="row2"><label class="chk" style="margin:0"><input type="checkbox" id="eI"'+(a.qtd_cobrancas?'':' checked')+'> Indeterminado</label>'+
+      '<input class="inp" id="eQ" type="number" min="1" max="120" value="'+(a.qtd_cobrancas||12)+'"'+(a.qtd_cobrancas?'':' disabled')+'></div>'+
+    '<label class="lbl">Situação</label><select class="inp" id="eS">'+Object.entries(STC).map(([k,v])=>'<option value="'+k+'"'+(k===a.status?' selected':'')+'>'+v[0]+'</option>').join('')+'</select>'+
+    '<div class="hint">Só "Ativo" consegue marcar serviços do clube.</div>'+
+    '<label class="lbl">Observações</label><input class="inp" id="eO" value="'+esc(a.obs||'')+'"><div class="err" id="eE"></div>'+
+    '<div class="acts"><button class="btn w" id="eOk">Salvar</button></div>'+
+    '<div class="acts">'+(a.status==='pausado'?'<button class="btn sec" data-st="ativo">'+ico('ref')+'Retomar cobranças</button>':a.status!=='cancelado'?'<button class="btn sec" data-st="pausado">'+ico('clock')+'Pausar cobranças</button>':'')+
+      (a.status==='cancelado'?'<button class="btn grn" data-st="ativo">'+ico('check')+'Reativar contrato</button>':'<button class="btn red-o" data-st="cancelado">'+ico('x')+'Encerrar contrato</button>')+
+      '<button class="btn red-o" id="eDel">'+ico('trash')+'Excluir</button></div>');
+  $('#eT',m.el).oninput=e=>{ e.target.value=mask(e.target.value); };
+  $('#eI',m.el).onchange=e=>{ $('#eQ',m.el).disabled=e.target.checked; };
+  const dados=s=>({chave:a.chave,nome:$('#eN',m.el).value,telefone:$('#eT',m.el).value,plano_id:$('#eP',m.el).value||null,valor:numIn($('#eV',m.el).value),
+    recorrencia:$('#eR',m.el).value,dia_vencimento:$('#eD',m.el).value||null,desde:$('#eDe',m.el).value||null,cobranca:$('#eC',m.el).value,
+    forma_pagamento:$('#eF',m.el).value||null,qtd_cobrancas:$('#eI',m.el).checked?null:($('#eQ',m.el).value||null),status:s||$('#eS',m.el).value,obs:$('#eO',m.el).value});
+  const salvar=async(s,b,txt)=>{ ocupado(b,true,'Salvando…'); const r=await adm('assinante_salvar',dados(s)); ocupado(b,false);
+    if(r.ok){ toast(txt||'Contrato salvo.','ok'); m.fechar(); if(CB.ver===a.chave) CB.ver=r.chave; atualizarClube(); } else $('#eE',m.el).textContent=msg(r); };
+  $('#eOk',m.el).onclick=e=>salvar(null,e.currentTarget);
+  const AV={pausado:['Pausar as cobranças de <b>'+esc(a.nome||'')+'</b>? Enquanto pausado não gera cobrança e ele não consegue marcar serviços do clube.','Pausar','Cobranças pausadas.'],
+    cancelado:['Encerrar o contrato de <b>'+esc(a.nome||'')+'</b>? Para de gerar cobrança e ele não consegue mais marcar serviços do clube. Dá para reativar depois.','Encerrar','Contrato encerrado.'],
+    ativo:[null,null,'Contrato ativo de novo.']};
+  $$('[data-st]',m.el).forEach(b=>b.onclick=async()=>{ const s=b.dataset.st, x=AV[s];
+    if(x[0]&&!(await confirmar(x[0],[{v:true,t:x[1],c:s==='cancelado'?'red-o':''},{v:false,t:'Voltar',c:'sec'}]))) return;
+    salvar(s,b,x[2]); });
+  $('#eDel',m.el).onclick=async()=>{ if(!(await confirmar('Excluir <b>'+esc(a.nome||a.chave)+'</b> do clube? Some da lista e deixa de conseguir marcar serviços do clube. Se só parou de pagar, prefira "Encerrar contrato".',[{v:true,t:'Excluir',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    const r=await adm('assinante_remover',{chave:a.chave}); if(r.ok){ toast('Excluído do clube.','ok'); m.fechar(); CB.ver=null; if(rotaAtual==='clube') VIEWS.clube(); } else toast(msg(r),'er'); };
+}
+
+/* ---------- novo assinante: passo a passo ---------- */
+function novoAssinante(){
+  const planos=D.planos.filter(p=>p.ativo);
+  if(!planos.length){ toast('Cadastre um plano antes (aba Planos).','er'); return; }
+  const W={passo:0,nome:'',telefone:'',pl:0,valor:null,cobranca:'agenda_servico',forma:'',desde:hojeSP(),dia:null,diaMexido:false,rec:'mensal',ind:true,qtd:12};
+  const m=modal('Novo assinante','<div class="prog"><i id="wP"></i></div><div id="wC"></div>'), C=$('#wC',m.el);
+  const pinta=()=>{ $('#wP',m.el).style.width=((W.passo+1)/3*100)+'%'; [p0,p1,p2][W.passo](); m.el.querySelector('.sheet').scrollTop=0; };
+  const p0=()=>{
+    C.innerHTML='<div class="wt">O que deseja cadastrar?</div>'+
+      '<button class="opc on" id="wA"><span class="tic k-red">'+ico('star')+'</span><div><div class="t1">Assinante</div><div class="t2">Plano do clube com cobrança recorrente</div></div></button>'+
+      '<button class="opc" disabled><span class="tic k-cin">'+ico('bag')+'</span><div><div class="t1">Venda de pacote</div><div class="t2">Em breve</div></div></button>'+
+      '<div class="acts"><button class="btn w" id="wN">Continuar</button></div>';
+    $('#wA',C).onclick=$('#wN',C).onclick=()=>{ W.passo=1; pinta(); };
+  };
+  const p1=()=>{ const p=planos[W.pl];
+    C.innerHTML='<div class="wt">Informações iniciais</div><label class="lbl">Nome e sobrenome</label><input class="inp" id="wNo" value="'+esc(W.nome)+'" autocomplete="off">'+
+      '<label class="lbl">Telefone (WhatsApp)</label><input class="inp" id="wTe" type="tel" value="'+esc(mask(W.telefone))+'" placeholder="(00) 00000-0000" autocomplete="off"><div id="wSu"></div>'+
+      '<label class="lbl">Plano</label><div class="plsel"><button class="icobtn" id="wPa" aria-label="Plano anterior">'+ico('l')+'</button><div class="pc"><b>'+esc(p.nome)+'</b><span>'+brl(p.preco)+' · '+(W.pl+1)+' de '+planos.length+'</span></div><button class="icobtn" id="wPp" aria-label="Próximo plano">'+ico('r')+'</button></div>'+
+      '<label class="lbl">Valor da cobrança (R$)</label><input class="inp" id="wVa" inputmode="decimal" value="'+vbr(W.valor??p.preco)+'"><div class="hint">Já vem com o preço do plano. Mude só se esse assinante paga diferente.</div>'+
+      '<div class="err" id="wE"></div><div class="acts"><button class="btn sec" id="wV">Voltar</button><button class="btn" id="wN">Continuar</button></div>';
+    const guarda=()=>{ W.nome=$('#wNo',C).value; W.telefone=$('#wTe',C).value; const v=numIn($('#wVa',C).value); W.valor=(v!=null&&v!==Number(planos[W.pl].preco))?v:null; };
+    let tm=null, sq=0;
+    const sugerir=()=>{ clearTimeout(tm); tm=setTimeout(async()=>{ const box=$('#wSu',C); if(!box) return;
+      const d=dig($('#wTe',C).value), q=d.length>=4?d:$('#wNo',C).value.trim(); if(q.length<3){ box.innerHTML=''; return; }
+      const s=++sq, r=await adm('clientes',{busca:q}); if(s!==sq||!$('#wSu',C)) return;
+      const it=((r&&r.itens)||[]).slice(0,5);
+      box.innerHTML=it.length?'<div class="sug">'+it.map((c,i)=>'<button data-i="'+i+'"><span class="mn">'+esc(c.nome||'(sem nome)')+' <span class="muted small">'+esc(mask(c.telefone||c.chave))+'</span></span>'+(c.assinante?'<span class="tag clube">já é assinante</span>':'')+'</button>').join('')+'</div>':'';
+      $$('#wSu [data-i]',C).forEach(b=>b.onclick=()=>{ const c=it[+b.dataset.i]; $('#wNo',C).value=c.nome||''; $('#wTe',C).value=mask(c.telefone||c.chave); box.innerHTML=''; }); },300); };
+    $('#wTe',C).oninput=e=>{ e.target.value=mask(e.target.value); sugerir(); };
+    $('#wNo',C).oninput=sugerir;
+    $('#wPa',C).onclick=()=>{ guarda(); W.pl=(W.pl-1+planos.length)%planos.length; p1(); };
+    $('#wPp',C).onclick=()=>{ guarda(); W.pl=(W.pl+1)%planos.length; p1(); };
+    $('#wV',C).onclick=()=>{ guarda(); W.passo=0; pinta(); };
+    $('#wN',C).onclick=()=>{ guarda(); const e=$('#wE',C), d=dig(W.telefone).replace(/^55(?=\d{10,11}$)/,'');
+      if(W.nome.trim().length<2){ e.textContent='O nome é obrigatório.'; return; }
+      if(d.length<10||d.length>11){ e.textContent='Telefone inválido: coloque DDD + número.'; return; }
+      W.passo=2; pinta(); };
+  };
+  const p2=()=>{ if(!W.diaMexido&&W.desde) W.dia=pd(W.desde).getDate();
+    C.innerHTML='<div class="wt">Forma de cobrança</div>'+
+      '<button class="opc'+(W.cobranca==='agenda_servico'?' on':'')+'" data-c="agenda_servico"><span class="tic k-blue">'+ico('globe')+'</span><div><div class="t1">Pelo Agenda Serviço (AS Pay)</div><div class="t2">Continua cobrando lá. Aqui fica para acompanhar.</div></div></button>'+
+      '<button class="opc'+(W.cobranca==='manual'?' on':'')+'" data-c="manual"><span class="tic k-grn">'+ico('cash')+'</span><div><div class="t1">Manual</div><div class="t2">Você recebe (Pix, dinheiro…) e marca aqui como recebida.</div></div></button>'+
+      '<button class="opc" disabled><span class="tic k-cin">'+ico('zap')+'</span><div><div class="t1">Automática pelo app</div><div class="t2">Em breve (cartão e Pix recorrente).</div></div></button>'+
+      '<label class="lbl">Forma de pagamento</label><select class="inp" id="wFp"><option value="">—</option>'+Object.entries(FPAG).map(([k,t])=>'<option value="'+k+'"'+(k===W.forma?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
+      '<div class="row2"><div><label class="lbl">Primeira cobrança</label><input class="inp" type="date" id="wDe" value="'+W.desde+'"></div><div><label class="lbl">Vence todo dia</label><input class="inp" type="number" min="1" max="31" id="wDi" value="'+(W.dia||'')+'"></div></div>'+
+      '<div class="hint">Data passada: as cobranças desde lá aparecem para você marcar como recebidas.</div>'+
+      '<label class="lbl">Recorrência</label><select class="inp" id="wRe">'+Object.entries(RECN).map(([k,t])=>'<option value="'+k+'"'+(k===W.rec?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
+      '<label class="lbl">Quantidade de cobranças</label><label class="chk"><input type="checkbox" id="wIn"'+(W.ind?' checked':'')+'> Contrato indeterminado (cobra até encerrar)</label>'+
+      '<div class="qty" id="wQ"'+(W.ind?' hidden':'')+'><button class="icobtn sm" id="wQm" aria-label="Menos">'+ico('minus')+'</button><input type="range" min="1" max="24" id="wQr" value="'+W.qtd+'" aria-label="Quantidade de cobranças"><button class="icobtn sm" id="wQp" aria-label="Mais">'+ico('plus')+'</button><span class="q" id="wQn">'+W.qtd+'</span></div>'+
+      '<div class="err" id="wE"></div><div class="acts"><button class="btn sec" id="wV">Voltar</button><button class="btn grn" id="wOk">'+ico('check')+'Concluir</button></div>';
+    $$('[data-c]',C).forEach(b=>b.onclick=()=>{ W.cobranca=b.dataset.c; $$('[data-c]',C).forEach(x=>x.classList.toggle('on',x===b)); });
+    $('#wFp',C).onchange=e=>{ W.forma=e.target.value; };
+    $('#wDe',C).onchange=e=>{ W.desde=e.target.value; if(!W.diaMexido&&W.desde){ W.dia=pd(W.desde).getDate(); $('#wDi',C).value=W.dia; } };
+    $('#wDi',C).oninput=e=>{ W.dia=+e.target.value||null; W.diaMexido=true; };
+    $('#wRe',C).onchange=e=>{ W.rec=e.target.value; };
+    $('#wIn',C).onchange=e=>{ W.ind=e.target.checked; $('#wQ',C).hidden=W.ind; };
+    const q=v=>{ W.qtd=Math.max(1,Math.min(24,v)); $('#wQr',C).value=W.qtd; $('#wQn',C).textContent=W.qtd; };
+    $('#wQr',C).oninput=e=>q(+e.target.value); $('#wQm',C).onclick=()=>q(W.qtd-1); $('#wQp',C).onclick=()=>q(W.qtd+1);
+    $('#wV',C).onclick=()=>{ W.passo=1; pinta(); };
+    $('#wOk',C).onclick=async()=>{ const e=$('#wE',C);
+      if(!W.desde){ e.textContent='Escolha a data da primeira cobrança.'; return; }
+      if(!W.dia||W.dia<1||W.dia>31){ e.textContent=MOT.dia_vencimento; return; }
+      const b=$('#wOk',C); ocupado(b,true,'Salvando…');
+      const r=await adm('assinante_salvar',{novo:true,nome:W.nome.trim(),telefone:W.telefone,plano_id:planos[W.pl].id,valor:W.valor,cobranca:W.cobranca,forma_pagamento:W.forma||null,
+        desde:W.desde,dia_vencimento:W.dia,recorrencia:W.rec,qtd_cobrancas:W.ind?null:W.qtd,status:'ativo'});
+      ocupado(b,false);
+      if(!r.ok){ e.textContent=msg(r); return; }
+      m.fechar(); toast('Assinante cadastrado.','ok'); CB.ftab='cob';
+      if(rotaAtual==='clube'){ CB.ver=r.chave; window.scrollTo(0,0); VIEWS.clube(); } else { CB.abrir=r.chave; location.hash='#clube'; } };
+  };
+  pinta();
+}
+
+/* ---------- importar lista ---------- */
+function lerData(x){ let m=/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(x); if(m){ const y=m[3].length===2?'20'+m[3]:m[3]; return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'); }
+  m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(x); return m?x:null; }
 function lerLinhas(txt){
   const out=[];
   String(txt||'').split(/\r?\n/).forEach(l=>{
@@ -1309,36 +1852,43 @@ function lerLinhas(txt){
     p=p.map(x=>x.trim()).filter(x=>x!=='');
     const tel=p.find(x=>{ const n=dig(x).length; return n>=10&&n<=13&&/^[\d\s()+.-]+$/.test(x); })||'';
     if(!tel&&/nome|telefone|celular/i.test(l)) return;
-    const resto=p.filter(x=>x!==tel);
+    const dt=p.find(x=>lerData(x));
+    const resto=p.filter(x=>x!==tel&&x!==dt);
     const valor=resto.map(x=>/\d/.test(x)&&/^(R\$)?\s*[\d.,]+$/.test(x)?numIn(x):null).find(v=>v!=null&&v>0);
     const textos=resto.filter(x=>!/^(R\$)?\s*[\d.,]+$/.test(x));
-    out.push({nome:textos[0]||'',telefone:tel,plano:textos[1]||'',valor:valor??null});
+    const o={nome:textos[0]||'',telefone:tel,plano:textos[1]||'',valor:valor??null}; if(dt) o.desde=lerData(dt);
+    out.push(o);
   });
   return out;
 }
 function importarAssinantes(){
-  const m=modal('Importar assinantes','<p class="muted" style="margin:2px 0 8px;line-height:1.5">Cole a lista, uma pessoa por linha: <b>nome; telefone; plano</b>. Pode colar direto de uma planilha. O plano é reconhecido pelo nome (ex.: "CABELO + BARBA CLUBE").</p>'+
-    '<textarea class="inp" id="iT" style="min-height:180px" placeholder="João da Silva; (35) 99999-0000; CABELO CLUBE"></textarea>'+
-    '<div class="hint" id="iP"></div><label class="chk"><input type="checkbox" id="iD"> Cancelar quem NÃO está nesta lista (use quando colar a lista completa)</label>'+
+  const m=modal('Importar assinantes','<p class="muted" style="margin:2px 0 8px;line-height:1.5">Cole a lista, uma pessoa por linha: <b>nome; telefone; plano; data de início</b> (a data é opcional). Pode colar direto de uma planilha. O plano é reconhecido pelo nome (ex.: "CABELO + BARBA CLUBE").</p>'+
+    '<textarea class="inp" id="iT" style="min-height:180px" placeholder="João da Silva; (35) 99999-0000; CABELO CLUBE; 10/03/2025"></textarea>'+
+    '<div class="hint" id="iP"></div><div class="hint">Sem a data de início, o assinante entra como "importado": não conta como novo no mês e a cobrança segue o dia de vencimento.</div>'+
+    '<label class="chk"><input type="checkbox" id="iD"> Encerrar quem NÃO está nesta lista (use quando colar a lista completa)</label>'+
     '<div class="err" id="iE"></div><div class="acts"><button class="btn w" id="iOk">Importar</button></div>');
-  const prev=()=>{ const ls=lerLinhas($('#iT',m.el).value); const ok=ls.filter(x=>dig(x.telefone).length>=10).length;
-    $('#iP',m.el).innerHTML=ls.length?(ok+' linha(s) com telefone válido'+(ls.length-ok?' · '+(ls.length-ok)+' sem telefone':'')+(ls[0]?'<br>1ª linha: '+esc(ls[0].nome)+' · '+esc(ls[0].telefone)+' · '+esc(ls[0].plano||'sem plano'):'')):''; };
+  const prev=()=>{ const ls=lerLinhas($('#iT',m.el).value), ok=ls.filter(x=>dig(x.telefone).length>=10).length, cd=ls.filter(x=>x.desde).length;
+    $('#iP',m.el).innerHTML=ls.length?(ok+' linha(s) com telefone válido'+(ls.length-ok?' · '+(ls.length-ok)+' sem telefone':'')+(cd?' · '+cd+' com data de início':'')+
+      (ls[0]?'<br>1ª linha: '+esc(ls[0].nome)+' · '+esc(ls[0].telefone)+' · '+esc(ls[0].plano||'sem plano')+(ls[0].desde?' · desde '+ddmmyy(ls[0].desde):''):'')):''; };
   $('#iT',m.el).oninput=prev;
   $('#iOk',m.el).onclick=async()=>{
     const ls=lerLinhas($('#iT',m.el).value); if(!ls.length){ $('#iE',m.el).textContent=MOT.linhas; return; }
     const des=$('#iD',m.el).checked;
-    if(des&&!(await confirmar('Quem não estiver nesta lista será CANCELADO no clube. Confirma que é a lista completa?'))) return;
+    if(des&&!(await confirmar('Quem não estiver nesta lista terá o contrato ENCERRADO no clube. Confirma que é a lista completa?'))) return;
     const b=$('#iOk',m.el); ocupado(b,true,'Importando…');
     const r=await adm('assinantes_importar',{linhas:ls,desativar_ausentes:des}); ocupado(b,false);
-    if(r.ok){ m.fechar(); await confirmar('Importação concluída:<br>• '+r.inseridos+' novo(s)<br>• '+r.atualizados+' atualizado(s)<br>• '+r.desativados+' cancelado(s)'+(r.invalidos&&r.invalidos.length?'<br>• '+r.invalidos.length+' linha(s) ignorada(s): '+esc(r.invalidos.slice(0,5).join(' | ')):''),[{v:true,t:'OK'}]); listarAssinantes(); }
+    if(r.ok){ m.fechar(); await confirmar('Importação concluída:<br>• '+r.inseridos+' novo(s)<br>• '+r.atualizados+' atualizado(s)<br>• '+r.desativados+' encerrado(s)'+(r.invalidos&&r.invalidos.length?'<br>• '+r.invalidos.length+' linha(s) ignorada(s): '+esc(r.invalidos.slice(0,5).join(' | ')):''),[{v:true,t:'OK'}]); atualizarClube(); }
     else $('#iE',m.el).textContent=msg(r);
   };
 }
+
+/* ---------- aba Planos ---------- */
 function clubePlanos(){
-  topBtn(ico('plus'),()=>editarPlano(null));
   const svc=id=>(serv(id)||{}).nome||'?';
-  $('#cbC').innerHTML=D.planos.length?'<div class="list">'+D.planos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><div class="mn"><div class="t1">'+esc(p.nome)+(p.visivel==='link'?' <span class="tag cin">Só com link</span>':'')+'</div>'+
-    '<div class="t2">'+((p.servicos||[]).length?(p.servicos||[]).map(svc).map(esc).join(' · '):'Todos os serviços do clube')+'</div></div><div class="rt">'+brl(p.preco)+'</div></div>').join('')+'</div>':vazio('Nenhum plano.');
+  $('#cbC').innerHTML='<div class="bar"><span class="muted small grow">O assinante só marca os serviços do clube incluídos no plano dele.</span><button class="btn sm" id="plNovo">'+ico('plus')+'Plano</button></div>'+
+    (D.planos.length?'<div class="list">'+D.planos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><span class="tic k-red">'+ico('star')+'</span><div class="mn"><div class="t1">'+esc(p.nome)+(p.visivel==='link'?' <span class="tag cin">Só com link</span>':'')+(p.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
+      '<div class="t2">'+((p.servicos||[]).length?(p.servicos||[]).map(svc).map(esc).join(' · '):'Todos os serviços do clube')+'</div></div><div class="rt">'+brl(p.preco)+'<div class="muted small" style="font-weight:600">por mês</div></div></div>').join('')+'</div>':vazio('Nenhum plano.'));
+  $('#plNovo').onclick=()=>editarPlano(null);
   $$('#cbC [data-p]').forEach(el=>el.onclick=()=>editarPlano(D.planos.find(p=>p.id===el.dataset.p)));
 }
 function editarPlano(p){
@@ -1355,27 +1905,31 @@ function editarPlano(p){
       servicos:$$('[data-s]:checked',m.el).map(c=>c.dataset.s),descricao:$('#pD',m.el).value,ativo:$('#pA',m.el).checked});
     if(r.ok){ toast('Plano salvo.','ok'); m.fechar(); await carregarDados(); refazer('clube'); } else $('#pE',m.el).textContent=msg(r); };
 }
+
+/* ---------- aba Recebimentos ---------- */
 async function clubeReceb(){
-  if(!CB.de){ const h=hojeSP(); CB.de=h.slice(0,8)+'01'; CB.ate=h; }
-  topBtn(ico('plus'),()=>novoReceb());
-  $('#cbC').innerHTML='<p class="muted small" style="margin:0 2px 10px;line-height:1.5">Lance aqui o que entrou do clube (por assinante ou o total do mês). Esse valor é a base do <b>valor-hora</b> do clube no Relatório.</p>'+
-    '<div class="bar"><input class="inp" type="date" id="rDe" value="'+CB.de+'"><span class="muted">até</span><input class="inp" type="date" id="rAte" value="'+CB.ate+'"></div><div id="rL">'+spin+'</div>';
-  $('#rDe').onchange=e=>{ CB.de=e.target.value; VIEWS.clube(); }; $('#rAte').onchange=e=>{ CB.ate=e.target.value; VIEWS.clube(); };
-  const r=await adm('clube_receb',{de:CB.de,ate:CB.ate});
-  if(rotaAtual!=='clube'||CB.aba!=='receb'||!$('#rL')) return;
+  const s=++CB.lseq, per=cbPer();
+  $('#cbC').innerHTML='<div class="bar"><span class="muted small grow" style="line-height:1.5">O que entrou do clube no período: é a base do <b>valor-hora</b>. Cobrança marcada como recebida entra aqui sozinha.</span><button class="btn sm" id="rNovo">'+ico('plus')+'Lançar</button></div><div id="rL">'+spin+'</div>';
+  $('#rNovo').onclick=()=>novoReceb();
+  const r=await adm('clube_receb',per);
+  if(rotaAtual!=='clube'||CB.ver||CB.aba!=='receb'||s!==CB.lseq||!$('#rL')) return;
   if(!r.ok){ $('#rL').innerHTML=vazio(esc(msg(r))); return; }
-  $('#rL').innerHTML='<div class="kpis"><div class="kpi dest"><div class="k">Recebido do clube</div><div class="v">'+brl(r.total)+'</div><div class="s">'+r.itens.length+' lançamento(s)</div></div></div>'+
-    (r.itens.length?'<div class="list">'+r.itens.map(x=>'<div class="it" data-r="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.assinante||x.descricao||'Recebimento do clube')+'</div><div class="t2">'+ddmmyy(x.data)+(x.forma_nome?' · '+esc(x.forma_nome):'')+(x.assinante&&x.descricao?' · '+esc(x.descricao):'')+'</div></div><div class="rt">'+brl(x.valor)+'</div></div>').join('')+'</div>':vazio('Nada lançado nesse período.'));
-  $$('#rL [data-r]').forEach(el=>el.onclick=async()=>{ if(!(await confirmar('Apagar esse lançamento?',[{v:true,t:'Apagar'},{v:false,t:'Voltar',c:'sec'}]))) return; const x=await adm('clube_receb_remover',{id:el.dataset.r}); if(x.ok){ toast('Apagado.','ok'); refazer('clube'); } else toast(msg(x),'er'); });
+  $('#rL').innerHTML='<div class="kpis"><div class="kpi dest"><div class="k">Recebido do clube</div><div class="v">'+brl(r.total)+'</div><div class="s">'+r.itens.length+' lançamento(s) · '+ddmmyy(r.de)+' a '+ddmmyy(r.ate)+'</div></div></div>'+
+    (r.itens.length?'<div class="list">'+r.itens.map(x=>'<div class="it" data-r="'+x.id+'"'+(x.cobranca?' data-v="1"':'')+'><span class="tic k-grn">'+ico('cash')+'</span><div class="mn"><div class="t1">'+esc(x.assinante||x.descricao||'Recebimento do clube')+(x.cobranca?' <span class="tag blue">Cobrança</span>':'')+'</div>'+
+      '<div class="t2">'+ddmmyy(x.data)+(x.forma_nome?' · '+esc(x.forma_nome):'')+(x.assinante&&x.descricao?' · '+esc(x.descricao):'')+'</div></div><div class="rt">'+brl(x.valor)+'</div></div>').join('')+'</div>':vazio('Nada lançado nesse período.'));
+  $$('#rL [data-r]').forEach(el=>el.onclick=async()=>{
+    if(el.dataset.v){ await confirmar('Esse recebimento veio de uma cobrança. Para desfazer, abra a cobrança (aba Cobranças) e toque em "Desfazer recebimento".',[{v:true,t:'Entendi'}]); return; }
+    if(!(await confirmar('Apagar esse lançamento?',[{v:true,t:'Apagar',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    const x=await adm('clube_receb_remover',{id:el.dataset.r}); if(x.ok){ toast('Apagado.','ok'); atualizarClube(); } else toast(msg(x),'er'); });
 }
 function novoReceb(){
   const m=modal('Recebimento do clube','<div class="row2"><div><label class="lbl">Data</label><input class="inp" type="date" id="nD" value="'+hojeSP()+'"></div><div><label class="lbl">Valor (R$)</label><input class="inp" id="nV" inputmode="decimal"></div></div>'+
     '<label class="lbl">Telefone do assinante (opcional)</label><input class="inp" id="nT" type="tel" placeholder="vazio = total do período">'+
-    '<label class="lbl">Forma</label><select class="inp" id="nF"><option value="">—</option>'+D.formas.map(f=>'<option>'+esc(f.nome)+'</option>').join('')+'<option>Agenda Serviço / AS Pay</option></select>'+
-    '<label class="lbl">Descrição</label><input class="inp" id="nX" placeholder="Ex.: Total do clube de dezembro"><div class="err" id="nE"></div><div class="acts"><button class="btn w" id="nOk">Lançar</button></div>');
+    '<label class="lbl">Forma</label><select class="inp" id="nF"><option value="">—</option>'+D.formas.filter(f=>f.ativo!==false).map(f=>'<option>'+esc(f.nome)+'</option>').join('')+'<option>'+ASPAY+'</option></select>'+
+    '<label class="lbl">Descrição</label><input class="inp" id="nX" placeholder="Ex.: Total do clube de dezembro"><div class="hint">Para quem tem cobrança manual, prefira marcar a cobrança como recebida (aba Cobranças).</div><div class="err" id="nE"></div><div class="acts"><button class="btn w" id="nOk">Lançar</button></div>');
   $('#nT',m.el).oninput=e=>{ e.target.value=mask(e.target.value); };
   $('#nOk',m.el).onclick=async()=>{ const r=await adm('clube_receb_salvar',{data:$('#nD',m.el).value,valor:numIn($('#nV',m.el).value),telefone:$('#nT',m.el).value,forma_nome:$('#nF',m.el).value,descricao:$('#nX',m.el).value});
-    if(r.ok){ toast('Lançado.','ok'); m.fechar(); refazer('clube'); } else $('#nE',m.el).textContent=msg(r); };
+    if(r.ok){ toast('Lançado.','ok'); m.fechar(); atualizarClube(); } else $('#nE',m.el).textContent=msg(r); };
 }
 
 /* =====================================================================
@@ -1627,7 +2181,7 @@ VIEWS.bloqueios=async function(){
    ===================================================================== */
 VIEWS.templates=function(){
   $('#topActs').innerHTML=''; topBtn(ico('plus'),()=>editarTemplate(null));
-  $('#main').innerHTML='<p class="muted small" style="margin:0 2px 10px;line-height:1.5">Mensagens prontas para o WhatsApp (botões no agendamento, fila, clientes e clube). Variáveis: <b>{primeiro_nome} {dia_semana} {data} {hora} {barbeiro} {servicos} {quando} {plano}</b>.</p>'+
+  $('#main').innerHTML='<p class="muted small" style="margin:0 2px 10px;line-height:1.5">Mensagens prontas para o WhatsApp (botões no agendamento, fila, clientes e clube). Variáveis: <b>{primeiro_nome} {dia_semana} {data} {hora} {barbeiro} {servicos} {quando} {plano}</b>. Nas cobranças do clube também: <b>{valor} {vencimento}</b>.</p>'+
     '<div class="list">'+D.templates.map(t=>'<div class="it'+(t.ativo===false?' off':'')+'" data-t="'+t.id+'"><div class="mn"><div class="t1">'+esc(t.nome)+'</div><div class="t2">'+esc(t.texto)+'</div></div></div>').join('')+'</div>';
   $$('#main [data-t]').forEach(el=>el.onclick=()=>editarTemplate(D.templates.find(t=>t.id===el.dataset.t)));
 };

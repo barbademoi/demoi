@@ -35,7 +35,7 @@ begin
   -- dados
   r := tt('dados');
   perform chk('dados', (r->>'ok')::boolean and jsonb_array_length(r->'barbeiros')=8 and jsonb_array_length(r->'servicos')=10
-     and jsonb_array_length(r->'formas')=4 and jsonb_array_length(r->'planos')=4 and jsonb_array_length(r->'templates')=6,
+     and jsonb_array_length(r->'formas')=4 and jsonb_array_length(r->'planos')=4 and jsonb_array_length(r->'templates')=7,
      jsonb_build_object('b',jsonb_array_length(r->'barbeiros'),'s',jsonb_array_length(r->'servicos'),'hor',r->'barbeiros'->0->'horarios'->0));
   r := tt('metrics'); perform chk('metrics', (r->>'ok')::boolean, r);
 
