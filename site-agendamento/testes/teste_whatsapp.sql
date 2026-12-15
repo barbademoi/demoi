@@ -1,5 +1,5 @@
 \set QUIET on
--- ===== WhatsApp automático (012): fila, envio, respostas, cobrança e permissões =====
+-- ===== WhatsApp automático (012 e 013): fila, envio, respostas, cobrança e permissões =====
 -- Cada passo é uma transação separada, como no painel e no site de verdade.
 -- O pg_net aqui é de mentira (stub.sql): o pedido fica em net.pedidos e a
 -- resposta da Z-API é escrita à mão em net._http_response.
@@ -372,12 +372,18 @@ select chk('wa: resposta ao VOLTAR', (tw_u('resp:IN-7')).texto = 'Pronto, Pedro!
 select chk('wa: ... e sai', tw_sai((tw_u('resp:IN-7')).id, 'MSG-R7') = 'enviado');
 select tw_in('11111@lid', 'SAIR', 'IN-8');
 select tw_in('11111@lid', '1', 'IN-8B');
-select chk('wa: SAIR de quem não conhecemos fica "sem dono" para a equipe ver; "1" não', (tw_ent('IN-8')).resultado = 'sem_dono'
-  and (tw_ent('IN-8')).chave is null and (tw_ent('IN-8B')).id is null
+select chk('wa: modo de teste: SAIR de quem não conhecemos não é gravado (nem o nome); "1" também não',
+  (tw_ent('IN-8')).id is null and (tw_ent('IN-8B')).id is null
   and not exists(select 1 from ag_wa_saida where unico in ('resp:IN-8','resp:IN-8B')));
 select tw_in('5511900000302', '1', 'IN-9');
 select chk('wa: "1" de quem não recebeu nada nosso não é gravado (nem o número)', (tw_ent('IN-9')).id is null
   and (tw_k('1100000302')).chave is null);
+-- celular pessoal conectado para testar: as conversas pessoais ficam de fora
+select tw_in('5511900000302', 'SAIR', 'IN-9S');
+select tw_in('5511900000302', 'pare', 'IN-9P');
+select chk('wa: modo de teste: SAIR/pare de número que não é de teste é ignorado (nada gravado, nada respondido)',
+  (tw_ent('IN-9S')).id is null and (tw_ent('IN-9P')).id is null and (tw_k('1100000302')).chave is null
+  and not exists(select 1 from ag_wa_saida where unico in ('resp:IN-9S','resp:IN-9P')));
 
 -- ---------------------------------------------------------------- 12) falhas da Z-API
 insert into wv select 'c1', (tw_ag('Ana Zap', '11900000305', 'Saulo', tw_dia(0), '18:00')->'criados'->0->>'id')::uuid;
@@ -518,7 +524,23 @@ select chk('wa: ligado de verdade → o site avisa o cliente', (select wa_aviso_
 select chk('wa: ligar refaz os lembretes (sem confirmação)',
   (select count(*) from ag_wa_saida where ref_id = tw('d1') and status = 'pendente' and tipo like 'lembrete%') = 2
   and not exists(select 1 from ag_wa_saida where ref_id = tw('d1') and tipo = 'confirmacao'));
+select tw_in('22222@lid', 'SAIR', 'IN-P1');
+select tw_in('22222@lid', '1', 'IN-P1B');
+select chk('wa: fora do modo de teste, SAIR de quem não conhecemos fica "sem dono" para a equipe ver; "1" não',
+  (tw_ent('IN-P1')).resultado = 'sem_dono' and (tw_ent('IN-P1')).chave is null and (tw_ent('IN-P1B')).id is null
+  and not exists(select 1 from ag_wa_saida where unico in ('resp:IN-P1','resp:IN-P1B')));
+select tw_in('5511900000300', 'SAIR', 'IN-P2');
+select chk('wa: fora do modo de teste, SAIR de qualquer número vale e tem resposta', (tw_k('1100000300')).sair
+  and (tw_ent('IN-P2')).resultado = 'sair' and (tw_u('resp:IN-P2')).telefone = '5511900000300', to_jsonb(tw_k('1100000300')));
+insert into wv select 'p3', (tw_ag('Zap Real', '11900000309', 'Saulo', tw_dia(2), '11:00')->'criados'->0->>'id')::uuid;
+select chk('wa: fora do modo de teste a confirmação vai para o cliente', tw_sai((tw_msg(tw('p3'), 'confirmacao')).id, 'MSG-P3') = 'enviado');
 select chk('wa: voltar ao modo de teste', (tt('wa_salvar', '{"modo_teste":true}')->>'ok')::boolean);
+select tw_in('5511900000309', '1', 'IN-P3', 'MSG-P3');
+select chk('wa: de volta ao modo de teste, quem recebeu mensagem de verdade nos últimos 7 dias ainda responde',
+  (tw_ent('IN-P3')).resultado = 'confirmado' and (tw_ent('IN-P3')).agendamento_id = tw('p3'), to_jsonb(tw_ent('IN-P3')));
+select tw_in('5511900000302', 'SAIR', 'IN-P4');
+select chk('wa: ... e quem não é número de teste nem recebeu nada continua sem ser gravado',
+  (tw_ent('IN-P4')).id is null and (tw_k('1100000302')).chave is null);
 select chk('wa: ... e o site para de avisar', not (select wa_aviso_site from ag_config where barbearia_id = '60cd4fbd-dc1b-45ba-97d1-052cb6c191c7'));
 create temp table wk as select webhook_chave from ag_wa_config where barbearia_id = '60cd4fbd-dc1b-45ba-97d1-052cb6c191c7';
 select chk('wa: nova chave do webhook', (tt('wa_salvar', '{"nova_chave":true}')->>'ok')::boolean);

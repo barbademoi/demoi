@@ -2601,7 +2601,7 @@ function waAjustes(){
       '<div class="hint">Na Z-API, em <b>Webhooks</b>, cole esse endereço em: <b>Ao receber</b>, <b>Status da mensagem</b>, <b>Ao desconectar</b> e <b>Ao conectar</b>. É por ele que chegam as respostas dos clientes e os avisos de entregue e lido.</div>'+
       '<div class="acts"><button class="btn sec" id="waHCp">'+ico('copy')+'Copiar endereço</button><button class="btn ghost" id="waHNovo">Gerar endereço novo</button></div></div>'+
     '<div class="card"><h3>Números de teste</h3><label class="lbl" for="waNT">Um por linha (até 10)</label><textarea class="inp" id="waNT" placeholder="(35) 99999-9999">'+esc((c.teste_telefones||[]).map(mask).join('\n'))+'</textarea>'+
-      '<div class="hint">No modo de teste, só esses números recebem as mensagens. Use o seu celular (não o da barbearia).</div></div>'+
+      '<div class="hint">No modo de teste, só esses números recebem as mensagens e só as respostas deles são lidas. Use um celular diferente do que está conectado na Z-API.</div></div>'+
     '<div class="card"><h3>Quando enviar</h3><div class="row2">'+f('waJi','Começa às',c.janela_ini,'type="time" step="300"')+f('waJf','Para às',c.janela_fim,'type="time" step="300"')+
       f('waIv','Intervalo entre mensagens (seg)',c.intervalo_seg,'type="number" min="15" max="600"')+f('waLd','Máximo por dia',c.limite_dia,'type="number" min="1" max="2000"')+'</div>'+
       '<div class="hint">Fora desse horário, as mensagens esperam (as respostas aos clientes saem na hora). Um intervalo de 40 segundos ou mais, como um atendente faria, diminui o risco de bloqueio do número.</div></div>'+

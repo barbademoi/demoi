@@ -69,8 +69,16 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   conhece) e chama `ag_wa_receber`. Gatilhos novos em `ag_agendamentos` (nunca
   travam o agendamento) e coluna `ag_config.wa_aviso_site` (o site mostra "você
   vai receber pelo WhatsApp").
+- `013_wa_modo_teste.sql` — em modo de teste, o WhatsApp só lê as respostas dos
+  números de teste. Para testar, o dono pode conectar o próprio celular: aí as
+  conversas pessoais também chegam ao sistema, e antes um contato pessoal que
+  mandasse só "sair" ou "pare" ficava gravado. Agora, de quem não é número de
+  teste nada é lido nem gravado (exceção: quem recebeu de verdade uma mensagem
+  automática nos últimos 7 dias, caso o modo de teste seja ligado de novo depois
+  de valer para todos). Fora do modo de teste nada muda. Só troca a função
+  `ag_wa_rec_msg`.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011 e 012 em 15/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -177,8 +185,8 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   cliente tem "Recebe as mensagens automáticas".
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 012 e roda:
-565 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 013 e roda:
+571 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp e segurança), 71
 passos do painel no navegador e 18 do site (15/12/2026: tudo ok).
 Nunca roda no banco real.
@@ -272,6 +280,16 @@ cliente foi programado: ainda não há horários futuros marcados no sistema nov
 (os de hoje estão no Agenda Serviço). Painel e site publicados em seguida
 (mesmos arquivos do GitHub).
 
+## Testado no banco real (15/12/2026, depois da 013)
+A função `ag_wa_rec_msg` confere (md5) com a testada no local, continua fora do
+alcance da chave pública e só a `ag_wa_receber` (webhook) chega nela. Teste com
+telefones falsos, desfeito no fim (nada ficou gravado, configuração intocada):
+modo de teste: SAIR e "pare" de número que não é de teste e SAIR de contato
+desconhecido não gravam nada ✓ · SAIR do número de teste vale e tem resposta ✓ ·
+fora do modo de teste, SAIR de contato desconhecido fica "sem dono" como antes ✓.
+No teste local, sem a 013 essas três verificações falham; com ela passam.
+Painel publicado com a dica nova nos números de teste.
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -311,6 +329,10 @@ cliente foi programado: ainda não há horários futuros marcados no sistema nov
   nascem com `search_path` fixo. A função `ag-wa-webhook` roda sem login do
   Supabase (a Z-API não tem) e só aceita aviso com a chave certa da barbearia;
   não grava o conteúdo das conversas.
+- 15/12/2026 (013): com um celular pessoal conectado para testar, as conversas
+  pessoais chegam ao webhook. Em modo de teste agora nada delas é gravado (só as
+  respostas dos números de teste contam). Conversa normal (que não é 1, 2, 3,
+  SAIR ou VOLTAR) nunca foi gravada, em modo nenhum.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
@@ -323,5 +345,8 @@ cliente foi programado: ainda não há horários futuros marcados no sistema nov
    preferência primeiro com um chip de teste), digitar Instance ID, Token e
    Client-Token no painel (WhatsApp automático › Ajustes), colar o endereço do
    webhook na Z-API, cadastrar os números de teste e mandar a mensagem de teste.
+   Com o celular pessoal conectado, o número de teste tem que ser **outro**
+   celular (o que está conectado não recebe dele mesmo). Depois do teste,
+   desconectar (WhatsApp › Aparelhos conectados, e no painel "Apagar conexão").
    No dia da troca, desligar os lembretes do Agenda Serviço (senão o cliente
    recebe dobrado).
