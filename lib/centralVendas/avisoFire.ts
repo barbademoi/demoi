@@ -13,11 +13,11 @@
  * chama segue o caminho antigo, para nenhuma venda passar em branco.
  */
 
-import { sendNotification } from 'web-push'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { configPush } from '@/lib/push/config'
 import { assinaturaVapid, enviarPara, type Inscricao } from '@/lib/push/enviar'
+import { entregarPush } from '@/lib/push/rede'
 import { ORIGEM_ADMIN2 } from '@/lib/bm2/acesso'
 import { paraFireV2 } from '@/lib/centralVendas/rotaV2'
 import type { Mensagem } from '@/lib/push/mensagens'
@@ -94,17 +94,19 @@ async function avisarNoAppFire(m: Mensagem, so?: { endpoint: string }): Promise<
   await Promise.all(lista.map(async (ins) => {
     try {
       // 12 h: o aviso de venda ainda vale de manhã se o celular passou a noite desligado
-      await sendNotification({ endpoint: ins.endpoint, keys: { p256dh: ins.p256dh, auth: ins.auth } }, carga, { TTL: 12 * 60 * 60, vapidDetails })
+      await entregarPush({ endpoint: ins.endpoint, keys: { p256dh: ins.p256dh, auth: ins.auth } }, carga, { TTL: 12 * 60 * 60, vapidDetails })
       entregues++
       await db.from('fire_inscricoes').update({ ultimo_envio: new Date().toISOString(), falhas: 0 }).eq('id', ins.id)
     } catch (err) {
       const status = (err as { statusCode?: number })?.statusCode
+      console.error('[fire] falha ao entregar:', status ?? err)
+      // sem resposta do serviço (rede, nome, tempo esgotado): não é culpa do aparelho
+      if (typeof status !== 'number') return
       if (status === 404 || status === 410 || (ins.falhas ?? 0) + 1 >= MAX_FALHAS) {
         await db.from('fire_inscricoes').delete().eq('id', ins.id)
       } else {
         await db.from('fire_inscricoes').update({ falhas: (ins.falhas ?? 0) + 1 }).eq('id', ins.id)
       }
-      console.error('[fire] falha ao entregar:', status ?? err)
     }
   }))
   return { inscritos: lista.length, entregues }
