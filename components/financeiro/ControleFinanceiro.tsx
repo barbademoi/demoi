@@ -571,7 +571,7 @@ export default function ControleFinanceiro({ barbeariaNome = '', barbeariaLogo =
             {tab === 'overview' && <Overview {...{ scoped, combined, scope, month, setTab }} />}
             {tab === 'payables' && <Payables state={state} update={update} scope={scope} month={month} setMonth={setMonth} onSettle={settleBill('payables', -1)} onUnsettle={unsettleBill('payables', -1)} />}
             {tab === 'receivables' && <Receivables state={state} update={update} scope={scope} month={month} setMonth={setMonth} onSettle={settleBill('receivables', +1)} onUnsettle={unsettleBill('receivables', +1)} />}
-            {tab === 'collaborators' && <Collaborators state={state} update={update} scope={scope} folha={folha} month={month} barbeariaNome={barbeariaNome} barbeariaLogo={barbeariaLogo} />}
+            {tab === 'collaborators' && <Collaborators state={state} update={update} scope={scope} folha={folha} month={month} barbeariaNome={barbeariaNome} barbeariaLogo={barbeariaLogo} embutido={embutido} />}
             {tab === 'accounts' && <Accounts state={state} update={update} scope={scope} caixa={caixa} />}
           </>
         )}
@@ -1207,7 +1207,7 @@ function Receivables({ state, update, scope, month, setMonth, onSettle, onUnsett
 
 const TIPOS_DESCONTO = ['Vale', 'MEI', 'Produtos', 'Outro']
 
-function Collaborators({ state, update, scope, folha, month, barbeariaNome, barbeariaLogo }: any) {
+function Collaborators({ state, update, scope, folha, month, barbeariaNome, barbeariaLogo, embutido = false }: any) {
   const [name, setName] = useState('')
   const [type, setType] = useState('salario')
   const [amount, setAmount] = useState('')
@@ -1842,10 +1842,60 @@ function Collaborators({ state, update, scope, folha, month, barbeariaNome, barb
   const visible = state.collaborators.filter((c: any) => c.scope === scope)
   const salarios = visible.filter((c: any) => c.type === 'salario').reduce((a: number, c: any) => a + (Number(c.amount) || 0), 0)
   const comissoes = visible.filter((c: any) => c.type === 'comissao').reduce((a: number, c: any) => a + collabValue(c, month), 0)
+  // Totais do mês (só no 2.0): descontos e bônus lançados, por tipo, e o
+  // líquido da equipe (bruto − descontos + bônus de cada um).
+  const totalDescontos = visible.reduce((a: number, c: any) => a + descontoSumDoMes(c, month), 0)
+  const totalBonus = visible.reduce((a: number, c: any) => a + bonusSumDoMes(c, month), 0)
+  const totalLiquido = visible.reduce((a: number, c: any) => a + liquidoDoMes(c, month), 0)
+  const porTipo = (listas: any[][]) => {
+    const m = new Map<string, number>()
+    for (const l of listas) for (const x of l) {
+      const tipo = String(x.tipo || 'Outro')
+      m.set(tipo, (m.get(tipo) || 0) + (Number(x.valor) || 0))
+    }
+    return Array.from(m.entries()).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
+  }
+  const descontosPorTipo = porTipo(visible.map((c: any) => descontosDoMes(c, month)))
+  const bonusPorTipo = porTipo(visible.map((c: any) => bonusDoMes(c, month)))
   const accountsScope = state.accounts.filter((a: any) => a.scope === scope)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {embutido && visible.length > 0 && (
+        <Card style={{ padding: 16 }}>
+          <div style={{ fontSize: 13, color: C.inkSoft, fontWeight: 600, marginBottom: 12 }}>Descontos e bônus de {monthLabel(month)}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+            {[
+              { rotulo: 'Bruto', valor: salarios + comissoes, cor: C.ink, sinal: '', tipos: [] as [string, number][] },
+              { rotulo: 'Descontos', valor: totalDescontos, cor: C.out, sinal: '− ', tipos: descontosPorTipo },
+              { rotulo: 'Bônus', valor: totalBonus, cor: C.in, sinal: '+ ', tipos: bonusPorTipo },
+              { rotulo: 'Líquido da equipe', valor: totalLiquido, cor: C.primary, sinal: '', tipos: [] as [string, number][] },
+            ].map((b) => (
+              <div key={b.rotulo} style={{ background: C.surface2, borderRadius: 12, padding: '12px 14px', minWidth: 0 }}>
+                <div style={{ fontSize: 12, color: C.faint, fontWeight: 600 }}>{b.rotulo}</div>
+                <div style={{ marginTop: 4, whiteSpace: 'nowrap' }}>
+                  {b.sinal && <span style={{ color: b.cor, fontWeight: 700 }}>{b.sinal}</span>}
+                  <Num value={b.valor} color={b.cor} size={18} weight={700} />
+                </div>
+                {b.tipos.length > 0 && (
+                  <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    {b.tipos.map(([tipo, v]) => (
+                      <div key={tipo} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, color: C.inkSoft }}>
+                        <span style={{ minWidth: 0 }}>{tipo}</span>
+                        <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{brl(v)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {b.rotulo !== 'Bruto' && b.rotulo !== 'Líquido da equipe' && b.tipos.length === 0 && (
+                  <div style={{ marginTop: 6, fontSize: 12, color: C.faint }}>nada lançado</div>
+                )}
+              </div>
+            ))}
+          </div>
+          <div style={{ marginTop: 10, fontSize: 12, color: C.faint }}>Soma do que foi lançado em cada colaborador neste mês. Os detalhes ficam no nome de cada um, mais abaixo.</div>
+        </Card>
+      )}
       <Card>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <Field label="Nome do colaborador" grow="2 1 180px">
