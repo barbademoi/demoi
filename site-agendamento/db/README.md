@@ -41,8 +41,20 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   vencem até o dia do horário, o valor e a mais antiga). Só entram cobranças
   **manuais**: as do Agenda Serviço o painel não sabe se foram pagas. Contrato
   marcado como "inadimplente" à mão também aparece. Não mexe em tabela.
+- `011_atraso_encaixe.sql` — assinante com a mensalidade em atraso consegue
+  marcar, com aviso. Em atraso = contrato "inadimplente" ou cobrança **manual**
+  vencida (antes de hoje). O painel devolve o motivo `inadimplente` e só marca
+  depois do "marcar mesmo assim" (`atraso_ok`). O site recebe `atraso` em
+  `ag_reconhecer` (vencimento, se é mensal, se pode marcar e o link; nunca o
+  valor) e `ag_agendar` ganha uma versão com `p_pagamento` ('agora' ou
+  'barbearia', vai na observação do horário); a versão antiga continua valendo.
+  Configurações: `ag_config.clube_link_pagamento`, `atraso_site`,
+  `atraso_dias_max` e `ag_planos.link_pagamento` (só `https://`, fora da leitura
+  pública). Encaixe: painel e remarcar só gravam `encaixe` quando o horário
+  precisou (fora do expediente, depois do fechamento, em cima de outro horário
+  ou de bloqueio); os antigos em horário normal perdem a etiqueta.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009 e 010 em 15/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010 e 011 em 15/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -120,12 +132,20 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   até o dia, contrato inadimplente ou plano inativo. O detalhe mostra o aviso
   com o valor em aberto e "Ver cobranças" (abre a ficha do assinante).
 - Cobrança do clube (010): "Editar valor" e "Cancelar cobrança" ficam à vista.
+- Mensalidade em atraso (011): no painel, ao marcar, aparece "Cliente
+  inadimplente · marcar mesmo assim?" (com quantas cobranças, valor e desde
+  quando); a busca pelo telefone já mostra "Inadimplente". No site, o assinante
+  vê "Seu plano mensal venceu dia dd/mm" com "Pagar agora" (abre o link de
+  pagamento em outra aba) e "Pagar na barbearia". Configurações › Clube: link de
+  pagamento, se o site deixa marcar e depois de quantos dias bloqueia (com o site
+  travado só aparece "Pagar agora"). Cada plano pode ter o próprio link.
+- Encaixe (011): a etiqueta só aparece quando o horário precisou de encaixe.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 010 e roda:
-322 verificações das funções (painel, site, avisos, clube, histórico do cliente,
-comanda do clube e segurança), 55 passos do painel no navegador e 14 do site
-(15/12/2026: tudo ok).
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 011 e roda:
+409 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+comanda do clube, mensalidade em atraso, encaixe e segurança), 58 passos do
+painel no navegador e 18 do site (15/12/2026: tudo ok).
 Nunca roda no banco real.
 
 ## Testado (14/12/2026)
@@ -182,6 +202,20 @@ inadimplente ✓ · faltou não leva a informação ✓ · editar o valor muda a
 cancelar a cobrança tira da conta ✓ · tudo pago, nada aparece ✓ · senha errada
 recusada ✓ (23 de 23). Painel novo publicado em seguida (mesmo arquivo do GitHub).
 
+## Testado no banco real (15/12/2026, depois da 011)
+Antes de instalar: a limpeza do encaixe não mudaria nenhum horário ativo (os 2
+com a etiqueta estão cancelados). Depois: as 13 funções conferem (md5) com as
+testadas no local; a chave pública chama `ag_reconhecer` e as duas versões de
+`ag_agendar`, e não chama as de dentro nem lê as colunas novas. Teste com
+telefones falsos, desfeito no fim (nada ficou gravado): assinante manual há 2
+meses sem pagar ✓ · site reconhece com o vencimento, sem valor ✓ · painel avisa
+e marca com "mesmo assim" ✓ · site "pagar na barbearia", "pagar agora" e versão
+antiga gravam a observação certa ✓ · busca pelo telefone mostra o atraso ✓ ·
+link http recusado e https aparece no site ✓ · site travado e limite de dias ✓ ·
+encaixe em horário normal não marca, fora do expediente marca, remarcar
+recalcula ✓ · permissões ✓ (19 de 19). Painel e site publicados em seguida
+(mesmos arquivos do GitHub).
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -209,6 +243,12 @@ recusada ✓ (23 de 23). Painel novo publicado em seguida (mesmo arquivo do GitH
   nascem com `search_path` fixo.
 - 15/12/2026 (010): nenhum aviso novo. `ag_x_dia` continua fora do alcance da
   chave pública e com `search_path` fixo.
+- 15/12/2026 (011): um aviso novo, por desenho: a versão de `ag_agendar` com
+  `p_pagamento` pode ser chamada pela chave pública (o site usa). As 4 ajudantes
+  novas (`ag_link_ok`, `ag_atraso`, `ag_atraso_site`, `ag_link_pagamento`) não
+  podem e nascem com `search_path` fixo. Atenção: quem digitar o número de um
+  assinante em atraso no site vê a data do vencimento (não o valor), até existir
+  a confirmação por código no WhatsApp.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›

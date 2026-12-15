@@ -221,6 +221,18 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.selectOption('#fBarb', DAVI); await page.fill('#fData', DIA); await page.fill('#fHora', '19:15');
         await page.fill('#fTel', '35999990004'); await page.fill('#fNome', 'Encaixe Tarde'); await page.check(`#fServs input[data-s="${CORTE}"]`);
         await page.click('#fOk'); await toast(/Agendado/); await semModal(); await page.waitForSelector('.ev .tag.amar');
+        const r = await q("select encaixe from ag_agendamentos where cliente_chave=ag_chave('35999990004')"); if (r[0].encaixe !== true) throw new Error('fora do expediente deveria ficar como encaixe');
+      });
+      await passo('encaixe em horário normal não mostra a etiqueta', async () => {
+        await page.click('#fabEnc');
+        if (!(await page.isChecked('#fEnc'))) throw new Error('o botão Encaixe deveria abrir com Encaixe ligado');
+        await page.selectOption('#fBarb', DAVI); await page.fill('#fData', QUINTA); await page.fill('#fHora', '15:00');
+        await page.fill('#fTel', '35999990081'); await page.fill('#fNome', 'Encaixe Normal'); await page.check(`#fServs input[data-s="${CORTE}"]`);
+        await page.click('#fOk'); await toast(/Agendado/); await semModal();
+        const ev = await page.waitForSelector('#agCols .ev:has-text("Encaixe Normal")');
+        if (await ev.$('.tag.amar')) throw new Error('mostrou a etiqueta de encaixe: ' + (await ev.textContent()));
+        const r = await q("select encaixe from ag_agendamentos where cliente_chave=ag_chave('35999990081')"); if (r[0].encaixe !== false) throw new Error('gravou como encaixe');
+        await setData('#dPick', DIA); await page.waitForSelector('.ev .tag.amar');
       });
       // arrastar com o mouse
       async function arrastar(origem, destinoSel, antes, noAlvo){
@@ -446,13 +458,29 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const v = await q("select valor::text v from ag_clube_receb where descricao='Total dezembro'"); if (v.length !== 1 || v[0].v !== '1000.00') throw new Error(JSON.stringify(v));
         await page.waitForFunction(() => /1\.000,00/.test(document.querySelector('#rL .kpi').textContent));
       });
-      await passo('comanda do clube: vermelha com mensalidade vencida e leva às cobranças', async () => {
+      await passo('comanda do clube: inadimplente pergunta "marcar mesmo assim?", fica vermelha e leva às cobranças', async () => {
         // o Assinante Novo paga por fora do Agenda Serviço (manual) e tem mensalidade vencida
         await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', QUINTA);
         await page.waitForSelector(`.slot[data-b="${DAVI}"][data-livre="11:00"]`);
         await page.click(`.slot[data-b="${DAVI}"][data-livre="11:00"]`); await page.click('#aAg');
         await page.fill('#fTel', '35999990050'); await page.waitForFunction(() => /Clube/.test(document.querySelector('#fCli').textContent), null, { timeout: 4000 });
-        await page.check(`#fServs input[data-s="${CABCLUBE}"]`); await page.click('#fOk'); await toast(/Agendado/); await semModal();
+        // já ao digitar o telefone aparece o aviso vermelho
+        await page.waitForSelector('#fCli #fAtr'); const fa = await page.textContent('#fCli #fAtr');
+        if (!/Inadimplente/.test(fa) || !/vencida/.test(fa) || !/desde \d\d\/\d\d\/\d{4}/.test(fa)) throw new Error('aviso no formulário: ' + fa);
+        await page.check(`#fServs input[data-s="${CABCLUBE}"]`);
+        const nAg = async () => (await q("select count(*)::int n from ag_agendamentos where cliente_chave=ag_chave('35999990050')"))[0].n;
+        const antes = await nAg();
+        const pergunta = () => page.waitForFunction(() => { const s = document.querySelector('.ov:last-of-type .sheet'); return s && /Cliente inadimplente/.test(s.textContent) && /Marcar mesmo assim\?/.test(s.textContent); });
+        // "Voltar" não marca e mantém o formulário
+        await page.click('#fOk'); await pergunta();
+        const tx = await page.textContent('.ov:last-of-type .sheet'); if (!/em atraso/.test(tx) || !/R\$/.test(tx)) throw new Error('pergunta: ' + tx);
+        await espera(250); await page.screenshot({ path: OUT + 'admin-inadimplente.png' });
+        await confirma(1); await espera(300);
+        if (await nAg() !== antes) throw new Error('marcou sem confirmar');
+        if (!(await page.$('.ov #fOk'))) throw new Error('o formulário fechou ao voltar');
+        // "Marcar mesmo assim" marca
+        await page.click('#fOk'); await pergunta(); await confirma(0); await toast(/Agendado/); await semModal();
+        if (await nAg() !== antes + 1) throw new Error('não marcou depois de confirmar');
         const ev = await page.waitForSelector('#agCols .ev.conf.venc:has-text("Assinante Novo")');
         const bg = await ev.evaluate(e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(200, 22, 30)') throw new Error('deveria ser vermelho sólido: ' + bg);
         const tg = await ev.textContent(); if (!/Mensalidade vencida/i.test(tg)) throw new Error('etiqueta: ' + tg);
@@ -524,6 +552,31 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const c = await q('select clube_limite, cancel_em_cima_min from ag_config'); if (c[0].clube_limite !== 3 || c[0].cancel_em_cima_min !== 90) throw new Error('config=' + JSON.stringify(c[0]));
         await page.click('#gFp [data-f]'); await page.fill('#wT', '1,5'); await page.click('#wOk'); await toast(/Forma salva/);
         await page.fill('#gL', '2'); await page.click('#gOk'); await toast(/Configurações salvas/);
+      });
+      await passo('config: link de pagamento e regras do site para quem está em atraso', async () => {
+        await page.goto(HOST + '#config'); await page.waitForSelector('#gLk');
+        await page.fill('#gLk', 'http://pagar.exemplo.com'); await page.click('#gOk');
+        const e = await page.textContent('#gE'); if (!/https:\/\//.test(e)) throw new Error('não recusou o link http: ' + e);
+        await page.fill('#gLk', 'https://pagar.exemplo.com/demoi?x=1'); await page.uncheck('#gAs'); await page.fill('#gAd', '10');
+        await page.click('#gOk'); await toast(/Configurações salvas/);
+        let c = (await q('select clube_link_pagamento l, atraso_site s, atraso_dias_max d from ag_config'))[0];
+        if (c.l !== 'https://pagar.exemplo.com/demoi?x=1' || c.s !== false || c.d !== 10) throw new Error('config=' + JSON.stringify(c));
+        await page.waitForSelector('#gLk'); if ((await page.inputValue('#gLk')) !== 'https://pagar.exemplo.com/demoi?x=1' || (await page.isChecked('#gAs'))) throw new Error('não mostrou o que foi salvo');
+        await page.check('#gAs'); await page.fill('#gAd', '0'); await page.click('#gOk'); await toast(/Configurações salvas/);
+        c = (await q('select atraso_site s, atraso_dias_max d from ag_config'))[0]; if (c.s !== true || c.d !== 0) throw new Error('volta=' + JSON.stringify(c));
+      });
+      await passo('clube: link de pagamento do plano', async () => {
+        await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs'); await page.click('#cbTabs [data-a="planos"]');
+        await page.click('#cbC [data-p]'); await page.waitForSelector('.ov #pL');
+        await page.fill('.ov #pL', 'javascript:alert(1)'); await page.click('.ov #pOk');
+        if (!/https:\/\//.test(await page.textContent('.ov #pE'))) throw new Error('não recusou o link');
+        await page.fill('.ov #pL', 'https://pagar.exemplo.com/plano'); await page.click('.ov #pOk'); await toast(/Plano salvo/); await semModal();
+        const n = (await q("select count(*)::int n from ag_planos where link_pagamento='https://pagar.exemplo.com/plano'"))[0].n; if (n !== 1) throw new Error('planos com o link: ' + n);
+        await page.waitForSelector('#cbC [data-p]:has-text("Link de pagamento")');
+        await page.click('#cbC [data-p]:has-text("Link de pagamento")'); await page.waitForSelector('.ov #pL');
+        await page.fill('.ov #pL', ''); await page.click('.ov #pOk'); await toast(/Plano salvo/); await semModal();
+        if ((await q('select count(*)::int n from ag_planos where link_pagamento is not null'))[0].n !== 0) throw new Error('link vazio deveria apagar');
+        await page.goto(HOST + '#config'); await page.waitForSelector('#sA');
       });
       await passo('config: senha curta é recusada', async () => {
         await page.fill('#sA', PIN); await page.fill('#sN', '123'); await page.click('#sOk');

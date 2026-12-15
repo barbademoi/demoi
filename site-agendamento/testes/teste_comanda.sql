@@ -8,9 +8,10 @@ $$ select ag_adm('c1abe000-0000-4000-8000-000000000010'::uuid, 'TROQUE-ESTA-SENH
 create or replace function cdia(p_data date, p_id uuid) returns jsonb language sql as
 $$ select e from jsonb_array_elements(t4('dia', jsonb_build_object('data', p_data))->'agendamentos') e where (e->>'id')::uuid = p_id $$;
 -- marca um horário com encaixe (não depende do horário de trabalho do profissional de teste)
+-- e com atraso_ok: aqui o assunto é a comanda, não o aviso "marcar mesmo assim?" (011)
 create or replace function cag(p_dia date, p_hora text, p_tel text, p_clube boolean) returns uuid language sql as
 $$ select (t4('agendar', jsonb_build_object('barbeiro_id',(select id from ag_barbeiros where barbearia_id = 'c1abe000-0000-4000-8000-000000000010'),
-     'data',p_dia,'inicio',p_hora,'cliente_nome','Cliente Comanda','cliente_telefone',p_tel,'encaixe',true,
+     'data',p_dia,'inicio',p_hora,'cliente_nome','Cliente Comanda','cliente_telefone',p_tel,'encaixe',true,'atraso_ok',true,
      'servicos',jsonb_build_array((select id from ag_servicos where barbearia_id = 'c1abe000-0000-4000-8000-000000000010' and is_clube = p_clube))))
      ->'criados'->0->>'id')::uuid $$;
 

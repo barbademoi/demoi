@@ -71,6 +71,7 @@ select.inp{-webkit-appearance:none;appearance:none;padding-right:34px;background
 .btn.sm{padding:8px 12px;font-size:13px;border-radius:11px}
 .btn.xs{padding:6px 10px;font-size:12px;border-radius:10px}
 .err{color:#FF8D93;font-size:13.5px;min-height:18px;margin:6px 2px;line-height:1.4}
+.cfgsub{margin:16px 0 2px;padding-top:14px;border-top:1px solid var(--linha);font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#fff}
 .hint{font-size:12.5px;color:var(--txt3);margin:4px 2px 0;line-height:1.45}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
@@ -246,6 +247,9 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .ev .tag.site{background:#fff;color:#3438C9;border-color:#fff}
 .ev .tag.amar{background:#F5A524;color:#2A1A00;border-color:#F5A524}
 .ev .tag.red{background:#fff;color:#C8161E;border-color:#fff}
+.fatr{display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 11px;border-radius:11px;background:#C8161E;border:1px solid #F0464C;color:#fff;font-size:12.5px;line-height:1.4}
+.fatr>svg.i{width:17px;height:17px;flex:0 0 auto}
+.fatr b{font-weight:900}
 .cobav{display:flex;align-items:center;gap:11px;margin:12px 0 4px;padding:12px 13px;border-radius:14px;background:#C8161E;border:1px solid #F0464C;color:#fff}
 .cobav>svg.i{width:22px;height:22px;flex:0 0 auto}
 .cobav .ct{flex:1;min-width:0}
@@ -609,6 +613,8 @@ const MOT={
   sem_plano:'Esse telefone não tem plano ativo no clube.',
   plano:'Esse serviço não faz parte do plano do assinante.',
   limite_clube:'O assinante já tem o limite de horários do clube marcados.',
+  inadimplente:'Cliente com mensalidade do clube em atraso.',
+  link:'O link de pagamento precisa começar com https:// (cole o link inteiro, sem espaços).',
   telefone_invalido:'Telefone inválido: coloque DDD + número.',
   nome:'Coloque o nome (pelo menos 2 letras).',
   servico:'Escolha pelo menos um serviço.',
@@ -673,11 +679,11 @@ function modal(titulo,html,opt){
   return api;
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&MODAIS.length) MODAIS[MODAIS.length-1].fechar(); });
-function confirmar(texto,botoes){
+function confirmar(texto,botoes,titulo){
   botoes=botoes||[{v:true,t:'Confirmar'},{v:false,t:'Voltar',c:'sec'}];
   return new Promise(res=>{
     let feito=false;
-    const m=modal('Confirmar','<p style="margin:4px 0 6px;line-height:1.5">'+texto+'</p><div class="acts">'+botoes.map((b,i)=>'<button class="btn '+(b.c||'')+'" data-i="'+i+'">'+esc(b.t)+'</button>').join('')+'</div>',
+    const m=modal(titulo||'Confirmar','<p style="margin:4px 0 6px;line-height:1.5">'+texto+'</p><div class="acts">'+botoes.map((b,i)=>'<button class="btn '+(b.c||'')+'" data-i="'+i+'">'+esc(b.t)+'</button>').join('')+'</div>',
       {onClose:()=>{ if(!feito) res(false); }});
     $$('[data-i]',m.el).forEach(b=>b.onclick=()=>{ feito=true; m.fechar(); res(botoes[+b.dataset.i].v); });
   });
@@ -941,7 +947,7 @@ function abrirBloqueio(x){
 function formAgendar(p){
   p=p||{};
   const bs=barbAtivos();
-  const st={sel:new Set(p.servicos||[])};
+  const st={sel:new Set(p.servicos||[]),atrasoOk:''};   // atrasoOk = telefone já confirmado no "marcar mesmo assim"
   const bid=p.barbeiro_id||(bs[0]||{}).id;
   const m=modal(p.encaixe?'Encaixe':'Novo agendamento',
     '<label class="lbl">Telefone (WhatsApp)</label><input class="inp" id="fTel" type="tel" inputmode="tel" placeholder="(35) 99999-9999" value="'+esc(mask(p.telefone||''))+'">'+
@@ -990,7 +996,8 @@ function formAgendar(p){
     const c=r.ok&&r.itens&&r.itens[0];
     if(c){ if(!E('#fNome').value.trim()) E('#fNome').value=c.nome||'';
       E('#fCli').innerHTML='Cliente: <b>'+esc(c.nome||'(sem nome)')+'</b> · '+(c.visitas||0)+' visita(s)'+(c.assinante?' · <span class="tag clube">Clube · '+esc(c.plano||'')+'</span>':'')+(c.proxima?' · próximo: '+ddmm(c.proxima):'')+
-        ((c.faltas||c.cancelamentos)?'<div class="ctags">'+tagsCli(c)+'</div>':''); }
+        ((c.faltas||c.cancelamentos)?'<div class="ctags">'+tagsCli(c)+'</div>':'')+
+        (c.atraso?'<div class="fatr" id="fAtr">'+ico('shield')+'<span><b>Inadimplente</b> · '+esc(txtAtraso(c.atraso))+'</span></div>':''); }
     else E('#fCli').textContent='Cliente novo.';
   }
   E('#fTel').addEventListener('input',e=>{ e.target.value=mask(e.target.value); clearTimeout(tmr); tmr=setTimeout(buscarCli,350); });
@@ -1002,6 +1009,7 @@ function formAgendar(p){
     const dados={barbeiro_id:E('#fBarb').value,data:E('#fData').value,inicio:E('#fHora').value,servicos:[...st.sel],
       cliente_nome:E('#fNome').value.trim(),cliente_telefone:E('#fTel').value,obs:E('#fObs').value.trim(),
       encaixe:E('#fEnc').checked,forcar:E('#fForca').checked,repetir_semanas:+E('#fRep').value,repetir_vezes:+E('#fVezes').value||1};
+    dados.atraso_ok=!!st.atrasoOk&&st.atrasoOk===dig(dados.cliente_telefone);
     if(dig(dados.cliente_telefone).length<10){ E('#fErr').textContent=MOT.telefone_invalido; return; }
     if(!dados.data||!dados.inicio){ E('#fErr').textContent='Escolha a data e o horário.'; return; }
     if(!dados.servicos.length){ E('#fErr').textContent=MOT.servico; return; }
@@ -1012,6 +1020,12 @@ function formAgendar(p){
       toast(f.length?(r.criados.length+' agendado(s). Não deu: '+f.map(x=>ddmm(x.data)+' ('+(MOT[x.motivo]||x.motivo)+')').join(', ')):'Agendado.', f.length?'er':'ok');
       m.fechar(); if(p.aposAgendar) p.aposAgendar(r);
       if(rotaAtual==='agenda'){ AG.data=dados.data; if(AG.barb!=='todos') AG.barb=dados.barbeiro_id; carregarDia(); }
+    } else if(r.motivo==='inadimplente'){
+      // assinante com a mensalidade em atraso: avisa e deixa marcar
+      const nm=dados.cliente_nome?'<b>'+esc(dados.cliente_nome)+'</b><br>':'';
+      const ok=await confirmar(nm+'Mensalidade do clube em atraso: '+esc(txtAtraso(r.atraso))+'.<br><br>Marcar mesmo assim?',
+        [{v:true,t:'Marcar mesmo assim'},{v:false,t:'Voltar',c:'sec'}],'Cliente inadimplente');
+      if(ok){ st.atrasoOk=dig(dados.cliente_telefone); E('#fOk').click(); }
     } else {
       let t=msg(r);
       if(FORCAVEL.includes(r.motivo)&&!dados.encaixe) t+=' Para marcar mesmo assim, ligue "Encaixe".';
@@ -1024,6 +1038,12 @@ function formAgendar(p){
 /* ---------- detalhe do agendamento ---------- */
 const STL={confirmado:'<span class="tag azl">Agendado</span>',concluido:'<span class="tag grn">Concluído</span>',nao_compareceu:'<span class="tag amar">Faltou</span>',cancelado:'<span class="tag red">Cancelado</span>'};
 // faltas e cancelamentos do cliente (lista, busca do agendamento e detalhe do horário)
+// mensalidade em atraso (vem do banco: qtd, valor e a vencida mais antiga; contrato inadimplente pode vir sem data)
+function txtAtraso(at){
+  if(!at) return '';
+  const q=+at.qtd||0;
+  return q?(q===1?'1 cobrança vencida':q+' cobranças vencidas')+' · '+brl(at.valor)+' · desde '+ddmmyy(at.vencimento):'Contrato marcado como inadimplente';
+}
 function tagsCli(c){
   if(!c) return '';
   return (c.faltas?'<span class="tag amar">Faltou '+c.faltas+'×</span>':'')+
@@ -1968,7 +1988,7 @@ function importarAssinantes(){
 function clubePlanos(){
   const svc=id=>(serv(id)||{}).nome||'?';
   $('#cbC').innerHTML='<div class="bar"><span class="muted small grow">O assinante só marca os serviços do clube incluídos no plano dele.</span><button class="btn sm" id="plNovo">'+ico('plus')+'Plano</button></div>'+
-    (D.planos.length?'<div class="list">'+D.planos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><span class="tic k-red">'+ico('star')+'</span><div class="mn"><div class="t1">'+esc(p.nome)+(p.visivel==='link'?' <span class="tag cin">Só com link</span>':'')+(p.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
+    (D.planos.length?'<div class="list">'+D.planos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><span class="tic k-red">'+ico('star')+'</span><div class="mn"><div class="t1">'+esc(p.nome)+(p.visivel==='link'?' <span class="tag cin">Só com link</span>':'')+(p.link_pagamento?' <span class="tag cin">Link de pagamento</span>':'')+(p.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
       '<div class="t2">'+((p.servicos||[]).length?(p.servicos||[]).map(svc).map(esc).join(' · '):'Todos os serviços do clube')+'</div></div><div class="rt">'+brl(p.preco)+'<div class="muted small" style="font-weight:600">por mês</div></div></div>').join('')+'</div>':vazio('Nenhum plano.'));
   $('#plNovo').onclick=()=>editarPlano(null);
   $$('#cbC [data-p]').forEach(el=>el.onclick=()=>editarPlano(D.planos.find(p=>p.id===el.dataset.p)));
@@ -1982,9 +2002,13 @@ function editarPlano(p){
     '<label class="lbl">Serviços do clube incluídos</label><div class="picklist">'+cl.map(s=>'<label class="pk"><input type="checkbox" data-s="'+s.id+'"'+((p.servicos||[]).includes(s.id)?' checked':'')+'><div class="nm">'+esc(s.nome)+'</div></label>').join('')+'</div>'+
     '<div class="hint">O assinante desse plano só consegue marcar os serviços marcados aqui (nenhum marcado = todos do clube).</div>'+
     '<label class="lbl">Descrição</label><input class="inp" id="pD" value="'+esc(p.descricao||'')+'">'+
+    '<label class="lbl">Link de pagamento deste plano</label><input class="inp" id="pL" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://... (opcional)" value="'+esc(p.link_pagamento||'')+'">'+
+    '<div class="hint">Aparece no "Pagar agora" do site para quem está com a mensalidade em atraso. Vazio = usa o link geral de Configurações.</div>'+
     '<label class="chk"><input type="checkbox" id="pA"'+(p.ativo?' checked':'')+'> Plano ativo</label><div class="err" id="pE"></div><div class="acts"><button class="btn w" id="pOk">Salvar</button></div>');
-  $('#pOk',m.el).onclick=async()=>{ const r=await adm('plano_salvar',{id:p.id||null,nome:$('#pN',m.el).value,preco:numIn($('#pP',m.el).value),visivel:$('#pV',m.el).value,
-      servicos:$$('[data-s]:checked',m.el).map(c=>c.dataset.s),descricao:$('#pD',m.el).value,ativo:$('#pA',m.el).checked});
+  $('#pOk',m.el).onclick=async()=>{ const lk=$('#pL',m.el).value.trim(); $('#pE',m.el).textContent='';
+    if(lk&&!/^https:\/\/\S+$/i.test(lk)){ $('#pE',m.el).textContent=MOT.link; return; }
+    const r=await adm('plano_salvar',{id:p.id||null,nome:$('#pN',m.el).value,preco:numIn($('#pP',m.el).value),visivel:$('#pV',m.el).value,
+      servicos:$$('[data-s]:checked',m.el).map(c=>c.dataset.s),descricao:$('#pD',m.el).value,ativo:$('#pA',m.el).checked,link_pagamento:lk});
     if(r.ok){ toast('Plano salvo.','ok'); m.fechar(); await carregarDados(); refazer('clube'); } else $('#pE',m.el).textContent=msg(r); };
 }
 
@@ -2289,7 +2313,12 @@ VIEWS.config=function(){
       f('gA','Antecedência mínima (min)',c.antecedencia_min,'type="number" min="0"')+'</div>'+
       '<div class="hint">Antecedência: quanto tempo antes o cliente ainda consegue marcar pelo site (0 = até o horário).</div></div>'+
     '<div class="card"><h3>Clube</h3><div class="row2">'+f('gL','Limite de horários marcados',c.clube_limite,'type="number" min="0"')+f('gJ','Dentro de quantos dias',c.clube_janela_dias,'type="number" min="1"')+'</div>'+
-      '<div class="hint">Ex.: 2 em 7 dias = o assinante pode ter até 2 horários do clube marcados nos próximos 7 dias.</div></div>'+
+      '<div class="hint">Ex.: 2 em 7 dias = o assinante pode ter até 2 horários do clube marcados nos próximos 7 dias.</div>'+
+      '<div class="cfgsub">Mensalidade em atraso</div>'+
+      f('gLk','Link de pagamento (Pix ou cartão)',c.clube_link_pagamento||'','type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://..."')+
+      '<label class="chk"><input type="checkbox" id="gAs"'+(c.atraso_site!==false?' checked':'')+'> Deixar o assinante em atraso agendar pelo site</label>'+
+      '<div class="row2">'+f('gAd','Bloquear no site depois de (dias de atraso)',c.atraso_dias_max??0,'type="number" min="0" max="365"')+'</div>'+
+      '<div class="hint">No site, o assinante em atraso vê "Seu plano mensal venceu dia..." e escolhe <b>Pagar agora</b> (abre o link) ou <b>Pagar na barbearia</b>. 0 dias = não bloqueia. Cada plano pode ter o próprio link em Clube › Planos. No painel você sempre consegue marcar: ele pergunta "Cliente inadimplente, marcar mesmo assim?".</div></div>'+
     '<div class="card"><h3>Fila de espera</h3><label class="chk"><input type="checkbox" id="gFa"'+(c.fila_ativa?' checked':'')+'> Oferecer a fila de espera no site quando não houver horário</label>'+
       '<div class="row2">'+f('gFl','Máx. de pedidos por pessoa/dia',c.fila_limite_dia,'type="number" min="1" max="50"')+'</div></div>'+
     '<div class="card"><h3>Comissões</h3><label class="chk"><input type="checkbox" id="gCt"'+(c.comissao_desconta_taxa?' checked':'')+'> Descontar a taxa do cartão antes de calcular a comissão</label>'+
@@ -2314,8 +2343,11 @@ VIEWS.config=function(){
   $('#gSair').onclick=()=>sair();
   $('#gOk').onclick=async()=>{
     const v=id=>$('#'+id).value;
+    const lk=v('gLk').trim(); $('#gE').textContent='';
+    if(lk&&!/^https:\/\/\S+$/i.test(lk)){ $('#gE').textContent=MOT.link; return; }
     const r=await adm('config_salvar',{barbearia_nome:v('gN'),fechamento:v('gF'),passo_min:v('gP'),dias_a_frente:v('gD'),antecedencia_min:v('gA'),clube_limite:v('gL'),clube_janela_dias:v('gJ'),
-      fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc')});
+      fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
+      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd')});
     if(r.ok){ toast('Configurações salvas.','ok'); await carregarDados(); refazer('config'); } else $('#gE').textContent=msg(r);
   };
   $('#sOk').onclick=async()=>{

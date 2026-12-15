@@ -32,8 +32,8 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
 
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
-  async function abrir(){
-    page = await ctx.newPage(); page.setDefaultTimeout(8000);
+  async function abrir(c = ctx){
+    page = await c.newPage(); page.setDefaultTimeout(8000);
     page.on('pageerror', e => erros.push('pageerror: ' + e.message));
     page.on('console', c => { if (c.type() === 'error' && !/404/.test(c.text())) erros.push('console: ' + c.text()); });
     await m.rotear(page); await m.servir(page, HOST, ARQ); await page.goto(HOST);
@@ -200,6 +200,86 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     const res = await page.textContent('#filaOkResumo'); if (/Qualquer dia/.test(res)) throw new Error('resumo: ' + res);
   });
   await page.close();
+  // ---- mensalidade do clube em atraso (011): aviso, pagar agora ou pagar na barbearia ----
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const LINK = 'https://pagar.test/demoi-clube';
+  await ctx2.route('https://pagar.test/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Pagamento</title><h1>Pagamento</h1>' }));
+  const adm = async (acao, d) => (await q("select ag_adm($1,'TROQUE-ESTA-SENHA',$2,$3::jsonb) r", [B, acao, JSON.stringify(d)]))[0].r;
+  const PLANO2 = (await q("select plano_id from ag_assinantes where telefone_chave=ag_chave('35900000002')"))[0].plano_id;
+  const DESDE = (await q("select (ag_mes(ag_hoje()) - interval '2 months')::date::text d"))[0].d;
+  const DD = (await q("select extract(day from ag_hoje())::int d"))[0].d;
+  const r0 = await adm('assinante_salvar', { novo: true, nome: 'Rui Atrasado', telefone: '35999990301', plano_id: PLANO2,
+    cobranca: 'manual', forma_pagamento: 'pix', dia_vencimento: DD, desde: DESDE });
+  await q('update ag_config set clube_link_pagamento=$1 where barbearia_id=$2', [LINK, B]);
+  const VENC = (await q("select ag_atraso($1, ag_chave('35999990301'))->>'vencimento' v", [B]))[0].v || '';
+  const ANO = (await q("select extract(year from ag_hoje())::int a"))[0].a;
+  const vp = VENC.split('-'); const DIAV = vp.length === 3 ? vp[2] + '/' + vp[1] + (+vp[0] !== ANO ? '/' + vp[0] : '') : '?';
+  const obsRui = async () => (await q("select obs from ag_agendamentos where cliente_chave=ag_chave('35999990301') and status='confirmado' order by criado_em")).map(x => x.obs);
+  async function marcarClube(){
+    await naTela('scrServico'); await page.click(`#servLista .card[data-id="${CABCLUBE}"]`); await continuar(); await naTela('scrBarbeiro');
+    await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+    await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
+  }
+
+  await abrir(ctx2);
+  await passo('atraso: assinante vê "Seu plano mensal venceu dia..." com Pagar agora e Pagar na barbearia', async () => {
+    if (!r0 || !r0.ok) throw new Error('assinante de teste: ' + JSON.stringify(r0));
+    await page.fill('#tel', '(35) 99999-0301'); await continuar(); await naTela('scrAtraso');
+    const t = await page.textContent('#atrTitulo'); if (t !== 'Seu plano mensal venceu dia ' + DIAV) throw new Error('título: ' + t + ' (esperado ' + DIAV + ')');
+    const href = await page.getAttribute('#atrPagar', 'href'); if (href !== LINK) throw new Error('link: ' + href);
+    if (!(await page.isVisible('#atrPagar')) || !(await page.isVisible('#atrBarb'))) throw new Error('faltou um dos botões');
+    if (await page.isVisible('#btn')) throw new Error('o botão Continuar apareceu junto');
+    if (/R\$/.test(await page.textContent('#scrAtraso'))) throw new Error('mostrou valor no site');
+    await espera(450); await page.screenshot({ path: OUT + 'site-atraso.png' });
+  });
+  await passo('atraso: "Pagar na barbearia" segue, Voltar volta ao aviso e o pedido chega com a escolha', async () => {
+    await page.click('#atrBarb'); await naTela('scrServico');
+    await page.click('#back'); await naTela('scrAtraso');
+    await page.click('#atrBarb'); await marcarClube();
+    const res = await page.textContent('#resumo'); if (!/Mensalidade\s*Pagar na barbearia/.test(res)) throw new Error('resumo: ' + res);
+    await espera(450); await page.screenshot({ path: OUT + 'site-atraso-confirmar.png' });
+    await continuar(); await naTela('scrSucesso');
+    const o = await obsRui(); if (o.length !== 1 || o[0] !== 'Mensalidade em atraso: vai pagar na barbearia') throw new Error(JSON.stringify(o));
+  });
+  await page.close();
+
+  await abrir(ctx2);
+  await passo('atraso: "Pagar agora" abre o link em outra aba e o cliente segue para o horário', async () => {
+    await page.fill('#tel', '35999990301'); await continuar(); await naTela('scrAtraso');
+    const [pop] = await Promise.all([ctx2.waitForEvent('page'), page.click('#atrPagar')]);
+    await pop.waitForLoadState(); const u = pop.url(); await pop.close();
+    if (u !== LINK) throw new Error('abriu: ' + u);
+    await marcarClube();
+    const res = await page.textContent('#resumo'); if (!/Mensalidade\s*Pagar pelo link/.test(res)) throw new Error('resumo: ' + res);
+    await continuar(); await naTela('scrSucesso');
+    const o = await obsRui(); if (o.length !== 2 || o[1] !== 'Mensalidade em atraso: escolheu pagar pelo link') throw new Error(JSON.stringify(o));
+  });
+  await page.close();
+
+  await abrir(ctx2);
+  await passo('atraso: com o site travado só aparece "Pagar agora"; sem link, só o aviso', async () => {
+    await q('update ag_config set atraso_site=false where barbearia_id=$1', [B]);
+    try {
+      await page.fill('#tel', '35999990301'); await continuar(); await naTela('scrAtraso');
+      if (await page.isVisible('#atrBarb')) throw new Error('mostrou Pagar na barbearia com o site travado');
+      if (!(await page.isVisible('#atrPagar'))) throw new Error('sem Pagar agora');
+      if (!/em dia/.test(await page.textContent('#atrSub'))) throw new Error('texto: ' + await page.textContent('#atrSub'));
+      await espera(450); await page.screenshot({ path: OUT + 'site-atraso-travado.png' });
+      const [pop] = await Promise.all([ctx2.waitForEvent('page'), page.click('#atrPagar')]); await pop.close();
+      if (await tela() !== 'scrAtraso') throw new Error('saiu do aviso com o site travado');
+      await page.close();
+      // link que não é https (gravado direto no banco) não vira botão
+      await q("update ag_config set clube_link_pagamento='javascript:alert(1)' where barbearia_id=$1", [B]);
+      await abrir(ctx2);
+      await page.fill('#tel', '35999990301'); await continuar(); await naTela('scrAtraso');
+      if (await page.isVisible('#atrPagar')) throw new Error('mostrou botão com link inválido');
+      if (await page.getAttribute('#atrPagar', 'href')) throw new Error('href com link inválido');
+      if (!/Fale com a barbearia/.test(await page.textContent('#atrNota'))) throw new Error('nota: ' + await page.textContent('#atrNota'));
+    } finally { await q('update ag_config set atraso_site=true, clube_link_pagamento=null where barbearia_id=$1', [B]); }
+  });
+  await page.close();
+  await ctx2.close();
+
   await browser.close();
   console.log(R.map(r => r.join(' | ')).join('\n'));
   console.log('\nRESULTADO: ' + R.filter(r => r[0] === 'ok').length + ' ok / ' + R.filter(r => r[0] !== 'ok').length + ' falhas');

@@ -115,6 +115,12 @@
     color:#fff;background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2));box-shadow:0 10px 26px -10px rgba(237,28,36,.65);transition:.15s;text-transform:uppercase}
   .btn:active{transform:scale(.99)}
   .btn:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
+  .btn.sec{margin-top:10px;color:var(--txt);background:#2E2829;border:1.5px solid #4A4344;box-shadow:var(--shadow)}
+  a.btn{display:block;text-align:center;text-decoration:none}
+  .atr{margin-top:6px}
+  .atr h1{font-size:23px}
+  .atr .sub{margin-bottom:20px}
+  .atr .muted{margin-top:14px}
   .link{background:none;border:0;color:var(--txt2);font-size:13.5px;font-family:inherit;cursor:pointer;padding:13px 0 2px;display:block;margin:4px auto 0;text-align:center;text-decoration:underline}
 
   .ico-big{width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:26px auto 16px;background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2));box-shadow:0 14px 34px -12px rgba(237,28,36,.7)}
@@ -180,6 +186,16 @@
       <input id="tel" type="tel" inputmode="numeric" placeholder="(35) 99999-9999" autocomplete="tel" />
       <p class="sub" style="margin-top:12px">Usamos seu número só para reconhecer se você é do Clube e organizar seu horário.</p>
       <div class="err" id="telErr"></div>
+    </section>
+
+    <!-- 0b · assinante com mensalidade em atraso -->
+    <section class="screen atr" id="scrAtraso">
+      <div class="ico-big sm"><svg><use href="#i-info"/></svg></div>
+      <h1 class="center" id="atrTitulo">Seu plano venceu</h1>
+      <p class="sub center" id="atrSub"></p>
+      <a class="btn" id="atrPagar" target="_blank" rel="noopener noreferrer" style="display:none">Pagar agora</a>
+      <button class="btn sec" id="atrBarb" style="display:none">Pagar na barbearia</button>
+      <p class="muted center" id="atrNota"></p>
     </section>
 
     <!-- 1 · serviço -->
@@ -306,7 +322,7 @@ const DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 
-const S={tel:'',assinante:false,nome:'',plano:'',planoServ:null,servico:null,adicional:null,barbeiro:null,data:null,hora:null};
+const S={tel:'',assinante:false,nome:'',plano:'',planoServ:null,servico:null,adicional:null,barbeiro:null,data:null,hora:null,atraso:null,pagamento:null};
 let CFG={clube_limite:2,fila_ativa:true,dias_a_frente:30};
 let SERVICOS=[],BARBEIROS=[],passoMin=15;
 let HOR={}, BS={};   // HOR[barbeiro]=Set(dias da semana que trabalha) · BS['barbeiro|servico']={faz,duracao_min,preco}
@@ -347,6 +363,7 @@ function render(){
   else if(tela==='scrBarbeiro'){ btn.textContent='Continuar'; btn.disabled=!S.barbeiro; }
   else if(tela==='scrHorario'){ btn.textContent='Continuar'; btn.disabled=!S.hora; }
   else if(tela==='scrConfirmar'){ btn.textContent='Agendar'; btn.disabled=enviando; }
+  else if(tela==='scrAtraso'){ btn.style.display='none'; }
   else if(tela==='scrSucesso'){ btn.textContent='Fazer outro agendamento'; back.style.display='none'; }
   else if(tela==='scrFila'){ btn.textContent='Entrar na fila'; btn.disabled=enviando; }
   else if(tela==='scrFilaOk'){ btn.textContent='Voltar ao início'; back.style.display='none'; }
@@ -395,15 +412,49 @@ async function reconhecer(){
     S.nome=(r&&r.nome)||'';
     S.plano=(r&&r.plano)||'';
     S.planoServ=(r&&Array.isArray(r.servicos)&&r.servicos.length)? r.servicos : null;
+    S.atraso=(S.assinante&&r&&r.atraso)||null;
+    S.pagamento=null;
     if(S.servico&&!servicoVisivel(S.servico)) S.servico=null;
     if(S.adicional&&!servicoVisivel(S.adicional)) S.adicional=null;
     montarServicos();
+    if(S.atraso){ montarAtraso(); go('scrAtraso'); return; }
     go('scrServico');
   }catch(e){
     $('#telErr').textContent='Não consegui conectar agora. Confira a internet e tente de novo.';
     render();
   }
 }
+
+/* ---------- mensalidade em atraso ---------- */
+function linkPagamento(){
+  const l=S.atraso&&S.atraso.link;
+  return (typeof l==='string'&&l.length<=500&&/^https:\/\/[A-Za-z0-9._~:\/?#@!$&()*+,;=%-]+$/.test(l))? l : '';
+}
+function diaVenc(key){
+  const p=String(key||'').split('-'); if(p.length!==3) return '';
+  const ano=hojeBR().slice(0,4);
+  return p[2]+'/'+p[1]+(p[0]!==ano?'/'+p[0]:'');
+}
+function montarAtraso(){
+  const a=S.atraso||{}, link=linkPagamento(), pode=a.pode_agendar!==false, dia=diaVenc(a.vencimento);
+  $('#atrTitulo').textContent = dia? 'Seu plano'+(a.mensal?' mensal':'')+' venceu dia '+dia : 'Seu plano está com pagamento pendente';
+  $('#atrSub').textContent = pode
+    ? (link? 'Você pode pagar agora ou pagar na barbearia, no dia do atendimento.' : 'Você pode pagar na barbearia, no dia do atendimento.')
+    : 'Para agendar pelo site, a mensalidade precisa estar em dia.';
+  const pg=$('#atrPagar');
+  if(link){ pg.href=link; pg.style.display='block'; } else { pg.removeAttribute('href'); pg.style.display='none'; }
+  $('#atrBarb').style.display = pode? 'block':'none';
+  $('#atrNota').textContent = pode
+    ? (link? 'O link abre em outra aba. Depois é só escolher seu horário aqui.' : '')
+    : (link? 'Depois de pagar, a barbearia confirma e você já pode agendar. Se já pagou, fale com a gente.' : 'Fale com a barbearia para regularizar.');
+}
+$('#atrPagar').addEventListener('click',()=>{
+  // o link abre em outra aba (é um link normal, o navegador não bloqueia); aqui o cliente segue para o horário
+  if(!linkPagamento()) return;
+  S.pagamento='agora';
+  if(S.atraso&&S.atraso.pode_agendar!==false) go('scrServico');
+});
+$('#atrBarb').addEventListener('click',()=>{ S.pagamento='barbearia'; go('scrServico'); });
 
 /* ---------- serviços ---------- */
 function iconeServico(){ return '#i-scissors'; }
@@ -552,6 +603,7 @@ function montarConfirmar(){
   r+=linhaResumo('Horário', S.hora||'—');
   r+=linhaResumo('Duração', dur()+' min');
   if(S.assinante) r+=linhaResumo('WhatsApp', S.tel);
+  if(S.atraso) r+=linhaResumo('Mensalidade', S.pagamento==='agora'? 'Pagar pelo link' : 'Pagar na barbearia');
   $('#resumo').innerHTML=r;
   $('#totalVal').textContent = totalPreco()===0? 'Incluso no Clube' : money(totalPreco());
   $('#confErr').textContent='';
@@ -575,6 +627,7 @@ const MOTIVO={
   fora_expediente:'Esse horário passa do fechamento da barbearia.',
   servico:'Escolha o serviço de novo.',
   fila_off:'A fila de espera está fechada no momento.',
+  inadimplente:'Sua mensalidade está em atraso. Para agendar pelo site, ela precisa estar em dia.',
   horario:'Escolha o horário que você gostaria.'
 };
 async function agendar(){
@@ -586,7 +639,8 @@ async function agendar(){
     const r=await rpc('ag_agendar',{
       p_barbearia:BARBEARIA, p_barbeiro:S.barbeiro.id, p_data:S.data, p_inicio:S.hora,
       p_cliente_nome:nome, p_cliente_telefone:S.tel,
-      p_servico_id:S.servico.id, p_adicional_id:S.adicional?S.adicional.id:null
+      p_servico_id:S.servico.id, p_adicional_id:S.adicional?S.adicional.id:null,
+      p_pagamento:S.atraso? (S.pagamento||'barbearia') : null
     });
     enviando=false;
     if(r&&r.ok){
@@ -751,7 +805,8 @@ $('#btn').addEventListener('click',()=>{
   if(tela==='scrFilaOk') return reiniciar();
 });
 $('#back').addEventListener('click',()=>{
-  if(tela==='scrServico') go('scrTel');
+  if(tela==='scrServico') go(S.atraso?'scrAtraso':'scrTel');
+  else if(tela==='scrAtraso') go('scrTel');
   else if(tela==='scrBarbeiro'){ montarServicos(); go('scrServico'); }
   else if(tela==='scrHorario'){ montarBarbeiros(); go('scrBarbeiro'); }
   else if(tela==='scrConfirmar'){ montarDias(); carregarHorarios(); go('scrHorario'); }
