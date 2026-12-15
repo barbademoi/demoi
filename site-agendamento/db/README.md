@@ -35,8 +35,14 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   (e quantos em cima da hora), cancelamentos da barbearia (não contam contra o
   cliente) e remarcações. Uma série recorrente cancelada de uma vez conta 1.
   "Em cima da hora" = menos que `ag_config.cancel_em_cima_min` (padrão 120 min).
+- `010_comanda_clube.sql` — a comanda mostra quando o assinante está com a
+  mensalidade em aberto. Só troca `ag_x_dia` (agenda do painel): cada horário de
+  assinante leva `clube_cob` (status do contrato, quantas cobranças em aberto
+  vencem até o dia do horário, o valor e a mais antiga). Só entram cobranças
+  **manuais**: as do Agenda Serviço o painel não sabe se foram pagas. Contrato
+  marcado como "inadimplente" à mão também aparece. Não mexe em tabela.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008 e 009 em 15/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009 e 010 em 15/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -108,11 +114,18 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   tira o horário da agenda e mostra "Desfazer" por 10 segundos. A ficha do
   cliente mostra o quadro "Presença"; a lista de clientes, a busca do
   agendamento e o detalhe do horário mostram "Faltou N×" e "Cancelou N×".
+- Faltou (010): também sai da agenda, com "Desfazer", e conta na ficha.
+- Cores das comandas (010): azul = agendado (avulso ou clube), verde =
+  finalizado, vermelho = cliente do clube com mensalidade vencida ou vencendo
+  até o dia, contrato inadimplente ou plano inativo. O detalhe mostra o aviso
+  com o valor em aberto e "Ver cobranças" (abre a ficha do assinante).
+- Cobrança do clube (010): "Editar valor" e "Cancelar cobrança" ficam à vista.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 009 e roda:
-295 verificações das funções (painel, site, avisos, clube, histórico do cliente e
-segurança), 53 passos do painel no navegador e 14 do site (15/12/2026: tudo ok).
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 010 e roda:
+322 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+comanda do clube e segurança), 55 passos do painel no navegador e 14 do site
+(15/12/2026: tudo ok).
 Nunca roda no banco real.
 
 ## Testado (14/12/2026)
@@ -158,6 +171,17 @@ cancelada junto conta 1 ✓ · lista de clientes com faltas e cancelamentos ✓ 
 limite "em cima da hora" salvo na configuração ✓ (16 de 16). Painel novo
 publicado em seguida (mesmo arquivo do GitHub).
 
+## Testado no banco real (15/12/2026, depois da 010)
+Depois de instalar: `ag_x_dia` confere (md5) com a testada no local e a chave
+pública não chama ela. Teste com telefones falsos, desfeito no fim (nada ficou
+gravado): assinante manual com 3 mensalidades em aberto ✓ · daqui a 10 dias
+continuam 3 ✓ · ontem eram 2 ✓ · horário avulso do assinante também mostra ✓ ·
+quem paga no Agenda Serviço nunca aparece ✓ · quem não é assinante não aparece ✓
+· contrato que começa daqui a 5 dias: nada no dia 3 e 1 no dia 5 ✓ · contrato
+inadimplente ✓ · faltou não leva a informação ✓ · editar o valor muda a soma ✓ ·
+cancelar a cobrança tira da conta ✓ · tudo pago, nada aparece ✓ · senha errada
+recusada ✓ (23 de 23). Painel novo publicado em seguida (mesmo arquivo do GitHub).
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -183,6 +207,8 @@ publicado em seguida (mesmo arquivo do GitHub).
 - 15/12/2026 (009): nenhum aviso novo. As 3 funções novas (`ag_cli_ref`,
   `ag_cli_em_cima`, `ag_ag_hist`) não podem ser chamadas pela chave pública e já
   nascem com `search_path` fixo.
+- 15/12/2026 (010): nenhum aviso novo. `ag_x_dia` continua fora do alcance da
+  chave pública e com `search_path` fixo.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
