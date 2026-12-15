@@ -36,7 +36,7 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   cliente) e remarcações. Uma série recorrente cancelada de uma vez conta 1.
   "Em cima da hora" = menos que `ag_config.cancel_em_cima_min` (padrão 120 min).
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007 e 008 em 15/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008 e 009 em 15/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -144,6 +144,20 @@ volta a ser calculada ✓ · cobrança avulsa, editar no mesmo mês e mudar de m
 ninguém, com e sem data de início ✓ · assinantes já cadastrados sem nenhuma
 mudança ✓. Painel novo publicado em seguida (mesmo arquivo do GitHub).
 
+## Testado no banco real (15/12/2026, depois da 009)
+Antes de instalar: as 5 funções que a 009 troca conferiam (md5) com as do banco
+de teste. Depois: as 8 funções, o gatilho e a regra de "quem cancelou" conferem
+(md5) com os testados no local; a chave pública só chama o `ag_adm`; os 6
+cancelamentos antigos ganharam a data do cancelamento, sem "quem cancelou".
+Teste com telefones falsos, desfeito no fim (nada ficou gravado): cliente
+desmarcou → guarda quando e quem e devolve o id pro "Desfazer" ✓ · ficha conta 1
+cancelamento ✓ · resumo do dia conta o cancelado ✓ · desfazer limpa tudo ✓ ·
+barbearia cancelou → não conta contra o cliente ✓ · desmarcar depois do horário
+→ "em cima da hora" ✓ · falta com a data ✓ · remarcar conta 1 ✓ · série de 2
+cancelada junto conta 1 ✓ · lista de clientes com faltas e cancelamentos ✓ ·
+limite "em cima da hora" salvo na configuração ✓ (16 de 16). Painel novo
+publicado em seguida (mesmo arquivo do GitHub).
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -166,6 +180,9 @@ mudança ✓. Painel novo publicado em seguida (mesmo arquivo do GitHub).
   policy" (proposital). As funções antigas do primeiro painel (`ag_adm_*`) ainda
   podem ser chamadas pela chave pública (pedem a senha): desligar quando o painel
   novo for aprovado.
+- 15/12/2026 (009): nenhum aviso novo. As 3 funções novas (`ag_cli_ref`,
+  `ag_cli_em_cima`, `ag_ag_hist`) não podem ser chamadas pela chave pública e já
+  nascem com `search_path` fixo.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
