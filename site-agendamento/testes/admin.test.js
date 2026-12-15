@@ -91,6 +91,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const tot = await page.textContent('#fTot'); if (!/50,00/.test(tot)) throw new Error('total=' + tot);
         await page.click('#fOk'); await toast(/Agendado/); await semModal();
         await page.waitForSelector('.ev.conf', { timeout: 5000 });
+        const bg = await page.$eval('#agCols .ev.conf', e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(52, 56, 201)') throw new Error('agendado deveria ser azul sólido: ' + bg);
       });
       await passo('choque de horário bloqueia segundo agendamento', async () => {
         await page.click('#fabAg');
@@ -106,7 +107,9 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const tot = await page.textContent('#cTot'); if (!/50,00/.test(tot)) throw new Error('total=' + tot);
         const f = await page.textContent('#cFalta'); if (!/confere/.test(f)) throw new Error('falta=' + f);
         await page.click('#cOk'); await toast(/finalizado/); await semModal();
-        await page.waitForSelector('.ev.concl'); await page.click('.ev.concl');
+        await page.waitForSelector('.ev.concl');
+        const bg = await page.$eval('#agCols .ev.concl', e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(14, 122, 60)') throw new Error('finalizado deveria ser verde sólido: ' + bg);
+        await page.click('.ev.concl');
         const txt = await page.textContent('.ov .sheet'); if (!/Serviço realizado/.test(txt) || !/Pix/.test(txt)) throw new Error('detalhe sem serviço realizado/pix');
       });
       await passo('desfazer registro volta para agendado', async () => {
@@ -114,11 +117,20 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector('.ev.conf');
         const pg = await q('select count(*)::int n from ag_pagamentos'); if (pg[0].n !== 0) throw new Error('pagamentos=' + pg[0].n);
       });
-      await passo('faltou: detalhe mostra "Faltou 1×" e volta para agendado', async () => {
-        await page.click('.ev.conf'); await page.click('[data-a="falta"]'); await confirma(0); await toast(/falta/); await semModal();
-        await page.waitForSelector('.ev.falta'); await page.click('.ev.falta');
-        await page.waitForSelector('#agHist .tag.amar:has-text("Faltou 1×")');
-        await page.click('[data-a="reat"]'); await toast(/agendado/i); await semModal();
+      await passo('faltou: some da agenda, conta na ficha e "Desfazer" volta', async () => {
+        await page.click('.ev.conf'); await page.click('[data-a="falta"]');
+        const t = await page.textContent('.ov:last-of-type .sheet'); if (!/Sai da agenda/.test(t)) throw new Error('confirmação: ' + t);
+        await confirma(0); await semModal();
+        await page.waitForSelector('.toast.tdesf:has-text("Marcado como falta")');
+        await page.waitForFunction(() => !document.querySelector('#agCols .ev.conf'), null, { timeout: 5000 });
+        if (await page.$('#agCols .ev.falta')) throw new Error('falta continua na tela');
+        const r = await page.textContent('#resumo'); if (!/1\s*falta(?!s)/i.test(r)) throw new Error('resumo: ' + r);
+        const g = await q("select status, cliente_chave ch from ag_agendamentos where cliente_nome='Teste Ponta'"); if (g[0].status !== 'nao_compareceu') throw new Error(JSON.stringify(g[0]));
+        const f = await page.evaluate(ch => adm('cliente', { chave: ch }), g[0].ch); if (!f.ok || f.contagem.faltas !== 1) throw new Error('ficha: ' + JSON.stringify(f.contagem));
+        // o horário fica livre para outro cliente
+        await page.waitForSelector(`.slot[data-b="${DAVI}"][data-livre="10:00"]`);
+        await page.click('.toast.tdesf button'); await toast(/Voltou para agendado/); await page.waitForSelector('#agCols .ev.conf');
+        const g2 = await q("select status from ag_agendamentos where cliente_nome='Teste Ponta'"); if (g2[0].status !== 'confirmado') throw new Error(JSON.stringify(g2[0]));
       });
       await passo('cancelar: barbearia cancelou e "Desfazer" volta o horário', async () => {
         await page.click('.ev.conf'); await page.click('[data-a="canc"]');
@@ -165,7 +177,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector('.ev.conf .tag.cin');
       });
       await passo('agenda: mostra quantos são do clube e quantos avulsos (no dia e por profissional)', async () => {
-        await page.waitForFunction(() => document.querySelector('#resumo .stt.o b') && document.querySelector('#resumo .stt.o b').textContent === '1' && document.querySelector('#resumo .stt.b b').textContent === '1');
+        await page.waitForFunction(() => document.querySelector('#resumo .stt.o b') && document.querySelector('#resumo .stt.o b').textContent === '1' && document.querySelector('#resumo .stt.av b').textContent === '1');
         const rs = await page.textContent('#resumo'); if (!/clube/.test(rs) || !/1avulso/.test(rs.replace(/\s+/g, ''))) throw new Error('resumo: ' + rs);
         const cnt = async nome => (await (await coluna(nome)).asElement().$eval('.cnt', e => e.querySelector('.cl').textContent.trim() + '|' + e.querySelector('.avu').textContent.trim()));
         const c = await cnt('Caique'), d = await cnt('Davi');
@@ -433,6 +445,41 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.fill('.ov #nD', HOJE); await page.fill('.ov #nV', '1.000,00'); await page.fill('.ov #nX', 'Total dezembro'); await page.click('.ov #nOk'); await toast(/Lançado/);
         const v = await q("select valor::text v from ag_clube_receb where descricao='Total dezembro'"); if (v.length !== 1 || v[0].v !== '1000.00') throw new Error(JSON.stringify(v));
         await page.waitForFunction(() => /1\.000,00/.test(document.querySelector('#rL .kpi').textContent));
+      });
+      await passo('comanda do clube: vermelha com mensalidade vencida e leva às cobranças', async () => {
+        // o Assinante Novo paga por fora do Agenda Serviço (manual) e tem mensalidade vencida
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', QUINTA);
+        await page.waitForSelector(`.slot[data-b="${DAVI}"][data-livre="11:00"]`);
+        await page.click(`.slot[data-b="${DAVI}"][data-livre="11:00"]`); await page.click('#aAg');
+        await page.fill('#fTel', '35999990050'); await page.waitForFunction(() => /Clube/.test(document.querySelector('#fCli').textContent), null, { timeout: 4000 });
+        await page.check(`#fServs input[data-s="${CABCLUBE}"]`); await page.click('#fOk'); await toast(/Agendado/); await semModal();
+        const ev = await page.waitForSelector('#agCols .ev.conf.venc:has-text("Assinante Novo")');
+        const bg = await ev.evaluate(e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(200, 22, 30)') throw new Error('deveria ser vermelho sólido: ' + bg);
+        const tg = await ev.textContent(); if (!/Mensalidade vencida/i.test(tg)) throw new Error('etiqueta: ' + tg);
+        const rs = await page.textContent('#resumo .stt.r'); if (!/1\s*clube a cobrar/i.test(rs)) throw new Error('resumo: ' + rs);
+        if (await page.$('#agCols .ev.conf:not(.venc):has-text("Assinante Novo")')) throw new Error('ficou azul');
+        await ev.click(); await page.waitForSelector('.ov #agCob');
+        const av = await page.textContent('.ov #agCob'); if (!/Inadimplente no clube/.test(av) || !/em aberto/.test(av) || !/vencida desde/.test(av)) throw new Error('aviso: ' + av);
+        await espera(250); await page.screenshot({ path: OUT + 'admin-comanda-clube.png' });
+        await page.click('.ov #agCob [data-a="cob"]'); await semModal();
+        await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return location.hash === '#clube' && h && h.textContent === 'Assinante Novo'; });
+        await page.waitForSelector('#fT [data-c]');
+      });
+      await passo('cobrança: editar valor e cancelar ficam à vista (sem abas)', async () => {
+        const i = await linhaFicha('Vencida'); if (i == null) throw new Error('nenhuma vencida');
+        await page.click(`#fT [data-c="${i}"]`); await page.waitForSelector('.ov #cgEd');
+        if (await page.$('.ov #cgSeg')) throw new Error('ainda tem as abas Pagamento/Dados');
+        if (!(await page.isVisible('.ov #cgC'))) throw new Error('"Cancelar cobrança" escondido');
+        await espera(250); await page.screenshot({ path: OUT + 'admin-cobranca-acoes.png' });
+        await page.click('.ov #cgEd'); await page.waitForSelector('.ov #cgV', { state: 'visible' });
+        if (await page.isVisible('.ov #cgOk')) throw new Error('"Marcar como recebida" continua à mostra durante a edição');
+        await page.click('.ov #cgV0'); await page.waitForSelector('.ov #cgOk', { state: 'visible' });
+        await page.click('.ov #cgEd'); await page.fill('.ov #cgV', '70,00'); await page.click('.ov #cgS'); await toast(/Cobrança salva/); await semModal();
+        const e = await q("select status from ag_cobrancas where assinante_chave=$1 and tipo='mensalidade' and valor=70", [NOVO]); if (e.length !== 1) throw new Error('editar: ' + JSON.stringify(e));
+        await page.waitForFunction(() => /70,00/.test(document.querySelector('#fT').textContent));
+        const j = await linhaFicha('Vencida'); await page.click(`#fT [data-c="${j}"]`); await page.waitForSelector('.ov #cgC');
+        await page.click('.ov #cgC'); await confirma(0); await toast(/Cobrança cancelada/); await semModal();
+        const c = await q("select count(*)::int n from ag_cobrancas where assinante_chave=$1 and status='cancelada'", [NOVO]); if (c[0].n !== 1) throw new Error('cancelar: ' + c[0].n);
       });
       await passo('fila: adicionar, abrir e agendar a partir dela', async () => {
         await page.goto(HOST + '#fila'); await page.waitForSelector('#fL'); await page.click('#topActs .icobtn');

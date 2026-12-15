@@ -132,6 +132,7 @@ main{flex:1;padding:16px 14px 112px;width:100%;max-width:1320px;margin:0 auto}
 .tag svg.i{width:11px;height:11px}
 .tag.clube{background:#3B2A08;color:#FFD47E;border-color:#735416}
 .tag.site{background:#1C1E57;color:#B7B9FF;border-color:#3D41AD}
+.tag.azl{background:#262AA8;color:#fff;border-color:#4347E0}
 .tag.red{background:#40111A;color:#FF9BA1;border-color:#7E2229}
 .tag.grn{background:#0D3720;color:#76EDA8;border-color:#1E6E41}
 .tag.cin{background:#262122;color:#D1CACC;border-color:#3B3435}
@@ -193,6 +194,7 @@ table.tb tr.tot td{font-weight:900;border-top:1px solid var(--linha2)}
 .stt.o{border-color:#5A4314}.stt.o b,.stt.o span{color:var(--ouro)}
 .stt.b{border-color:#33368F}.stt.b b{color:var(--azul-hi)}
 .stt.y b{color:var(--amar)}
+.stt.r{border-color:#9A1F26;background:#3A1013}.stt.r b,.stt.r span{color:#FF9BA1}
 .resumo .btn{align-self:center}
 .dica{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--txt3);margin:0 2px 10px;font-weight:600}
 .dica svg.i{width:14px;height:14px}
@@ -223,7 +225,7 @@ body.arrastando :where(.slot:not(.pass)){border-color:rgba(128,132,255,.5)}
 body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
 .ev{position:relative;overflow:hidden;display:flex;gap:10px;padding:11px 12px 11px 15px;border-radius:14px;margin-bottom:7px;cursor:pointer;background:var(--surf3);border:1px solid var(--linha);
   box-shadow:var(--hl);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:box-shadow .15s,opacity .15s}
-.ev::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--linha2))}
+.ev::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--bar,var(--c,var(--linha2)))}
 @media (hover:hover){.ev:hover{box-shadow:0 12px 26px -14px rgba(0,0,0,.95),var(--hl)}}
 .ev .hr{width:46px;flex:0 0 auto;font-weight:900;font-size:14.5px;line-height:1.15;color:var(--c,#fff)}
 .ev .hr small{display:block;font-size:11px;font-weight:700;color:var(--txt2)}
@@ -232,11 +234,24 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .ev .sv{font-size:12.5px;margin-top:2px;color:#E2DCDE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev .tl{margin-top:5px;display:flex;align-items:center;gap:2px;flex-wrap:wrap}
 .ev .pr{font-weight:900;font-size:13.5px;white-space:nowrap;align-self:flex-start}
-.ev.conf{--c:var(--ok-hi);background:linear-gradient(100deg,#11402A 0%,#152A1F 58%,#181F1A 100%);border-color:#1F6040}
-.ev.conf.clb{--c:var(--ouro);background:linear-gradient(100deg,#432F09 0%,#2C2312 58%,#211C15 100%);border-color:#6A4E15}
-.ev.conf.site::after{content:"";position:absolute;right:0;top:0;bottom:0;width:3px;background:var(--azul-hi)}
-.ev.concl{--c:#A39C9E;background:#1D191A;border-color:#322C2D}
-.ev.concl .nm::after{content:" ✓";color:var(--ok-hi)}
+.ev.conf{--c:#fff;--bar:#A9ABFF;background:#3438C9;border-color:#5559E6;color:#fff}
+.ev.conf.venc{--bar:#FFB3B6;background:#C8161E;border-color:#F0464C}
+.ev.conf.site::after{content:"";position:absolute;right:0;top:0;bottom:0;width:3px;background:#fff}
+.ev.concl{--c:#fff;--bar:#7CF2B0;background:#0E7A3C;border-color:#25A35C;color:#fff}
+.ev.concl .nm::after{content:" ✓";color:#fff}
+.ev.conf .hr small,.ev.concl .hr small{color:rgba(255,255,255,.82)}
+.ev.conf .sv,.ev.concl .sv{color:rgba(255,255,255,.9)}
+.ev .tag,.ev .tag.cin{background:#F3EEEF;color:#1F1A1B;border-color:#F3EEEF}
+.ev .tag.clube{background:#F4BC4C;color:#2B1D00;border-color:#F4BC4C}
+.ev .tag.site{background:#fff;color:#3438C9;border-color:#fff}
+.ev .tag.amar{background:#F5A524;color:#2A1A00;border-color:#F5A524}
+.ev .tag.red{background:#fff;color:#C8161E;border-color:#fff}
+.cobav{display:flex;align-items:center;gap:11px;margin:12px 0 4px;padding:12px 13px;border-radius:14px;background:#C8161E;border:1px solid #F0464C;color:#fff}
+.cobav>svg.i{width:22px;height:22px;flex:0 0 auto}
+.cobav .ct{flex:1;min-width:0}
+.cobav b{display:block;font-size:14.5px;font-weight:900}
+.cobav span{display:block;font-size:12.5px;margin-top:2px;color:#FFE1E3;line-height:1.35}
+.cobav .btn{flex:0 0 auto;background:#fff;color:#C8161E;border-color:#fff;box-shadow:none}
 .ev.falta{--c:var(--amar);background:linear-gradient(100deg,#40300A,#261F15);border-color:#664A17}
 .ev.canc{--c:#FF6B73;background:#1F1314;border-color:#4C2227;opacity:.72}
 .ev.canc .nm{text-decoration:line-through}
@@ -547,6 +562,7 @@ const ICO={
  x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
  l:'<polyline points="15 18 9 12 15 6"/>', r:'<polyline points="9 18 15 12 9 6"/>',
  check:'<polyline points="20 6 9 17 4 12"/>',
+ pen:'<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
  star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
  print:'<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
  copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
@@ -820,11 +836,12 @@ function desenharAgenda(){
   const vale=a=>a.status==='confirmado'||a.status==='concluido';
   const nCl=r.agendamentos.filter(a=>vale(a)&&a.is_clube).length, nAv=r.agendamentos.filter(a=>vale(a)&&!a.is_clube).length;
   const stt=(cls,v,t,i)=>'<div class="stt '+cls+'"><b>'+v+'</b><span>'+(i?ico(i):'')+t+'</span></div>';
-  $('#resumo').innerHTML=stt('g',rs.agendados||0,'agendados')+stt('',rs.concluidos||0,'concluídos')+
-    stt('o',nCl,'clube','star')+stt('b',nAv,nAv===1?'avulso':'avulsos')+
-    (rs.faltas?stt('y',rs.faltas,'faltas'):'')+(rs.cancelados?stt('',rs.cancelados,rs.cancelados===1?'cancelado':'cancelados'):'')+stt('',brl(rs.faturado),'recebido');
+  const nVc=r.agendamentos.filter(agVenc).length;
+  $('#resumo').innerHTML=stt('b',rs.agendados||0,'agendados')+stt('g',rs.concluidos||0,'concluídos')+
+    stt('o',nCl,'clube','star')+stt('av',nAv,nAv===1?'avulso':'avulsos')+(nVc?stt('r',nVc,'clube a cobrar'):'')+
+    (rs.faltas?stt('y',rs.faltas,rs.faltas===1?'falta':'faltas'):'')+(rs.cancelados?stt('',rs.cancelados,rs.cancelados===1?'cancelado':'cancelados'):'')+stt('',brl(rs.faturado),'recebido');
   let lista=AG.barb==='todos'?barbAtivos():[barb(AG.barb)].filter(Boolean);
-  if(AG.barb==='todos') r.agendamentos.forEach(a=>{ if(a.status!=='cancelado'&&!lista.find(b=>b.id===a.barbeiro_id)){ const b=barb(a.barbeiro_id); if(b) lista.push(b); } });
+  if(AG.barb==='todos') r.agendamentos.forEach(a=>{ if(naAgenda(a)&&!lista.find(b=>b.id===a.barbeiro_id)){ const b=barb(a.barbeiro_id); if(b) lista.push(b); } });
   if(!lista.length){ $('#agCols').innerHTML=vazio('Nenhum profissional ativo. Cadastre em Profissionais.'); return; }
   const cnt=b=>{ const v=r.agendamentos.filter(a=>a.barbeiro_id===b.id&&vale(a)); const c=v.filter(a=>a.is_clube).length;
     return '<span class="cnt" title="Clube e avulsos do dia"><i class="cl">'+ico('star')+c+'</i><i class="avu">'+(v.length-c)+' avulso'+(v.length-c===1?'':'s')+'</i></span>'; };
@@ -839,7 +856,7 @@ function colunaHTML(b,r){
   const passo=Math.max(5,+(D.config&&D.config.passo_min)||15);
   const fech=t2m((D.config&&D.config.fechamento)||'19:00');
   const ints=(b.horarios||[]).filter(h=>h.dow===r.dow).map(h=>[t2m(h.inicio),t2m(h.fim)]).sort((x,y)=>x[0]-y[0]);
-  const ags=r.agendamentos.filter(a=>a.barbeiro_id===b.id&&a.status!=='cancelado');
+  const ags=r.agendamentos.filter(a=>a.barbeiro_id===b.id&&naAgenda(a));
   const bqs=r.bloqueios.filter(x=>x.barbeiro_id===b.id||!x.barbeiro_id);
   const ocup=[...ags,...bqs].map(e=>[t2m(e.inicio),t2m(e.fim)]);
   const itens=[];
@@ -860,13 +877,29 @@ function colunaHTML(b,r){
 }
 const svResumo=a=>(a.servicos||[]).map(x=>x.nome).join(' + ')||'—';
 function precoAg(a){ if(a.status==='concluido'&&a.total!=null) return Number(a.total); return (a.servicos||[]).reduce((t,s)=>t+Number(s.preco||0),0); }
+function naAgenda(a){ return a.status!=='cancelado'&&a.status!=='nao_compareceu'; } // cancelado e faltou ficam só na ficha do cliente
+function cobPend(a){ const c=a.clube_cob; return !!c&&(a.status==='confirmado'||a.status==='concluido')&&(c.contrato==='inadimplente'||c.qtd>0); }
+function agVenc(a){ return a.status==='confirmado'&&(cobPend(a)||(a.is_clube&&!a.assinante)); } // comanda vermelha
+function tagCob(a){
+  if(cobPend(a)){ const c=a.clube_cob, h=hojeSP();
+    const t=c.contrato==='inadimplente'&&!c.qtd?'Inadimplente':c.vencimento<h?'Mensalidade vencida':c.vencimento===h?'Mensalidade vence hoje':'Mensalidade vence '+ddmm(c.vencimento);
+    return '<span class="tag red">'+t+'</span>'; }
+  return a.is_clube&&!a.assinante&&a.status==='confirmado'?'<span class="tag red">Plano inativo</span>':'';
+}
+function avisoCob(a){
+  const c=a.clube_cob||{}, h=hojeSP(), q=+c.qtd||0;
+  const atras=c.contrato==='inadimplente'||(q>0&&c.vencimento<h);
+  const quando=!q?'':c.vencimento<h?'vencida desde '+ddmmyy(c.vencimento):c.vencimento===h?'vence hoje':'vence '+ddmmyy(c.vencimento);
+  const txt=q?(q===1?'1 cobrança em aberto':q+' cobranças em aberto')+' · '+brl(c.valor)+' · '+quando:'Contrato marcado como inadimplente.';
+  return '<div class="cobav" id="agCob">'+ico('shield')+'<div class="ct"><b>'+(atras?'Inadimplente no clube':'Mensalidade do clube')+'</b><span>'+txt+'</span></div><button class="btn sm" data-a="cob">Ver cobranças</button></div>';
+}
 function evHTML(a){
   const cls={confirmado:'conf',concluido:'concl',nao_compareceu:'falta',cancelado:'canc'}[a.status]||'conf';
   const tags=(a.is_clube?'<span class="tag clube">'+ico('star')+'Clube</span>':'')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+
     (a.origem==='site'?'<span class="tag site">Site</span>':'')+(a.status==='nao_compareceu'?'<span class="tag amar">Faltou</span>':'')+(a.status==='cancelado'?'<span class="tag red">Cancelado</span>':'')+
-    (a.is_clube&&!a.assinante&&a.status==='confirmado'?'<span class="tag red">Plano inativo</span>':'');
+    tagCob(a);
   const p=precoAg(a);
-  return '<div class="ev '+cls+(a.is_clube?' clb':'')+(a.origem==='site'?' site':'')+'" data-ag="'+a.id+'"><div class="hr">'+a.inicio+'<small>'+a.fim+'</small></div><div class="mn"><div class="nm">'+esc(a.cliente_nome)+'</div>'+
+  return '<div class="ev '+cls+(a.is_clube?' clb':'')+(agVenc(a)?' venc':'')+(a.origem==='site'?' site':'')+'" data-ag="'+a.id+'"><div class="hr">'+a.inicio+'<small>'+a.fim+'</small></div><div class="mn"><div class="nm">'+esc(a.cliente_nome)+'</div>'+
     '<div class="sv">'+esc(svResumo(a))+'</div>'+(tags?'<div class="tl">'+tags+'</div>':'')+'</div><div class="pr">'+(p>0?brl(p):'')+'</div></div>';
 }
 function acaoLivre(bid,hora){
@@ -989,7 +1022,7 @@ function formAgendar(p){
 }
 
 /* ---------- detalhe do agendamento ---------- */
-const STL={confirmado:'<span class="tag grn">Agendado</span>',concluido:'<span class="tag cin">Concluído</span>',nao_compareceu:'<span class="tag amar">Faltou</span>',cancelado:'<span class="tag red">Cancelado</span>'};
+const STL={confirmado:'<span class="tag azl">Agendado</span>',concluido:'<span class="tag grn">Concluído</span>',nao_compareceu:'<span class="tag amar">Faltou</span>',cancelado:'<span class="tag red">Cancelado</span>'};
 // faltas e cancelamentos do cliente (lista, busca do agendamento e detalhe do horário)
 function tagsCli(c){
   if(!c) return '';
@@ -1011,7 +1044,8 @@ function abrirAg(a){
     '<div class="ctags" id="agHist"></div>'+
     '<div class="kv"><span>Quando</span><span>'+a.inicio+' – '+a.fim+' · '+DOWS[dowOf(a.data)]+' '+ddmmyy(a.data)+'</span></div>'+
     '<div class="kv"><span>Profissional</span><span>'+esc(bnome(barb(a.barbeiro_id)))+'</span></div>';
-  if(a.is_clube&&!a.assinante&&a.status==='confirmado') h+='<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>';
+  if(cobPend(a)) h+=avisoCob(a);
+  else if(a.is_clube&&!a.assinante&&a.status==='confirmado') h+='<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>';
   if(a.status==='concluido'){
     h+='<h4>Serviço realizado</h4>'+svs.map((s,i)=>'<div class="kv"><span>'+(i+1)+' - '+esc(s.nome)+'</span><span>'+brl(s.valor_final!=null?s.valor_final:s.preco)+'</span></div>').join('')+
       (a.produtos||[]).map(p=>'<div class="kv"><span>'+p.qtd+'x '+esc(p.nome)+'</span><span>'+brl(p.total)+'</span></div>').join('')+
@@ -1035,7 +1069,10 @@ function abrirAg(a){
   const recarregar=()=>{ m.fechar(); if(rotaAtual==='agenda') carregarDia(); };
   act('fin',()=>{ m.fechar(); checkout(a); });
   act('rem',()=>{ m.fechar(); remarcar(a); });
-  act('falta',async()=>{ if(!(await confirmar('Marcar que <b>'+esc(a.cliente_nome)+'</b> faltou?<br><span class="muted">Fica guardado na ficha do cliente.</span>'))) return; const r=await adm('status',{id:a.id,status:'nao_compareceu'}); if(r.ok){ toast('Marcado como falta.','ok'); recarregar(); } else toast(msg(r),'er'); });
+  act('cob',()=>{ m.fechar(); CB.ftab='cob'; if(rotaAtual==='clube'){ CB.ver=a.cliente_chave; VIEWS.clube(); } else { CB.abrir=a.cliente_chave; location.hash='#clube'; } });
+  act('falta',async()=>{ if(!(await confirmar('Marcar que <b>'+esc(a.cliente_nome)+'</b> faltou?<br><span class="muted">Sai da agenda e fica guardado na ficha do cliente.</span>'))) return;
+    const r=await adm('status',{id:a.id,status:'nao_compareceu'});
+    if(r.ok){ const ids=(r.ids&&r.ids.length)?r.ids:[a.id]; toastDesfazer('Marcado como falta.',()=>desfazerCancel(ids)); recarregar(); } else toast(msg(r),'er'); });
   act('canc',async()=>{
     const por=await confirmar('Cancelar o horário de <b>'+esc(a.cliente_nome)+'</b> ('+a.inicio+')?<br><span class="muted">Sai da agenda e fica guardado na ficha do cliente.</span>',
       [{v:'cliente',t:'Cliente desmarcou'},{v:'barbearia',t:'Barbearia cancelou',c:'sec'},{v:false,t:'Voltar',c:'ghost'}]);
@@ -1203,7 +1240,7 @@ function conflitoMover(a,bid,ini,fim){
   if(bid!==a.barbeiro_id&&(a.servicos||[]).some(x=>{ const s=x.servico_id&&serv(x.servico_id); return s&&!sFaz(b,s); })) return bnome(b)+' não faz esse serviço';
   if(fim>t2m((D.config&&D.config.fechamento)||'19:00')) return 'Passa do horário de fechamento';
   if(!(b.horarios||[]).some(h=>h.dow===r.dow&&t2m(h.inicio)<=ini&&fim<=t2m(h.fim))) return 'Fora do horário de '+bnome(b);
-  if(r.agendamentos.some(x=>x.id!==a.id&&x.barbeiro_id===bid&&x.status!=='cancelado'&&t2m(x.inicio)<fim&&ini<t2m(x.fim))) return 'Choca com outro agendamento';
+  if(r.agendamentos.some(x=>x.id!==a.id&&x.barbeiro_id===bid&&naAgenda(x)&&t2m(x.inicio)<fim&&ini<t2m(x.fim))) return 'Choca com outro agendamento';
   if((r.bloqueios||[]).some(x=>(x.barbeiro_id===bid||!x.barbeiro_id)&&t2m(x.inicio)<fim&&ini<t2m(x.fim))) return 'Pega um horário bloqueado';
   return '';
 }
@@ -1659,11 +1696,11 @@ function abrirCobranca(c,depois){
     '<div class="kv"><span>Vencimento</span><span>'+ddmmyy(c.vencimento)+'</span></div>'+
     '<div class="kv"><span>Cobrança</span><span>'+esc(mens?cobTxt(c.cobranca,c.recorrencia,c.dia):'Avulsa')+'</span></div>'+
     (c.primeira?'<div class="kv"><span>Primeira transação</span><span>Sim</span></div>':'')+
-    '<div class="seg" id="cgSeg" style="margin:14px 0 2px"><button data-t="pag" class="on">Pagamento</button><button data-t="dad">Dados</button></div><div id="cgPag"></div><div id="cgDad" hidden></div>');
+    '<div id="cgPag"></div><div id="cgDad" hidden></div>');
   const P=$('#cgPag',m.el), Dd=$('#cgDad',m.el);
   if(c.status==='paga'){
     P.innerHTML='<div class="kv"><span>Recebida em</span><span>'+ddmmyy(c.pago_em)+'</span></div><div class="kv"><span>Forma</span><span>'+esc(c.forma_nome||'—')+'</span></div>'+
-      '<div class="acts"><button class="btn red-o" id="cgDes">'+ico('ref')+'Desfazer recebimento</button></div><div class="hint">Desfazer apaga o lançamento em Recebimentos (sai do valor-hora).</div>';
+      '<div class="acts"><button class="btn red-o" id="cgDes">'+ico('ref')+'Desfazer recebimento</button></div><div class="hint">Desfazer apaga o lançamento em Recebimentos (sai do valor-hora). Para mudar o valor, desfaça o recebimento antes.</div>';
     $('#cgDes',m.el).onclick=async()=>{ if(!(await confirmar('Desfazer o recebimento de <b>'+brl(c.valor)+'</b> de '+esc(c.nome||'')+'?',[{v:true,t:'Desfazer'},{v:false,t:'Voltar',c:'sec'}]))) return;
       const r=await adm('cobranca_desfazer',{id:c.id}); if(r.ok) pronto('Recebimento desfeito.'); else toast(msg(r),'er'); };
   } else if(c.status==='cancelada'){
@@ -1675,26 +1712,24 @@ function abrirCobranca(c,depois){
       '<div class="row2"><div><label class="lbl">Forma de pagamento</label><select class="inp" id="cgF"><option value="">—</option>'+D.formas.filter(f=>f.ativo!==false).map(f=>'<option>'+esc(f.nome)+'</option>').join('')+'<option'+(ext?' selected':'')+'>'+ASPAY+'</option></select></div>'+
       '<div><label class="lbl">Data do recebimento</label><input class="inp" type="date" id="cgD" value="'+hoje+'" max="'+hoje+'"></div></div><div class="err" id="cgE"></div>'+
       '<div class="acts"><button class="btn grn w" id="cgOk">'+ico('check')+'Marcar como recebida</button></div>'+
+      '<div class="acts"><button class="btn sec" id="cgEd">'+ico('pen')+'Editar valor</button><button class="btn red-o" id="cgC">'+ico('x')+'Cancelar cobrança</button></div>'+
       '<h4>WhatsApp</h4>'+waBotoes(c.telefone||c.chave,{primeiro_nome:String(c.nome||'').trim().split(/\s+/)[0],nome:c.nome||'',plano:c.plano||'',valor:brl(c.valor),vencimento:ddmm(c.vencimento),data:ddmm(c.vencimento)},['clube','cobranca']);
     $('#cgOk',m.el).onclick=async()=>{ const b=$('#cgOk',m.el); ocupado(b,true,'Salvando…');
       const r=await adm('cobranca_pagar',Object.assign({},ref,{data:$('#cgD',m.el).value||null,forma_nome:$('#cgF',m.el).value||null})); ocupado(b,false);
       if(r.ok) pronto('Cobrança recebida.'); else $('#cgE',m.el).textContent=msg(r); };
-  }
-  const dis=fechada?' disabled':'';
-  Dd.innerHTML='<div class="row2"><div><label class="lbl">Valor (R$)</label><input class="inp" id="cgV" inputmode="decimal" value="'+vbr(c.valor)+'"'+dis+'></div>'+
-    '<div><label class="lbl">Vencimento</label><input class="inp" type="date" id="cgVe" value="'+c.vencimento+'"'+(mens?' min="'+mesIni(c.competencia)+'" max="'+mesFim(c.competencia)+'"':'')+dis+'></div></div>'+
-    '<label class="lbl">Descrição</label><input class="inp" id="cgX" value="'+esc(c.descricao||'')+'" placeholder="'+(mens?'Mensalidade':'Cobrança avulsa')+'"'+dis+'>'+
-    (mens?'<div class="hint">Na mensalidade o vencimento só muda dentro do mesmo mês. Para mudar todas, edite o contrato.</div>':'')+
-    (fechada?'<div class="hint">'+(c.status==='paga'?'Desfaça o recebimento para editar.':'Reabra a cobrança para editar.')+'</div>'
-      :'<div class="err" id="cgE2"></div><div class="acts"><button class="btn w" id="cgS">Salvar</button></div><div class="acts"><button class="btn red-o" id="cgC">'+ico('x')+'Cancelar cobrança</button></div>');
-  if(!fechada){
+    Dd.innerHTML='<h4>Editar cobrança</h4><div class="row2"><div><label class="lbl">Valor (R$)</label><input class="inp" id="cgV" inputmode="decimal" value="'+(c.valor==null?'':Number(c.valor).toFixed(2).replace('.',','))+'"></div>'+
+      '<div><label class="lbl">Vencimento</label><input class="inp" type="date" id="cgVe" value="'+c.vencimento+'"'+(mens?' min="'+mesIni(c.competencia)+'" max="'+mesFim(c.competencia)+'"':'')+'></div></div>'+
+      '<label class="lbl">Descrição</label><input class="inp" id="cgX" value="'+esc(c.descricao||'')+'" placeholder="'+(mens?'Mensalidade':'Cobrança avulsa')+'">'+
+      '<div class="hint">Muda só esta cobrança.'+(mens?' O vencimento fica no mesmo mês. Para mudar todas as mensalidades, edite o contrato.':'')+'</div>'+
+      '<div class="err" id="cgE2"></div><div class="acts"><button class="btn w" id="cgS">'+ico('check')+'Salvar</button><button class="btn ghost w" id="cgV0">Voltar</button></div>';
+    $('#cgEd',m.el).onclick=()=>{ P.hidden=true; Dd.hidden=false; $('#cgV',m.el).focus(); };
+    $('#cgV0',m.el).onclick=()=>{ Dd.hidden=true; P.hidden=false; $('#cgE2',m.el).textContent=''; };
     $('#cgS',m.el).onclick=async()=>{ const b=$('#cgS',m.el); ocupado(b,true,'Salvando…');
       const r=await adm('cobranca_salvar',Object.assign({},ref,{valor:numIn($('#cgV',m.el).value),vencimento:$('#cgVe',m.el).value||null,descricao:$('#cgX',m.el).value})); ocupado(b,false);
       if(r.ok) pronto('Cobrança salva.'); else $('#cgE2',m.el).textContent=msg(r); };
     $('#cgC',m.el).onclick=async()=>{ if(!(await confirmar('Cancelar a cobrança de <b>'+brl(c.valor)+'</b> ('+esc(tit)+')? Ela deixa de contar como a receber ou vencida.',[{v:true,t:'Cancelar cobrança',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
       const r=await adm('cobranca_cancelar',ref); if(r.ok) pronto('Cobrança cancelada.'); else toast(msg(r),'er'); };
   }
-  $$('#cgSeg button',m.el).forEach(b=>b.onclick=()=>{ $$('#cgSeg button',m.el).forEach(x=>x.classList.toggle('on',x===b)); P.hidden=b.dataset.t!=='pag'; Dd.hidden=b.dataset.t!=='dad'; });
 }
 
 /* ---------- aba Contratos ---------- */
