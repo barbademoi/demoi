@@ -82,6 +82,7 @@
   .barber .av img{width:100%;height:100%;object-fit:cover}
   .barber.sel .av{border-color:var(--vermelho);box-shadow:0 0 0 3px rgba(237,28,36,.18)}
   .barber b{font-size:14px;font-weight:700}
+  .barber .bp{display:block;font-size:12px;font-weight:700;color:var(--txt2);margin-top:3px}
 
   .dias{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px}
   .dia{flex:0 0 auto;padding:9px 13px;border-radius:13px;border:1.5px solid var(--linha);background:var(--surf);cursor:pointer;text-align:center;min-width:62px;box-shadow:var(--shadow)}
@@ -213,6 +214,10 @@
       <h1 class="center">Fila de espera</h1>
       <p class="sub center" id="filaSub">Não achou horário? Entre na fila e a gente te chama no WhatsApp se abrir vaga.</p>
       <div class="resumo" id="filaResumo" style="margin-top:6px"></div>
+      <div id="filaNomeWrap" style="display:none">
+        <span class="lbl">Seu nome</span>
+        <input id="filaNome" type="text" placeholder="Nome e sobrenome" autocomplete="name" />
+      </div>
       <div class="err" id="filaErr"></div>
     </section>
 
@@ -221,6 +226,7 @@
       <div class="ico-big"><svg><use href="#i-chat"/></svg></div>
       <h1 class="center">Você está na fila!</h1>
       <p class="sub center">Se abrir um horário com <b id="filaBarb"></b>, a Demôi te chama no WhatsApp.</p>
+      <p class="sub center" id="filaRep" style="display:none">Você já fez pedidos na fila hoje. A gente já tem seu contato e te chama se abrir vaga.</p>
     </section>
   </main>
 
@@ -263,15 +269,23 @@ const DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 
-const S={tel:'',assinante:false,nome:'',plano:'',servico:null,adicional:null,barbeiro:null,data:null,hora:null};
-let CFG={clube_limite:2,fila_ativa:true};
+const S={tel:'',assinante:false,nome:'',plano:'',planoServ:null,servico:null,adicional:null,barbeiro:null,data:null,hora:null};
+let CFG={clube_limite:2,fila_ativa:true,dias_a_frente:30};
 let SERVICOS=[],BARBEIROS=[],passoMin=15;
+let HOR={}, BS={};   // HOR[barbeiro]=Set(dias da semana que trabalha) · BS['barbeiro|servico']={faz,duracao_min,preco}
+function hojeBR(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date()); }catch(e){ return iso(new Date()); } }
+function ov(b,s){ return (b&&s)? BS[b.id+'|'+s.id] : null; }
+function faz(b,s){ if(!s) return true; const o=ov(b,s); return !o || o.faz!==false; }
+function durDe(b,s){ if(!s) return 0; const o=ov(b,s); return (o&&o.duracao_min)||s.duracao_min; }
+function precoDe(b,s){ if(!s||s.is_clube) return 0; const o=ov(b,s); return (o&&o.preco!=null)?Number(o.preco):Number(s.preco); }
+function trabalha(b,dow){ const t=b&&HOR[b.id]; return (t&&t.size)? t.has(dow) : dow!==0; }
+function barbeirosDoServico(){ return BARBEIROS.filter(b=>faz(b,S.servico)&&faz(b,S.adicional)); }
 let tela='scrTel', carregou=false, enviando=false;
 
 const ORD=['scrTel','scrServico','scrBarbeiro','scrHorario','scrConfirmar'];
 
-function dur(){ return (S.servico?S.servico.duracao_min:0)+(S.adicional?S.adicional.duracao_min:0); }
-function totalPreco(){ return Number(S.servico?S.servico.preco:0)+Number(S.adicional?S.adicional.preco:0); }
+function dur(){ return durDe(S.barbeiro,S.servico)+durDe(S.barbeiro,S.adicional); }
+function totalPreco(){ return precoDe(S.barbeiro,S.servico)+precoDe(S.barbeiro,S.adicional); }
 
 function go(t){ tela=t; render(); }
 
@@ -311,12 +325,22 @@ $('#tel').addEventListener('input',e=>{
 async function carregar(){
   try{
     const [serv,barb,cfg]=await Promise.all([
-      tbl('ag_servicos?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,duracao_min,preco,is_clube,is_adicional,categoria,ordem&order=ordem'),
+      tbl('ag_servicos?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,duracao_min,preco,is_clube,is_adicional,categoria,ordem,descricao&order=ordem'),
       tbl('ag_barbeiros?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,apelido,foto_url,ordem&order=ordem'),
-      tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=clube_limite,clube_janela_dias,fila_ativa,passo_min')
+      tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=clube_limite,clube_janela_dias,fila_ativa,passo_min,dias_a_frente,antecedencia_min,fechamento')
     ]);
-    SERVICOS=serv; BARBEIROS=barb;
-    if(cfg&&cfg[0]){ CFG=cfg[0]; passoMin=cfg[0].passo_min||15; }
+    const hor={}, bs={};
+    if(barb.length){
+      const lst='in.('+barb.map(b=>b.id).join(',')+')';
+      const [h,o]=await Promise.all([
+        tbl('ag_horarios?barbeiro_id='+lst+'&select=barbeiro_id,dow'),
+        tbl('ag_barbeiro_servico?barbeiro_id='+lst+'&select=barbeiro_id,servico_id,faz,duracao_min,preco')
+      ]);
+      h.forEach(x=>{ (hor[x.barbeiro_id]=hor[x.barbeiro_id]||new Set()).add(x.dow); });
+      o.forEach(x=>{ bs[x.barbeiro_id+'|'+x.servico_id]=x; });
+    }
+    SERVICOS=serv; BARBEIROS=barb; HOR=hor; BS=bs;
+    if(cfg&&cfg[0]){ CFG=Object.assign({},CFG,cfg[0]); passoMin=cfg[0].passo_min||15; }
     carregou=true;
   }catch(e){ carregou=false; }
 }
@@ -331,6 +355,9 @@ async function reconhecer(){
     S.assinante=!!(r&&r.assinante);
     S.nome=(r&&r.nome)||'';
     S.plano=(r&&r.plano)||'';
+    S.planoServ=(r&&Array.isArray(r.servicos)&&r.servicos.length)? r.servicos : null;
+    if(S.servico&&!servicoVisivel(S.servico)) S.servico=null;
+    if(S.adicional&&!servicoVisivel(S.adicional)) S.adicional=null;
     montarServicos();
     go('scrServico');
   }catch(e){
@@ -349,6 +376,12 @@ function cardServico(sv, grupo){
     +'<span class="thumb"><svg><use href="'+(grupo==='add'?'#i-plus':iconeServico())+'"/></svg></span>'
     +'<span class="tt"><b>'+sv.nome+'</b><span>'+sv.duracao_min+' min</span></span>'+val+'</button>';
 }
+function servicoVisivel(s){
+  if(!BARBEIROS.some(b=>faz(b,s))) return false;
+  if(s.is_adicional) return true;
+  if(S.assinante) return s.is_clube && (!S.planoServ || S.planoServ.includes(s.id));
+  return !s.is_clube;
+}
 function montarServicos(){
   const primeiro = S.assinante? 'OLÁ, '+(S.nome? S.nome.split(' ')[0].toUpperCase() : 'CLIENTE') : '';
   $('#saud').innerHTML = S.assinante
@@ -359,10 +392,10 @@ function montarServicos(){
     ? 'Escolha seu serviço do Clube. Se quiser, adicione um extra abaixo.'
     : 'Toque no serviço que você quer.';
 
-  const mains = SERVICOS.filter(s=> S.assinante ? s.is_clube : (!s.is_clube && !s.is_adicional));
+  const mains = SERVICOS.filter(s=> servicoVisivel(s) && !s.is_adicional);
   $('#servLista').innerHTML = mains.map(s=>cardServico(s,'main')).join('') || '<div class="empty">Nenhum serviço disponível.</div>';
 
-  const adds = SERVICOS.filter(s=>s.is_adicional);
+  const adds = SERVICOS.filter(s=>s.is_adicional && servicoVisivel(s));
   if(adds.length){
     $('#addLbl').style.display='block';
     $('#addLista').innerHTML = adds.map(s=>cardServico(s,'add')).join('');
@@ -381,12 +414,16 @@ function onPickServico(e){
 
 /* ---------- barbeiros ---------- */
 function montarBarbeiros(){
-  $('#barbLista').innerHTML = BARBEIROS.map(b=>{
+  const lista=barbeirosDoServico();
+  if(S.barbeiro&&!lista.some(b=>b.id===S.barbeiro.id)){ S.barbeiro=null; S.data=null; S.hora=null; }
+  const base=precoDe(null,S.servico)+precoDe(null,S.adicional);
+  $('#barbLista').innerHTML = lista.map(b=>{
     const sel=S.barbeiro&&S.barbeiro.id===b.id;
     const ini=(b.apelido||b.nome||'?').trim().charAt(0).toUpperCase();
     const av = b.foto_url? '<img src="'+b.foto_url+'" alt="" onerror="this.remove()"/>' : ini;
-    return '<div class="barber'+(sel?' sel':'')+'" data-id="'+b.id+'"><div class="av">'+av+'</div><b>'+(b.apelido||b.nome)+'</b></div>';
-  }).join('');
+    const p=precoDe(b,S.servico)+precoDe(b,S.adicional);
+    return '<div class="barber'+(sel?' sel':'')+'" data-id="'+b.id+'"><div class="av">'+av+'</div><b>'+(b.apelido||b.nome)+'</b>'+(p!==base?'<span class="bp">'+money(p)+'</span>':'')+'</div>';
+  }).join('') || '<div class="empty">Nenhum profissional faz esse serviço pelo site agora.</div>';
 }
 $('#barbLista').addEventListener('click',e=>{
   const b=e.target.closest('.barber'); if(!b) return;
@@ -397,17 +434,24 @@ $('#barbLista').addEventListener('click',e=>{
 
 /* ---------- dias e horários ---------- */
 function montarDias(){
-  const hoje=new Date(); hoje.setHours(0,0,0,0);
+  const p=hojeBR().split('-').map(Number); const hoje=new Date(p[0],p[1]-1,p[2]);
+  const lim=Math.max(1, Number(CFG.dias_a_frente)||30);
   let html=''; let count=0;
-  for(let i=0;i<21 && count<12;i++){
+  for(let i=0;i<=lim && count<30;i++){
     const d=new Date(hoje); d.setDate(hoje.getDate()+i);
-    if(d.getDay()===0) continue; // sem domingo
+    if(!trabalha(S.barbeiro,d.getDay())) continue;
     const key=iso(d);
     const sel=S.data===key;
     html+='<div class="dia'+(sel?' sel':'')+'" data-d="'+key+'"><span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span>'+MES[d.getMonth()]+'</span></div>';
     count++;
   }
-  $('#dias').innerHTML=html;
+  $('#dias').innerHTML=html||'<div class="empty">Sem dias de atendimento liberados.</div>';
+  const sel=document.querySelector('#dias .dia.sel');
+  if(sel&&sel.scrollIntoView) sel.scrollIntoView({block:'nearest',inline:'center'});
+}
+function proximoDia(key){
+  const ds=[...document.querySelectorAll('#dias .dia')].map(d=>d.dataset.d);
+  const i=ds.indexOf(key); return (i>=0&&i<ds.length-1)? ds[i+1] : null;
 }
 $('#dias').addEventListener('click',e=>{
   const d=e.target.closest('.dia'); if(!d) return;
@@ -415,7 +459,7 @@ $('#dias').addEventListener('click',e=>{
   montarDias(); carregarHorarios(); render();
 });
 let horReq=0;
-async function carregarHorarios(){
+async function carregarHorarios(auto){
   const wrap=$('#horWrap');          // container fixo (nunca some do DOM)
   const my=++horReq;                 // ignora respostas de cliques antigos
   wrap.innerHTML='<div class="spin"></div>';
@@ -423,6 +467,10 @@ async function carregarHorarios(){
     const slots=await rpc('ag_horarios_livres',{p_barbearia:BARBEARIA,p_barbeiro:S.barbeiro.id,p_data:S.data,p_duracao:dur()});
     if(my!==horReq) return;
     const arr=Array.isArray(slots)?slots.map(h=>String(h).slice(0,5)):[];
+    if(!arr.length && auto && auto<8){
+      const prox=proximoDia(S.data);
+      if(prox){ S.data=prox; S.hora=null; montarDias(); return carregarHorarios(auto+1); }
+    }
     if(!arr.length){
       wrap.innerHTML='<div class="empty">Sem horários livres nesse dia para '+(S.barbeiro.apelido||S.barbeiro.nome)+'.</div>'
         + (CFG.fila_ativa!==false? '<button class="btn" id="irFila" style="margin-top:6px">Entrar na fila de espera</button>':'');
@@ -477,7 +525,15 @@ const MOTIVO={
   bloqueado:'Esse horário está bloqueado.',
   nome_invalido:'Confirme seu nome para agendar.',
   nome:'Confirme seu nome para agendar.',
-  telefone_invalido:'Confira o número de WhatsApp.'
+  telefone_invalido:'Confira o número de WhatsApp.',
+  passado:'Esse horário já passou. Escolha outro.',
+  data:'Essa data não está liberada para agendamento.',
+  plano:'Esse serviço não faz parte do seu plano do Clube.',
+  barbeiro:'Esse profissional não está atendendo pelo site agora.',
+  barbeiro_servico:'Esse profissional não faz esse serviço. Escolha outro.',
+  fora_expediente:'Esse horário passa do fechamento da barbearia.',
+  servico:'Escolha o serviço de novo.',
+  fila_off:'A fila de espera está fechada no momento.'
 };
 async function agendar(){
   if(enviando) return;
@@ -498,6 +554,7 @@ async function agendar(){
     }else{
       const m=(r&&(r.mensagem||MOTIVO[r.motivo]))||('Não foi possível agendar'+(r&&r.motivo?' ('+r.motivo+')':'')+'.');
       $('#confErr').textContent=m;
+      if(['ocupado','bloqueado','passado','indisponivel','fora_horario','fora_expediente'].includes(r&&r.motivo)) S.hora=null;
       render();
     }
   }catch(e){
@@ -523,11 +580,14 @@ function prepararFila(){
   r+=linhaResumo('Profissional', S.barbeiro?(S.barbeiro.apelido||S.barbeiro.nome):'—');
   r+=linhaResumo('Dia', dataBonita(S.data));
   $('#filaResumo').innerHTML=r;
+  $('#filaNomeWrap').style.display = S.assinante? 'none':'block';
+  if(!S.assinante && !$('#filaNome').value) $('#filaNome').value = ($('#nome').value||S.nome||'').trim();
   $('#filaErr').textContent='';
 }
 async function entrarFila(){
   if(enviando) return;
-  const nome = S.assinante? (S.nome||'Cliente Clube') : ($('#nome').value||S.nome||'Cliente').trim();
+  const nome = S.assinante? (S.nome||'Cliente Clube') : ($('#filaNome').value||'').trim();
+  if(!S.assinante && nome.length<2){ $('#filaErr').textContent='Digite seu nome para entrar na fila.'; return; }
   enviando=true; render();
   try{
     const r=await rpc('ag_entrar_fila',{
@@ -535,7 +595,12 @@ async function entrarFila(){
       p_cliente_nome:nome, p_cliente_telefone:S.tel, p_servico_id:S.servico.id
     });
     enviando=false;
+    if(r&&r.ok===false){
+      $('#filaErr').textContent=MOTIVO[r.motivo]||'Não consegui te colocar na fila agora. Tente de novo.';
+      render(); return;
+    }
     $('#filaBarb').textContent=S.barbeiro.apelido||S.barbeiro.nome;
+    $('#filaRep').style.display=(r&&r.repetido)?'block':'none';
     go('scrFilaOk');
   }catch(e){
     enviando=false;
@@ -560,7 +625,7 @@ $('#btn').addEventListener('click',()=>{
       if(first){ S.data=first.dataset.d; S.hora=null; montarDias(); }
       $('#horWrap').innerHTML='<div class="horarios" id="horarios"></div>';
       go('scrHorario');
-      if(S.data) carregarHorarios();
+      if(S.data) carregarHorarios(1);
     }
     return;
   }

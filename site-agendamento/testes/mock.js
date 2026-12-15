@@ -1,0 +1,74 @@
+// Simula o PostgREST do Supabase contra o Postgres local de teste.
+// RPC: POST /rest/v1/rpc/<fn>  -> select fn(arg := $n ...)  como role anon
+// GET  /rest/v1/<tabela>?...  -> select como anon (filtros eq./select/order simples)
+const { Pool } = require('pg');
+const pool = new Pool({ host: process.env.PGHOST || '/var/lib/postgresql/agtest/sock', port: +(process.env.PGPORT || 54329), user: 'postgres', database: 't', max: 4 });
+const retset = {};
+async function ehSet(fn){
+  if(fn in retset) return retset[fn];
+  const r = await pool.query("select bool_or(proretset) s from pg_proc where proname=$1", [fn]);
+  return (retset[fn] = !!r.rows[0].s);
+}
+const ident = s => { if(!/^[a-z_][a-z0-9_]*$/.test(s)) throw new Error('ident inválido: '+s); return s; };
+async function comoAnon(sql, params){
+  const c = await pool.connect();
+  try{
+    await c.query('begin'); await c.query('set local role anon');
+    const r = await c.query(sql, params);
+    await c.query('commit'); return r;
+  }catch(e){ try{ await c.query('rollback'); }catch(_){} throw e; }
+  finally{ c.release(); }
+}
+async function rpc(fn, body){
+  ident(fn);
+  const ks = Object.keys(body||{}); const params = [];
+  const args = ks.map((k,i)=>{ ident(k); const v = body[k]; params.push(v===null||v===undefined?null:(typeof v==='object'?JSON.stringify(v):String(v))); return k+' := $'+(i+1); }).join(', ');
+  const set = await ehSet(fn);
+  const sql = set ? `select coalesce(json_agg(t.x),'[]'::json) r from ${fn}(${args}) as t(x)` : `select to_json(${fn}(${args})) r`;
+  const r = await comoAnon(sql, params);
+  return r.rows[0].r;
+}
+async function tabela(path){
+  const u = new URL('http://x/'+path); const t = ident(u.pathname.slice(1));
+  let cols = '*', order = '', where = [], params = [];
+  for(const [k,v] of u.searchParams){
+    if(k==='select') cols = v.split(',').map(ident).join(',');
+    else if(k==='order') order = ' order by '+v.split(',').map(x=>{ const [c,d]=x.split('.'); return ident(c)+(d==='desc'?' desc':''); }).join(',');
+    else if(/^in\.\(.*\)$/.test(v)){ const lst = v.slice(4,-1).split(','); params.push(lst); where.push(ident(k)+'::text = any($'+params.length+'::text[])'); }
+    else { const m = v.match(/^(eq|neq|gte|lte|gt|lt)\.(.*)$/); if(!m) throw new Error('filtro '+v);
+      const op = {eq:'=',neq:'<>',gte:'>=',lte:'<=',gt:'>',lt:'<'}[m[1]]; params.push(m[2]); where.push(ident(k)+' '+op+' $'+params.length); }
+  }
+  const sql = `select coalesce(json_agg(x),'[]'::json) r from (select ${cols} from ${t}${where.length?' where '+where.join(' and '):''}${order}) x`;
+  const r = await comoAnon(sql, params);
+  return r.rows[0].r;
+}
+const LOG = [];
+async function rotear(page){
+  await page.route('https://pibuakgjfphxlhvcilwv.supabase.co/**', async route => {
+    const req = route.request(); const url = new URL(req.url());
+    const CORS = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+    if(req.method()==='OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    const path = url.pathname.replace('/rest/v1/','') + url.search;
+    try{
+      let j;
+      if(url.pathname.startsWith('/rest/v1/rpc/')){
+        const fn = url.pathname.split('/').pop(); const body = JSON.parse(req.postData()||'{}');
+        j = await rpc(fn, body);
+        LOG.push({fn, acao: body.p_acao, ok: j && j.ok, motivo: j && j.motivo, detalhe: j && j.detalhe});
+      } else j = await tabela(path);
+      await route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(j) });
+    }catch(e){
+      LOG.push({erro: e.message, path});
+      await route.fulfill({ status: 400, headers: CORS, contentType: 'application/json', body: JSON.stringify({ message: e.message }) });
+    }
+  });
+  // fotos de mentira do banco de teste (https://x/...): devolve vazio
+  await page.route('https://x/**', r => r.fulfill({ status: 404, body: '' }));
+  // fontes externas: não precisa baixar
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
+}
+async function servir(page, host, arquivo){
+  const fs = require('fs');
+  await page.route(host+'**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(arquivo, 'utf8') }));
+}
+module.exports = { rotear, servir, pool, LOG, rpc };
