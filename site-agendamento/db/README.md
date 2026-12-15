@@ -10,6 +10,11 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
 - `001_init.sql` — tabelas, funções e segurança (RLS + grants).
 - `002_seed_demoi.sql` — dados iniciais da Demôi (config, barbeiros, serviços,
   horários, assinantes de teste). Idempotente.
+- `003_admin.sql` — senha do painel (primeira versão do painel).
+- `004a_estrutura.sql`, `004b_regras.sql`, `004c_painel.sql` — tabelas do painel
+  completo, regras do site e motor do painel (`ag_adm`).
+- `005_fila_perguntas.sql` — a fila de espera guarda as respostas do cliente:
+  horário desejado, serviço e profissional de preferência.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -45,7 +50,10 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   → cria com todas as travas (relê a agenda, exige plano ativo pra clube, aplica
   o limite 2/janela, evita horário ocupado/bloqueado). Devolve `{ok, ...}` ou
   `{ok:false, motivo}`.
-- `ag_entrar_fila(...)` → coloca na fila de espera.
+- `ag_entrar_fila(barbearia, barbeiro, data, nome, telefone, servico, horario)` →
+  coloca na fila de espera com as respostas do cliente. `horario`: `qualquer`,
+  `manha`, `tarde`, `fim` ou um horário certo (`17:30`); `barbeiro` vazio =
+  sem preferência. Sem `horario` (site antigo) também entra.
 
 ## Testado (14/12/2026)
 Reconhecimento de assinante ✓ · horários livres com almoço ✓ · agendamento ✓ ·
