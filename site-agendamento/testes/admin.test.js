@@ -75,6 +75,16 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
     });
 
     if (vp.nome === 'desktop') {
+      await passo('agenda e caixa: clicar na data abre o calendário no computador', async () => {
+        // No Chrome do computador o calendário só abre pelo showPicker(); aqui só anotamos as chamadas.
+        await page.evaluate(() => { window.__cal = []; HTMLInputElement.prototype.showPicker = function(){ window.__cal.push(this.id); }; });
+        const sub = await page.textContent('.dlab small'); if (!/escolher a data/.test(sub)) throw new Error('subtítulo: ' + sub);
+        await page.click('#dPick');
+        await page.goto(HOST + '#caixa'); await page.waitForSelector('#xD'); await page.click('#xD');
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb, #agCols .empty');
+        const cal = await page.evaluate(() => window.__cal);
+        if (cal.join() !== 'dPick,xD') throw new Error('calendário aberto em: ' + JSON.stringify(cal));
+      });
       await passo('agenda: vai para a próxima quarta e mostra 8 colunas', async () => {
         await setData('#dPick', DIA);
         await page.waitForSelector(`.slot[data-b="${DAVI}"][data-livre="10:00"]`, { timeout: 6000 });

@@ -175,6 +175,7 @@ table.tb tr.tot td{font-weight:900;border-top:1px solid var(--linha2)}
 .dbar .dlab{flex:1;text-align:center;font-weight:900;font-size:17px;position:relative;min-width:0;letter-spacing:.01em}
 .dbar .dlab::first-letter{text-transform:uppercase}
 .dbar .dlab input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+input[type=date],input[type=time]{color-scheme:dark}
 .dbar .dlab small{display:block;font-size:11px;color:var(--txt3);font-weight:700;margin-top:1px}
 .chips{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
@@ -679,6 +680,15 @@ function modal(titulo,html,opt){
   return api;
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&MODAIS.length) MODAIS[MODAIS.length-1].fechar(); });
+// Título da data (agenda e caixa): no computador, clicar no campo invisível não abria o calendário; o showPicker() abre.
+// No celular o toque já abre o calendário sozinho, então só entra com mouse ou caneta.
+document.addEventListener('click',e=>{
+  const inp=e.target.closest&&e.target.closest('.dlab input[type=date]');
+  if(!inp||typeof inp.showPicker!=='function') return;
+  const mouse=e.pointerType==='mouse'||e.pointerType==='pen'||(e.pointerType===undefined&&matchMedia('(pointer: fine)').matches);
+  if(!mouse) return;
+  try{ inp.showPicker(); }catch(_){}
+});
 function confirmar(texto,botoes,titulo){
   botoes=botoes||[{v:true,t:'Confirmar'},{v:false,t:'Voltar',c:'sec'}];
   return new Promise(res=>{
