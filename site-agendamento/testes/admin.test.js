@@ -564,6 +564,9 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector('#gLk'); if ((await page.inputValue('#gLk')) !== 'https://pagar.exemplo.com/demoi?x=1' || (await page.isChecked('#gAs'))) throw new Error('não mostrou o que foi salvo');
         await page.check('#gAs'); await page.fill('#gAd', '0'); await page.click('#gOk'); await toast(/Configurações salvas/);
         c = (await q('select atraso_site s, atraso_dias_max d from ag_config'))[0]; if (c.s !== true || c.d !== 0) throw new Error('volta=' + JSON.stringify(c));
+        await page.waitForSelector('#gLk'); await espera(300);
+        const cfgCard = (await page.$('#gLk')).evaluateHandle(e => e.closest('.card'));
+        const el = (await cfgCard).asElement(); await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: OUT + 'admin-config-atraso.png' });
       });
       await passo('clube: link de pagamento do plano', async () => {
         await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs'); await page.click('#cbTabs [data-a="planos"]');
