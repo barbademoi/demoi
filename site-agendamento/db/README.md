@@ -92,8 +92,21 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   já salva com a chave no formato da Omni passa a usar a Omni sozinha.
   Acrescenta 7 colunas `webhook_*` em `ag_wa_config` e troca funções `ag_wa_*`
   e `ag_x_wa*` (nenhuma tabela ou função do BarberMeta).
+- `015_wa_lembretes.sql` — lembretes como no "Avisar Clientes" do Agenda
+  Serviço. **Lembrete**: o dono escolhe quanto tempo antes (de 10 minutos a
+  7 dias; `ag_wa_config.lembrete_min`, quem tinha 2 horas ficou com 120).
+  **Lembrete extra** (`lembrete_extra_min`, começa desligado): segundo lembrete
+  com texto próprio (tipo `lembrete_extra`), e as respostas 1, 2 e 3 valem para
+  ele. Dois lembretes não saem com menos de 30 minutos de diferença (vale o
+  Lembrete, depois o da véspera, depois o extra) e o lembrete só sai se faltar
+  pelo menos 1 hora para ele quando o horário é marcado. Variáveis novas nos
+  textos dos horários: `{valor}` (soma dos serviços, como R$ 45,00) e
+  `{saudacao}` (Bom dia, Boa tarde ou Boa noite, pela hora em que sai). O
+  painel recebe quantos horários e clientes vão receber (`alcance`) e o total
+  enviado. Painel antigo que manda o lembrete em horas não apaga os minutos.
+  Duas colunas novas em `ag_wa_config`; troca funções `ag_wa_*` e `ag_x_wa*`.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014 em 16/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014 e 015 em 16/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -200,11 +213,11 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   cliente tem "Recebe as mensagens automáticas".
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 014 e roda:
-652 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 015 e roda:
+729 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
-Omni, e segurança), 72 passos do painel no navegador e 18 do site (16/12/2026:
-tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+Omni, lembretes com tempo escolhido e lembrete extra, e segurança), 73 passos do
+painel no navegador e 18 do site (16/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
@@ -326,6 +339,19 @@ valid" — a chave salva não vale mais; o painel mostra "A Omni recusou a Chave
 API". Falta o Carlos gerar uma Chave de API nova na Omni e colar no painel.
 Painel publicado (o arquivo no ar confere com o do GitHub; continua com o login
 da Vercel).
+
+## Testado no banco real (16/12/2026, depois da 015)
+As 14 funções da 015 conferem (md5) com as testadas no local; migração
+registrada como `ag_015_wa_lembretes`. O lembrete de 2 horas virou 120 minutos e
+o extra ficou desligado. Nenhuma das 59 funções do WhatsApp pode ser chamada pela
+chave pública. Teste desfeito no fim (nada gravado nem enviado), com horário
+falso em 02/02/2027 às 15:00 e telefone falso: o painel lê os minutos, o texto
+do lembrete extra, o alcance e o total ✓ · ligar o extra 3 horas antes ✓ ·
+lembrete às 13:00 e extra às 12:00, os dois valendo até 14:40 ✓ · `{valor}` =
+preço do serviço ✓ · `{saudacao}` ✓ · texto do extra montado com o barbeiro e a
+data ✓ · o horário falso conta como "fora do teste" no alcance ✓. Painel
+publicado (o arquivo no ar confere com o do GitHub; continua com o login da
+Vercel).
 
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),

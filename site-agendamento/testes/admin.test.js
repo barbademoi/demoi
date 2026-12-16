@@ -601,7 +601,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       await passo('whatsapp: tela abre desligada, em modo de teste e com os primeiros passos', async () => {
         await page.goto(HOST + '#whatsapp'); await page.waitForSelector('#waBody .wast');
         const t = await page.textContent('#waBody'); if (!/Desligado/.test(t) || !/Primeiros passos/.test(t)) throw new Error(t.slice(0, 200));
-        if (!(await page.isChecked('#waTes')) || (await page.isChecked('#waLig'))) throw new Error('deveria vir desligado e em modo de teste');
+        if (!(await page.$('#waQuem [data-q="teste"].on')) || (await page.isChecked('#waLig'))) throw new Error('deveria vir desligado e só para os números de teste');
         if (!(await page.isDisabled('#waConf'))) throw new Error('"Conferir conexão" deveria ficar apagado sem conexão');
       });
       await passo('whatsapp: ligar sem conexão é recusado', async () => {
@@ -632,6 +632,42 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if (JSON.stringify(c.t) !== '["11900000301"]' || c.i !== 45 || c.ac !== false) throw new Error(JSON.stringify(c));
         await page.waitForSelector('#waCc'); await page.check('#waCc'); await page.click('#waAOk'); await toast(/Ajustes do WhatsApp salvos/);
         await page.waitForSelector('#waH'); await espera(200); await page.screenshot({ path: OUT + 'admin-wa-ajustes.png', fullPage: true });
+      });
+      await passo('whatsapp: avisar clientes: lembrete e lembrete extra com o tempo escolhido', async () => {
+        await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waLm');
+        if (await page.inputValue('#waLm') !== '120') throw new Error('lembrete deveria vir 2 horas antes: ' + await page.inputValue('#waLm'));
+        if (await page.inputValue('#waLx') !== '0') throw new Error('lembrete extra deveria vir desligado');
+        const ops = await page.$$eval('#waLx option', os => os.map(o => o.textContent));
+        for (const o of ['Desligado', '10 minutos antes', '30 minutos antes', '1 hora e 30 minutos antes', '3 horas antes', '24 horas antes', '48 horas antes', '7 dias antes'])
+          if (!ops.includes(o)) throw new Error('faltou a opção ' + o + ': ' + ops.join(' | '));
+        if (!(await page.isVisible('#waLmP')) || (await page.isVisible('#waLxP'))) throw new Error('prévia: só a do lembrete ligado aparece');
+        // a prévia diz "hoje" ou "amanhã" conforme o tempo escolhido (horário de exemplo: quarta, 09:00)
+        if (!/^Oi, João! Seu horário é hoje, às 09:00/.test(await page.textContent('#waLmP'))) throw new Error(await page.textContent('#waLmP'));
+        for (const [m, re] of [['1440', /é amanhã, às 09:00/], ['10080', /é quarta-feira, 16\/12, às 09:00/], ['30', /é hoje, às 09:00/]]) {
+          await page.selectOption('#waLm', m); const t = await page.textContent('#waLmP'); if (!re.test(t)) throw new Error(m + ': ' + t);
+        }
+        await page.selectOption('#waLx', '180');
+        await page.waitForSelector('#waLxP:visible'); if (!/Posso confirmar seu horário hoje, às 09:00/.test(await page.textContent('#waLxP'))) throw new Error(await page.textContent('#waLxP'));
+        await page.click('#waLxT'); await page.waitForSelector('.ov #xT');
+        if (!(await page.$('.ov [data-var="valor"]')) || !(await page.$('.ov [data-var="saudacao"]'))) throw new Error('faltou {valor} ou {saudacao}');
+        await page.fill('.ov #xT', ''); await page.click('.ov [data-var="saudacao"]'); await page.type('.ov #xT', ', {primeiro_nome}! Seu horário de amanhã fica ');
+        await page.click('.ov [data-var="valor"]');
+        const pv = await page.textContent('.ov #xP'); if (!/^(Bom dia|Boa tarde|Boa noite), João! Seu horário de amanhã fica R\$ 40,00$/.test(pv)) throw new Error(pv);
+        await page.click('.ov #xOk'); await toast(/Texto salvo/); await semModal();
+        // salvar o texto não apaga o que ainda não foi salvo nos ajustes
+        if (await page.inputValue('#waLm') !== '30' || await page.inputValue('#waLx') !== '180') throw new Error('perdeu o que estava escolhido');
+        await page.waitForFunction(() => /fica R\$ 40,00/.test(document.querySelector('#waLxP').textContent));
+        await page.click('#waAOk'); await toast(/Ajustes do WhatsApp salvos/);
+        const c = (await q('select lembrete_min m, lembrete_extra_min x, textos t from ag_wa_config'))[0];
+        if (c.m !== 30 || c.x !== 180 || c.t.lembrete_extra !== '{saudacao}, {primeiro_nome}! Seu horário de amanhã fica {valor}') throw new Error(JSON.stringify(c));
+        await page.waitForSelector('#waLm'); if (await page.inputValue('#waLm') !== '30') throw new Error('não voltou com 30 minutos');
+        await espera(200); await (await page.$('#waBody .card:has(#waLm)')).screenshot({ path: OUT + 'admin-wa-lembretes.png' });
+        await page.click('#waTabs [data-k="textos"]'); await page.waitForSelector('#waBody [data-x="lembrete_extra"]');
+        if (!/Lembrete extra/.test(await page.textContent('#waBody [data-x="lembrete_extra"]'))) throw new Error('"Lembrete extra" não está em Textos');
+        if (!/R\$ 84,90/.test(await page.textContent('#waBody [data-x="cobranca_dia"]'))) throw new Error('a cobrança deveria mostrar a mensalidade no {valor}');
+        await page.click('#waBody [data-x="lembrete_extra"]'); await page.waitForSelector('.ov #xPad'); await page.click('.ov #xPad'); await page.click('.ov #xOk');
+        await toast(/padrão restaurado/); await semModal();
+        await q("select ag_x_wa_salvar($1, '{\"lembrete_min\":120,\"lembrete_extra_min\":0}'::jsonb)", [BARBEARIA]);
       });
       await passo('whatsapp: trocar para a Omni, Public Key recusada e aviso configurado sozinho', async () => {
         const SEGREDO = 'sk_painel_teste_0001_abcdef', TOKC = 'F1B29C3D4E5A6B7C8D9E0F1A2B3C4D5E';
@@ -675,11 +711,24 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const n = (await q("select count(*)::int n from ag_wa_saida where tipo='teste' and telefone like '%11900000301'"))[0].n; if (n !== 1) throw new Error('testes na fila: ' + n);
         await page.waitForSelector('#waBody .wast.tst'); await espera(200); await page.screenshot({ path: OUT + 'admin-wa-inicio.png', fullPage: true });
       });
-      await passo('whatsapp: sair do modo de teste pede confirmação', async () => {
-        await page.click('#waTes'); await page.waitForSelector('.ov [data-i="1"]');
-        if (!/Agenda Serviço/.test(await page.textContent('.ov:last-of-type'))) throw new Error('não lembrou de desligar o Agenda Serviço');
+      await passo('whatsapp: liberar para todos os clientes pede confirmação (com quantos vão receber)', async () => {
+        await page.waitForSelector('#waQuem [data-q="teste"].on');
+        if (!/Só o número de teste recebe/.test(await page.textContent('.waqr'))) throw new Error(await page.textContent('.waqr'));
+        await page.click('#waQuem [data-q="todos"]'); await page.waitForSelector('.ov [data-i="1"]');
+        const t = await page.textContent('.ov:last-of-type');
+        if (!/Agenda Serviço/.test(t)) throw new Error('não lembrou de desligar o Agenda Serviço');
+        if (!/Daqui para frente há \d+ horários? marcados?/.test(t) || !/Omni/.test(t)) throw new Error('não disse quantos recebem nem por onde sai: ' + t);
         await confirma(1); await semModal();
-        if (!(await waCfg()).modo_teste) throw new Error('saiu do modo de teste sem confirmar'); if (!(await page.isChecked('#waTes'))) throw new Error('a caixa mudou');
+        if (!(await waCfg()).modo_teste) throw new Error('liberou sem confirmar'); if (!(await page.$('#waQuem [data-q="teste"].on'))) throw new Error('a escolha mudou');
+        await page.click('#waQuem [data-q="todos"]'); await page.waitForSelector('.ov [data-i="0"]'); await confirma(0);
+        await toast(/os clientes recebem as mensagens/);
+        if ((await waCfg()).modo_teste) throw new Error('não liberou');
+        if (!(await q('select wa_aviso_site a from ag_config'))[0].a) throw new Error('liberado, o site deveria avisar');
+        await page.waitForSelector('#waQuem [data-q="todos"].on'); await page.waitForSelector('#waBody .wast.on');
+        await page.click('#waQuem [data-q="teste"]'); await toast(/Só os números de teste recebem/);
+        if (!(await waCfg()).modo_teste) throw new Error('não voltou para os números de teste');
+        await page.waitForSelector('#waQuem [data-q="teste"].on');
+        if (!/Lembretes enviados/.test(await page.textContent('#waBody .kpis'))) throw new Error('sem o total de lembretes');
       });
       await passo('whatsapp: enviadas, ver a mensagem e não enviar a que está na fila', async () => {
         const ag = (await q("select a.id, a.cliente_chave, a.cliente_telefone from ag_agendamentos a where a.data=$1 and a.status='confirmado' order by a.inicio limit 1", [DIA]))[0];
