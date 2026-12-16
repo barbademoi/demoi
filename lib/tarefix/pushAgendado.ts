@@ -18,6 +18,7 @@ import { comecamNoDia, textoVespera } from '@/lib/tarefix/repeticao'
 import { emParalelo } from '@/lib/tarefix/paralelo'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { colabsComAviso2, donoComAviso2, mandarAoBarbeiro2, turbo2DaEmpresa, type Turbo2 } from '@/lib/bm2/turboAvisos'
+import { aparelhosDaEmpresa, mandarAoDonoPelo2, mapaDonos2, type Aparelho2 } from '@/lib/tarefix/donoPelo2'
 
 /**
  * Rodado a cada ~5 min pelo agendador do Supabase (pg_cron → /tarefix/api/push/tick).
@@ -68,15 +69,18 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     console.error('[tarefix tick] turbo do 2.0:', e)
   }
 
-  const { data: empresas } = await db.from('empresas').select('*')
+  const [{ data: empresas }, donos2] = await Promise.all([db.from('empresas').select('*'), mapaDonos2()])
   // dono com várias barbearias (principal + unidades): os avisos dele dizem de qual unidade são
   const comUnidades = new Set(((empresas ?? []) as Empresa[]).map((e) => e.matriz_id).filter(Boolean) as string[])
   const CAMPOS = 'id, endpoint, p256dh, auth, colaborador_id, dono_id, mentorado_id, app, ultimo_enviado_em, ultimo_recebido_em'
   const umaEmpresa = async (empresa: Empresa, secoes: Record<string, number>): Promise<void> => {
-    if (empresa.unidade_ate && agora.minutosDoDia >= HORA_AVISO_UNIDADE * 60) await avisoVencimentoUnidade(empresa, hoje, db, res)
+    // aparelhos do BarberMeta 2.0 dos donos: os avisos de tarefas do dono saem por lá primeiro
+    const principalId = empresa.matriz_id ?? empresa.id
+    const dono2 = aparelhosDaEmpresa(donos2, principalId)
+    if (empresa.unidade_ate && agora.minutosDoDia >= HORA_AVISO_UNIDADE * 60) await avisoVencimentoUnidade(empresa, hoje, db, res, dono2)
     if (unidadeVencida(empresa, hoje)) return // unidade vencida: para até renovar
     // Tarefix anual (só a principal avisa: as unidades seguem a validade dela)
-    if (empresa.tarefix_ate && !empresa.matriz_id && agora.minutosDoDia >= HORA_AVISO_UNIDADE * 60) await avisoVencimentoTarefix(empresa, hoje, db, res)
+    if (empresa.tarefix_ate && !empresa.matriz_id && agora.minutosDoDia >= HORA_AVISO_UNIDADE * 60) await avisoVencimentoTarefix(empresa, hoje, db, res, dono2)
     // Tarefix vencido (passou a tolerância): os avisos de tarefas param; as vendas seguem se tiver o Extrafix
     const comTarefas = tarefixLiberado(empresa, hoje)
     res.empresas++
@@ -92,7 +96,12 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     const doDono = <M extends Mensagem>(m: M) => mensagemDaUnidade(m, empresa.id, unidade)
     // Turbo do 2.0: os aparelhos do BarberMeta 2.0 (dono e barbeiros) também recebem
     const t2 = comTurbo.has(empresa.id) && extrafixLiberado(empresa) ? await turbo2DaEmpresa(empresa.id) : null
-    if (inscricoes.length === 0 && !t2) return
+    if (inscricoes.length === 0 && !t2 && !dono2.length) return
+    // aviso ao dono: 2.0 primeiro; se nenhum aparelho do 2.0 recebeu, o app antigo
+    const aoDono = async (antigos: Inscricao[], m: Mensagem, aparelhos: Aparelho2[] = dono2): Promise<number> => {
+      const n2 = await mandarAoDonoPelo2(aparelhos, m)
+      return n2 > 0 ? n2 : enviar(antigos, m, db)
+    }
     // cada parte roda sozinha: o erro de uma não pula as outras, e o tempo de cada uma vai para o log
     const medir = async (nome: string, parte: () => Promise<unknown>) => {
       const t0 = Date.now()
@@ -198,24 +207,26 @@ export async function rodarTick(ref: Date = new Date(), db: Db = createTarefixAd
     const donos = alvosDoDono(inscricoes.filter((i) => i.dono_id), 'tarefix')
 
     /* ------------------------------- Mentoria ------------------------------- */
-    const parteMentoria = () => lembretesMentoria(empresa, inscricoes, ref, db, res)
+    const parteMentoria = () => lembretesMentoria(empresa, inscricoes, ref, db, res, dono2.length ? aoDono : null)
 
     /* -------------------------- Meu dia (pessoal) -------------------------- */
     const parteDono = async () => {
-      if (comTarefas && donos.length) {
+      if (comTarefas && (donos.length || dono2.length)) {
         const { data: eus } = await db.from('colaboradores').select('id, empresa_id, nome, criado_em, dono_id, eh_dono').eq('empresa_id', empresa.id).eq('eh_dono', true).eq('ativo', true)
         for (const eu of eus ?? []) {
           const alvo = donos.filter((i) => i.dono_id === eu.dono_id)
-          if (alvo.length) await lembretesPessoais(eu, empresa, alvo, ref, db, res)
+          // o Meu dia é de cada dono: no 2.0, só os aparelhos dele
+          const meus2 = aparelhosDaEmpresa(donos2, principalId, eu.dono_id)
+          if (alvo.length || meus2.length) await lembretesPessoais(eu, empresa, meus2.length ? (m) => aoDono(alvo, m, meus2) : alvo, ref, db, res)
         }
       }
-      if (comTarefas && donos.length && tipos.resumo && diaFechado(hoje, empresa.horario_fechamento, ref)) {
+      if (comTarefas && (donos.length || dono2.length) && tipos.resumo && diaFechado(hoje, empresa.horario_fechamento, ref)) {
         const passou = -minutosParaFechamento(empresa.horario_fechamento, ref)
         if (passou >= 0 && passou <= JANELA_RESUMO_MIN) {
           await garantirResumoDiario(empresa)
           const { data: aviso } = await db.from('avisos').select('texto').eq('empresa_id', empresa.id).eq('chave', `fechamento:${hoje}`).maybeSingle()
           if (aviso && (await marcarEnviado(`resumo:${empresa.id}:${hoje}`, empresa.id, db))) {
-            const n = await enviar(donos, doDono({ titulo: `Fechamento ${dataCurta(hoje)}`, corpo: aviso.texto.replace(/^Fechamento \d\d\/\d\d: /, ''), url: '/tarefix/painel', tag: `resumo-${hoje}` }), db)
+            const n = await aoDono(donos, doDono({ titulo: `Fechamento ${dataCurta(hoje)}`, corpo: aviso.texto.replace(/^Fechamento \d\d\/\d\d: /, ''), url: '/tarefix/painel', tag: `resumo-${hoje}` }))
             res.enviados += n
             res.detalhes.push(`resumo ${empresa.nome} (${n})`)
           }
@@ -276,7 +287,7 @@ export function textoVencimentoUnidade(nome: string, dias: number, preco: string
   return null
 }
 
-async function avisoVencimentoUnidade(empresa: Empresa, hoje: string, db: Db, res: ResultadoTick) {
+async function avisoVencimentoUnidade(empresa: Empresa, hoje: string, db: Db, res: ResultadoTick, dono2: Aparelho2[] = []) {
   if (!empresa.matriz_id) return
   const dias = diasParaVencer(empresa, hoje)
   const apps = limparApps(empresa.unidade_apps)
@@ -285,7 +296,7 @@ async function avisoVencimentoUnidade(empresa: Empresa, hoje: string, db: Db, re
   const marca = marcaDosApps(apps)
   const { inscricoes } = await donosDaEmpresa(empresa.id, db)
   const msg: Mensagem = { ...texto, url: '/tarefix/painel/unidades?renovar=1', tag: `unidade-vence-${empresa.id}`, ...(marca === 'extrafix' ? { icone: ICONE_EXTRAFIX } : {}) }
-  const n = await enviar(alvosDoDono(inscricoes, marca), msg, db)
+  const n = (await mandarAoDonoPelo2(dono2, msg)) || (await enviar(alvosDoDono(inscricoes, marca), msg, db))
   res.enviados += n
   res.detalhes.push(`unidade-vence ${empresa.nome} (${dias}d): ${n}`)
 }
@@ -301,17 +312,22 @@ export function textoVencimentoTarefix(dias: number): { titulo: string; corpo: s
   return null
 }
 
-async function avisoVencimentoTarefix(empresa: Empresa, hoje: string, db: Db, res: ResultadoTick) {
+async function avisoVencimentoTarefix(empresa: Empresa, hoje: string, db: Db, res: ResultadoTick, dono2: Aparelho2[] = []) {
   const dias = diasDoTarefix(empresa, hoje)
   const texto = dias === null ? null : textoVencimentoTarefix(dias)
   if (!texto || !(await marcarEnviado(`tarefix-vence:${empresa.id}:${empresa.tarefix_ate}:${dias}`, empresa.id, db))) return
   const { inscricoes } = await donosDaEmpresa(empresa.id, db)
-  const n = await enviar(alvosDoDono(inscricoes, 'tarefix'), { ...texto, url: '/tarefix/painel/renovar', tag: `tarefix-vence-${empresa.id}` }, db)
+  const msg: Mensagem = { ...texto, url: '/tarefix/painel/renovar', tag: `tarefix-vence-${empresa.id}` }
+  const n = (await mandarAoDonoPelo2(dono2, msg)) || (await enviar(alvosDoDono(inscricoes, 'tarefix'), msg, db))
   res.enviados += n
   res.detalhes.push(`tarefix-vence ${empresa.nome} (${dias}d): ${n}`)
 }
 
-async function lembreteVespera(colaboradorId: string, chave: string, alvo: Inscricao[], url: string, hoje: string, empresaId: string, db: Db, res: ResultadoTick) {
+/** Para quem vai: a lista de aparelhos do app antigo ou uma função que já decide (dono com o 2.0). */
+type Destino = Inscricao[] | ((m: Mensagem) => Promise<number>)
+const mandarPara = (d: Destino, m: Mensagem, db: Db): Promise<number> => (typeof d === 'function' ? d(m) : enviar(d, m, db))
+
+async function lembreteVespera(colaboradorId: string, chave: string, alvo: Destino, url: string, hoje: string, empresaId: string, db: Db, res: ResultadoTick) {
   const amanha = somarDias(hoje, 1)
   const { data: modelos } = await db
     .from('tarefas_modelo')
@@ -324,7 +340,7 @@ async function lembreteVespera(colaboradorId: string, chave: string, alvo: Inscr
   const itens = comecamNoDia(modelos, amanha, new Set((folgas ?? []).map((f) => f.data)))
   if (!itens.length || !(await marcarEnviado(`${chave}:${amanha}`, empresaId, db))) return
   const { titulo, corpo } = textoVespera(itens)
-  const n = await enviar(alvo, { titulo, corpo, url, tag: `vespera-${amanha}` }, db)
+  const n = await mandarPara(alvo, { titulo, corpo, url, tag: `vespera-${amanha}` }, db)
   res.enviados += n
   res.detalhes.push(`véspera ${titulo} (${n})`)
 }
@@ -338,7 +354,7 @@ const URL_MEU_DIA = '/tarefix/painel/meu-dia'
 async function lembretesPessoais(
   eu: { id: string; empresa_id: string; nome: string; criado_em: string; eh_dono: boolean },
   empresa: Empresa,
-  alvo: Inscricao[],
+  alvo: Destino,
   ref: Date,
   db: Db,
   res: ResultadoTick
@@ -355,7 +371,7 @@ async function lembretesPessoais(
   async function mandar(chave: string, titulo: string, corpo: string, tag: string, tarefa?: { id: string; exige_foto: boolean; continua: boolean }) {
     if (!(await marcarEnviado(chave, empresa.id, db))) return
     const extra = tarefa ? { forte: true, botoes: botoesPara(tarefa, true), passe: passeDaTarefa(tarefa.id) } : {}
-    const n = await enviar(alvo, { titulo, corpo, url: URL_MEU_DIA, tag, ...extra }, db)
+    const n = await mandarPara(alvo, { titulo, corpo, url: URL_MEU_DIA, tag, ...extra }, db)
     res.enviados += n
     res.detalhes.push(`meu dia ${eu.nome}: ${titulo} (${n})`)
   }
@@ -409,7 +425,7 @@ async function lembretesPessoais(
 
 const NOVE_DA_MANHA = 9 * 60
 
-async function lembretesMentoria(empresa: Empresa, inscricoes: Inscricao[], ref: Date, db: Db, res: ResultadoTick) {
+async function lembretesMentoria(empresa: Empresa, inscricoes: Inscricao[], ref: Date, db: Db, res: ResultadoTick, aoDono: ((antigos: Inscricao[], m: Mensagem) => Promise<number>) | null = null) {
   const { data: mentorados } = await db.from('mentorados').select('*').eq('empresa_id', empresa.id).eq('ativo', true)
   if (!mentorados?.length) return
   const agora = agoraSP(ref)
@@ -463,8 +479,9 @@ async function lembretesMentoria(empresa: Empresa, inscricoes: Inscricao[], ref:
           { empresa_id: empresa.id, tipo: 'geral', texto: `${primeiro} atrasou: ${novas.join(', ')}`, link: `/tarefix/painel/mentoria/${mt.id}`, chave: `mentoria-atraso:${mt.id}:${hoje}:${novas.length}` },
           { onConflict: 'empresa_id,chave', ignoreDuplicates: true }
         )
-        if (mentor.length) {
-          const n = await enviar(mentor, { titulo: `${primeiro} atrasou ${novas.length > 1 ? `${novas.length} missões` : 'uma missão'}`, corpo: novas.slice(0, 3).join(' · '), url: `/tarefix/painel/mentoria/${mt.id}`, tag: `m-adm-${mt.id}` }, db)
+        if (mentor.length || aoDono) {
+          const avisoMentor: Mensagem = { titulo: `${primeiro} atrasou ${novas.length > 1 ? `${novas.length} missões` : 'uma missão'}`, corpo: novas.slice(0, 3).join(' · '), url: `/tarefix/painel/mentoria/${mt.id}`, tag: `m-adm-${mt.id}` }
+          const n = aoDono ? await aoDono(mentor, avisoMentor) : await enviar(mentor, avisoMentor, db)
           res.enviados += n
           res.detalhes.push(`mentoria atraso ${primeiro} (${n})`)
         }
