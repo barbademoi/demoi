@@ -484,6 +484,13 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .vchips button:hover{border-color:#3D41AD;color:#fff}
 .wahook{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;line-height:1.45;user-select:all}
 ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;line-height:1.6}
+.wapv{margin:0 0 12px}
+.wadet{margin-top:12px;border-top:1px solid var(--linha2);padding-top:10px}
+.wadet summary{cursor:pointer;color:var(--txt2);font-size:13px;font-weight:750;list-style:none}
+.wadet summary::-webkit-details-marker{display:none}
+.wadet summary::before{content:'+ '}
+.wadet[open] summary::before{content:'− '}
+.wadet[open] summary{margin-bottom:10px}
 @media (max-width:640px){
   .warow{grid-template-columns:1fr}
   .cbl1 .vl{min-width:78px}
@@ -670,11 +677,17 @@ const MOT={
   qtd_cobrancas:'Quantidade de cobranças inválida (de 1 a 120).',
   dia_vencimento:'Dia de vencimento inválido (de 1 a 31).',
   desde:'Data da primeira cobrança inválida (no máximo 1 ano para frente).',
-  sem_conexao:'Conecte o WhatsApp primeiro: preencha o ID da instância e o token em WhatsApp automático › Ajustes.',
-  instancia:'ID da instância inválido (só letras, números, - e _).',
+  sem_conexao:'Conecte o WhatsApp primeiro: preencha os dados da conexão em WhatsApp automático › Ajustes.',
+  instancia:'ID inválido (só letras, números, - e _).',
   token:'Token inválido (só letras, números, - e _).',
   client_token:'Token de segurança inválido (só letras, números, - e _).',
   telefone_teste:'Número de teste inválido (DDD + número; no máximo 10 números).',
+  public_key:'Esse código é a Public Key (começa com pk_). Cole a Chave de API, a secreta, que fica em Segurança na Omni.',
+  chave_api:'Chave de API inválida. Na Omni, em Segurança, copie a Chave de API inteira (só letras minúsculas, números e _).',
+  falta_chave:'Na Omni, a Chave de API é obrigatória. Copie em Segurança, na Omni, e cole aqui.',
+  provedor:'O aviso automático só existe na Z-API Omni. Na Z-API normal, cole o endereço do webhook à mão.',
+  webhook_base:'Endereço do aviso inválido. Atualize a página e tente de novo.',
+  aguarde:'O pedido anterior à Omni ainda está em andamento. Espere um minuto e tente de novo.',
   janela:'O horário em que os envios param tem que ser depois do horário em que começam.',
   texto_longo:'Texto muito longo (máximo de 1000 letras).',
   nao_teste:'Esse número não está na lista de números de teste.',
@@ -2358,7 +2371,7 @@ function editarTemplate(t){
 }
 
 /* =====================================================================
-   WHATSAPP AUTOMÁTICO (celular da barbearia conectado por QR code na Z-API)
+   WHATSAPP AUTOMÁTICO (celular da barbearia conectado por QR code na Z-API Omni ou na Z-API)
    ===================================================================== */
 const WA={aba:'inicio',filtro:'',r:null,seq:0,tmr:null,poll:null};
 const WA_ST={pendente:['Na fila','blue'],enviando:['Enviando','blue'],enviado:['Enviada','cin'],entregue:['Entregue','grn'],lido:['Lida','grn'],
@@ -2387,6 +2400,29 @@ function waQ(s){ if(!s) return ''; const d=String(s).slice(0,10), h=String(s).sl
   return (d===hj?'hoje':d===addD(hj,-1)?'ontem':d===addD(hj,1)?'amanhã':ddmm(d))+' '+h; }
 const waTag=(m,k)=>{ const x=m[k]||[k||'—','cin']; return '<span class="tag '+x[1]+'">'+esc(x[0])+'</span>'; };
 const waHook=c=>SB+'/functions/v1/ag-wa-webhook?b='+BARBEARIA+'&k='+(c.webhook_chave||'');
+const WA_BASE=SB+'/functions/v1/ag-wa-webhook';
+const waPv=c=>(c&&c.provedor)==='omni'?'Omni':'Z-API';
+const WA_AV={ok:['Configurado','grn'],criando:['Configurando…','blue'],erro:['Não deu certo','red'],nao:['Não configurado','cin']};
+const waAvK=c=>c.configurando_aviso||c.webhook_status==='criando'?'criando':c.webhook_status==='erro'?'erro':c.tem_webhook?'ok':'nao';
+async function waAvisoEsperar(){
+  let x=await adm('wa_conexao',{});
+  for(let i=0;x.ok&&x.configurando_aviso&&i<8;i++){ await new Promise(res=>setTimeout(res,2000)); x=await adm('wa_conexao',{}); }
+  return x;
+}
+// pede à Omni o aviso (webhook) das respostas, já no formato que o sistema lê, e espera a resposta dela
+async function waAvisoConfigurar(btn,jaPedido){
+  ocupado(btn,true,'Configurando…');
+  let x=jaPedido?{ok:true,aviso:'ok'}:await adm('wa_salvar',{configurar_aviso:true,webhook_base:WA_BASE});
+  if(x.ok&&x.aviso==='ok') x=await waAvisoEsperar();
+  ocupado(btn,false);
+  if(!x.ok) toast(msg(x),'er');
+  else if(x.aviso&&x.aviso!=='ok') toast(msg({motivo:x.aviso}),'er');
+  else if(x.configurando_aviso) toast('A Omni ainda não respondeu. Confira daqui a pouco aqui no WhatsApp automático.','er');
+  else if(x.webhook_status==='ok') toast('Aviso configurado na Omni. As respostas dos clientes já chegam aqui.','ok');
+  else toast(x.webhook_detalhe||'Não deu certo configurar o aviso na Omni.','er');
+  if(rotaAtual==='whatsapp') await waCarregar();
+  return x;
+}
 
 VIEWS.whatsapp=function(){
   topBtn(ico('ref'),()=>waCarregar());
@@ -2424,17 +2460,25 @@ function waInicio(){
   const novas=(r.entrada||[]).filter(e=>!e.visto);
   const tels=c.teste_telefones||[];
   let html='';
-  if(!temCon) html+='<div class="card"><h3>Primeiros passos</h3><ol class="wasteps"><li>Crie a conta na Z-API e uma instância.</li><li>Na Z-API, leia o QR code com o WhatsApp da barbearia (Aparelhos conectados).</li>'+
-    '<li>Em <b>Ajustes</b>, cole o ID da instância e os tokens, e cadastre seu número de teste.</li><li>Cole o endereço do webhook na Z-API e envie uma mensagem de teste.</li></ol>'+
+  const om=c.provedor==='omni', pv=waPv(c), avk=waAvK(c);
+  if(!temCon) html+='<div class="card"><h3>Primeiros passos</h3><ol class="wasteps">'+(om?
+      '<li>Na Z-API Omni, crie um canal de WhatsApp Web (QR code) e ative a assinatura dele.</li><li>Na Omni, leia o QR code com o WhatsApp da barbearia (Aparelhos conectados).</li>'+
+      '<li>Em <b>Ajustes</b>, cole o ID do canal, o Token do canal e a Chave de API, e cadastre seu número de teste.</li><li>O sistema configura o aviso das respostas na Omni sozinho. Depois, envie uma mensagem de teste.</li>':
+      '<li>Crie a conta na Z-API e uma instância.</li><li>Na Z-API, leia o QR code com o WhatsApp da barbearia (Aparelhos conectados).</li>'+
+      '<li>Em <b>Ajustes</b>, cole o ID da instância e os tokens, e cadastre seu número de teste.</li><li>Cole o endereço do webhook na Z-API e envie uma mensagem de teste.</li>')+'</ol>'+
     '<div class="acts"><button class="btn" id="waIr">'+ico('cfg')+'Abrir Ajustes</button></div></div>';
   html+='<div class="card"><h3>Situação</h3><div class="wast'+est[3]+'"><div class="tic k-'+est[1]+'">'+ico('wa')+'</div><div><b>'+est[0]+'</b><span>'+est[2]+'</span></div></div>'+
-    '<div class="kv"><span>Celular na Z-API</span><span>'+(temCon?waTag(WA_CON,c.status_conexao||'desconhecido'):'<span class="tag cin">Sem conexão</span>')+(c.conferindo?' <span class="muted small">conferindo…</span>':'')+'</span></div>'+
+    '<div class="kv"><span>Celular na '+pv+'</span><span>'+(temCon?waTag(WA_CON,c.status_conexao||'desconhecido'):'<span class="tag cin">Sem conexão</span>')+(c.conferindo?' <span class="muted small">conferindo…</span>':'')+'</span></div>'+
     (c.status_em?'<div class="kv"><span>Conferido</span><span>'+waQ(c.status_em)+'</span></div>':'')+
     (c.status_detalhe&&c.status_conexao!=='conectado'?'<div class="hint">'+esc(c.status_detalhe)+'</div>':'')+
+    (om&&temCon?'<div class="kv"><span>Aviso das respostas</span><span>'+waTag(WA_AV,avk)+'</span></div>'+
+      (avk==='erro'&&c.webhook_detalhe?'<div class="hint">'+esc(c.webhook_detalhe)+'</div>':'')+
+      (avk==='nao'?'<div class="hint">Sem o aviso, as respostas dos clientes (1, 2, 3) e os avisos de entregue e lido não chegam aqui.</div>':''):'')+
     (c.ultimo_erro?'<div class="err">Último problema'+(c.ultimo_erro_em?' ('+waQ(c.ultimo_erro_em)+')':'')+': '+esc(c.ultimo_erro)+'</div>':'')+
     '<label class="chk"><input type="checkbox" id="waLig"'+(c.ligado?' checked':'')+'> Enviar mensagens automáticas</label>'+
     '<label class="chk"><input type="checkbox" id="waTes"'+(c.modo_teste?' checked':'')+'> Modo de teste (só os números de teste recebem)</label>'+
-    '<div class="acts"><button class="btn sec" id="waConf"'+(temCon?'':' disabled')+'>'+ico('ref')+'Conferir conexão</button></div></div>';
+    '<div class="acts"><button class="btn sec" id="waConf"'+(temCon?'':' disabled')+'>'+ico('ref')+'Conferir conexão</button>'+
+      (om&&temCon&&(avk==='nao'||avk==='erro')?'<button class="btn" id="waAvIni">'+ico('bell')+'Configurar aviso na Omni</button>':'')+'</div></div>';
   html+='<div class="kpis"><div class="kpi"><div class="k">Enviadas hoje</div><div class="v">'+(h.enviadas||0)+'</div></div>'+
     '<div class="kpi"><div class="k">Entregues</div><div class="v">'+(h.entregues||0)+'</div><div class="s">'+(h.lidas||0)+' lidas</div></div>'+
     '<div class="kpi"><div class="k">Na fila</div><div class="v">'+(r.pendentes||0)+'</div></div>'+
@@ -2452,6 +2496,7 @@ function waInicio(){
   const vr=$('#waVerResp'); if(vr) vr.onclick=()=>waAba('respostas');
   waLigarEntradas($('#waBody'));
   $('#waConf').onclick=()=>waConferir($('#waConf'));
+  const avi=$('#waAvIni'); if(avi) avi.onclick=()=>waAvisoConfigurar(avi);
   $('#waLig').onchange=async e=>{
     const on=e.target.checked; e.target.checked=!on;
     if(on&&!temCon){ toast(MOT.sem_conexao,'er'); return; }
@@ -2480,8 +2525,10 @@ async function waConferir(btn){
   ocupado(btn,false);
   if(!x.ok){ toast(msg(x),'er'); return; }
   const st=WA_CON[x.status_conexao]||WA_CON.desconhecido;
-  if(x.conferindo) toast('A Z-API ainda não respondeu. Tente de novo em instantes.','er');
-  else toast('Celular: '+st[0]+'.'+(x.status_conexao==='desconectado'?' Leia o QR code de novo na Z-API.':x.status_conexao==='erro'?' Confira o ID e os tokens em Ajustes.':''),x.status_conexao==='conectado'?'ok':'er');
+  const pv=waPv(WA.r&&WA.r.config);
+  if(x.conferindo) toast('A '+pv+' ainda não respondeu. Tente de novo em instantes.','er');
+  else toast('Celular: '+st[0]+'.'+(x.status_conexao==='desconectado'?' Leia o QR code de novo na '+pv+'.':
+    x.status_conexao==='erro'?' '+(x.status_detalhe||(pv==='Omni'?'Confira o ID do canal, o token e a Chave de API em Ajustes.':'Confira o ID e os tokens em Ajustes.')):''),x.status_conexao==='conectado'?'ok':'er');
   waCarregar();
 }
 
@@ -2585,23 +2632,85 @@ function waEditarTexto(t){
 }
 
 /* ---------- ajustes ---------- */
+const waF=(id,l,v,extra)=>'<div><label class="lbl" for="'+id+'">'+l+'</label><input class="inp" id="'+id+'" value="'+esc(v??'')+'" '+(extra||'')+'></div>';
+// cartões "Conexão" e "Aviso"/"Webhook": mudam conforme a escolha Omni / Z-API (pv)
+function waConexaoHTML(c,pv){
+  const om=pv==='omni', mesmo=pv===(c.provedor||'zapi'), temCon=mesmo&&!!(c.instancia&&c.tem_token);
+  const ph=(tem,fim,txt)=>'placeholder="'+(mesmo&&tem?'Salvo (termina em '+esc(fim)+'). Vazio = mantém':txt)+'"';
+  const avk=mesmo&&om?waAvK(c):'nao';
+  return '<div class="card"><h3>Conexão do WhatsApp</h3>'+
+      '<div class="seg wapv" id="waPv">'+[['omni','Z-API Omni'],['zapi','Z-API']].map(([k,t])=>'<button type="button" data-p="'+k+'"'+(pv===k?' class="on"':'')+'>'+t+'</button>').join('')+'</div>'+
+      (om?'<ol class="wasteps"><li>Na Omni, crie um canal de <b>WhatsApp Web (QR code)</b>, ative a assinatura dele e leia o QR code com o WhatsApp da barbearia.</li>'+
+          '<li>Na tela do canal, copie o <b>ID do canal</b> e o <b>Token do canal</b>.</li>'+
+          '<li>Em <b>Segurança</b>, copie a <b>Chave de API</b> (a secreta; não a Public Key, que começa com pk_).</li>'+
+          '<li>Cole aqui e salve. O sistema configura sozinho o aviso das respostas na Omni.</li></ol>':
+          '<ol class="wasteps"><li>Na Z-API, crie uma instância e leia o QR code com o WhatsApp da barbearia.</li><li>Copie o <b>ID da instância</b> e o <b>Token</b> (tela da instância) e o <b>Token de segurança da conta</b> (Client-Token, em Segurança).</li><li>Cole aqui e salve. Depois, cole o endereço do webhook (abaixo) na Z-API.</li></ol>')+
+      waF('waI',om?'ID do canal':'ID da instância',mesmo?(c.instancia||''):'','autocomplete="off" spellcheck="false"')+
+      waF('waT',om?'Token do canal':'Token da instância','','type="password" autocomplete="new-password" spellcheck="false" '+ph(c.tem_token,c.token_fim,om?'Cole o token do canal':'Cole o token'))+
+      waF('waC',om?'Chave de API (Secret Key)':'Token de segurança (Client-Token)','','type="password" autocomplete="new-password" spellcheck="false" '+ph(c.tem_client_token,c.client_token_fim,om?'Cole a Chave de API':'Cole o token de segurança'))+
+      '<div class="hint">'+(om?'O token e a Chave de API':'Os tokens')+' ficam guardados no servidor; o painel nunca mostra eles de novo. Não mande esses códigos por mensagem para ninguém.'+
+        (mesmo?'':' <b>Trocar de serviço apaga os dados de conexão salvos agora.</b>')+'</div>'+
+      '<div class="err" id="waCE"></div><div class="acts"><button class="btn" id="waCOk">Salvar conexão</button>'+(mesmo&&(temCon||c.tem_client_token)?'<button class="btn red-o" id="waCDel">'+ico('trash')+'Apagar conexão</button>':'')+'</div></div>'+
+    (om?'<div class="card"><h3>Aviso das respostas (webhook)</h3>'+
+        '<div class="kv"><span>Na Omni</span><span>'+waTag(WA_AV,avk)+(mesmo&&c.webhook_em&&avk!=='nao'?' <span class="muted small">'+waQ(c.webhook_em)+'</span>':'')+'</span></div>'+
+        (avk==='erro'&&c.webhook_detalhe?'<div class="err">'+esc(c.webhook_detalhe)+'</div>':'')+
+        '<div class="hint">É por ele que chegam as respostas dos clientes (1, 2, 3) e os avisos de entregue e lido. O sistema cria esse aviso na Omni sozinho, com a sua Chave de API.</div>'+
+        '<div class="acts"><button class="btn" id="waAv"'+(temCon&&c.tem_client_token&&avk!=='criando'?'':' disabled')+'>'+ico('bell')+(avk==='ok'?'Configurar de novo':'Configurar aviso na Omni')+'</button></div>'+
+        '<details class="wadet"><summary>Prefere configurar à mão na Omni?</summary>'+
+          '<div class="inp ro wahook" id="waH">'+esc(waHook(c))+'</div>'+
+          '<div class="hint">Use só se o botão acima não funcionar. Na Omni, nos <b>Webhooks</b> do canal, crie um webhook com esse endereço, no formato <b>Z-API</b>, com os eventos <b>Mensagem recebida</b>, <b>Status da mensagem</b>, <b>Entrega</b>, <b>Conectado</b> e <b>Desconectado</b>.</div>'+
+          '<div class="acts"><button class="btn sec" id="waHCp">'+ico('copy')+'Copiar endereço</button><button class="btn ghost" id="waHNovo">Gerar endereço novo</button></div></details></div>':
+      '<div class="card"><h3>Webhook (cole na Z-API)</h3><div class="inp ro wahook" id="waH">'+esc(waHook(c))+'</div>'+
+        '<div class="hint">Na Z-API, em <b>Webhooks</b>, cole esse endereço em: <b>Ao receber</b>, <b>Status da mensagem</b>, <b>Ao desconectar</b> e <b>Ao conectar</b>. É por ele que chegam as respostas dos clientes e os avisos de entregue e lido.</div>'+
+        '<div class="acts"><button class="btn sec" id="waHCp">'+ico('copy')+'Copiar endereço</button><button class="btn ghost" id="waHNovo">Gerar endereço novo</button></div></div>');
+}
+function waConexaoLigar(c,pv){
+  const box=$('#waConBox'), E=s=>$(s,box), v=id=>E('#'+id).value;
+  const om=pv==='omni', mesmo=pv===(c.provedor||'zapi');
+  $$('#waPv [data-p]',box).forEach(b=>b.onclick=()=>{ if(b.dataset.p===pv) return; box.innerHTML=waConexaoHTML(c,b.dataset.p); waConexaoLigar(c,b.dataset.p); });
+  E('#waHCp').onclick=()=>copiar(waHook(c));
+  E('#waHNovo').onclick=async()=>{
+    const auto=om&&mesmo&&c.tem_webhook;
+    if(!(await confirmar(auto?'Gerar um endereço novo? O endereço antigo para de funcionar e o sistema refaz o aviso na Omni sozinho.':
+      'Gerar um endereço novo? O endereço antigo para de funcionar e você precisa '+(om?'configurar o aviso na Omni de novo.':'colar o novo na Z-API.'),
+      [{v:true,t:'Gerar novo'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    const x=await adm('wa_salvar',{nova_chave:true,webhook_base:WA_BASE});
+    if(!x.ok){ toast(msg(x),'er'); return; }
+    if(x.aviso==='ok'){ toast('Endereço novo gerado. Refazendo o aviso na Omni…','ok'); await waAvisoConfigurar(null,true); }
+    else { toast(om?'Endereço novo gerado.':'Endereço novo gerado. Cole na Z-API.','ok'); await waCarregar(); }
+  };
+  const av=E('#waAv'); if(av) av.onclick=()=>waAvisoConfigurar(av);
+  E('#waCOk').onclick=async()=>{
+    const er=E('#waCE'), d={provedor:pv,instancia:v('waI').trim(),token:v('waT').trim(),client_token:v('waC').trim(),webhook_base:WA_BASE};
+    er.textContent='';
+    if(!d.instancia){ er.textContent=om?'Coloque o ID do canal.':'Coloque o ID da instância.'; return; }
+    if((!mesmo||!c.tem_token)&&!d.token){ er.textContent=om?'Cole o Token do canal.':'Cole o token da instância.'; return; }
+    if(om&&/^pk_/i.test(d.client_token)){ er.textContent=MOT.public_key; return; }
+    if(om&&(!mesmo||!c.tem_client_token)&&!d.client_token){ er.textContent=MOT.falta_chave; return; }
+    if(!mesmo&&(c.instancia||c.tem_token||c.tem_client_token)&&!(await confirmar('Trocar para a '+(om?'Z-API Omni':'Z-API')+'? Os dados de conexão salvos agora são apagados.',
+      [{v:true,t:'Trocar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    const btn=E('#waCOk'); ocupado(btn,true,'Salvando…');
+    const x=await adm('wa_salvar',d);
+    ocupado(btn,false);
+    if(!x.ok){ er.textContent=msg(x); return; }
+    toast('Conexão salva. Conferindo o celular…','ok');
+    WA.aba='inicio'; await waCarregar(); waAba('inicio');
+    const b=$('#waConf'); if(b) waConferir(b);
+    // na Omni, o aviso das respostas é configurado sozinho (ou refeito, se o canal mudou)
+    if(om&&(x.aviso==='ok'||!(WA.r&&WA.r.config&&WA.r.config.tem_webhook))) waAvisoConfigurar(null,x.aviso==='ok');
+  };
+  const del=E('#waCDel'); if(del) del.onclick=async()=>{
+    if(!(await confirmar(om?'Apagar o ID do canal, o token e a Chave de API? O envio automático é desligado e o aviso criado na Omni é apagado. (Para desconectar o celular de vez, desconecte também na Omni.)':
+      'Apagar o ID e os tokens da Z-API? O envio automático é desligado. (Para desconectar o celular de vez, desconecte também na Z-API.)',[{v:true,t:'Apagar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    waSalvar({limpar_conexao:true},'Conexão apagada. O envio automático foi desligado.');
+  };
+}
 function waAjustes(){
-  const c=WA.r.config, temCon=!!(c.instancia&&c.tem_token);
-  const f=(id,l,v,extra)=>'<div><label class="lbl" for="'+id+'">'+l+'</label><input class="inp" id="'+id+'" value="'+esc(v??'')+'" '+(extra||'')+'></div>';
+  const c=WA.r.config, f=waF;
   const horas=[0,1,2,3,4,6,12].map(n=>'<option value="'+n+'"'+(+c.lembrete_horas===n?' selected':'')+'>'+(n?n+(n===1?' hora antes':' horas antes'):'Não enviar')+'</option>').join('');
-  $('#waBody').innerHTML=
-    '<div class="card"><h3>Conexão (Z-API)</h3>'+
-      '<ol class="wasteps"><li>Na Z-API, crie uma instância e leia o QR code com o WhatsApp da barbearia.</li><li>Copie o <b>ID da instância</b> e o <b>Token</b> (tela da instância) e o <b>Token de segurança da conta</b> (Client-Token, em Segurança).</li><li>Cole aqui e salve. Depois, cole o endereço do webhook (abaixo) na Z-API.</li></ol>'+
-      f('waI','ID da instância',c.instancia||'','autocomplete="off" spellcheck="false"')+
-      f('waT','Token da instância','','type="password" autocomplete="new-password" spellcheck="false" placeholder="'+(c.tem_token?'Salvo (termina em '+esc(c.token_fim)+'). Vazio = mantém':'Cole o token')+'"')+
-      f('waC','Token de segurança (Client-Token)','','type="password" autocomplete="new-password" spellcheck="false" placeholder="'+(c.tem_client_token?'Salvo (termina em '+esc(c.client_token_fim)+'). Vazio = mantém':'Cole o token de segurança')+'"')+
-      '<div class="hint">Os tokens ficam guardados no servidor; o painel nunca mostra eles de novo. Não mande esses códigos por mensagem para ninguém.</div>'+
-      '<div class="err" id="waCE"></div><div class="acts"><button class="btn" id="waCOk">Salvar conexão</button>'+(temCon||c.tem_client_token?'<button class="btn red-o" id="waCDel">'+ico('trash')+'Apagar conexão</button>':'')+'</div></div>'+
-    '<div class="card"><h3>Webhook (cole na Z-API)</h3><div class="inp ro wahook" id="waH">'+esc(waHook(c))+'</div>'+
-      '<div class="hint">Na Z-API, em <b>Webhooks</b>, cole esse endereço em: <b>Ao receber</b>, <b>Status da mensagem</b>, <b>Ao desconectar</b> e <b>Ao conectar</b>. É por ele que chegam as respostas dos clientes e os avisos de entregue e lido.</div>'+
-      '<div class="acts"><button class="btn sec" id="waHCp">'+ico('copy')+'Copiar endereço</button><button class="btn ghost" id="waHNovo">Gerar endereço novo</button></div></div>'+
+  $('#waBody').innerHTML='<div id="waConBox">'+waConexaoHTML(c,c.provedor||'zapi')+'</div>'+
     '<div class="card"><h3>Números de teste</h3><label class="lbl" for="waNT">Um por linha (até 10)</label><textarea class="inp" id="waNT" placeholder="(35) 99999-9999">'+esc((c.teste_telefones||[]).map(mask).join('\n'))+'</textarea>'+
-      '<div class="hint">No modo de teste, só esses números recebem as mensagens e só as respostas deles são lidas. Use um celular diferente do que está conectado na Z-API.</div></div>'+
+      '<div class="hint">No modo de teste, só esses números recebem as mensagens e só as respostas deles são lidas. Use um celular diferente do que está conectado na '+waPv(c)+'.</div></div>'+
     '<div class="card"><h3>Quando enviar</h3><div class="row2">'+f('waJi','Começa às',c.janela_ini,'type="time" step="300"')+f('waJf','Para às',c.janela_fim,'type="time" step="300"')+
       f('waIv','Intervalo entre mensagens (seg)',c.intervalo_seg,'type="number" min="15" max="600"')+f('waLd','Máximo por dia',c.limite_dia,'type="number" min="1" max="2000"')+'</div>'+
       '<div class="hint">Fora desse horário, as mensagens esperam (as respostas aos clientes saem na hora). Um intervalo de 40 segundos ou mais, como um atendente faria, diminui o risco de bloqueio do número.</div></div>'+
@@ -2624,26 +2733,8 @@ function waAjustes(){
       '<label class="chk"><input type="checkbox" id="waRc"'+(c.cancelar_resposta?' checked':'')+'> Quando o cliente responder 3, desmarcar sozinho</label>'+
       '<div class="hint">Desmarcar sozinho respeita o prazo de cancelamento de Configurações. Desligado, o 3 só avisa vocês no sininho e aqui em Respostas.</div>'+
       '<div class="err" id="waAE"></div><div class="acts"><button class="btn w" id="waAOk">Salvar ajustes</button></div></div>';
+  waConexaoLigar(c,c.provedor||'zapi');
   const E=s=>$(s,$('#waBody')), v=id=>E('#'+id).value;
-  E('#waHCp').onclick=()=>copiar(waHook(c));
-  E('#waHNovo').onclick=async()=>{
-    if(!(await confirmar('Gerar um endereço novo? O endereço antigo para de funcionar e você precisa colar o novo na Z-API.',[{v:true,t:'Gerar novo'},{v:false,t:'Voltar',c:'sec'}]))) return;
-    waSalvar({nova_chave:true},'Endereço novo gerado. Cole na Z-API.');
-  };
-  E('#waCOk').onclick=async()=>{
-    const d={instancia:v('waI').trim(),token:v('waT').trim(),client_token:v('waC').trim()}; E('#waCE').textContent='';
-    if(!d.instancia){ E('#waCE').textContent='Coloque o ID da instância.'; return; }
-    if(!c.tem_token&&!d.token){ E('#waCE').textContent='Cole o token da instância.'; return; }
-    const btn=E('#waCOk'); ocupado(btn,true,'Salvando…');
-    const x=await adm('wa_salvar',d);
-    ocupado(btn,false);
-    if(x.ok){ toast('Conexão salva. Conferindo o celular…','ok'); WA.aba='inicio'; await waCarregar(); waAba('inicio'); const b=$('#waConf'); if(b) waConferir(b); }
-    else E('#waCE').textContent=msg(x);
-  };
-  const del=E('#waCDel'); if(del) del.onclick=async()=>{
-    if(!(await confirmar('Apagar o ID e os tokens da Z-API? O envio automático é desligado. (Para desconectar o celular de vez, desconecte também na Z-API.)',[{v:true,t:'Apagar'},{v:false,t:'Voltar',c:'sec'}]))) return;
-    waSalvar({limpar_conexao:true},'Conexão apagada. O envio automático foi desligado.');
-  };
   E('#waAOk').onclick=async()=>{
     const er=E('#waAE'); er.textContent='';
     const tels=v('waNT').split(/[\n,;]+/).map(s=>dig(s).replace(/^55(?=\d{10,11}$)/,'')).filter(Boolean);

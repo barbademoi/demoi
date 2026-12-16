@@ -633,6 +633,39 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector('#waCc'); await page.check('#waCc'); await page.click('#waAOk'); await toast(/Ajustes do WhatsApp salvos/);
         await page.waitForSelector('#waH'); await espera(200); await page.screenshot({ path: OUT + 'admin-wa-ajustes.png', fullPage: true });
       });
+      await passo('whatsapp: trocar para a Omni, Public Key recusada e aviso configurado sozinho', async () => {
+        const SEGREDO = 'sk_painel_teste_0001_abcdef', TOKC = 'F1B29C3D4E5A6B7C8D9E0F1A2B3C4D5E';
+        await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waPv [data-p="omni"]');
+        if (!(await page.$('#waPv [data-p="zapi"].on'))) throw new Error('deveria vir marcada a Z-API (a conexão salva é dela)');
+        await page.click('#waPv [data-p="omni"]'); await page.waitForSelector('#waPv [data-p="omni"].on');
+        const lb = await page.$$eval('#waConBox label.lbl', ls => ls.map(l => l.textContent).join(' | '));
+        if (!/ID do canal/.test(lb) || !/Token do canal/.test(lb) || !/Chave de API/.test(lb)) throw new Error(lb);
+        if (await page.inputValue('#waI')) throw new Error('trouxe o ID da Z-API para a Omni');
+        if (!/Configurar aviso na Omni/.test(await page.textContent('#waConBox'))) throw new Error('sem o botão do aviso');
+        await page.fill('#waI', 'CANAL-PAINEL-1'); await page.fill('#waT', TOKC); await page.fill('#waC', 'pk_live_teste_123');
+        await page.click('#waCOk'); if (!/Public Key/.test(await page.textContent('#waCE'))) throw new Error('aceitou a Public Key');
+        await page.fill('#waC', SEGREDO); await page.click('#waCOk');
+        await page.waitForSelector('.ov [data-i="0"]'); if (!/apagados/.test(await page.textContent('.ov:last-of-type'))) throw new Error('não avisou que apaga os dados');
+        await confirma(0); await toast(/Conexão salva/);
+        const respAv = async () => { const w = (await q('select webhook_req from ag_wa_config'))[0]; if (w && w.webhook_req) await q("insert into net._http_response(id, status_code, content) values ($1, 201, $2) on conflict do nothing", [w.webhook_req, '{"id":"WH-PAINEL-1","url":"x"}']); };
+        let ok = false;
+        for (let i = 0; i < 40 && !ok; i++){ await respZ(); await respAv(); await espera(300); ok = await page.$$eval('.toast', els => els.some(e => /Aviso configurado na Omni/.test(e.textContent))); }
+        await toast(/Aviso configurado na Omni/, 3000);
+        const c = (await q('select provedor, instancia, token, client_token, webhook_id, webhook_status from ag_wa_config'))[0];
+        if (c.provedor !== 'omni' || c.instancia !== 'CANAL-PAINEL-1' || c.token !== TOKC || c.client_token !== SEGREDO || c.webhook_id !== 'WH-PAINEL-1' || c.webhook_status !== 'ok')
+          throw new Error(JSON.stringify({ provedor: c.provedor, instancia: c.instancia, webhook_id: c.webhook_id, webhook_status: c.webhook_status }));
+        const ped = (await q("select body, headers from net.pedidos where metodo='POST' and url='https://api.omni.z-api.io/v1/channels/CANAL-PAINEL-1/webhooks' order by id desc limit 1"))[0];
+        if (!ped || ped.body.payloadFormat !== 'Z_API' || ped.headers.Authorization !== 'Bearer ' + SEGREDO
+            || !String(ped.body.url).startsWith('https://pibuakgjfphxlhvcilwv.supabase.co/functions/v1/ag-wa-webhook?b=' + BARBEARIA + '&k='))
+          throw new Error('pedido do aviso: ' + JSON.stringify(ped && ped.body));
+        await page.waitForSelector('#waBody .kv:has-text("Aviso das respostas") .tag.grn');
+        if (!/Celular na Omni/.test(await page.textContent('#waBody'))) throw new Error('não falou da Omni no início');
+        const html = await page.content(); if (html.includes(SEGREDO) || html.includes(TOKC)) throw new Error('a chave apareceu na página');
+        await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waAv');
+        if (!/Configurado/.test(await page.textContent('#waConBox'))) throw new Error('ajustes sem o aviso configurado');
+        if (!/termina em/.test(await page.getAttribute('#waC', 'placeholder'))) throw new Error('não mostrou o fim da chave');
+        await espera(200); await page.screenshot({ path: OUT + 'admin-wa-omni.png', fullPage: true });
+      });
       await passo('whatsapp: ligar em modo de teste e mandar a mensagem de teste', async () => {
         await page.click('#waTabs [data-k="inicio"]'); await page.waitForSelector('#waLig');
         await page.click('#waLig'); await toast(/Envio automático ligado/);
