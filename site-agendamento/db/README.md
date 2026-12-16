@@ -105,8 +105,20 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   painel recebe quantos horários e clientes vão receber (`alcance`) e o total
   enviado. Painel antigo que manda o lembrete em horas não apaga os minutos.
   Duas colunas novas em `ag_wa_config`; troca funções `ag_wa_*` e `ag_x_wa*`.
+- `016_comanda.sql` — comanda em aberto editável no painel (ação
+  `comanda_salvar`). **Cliente**: muda nome e WhatsApp neste horário (ou neste e
+  nos próximos, se é recorrente); as mensagens automáticas que ainda vão sair
+  passam para o número novo e, se a confirmação já tinha saído para o número
+  antigo, o novo recebe outra. **Serviços**: acrescentar, tirar ou trocar; o
+  término é refeito e só o tempo a mais passa pelas conferências de quando marca
+  ("Encaixe" aceita mesmo assim). Serviço acrescentado usa o tempo e o preço do
+  profissional; serviço do clube exige plano no telefone, cobertura e limite
+  ("Salvar mesmo assim" passa por cima). **Observação**: em qualquer comanda,
+  também na finalizada (até 500 letras). Nada disso muda data, hora ou
+  profissional, então não sai aviso de remarcação. Cria `ag_x_comanda_salvar`
+  (fechada para a chave pública) e recria `ag_adm` com a ação nova.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014 e 015 em 16/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015 e 016 em 16/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -211,13 +223,20 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   horário de envio, intervalo, limites, quais mensagens saem). Na agenda o
   horário mostra "Confirmou", "Quer remarcar" ou "Pediu p/ desmarcar"; a ficha do
   cliente tem "Recebe as mensagens automáticas".
+- Comanda em aberto (016): "Editar" no nome (nome e WhatsApp), "Adicionar ou
+  trocar serviço" (mostra o novo término e o total; pergunta "Salvar como
+  encaixe?" quando choca) e "Adicionar observação". Com observação, a comanda
+  mostra um quadro amarelo e o horário na agenda ganha um ícone amarelo e o
+  começo do texto. No aviso vermelho da mensalidade, "Dar baixa" abre a cobrança
+  mais antiga em aberto (ou pergunta qual, se houver mais de uma).
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 015 e roda:
-729 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 016 e roda:
+784 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
-Omni, lembretes com tempo escolhido e lembrete extra, e segurança), 73 passos do
-painel no navegador e 18 do site (16/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
+aberto, e segurança), 79 passos do painel no navegador e 18 do site
+(16/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
@@ -352,6 +371,21 @@ preço do serviço ✓ · `{saudacao}` ✓ · texto do extra montado com o barbe
 data ✓ · o horário falso conta como "fora do teste" no alcance ✓. Painel
 publicado (o arquivo no ar confere com o do GitHub; continua com o login da
 Vercel).
+
+## Testado no banco real (16/12/2026, depois da 016)
+`ag_x_comanda_salvar` e `ag_adm` conferem (md5) com as testadas no local;
+migração registrada como `ag_016_comanda`. Antes de instalar, o `ag_adm` do banco
+era idêntico ao da 012; o novo só acrescenta a ação `comanda_salvar`.
+`ag_x_comanda_salvar` não pode ser chamada pela chave pública e os advisors do
+Supabase não apontaram nada novo. Teste desfeito no fim (nada gravado nem
+enviado), com horários falsos em 03/02/2027 e telefones falsos: observação ✓ ·
+trocar nome e WhatsApp leva as 3 mensagens pendentes para o número novo ✓ ·
+acrescentar serviço soma tempo e preço e refaz o término ✓ · choque com o
+horário seguinte recusa sem mudar nada e "encaixe" aceita ✓ · serviço do clube
+sem plano no telefone é recusado sem mudar nada ✓ · salvar sem mudança não mexe
+em nada ✓ · nenhum aviso de remarcação ✓. Painel e site publicados (os arquivos
+no ar conferem com os do GitHub; o painel continua com o login da Vercel).
+No site saiu a frase "Usamos seu número só para reconhecer se você é do Clube".
 
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
