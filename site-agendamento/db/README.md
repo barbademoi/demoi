@@ -77,8 +77,23 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   automática nos últimos 7 dias, caso o modo de teste seja ligado de novo depois
   de valer para todos). Fora do modo de teste nada muda. Só troca a função
   `ag_wa_rec_msg`.
+- `014_wa_omni.sql` — WhatsApp automático também pela **Z-API Omni**
+  (app.omni.z-api.io), além da Z-API normal (o painel escolhe uma das duas). Na
+  Omni o envio usa a rota compatível (`zapi.omni.z-api.io/channels/<canal>/token/<token>/...`)
+  com `Authorization: Bearer <Chave de API>`; a conexão é conferida pela API da
+  própria Omni (`api.omni.z-api.io/v1/channels/<canal>/zapi/status`). O sistema
+  cria sozinho o aviso (webhook) na Omni, no formato Z_API, com os eventos de
+  mensagem recebida, status, entrega, conectado e desconectado; trocar o
+  endereço ou o canal refaz o aviso e apagar a conexão apaga o aviso na Omni.
+  Recusas da Omni aparecem em português (chave errada ou sem permissão, canal
+  que não é de QR code, sem assinatura, celular desconectado, instabilidade);
+  a mensagem que não saiu porque o celular estava desconectado volta para a
+  fila (até 3 tentativas). A Public Key (`pk_`) é recusada ao salvar. Conexão
+  já salva com a chave no formato da Omni passa a usar a Omni sozinha.
+  Acrescenta 7 colunas `webhook_*` em `ag_wa_config` e troca funções `ag_wa_*`
+  e `ag_x_wa*` (nenhuma tabela ou função do BarberMeta).
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014 em 16/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -185,10 +200,15 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   cliente tem "Recebe as mensagens automáticas".
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 013 e roda:
-571 verificações das funções (painel, site, avisos, clube, histórico do cliente,
-comanda do clube, mensalidade em atraso, encaixe, WhatsApp e segurança), 71
-passos do painel no navegador e 18 do site (15/12/2026: tudo ok).
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 014 e roda:
+652 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
+Omni, e segurança), 72 passos do painel no navegador e 18 do site (16/12/2026:
+tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
+rodam num segundo Postgres local com o relógio começando nessa hora
+(libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
+que o teste roda. Os testes no navegador usam o relógio de verdade.
 Nunca roda no banco real.
 
 ## Testado (14/12/2026)
@@ -290,6 +310,23 @@ fora do modo de teste, SAIR de contato desconhecido fica "sem dono" como antes �
 No teste local, sem a 013 essas três verificações falham; com ela passam.
 Painel publicado com a dica nova nos números de teste.
 
+## Testado no banco real (16/12/2026, depois da 014)
+As 19 funções da 014 conferem (md5) com as testadas no local; migração
+registrada como `ag_014_wa_omni`. A conexão já salva (que estava na Z-API normal
+com os dados da Omni e dava "Instance not found") passou para a Omni sem
+redigitar. Nenhuma função do WhatsApp pode ser chamada pela chave pública,
+`ag_wa_config` continua fechada e só o webhook (service_role) chama
+`ag_wa_receber`. Teste desfeito no fim (nada gravado nem enviado): recusas da
+Omni em português ✓ · endereços de envio e de status e o cabeçalho Bearer ✓ ·
+Z-API normal continua com Client-Token ✓ · salvar recusa Public Key, chave fora
+do formato, provedor e endereço inválidos ✓ · o painel recebe a Omni sem receber
+o token nem a chave ✓ · conexão salva intacta ✓. Primeira conferência real da
+conexão: a Omni respondeu 401 "this Secret Key does not exist or is no longer
+valid" — a chave salva não vale mais; o painel mostra "A Omni recusou a Chave de
+API". Falta o Carlos gerar uma Chave de API nova na Omni e colar no painel.
+Painel publicado (o arquivo no ar confere com o do GitHub; continua com o login
+da Vercel).
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -333,6 +370,10 @@ Painel publicado com a dica nova nos números de teste.
   pessoais chegam ao webhook. Em modo de teste agora nada delas é gravado (só as
   respostas dos números de teste contam). Conversa normal (que não é 1, 2, 3,
   SAIR ou VOLTAR) nunca foi gravada, em modo nenhum.
+- 16/12/2026 (014): nenhum aviso novo. A Chave de API da Omni fica só em
+  `ag_wa_config` (fechada); o painel recebe só os 4 últimos caracteres. O banco
+  só aceita como endereço do aviso a função `ag-wa-webhook` de um projeto
+  Supabase. Com a Omni, o webhook continua exigindo a chave `k` da barbearia.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
@@ -341,10 +382,12 @@ Painel publicado com a dica nova nos números de teste.
 2. ~~Conectar o site (front) a essas funções e publicar pra teste.~~ **Feito.**
 3. Painel interno do Carlos (ver fila, agendamentos) — usa `service_role`.
 4. Pagamento (Asaas) — por último.
-5. **Ligar o WhatsApp**: criar a instância na Z-API, ler o QR code (de
-   preferência primeiro com um chip de teste), digitar Instance ID, Token e
-   Client-Token no painel (WhatsApp automático › Ajustes), colar o endereço do
-   webhook na Z-API, cadastrar os números de teste e mandar a mensagem de teste.
+5. **Ligar o WhatsApp**: na Z-API Omni, ter o canal de WhatsApp Web com
+   assinatura ativa e o QR code lido; gerar uma **Chave de API** nova (Segurança,
+   acesso total) e colar no painel (WhatsApp automático › Ajustes, com ID do
+   canal e Token do canal); o painel configura o aviso na Omni sozinho. Cadastrar
+   os números de teste e mandar a mensagem de teste. (Com a Z-API normal: Instance
+   ID, Token e Client-Token, e o endereço do webhook colado à mão na Z-API.)
    Com o celular pessoal conectado, o número de teste tem que ser **outro**
    celular (o que está conectado não recebe dele mesmo). Depois do teste,
    desconectar (WhatsApp › Aparelhos conectados, e no painel "Apagar conexão").
