@@ -1,19 +1,46 @@
 #!/bin/bash
-# Testes do sistema de agendamento num Postgres LOCAL de teste (nunca no banco real).
-# Precisa: Postgres 16 rodando (PGHOST/PGPORT), usuário postgres, Node com "pg" e "playwright".
-#   PGHOST=/caminho/do/socket PGPORT=54329 ./rodar.sh
+# Testes do sistema de agendamento em Postgres LOCAL de teste (nunca no banco real).
+# Precisa: Postgres 16 (usuário postgres), libfaketime (apt-get install -y faketime) e Node com "pg" e "playwright".
+#   ./rodar.sh          tudo (banco + painel + site)
+#   ./rodar.sh banco    só os testes de banco
+# PGHOST/PGPORT apontam o Postgres usado pelos testes no navegador (relógio real).
+#
+# Os testes de banco foram escritos para "hoje = terça 15/12/2026, 10h" (usam datas fixas como 16/12 e 17/12).
+# Por isso eles rodam num segundo Postgres local com o relógio começando nessa hora (libfaketime):
+# o resultado não muda com o dia ou a hora em que o teste roda.
 set -e
+export PGOPTIONS="-c client_min_messages=warning"
 cd "$(dirname "$0")"
+PGBIN=${PGBIN:-/usr/lib/postgresql/16/bin}
+MIGRACOES="001_init 002_seed_demoi 003_admin 004a_estrutura 004b_regras 004c_painel 005_fila_perguntas 006_notificacoes
+  007_search_path 008_clube_cobrancas 009_historico_cliente 010_comanda_clube 011_atraso_encaixe 012_whatsapp 013_wa_modo_teste 014_wa_omni"
 P="psql -h ${PGHOST:-/var/lib/postgresql/agtest/sock} -p ${PGPORT:-54329} -U postgres"
-novo_banco(){
-  $P -d postgres -q -c "drop database if exists t" -c "create database t"
-  $P -d t -q -v ON_ERROR_STOP=1 -f stub.sql
-  for f in 001_init 002_seed_demoi 003_admin 004a_estrutura 004b_regras 004c_painel 005_fila_perguntas 006_notificacoes 007_search_path 008_clube_cobrancas 009_historico_cliente 010_comanda_clube 011_atraso_encaixe 012_whatsapp 013_wa_modo_teste; do
-    $P -d t -q -v ON_ERROR_STOP=1 -c "set search_path=public,extensions" -f ../db/$f.sql >/dev/null
+FIXO=${FIXO_DIR:-/var/lib/postgresql/agtest/fixo}
+FIXO_PORTA=${FIXO_PORTA:-54330}
+FIXO_HORA=${FIXO_HORA:-2026-12-15 13:00:00}   # em UTC, = 10h de São Paulo
+PF="psql -h $FIXO/sock -p $FIXO_PORTA -U postgres"
+LIBFT=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1
+novo_banco(){ # $1 = comando psql do servidor
+  $1 -d postgres -q -c "drop database if exists t" -c "create database t"
+  $1 -d t -q -v ON_ERROR_STOP=1 -f stub.sql
+  for f in $MIGRACOES; do
+    $1 -d t -q -v ON_ERROR_STOP=1 -c "set search_path=public,extensions" -f ../db/$f.sql >/dev/null
   done
 }
-echo "== funções do banco (painel + site + segurança) =="
-novo_banco; cat teste_local.sql teste_publico.sql teste_notif.sql teste_clube.sql teste_historico.sql teste_comanda.sql \
-  teste_atraso_antes.sql ../db/011_atraso_encaixe.sql teste_atraso.sql ../db/012_whatsapp.sql ../db/013_wa_modo_teste.sql teste_whatsapp.sql | $P -d t -q 2>&1 | grep -E "FAIL|FALHA|ok / "
-echo "== painel no navegador =="; novo_banco; node admin.test.js | grep -E 'FALHA|RESULTADO|erros'
-echo "== site do cliente no navegador =="; novo_banco; node app.test.js | grep -E 'FALHA|RESULTADO|erros'
+relogio_fixo(){ # (re)liga o Postgres do relógio fixo: o relógio recomeça em FIXO_HORA a cada rodada
+  [ -f "$LIBFT" ] || { echo "Falta o libfaketime: apt-get install -y faketime"; exit 1; }
+  if [ ! -d "$FIXO/data" ]; then
+    mkdir -p "$FIXO/sock"; chown -R postgres "$FIXO"
+    runuser -u postgres -- $PGBIN/initdb -D "$FIXO/data" -A trust -U postgres --encoding=UTF8 --locale=C.UTF-8 >/dev/null
+  fi
+  runuser -u postgres -- $PGBIN/pg_ctl -D "$FIXO/data" -m fast stop >/dev/null 2>&1 || true
+  runuser -u postgres -- env LD_PRELOAD="$LIBFT" FAKETIME="@$FIXO_HORA" FAKETIME_DONT_FAKE_MONOTONIC=1 \
+    $PGBIN/pg_ctl -D "$FIXO/data" -l "$FIXO/log" -o "-k $FIXO/sock -p $FIXO_PORTA -c timezone=UTC" -w start >/dev/null
+}
+echo "== funções do banco (painel + site + segurança), relógio em 15/12/2026 10h =="
+relogio_fixo; novo_banco "$PF"; cat teste_local.sql teste_publico.sql teste_notif.sql teste_clube.sql teste_historico.sql teste_comanda.sql \
+  teste_atraso_antes.sql ../db/011_atraso_encaixe.sql teste_atraso.sql ../db/012_whatsapp.sql ../db/013_wa_modo_teste.sql ../db/014_wa_omni.sql teste_whatsapp.sql \
+  teste_omni_antes.sql ../db/014_wa_omni.sql teste_whatsapp_omni.sql | $PF -d t -q 2>&1 | grep -E "FAIL|FALHA|ok / "
+[ "$1" = banco ] && exit 0
+echo "== painel no navegador =="; novo_banco "$P"; node admin.test.js | grep -E 'FALHA|RESULTADO|erros'
+echo "== site do cliente no navegador =="; novo_banco "$P"; node app.test.js | grep -E 'FALHA|RESULTADO|erros'

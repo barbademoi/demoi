@@ -17,3 +17,6 @@ returns bigint language sql as $$ insert into net.pedidos(metodo, url, body, hea
 create or replace function net.http_get(url text, params jsonb default '{}'::jsonb, headers jsonb default '{}'::jsonb,
   timeout_milliseconds int default 5000)
 returns bigint language sql as $$ insert into net.pedidos(metodo, url, headers) values ('GET', url, headers) returning id $$;
+create or replace function net.http_delete(url text, params jsonb default '{}'::jsonb, headers jsonb default '{}'::jsonb,
+  timeout_milliseconds int default 5000, body jsonb default null)
+returns bigint language sql as $$ insert into net.pedidos(metodo, url, body, headers) values ('DELETE', url, body, headers) returning id $$;
