@@ -13,7 +13,8 @@ export PGOPTIONS="-c client_min_messages=warning"
 cd "$(dirname "$0")"
 PGBIN=${PGBIN:-/usr/lib/postgresql/16/bin}
 MIGRACOES="001_init 002_seed_demoi 003_admin 004a_estrutura 004b_regras 004c_painel 005_fila_perguntas 006_notificacoes
-  007_search_path 008_clube_cobrancas 009_historico_cliente 010_comanda_clube 011_atraso_encaixe 012_whatsapp 013_wa_modo_teste 014_wa_omni 015_wa_lembretes"
+  007_search_path 008_clube_cobrancas 009_historico_cliente 010_comanda_clube 011_atraso_encaixe 012_whatsapp 013_wa_modo_teste 014_wa_omni 015_wa_lembretes
+  016_comanda"
 P="psql -h ${PGHOST:-/var/lib/postgresql/agtest/sock} -p ${PGPORT:-54329} -U postgres"
 FIXO=${FIXO_DIR:-/var/lib/postgresql/agtest/fixo}
 FIXO_PORTA=${FIXO_PORTA:-54330}
@@ -42,6 +43,7 @@ relogio_fixo; novo_banco "$PF"; cat teste_local.sql teste_publico.sql teste_noti
   teste_atraso_antes.sql ../db/011_atraso_encaixe.sql teste_atraso.sql ../db/012_whatsapp.sql ../db/013_wa_modo_teste.sql ../db/014_wa_omni.sql teste_whatsapp.sql \
   teste_omni_antes.sql ../db/014_wa_omni.sql teste_whatsapp_omni.sql \
   teste_lembretes_antes.sql ../db/015_wa_lembretes.sql teste_lembretes_meio.sql ../db/015_wa_lembretes.sql teste_whatsapp_lembretes.sql \
+  ../db/016_comanda.sql teste_comanda_editar.sql \
   | $PF -d t -q 2>&1 | grep -E "FAIL|FALHA|ok / "
 [ "$1" = banco ] && exit 0
 echo "== painel no navegador =="; novo_banco "$P"; node admin.test.js | grep -E 'FALHA|RESULTADO|erros'

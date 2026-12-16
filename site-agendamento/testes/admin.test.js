@@ -33,9 +33,11 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
   const id = async (t, nome) => (await q(`select id from ${t} where nome=$1`, [nome]))[0].id;
   const DAVI = await id('ag_barbeiros','Davi'), CAIQUE = await id('ag_barbeiros','Caique');
   const CORTE = await id('ag_servicos','Corte de cabelo'), SOBR = await id('ag_servicos','Sobrancelha'), CABCLUBE = await id('ag_servicos','Cabelo Clube');
+  const BARBA = await id('ag_servicos','Barba'), PEZ = await id('ag_servicos','Pezinho / acabamento');
   // próxima quarta-feira depois de hoje (Davi e Caique trabalham 08:30–19:00 na quarta)
   const DIA = (() => { const h = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })); const d = new Date(h); d.setDate(h.getDate() + (((3 - h.getDay()) + 7) % 7 || 7)); return d.toLocaleDateString('sv-SE'); })();
   const QUINTA = (() => { const d = new Date(DIA + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toLocaleDateString('sv-SE'); })();
+  const SEXTA = (() => { const d = new Date(DIA + 'T12:00:00'); d.setDate(d.getDate() + 2); return d.toLocaleDateString('sv-SE'); })();   // só os testes de editar a comanda usam
   const DIA_BR = DIA.split('-').reverse().join('/');
   const HOJE = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   // 1ª cobrança no dia 10 do mês passado: garante ao menos uma mensalidade vencida
@@ -339,6 +341,104 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('#btnNotif'); await page.waitForSelector('#ntLista .nti.novo:has-text("Agendamento cancelado")'); await page.click('.ov [data-x]'); await semModal();
         if (!(await page.$eval('#nBadge', b => b.hidden))) throw new Error('sino continuou contando');
       });
+      // comanda aberta: observação, cliente e serviços (na sexta, que nenhum outro passo usa)
+      const evCom = nome => page.waitForSelector(`#agCols .ev:has-text("${nome}")`);
+      await passo('comanda: observação com ícone amarelo na agenda', async () => {
+        await setData('#dPick', SEXTA);
+        await page.waitForSelector(`.slot[data-b="${CAIQUE}"][data-livre="10:00"]`);
+        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="10:00"]`); await page.click('#aAg');
+        await page.fill('#fTel', '35999990094'); await espera(400); await page.fill('#fNome', 'Comanda Teste');
+        await page.check(`#fServs input[data-s="${CORTE}"]`); await page.click('#fOk'); await toast(/Agendado/); await semModal();
+        const ev = await evCom('Comanda Teste');
+        if (await ev.$('.obsi')) throw new Error('ícone apareceu sem observação');
+        await ev.click(); await page.waitForSelector('.ov [data-a="obs"]');
+        if (await page.$('.ov #agObs')) throw new Error('caixa de observação vazia apareceu');
+        if (/Sem descrição/.test(await page.textContent('.ov .sheet'))) throw new Error('ainda mostra "Sem descrição anexada"');
+        await page.click('.ov [data-a="obs"]'); await page.waitForSelector('.ov:last-of-type #eoT');
+        await page.fill('.ov:last-of-type #eoT', 'Prefere máquina 1 na lateral');
+        await page.click('.ov:last-of-type #eoOk'); await toast(/Observação salva/);
+        await page.waitForSelector('.ov #agObs');   // a comanda abre de novo, com a caixa amarela
+        const tx = await page.textContent('.ov #agObs'); if (!/Prefere máquina 1 na lateral/.test(tx)) throw new Error('caixa: ' + tx);
+        const bx = await page.$eval('.ov #agObs', e => getComputedStyle(e).backgroundColor); if (bx !== 'rgb(255, 227, 71)') throw new Error('caixa deveria ser amarela: ' + bx);
+        await espera(200); await page.screenshot({ path: OUT + 'admin-comanda-obs.png' });
+        await page.keyboard.press('Escape'); await semModal();
+        const ic = await page.waitForSelector('#agCols .ev:has-text("Comanda Teste") .obsi');
+        const bg = await ic.evaluate(e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(255, 227, 71)') throw new Error('ícone deveria ser amarelo: ' + bg);
+        const ob = await page.textContent('#agCols .ev:has-text("Comanda Teste") .ob'); if (!/Prefere máquina 1/.test(ob)) throw new Error('texto no horário: ' + ob);
+        const r = await q("select obs from ag_agendamentos where cliente_chave=ag_chave('35999990094')"); if (r.length !== 1 || r[0].obs !== 'Prefere máquina 1 na lateral') throw new Error(JSON.stringify(r));
+        await (await evCom('Comanda Teste')).evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await espera(150);
+        await page.screenshot({ path: OUT + 'admin-agenda-obs.png' });
+      });
+      await passo('comanda: alterar nome e WhatsApp do cliente', async () => {
+        await (await evCom('Comanda Teste')).click(); await page.waitForSelector('.ov [data-a="cli"]');
+        await page.click('.ov [data-a="cli"]'); await page.waitForSelector('.ov:last-of-type #eaN');
+        await page.fill('.ov:last-of-type #eaT', '3599'); await page.click('.ov:last-of-type #eaOk');
+        const e1 = await page.textContent('.ov:last-of-type #eaE'); if (!/Telefone inválido/.test(e1)) throw new Error('telefone curto: ' + e1);
+        await page.fill('.ov:last-of-type #eaN', 'Comanda Renomeada'); await page.fill('.ov:last-of-type #eaT', '35999990095');
+        const mk = await page.inputValue('.ov:last-of-type #eaT'); if (mk !== '(35) 99999-0095') throw new Error('máscara: ' + mk);
+        await page.click('.ov:last-of-type #eaOk'); await toast(/Cliente atualizado/);
+        await page.waitForFunction(() => { const s = document.querySelector('.ov .sheet .nmx'); return s && s.textContent === 'Comanda Renomeada'; });
+        const ph = await page.textContent('.ov .agcli .muted'); if (!/99999-0095/.test(ph)) throw new Error('telefone na comanda: ' + ph);
+        const r = await q("select cliente_nome n, cliente_chave = ag_chave('35999990095') ok, obs from ag_agendamentos where cliente_nome like 'Comanda%' and data=$1", [SEXTA]);
+        if (r.length !== 1 || r[0].n !== 'Comanda Renomeada' || !r[0].ok || !r[0].obs) throw new Error(JSON.stringify(r));
+        await page.keyboard.press('Escape'); await semModal();
+        await page.waitForSelector('#agCols .ev:has-text("Comanda Renomeada") .obsi');
+      });
+      await passo('comanda: adicionar serviço, encaixe quando choca e trocar serviço', async () => {
+        // um vizinho às 11:00 para o tempo a mais chocar
+        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="11:00"]`); await page.click('#aAg');
+        await page.fill('#fTel', '35999990096'); await espera(400); await page.fill('#fNome', 'Vizinho Teste');
+        await page.check(`#fServs input[data-s="${CORTE}"]`); await page.click('#fOk'); await toast(/Agendado/); await semModal();
+        const linha = async () => (await q("select to_char(a.fim,'HH24:MI') fim, a.duracao_min d, a.encaixe e, (select string_agg(i.nome, '+' order by i.nome) from ag_agendamento_servicos i where i.agendamento_id=a.id) s from ag_agendamentos a where a.cliente_nome='Comanda Renomeada'"))[0];
+        const abrirSrv = async () => { await (await evCom('Comanda Renomeada')).click(); await page.waitForSelector('.ov [data-a="srv"]'); await page.click('.ov [data-a="srv"]'); await page.waitForSelector('.ov:last-of-type #esL input[data-s]'); };
+        // + Sobrancelha: 10:00 → 10:55, R$ 50
+        await abrirSrv();
+        await page.check(`.ov:last-of-type #esL input[data-s="${SOBR}"]`);
+        const d1 = await page.textContent('.ov:last-of-type #esD'); if (!/2 serviço\(s\) · 55 min · termina às 10:55/.test(d1)) throw new Error('resumo: ' + d1);
+        const t1 = await page.textContent('.ov:last-of-type #esT'); if (!/50,00/.test(t1)) throw new Error('total: ' + t1);
+        await espera(150); await page.screenshot({ path: OUT + 'admin-comanda-servicos.png' });
+        await page.click('.ov:last-of-type #esOk'); await toast(/Serviços atualizados\. Agora termina às 10:55/);
+        await page.waitForFunction(() => { const s = document.querySelector('.ov .sheet'); return document.querySelectorAll('.ov').length === 1 && s && /10:00 – 10:55/.test(s.textContent) && /Sobrancelha/.test(s.textContent); });
+        let l = await linha(); if (l.fim !== '10:55' || l.d !== 55 || l.e !== false || l.s !== 'Corte de cabelo+Sobrancelha') throw new Error('depois de somar: ' + JSON.stringify(l));
+        await page.keyboard.press('Escape'); await semModal();
+        // + Pezinho: iria até 11:10 e choca com o vizinho → pergunta; "Voltar" não salva
+        await abrirSrv();
+        await page.check(`.ov:last-of-type #esL input[data-s="${PEZ}"]`);
+        const h2 = await page.textContent('.ov:last-of-type #esH'); if (!/Passa do fim marcado \(10:55\)/.test(h2)) throw new Error('aviso: ' + h2);
+        const pergunta = () => page.waitForFunction(() => { const s = document.querySelector('.ov:last-of-type .sheet'); return s && /choca/.test(s.textContent) && /como encaixe\?/.test(s.textContent); });
+        await page.click('.ov:last-of-type #esOk'); await pergunta(); await confirma(1); await espera(300);
+        l = await linha(); if (l.fim !== '10:55') throw new Error('salvou sem confirmar: ' + JSON.stringify(l));
+        if (!(await page.$('.ov:last-of-type #esOk'))) throw new Error('a tela de serviços fechou ao voltar');
+        await page.click('.ov:last-of-type #esOk'); await pergunta(); await confirma(0); await toast(/Agora termina às 11:10\. Ficou como encaixe/);
+        await page.waitForFunction(() => document.querySelectorAll('.ov').length === 1 && /11:10/.test(document.querySelector('.ov .sheet').textContent));
+        l = await linha(); if (l.fim !== '11:10' || l.d !== 70 || l.e !== true) throw new Error('encaixe: ' + JSON.stringify(l));
+        await page.keyboard.press('Escape'); await semModal();
+        // trocar: Corte (R$ 40) por Barba (R$ 38), tira o Pezinho
+        await abrirSrv();
+        await page.uncheck(`.ov:last-of-type #esL input[data-s="${CORTE}"]`); await page.uncheck(`.ov:last-of-type #esL input[data-s="${PEZ}"]`); await page.check(`.ov:last-of-type #esL input[data-s="${BARBA}"]`);
+        const t3 = await page.textContent('.ov:last-of-type #esT'); if (!/48,00/.test(t3)) throw new Error('total da troca: ' + t3);
+        await page.click('.ov:last-of-type #esOk'); await toast(/Serviços atualizados\. Agora termina às 10:55/);
+        await page.waitForFunction(() => document.querySelectorAll('.ov').length === 1 && /Barba/.test(document.querySelector('.ov .sheet').textContent));
+        l = await linha(); if (l.fim !== '10:55' || l.s !== 'Barba+Sobrancelha') throw new Error('troca: ' + JSON.stringify(l));
+        const pr = await page.textContent('#agCols .ev:has-text("Comanda Renomeada") .pr').catch(() => ''); // a agenda já foi recarregada por baixo
+        if (!/48,00/.test(pr)) throw new Error('preço no horário: ' + pr);
+        await page.keyboard.press('Escape'); await semModal();
+      });
+      await passo('comanda: apagar a observação tira o ícone e "Adicionar observação" volta', async () => {
+        await (await evCom('Comanda Renomeada')).click(); await page.waitForSelector('.ov #agObs [data-a="obs"]');
+        await page.click('.ov #agObs [data-a="obs"]'); await page.waitForSelector('.ov:last-of-type #eoDel');
+        await page.click('.ov:last-of-type #eoDel'); await toast(/Observação apagada/);
+        await page.waitForSelector('.ov .agbt [data-a="obs"]');
+        if (await page.$('.ov #agObs')) throw new Error('a caixa continuou');
+        await page.keyboard.press('Escape'); await semModal();
+        await evCom('Comanda Renomeada');
+        if (await page.$('#agCols .ev:has-text("Comanda Renomeada") .obsi')) throw new Error('o ícone continuou');
+        const r = await q("select obs from ag_agendamentos where cliente_nome='Comanda Renomeada'"); if (r[0].obs !== null) throw new Error('obs=' + r[0].obs);
+        // de novo, pelo botão: fica para a tela do celular
+        await (await evCom('Comanda Renomeada')).click(); await page.click('.ov .agbt [data-a="obs"]'); await page.waitForSelector('.ov:last-of-type #eoT');
+        await page.fill('.ov:last-of-type #eoT', 'Cliente chega 10 min antes'); await page.click('.ov:last-of-type #eoOk'); await toast(/Observação salva/);
+        await page.waitForSelector('.ov #agObs'); await page.keyboard.press('Escape'); await semModal();
+      });
       // cadastros
       await passo('produto: cadastrar Pomada', async () => {
         await page.goto(HOST + '#produtos'); await page.waitForSelector('#topActs .icobtn');
@@ -499,6 +599,30 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await ev.click(); await page.waitForSelector('.ov #agCob');
         const av = await page.textContent('.ov #agCob'); if (!/Inadimplente no clube/.test(av) || !/em aberto/.test(av) || !/vencida desde/.test(av)) throw new Error('aviso: ' + av);
         await espera(250); await page.screenshot({ path: OUT + 'admin-comanda-clube.png' });
+        await page.click('.ov #agCob [data-a="cob"]'); await semModal();
+        await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return location.hash === '#clube' && h && h.textContent === 'Assinante Novo'; });
+        await page.waitForSelector('#fT [data-c]');
+      });
+      await passo('comanda do clube: "Dar baixa" recebe a mensalidade pela própria comanda', async () => {
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', QUINTA);
+        await (await page.waitForSelector('#agCols .ev.conf.venc:has-text("Assinante Novo")')).click();
+        await page.waitForSelector('.ov #agCob [data-a="baixa"]');
+        const av = await page.textContent('.ov #agCob'); const n = +((/(\d+) cobranças? em aberto/.exec(av) || [])[1] || 0); if (!n) throw new Error('aviso: ' + av);
+        await espera(200); await page.screenshot({ path: OUT + 'admin-comanda-baixa.png' });
+        await page.click('.ov #agCob [data-a="baixa"]');
+        if (n > 1) { await page.waitForSelector('.ov:last-of-type [data-c="0"]'); await page.click('.ov:last-of-type [data-c="0"]'); }   // mais de uma: escolhe a mais antiga
+        await page.waitForSelector('.ov:last-of-type #cgOk');
+        await page.selectOption('.ov:last-of-type #cgF', 'Pix');
+        await page.click('.ov:last-of-type #cgOk'); await toast(/Cobrança recebida/);
+        // a comanda abre de novo, já sem a cobrança paga
+        await page.waitForFunction(k => { const s = document.querySelector('.ov .sheet'); if (document.querySelectorAll('.ov').length !== 1 || !s || !/Assinante Novo/.test(s.textContent)) return false;
+          const c = s.querySelector('#agCob'); return k ? !!c && new RegExp('^\\D*' + k + ' cobranças? em aberto').test(c.querySelector('span').textContent) : !c; }, n - 1, { timeout: 6000 });
+        const p = await q("select id, forma_nome f from ag_cobrancas where assinante_chave=$1 and status='paga'", [NOVO]);
+        if (p.length !== 1 || p[0].f !== 'Pix') throw new Error('baixa: ' + JSON.stringify(p));
+        // desfaz para os próximos passos e volta para a ficha, como no passo anterior
+        const d = await page.evaluate(id => adm('cobranca_desfazer', { id }), p[0].id); if (!d.ok) throw new Error('desfazer: ' + JSON.stringify(d));
+        await page.keyboard.press('Escape'); await semModal(); await setData('#dPick', QUINTA);
+        await (await page.waitForSelector('#agCols .ev.conf.venc:has-text("Assinante Novo")')).click(); await page.waitForSelector('.ov #agCob');
         await page.click('.ov #agCob [data-a="cob"]'); await semModal();
         await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return location.hash === '#clube' && h && h.textContent === 'Assinante Novo'; });
         await page.waitForSelector('#fT [data-c]');
@@ -910,6 +1034,18 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const lg = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); if (lg[0] > lg[1]) throw new Error('a ficha ficou mais larga que a tela: ' + lg);
         await page.screenshot({ path: OUT + 'admin-clube-celular-ficha.png', fullPage: true });
         await page.click('#fVolta'); await page.waitForSelector('#cbTabs');
+      });
+      await passo('celular: comanda com observação e botões de editar cabem na tela', async () => {
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#chips .chipb.on'); await setData('#dPick', SEXTA);
+        await page.click(`#chips [data-b="${CAIQUE}"]`);
+        const ev = await page.waitForSelector('#agCols .ev:has-text("Comanda Renomeada")');
+        if (!(await ev.$('.obsi'))) throw new Error('sem o ícone da observação');
+        await ev.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await espera(150);
+        await page.screenshot({ path: OUT + 'admin-agenda-obs-celular.png' });
+        await ev.click(); await page.waitForSelector('.ov #agObs'); await page.waitForSelector('.ov [data-a="cli"]'); await page.waitForSelector('.ov [data-a="srv"]');
+        const lg = await page.evaluate(() => { const s = document.querySelector('.ov .sb'); return [s.scrollWidth, s.clientWidth]; }); if (lg[0] > lg[1] + 1) throw new Error('comanda mais larga que a tela: ' + lg);
+        await espera(250); await page.screenshot({ path: OUT + 'admin-comanda-celular.png' });
+        await page.click('.ov [data-x]'); await semModal();
       });
       await passo('celular: sino de avisos no topo', async () => {
         if (!(await page.isVisible('#btnNotif'))) throw new Error('sino escondido');

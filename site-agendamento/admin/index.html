@@ -257,6 +257,24 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .cobav b{display:block;font-size:14.5px;font-weight:900}
 .cobav span{display:block;font-size:12.5px;margin-top:2px;color:#FFE1E3;line-height:1.35}
 .cobav .btn{flex:0 0 auto;background:#fff;color:#C8161E;border-color:#fff;box-shadow:none}
+.cobav .cobbt{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+.cobav .btn.cbx{background:#0E7A3C;color:#fff;border:1px solid #7CF2B0}
+/* observação da comanda: ícone amarelo no horário da agenda e caixa amarela no detalhe */
+.ev .obsi{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;background:#FFE347;color:#231F20;margin-right:6px;vertical-align:-5px;box-shadow:0 0 0 2px rgba(0,0,0,.28)}
+.ev .obsi svg.i{width:12px;height:12px;stroke-width:2.6}
+.ev .ob{margin-top:4px;font-size:12px;font-weight:750;color:#FFF1A6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.obsbx{display:flex;gap:10px;align-items:flex-start;margin:12px 0 4px;padding:12px 13px;border-radius:14px;background:#FFE347;color:#231F20;border:1px solid #FFF1A6}
+.obsbx>svg.i{width:20px;height:20px;flex:0 0 auto;margin-top:1px;stroke-width:2.4}
+.obsbx .ct{flex:1;min-width:0}
+.obsbx b{display:block;font-size:11.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.obsbx p{margin:3px 0 0;font-size:14.5px;font-weight:650;line-height:1.42;white-space:pre-wrap;overflow-wrap:anywhere}
+.obsbx .btn{flex:0 0 auto;background:#231F20;color:#FFE347;border:0;box-shadow:none}
+.agcli{display:flex;align-items:center;gap:10px;margin:6px 0 2px}
+.agcli .mn{flex:1;min-width:0}
+.agcli .nmx{font-size:20px;font-weight:900;overflow-wrap:anywhere}
+.agcli .btn{flex:0 0 auto}
+.agbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.agbt .btn{flex:1 1 auto}
 .ev.falta{--c:var(--amar);background:linear-gradient(100deg,#40300A,#261F15);border-color:#664A17}
 .ev.canc{--c:#FF6B73;background:#1F1314;border-color:#4C2227;opacity:.72}
 .ev.canc .nm{text-decoration:line-through}
@@ -599,6 +617,7 @@ const ICO={
  l:'<polyline points="15 18 9 12 15 6"/>', r:'<polyline points="9 18 15 12 9 6"/>',
  check:'<polyline points="20 6 9 17 4 12"/>',
  pen:'<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+ nota:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>',
  star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
  print:'<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
  copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
@@ -956,7 +975,8 @@ function avisoCob(a){
   const atras=c.contrato==='inadimplente'||(q>0&&c.vencimento<h);
   const quando=!q?'':c.vencimento<h?'vencida desde '+ddmmyy(c.vencimento):c.vencimento===h?'vence hoje':'vence '+ddmmyy(c.vencimento);
   const txt=q?(q===1?'1 cobrança em aberto':q+' cobranças em aberto')+' · '+brl(c.valor)+' · '+quando:'Contrato marcado como inadimplente.';
-  return '<div class="cobav" id="agCob">'+ico('shield')+'<div class="ct"><b>'+(atras?'Inadimplente no clube':'Mensalidade do clube')+'</b><span>'+txt+'</span></div><button class="btn sm" data-a="cob">Ver cobranças</button></div>';
+  return '<div class="cobav" id="agCob">'+ico('shield')+'<div class="ct"><b>'+(atras?'Inadimplente no clube':'Mensalidade do clube')+'</b><span>'+txt+'</span></div>'+
+    '<div class="cobbt">'+(q?'<button class="btn sm cbx" data-a="baixa">'+ico('check')+'Dar baixa</button>':'')+'<button class="btn sm" data-a="cob">Ver cobranças</button></div></div>';
 }
 function tagWa(a){   // resposta do cliente pelo WhatsApp automático
   const w=AG.wa&&AG.wa[a.id]; if(!w||a.status!=='confirmado') return '';
@@ -969,9 +989,10 @@ function evHTML(a){
   const tags=(a.is_clube?'<span class="tag clube">'+ico('star')+'Clube</span>':'')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+
     (a.origem==='site'?'<span class="tag site">Site</span>':'')+(a.status==='nao_compareceu'?'<span class="tag amar">Faltou</span>':'')+(a.status==='cancelado'?'<span class="tag red">Cancelado</span>':'')+
     tagCob(a)+tagWa(a);
-  const p=precoAg(a);
-  return '<div class="ev '+cls+(a.is_clube?' clb':'')+(agVenc(a)?' venc':'')+(a.origem==='site'?' site':'')+'" data-ag="'+a.id+'"><div class="hr">'+a.inicio+'<small>'+a.fim+'</small></div><div class="mn"><div class="nm">'+esc(a.cliente_nome)+'</div>'+
-    '<div class="sv">'+esc(svResumo(a))+'</div>'+(tags?'<div class="tl">'+tags+'</div>':'')+'</div><div class="pr">'+(p>0?brl(p):'')+'</div></div>';
+  const p=precoAg(a), ob=String(a.obs||'').trim();   // observação: ícone amarelo antes do nome e o começo do texto
+  return '<div class="ev '+cls+(a.is_clube?' clb':'')+(agVenc(a)?' venc':'')+(a.origem==='site'?' site':'')+'" data-ag="'+a.id+'"><div class="hr">'+a.inicio+'<small>'+a.fim+'</small></div><div class="mn"><div class="nm">'+
+    (ob?'<span class="obsi" role="img" aria-label="Tem observação" title="Tem observação">'+ico('nota')+'</span>':'')+esc(a.cliente_nome)+'</div>'+
+    '<div class="sv">'+esc(svResumo(a))+'</div>'+(ob?'<div class="ob">'+esc(ob)+'</div>':'')+(tags?'<div class="tl">'+tags+'</div>':'')+'</div><div class="pr">'+(p>0?brl(p):'')+'</div></div>';
 }
 function acaoLivre(bid,hora){
   const b=barb(bid), passo=Math.max(5,+(D.config&&D.config.passo_min)||15), ini=t2m(hora);
@@ -1123,10 +1144,12 @@ async function desfazerCancel(ids){
 }
 function abrirAg(a){
   if(!a) return;
-  const svs=a.servicos||[];
+  const svs=a.servicos||[], aberta=a.status==='confirmado', ob=String(a.obs||'').trim();
   let h='<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px">'+STL[a.status]+(a.is_clube?'<span class="tag clube">Clube</span>':'')+(a.origem==='site'?'<span class="tag site">Pelo site</span>':'<span class="tag cin">Pelo painel</span>')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+'</div>'+
-    '<div style="font-size:20px;font-weight:900;margin:6px 0 2px">'+esc(a.cliente_nome)+'</div><div class="muted">'+esc(mask(a.cliente_telefone))+'</div>'+
+    '<div class="agcli"><div class="mn"><div class="nmx">'+esc(a.cliente_nome)+'</div><div class="muted">'+esc(mask(a.cliente_telefone))+'</div></div>'+
+      (aberta?'<button class="btn sm sec" data-a="cli" title="Alterar nome e WhatsApp">'+ico('pen')+'Editar</button>':'')+'</div>'+
     '<div class="ctags" id="agHist"></div>'+
+    (ob?'<div class="obsbx" id="agObs">'+ico('nota')+'<div class="ct"><b>Observação</b><p>'+esc(ob)+'</p></div><button class="btn sm" data-a="obs">'+ico('pen')+'Editar</button></div>':'')+
     '<div class="kv"><span>Quando</span><span>'+a.inicio+' – '+a.fim+' · '+DOWS[dowOf(a.data)]+' '+ddmmyy(a.data)+'</span></div>'+
     '<div class="kv"><span>Profissional</span><span>'+esc(bnome(barb(a.barbeiro_id)))+'</span></div>';
   if(cobPend(a)) h+=avisoCob(a);
@@ -1141,7 +1164,9 @@ function abrirAg(a){
     h+='<h4>Serviços</h4>'+svs.map((s,i)=>'<div class="kv"><span>'+(i+1)+' - '+esc(s.nome)+' <small class="muted">'+(s.duracao_min||0)+' min</small></span><span>'+(s.is_clube?'Clube':brl(s.preco))+'</span></div>').join('')+
       '<div class="tot"><span>Total</span><span>'+brl(precoAg(a))+'</span></div>';
   }
-  h+='<div class="kv"><span>Descrição</span><span>'+esc(a.obs||'Sem descrição anexada')+'</span></div>';
+  const bts=(aberta?'<button class="btn sec" data-a="srv">'+ico('plus')+'Adicionar ou trocar serviço</button>':'')+
+    (ob?'':'<button class="btn ghost" data-a="obs">'+ico('nota')+'Adicionar observação</button>');
+  if(bts) h+='<div class="agbt">'+bts+'</div>';
   h+='<h4>WhatsApp</h4>'+waBotoes(a.cliente_telefone,varsAg(a),['confirmacao','lembrete','falta','pos'].concat(a.is_clube?['clube']:[]));
   h+='<div id="agWa"></div>';
   h+='<div class="acts">';
@@ -1156,6 +1181,10 @@ function abrirAg(a){
   }).catch(()=>{});
   const act=(k,fn)=>{ const el=$('[data-a="'+k+'"]',m.el); if(el) el.onclick=fn; };
   const recarregar=()=>{ m.fechar(); if(rotaAtual==='agenda') carregarDia(); };
+  act('cli',()=>editarCliAg(a,m));
+  act('srv',()=>editarServAg(a,m));
+  act('obs',()=>editarObsAg(a,m));
+  act('baixa',e=>darBaixaAg(a,m,e.currentTarget));
   act('fin',()=>{ m.fechar(); checkout(a); });
   act('rem',()=>{ m.fechar(); remarcar(a); });
   act('cob',()=>{ m.fechar(); CB.ftab='cob'; if(rotaAtual==='clube'){ CB.ver=a.cliente_chave; VIEWS.clube(); } else { CB.abrir=a.cliente_chave; location.hash='#clube'; } });
@@ -1177,6 +1206,144 @@ function abrirAg(a){
   act('desf',async()=>{ if(!(await confirmar('Desfazer o registro? Os pagamentos e produtos desse atendimento serão apagados e ele volta para "agendado".',[{v:true,t:'Desfazer'},{v:false,t:'Voltar',c:'sec'}]))) return;
     const r=await adm('desfazer',{id:a.id}); if(r.ok){ toast('Registro desfeito.','ok'); recarregar(); } else toast(msg(r),'er'); });
   act('print',()=>imprimir(a));
+}
+/* ---------- comanda aberta: editar cliente, serviços e observação; dar baixa na mensalidade ---------- */
+// depois de salvar: fecha a comanda antiga, recarrega o dia e abre a comanda de novo, já com os dados novos
+async function reabrirAg(id,mAg){
+  if(mAg) mAg.fechar();
+  if(rotaAtual!=='agenda') return;
+  await carregarDia();
+  const a=AG.dia&&(AG.dia.agendamentos||[]).find(x=>x.id===id);
+  if(a&&naAgenda(a)&&!MODAIS.length) abrirAg(a);
+}
+// pergunta "salvar mesmo assim?" quando o painel recusou por algo que dá para liberar
+async function mesmoAssim(r,dados){
+  if(FORCAVEL.includes(r.motivo)&&!dados.encaixe)
+    return (await confirmar(esc(msg(r))+'<br><br>Salvar mesmo assim, como encaixe?',[{v:true,t:'Salvar como encaixe'},{v:false,t:'Voltar',c:'sec'}],'Atenção'))?{encaixe:true}:false;
+  if(['plano','limite_clube'].includes(r.motivo)&&!dados.forcar)
+    return (await confirmar(esc(msg(r))+'<br><br>Salvar mesmo assim?',[{v:true,t:'Salvar mesmo assim'},{v:false,t:'Voltar',c:'sec'}],'Clube'))?{forcar:true}:false;
+  return null;   // não dá para liberar: mostra o erro
+}
+function editarCliAg(a,mAg){
+  const m=modal('Cliente do horário',
+    '<label class="lbl" for="eaN">Nome</label><input class="inp" id="eaN" autocomplete="off" maxlength="120" value="'+esc(a.cliente_nome||'')+'">'+
+    '<label class="lbl" for="eaT">WhatsApp</label><input class="inp" id="eaT" type="tel" inputmode="tel" placeholder="(35) 99999-9999" value="'+esc(mask(a.cliente_telefone||''))+'">'+
+    '<div class="hint">As mensagens automáticas que ainda vão sair deste horário passam a ir para o número novo.</div>'+
+    '<div class="err" id="eaE"></div><div class="acts"><button class="btn w" id="eaOk">'+ico('check')+'Salvar</button></div>');
+  const E=s=>$(s,m.el), limpa=s=>String(s||'').replace(/\s+/g,' ').trim();
+  E('#eaT').addEventListener('input',e=>{ e.target.value=mask(e.target.value); });
+  let serie=null;
+  const salvar=async extra=>{
+    E('#eaE').textContent='';
+    const nome=limpa(E('#eaN').value), tel=E('#eaT').value;
+    if(nome.length<2){ E('#eaE').textContent=MOT.nome; return; }
+    if(dig(tel).length<10){ E('#eaE').textContent=MOT.telefone_invalido; return; }
+    const dados={id:a.id};
+    if(nome!==limpa(a.cliente_nome)) dados.cliente_nome=nome;
+    if(dig(tel)!==dig(a.cliente_telefone)) dados.cliente_telefone=tel;
+    if(!dados.cliente_nome&&!dados.cliente_telefone){ m.fechar(); toast('Nada mudou.'); return; }
+    if(a.recorrente&&serie===null){
+      const v=await confirmar('Esse horário é recorrente. Alterar só este ou este e os próximos?',[{v:'um',t:'Só este'},{v:'serie',t:'Este e os próximos',c:'sec'},{v:false,t:'Voltar',c:'ghost'}]);
+      if(!v) return; serie=v==='serie';
+    }
+    if(serie) dados.serie=true;
+    Object.assign(dados,extra||{});
+    const b=E('#eaOk'); ocupado(b,true,'Salvando…'); const r=await adm('comanda_salvar',dados); ocupado(b,false);
+    if(r.ok){
+      toast((r.alterados>1?'Cliente atualizado em '+r.alterados+' horários.':'Cliente atualizado.')+(r.confirmacao?' A confirmação vai ser enviada para o número novo.':''),'ok');
+      m.fechar(); reabrirAg(a.id,mAg); return;
+    }
+    const lib=await mesmoAssim(r,dados);
+    if(lib) return salvar(Object.assign({},extra,lib));
+    if(lib===null) E('#eaE').textContent=msg(r)+(r.motivo==='sem_plano'?' Para usar esse número, troque antes os serviços do clube por serviços avulsos.':'');
+  };
+  E('#eaOk').onclick=()=>salvar();
+}
+function editarServAg(a,mAg){
+  const b=barb(a.barbeiro_id);
+  const orig=new Map((a.servicos||[]).filter(s=>s.servico_id).map(s=>[s.servico_id,s]));   // os que já estavam ficam com o tempo e o preço de quando foram marcados
+  const st={sel:new Set(orig.keys())};
+  const m=modal('Serviços do horário',
+    '<p class="muted" style="margin:2px 0 10px">'+esc(a.cliente_nome)+' · '+esc(bnome(b))+' · '+DOWS[dowOf(a.data)]+' '+ddmm(a.data)+' às '+a.inicio+'</p>'+
+    '<input class="inp sm" id="esB" placeholder="Buscar serviço"><div class="picklist" id="esL"></div>'+
+    '<div class="tot"><span id="esD" class="muted small"></span><span id="esT"></span></div>'+
+    '<div class="hint" id="esH"></div><div class="err" id="esE"></div>'+
+    '<div class="acts"><button class="btn w" id="esOk">'+ico('check')+'Salvar serviços</button></div>');
+  const E=s=>$(s,m.el);
+  const durS=s=>orig.has(s.id)?(+orig.get(s.id).duracao_min||0):sDur(b,s);
+  const precoS=s=>orig.has(s.id)?(orig.get(s.id).is_clube?0:Number(orig.get(s.id).preco||0)):sPreco(b,s);
+  function lista(){
+    const q=E('#esB').value.trim().toLowerCase();
+    const grupos=[['Clube',s=>s.is_clube],['Serviços',s=>!s.is_clube&&!s.is_adicional],['Adicionais',s=>s.is_adicional]];
+    let h='';
+    grupos.forEach(([g,f])=>{
+      const ss=D.servicos.filter(s=>(s.ativo||orig.has(s.id))&&f(s)&&(!q||s.nome.toLowerCase().includes(q)));
+      if(!ss.length) return;
+      h+='<div class="pkh">'+g+'</div>'+ss.map(s=>{ const ok=orig.has(s.id)||sFaz(b,s);
+        return '<label class="pk'+(ok?'':' dis')+'"><input type="checkbox" data-s="'+s.id+'"'+(st.sel.has(s.id)?' checked':'')+(ok?'':' disabled')+'><div class="nm">'+esc(s.nome)+'<small>'+durS(s)+' min'+(ok?'':' · não faz')+'</small></div><b>'+(s.is_clube?'Clube':brl(precoS(s)))+'</b></label>'; }).join('');
+    });
+    E('#esL').innerHTML=h||'<div class="empty" style="padding:14px">Nenhum serviço.</div>';
+    $$('input[data-s]',E('#esL')).forEach(c=>c.onchange=()=>{ c.checked?st.sel.add(c.dataset.s):st.sel.delete(c.dataset.s); calc(); });
+    calc();
+  }
+  function calc(){
+    let d=0,t=0;
+    st.sel.forEach(id=>{ const s=serv(id)||{id}; if(orig.has(id)||serv(id)){ d+=durS(s); t+=precoS(s); } });
+    const fim=m2t(t2m(a.inicio)+d);
+    E('#esD').textContent=st.sel.size?(st.sel.size+' serviço(s) · '+d+' min · termina às '+fim):'Nenhum serviço escolhido';
+    E('#esT').textContent=brl(t);
+    E('#esH').textContent=st.sel.size&&t2m(fim)>t2m(a.fim)?'Passa do fim marcado ('+a.fim+'). O painel confere se o tempo a mais está livre.':'';
+  }
+  E('#esB').oninput=lista; lista();
+  const salvar=async extra=>{
+    E('#esE').textContent='';
+    const ids=[...st.sel];
+    if(!ids.length){ E('#esE').textContent=MOT.servico; return; }
+    if(ids.length===orig.size&&ids.every(id=>orig.has(id))){ m.fechar(); toast('Nada mudou.'); return; }
+    const dados=Object.assign({id:a.id,servicos:ids},extra||{});
+    const bt=E('#esOk'); ocupado(bt,true,'Salvando…'); const r=await adm('comanda_salvar',dados); ocupado(bt,false);
+    if(r.ok){
+      toast('Serviços atualizados.'+(r.fim&&r.fim!==a.fim?' Agora termina às '+r.fim+'.':'')+(r.encaixe&&!a.encaixe?' Ficou como encaixe.':''),'ok');
+      m.fechar(); reabrirAg(a.id,mAg); return;
+    }
+    const lib=await mesmoAssim(r,dados);
+    if(lib) return salvar(Object.assign({},extra,lib));
+    if(lib===null) E('#esE').textContent=msg(r);
+  };
+  E('#esOk').onclick=()=>salvar();
+}
+function editarObsAg(a,mAg){
+  const ob=String(a.obs||'').trim();
+  const m=modal('Observação',
+    '<textarea class="inp" id="eoT" maxlength="500" placeholder="Ex.: prefere máquina 1 na lateral, vem junto com o filho">'+esc(ob)+'</textarea>'+
+    '<div class="hint"><span id="eoC"></span> · Com observação, o horário ganha um ícone amarelo na agenda.</div>'+
+    '<div class="err" id="eoE"></div><div class="acts"><button class="btn w" id="eoOk">'+ico('check')+'Salvar</button>'+(ob?'<button class="btn red-o" id="eoDel">'+ico('trash')+'Apagar</button>':'')+'</div>');
+  const E=s=>$(s,m.el), T=E('#eoT');
+  const cnt=()=>{ E('#eoC').textContent=T.value.length+'/500'; };
+  T.oninput=cnt; cnt();
+  setTimeout(()=>{ try{ T.focus(); T.setSelectionRange(T.value.length,T.value.length); }catch(_){} },60);
+  const salvar=async(txt,btn,ok)=>{
+    E('#eoE').textContent='';
+    if(txt===ob){ m.fechar(); return; }
+    ocupado(btn,true,'Salvando…'); const r=await adm('comanda_salvar',{id:a.id,obs:txt}); ocupado(btn,false);
+    if(r.ok){ toast(ok,'ok'); m.fechar(); reabrirAg(a.id,mAg); } else E('#eoE').textContent=msg(r);
+  };
+  E('#eoOk').onclick=()=>{ const t=T.value.trim(); salvar(t,E('#eoOk'),t?'Observação salva.':'Observação apagada.'); };
+  const del=E('#eoDel'); if(del) del.onclick=()=>salvar('',del,'Observação apagada.');
+}
+// "Dar baixa" no aviso vermelho da comanda: abre a cobrança em aberto (a mais antiga até o dia do horário)
+async function darBaixaAg(a,mAg,btn){
+  ocupado(btn,true,'Abrindo…');
+  const r=await adm('assinante',{chave:a.cliente_chave}); ocupado(btn,false);
+  if(!r.ok){ toast(msg(r),'er'); return; }
+  const abertas=(r.cobrancas||[]).filter(c=>c.status==='aberta'||c.status==='vencida').sort((x,y)=>x.vencimento<y.vencimento?-1:x.vencimento>y.vencimento?1:0);
+  const ate=abertas.filter(c=>c.vencimento<=a.data), lst=ate.length?ate:abertas;
+  if(!lst.length){ toast('Nenhuma cobrança em aberto. Confira em "Ver cobranças".','er'); return; }
+  const depois=()=>reabrirAg(a.id,mAg);
+  if(lst.length===1){ abrirCobranca(lst[0],depois); return; }
+  const m=modal('Qual cobrança?','<p class="muted" style="margin:2px 0 10px">'+esc(a.cliente_nome)+' tem '+lst.length+' cobranças em aberto. Escolha a que foi paga.</p>'+
+    '<div class="list">'+lst.map((c,i)=>linhaCob(c,i,true)).join('')+'</div>');
+  $$('[data-c]',m.el).forEach(el=>el.onclick=()=>{ m.fechar(); abrirCobranca(lst[+el.dataset.c],depois); });
 }
 function imprimir(a){
   const w=window.open('','_blank','width=380,height=600'); if(!w){ toast('Libere pop-ups para imprimir.','er'); return; }
