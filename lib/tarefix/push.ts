@@ -3,6 +3,7 @@ import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 import { depois } from '@/lib/tarefix/depois'
 import { mensagemDaUnidade } from '@/lib/tarefix/unidades'
 import { entregarPush } from '@/lib/push/rede'
+import { avisarDonoPelo2 } from '@/lib/tarefix/donoPelo2'
 
 /**
  * Notificações push do Tarefix (Web Push + VAPID).
@@ -232,8 +233,12 @@ export async function avisarDonos(empresa: { id: string; push_tipos?: unknown },
     if (!tiposLigados(empresa.push_tipos)[tipo]) return
     const db = createTarefixAdmin()
     const { inscricoes: todas, unidade } = await donosDaEmpresa(empresa.id, db)
-    const alvos = alvosDoDono(todas, marcaDaMensagem(msg))
+    const marca = marcaDaMensagem(msg)
+    const alvos = alvosDoDono(todas, marca)
     const final = mensagemDaUnidade(msg, empresa.id, unidade)
+    // tarefas, extras e mentoria: primeiro no BarberMeta 2.0; chegou lá, não repete no app antigo
+    // (as vendas já passam pelo 2.0 antes de chegar aqui: ver lib/bm2/turboAvisos.ts)
+    if (marca === 'tarefix' && (await avisarDonoPelo2(empresa.id, final)) > 0) return
     await enviar(alvos, final, db)
     // aviso importante (venda): insiste até um aparelho do dono confirmar
     if (garantir && final.tag) depois(garantirEntregaAoDono(todas, alvos, final, db))
