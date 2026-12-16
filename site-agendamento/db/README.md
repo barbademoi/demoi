@@ -117,8 +117,17 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   também na finalizada (até 500 letras). Nada disso muda data, hora ou
   profissional, então não sai aviso de remarcação. Cria `ag_x_comanda_salvar`
   (fechada para a chave pública) e recria `ag_adm` com a ação nova.
+- `017_site_redes.sql` — Instagram e WhatsApp da barbearia, que viram botões no
+  site. Duas colunas novas em `ag_config` (`instagram`, só o nome do perfil, e
+  `whatsapp`, só números com 55 na frente). O painel aceita `@perfil` ou o link
+  do perfil (tira `?utm...`), e telefone com DDD em qualquer formato; recusa o
+  que não for perfil ou telefone brasileiro válido sem mudar nada; em branco
+  apaga e o botão some. `ag_instagram_ok` e `ag_whatsapp_ok` fazem a conferência
+  (fechadas para a chave pública). Recria `ag_x_config_salvar` (a da 011 com os
+  dois campos). A chave pública só lê as duas colunas novas. Já deixa o
+  Instagram da Demôi preenchido.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015 e 016 em 16/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -229,14 +238,16 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   mostra um quadro amarelo e o horário na agenda ganha um ícone amarelo e o
   começo do texto. No aviso vermelho da mensalidade, "Dar baixa" abre a cobrança
   mais antiga em aberto (ou pergunta qual, se houver mais de uma).
+- Configurações › "Instagram e WhatsApp no site" (017): o WhatsApp ganha a
+  máscara enquanto digita; valor inválido mostra o motivo e não salva.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 016 e roda:
-784 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 017 e roda:
+819 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
-aberto, e segurança), 79 passos do painel no navegador e 18 do site
-(16/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+aberto, Instagram e WhatsApp do site, e segurança), 80 passos do painel no
+navegador e 24 do site (16/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
@@ -387,12 +398,39 @@ em nada ✓ · nenhum aviso de remarcação ✓. Painel e site publicados (os ar
 no ar conferem com os do GitHub; o painel continua com o login da Vercel).
 No site saiu a frase "Usamos seu número só para reconhecer se você é do Clube".
 
+## Testado no banco real (16/12/2026, depois da 017)
+Antes de instalar, o `ag_x_config_salvar` do banco era idêntico ao da 011
+testada no local. Depois, `ag_instagram_ok`, `ag_whatsapp_ok` e
+`ag_x_config_salvar` conferem (md5) com as do local; migração registrada como
+`ag_017_site_redes`. A chave pública lê `instagram` e `whatsapp` e continua sem
+ler as outras colunas fechadas (ex.: `comissao_desconta_taxa`); as três funções
+não podem ser chamadas por ela. Advisors do Supabase sem nada novo. Teste
+desfeito no fim (nada gravado): link do Instagram com `?utm` vira o perfil ✓ ·
+Instagram inválido recusado sem mudar nada ✓ · WhatsApp sem DDD recusado ✓ · a
+chave pública lê os dois ✓ · em branco apaga ✓ · o resto das configurações fica
+igual ✓. No fim, Instagram `demoibarbearia` e WhatsApp vazio (preencher no
+painel).
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
 - No ar: **https://demoi-agendamento.vercel.app** (produção, pública).
 - Fluxos conferidos sem erro: assinante (clube + adicional), avulso (com nome),
   e recusa (limite do clube) mostrando o aviso sem reenviar.
+- Visual (16/12/2026): vídeo do salão em looping no topo (sem som; com
+  "economia de dados" ou "reduzir movimento" fica a foto), logo grande com
+  brilho metálico, fotos do salão, botões do Instagram e do WhatsApp (no topo, no
+  cabeçalho, no fim da página, no sucesso e na fila), barra de passos com listras
+  de barbearia e "Passo 2 de 4 · Profissional". No computador, vídeo à esquerda
+  e agendamento à direita. Os botões só aparecem com o perfil e o telefone
+  válidos (o site confere de novo o que vem do banco). Nomes de serviço e de
+  profissional entram como texto; foto do profissional que não abre mostra a
+  inicial.
+- Mídia em `../app/midia/` (sobe junto com a página): só versões para a web,
+  sem metadados nem localização (vídeo em MP4 H.264 e WebM VP9, ~1,3 MB cada;
+  fotos 864x1080; imagem de compartilhamento 1200x630). Os originais do Carlos
+  não vão para o Git. Quem aparece nas fotos e no vídeo precisa ter autorizado o
+  uso da imagem.
 
 ## Revisão de segurança (advisors do Supabase, 14/12/2026)
 - Corrigido: `ag_chave` ganhou `search_path` fixo (igual às outras funções).

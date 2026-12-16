@@ -702,6 +702,29 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const cfgCard = (await page.$('#gLk')).evaluateHandle(e => e.closest('.card'));
         const el = (await cfgCard).asElement(); await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: OUT + 'admin-config-atraso.png' });
       });
+      await passo('config: Instagram e WhatsApp do site', async () => {
+        await page.goto(HOST + '#config'); await page.waitForSelector('#gIg');
+        if ((await page.inputValue('#gIg')) !== '@demoibarbearia' || (await page.inputValue('#gWa')) !== '')
+          throw new Error('começo: ' + (await page.inputValue('#gIg')) + ' / ' + (await page.inputValue('#gWa')));
+        const erroCfg = async re => { try { await page.waitForFunction(src => new RegExp(src).test(document.querySelector('#gE').textContent), re.source, { timeout: 5000 }); return true; } catch (e) { return false; } };
+        await page.fill('#gIg', 'demoi barbearia'); await page.click('#gOk');
+        if (!(await erroCfg(/Instagram inválido/))) throw new Error('não recusou o Instagram com espaço: ' + (await page.textContent('#gE')));
+        await page.fill('#gIg', 'https://www.instagram.com/demoibarbearia?jplx=MXYzaWs3dnJ2YnAxNQ%3D%3D&utm_source=qr');
+        await page.fill('#gWa', '99999-0000'); await page.click('#gOk');
+        if (!(await erroCfg(/WhatsApp inválido/))) throw new Error('não recusou o WhatsApp sem DDD: ' + (await page.textContent('#gE')));
+        await page.fill('#gWa', ''); await page.type('#gWa', '11900000399');
+        if ((await page.inputValue('#gWa')) !== '(11) 90000-0399') throw new Error('máscara: ' + (await page.inputValue('#gWa')));
+        await page.click('#gOk'); await toast(/Configurações salvas/);
+        const c = (await q('select instagram i, whatsapp w from ag_config'))[0];
+        if (c.i !== 'demoibarbearia' || c.w !== '5511900000399') throw new Error('config=' + JSON.stringify(c));
+        await page.waitForSelector('#gWa');
+        if ((await page.inputValue('#gWa')) !== '(11) 90000-0399' || (await page.inputValue('#gIg')) !== '@demoibarbearia') throw new Error('não mostrou o que foi salvo');
+        await espera(200);
+        const card = (await (await page.$('#gIg')).evaluateHandle(e => e.closest('.card'))).asElement();
+        await card.scrollIntoViewIfNeeded(); await card.screenshot({ path: OUT + 'admin-config-redes-' + vp.nome + '.png' });
+        await page.fill('#gWa', ''); await page.click('#gOk'); await toast(/Configurações salvas/);
+        if ((await q('select whatsapp w from ag_config'))[0].w !== null) throw new Error('em branco não apagou o WhatsApp');
+      });
       await passo('clube: link de pagamento do plano', async () => {
         await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs'); await page.click('#cbTabs [data-a="planos"]');
         await page.click('#cbC [data-p]'); await page.waitForSelector('.ov #pL');

@@ -31,7 +31,8 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
   const HOJE = (await q("select ag_hoje()::text d"))[0].d, D2 = (await q("select (ag_hoje()+2)::text d"))[0].d;
 
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const DPR = +(process.env.DPR || 1);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
   async function abrir(c = ctx){
     page = await c.newPage(); page.setDefaultTimeout(8000);
     page.on('pageerror', e => erros.push('pageerror: ' + e.message));
@@ -40,6 +41,32 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
   }
 
   await abrir();
+  await passo('site: vídeo em looping, logo, fotos e Instagram no início', async () => {
+    const fs = require('fs'), path = require('path');
+    // todo arquivo de midia/ citado na página existe (no ar não pode dar 404)
+    const html = fs.readFileSync(ARQ, 'utf8');
+    const refs = [...new Set(html.match(/midia\/[a-z0-9-]+\.(?:jpg|png|webp|mp4|webm)/g) || [])];
+    if (refs.length < 10) throw new Error('poucos arquivos citados: ' + refs.length);
+    const faltam = refs.filter(r => !fs.existsSync(path.join(path.dirname(ARQ), r)));
+    if (faltam.length) throw new Error('faltam: ' + faltam.join(', '));
+    if (!(await page.evaluate(() => document.body.classList.contains('inicio')))) throw new Error('sem a classe inicio');
+    await page.waitForFunction(() => { const v = document.querySelector('#heroVid'); return v && v.readyState >= 2 && !v.paused; }, null, { timeout: 10000 });
+    const src = await page.$eval('#heroVid', v => v.currentSrc);
+    if (!/\/midia\/hero\.(mp4|webm)$/.test(src)) throw new Error('vídeo: ' + src);
+    const v = await page.$eval('#heroVid', v => ({ muted: v.muted, loop: v.loop, inline: v.playsInline }));
+    if (!v.muted || !v.loop || !v.inline) throw new Error('vídeo sem muted/loop/playsinline ' + JSON.stringify(v));
+    if (!(await page.$eval('.marca img', i => i.complete && i.naturalWidth))) throw new Error('logo não carregou');
+    const fotos = await page.$$eval('#galeria img', imgs => Promise.all(imgs.map(i => new Promise(r => { const x = new Image(); x.onload = () => r(x.naturalWidth); x.onerror = () => r(0); x.src = i.currentSrc || i.src; }))));
+    if (fotos.length !== 4 || fotos.some(w => !w)) throw new Error('fotos: ' + JSON.stringify(fotos));
+    await page.waitForFunction(() => !document.querySelector('#lkInsta').hidden, null, { timeout: 8000 });
+    const ig = await page.$$eval('[data-rede="ig"]', a => a.map(x => x.getAttribute('href')));
+    if (ig.length < 4 || ig.some(h => h !== 'https://www.instagram.com/demoibarbearia/')) throw new Error('Instagram: ' + ig.join(' '));
+    if (!(await page.isVisible('#lkInsta')) || !(await page.isVisible('#ctaInsta'))) throw new Error('Instagram não aparece');
+    if (!/@demoibarbearia/.test(await page.textContent('#ctaInsta'))) throw new Error('sem o @ no botão');
+    if (await page.isVisible('#lkWa') || await page.isVisible('#ctaWa')) throw new Error('WhatsApp apareceu sem número cadastrado');
+    if (await page.isVisible('.topo')) throw new Error('cabeçalho pequeno aparece no início');
+    await espera(1300); await page.screenshot({ path: OUT + 'site-inicio.png' });
+  });
   await passo('avulso: telefone e lista de serviços avulsos', async () => {
     await page.fill('#tel', '35999990101'); await continuar(); await naTela('scrServico');
     const ids = await page.$$eval('#servLista .card', e => e.map(x => x.dataset.id));
@@ -78,6 +105,10 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     const a = await q("select a.origem, a.cliente_nome, (select sum(preco) from ag_agendamento_servicos i where i.agendamento_id=a.id)::text t from ag_agendamentos a where cliente_chave=ag_chave('35999990101')");
     if (a.length !== 1 || a[0].origem !== 'site' || a[0].t !== '55.00') throw new Error(JSON.stringify(a));
     if (await page.isVisible('#okWa')) throw new Error('aviso do WhatsApp apareceu com o envio desligado');
+  });
+  await passo('site: no fim do agendamento, convite para o Instagram', async () => {
+    if (!(await page.isVisible('#okInsta'))) throw new Error('sem o botão do Instagram no sucesso');
+    const h = await page.getAttribute('#okInsta', 'href'); if (h !== 'https://www.instagram.com/demoibarbearia/') throw new Error(h);
   });
   await page.screenshot({ path: OUT+'app-sucesso.png' });
   await page.close();
@@ -284,6 +315,81 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
   });
   await page.close();
   await ctx2.close();
+
+  await passo('site: WhatsApp da barbearia vira botão; link inválido gravado no banco não aparece', async () => {
+    try {
+      await q("update ag_config set whatsapp='5535999990000' where barbearia_id=$1", [B]);
+      await abrir();
+      await page.waitForFunction(() => !document.querySelector('#lkWa').hidden, null, { timeout: 8000 });
+      const was = await page.$$eval('[data-rede="wa"]', a => a.map(x => x.getAttribute('href')));
+      const esperado = 'https://wa.me/5535999990000?text=' + encodeURIComponent('Olá! Vim pelo site de agendamento da Demôi.');
+      if (was.length < 4 || was.some(h => h !== esperado)) throw new Error('WhatsApp: ' + was.join(' '));
+      if (!(await page.isVisible('#lkWa')) || !(await page.isVisible('#ctaWa'))) throw new Error('WhatsApp não aparece');
+      await espera(1300); await page.screenshot({ path: OUT + 'site-inicio-whatsapp.png' });
+      await page.close();
+      // valor ruim gravado direto no banco (sem passar pelo painel): o site ignora
+      await q(`update ag_config set instagram='x"><img src=x onerror=alert(1)>', whatsapp='javascript:alert(1)' where barbearia_id=$1`, [B]);
+      await abrir(); await espera(1200);
+      const vis = await page.$$eval('[data-rede]', a => a.filter(x => !x.hidden).length);
+      if (vis) throw new Error(vis + ' botão(ões) com link inválido');
+      if (await page.$('img[src="x"]')) throw new Error('HTML do banco entrou na página');
+      if (!(await page.evaluate(() => document.body.classList.contains('sem-redes')))) throw new Error('sem a classe sem-redes');
+      await page.close();
+      await q('update ag_config set instagram=null, whatsapp=null where barbearia_id=$1', [B]);
+      await abrir(); await espera(1200);
+      if (await page.$$eval('[data-rede]', a => a.filter(x => !x.hidden).length)) throw new Error('botão aparece sem nada cadastrado');
+      await page.close();
+    } finally { await q("update ag_config set instagram='demoibarbearia', whatsapp=null where barbearia_id=$1", [B]); }
+  });
+  await passo('site: Enter no telefone continua e o passo seguinte começa no topo', async () => {
+    await abrir();
+    await page.fill('#tel', '35999990188');
+    await page.evaluate(() => window.scrollTo(0, 400));
+    if (!(await page.evaluate(() => window.scrollY))) throw new Error('a página não rolou');
+    await page.press('#tel', 'Enter'); await naTela('scrServico'); await espera(250);
+    const y = await page.evaluate(() => window.scrollY); if (y !== 0) throw new Error('scrollY ' + y);
+    if (await page.evaluate(() => document.body.classList.contains('inicio'))) throw new Error('ainda com a classe inicio');
+    if (!(await page.isVisible('.topo'))) throw new Error('sem o cabeçalho com a logo');
+    const pt = await page.textContent('#passoTxt'); if (pt !== 'Passo 1 de 4 · Serviço') throw new Error('passo: ' + pt);
+    await page.close();
+  });
+  await passo('site: nomes do painel aparecem como texto e foto que não abre mostra a inicial', async () => {
+    const antes = (await q('select apelido from ag_barbeiros where id=$1', [CAIQUE]))[0].apelido;
+    try {
+      await q("update ag_servicos set nome='Corte <i>x</i>' where id=$1", [CORTE]);
+      await q("update ag_barbeiros set apelido='Caique <b>y</b>' where id=$1", [CAIQUE]);
+      await abrir();
+      await page.fill('#tel', '35999990189'); await continuar(); await naTela('scrServico');
+      const card = await page.$eval(`#servLista .card[data-id="${CORTE}"] .tt b`, b => ({ t: b.textContent, tags: b.children.length }));
+      if (card.t !== 'Corte <i>x</i>' || card.tags) throw new Error('serviço: ' + JSON.stringify(card));
+      await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+      const bb = await page.$eval(`#barbLista .barber[data-id="${CAIQUE}"] > b`, b => ({ t: b.textContent, tags: b.children.length }));
+      if (bb.t !== 'Caique <b>y</b>' || bb.tags) throw new Error('profissional: ' + JSON.stringify(bb));
+      await page.waitForFunction(() => !document.querySelector('#barbLista .av img'), null, { timeout: 8000 });
+      const avs = await page.$$eval('#barbLista .av', a => a.map(x => x.textContent.trim()));
+      if (!avs.length || avs.some(t => t.length !== 1)) throw new Error('iniciais: ' + JSON.stringify(avs));
+      await espera(600); await page.screenshot({ path: OUT + 'site-profissional.png' });
+      await page.close();
+    } finally {
+      await q("update ag_servicos set nome='Corte de cabelo' where id=$1", [CORTE]);
+      await q('update ag_barbeiros set apelido=$2 where id=$1', [CAIQUE, antes]);
+    }
+  });
+  await passo('site no computador: vídeo à esquerda e agendamento à direita', async () => {
+    const pc = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: DPR });
+    try {
+      await abrir(pc);
+      await page.waitForFunction(() => { const v = document.querySelector('#heroVid'); return v && v.readyState >= 2; }, null, { timeout: 10000 });
+      const r = await page.evaluate(() => { const m = document.querySelector('#media').getBoundingClientRect(), c = document.querySelector('.cartao').getBoundingClientRect(); return { mw: Math.round(m.width), ml: Math.round(m.left), cl: Math.round(c.left) }; });
+      if (!(r.mw > 500 && r.ml === 0 && r.cl > r.mw)) throw new Error('layout: ' + JSON.stringify(r));
+      await espera(1300); await page.screenshot({ path: OUT + 'site-pc-inicio.png' });
+      await page.fill('#tel', '35999990188'); await continuar(); await naTela('scrServico');
+      if (!(await page.isVisible('#media'))) throw new Error('vídeo sumiu no computador');
+      if (await page.isVisible('.topo')) throw new Error('cabeçalho do celular aparece no computador');
+      await espera(400); await page.screenshot({ path: OUT + 'site-pc-servico.png' });
+      await page.close();
+    } finally { await pc.close(); }
+  });
 
   await browser.close();
   console.log(R.map(r => r.join(' | ')).join('\n'));

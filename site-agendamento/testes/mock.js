@@ -67,8 +67,18 @@ async function rotear(page){
   // fontes externas: não precisa baixar
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
 }
+// Serve a página e os arquivos da pasta dela (midia/...). Caminho que não existe = a página.
 async function servir(page, host, arquivo){
-  const fs = require('fs');
-  await page.route(host+'**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(arquivo, 'utf8') }));
+  const fs = require('fs'), path = require('path');
+  const base = path.dirname(arquivo);
+  const TIPOS = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
+    '.mp4': 'video/mp4', '.webm': 'video/webm', '.svg': 'image/svg+xml', '.json': 'application/json' };
+  await page.route(host+'**', r => {
+    const rel = decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\/+/, '');
+    const p = path.join(base, rel);
+    if (rel && p.startsWith(base + path.sep) && fs.existsSync(p) && fs.statSync(p).isFile())
+      return r.fulfill({ status: 200, contentType: TIPOS[path.extname(p).toLowerCase()] || 'application/octet-stream', body: fs.readFileSync(p) });
+    return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(arquivo, 'utf8') });
+  });
 }
 module.exports = { rotear, servir, pool, LOG, rpc };

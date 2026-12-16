@@ -667,6 +667,8 @@ const MOT={
   limite_clube:'O assinante já tem o limite de horários do clube marcados.',
   inadimplente:'Cliente com mensalidade do clube em atraso.',
   link:'O link de pagamento precisa começar com https:// (cole o link inteiro, sem espaços).',
+  instagram:'Instagram inválido: escreva o @ do perfil (ex.: @demoibarbearia) ou cole o link do perfil.',
+  whatsapp:'WhatsApp inválido: coloque DDD + número (ex.: (35) 99999-9999).',
   telefone_invalido:'Telefone inválido: coloque DDD + número.',
   nome:'Coloque o nome (pelo menos 2 letras).',
   servico:'Escolha pelo menos um serviço.',
@@ -3021,6 +3023,10 @@ VIEWS.config=function(){
       f('gP','Intervalo da agenda (min)',c.passo_min,'type="number" min="5" step="5"')+f('gD','Dias liberados à frente',c.dias_a_frente,'type="number" min="1" max="120"')+
       f('gA','Antecedência mínima (min)',c.antecedencia_min,'type="number" min="0"')+'</div>'+
       '<div class="hint">Antecedência: quanto tempo antes o cliente ainda consegue marcar pelo site (0 = até o horário).</div></div>'+
+    '<div class="card"><h3>Instagram e WhatsApp no site</h3><div class="row2">'+
+      f('gIg','Instagram da barbearia',c.instagram?'@'+c.instagram:'','autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@demoibarbearia"')+
+      f('gWa','WhatsApp da barbearia',c.whatsapp?mask(c.whatsapp):'','type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999"')+'</div>'+
+      '<div class="hint">Viram botões no site de agendamento: o do Instagram abre o perfil e o do WhatsApp abre uma conversa com esse número. Pode colar o link do perfil. Deixe em branco para o botão sumir do site.</div></div>'+
     '<div class="card"><h3>Clube</h3><div class="row2">'+f('gL','Limite de horários marcados',c.clube_limite,'type="number" min="0"')+f('gJ','Dentro de quantos dias',c.clube_janela_dias,'type="number" min="1"')+'</div>'+
       '<div class="hint">Ex.: 2 em 7 dias = o assinante pode ter até 2 horários do clube marcados nos próximos 7 dias.</div>'+
       '<div class="cfgsub">Mensalidade em atraso</div>'+
@@ -3048,6 +3054,7 @@ VIEWS.config=function(){
   $$('#gFp [data-f]').forEach(el=>el.onclick=()=>editarForma(D.formas.find(x=>x.id===el.dataset.f)));
   $('#gFpAdd').onclick=()=>editarForma(null);
   $('#gCp').onclick=()=>copiar(SITE_URL);
+  $('#gWa').oninput=e=>{ const t=e.target; if(!/^\s*\+/.test(t.value)&&!/[a-z]/i.test(t.value)) t.value=mask(t.value); };
   ligarCardAvisos();
   $('#gSair').onclick=()=>sair();
   $('#gOk').onclick=async()=>{
@@ -3056,7 +3063,7 @@ VIEWS.config=function(){
     if(lk&&!/^https:\/\/\S+$/i.test(lk)){ $('#gE').textContent=MOT.link; return; }
     const r=await adm('config_salvar',{barbearia_nome:v('gN'),fechamento:v('gF'),passo_min:v('gP'),dias_a_frente:v('gD'),antecedencia_min:v('gA'),clube_limite:v('gL'),clube_janela_dias:v('gJ'),
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
-      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd')});
+      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),instagram:v('gIg').trim(),whatsapp:v('gWa').trim()});
     if(r.ok){ toast('Configurações salvas.','ok'); await carregarDados(); refazer('config'); } else $('#gE').textContent=msg(r);
   };
   $('#sOk').onclick=async()=>{
