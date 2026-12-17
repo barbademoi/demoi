@@ -599,7 +599,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.goto(HOST + '#clube'); await page.waitForSelector('#cbRes .cbl'); await page.waitForSelector('#coL .list, #coL .empty');
         const n = await page.$$eval('#cbCar > .card', e => e.length); if (n !== 4) throw new Error('quadros=' + n);
         await page.waitForSelector('#pnA svg'); await page.waitForSelector('#pnB svg');
-        const abas = await page.$$eval('#cbTabs button', e => e.map(x => x.textContent.trim()).join('|')); if (abas !== 'Cobranças|Contratos|Planos|Recebimentos') throw new Error(abas);
+        const abas = await page.$$eval('#cbTabs button', e => e.map(x => x.textContent.trim()).join('|')); if (abas !== 'Cobranças|Contratos|Planos|Recebimentos|Mensagens') throw new Error(abas);
         if (!(await page.$('#cbMeses .mchip.on.hoje'))) throw new Error('mês atual não está marcado na faixa');
         if (await page.$('#cbAlerta .alerta')) throw new Error('aviso de vencidas sem nenhuma vencida');
       });
@@ -1064,6 +1064,85 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.check('.ov #kWa'); await confirma(0); await toast(/volta a receber/);
         if ((await q('select sair from ag_wa_contatos where chave=$1', [k.chave]))[0].sair) throw new Error('não voltou');
         await page.keyboard.press('Escape'); await semModal();
+      });
+      await passo('whatsapp: Ajustes mostra onde ficam as mensagens do clube e leva até lá', async () => {
+        await page.goto(HOST + '#whatsapp'); await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waCb');
+        if (await page.$('#waBa')) throw new Error('os dias da cobrança do clube ainda estão nos Ajustes do WhatsApp');
+        if (!/Clube › Mensagens/.test(await page.textContent('#waCb'))) throw new Error(await page.textContent('#waCb'));
+        await page.click('#waTabs [data-k="textos"]'); await page.waitForSelector('#waBody [data-x="clube_recusa"]');
+        if (!/Clube: cartão recusado/.test(await page.textContent('#waBody [data-x="clube_recusa"]'))) throw new Error('o cartão recusado não está nos textos');
+        await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waCbIr');
+        await page.click('#waCbIr'); await page.waitForSelector('#cbTabs [data-a="msgs"].on'); await page.waitForSelector('#cmBox .cmsg[data-t="clube_recusa"]');
+      });
+      const cfgClube = async () => (await q("select cobranca_antes a, cobranca_no_dia d, cobranca_depois p, to_char(cobranca_hora,'HH24:MI') h, textos->>'clube_recusa' t from ag_wa_config"))[0];
+      // espera a aba Mensagens se redesenhar depois de salvar
+      const cmNova = async v0 => page.waitForFunction(v => { const b = document.querySelector('#cmBox'); return b && b.dataset.v && b.dataset.v !== v; }, v0);
+      await passo('clube › mensagens: dias, horário e textos do lembrete, das cobranças e do cartão recusado', async () => {
+        const tipos = await page.$$eval('#cmBox .cmsg', e => e.map(x => x.dataset.t).join(','));
+        if (tipos !== 'cobranca_antes,cobranca_dia,cobranca_atraso,clube_recusa') throw new Error(tipos);
+        const w = await waCfg(), st = await page.textContent('#cmBox .wast b');
+        if (st !== (w.modo_teste ? 'Modo de teste' : 'Ligado')) throw new Error('situação do WhatsApp: ' + st + ' ' + JSON.stringify({ modo_teste: w.modo_teste, ligado: w.ligado }));
+        if (!/R\$ 84,90, vence 16\/12/.test(await page.textContent('#cmBox [data-p="cobranca_antes"]'))) throw new Error(await page.textContent('#cmBox [data-p="cobranca_antes"]'));
+        const c0 = await cfgClube();
+        if (await page.inputValue('#cmA') !== String(c0.a) || await page.isChecked('#cmD') !== c0.d || await page.inputValue('#cmH') !== c0.h) throw new Error('não veio como está no banco: ' + JSON.stringify(c0));
+        await page.uncheck('#cmPL'); if (!(await page.isDisabled('#cmP'))) throw new Error('"dias depois" deveria travar sem "Mandar"');
+        await page.fill('#cmA', '20'); await page.click('#cmOk'); if (!/1 a 15/.test(await page.textContent('#cmE'))) throw new Error('aceitou 20 dias antes');
+        await page.fill('#cmA', '5'); await page.fill('#cmH', '21:00'); await page.click('#cmOk');
+        await page.waitForFunction(() => /dentro do horário/.test(document.querySelector('#cmE').textContent));
+        if (!/entre 08:00 e 20:00/.test(await page.textContent('#cmE'))) throw new Error(await page.textContent('#cmE'));
+        await page.fill('#cmH', '09:30'); await page.uncheck('#cmD'); await page.check('#cmPL'); await page.fill('#cmP', '7');
+        let v0 = await page.$eval('#cmBox', e => e.dataset.v);
+        await page.click('#cmOk'); await toast(/Mensagens do clube salvas/); await cmNova(v0);
+        let c = await cfgClube();
+        if (c.a !== 5 || c.d !== false || c.p !== 7 || c.h !== '09:30') throw new Error(JSON.stringify(c));
+        if (await page.inputValue('#cmA') !== '5' || await page.isChecked('#cmD') || await page.inputValue('#cmP') !== '7') throw new Error('não voltou com o que foi salvo');
+        // editar o texto não perde o que ainda não foi salvo
+        await page.fill('#cmA', '6');
+        await page.click('#cmBox [data-e="clube_recusa"]'); await page.waitForSelector('.ov #xT');
+        if (!(await page.$('.ov [data-var="vencimento"]')) || !(await page.$('.ov [data-var="pagamento"]'))) throw new Error('faltou {vencimento} ou {pagamento}');
+        await page.fill('.ov #xT', 'Oi {primeiro_nome}, o cartão do plano {plano} não passou. {pagamento}');
+        if (!/^Oi João, o cartão do plano Cabelo \+ Barba não passou\./.test(await page.textContent('.ov #xP'))) throw new Error(await page.textContent('.ov #xP'));
+        await page.click('.ov #xOk'); await toast(/Texto salvo/); await semModal();
+        await page.waitForFunction(() => /Alterado/.test(document.querySelector('.cmsg[data-t="clube_recusa"] h3').textContent));
+        if (!/^Oi João, o cartão do plano Cabelo \+ Barba não passou\./.test(await page.textContent('#cmBox [data-p="clube_recusa"]'))) throw new Error('a prévia não mudou');
+        if (await page.inputValue('#cmA') !== '6') throw new Error('perdeu os dias que ainda não estavam salvos');
+        v0 = await page.$eval('#cmBox', e => e.dataset.v);
+        await page.click('#cmOk'); await toast(/Mensagens do clube salvas/); await cmNova(v0);
+        c = await cfgClube();
+        if (c.a !== 6 || c.t !== 'Oi {primeiro_nome}, o cartão do plano {plano} não passou. {pagamento}') throw new Error(JSON.stringify(c));
+        await espera(200); await page.screenshot({ path: OUT + 'admin-clube-mensagens.png', fullPage: true });
+      });
+      await passo('clube › ficha: "Cartão recusado" mostra a prévia, manda pelo WhatsApp automático e só uma vez por dia', async () => {
+        const a = (await q("select s.telefone_chave c, s.nome n from ag_assinantes s where s.status in ('ativo','inadimplente') and not s.excluido and length(regexp_replace(coalesce(s.telefone,''),'\\D','','g')) >= 10 and not exists(select 1 from ag_wa_contatos k where k.chave = s.telefone_chave and k.sair) order by s.nome limit 1"))[0];
+        if (!a) throw new Error('nenhum assinante ativo para o teste');
+        const pn = String(a.n).trim().split(/\s+/)[0];
+        await q('update ag_wa_config set modo_teste = true');
+        await page.evaluate(ch => { CB.ver = ch; VIEWS.clube(); }, a.c);
+        await page.waitForSelector('#fRec'); await page.click('#fRec'); await page.waitForSelector('.ov #rcT');
+        // modo de teste e o número não é de teste: não sai pelo automático, mas dá para abrir no WhatsApp do celular
+        if (!/modo de teste/.test(await page.textContent('.ov .cmav.red'))) throw new Error('não avisou do modo de teste');
+        if (await page.$('.ov #rcOk')) throw new Error('no modo de teste não deveria deixar mandar para esse número');
+        if (!(await page.$('.ov #rcWa'))) throw new Error('faltou "Abrir no meu WhatsApp"');
+        await page.keyboard.press('Escape'); await semModal();
+        await q('update ag_wa_config set modo_teste = false');
+        await page.click('#fRec'); await page.waitForSelector('.ov #rcOk');
+        const t = await page.inputValue('.ov #rcT');
+        if (!t.startsWith('Oi ' + pn + ', o cartão do plano ')) throw new Error(t);
+        if (await page.$('.ov #rcWa')) throw new Error('com o WhatsApp liberado não precisa do "Abrir no meu WhatsApp"');
+        await page.fill('.ov #rcT', t + ' Qualquer dúvida, me chama.');
+        await page.click('.ov #rcOk'); await toast(/Aviso na fila/); await semModal();
+        const sa = await q("select status, texto from ag_wa_saida where tipo = 'clube_recusa' and chave = $1", [a.c]);
+        if (sa.length !== 1 || sa[0].status !== 'pendente' || sa[0].texto !== t + ' Qualquer dúvida, me chama.') throw new Error(JSON.stringify(sa));
+        await page.click('#fRec'); await page.waitForSelector('.ov #rcT');
+        if (!/já foi enviado hoje/.test(await page.textContent('.ov .cmav.red'))) throw new Error('não avisou que já foi hoje');
+        if (await page.$('.ov #rcOk')) throw new Error('não deveria deixar mandar de novo hoje');
+        if (!(await page.$('.ov #rcWa'))) throw new Error('faltou "Abrir no meu WhatsApp"');
+        if (!/Último aviso de cartão recusado: .* \(Na fila\)/.test(await page.textContent('.ov .cmav.cin'))) throw new Error(await page.textContent('.ov .cmav.cin'));
+        await espera(200); await (await page.$('.ov .sheet')).screenshot({ path: OUT + 'admin-clube-recusa.png' });
+        await page.keyboard.press('Escape'); await semModal();
+        await q("update ag_wa_saida set status = 'cancelado' where tipo = 'clube_recusa'");
+        await q('update ag_wa_config set modo_teste = true');
+        await page.click('#fVolta'); await page.waitForSelector('#cbTabs');
       });
       await passo('whatsapp: desligar', async () => {
         await page.goto(HOST + '#whatsapp'); await page.click('#waTabs [data-k="inicio"]'); await page.waitForSelector('#waLig:checked');
@@ -1582,6 +1661,10 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const lg = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); if (lg[0] > lg[1]) throw new Error('a ficha ficou mais larga que a tela: ' + lg);
         await page.screenshot({ path: OUT + 'admin-clube-celular-ficha.png', fullPage: true });
         await page.click('#fVolta'); await page.waitForSelector('#cbTabs');
+        await page.click('#cbTabs [data-a="msgs"]'); await page.waitForSelector('#cmBox .cmsg[data-t="clube_recusa"]'); await espera(250);
+        const lm = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); if (lm[0] > lm[1]) throw new Error('Clube › Mensagens ficou mais larga que a tela: ' + lm);
+        await page.screenshot({ path: OUT + 'admin-clube-mensagens-celular.png', fullPage: true });
+        await page.click('#cbTabs [data-a="cobrancas"]'); await page.waitForSelector('#cbC .list, #cbC .empty');
       });
       await passo('celular: horário livre abre o agendamento com "Bloquear horário"; vaga com vários horários e setas dos serviços cabem na tela', async () => {
         await page.goto(HOST + '#agenda'); await page.waitForSelector('#chips .chipb.on'); await setData('#dPick', DIA);

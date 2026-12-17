@@ -547,6 +547,20 @@ ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;l
 .wadet[open] summary{margin-bottom:10px}
 .walem{margin-top:12px;padding-top:12px;border-top:1px solid var(--linha2)}
 .walem .hint{margin:2px 0 8px}
+/* Clube › Mensagens e aviso de cartão recusado */
+.cmdias{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 2px}
+.cmdias .chk{margin:0}
+.cmdias .inp{width:84px;flex:0 0 auto}
+.cmdias .inp:disabled{opacity:.45}
+.cmdias .cmn{display:flex;align-items:center;gap:10px;flex:1 1 230px;min-width:0}
+.cmdias span{color:var(--txt2);font-size:14px;line-height:1.35}
+.cmsg h3 .tag{margin-left:auto}
+.cmsg .acts{justify-content:flex-end;margin-top:10px}
+.cmsg .acts .btn{flex:0 0 auto}
+.cmav{padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.4;margin:0 0 8px;border:1px solid}
+.cmav.red{background:#40111A;color:#FFB3B8;border-color:#7E2229}
+.cmav.amar{background:#3E2D07;color:#FFD88A;border-color:#7A581A}
+.cmav.cin{background:#262122;color:#D1CACC;border-color:#3B3435}
 .walrow{display:flex;gap:8px;align-items:center}
 .walrow .inp{flex:1 1 auto;min-width:0}
 .walrow .btn{flex:0 0 auto}
@@ -733,6 +747,9 @@ html.claro .pnc .gl{stroke:rgba(40,20,25,.09)}
 html.claro .pnc .xh{stroke:rgba(40,20,25,.32)}
 html.claro .wast.on{border-color:#9BDBB6;background:#E6F8EE}
 html.claro .wast.tst{border-color:#EDC97C;background:#FFF4DA}
+html.claro .cmav.red{background:#FFE4E6;color:#B3121A;border-color:#F3B1B5}
+html.claro .cmav.amar{background:#FFF0CF;color:#7A4D00;border-color:#EDC97C}
+html.claro .cmav.cin{background:#EFEAEB;color:#4E4547;border-color:#D6CDCF}
 html.claro .wabub{background:#DCF8C6;border-color:#A9DE8E;color:#1A1617}
 html.claro .wabub.in{background:#fff;border-color:var(--linha2);color:var(--txt)}
 html.claro .pgef.av{background:#FFF3D6;border-color:#EDC97C;color:#6B4500}
@@ -1029,6 +1046,15 @@ const MOT={
   pix_tipo:'Escolha o tipo da chave Pix.',
   pix_chave:'Chave Pix inválida para o tipo escolhido.',
   barbeiro_servico:'Esse profissional não faz esse serviço.',
+  cobranca_antes:'Lembrete de vencimento: de 1 a 15 dias antes.',
+  cobranca_depois:'Cobrança depois do vencimento: de 1 a 30 dias depois.',
+  cobranca_no_dia:'Escolha se a cobrança sai no dia do vencimento.',
+  cobranca_hora:'Horário de envio inválido.',
+  cobranca_hora_janela:'O horário de envio tem que ficar dentro do horário em que o WhatsApp automático envia.',
+  wa_modo_teste:'O WhatsApp automático está no modo de teste e esse número não é de teste. Mude em WhatsApp automático › Início › Quem recebe.',
+  wa_pediu_sair:'Esse cliente respondeu SAIR e não recebe mensagens automáticas.',
+  ja_enviada_hoje:'O aviso de cartão recusado já foi enviado hoje para esse assinante.',
+  assinante_inativo:'Esse contrato está pausado ou cancelado.',
 };
 const msg=r=>{ const m=(r&&r.motivo)||'erro'; return (MOT[m]||('Não deu certo ('+m+').'))+(m==='erro'&&r&&r.detalhe?' '+r.detalhe:''); };
 const FORCAVEL=['fora_horario','fora_expediente','ocupado','bloqueado'];
@@ -2463,7 +2489,7 @@ VIEWS.clube=function(){
   if(CB.ver){ fichaAssinante(); return; }
   topBtn(ico('ref'),()=>VIEWS.clube());
   $('#main').innerHTML=faixaMeses()+'<div id="cbAlerta"></div><div id="cbRes">'+spin+'</div>'+
-    '<div class="bar cbtabs" id="cbBar"><div class="seg" id="cbTabs">'+[['cobrancas','Cobranças'],['contratos','Contratos'],['planos','Planos'],['receb','Recebimentos']].map(([k,t])=>'<button data-a="'+k+'">'+t+'</button>').join('')+'</div>'+
+    '<div class="bar cbtabs" id="cbBar"><div class="seg" id="cbTabs">'+[['cobrancas','Cobranças'],['contratos','Contratos'],['planos','Planos'],['receb','Recebimentos'],['msgs','Mensagens']].map(([k,t])=>'<button data-a="'+k+'">'+t+'</button>').join('')+'</div>'+
     '<button class="btn sm" id="cbNovo">'+ico('plus')+'Assinante</button></div><div id="cbC"></div>';
   ligarFaixa(()=>VIEWS.clube());
   $$('#cbTabs button').forEach(b=>{ b.classList.toggle('on',b.dataset.a===CB.aba); b.onclick=()=>irAba(b.dataset.a); });
@@ -2472,7 +2498,7 @@ VIEWS.clube=function(){
 };
 function irAba(a,rolar){ CB.aba=a; $$('#cbTabs button').forEach(x=>x.classList.toggle('on',x.dataset.a===a)); abaClube();
   const b=$('#cbBar'); if(rolar&&b) window.scrollTo({top:b.getBoundingClientRect().top+scrollY-74,behavior:'smooth'}); }
-function abaClube(){ ({cobrancas:clubeCobrancas,contratos:clubeContratos,planos:clubePlanos,receb:clubeReceb})[CB.aba](); }
+function abaClube(){ (({cobrancas:clubeCobrancas,contratos:clubeContratos,planos:clubePlanos,receb:clubeReceb,msgs:clubeMensagens})[CB.aba]||clubeCobrancas)(); }
 function atualizarClube(){ if(rotaAtual!=='clube') return; if(CB.ver) fichaAssinante(); else { resumoClube(); abaClube(); } }
 
 async function resumoClube(){
@@ -2712,7 +2738,8 @@ async function fichaAssinante(){
       '<div class="kv"><span>Outros telefones</span><span>'+((r.fones||[]).length?(r.fones||[]).map(f=>esc(f.nome)+' · '+esc(mask(f.telefone||f.chave))).join('<br>'):'<span class="muted">nenhum</span>')+
         (pode('clube')&&a.status!=='cancelado'?'<br><button class="btn ghost xs" id="fFo">'+ico('pen')+((r.fones||[]).length?'Editar telefones':'Adicionar telefone')+'</button>':'')+'</span></div>'+
       (a.clube_7d?'<div class="kv"><span>Clube nos próximos 7 dias</span><span>'+a.clube_7d+' marcado(s)</span></div>':'')+
-      (a.obs?'<div class="kv"><span>Obs.</span><span>'+esc(a.obs)+'</span></div>':'')+'</div>'+
+      (a.obs?'<div class="kv"><span>Obs.</span><span>'+esc(a.obs)+'</span></div>':'')+
+      (pode('clube')&&(a.status==='ativo'||a.status==='inadimplente')?'<div class="acts"><button class="btn sec sm" id="fRec">'+ico('card')+'Cartão recusado</button></div>':'')+'</div>'+
     '<div class="card"><h3>Uso no período</h3>'+cardUso(r.uso||{},false)+
       ((r.servicos||[]).length?'<div class="hint" style="margin-top:10px">'+r.servicos.map(x=>esc(x.nome)+': '+x.qtd).join(' · ')+'</div>':'')+'</div>'+
     '<div class="bar"><div class="seg" id="fTabs"><button data-t="cob" class="on">Cobranças</button><button data-t="at">Atendimentos</button><button data-t="wa">WhatsApp</button></div>'+
@@ -2722,12 +2749,13 @@ async function fichaAssinante(){
   $('#fEd').onclick=()=>editarContrato(a);
   if($('#fFo')) $('#fFo').onclick=()=>editarFones(a,r.fones||[]);
   if($('#fAv')) $('#fAv').onclick=()=>novaAvulsa(a);
+  if($('#fRec')) $('#fRec').onclick=()=>avisoRecusa(a);
   ligarFaixa(()=>fichaAssinante());
   const abas={
     cob:()=>C.length?'<div class="list">'+C.map((c,i)=>linhaCob(c,i,true,i===px)).join('')+'</div><div class="hint">Cobranças desde o início do contrato (até 2 anos) e as dos próximos 2 meses.</div>':vazio('Nenhuma cobrança ainda.'),
     at:()=>(r.atendimentos||[]).length?'<div class="list">'+r.atendimentos.map(g=>'<div class="it" data-d="'+g.data+'"><div class="mn"><div class="t1">'+DOWS[dowOf(g.data)]+', '+ddmmyy(g.data)+' · '+esc(g.inicio)+'–'+esc(g.fim)+'</div>'+
         '<div class="t2">'+esc((g.barbeiro||'')+' · '+(g.servicos||''))+'</div></div><div class="rt2">'+(STL[g.status]||'')+(g.is_clube?'<span class="tag clube">Clube</span>':'')+'</div></div>').join('')+'</div><div class="hint">Os 40 mais recentes. Toque para abrir o dia na agenda.</div>':vazio('Nenhum atendimento ainda.'),
-    wa:()=>'<div class="card">'+waBotoes(a.telefone||a.chave,vars,['clube','cobranca'])+'<div class="hint" style="margin-top:8px">Mensagens prontas do clube. Edite os textos em Mensagens.</div></div>'
+    wa:()=>'<div class="card">'+waBotoes(a.telefone||a.chave,vars,['clube','cobranca'])+'<div class="hint" style="margin-top:8px">Mensagens prontas do clube, para mandar pelo seu WhatsApp. Edite esses textos no menu Mensagens.</div></div>'
   };
   const pinta=t=>{ CB.ftab=t; $$('#fTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t)); $('#fT').innerHTML=abas[t]();
     $$('#fT [data-c]').forEach(el=>el.onclick=()=>abrirCobranca(C[+el.dataset.c],()=>fichaAssinante()));
@@ -2764,6 +2792,38 @@ function novaAvulsa(a){
     '<label class="lbl">Descrição</label><input class="inp" id="avX" placeholder="Cobrança avulsa"><div class="err" id="avE"></div><div class="acts"><button class="btn w" id="avOk">Criar cobrança</button></div>');
   $('#avOk',m.el).onclick=async()=>{ const r=await adm('cobranca_salvar',{tipo:'avulsa',chave:a.chave,valor:numIn($('#avV',m.el).value),vencimento:$('#avD',m.el).value||null,descricao:$('#avX',m.el).value});
     if(r.ok){ toast('Cobrança criada.','ok'); m.fechar(); atualizarClube(); } else $('#avE',m.el).textContent=msg(r); };
+}
+// cartão recusado: prévia com o texto de Clube › Mensagens; dá para ajustar só desta vez e mandar pelo WhatsApp automático
+async function avisoRecusa(a){
+  const bt=$('#fRec'); ocupado(bt,true,'Abrindo…');
+  const r=await adm('clube_aviso',{chave:a.chave});
+  ocupado(bt,false);
+  if(!r.ok){ toast(msg(r),'er'); return; }
+  const bl=r.bloqueio, tel=r.telefone||a.telefone||a.chave, man=['whatsapp_off','wa_modo_teste','ja_enviada_hoje'].includes(bl);
+  const av=[];
+  if(bl) av.push(['red',msg({motivo:bl})]);
+  else if(r.fora_janela) av.push(['amar','Agora está fora do horário de envio: o aviso sai às '+r.janela_ini+'.']);
+  if(r.cob_status==='paga') av.push(['amar','A mensalidade de '+r.vencimento+' já aparece como paga.']);
+  if(r.ultima&&r.ultima.em) av.push(['cin','Último aviso de cartão recusado: '+ddmm(r.ultima.em.slice(0,10))+' às '+r.ultima.em.slice(11,16)+' ('+(WA_ST[r.ultima.status]||[r.ultima.status])[0]+').']);
+  const m=modal('Cartão recusado','<p class="muted small" style="margin:2px 2px 8px;line-height:1.5">Mensagem para <b>'+esc(r.nome||a.nome||'')+'</b> · '+esc(mask(tel))+'</p>'+
+    av.map(([cor,t])=>'<div class="cmav '+cor+'">'+esc(t)+'</div>').join('')+
+    '<label class="lbl" for="rcT">Texto</label><textarea class="inp" id="rcT" maxlength="1000" style="min-height:150px">'+esc(r.texto||'')+'</textarea>'+
+    '<div class="hint">Ajuste o texto se quiser, só para este envio. O texto padrão fica em Clube › Mensagens.</div>'+
+    '<div class="err" id="rcE"></div><div class="acts">'+
+      (man?'<button class="btn sec" id="rcWa">'+ico('wa')+'Abrir no meu WhatsApp</button>':'')+
+      (bl?'':'<button class="btn" id="rcOk">'+ico('wa')+'Enviar pelo WhatsApp automático</button>')+'</div>');
+  const ta=$('#rcT',m.el);
+  if($('#rcWa',m.el)) $('#rcWa',m.el).onclick=()=>window.open(waUrl(tel,ta.value.trim()),'_blank','noopener');
+  if($('#rcOk',m.el)) $('#rcOk',m.el).onclick=async()=>{
+    const t=ta.value.trim(), er=$('#rcE',m.el); er.textContent='';
+    if(t.length<5){ er.textContent=MOT.texto; return; }
+    if(t.length>1000){ er.textContent=MOT.texto_longo; return; }
+    const b=$('#rcOk',m.el); ocupado(b,true,'Enviando…');
+    const x=await adm('clube_aviso',{chave:a.chave,enviar:true,texto:t});
+    ocupado(b,false);
+    if(x.ok){ toast(x.fora_janela?'Aviso na fila: sai às '+x.janela_ini+', quando o envio abrir.':'Aviso na fila do WhatsApp. Sai em instantes.','ok'); m.fechar(); }
+    else er.textContent=msg(x);
+  };
 }
 function editarContrato(a){
   const [st,cor]=STC[a.status]||[a.status,'cin'];
@@ -2949,6 +3009,64 @@ function editarPlano(p){
     const r=await adm('plano_salvar',{id:p.id||null,nome:$('#pN',m.el).value,preco:numIn($('#pP',m.el).value),visivel:$('#pV',m.el).value,
       servicos:$$('[data-s]:checked',m.el).map(c=>c.dataset.s),descricao:$('#pD',m.el).value,ativo:$('#pA',m.el).checked,link_pagamento:lk});
     if(r.ok){ toast('Plano salvo.','ok'); m.fechar(); await carregarDados(); refazer('clube'); } else $('#pE',m.el).textContent=msg(r); };
+}
+
+/* ---------- aba Mensagens: lembrete de vencimento, cobranças e cartão recusado ---------- */
+const CM_TXT={cobranca_antes:'Lembrete de vencimento',cobranca_dia:'Cobrança no dia do vencimento',cobranca_atraso:'Cobrança depois do vencimento',clube_recusa:'Cartão recusado'};
+async function clubeMensagens(){
+  const s=++CB.lseq;
+  if(!$('#cmBox')) $('#cbC').innerHTML='<div id="cmBox">'+spin+'</div>';
+  const r=await adm('clube_msgs');
+  if(rotaAtual!=='clube'||CB.ver||CB.aba!=='msgs'||s!==CB.lseq||!$('#cbC')) return;
+  if(!r.ok){ $('#cbC').innerHTML=vazio(esc(msg(r))); return; }
+  CB.msgs=r;
+  const c=r.config||{}, w=r.whatsapp||{}, A=r.assinantes||{}, ed=pode('config'), dis=ed?'':' disabled';
+  const ji=w.janela_ini||'08:00', jf=w.janela_fim||'20:00', hora=c.cobranca_hora||'10:00';
+  const est=!w.conectado?['Sem conexão','red','O WhatsApp automático não está conectado. Nenhuma mensagem do clube sai até conectar.','']:
+    !w.ligado?['Desligado','cin','O envio automático está desligado. Nenhuma mensagem do clube sai.','']:
+    w.modo_teste?['Modo de teste','amar','Só os números de teste recebem. Os assinantes não recebem nada.',' tst']:
+    ['Ligado','grn','As mensagens saem das '+ji+' às '+jf+'.',' on'];
+  const bloco=(tipo,ctrl)=>'<div class="card cmsg" data-t="'+tipo+'"><h3>'+CM_TXT[tipo]+'</h3>'+ctrl+'<div class="wabub" data-p="'+tipo+'"></div>'+
+    (ed?'<div class="acts"><button class="btn ghost sm" data-e="'+tipo+'">'+ico('pen')+'Editar texto</button></div>':'')+'</div>';
+  const dias=(id,v,max,txt)=>'<div class="cmdias"><label class="chk"><input type="checkbox" id="'+id+'L"'+(v>0?' checked':'')+dis+'> Mandar</label>'+
+    '<div class="cmn"><input class="inp" id="'+id+'" type="number" min="1" max="'+max+'" inputmode="numeric" aria-label="Dias" value="'+(v>0?v:3)+'"'+dis+'><span>'+txt+'</span></div></div>';
+  $('#cbC').innerHTML='<div id="cmBox" data-v="'+s+'">'+
+    '<div class="card"><h3>WhatsApp automático</h3><div class="wast'+est[3]+'"><div class="tic k-'+est[1]+'">'+ico('wa')+'</div><div><b>'+est[0]+'</b><span>'+esc(est[2])+'</span></div></div>'+
+      '<div class="hint">O lembrete e as cobranças saem sozinhos para os <b>'+(A.manual||0)+'</b> assinante(s) com cobrança <b>Manual</b>.'+
+      (A.agenda_servico?' Os '+A.agenda_servico+' que pagam pelo Agenda Serviço continuam recebendo de lá.':'')+
+      ' O aviso de cartão recusado vale para todos: você manda pelo botão na ficha do assinante.'+(r.hoje?' Hoje saíram '+r.hoje+' mensagem(ns) do clube.':'')+'</div>'+
+      (ed&&(!w.conectado||!w.ligado||w.modo_teste)?'<div class="acts"><button class="btn sec sm" id="cmWa">'+ico('wa')+'Abrir WhatsApp automático</button></div>':'')+'</div>'+
+    bloco('cobranca_antes',dias('cmA',+c.cobranca_antes||0,15,'dias antes do vencimento'))+
+    bloco('cobranca_dia','<label class="chk"><input type="checkbox" id="cmD"'+(c.cobranca_no_dia?' checked':'')+dis+'> Mandar no dia do vencimento</label>')+
+    bloco('cobranca_atraso',dias('cmP',+c.cobranca_depois||0,30,'dias depois do vencimento, se não pagou'))+
+    '<div class="card"><h3>Horário de envio</h3><div class="row2"><div><label class="lbl" for="cmH">Mandar às</label><input class="inp" id="cmH" type="time" step="300" value="'+esc(hora)+'"'+dis+'></div></div>'+
+      (hora<ji||hora>=jf?'<div class="cmav amar" style="margin-top:10px">Esse horário está fora do horário de envio do WhatsApp automático ('+esc(ji)+' às '+esc(jf)+'). Escolha um horário dentro dele e salve.</div>':'')+
+      '<div class="hint">Uma vez por dia, entre '+esc(ji)+' e '+esc(jf)+' (o horário de envio do WhatsApp automático).</div>'+
+      (ed?'<div class="err" id="cmE"></div><div class="acts"><button class="btn w" id="cmOk">Salvar</button></div>':'<div class="hint">Só quem mexe nas Configurações muda as mensagens do clube.</div>')+'</div>'+
+    bloco('clube_recusa','<div class="hint" style="margin:0 2px 2px">Não sai sozinho: abra o assinante (aba Contratos) e toque em <b>Cartão recusado</b>. No máximo um por dia para cada assinante.</div>')+
+    '</div>';
+  const pinta=()=>(CB.msgs&&CB.msgs.textos||[]).forEach(t=>{
+    const el=$('#cmBox [data-p="'+t.tipo+'"]'); if(!el) return;
+    el.textContent=preencher(t.texto,waExemplo(t.tipo));
+    $('h3',el.closest('.cmsg')).innerHTML=esc(CM_TXT[t.tipo]||t.nome)+(t.mudou?' <span class="tag blue">Alterado</span>':''); });
+  pinta();
+  [['cmAL','cmA'],['cmPL','cmP']].forEach(([l,i])=>{ const L=$('#'+l), I=$('#'+i); const f=()=>{ I.disabled=!ed||!L.checked; }; L.onchange=f; f(); });
+  $$('#cmBox [data-e]').forEach(b=>b.onclick=()=>waEditarTexto((CB.msgs.textos||[]).find(t=>t.tipo===b.dataset.e),async()=>{
+    const x=await adm('clube_msgs'); if(x.ok&&CB.msgs){ CB.msgs.textos=x.textos; pinta(); } },'clube_msgs_salvar'));
+  if($('#cmWa')) $('#cmWa').onclick=()=>{ location.hash='#whatsapp'; };
+  if($('#cmOk')) $('#cmOk').onclick=async()=>{
+    const er=$('#cmE'); er.textContent='';
+    const n=(id,max)=>{ if(!$('#'+id+'L').checked) return 0; const v=+$('#'+id).value; return Number.isInteger(v)&&v>=1&&v<=max?v:NaN; };
+    const a=n('cmA',15), p=n('cmP',30), h=$('#cmH').value;
+    if(Number.isNaN(a)){ er.textContent=MOT.cobranca_antes; return; }
+    if(Number.isNaN(p)){ er.textContent=MOT.cobranca_depois; return; }
+    if(!h){ er.textContent=MOT.cobranca_hora; return; }
+    const b=$('#cmOk'); ocupado(b,true,'Salvando…');
+    const x=await adm('clube_msgs_salvar',{cobranca_antes:a,cobranca_no_dia:$('#cmD').checked,cobranca_depois:p,cobranca_hora:h});
+    ocupado(b,false);
+    if(x.ok){ toast('Mensagens do clube salvas.','ok'); clubeMensagens(); }
+    else er.textContent=msg(x)+(x.motivo==='cobranca_hora_janela'&&x.janela_ini?' Escolha entre '+x.janela_ini+' e '+x.janela_fim+'.':'');
+  };
 }
 
 /* ---------- aba Recebimentos ---------- */
@@ -3488,11 +3606,11 @@ const WA_RES={confirmado:['Confirmou','grn'],avisado:['Equipe avisada','amar'],c
   sair:['Não recebe mais','cin'],voltar:['Voltou a receber','grn'],recebido:['Recebida','cin']};
 const WA_CON={conectado:['Conectado','grn'],desconectado:['Desconectado','red'],erro:['Dados recusados','red'],desconhecido:['Não conferido','cin']};
 const WA_GRUPOS=[['Agendamento',['confirmacao','lembrete_vespera','lembrete_dia','lembrete_extra','remarcado','cancelado','cancelado_serie']],
-  ['Cobrança do clube',['cobranca_antes','cobranca_dia','cobranca_atraso']],
+  ['Clube',['cobranca_antes','cobranca_dia','cobranca_atraso','clube_recusa']],
   ['Respostas automáticas',['resp_confirmou','resp_remarcar','resp_cancelou','resp_cancelar','resp_sair','resp_voltar']],['Teste',['teste']]];
 const WA_VARS_AG=['saudacao','primeiro_nome','nome','dia_semana','data','hora','quando','barbeiro','servicos','valor','barbearia','link','link_horarios'];
 function waVars(tipo){
-  if(/^cobranca_/.test(tipo)) return ['primeiro_nome','nome','plano','valor','vencimento','pagamento','barbearia','link'];
+  if(/^(cobranca_|clube_)/.test(tipo)) return ['primeiro_nome','nome','plano','valor','vencimento','pagamento','barbearia','link'];
   if(tipo==='resp_sair'||tipo==='teste') return ['barbearia'];
   if(tipo==='resp_voltar') return ['primeiro_nome','barbearia'];
   return WA_VARS_AG;
@@ -3505,7 +3623,7 @@ function waSaudacao(){
 }
 // exemplo da prévia dos textos; {valor} é o preço do horário (agendamento) ou a mensalidade (cobrança)
 function waExemplo(tipo,antes){
-  const c=(WA.r&&WA.r.config)||{}, lk=(D.config&&D.config.clube_link_pagamento)||'', cob=/^cobranca_/.test(tipo||'');
+  const c=(WA.r&&WA.r.config)||{}, lk=(D.config&&D.config.clube_link_pagamento)||'', cob=/^(cobranca_|clube_)/.test(tipo||'');
   const su=String(c.site_url||SITE_URL||'').trim();
   const lh=!su? '' : (D.config&&D.config.cliente_area===false)? su : su.includes('?')? su+'&h=exemplo' : su.replace(/\/+$/,'')+'/?h=exemplo';
   const ex={saudacao:waSaudacao(),primeiro_nome:'João',nome:'João Silva',barbearia:(D.config&&D.config.barbearia_nome)||'Demôi Barbearia',dia_semana:'quarta-feira',data:'16/12',hora:'09:00',
@@ -3771,7 +3889,7 @@ function waTextos(){
   $$('#waBody [data-x]').forEach(el=>el.onclick=()=>waEditarTexto(ts.find(t=>t.tipo===el.dataset.x)));
 }
 // aoSalvar: quem abriu (Ajustes) atualiza só a prévia, sem redesenhar o que ainda não foi salvo
-function waEditarTexto(t,aoSalvar){
+function waEditarTexto(t,aoSalvar,acao){
   if(!t) return;
   const ex=waExemplo(t.tipo), vs=waVars(t.tipo);
   const md=modal(t.nome,'<label class="lbl" for="xT">Texto</label><textarea class="inp" id="xT" maxlength="1000" style="min-height:160px">'+esc(t.texto)+'</textarea>'+
@@ -3788,7 +3906,7 @@ function waEditarTexto(t,aoSalvar){
     const desconhecidas=(v.match(/\{(\w+)\}/g)||[]).map(x=>x.slice(1,-1)).filter(x=>!vs.includes(x));
     if(desconhecidas.length&&!(await confirmar('Essas palavras não existem nesta mensagem e vão sair em branco: <b>'+esc(desconhecidas.map(x=>'{'+x+'}').join(' '))+'</b>. Salvar assim mesmo?',[{v:true,t:'Salvar'},{v:false,t:'Voltar',c:'sec'}]))) return;
     const btn=$('#xOk',md.el); ocupado(btn,true,'Salvando…');
-    const x=await adm('wa_salvar',{textos:{[t.tipo]:v}});
+    const x=await adm(acao||'wa_salvar',{textos:{[t.tipo]:v}});
     ocupado(btn,false);
     if(x.ok){ toast(v===''||v===t.padrao?'Texto padrão restaurado.':'Texto salvo.','ok'); md.fechar(); if(aoSalvar) aoSalvar(); else waCarregar(); } else $('#xE',md.el).textContent=msg(x);
   };
@@ -3894,11 +4012,8 @@ function waAjustes(){
       '<label class="chk"><input type="checkbox" id="waCc"'+(c.avisar_cancelado?' checked':'')+'> Avisar quando o horário for desmarcado</label>'+
       f('waU','Link do site (vai no lugar de {link})',c.site_url||'','type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://..."')+
       '<div class="hint">Vale para o que for marcado aqui no sistema novo (site e painel). Horário que só existe no Agenda Serviço não recebe daqui.</div></div></div>'+
-    '<div class="card"><h3>Cobrança do clube</h3><div class="row2">'+f('waBa','Avisar quantos dias antes (0 = não)',c.cobranca_antes,'type="number" min="0" max="15"')+
-      f('waBh','Enviar às',c.cobranca_hora,'type="time" step="300"')+'</div>'+
-      '<label class="chk"><input type="checkbox" id="waBd"'+(c.cobranca_no_dia?' checked':'')+'> Avisar no dia do vencimento</label>'+
-      '<div class="row2">'+f('waBp','Cobrar quantos dias depois (0 = não)',c.cobranca_depois,'type="number" min="0" max="30"')+'</div>'+
-      '<div class="hint">Só para quem tem cobrança <b>Manual</b> no Clube (quem paga pelo Agenda Serviço continua recebendo de lá). O link de pagamento vem de Configurações › Clube.</div></div>'+
+    '<div class="card" id="waCb"><h3>Mensagens do clube</h3><div class="hint" style="margin-top:0">O lembrete de vencimento, as cobranças no dia e depois do vencimento, o horário delas e o aviso de cartão recusado ficam em <b>Clube › Mensagens</b>.</div>'+
+      (pode('clube')?'<div class="acts"><button class="btn sec w" id="waCbIr">'+ico('star')+'Abrir Clube › Mensagens</button></div>':'')+'</div>'+
     '<div class="card"><h3>Respostas do cliente</h3>'+
       '<label class="chk"><input type="checkbox" id="waRs"'+(c.respostas?' checked':'')+'> Responder sozinho quando o cliente mandar 1, 2, 3, SAIR ou VOLTAR</label>'+
       '<label class="chk"><input type="checkbox" id="waRc"'+(c.cancelar_resposta?' checked':'')+'> Quando o cliente responder 3, desmarcar sozinho</label>'+
@@ -3916,6 +4031,7 @@ function waAjustes(){
       const r=await adm('wa',{filtro:WA.filtro}); if(r.ok&&WA.r) WA.r.textos=r.textos; if(rotaAtual==='whatsapp'&&WA.aba==='ajustes') prev(); });
   });
   prev();
+  if(E('#waCbIr')) E('#waCbIr').onclick=()=>{ CB.ver=null; CB.abrir=null; CB.aba='msgs'; location.hash='#clube'; };
   E('#waAOk').onclick=async()=>{
     const er=E('#waAE'); er.textContent='';
     const tels=v('waNT').split(/[\n,;]+/).map(s=>dig(s).replace(/^55(?=\d{10,11}$)/,'')).filter(Boolean);
@@ -3928,7 +4044,7 @@ function waAjustes(){
     const x=await adm('wa_salvar',{teste_telefones:tels,site_url:site,janela_ini:v('waJi'),janela_fim:v('waJf'),intervalo_seg:v('waIv'),limite_dia:v('waLd'),
       confirmacao:E('#waCf').checked,lembrete_vespera:E('#waLv').checked,vespera_hora:v('waVh'),lembrete_min:+v('waLm'),lembrete_extra_min:+v('waLx'),
       avisar_remarcado:E('#waRm').checked,avisar_cancelado:E('#waCc').checked,
-      cobranca_antes:v('waBa'),cobranca_no_dia:E('#waBd').checked,cobranca_depois:v('waBp'),cobranca_hora:v('waBh'),respostas:E('#waRs').checked,cancelar_resposta:E('#waRc').checked});
+      respostas:E('#waRs').checked,cancelar_resposta:E('#waRc').checked});
     ocupado(btn,false);
     if(x.ok){ toast('Ajustes do WhatsApp salvos.','ok'); waCarregar(); } else er.textContent=msg(x);
   };
