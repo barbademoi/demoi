@@ -2495,7 +2495,8 @@ language sql stable set search_path = public as $$
         'servicos', coalesce(ag_n_servicos(a.id), ''), 'total', a.total, 'a_receber', a.a_receber,
         'dias', ag_hoje() - a.data, 'obs', a.obs,
         'cobranca', (select jsonb_build_object('em', s.criado_em, 'status', s.status, 'enviado_em', s.enviado_em,
-                              'qtd', (select count(*) from ag_wa_saida s2 where s2.ref_id = a.id and s2.tipo = 'cobranca_comanda'))
+                              'qtd', (select count(*) from ag_wa_saida s2 where s2.ref_id = a.id and s2.tipo = 'cobranca_comanda'
+                                       and s2.texto not like '000201%'))   -- o Pix copia e cola vai junto, não conta como outra cobrança
                        from ag_wa_saida s where s.ref_id = a.id and s.tipo = 'cobranca_comanda' order by s.id desc limit 1))
         order by a.data desc, a.inicio desc)
       from (select * from base order by data desc, inicio desc limit 300) a), '[]'::jsonb)) $$;

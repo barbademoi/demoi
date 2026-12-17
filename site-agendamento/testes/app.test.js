@@ -724,6 +724,99 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     });
   }
 
+  // ---------------------------------------------------------------- 025: crédito, "em aberto" e vagas para avulsos
+  {
+    const TEL = '35999990611', TELV = '35999990612';
+    const DUR = (await q('select ag_dur($1,$2) d', [DAVI, CORTE]))[0].d;
+    const PRECO = Number((await q('select ag_preco($1,$2) p', [DAVI, CORTE]))[0].p);
+    const hs = async (data, avulso) => (await m.rpc('ag_horarios_site', { p_barbearia: B, p_barbeiro: DAVI, p_data: data, p_duracao: DUR, p_avulso: avulso })).map(h => String(h).slice(0, 5));
+    let DIA = null;
+    for (let k = 2; k <= 6 && !DIA; k++) { const d = (await q('select (ag_hoje()+$1::int)::text d', [k]))[0].d; if ((await hs(d, true)).length >= 4) DIA = d; }
+    const reais = v => Number(v).toFixed(2).replace('.', ',');
+    const ateHorarios = async (tel) => {
+      await abrir();
+      await page.fill('#tel', tel); await continuar(); await naTela('scrServico');
+      await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+      await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+      await page.waitForSelector('#horarios .hr', { timeout: 12000 });
+      await page.click(`#dias .dia[data-d="${DIA}"]`);
+      await page.waitForFunction(d => { const s = document.querySelector('#dias .dia.sel'); return s && s.dataset.d === d && document.querySelector('#horarios .hr'); }, DIA, { timeout: 12000 });
+    };
+    let CR1 = null, AGC = null;
+    await passo('crédito: o site mostra o crédito e desconta no próximo horário', async () => {
+      if (!DIA) throw new Error('sem dia livre para o Davi');
+      if (!(PRECO > 30)) throw new Error('preço do corte: ' + PRECO);
+      CR1 = (await q(`insert into ag_creditos(barbearia_id, cliente_chave, cliente_nome, cliente_telefone, valor, saldo, expira_em)
+        values ($1, ag_chave($2), 'Cliente Crédito', $2, 30, 30, ag_hoje() + 7) returning id`, [B, TEL]))[0].id;
+      await abrir();
+      await page.fill('#tel', TEL); await continuar(); await naTela('scrServico');
+      await page.waitForSelector('#saud .pagnota.cred', { timeout: 8000 });
+      const nota = await page.textContent('#saud .pagnota.cred');
+      if (!/R\$\s?30,00 de crédito/.test(nota) || !/Vale até/.test(nota)) throw new Error('aviso: ' + nota);
+      await page.close();
+      await ateHorarios(TEL);
+      await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
+      const res = await page.textContent('#resumo'), tot = await page.textContent('#totalVal');
+      if (!/Seu crédito/.test(res) || !/30,00/.test(res)) throw new Error('resumo: ' + res);
+      if (!tot.includes(reais(PRECO - 30))) throw new Error('total: ' + tot + ' (esperado ' + reais(PRECO - 30) + ')');
+      await espera(300); await page.screenshot({ path: OUT + 'site-credito.png', fullPage: true });
+      await page.fill('#nome', 'Cliente Crédito'); await continuar(); await naTela('scrSucesso');
+      const ok = await page.textContent('#scrSucesso'); if (!/Crédito usado/.test(ok)) throw new Error('sucesso: ' + ok.slice(0, 200));
+      const a = await q("select id, credito_usado::text c, status from ag_agendamentos where cliente_chave=ag_chave($1) and status='confirmado'", [TEL]);
+      if (a.length !== 1 || a[0].c !== '30.00') throw new Error(JSON.stringify(a));
+      AGC = a[0].id;
+      const c = (await q('select saldo::text s, status from ag_creditos where id=$1', [CR1]))[0];
+      if (c.s !== '0.00' || c.status !== 'usado') throw new Error('crédito: ' + JSON.stringify(c));
+      await page.close();
+    });
+    await passo('meus horários: mostra o que está em aberto e o crédito, com o botão Pagar', async () => {
+      if (!AGC) throw new Error('sem o horário do passo anterior');
+      const P = (await q(`insert into ag_agendamentos(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, inicio, fim, duracao_min, status, origem, a_receber)
+        values ($1, $2, 'Cliente Crédito', $3, ag_chave($3), ag_hoje() - 5, '07:00', '07:45', 45, 'concluido', 'painel', 25) returning id`, [B, DAVI, TEL]))[0].id;
+      await q(`insert into ag_agendamento_servicos(agendamento_id, servico_id, nome, duracao_min, preco) values ($1, $2, 'Corte de cabelo', 45, 40)`, [P, CORTE]);
+      await q(`insert into ag_creditos(barbearia_id, cliente_chave, cliente_nome, cliente_telefone, valor, saldo, expira_em)
+        values ($1, ag_chave($2), 'Cliente Crédito', $2, 15, 15, ag_hoje() + 7)`, [B, TEL]);
+      const antes = (await q('select ativo from ag_pag_config where barbearia_id=$1', [B]))[0];
+      await q('update ag_pag_config set ativo=true where barbearia_id=$1', [B]);
+      const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
+      try {
+        if (!(await q('select ag_pag_on($1) v', [B]))[0].v) throw new Error('pagamento online não ligou no banco de teste');
+        const tok = (await q('select ag_cli_link_token(a) t from ag_agendamentos a where id=$1', [AGC]))[0].t;
+        await abrir(c2); await page.goto(HOST + '?h=' + tok); await naTela('scrCli');
+        await page.waitForSelector('#cliClube .pagnota.rec', { timeout: 8000 });
+        const rec = await page.textContent('#cliClube .pagnota.rec');
+        if (!/Em aberto: R\$\s?25,00/.test(rec)) throw new Error('em aberto: ' + rec);
+        if (!(await page.$(`#cliClube [data-rec="${P}"]`))) throw new Error('sem o botão Pagar');
+        const cred = await page.textContent('#cliClube .pagnota.cred');
+        if (!/R\$\s?15,00 de crédito/.test(cred)) throw new Error('crédito: ' + cred);
+        const tagc = await page.textContent(`#cliLista .ag[data-id="${AGC}"]`);
+        if (!/Crédito R\$\s?30,00/.test(tagc)) throw new Error('cartão sem o crédito usado: ' + tagc.slice(0, 160));
+        await espera(300); await page.screenshot({ path: OUT + 'site-em-aberto.png', fullPage: true });
+        await page.close();
+      } finally {
+        await c2.close();
+        await q('update ag_pag_config set ativo=$2 where barbearia_id=$1', [B, !!(antes && antes.ativo)]);
+      }
+    });
+    await passo('vaga a mais "site para avulsos": aparece para avulso e não para o clube', async () => {
+      if (!DIA) throw new Error('sem dia livre para o Davi');
+      const fech = (await q("select max(fim) f from ag_janelas($1,$2,$3::date,'site')", [B, DAVI, DIA]))[0].f;
+      const hm = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+      if (!(fech > 0 && fech + 60 < 24 * 60)) throw new Error('fechamento: ' + fech);
+      const V = (await q(`insert into ag_vagas(barbearia_id, barbeiro_id, data, inicio, fim, visivel, obs)
+        values ($1, $2, $3::date, $4::time, $5::time, 'avulso', 'teste site') returning id`, [B, DAVI, DIA, hm(fech), hm(fech + 60)]))[0].id;
+      try {
+        const clube = await hs(DIA, false), avulso = await hs(DIA, true);
+        if (clube.some(h => h >= hm(fech))) throw new Error('clube vê a vaga: ' + clube.slice(-4).join(' '));
+        if (!avulso.includes(hm(fech)) || !avulso.includes(hm(fech + 15)) || avulso.includes(hm(fech + 30))) throw new Error('avulso: ' + avulso.slice(-6).join(' '));
+        await ateHorarios(TELV);
+        const tela = await page.$$eval('#horarios .hr', b => b.map(x => x.dataset.h));
+        if (!tela.includes(hm(fech)) || !tela.includes(hm(fech + 15)) || tela.includes(hm(fech + 30))) throw new Error('na tela: ' + tela.slice(-6).join(' '));
+        await page.close();
+      } finally { await q('delete from ag_vagas where id=$1', [V]); }
+    });
+  }
+
   await browser.close();
   console.log(R.map(r => r.join(' | ')).join('\n'));
   console.log('\nRESULTADO: ' + R.filter(r => r[0] === 'ok').length + ' ok / ' + R.filter(r => r[0] !== 'ok').length + ' falhas');
