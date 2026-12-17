@@ -94,6 +94,10 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
   });
   await passo('avulso: tocar em hoje mostra "sem horários" + fila, sem pular sozinho', async () => {
     await page.click(`#dias .dia[data-d="${HOJE}"]`); await page.waitForSelector('#irFila');
+    // aviso grande: sem horário nesse dia (com outro profissional ou ninguém), com a fila de espera
+    await page.waitForSelector('#pop:not([hidden])', { timeout: 12000 });
+    if (!/Sem horário/i.test(await page.textContent('#popT'))) throw new Error('aviso: ' + await page.textContent('#popT'));
+    await page.click('#popB .btn:has-text("Escolher outro dia")'); await page.waitForSelector('#pop', { state: 'hidden' });
     const sel = await page.$eval('#dias .dia.sel', e => e.dataset.d); if (sel !== HOJE) throw new Error('pulou para ' + sel);
     await page.click(`#dias .dia[data-d="${D2}"]`); await page.waitForSelector('#horarios .hr');
   });
@@ -148,7 +152,20 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     await page.waitForSelector('#horarios .hr'); await page.click('#horarios .hr:last-child'); await continuar(); await naTela('scrConfirmar');
     await page.click('#btn'); await page.waitForFunction(() => document.querySelector('#confErr').textContent.length > 3);
     const t = await page.textContent('#confErr'); if (!/Clube marcados/.test(t)) throw new Error(t);
+    await page.waitForSelector('#pop:not([hidden])');
+    if (!/Você já tem 2 horários marcados/.test(await page.textContent('#popT'))) throw new Error('aviso: ' + await page.textContent('#popT'));
+    await page.click('#popB .btn:has-text("Entendi")'); await page.waitForSelector('#pop', { state: 'hidden' });
     const n = await q("select count(*)::int n from ag_agendamentos where cliente_chave=ag_chave('35900000002') and status='confirmado'"); if (n[0].n !== 2) throw new Error('n=' + n[0].n);
+  });
+  await passo('clube: com 2 horários marcados, o aviso grande aparece logo depois do telefone', async () => {
+    await page.close(); await abrir();
+    await page.fill('#tel', '35900000002'); await continuar();
+    await page.waitForSelector('#pop:not([hidden])', { timeout: 8000 });
+    const tt = await page.textContent('#popT'), x = await page.textContent('#popX');
+    if (!/Você já tem 2 horários marcados/.test(tt) || !/Quando for atendido no mais próximo/.test(x)) throw new Error('aviso: ' + tt + ' / ' + x);
+    await page.screenshot({ path: OUT+'app-clube-limite.png' });
+    await page.click('#popB .btn:has-text("Entendi")'); await page.waitForSelector('#pop', { state: 'hidden' });
+    if ((await page.evaluate(() => document.querySelector('.screen.active').id)) !== 'scrTel') throw new Error('saiu da tela do telefone');
   });
   await page.close();
 
@@ -157,7 +174,12 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     await page.fill('#tel', '35999990202'); await continuar(); await naTela('scrServico');
     await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
     await page.click(`#barbLista .barber[data-id="${RANGEL}"]`); await continuar(); await naTela('scrHorario');
-    await page.waitForSelector('#irFila', { timeout: 12000 }); await page.click('#irFila'); await naTela('scrFila');
+    await page.waitForSelector('#irFila', { timeout: 12000 });
+    // aviso grande: o Rangel não tem horário nos próximos dias; a fila dele fica a um toque
+    await page.waitForSelector('#pop:not([hidden])', { timeout: 12000 });
+    if (!/Sem horário/i.test(await page.textContent('#popT'))) throw new Error('aviso: ' + await page.textContent('#popT'));
+    await page.screenshot({ path: OUT+'app-sem-horario-aviso.png' });
+    await page.click('#popB .btn:has-text("fila")'); await naTela('scrFila');
     for (const s of ['#filaDias .dia', '#filaHoras .op', '#filaHoraCerta', '#filaServico', '#filaBarbs .pill', '#filaNome']) if (!(await page.isVisible(s))) throw new Error('faltou ' + s);
     const viu = await page.$eval('#dias .dia.sel', e => e.dataset.d), dsel = await page.$eval('#filaDias .dia.sel', e => e.dataset.d);
     if (dsel !== viu) throw new Error('o dia não veio marcado: ' + dsel + ' (estava vendo ' + viu + ')');
@@ -189,11 +211,56 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     await page.waitForFunction(() => /Sem horários/.test(document.querySelector('#horWrap').textContent), null, { timeout: 12000 });
     // o site guardou a config antiga (fila ligada): o servidor recusa e o site avisa
     try {
-      const temBotao = await page.$('#irFila');
-      if (temBotao) { await page.click('#irFila'); await naTela('scrFila'); await page.click('#filaHoras .op[data-h="qualquer"]');
+      await page.waitForSelector('#pop:not([hidden])', { timeout: 12000 });
+      const temBotao = await page.$('#popB .btn:has-text("fila")');
+      if (temBotao) { await temBotao.click(); await naTela('scrFila'); await page.click('#filaHoras .op[data-h="qualquer"]');
         await page.click('#btn'); await page.waitForFunction(() => /fechada/.test(document.querySelector('#filaErr').textContent), null, { timeout: 5000 }).catch(() => {});
         const t = await page.textContent('#filaErr'); if (!/fechada/.test(t)) throw new Error(t); }
     } finally { await q('update ag_config set fila_ativa=true'); }
+  });
+  await page.close();
+
+  await q('update ag_servicos set sem_tempo = true, desconto_clube = 10 where id = $1', [SOBR]);
+  await abrir();
+  await passo('clube: Sobrancelha "sem tempo extra" e com desconto de membro', async () => {
+    try {
+      await page.fill('#tel', '35900000001'); await continuar(); await naTela('scrServico');
+      const card = await page.textContent(`#addLista .card[data-id="${SOBR}"]`);
+      if (!/sem tempo extra/.test(card) || !/membro −10%/.test(card) || !/9,00/.test(card)) throw new Error('cartão: ' + card);
+      const principal = await page.$eval('#servLista .card', e => e.dataset.id);
+      await page.click(`#servLista .card[data-id="${principal}"]`); await page.click(`#addLista .card[data-id="${SOBR}"]`); await continuar(); await naTela('scrBarbeiro');
+      await page.click('#barbLista .barber'); await continuar(); await naTela('scrHorario');
+      await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
+      const dur = (await q('select duracao_min from ag_servicos where id = $1', [principal]))[0].duracao_min;
+      const resumo = await page.textContent('#resumo'), total = await page.textContent('#totalVal');
+      if (!resumo.includes('Duração' + dur + ' min')) throw new Error('resumo: ' + resumo);
+      if (!/9,00/.test(total)) throw new Error('total: ' + total);
+      await continuar(); await naTela('scrSucesso');
+      const a = await q("select a.duracao_min, a.total::text t, s.preco::text p from ag_agendamentos a join ag_agendamento_servicos s on s.agendamento_id = a.id and s.servico_id = $1 where a.cliente_chave = ag_chave('35900000001') and a.status = 'confirmado'", [SOBR]);
+      if (a.length !== 1 || a[0].duracao_min !== dur || Number(a[0].p) !== 9) throw new Error(JSON.stringify(a));
+    } finally { await q('update ag_servicos set sem_tempo = false, desconto_clube = 0 where id = $1', [SOBR]); }
+  });
+  await page.close();
+
+  await abrir();
+  await passo('sem horário com o profissional: o aviso oferece outro profissional, que abre no mesmo dia', async () => {
+    await page.fill('#tel', '35999990204'); await continuar(); await naTela('scrServico');
+    await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+    await page.click(`#barbLista .barber[data-id="${RANGEL}"]`); await continuar(); await naTela('scrHorario');
+    await page.waitForSelector('#pop:not([hidden])', { timeout: 12000 });
+    await page.click('#popB .btn:has-text("Escolher outro dia")'); await page.waitForSelector('#pop', { state: 'hidden' });
+    await page.click(`#dias .dia[data-d="${D2}"]`);
+    await page.waitForSelector('#popB .btn:has-text("Ver outro profissional")', { timeout: 12000 });
+    const x = await page.textContent('#popX'); if (!/Rangel/.test(x) || !/Davi/.test(x)) throw new Error('aviso: ' + x);
+    await page.screenshot({ path: OUT+'app-sem-horario-outro.png' });
+    await page.click('#popB .btn:has-text("Ver outro profissional")'); await naTela('scrBarbeiro');
+    if (await page.isVisible('#pop')) throw new Error('o aviso continuou aberto');
+    const dv = await page.$eval(`#barbLista .barber[data-id="${DAVI}"] .bd`, e => e.className + ' | ' + e.textContent);
+    if (!/\bok\b/.test(dv) || !/Tem horário/.test(dv)) throw new Error('Davi: ' + dv);
+    const rg = await page.$eval(`#barbLista .barber[data-id="${RANGEL}"] .bd`, e => e.textContent); if (!/Sem horário/.test(rg)) throw new Error('Rangel: ' + rg);
+    await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+    await page.waitForSelector('#horarios .hr', { timeout: 12000 });
+    const sel = await page.$eval('#dias .dia.sel', e => e.dataset.d); if (sel !== D2) throw new Error('abriu em ' + sel + ', esperado ' + D2);
   });
   await page.close();
 
@@ -397,7 +464,14 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     if (atr) throw new Error('continua em atraso: ' + JSON.stringify(atr));
     const k = (await q('select tipo, status, valor::text v from ag_checkouts where id::text=$1', [kid]))[0];
     if (!k || k.tipo !== 'cobranca' || k.status !== 'pago' || k.v !== v) throw new Error('pagamento: ' + JSON.stringify(k));
-    await page.click('#btn'); await naTela('scrServico', 10000);
+    // o Rui já tem 2 horários do clube (passos do atraso): pago, o site avisa do limite em vez de abrir os serviços
+    await page.click('#btn'); await page.waitForSelector('#pop:not([hidden])', { timeout: 10000 });
+    if (!/Você já tem 2 horários marcados/.test(await page.textContent('#popT'))) throw new Error('aviso: ' + await page.textContent('#popT'));
+    await page.click('#popB .btn:has-text("Entendi")'); await page.waitForSelector('#pop', { state: 'hidden' });
+    if ((await page.evaluate(() => document.querySelector('.screen.active').id)) !== 'scrTel') throw new Error('saiu da tela do telefone');
+    // atendido no mais próximo (aqui: um deles desmarcado), segue para o horário
+    await q("update ag_agendamentos set status='cancelado' where id=(select id from ag_agendamentos where cliente_chave=ag_chave('35999990301') and status='confirmado' order by criado_em desc limit 1)");
+    await continuar(); await naTela('scrServico', 10000);
     if (await page.$('#servPagar')) throw new Error('ainda pede a mensalidade');
   });
   await page.close();

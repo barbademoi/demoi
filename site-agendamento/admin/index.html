@@ -921,7 +921,8 @@ $$('#lQuem button').forEach(b=>b.onclick=()=>{ lqSet(b.dataset.q); (b.dataset.q=
 lqSet(LQ);
 async function entrar(){
   const pin=$('#pin').value.trim(); const b=$('#btnEntrar'); $('#loginErr').textContent='';
-  const usu=LQ==='equipe'?$('#lUsu').value.trim().toLowerCase():'';
+  // WhatsApp vai só com os números (o servidor acha o usuário pelo DDD + 8 últimos); usuário antigo vai como foi digitado
+  const usuV=$('#lUsu').value.trim(), usu=LQ==='equipe'?(/^[\d\s()+.-]+$/.test(usuV)?dig(usuV):usuV.toLowerCase()):'';
   if(LQ==='equipe'&&!usu){ $('#loginErr').textContent='Digite seu WhatsApp.'; return; }
   if(!pin){ $('#loginErr').textContent='Digite a senha.'; return; }
   ocupado(b,true,'Entrando…');

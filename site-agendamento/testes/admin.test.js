@@ -165,9 +165,16 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const g = await q("select status, cancelado_por from ag_agendamentos where cliente_nome='Teste Ponta'");
         if (g[0].status !== 'cancelado' || g[0].cancelado_por !== 'cliente') throw new Error(JSON.stringify(g[0]));
       });
-      await passo('clube: assinante marca Cabelo Clube (preço 0, tag Clube)', async () => {
+      await passo('clube: assinante escolhido pela sugestão do nome marca Cabelo Clube (plano primeiro, preço 0, tag Clube)', async () => {
         await page.click(`.slot[data-b="${CAIQUE}"][data-livre="09:00"]`); await page.click('#aAg');
-        await page.fill('#fTel', '35900000002'); await page.waitForFunction(() => /Clube/.test(document.querySelector('#fCli').textContent), null, { timeout: 4000 });
+        await page.fill('#fNome', 'Cliente Teste'); await page.waitForSelector('#fSugN .sgi:has-text("90000-0002")');
+        if (!/Clube/.test(await page.textContent('#fSugN .sgi:has-text("90000-0002")'))) throw new Error('a sugestão não mostra que é do clube');
+        await page.click('#fSugN .sgi:has-text("90000-0002")');
+        await page.waitForFunction(() => /Clube/.test(document.querySelector('#fCli').textContent), null, { timeout: 4000 });
+        if (!/90000-0002/.test(await page.inputValue('#fTel'))) throw new Error('não preencheu o telefone: ' + await page.inputValue('#fTel'));
+        if ((await page.inputValue('#fNome')) !== 'Cliente Teste 2') throw new Error('nome: ' + await page.inputValue('#fNome'));
+        const grupos = await page.$$eval('#fServs .pkh', els => els.map(e => e.textContent));
+        if (!/^Plano/.test(grupos[0] || '')) throw new Error('o plano deveria vir primeiro: ' + grupos.join(' | '));
         await page.check(`#fServs input[data-s="${CABCLUBE}"]`);
         await page.click('#fOk'); await toast(/Agendado/); await semModal();
         await page.waitForSelector(`.ev.conf .tag.clube`);
@@ -459,11 +466,25 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.fill('#vN', 'Luzes Teste'); await page.fill('#vD', '90'); await page.fill('#vP', '120,00'); await page.click('#vOk'); await toast(/Serviço salvo/);
         const s = await q("select preco::text p, duracao_min from ag_servicos where nome='Luzes Teste'"); if (s[0].p !== '120.00' || s[0].duracao_min !== 90) throw new Error(JSON.stringify(s[0]));
       });
-      await passo('profissional: Davi não faz Luzes, Caique faz em 60 min', async () => {
-        await page.goto(HOST + '#profissionais'); await page.click(`#main [data-b="${DAVI}"]`);
+      await passo('serviço: adicional que não ocupa tempo e desconto de membro', async () => {
+        await page.goto(HOST + '#servicos'); await page.click('#topActs .icobtn');
+        await page.fill('#vN', 'Sobrancelha Teste'); await page.fill('#vD', '15'); await page.fill('#vP', '20,00');
+        if (await page.isVisible('#vStW')) throw new Error('"Não ocupa tempo" apareceu num serviço avulso');
+        await page.selectOption('#vT', 'adicional'); await page.check('#vSt');
+        await page.fill('#vDc', '101'); await page.click('#vOk');
+        await page.waitForFunction(() => /0 a 100/.test(document.querySelector('.ov #vE').textContent));
+        await page.fill('#vDc', '10'); await page.click('#vOk'); await toast(/Serviço salvo/); await semModal();
+        const s = await q("select sem_tempo, desconto_clube::text d from ag_servicos where nome='Sobrancelha Teste'");
+        if (!s[0].sem_tempo || s[0].d !== '10.00') throw new Error(JSON.stringify(s[0]));
+        const t = await page.textContent('#main [data-s="' + (await q("select id from ag_servicos where nome='Sobrancelha Teste'"))[0].id + '"]');
+        if (!/Não ocupa tempo/.test(t) || !/Membro −10%/.test(t)) throw new Error('lista: ' + t);
+        await q("update ag_servicos set ativo = false where nome = 'Sobrancelha Teste'");   // não muda os passos seguintes
+      });
+      await passo('profissional: Davi não faz Luzes, Caique faz em 60 min (ficha, aba Serviços)', async () => {
+        await page.goto(HOST + '#profissionais'); await page.click(`#pfL [data-b="${DAVI}"]`);
         const sid = (await q("select id from ag_servicos where nome='Luzes Teste'"))[0].id;
-        await page.uncheck(`[data-faz="${sid}"]`); await page.click('#bOk'); await toast(/Profissional salvo/); await semModal();
-        await page.click(`#main [data-b="${CAIQUE}"]`); await page.fill(`[data-dur="${sid}"]`, '60'); await page.click('#bOk'); await toast(/Profissional salvo/);
+        await page.click('#pfTabs [data-a="sv"]'); await page.uncheck(`[data-faz="${sid}"]`); await page.click('#pfOk'); await toast(/Profissional salvo/);
+        await page.click(`#pfL [data-b="${CAIQUE}"]`); await page.click('#pfTabs [data-a="sv"]'); await page.fill(`[data-dur="${sid}"]`, '60'); await page.click('#pfOk'); await toast(/Profissional salvo/);
         const r = await q('select barbeiro_id, faz, duracao_min from ag_barbeiro_servico where servico_id=$1', [sid]);
         const d = r.find(x => x.barbeiro_id === DAVI), c = r.find(x => x.barbeiro_id === CAIQUE);
         if (!d || d.faz !== false || !c || c.duracao_min !== 60) throw new Error(JSON.stringify(r));
@@ -481,6 +502,29 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click(`#fuR [data-r="${ze}"]`); await page.click('#fuOk'); await confirma(0); await toast(/Horário salvo/);
         const h = await q("select b.nome, to_char(h.fim,'HH24:MI') f from ag_horarios h join ag_barbeiros b on b.id=h.barbeiro_id where h.dow=6 and b.id in ($1,$2)", [DAVI, ze]);
         if (h.length !== 2 || h.some(x => x.f !== '13:00')) throw new Error(JSON.stringify(h));
+      });
+      await passo('profissional: novo, com WhatsApp e "Aplicar a todos" (segunda a sexta)', async () => {
+        await page.goto(HOST + '#profissionais'); await page.click('#fabPf'); await page.waitForSelector('#bN');
+        await page.fill('#bN', 'Novato Teste'); await page.fill('#bT', '359999901');
+        await page.click('#pfOk'); await page.waitForFunction(() => /WhatsApp do profissional inválido/.test(document.querySelector('#pfE').textContent));
+        await page.fill('#bT', '35999990122');
+        if ((await page.inputValue('#bT')) !== '(35) 99999-0122') throw new Error('máscara: ' + await page.inputValue('#bT'));
+        await page.click('#pfTabs [data-a="hor"]'); await page.waitForSelector('#pfH .diaH');
+        // segunda: deixa só um intervalo, 09:00–18:00
+        for (let i = 0; i < 4; i++){ const xs = await (await page.$$('#pfH .diaH'))[0].$$('[data-x]'); if (xs.length <= 1) break; await xs[xs.length - 1].click(); }
+        const seg = (await page.$$('#pfH .diaH'))[0]; const ins = await seg.$$('input[type=time]');
+        await ins[0].fill('09:00'); await ins[0].dispatchEvent('change'); await ins[1].fill('18:00'); await ins[1].dispatchEvent('change');
+        await (await page.$$('#pfH .diaH'))[0].$eval('[data-todos]', b => b.click());
+        await page.waitForSelector('.ov:has-text("Aplicar a todos os dias")'); await confirma(1); await toast(/copiado/);
+        const dias = await page.$$eval('#pfH .diaH', els => els.map(e => [...e.querySelectorAll('input[type=time]')].map(x => x.value).join('-')));
+        if (dias.slice(0, 5).some(d => d !== '09:00-18:00')) throw new Error('segunda a sexta: ' + dias.join(' | '));
+        await page.click('#pfOk'); await toast(/Profissional criado/);
+        const b = await q("select id, telefone from ag_barbeiros where nome = 'Novato Teste'");
+        if (b.length !== 1 || !/99990122$/.test((b[0].telefone || '').replace(/\D/g, ''))) throw new Error(JSON.stringify(b));
+        const hs = await q("select dow, to_char(inicio,'HH24:MI') i, to_char(fim,'HH24:MI') f from ag_horarios where barbeiro_id = $1 and dow between 1 and 5 order by dow", [b[0].id]);
+        if (hs.length !== 5 || hs.some(x => x.i !== '09:00' || x.f !== '18:00')) throw new Error(JSON.stringify(hs));
+        if (!/Sem acesso ao painel/.test(await page.textContent(`#pfL [data-b="${b[0].id}"]`))) throw new Error('lista sem a etiqueta de acesso');
+        await q('update ag_barbeiros set ativo = false where id = $1', [b[0].id]);   // não muda as colunas da agenda nos passos seguintes
       });
       const NOVO = (await q("select ag_chave('35999990050') c"))[0].c, BELT = (await q("select ag_chave('35999990061') c"))[0].c;
       // linha da ficha (aba Cobranças) cuja etiqueta de situação bate com o texto
@@ -1273,23 +1317,36 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
     page.on('dialog', d => d.dismiss());
     await m.rotear(page); await m.servir(page, HOST, ARQ);
     await page.goto(HOST);
-    await passo('equipe: dono cria o acesso do Davi pela tela Equipe e acessos', async () => {
+    await passo('equipe: dono libera o acesso do Davi na ficha (aba Acesso) e o WhatsApp vira o usuário', async () => {
       await page.fill('#pin', PIN); await page.click('#btnEntrar'); await page.waitForSelector('#app:not([hidden]) .dbar');
-      await page.goto(HOST + '#equipe'); await page.waitForSelector('#eqCp');
-      await page.click('#fabEq'); await page.waitForSelector('#uB');
-      await page.selectOption('#uB', DAVI);
-      if ((await page.inputValue('#uN')) !== 'Davi' || (await page.inputValue('#uL')) !== 'davi') throw new Error('não preencheu nome e usuário');
-      const marcadas = await page.$$eval('.ov [data-p]', els => els.filter(e => e.checked).map(e => e.dataset.p).sort().join(','));
+      const menu = await page.$$eval('#nav a[data-r]', els => els.map(e => e.dataset.r));
+      if (menu.includes('equipe') || !menu.includes('profissionais')) throw new Error('menu do dono: ' + menu.join(','));
+      await page.goto(HOST + '#profissionais'); await page.waitForSelector('#pfCp');
+      if (!/Sem acesso ao painel/.test(await page.textContent(`#pfL [data-b="${DAVI}"]`))) throw new Error('o Davi deveria estar sem acesso');
+      await page.click(`#pfL [data-b="${DAVI}"]`); await page.click('#pfTabs [data-a="ac"]'); await page.check('#pfAc');
+      const marcadas = await page.$$eval('#pfAcB [data-p]', els => els.filter(e => e.checked).map(e => e.dataset.p).sort().join(','));
       if (marcadas !== 'agendar,bloquear,faturamento,finalizar,remarcar') throw new Error('permissões padrão: ' + marcadas);
-      await page.fill('#uS', 'tesoura1');
-      await page.click('#uOk'); await toast(/Acesso criado/);
-      await page.waitForSelector('#main [data-u]');
+      if (!/Coloque o WhatsApp em Dados/.test(await page.textContent('#pfUsu'))) throw new Error('usuário sem WhatsApp: ' + await page.textContent('#pfUsu'));
+      await page.fill('#pfS', 'tesoura1'); await page.click('#pfOk');
+      await page.waitForFunction(() => /coloque o WhatsApp \(ele é o usuário\)/.test(document.querySelector('#pfE').textContent));
+      if (!(await page.isVisible('#bT'))) throw new Error('não voltou para a aba Dados');
+      await page.fill('#bT', '35999990120'); await page.click('#pfTabs [data-a="ac"]');
+      if (!/99999-0120/.test(await page.textContent('#pfUsu'))) throw new Error('usuário: ' + await page.textContent('#pfUsu'));
+      await page.click('#pfOk'); await toast(/Profissional salvo\. Passe o WhatsApp e a senha para Davi/);
+      await page.waitForSelector(`#pfL [data-b="${DAVI}"]`);
+      if (!/Acessa o painel/.test(await page.textContent(`#pfL [data-b="${DAVI}"]`))) throw new Error('a lista não mostra o acesso');
+      const u = await q("select u.login, u.ativo, (select ag_chave('35999990120')) ch from ag_usuarios u where u.barbeiro_id = $1", [DAVI]);
+      if (u.length !== 1 || u[0].login !== u[0].ch || !u[0].ativo) throw new Error(JSON.stringify(u));
     });
-    await passo('equipe: Davi entra pela aba Equipe e o menu mostra só o que ele pode', async () => {
+    await passo('equipe: Davi entra com o WhatsApp pela aba Equipe e o menu mostra só o que ele pode', async () => {
       await page.goto(HOST + '#config'); await page.click('#gSair'); await page.waitForSelector('#login:not([hidden])');
+      await page.evaluate(() => localStorage.setItem('demoi_push_dica', '1'));   // o convite das notificações é testado no bloco das notificações
       await page.click('#lQuem [data-q="equipe"]'); await page.waitForSelector('#lUsu', { state: 'visible' });
-      await page.fill('#lUsu', 'Davi'); await page.fill('#pin', 'errada99'); await page.click('#btnEntrar');
-      await page.waitForFunction(() => /incorretos/.test(document.querySelector('#loginErr').textContent));
+      if (!/WhatsApp/.test(await page.textContent('label[for="lUsu"]'))) throw new Error('o campo não pede o WhatsApp');
+      await page.fill('#lUsu', '35999990120');
+      if ((await page.inputValue('#lUsu')) !== '(35) 99999-0120') throw new Error('máscara: ' + await page.inputValue('#lUsu'));
+      await page.fill('#pin', 'errada99'); await page.click('#btnEntrar');
+      await page.waitForFunction(() => /WhatsApp ou senha incorretos/.test(document.querySelector('#loginErr').textContent));
       await page.fill('#pin', 'tesoura1'); await page.click('#btnEntrar');
       await page.waitForSelector('#app:not([hidden]) .dbar');
       const tok = await page.evaluate(() => localStorage.getItem('demoi_adm_pin'));
@@ -1308,7 +1365,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       await page.screenshot({ path: OUT + 'admin-agenda-equipe.png' });
     });
     await passo('equipe: Davi não abre Configurações nem Clube pelo endereço', async () => {
-      for (const r of ['config', 'clube', 'equipe']){
+      for (const r of ['config', 'clube', 'equipe', 'profissionais']){
         await page.goto(HOST + '#' + r); await espera(250);
         if ((await page.evaluate(() => document.body.dataset.rota)) !== 'agenda') throw new Error('abriu ' + r);
       }
@@ -1331,17 +1388,33 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       let n = 1; for (let i = 0; i < 20 && n; i++){ await espera(150); n = (await q("select count(*)::int n from ag_sessoes where token_hash = encode(extensions.digest($1,'sha256'),'hex')", [tok]))[0].n; }
       if (n) throw new Error('a sessão continuou valendo');
     });
-    await passo('equipe: dono volta pela aba Dono, vê Equipe e acessos e remove o acesso', async () => {
+    await passo('equipe: dono desliga o acesso do Davi na ficha; acesso de recepção é criado e removido', async () => {
       await page.click('#lQuem [data-q="dono"]'); await page.fill('#pin', PIN); await page.click('#btnEntrar');
       await page.waitForSelector('#app:not([hidden]) .dbar');
       const menu = await page.$$eval('#nav a[data-r]', els => els.map(e => e.dataset.r));
-      if (!menu.includes('equipe') || menu.includes('conta')) throw new Error('menu do dono: ' + menu.join(','));
-      await page.goto(HOST + '#equipe'); await page.waitForSelector('#main [data-u]');
+      if (menu.includes('equipe') || menu.includes('conta')) throw new Error('menu do dono: ' + menu.join(','));
+      await page.goto(HOST + '#profissionais'); await page.waitForSelector(`#pfL [data-b="${DAVI}"]`);
       await page.screenshot({ path: OUT + 'admin-equipe.png' });
-      await page.click('#main [data-u]'); await page.waitForSelector('#uRm'); await espera(450);
-      await page.screenshot({ path: OUT + 'admin-equipe-acesso.png' });
-      await page.click('#uRm'); await confirma(0); await toast(/Acesso removido/);
-      if ((await q('select count(*)::int n from ag_usuarios'))[0].n !== 0) throw new Error('o acesso continuou no banco');
+      await page.click(`#pfL [data-b="${DAVI}"]`); await page.click('#pfTabs [data-a="ac"]'); await page.waitForSelector('#pfAc');
+      if (!/Ainda não entrou|Último acesso/.test(await page.textContent('[data-pn="ac"]'))) throw new Error('a aba Acesso não mostra o último acesso');
+      await espera(300); await page.screenshot({ path: OUT + 'admin-equipe-acesso.png' });
+      await page.uncheck('#pfAc'); await page.click('#pfOk'); await toast(/Profissional salvo/);
+      await page.waitForSelector(`#pfL [data-b="${DAVI}"]`);
+      if (!/Acesso desligado/.test(await page.textContent(`#pfL [data-b="${DAVI}"]`))) throw new Error('a lista não mostra o acesso desligado');
+      const u = await q('select ativo from ag_usuarios where barbeiro_id = $1', [DAVI]); if (u.length !== 1 || u[0].ativo) throw new Error(JSON.stringify(u));
+      // acesso de quem não é profissional (recepção): entra com o WhatsApp
+      await page.click('#pfOutro'); await page.waitForSelector('.ov #uN');
+      await page.fill('.ov #uN', 'Recepção Teste'); await page.fill('.ov #uS', 'balcao12'); await page.click('.ov #uOk');
+      await page.waitForFunction(() => /coloque o WhatsApp/.test(document.querySelector('.ov #uE').textContent));
+      await page.fill('.ov #uW', '35999990120'); await page.click('.ov #uOk');
+      await page.waitForFunction(() => /já é o usuário de outro acesso/.test(document.querySelector('.ov #uE').textContent));
+      await page.fill('.ov #uW', '35999990121'); await page.click('.ov #uOk'); await toast(/Acesso criado/); await semModal();
+      await page.waitForSelector('#pfOu [data-u]');
+      if (!/Recepção Teste/.test(await page.textContent('#pfOu'))) throw new Error('outros acessos: ' + await page.textContent('#pfOu'));
+      await page.click('#pfOu [data-u]'); await page.waitForSelector('.ov #uRm'); await espera(450);
+      await page.click('.ov #uRm'); await confirma(0); await toast(/Acesso removido/);
+      if ((await q("select count(*)::int n from ag_usuarios where nome = 'Recepção Teste'"))[0].n !== 0) throw new Error('o acesso da recepção continuou no banco');
+      await q('delete from ag_usuarios where barbeiro_id = $1', [DAVI]);   // as notificações criam o acesso do Davi de novo
     });
     await ctx.close();
   }
@@ -1456,7 +1529,10 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       if (n) throw new Error('"Sair deste aparelho" não tirou o aparelho do dono das notificações');
       await page.click('#lQuem [data-q="equipe"]'); await page.fill('#lUsu', 'davi.push'); await page.fill('#pin', 'tesoura1'); await page.click('#btnEntrar');
       await page.waitForSelector('#app:not([hidden]) .dbar');
-      await page.goto(HOST + '#conta'); await page.waitForSelector('#cardPush #puOn');
+      // primeira entrada da equipe neste aparelho: convite para ativar as notificações, que leva a Minha conta
+      await page.waitForSelector('.ov:has-text("Notificações no celular")'); await confirma(0); await semModal();
+      await ate(() => document.body.dataset.rota === 'conta', 'o convite não abriu Minha conta');
+      await page.waitForSelector('#cardPush #puOn');
       if (!(await page.$('#cardAvisos'))) throw new Error('os avisos do painel não aparecem em Minha conta');
       await page.click('#puOn'); await toast(/Notificações ligadas/); await page.waitForSelector('#cardPush [data-pt="novo"]');
       const tipos = await page.$$eval('#cardPush [data-pt]', els => els.map(e => e.dataset.pt).join(','));
