@@ -299,8 +299,26 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   horário só e editar continuam como antes. No painel, o horário livre abre
   direto o agendamento, com "Bloquear horário" (bloqueio rápido e "Mais opções
   de bloqueio") no topo.
+- `028_mensagens_clube.sql` — **mensagens do clube**. Clube › Mensagens (ação
+  `clube_msgs` para ler: quem cuida do clube ou das Configurações;
+  `clube_msgs_salvar` para salvar: quem mexe nas Configurações) junta o que já
+  existia em `ag_wa_config.cobranca_*`: lembrete de vencimento X dias antes
+  (0 a 15; 0 desliga), cobrança no dia (liga/desliga), cobrança X dias depois do
+  vencimento (0 a 30) e o horário de envio, que precisa ficar dentro do horário
+  do WhatsApp (motivo `cobranca_hora_janela`), mais os textos das 4 mensagens do
+  clube (vazio ou igual ao padrão volta ao padrão). Saem sozinhas só para quem
+  tem cobrança manual (`ag_wa_cobrancas`, sem mudança); quem paga pelo Agenda
+  Serviço recebe as de lá. Mensagem nova `clube_recusa` (cartão recusado):
+  `ag_x_clube_aviso` (ação `clube_aviso`, quem cuida do clube) mostra a prévia
+  com os dados do assinante (`ag_clube_aviso_vars`: plano, valor e vencimento da
+  última mensalidade, link de pagamento) e o que impede de sair (assinante
+  inativo, telefone inválido, WhatsApp desligado, modo de teste, pediu SAIR, já
+  mandada hoje); com `enviar`, põe na fila do WhatsApp automático para o
+  telefone do titular, no máximo uma por dia (`unico` = `clube_recusa:chave:dia`).
+  No painel: aba Mensagens no Clube e botão "Cartão recusado" na ficha do
+  assinante; os Ajustes do WhatsApp apontam para lá.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026 e 027 em 17/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027 e 028 em 17/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -459,19 +477,20 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 026 e roda:
-1416 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 028 e roda:
+1449 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
 pagamentos online, quem paga a taxa do cartão, "Meus horários" do cliente,
 notificações no celular, profissionais, vagas a mais, crédito, a receber, um
-serviço do clube por horário e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
+serviço do clube por horário, ordem dos serviços, várias vagas de uma vez,
+mensagens do clube, cartão recusado e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
 `teste_ag_pagamento.mjs`), 38 da função `ag-push` (com um serviço de push de
 mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
-conferida, `teste_ag_push.mjs`), 24 do receptor `sw.js` (`teste_sw.mjs`), 122
+conferida, `teste_ag_push.mjs`), 24 do receptor `sw.js` (`teste_sw.mjs`), 129
 passos do painel no navegador (o navegador de mentira simula a inscrição) e 42
-do site (17/12/2026, depois da 026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+do site (17/12/2026, depois da 028: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
@@ -774,6 +793,26 @@ site 42 (0 falhas). Painel `dpl_CRcTcvhHTVQpJjMDc1cso75xUJJx` (9/9 iguais) e
 site `dpl_4dv4NBDEyxWMvTC1uikYso3AjoLf` (16/16 iguais) publicados, já em
 painel. e agendar.demoibarbearia.com.br.
 
+## Testado no banco real (17/12/2026, depois da 028)
+`ag_028_mensagens_clube` numa chamada só. Antes: banco real = um banco montado
+do zero com os arquivos até a 027 (1103 objetos). Depois: banco real = um banco
+montado do zero com os arquivos até a 028 (1107 objetos: as 4 funções novas;
+mesmas 36 funções liberadas; as novas fechadas para o público e com search_path
+fixo). Rodar a 028 duas vezes dá o mesmo resultado. Teste no banco real que
+desfaz tudo no fim: Clube › Mensagens lida (4 textos, nenhum mudado); horário
+25:00, 20 dias antes, horário no fim do horário de envio do WhatsApp e "no dia"
+que não é sim/não recusados (`cobranca_hora`, `cobranca_antes`,
+`cobranca_hora_janela`, `cobranca_no_dia`); dias gravados e relidos (5 e 7);
+assinante de mentira com telefone falso: prévia do cartão recusado com o valor
+certo e sem palavra por trocar (com o WhatsApp ligado e sem bloqueio, o envio
+para o número de mentira foi pulado de propósito); assinante que não existe
+recusado (`assinante`); permissões da equipe certas (sem nada: nenhuma; clube:
+ler e cartão recusado; Configurações: ler e salvar). Conferido depois: nada
+gravado e as configurações como estavam. Advisors: nada novo. Testes: banco 22
+grupos ok (1449 verificações), ag-pagamento 63, ag-push 38, sw.js 24, painel
+129, site 42 (0 falhas). Painel `dpl_2QXoywJeSBosGh5UQ7eVTTfzQjGW` (9/9 iguais)
+publicado, já em painel.demoibarbearia.com.br; o site não mudou.
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -851,6 +890,11 @@ painel. e agendar.demoibarbearia.com.br.
   de serviço chama; a lista de funções que a chave pública chama não mudou.
 - 17/12/2026 (027): nenhum aviso novo. `ag_x_servicos_ordem` é só do painel
   (passa por `ag_adm`), fechada para a chave pública.
+- 17/12/2026 (028): nenhum aviso novo. As 4 funções novas (`ag_clube_aviso_vars`,
+  `ag_x_clube_msgs`, `ag_x_clube_msgs_salvar`, `ag_x_clube_aviso`) são só do
+  painel (passam por `ag_adm`), fechadas para a chave pública. A leitura de
+  Clube › Mensagens não devolve nada da conexão do WhatsApp além de "conectado",
+  "ligado" e "modo de teste".
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
