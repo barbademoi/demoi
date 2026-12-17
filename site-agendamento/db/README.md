@@ -240,8 +240,23 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   chave com `ag_pag_chave_api` (só a chave de serviço chama, e só para um link
   "criando" com regra). `ag_adm_permite_extra` foi recriada a partir da versão da
   021 (mantém as ações da 020 e da 021) com a trava da chave.
+- `024_profissionais.sql` — **ficha do profissional, desconto de membro e
+  sugestão de clientes**. Profissionais: a ficha de cada um salva dados,
+  serviços, horário de trabalho e o acesso ao painel de uma vez
+  (`profissional_salvar`); o usuário de quem tem acesso é o WhatsApp do cadastro
+  (guardado como DDD + 8 últimos: entra com ou sem o 9; quem tem usuário antigo
+  continua entrando com ele). Adicional "não ocupa tempo" (`ag_servicos.sem_tempo`,
+  `ag_dur` = 0). Desconto de membro: `desconto_clube` (%) em cada serviço e
+  produto, para quem tem plano ativo e a mensalidade em dia (ou também em atraso,
+  com `ag_config.desconto_clube_atraso`); entra no preço ao marcar (site e
+  painel), ao acrescentar serviço na comanda e ao trocar de profissional.
+  `cli_sugerir`: até 8 clientes ao digitar nome ou número no agendamento, com
+  quem é do clube e os serviços do plano. Site: `ag_reconhecer` diz se o
+  assinante já está no limite de horários do clube (só sim ou não) e se tem
+  desconto; `ag_livres_dia` (pública, como `ag_horarios_livres`) diz quantos
+  horários livres cada profissional tem no dia, para o popup da fila.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022 e 023 em 17/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023 e 024 em 17/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -646,6 +661,20 @@ versão 2 publicada (sem login do Supabase, como antes) e conferida arquivo por
 arquivo; painel `dpl_AtB4Vn8LhVpYqRqXwe38MmEQBPnJ` publicado (9/9 iguais), já em
 painel.demoibarbearia.com.br. Advisors: só o aviso esperado de `ag_pag_chave`
 "RLS sem policy" (proposital).
+
+## Testado no banco real (17/12/2026, depois da 024)
+Instalada como `ag_024_profissionais`. Impressão digital antes = a do local
+depois da 023 (966 objetos, 34 funções liberadas para a chave pública); depois =
+a do local depois da 024 (982 objetos, 35 liberadas: a única nova é
+`ag_livres_dia`, de propósito). Teste desfeito no fim (nada gravado): um número
+que não é do clube sai como não assinante ✓; `ag_livres_dia` responde para os 8
+profissionais do site ✓; `cli_sugerir` responde ✓; nenhum serviço ainda com
+"não ocupa tempo" nem com desconto (o dono liga no painel). Testes antes de
+instalar: banco 1334 ok (18 grupos), ag-pagamento 63, ag-push 38, sw.js 24,
+painel 108, site 39 (0 falhas). Painel `dpl_BPoBYiauZ5Sx7VsZ92nwyLqefFKj` (9/9
+iguais) e site `dpl_3EvXGo8B3yrDTtjS3tQtvyUxH8yG` (16/16 iguais) publicados, já
+em painel. e agendar.demoibarbearia.com.br. Advisors: só o aviso esperado de
+`ag_livres_dia` (função pública do site, devolve só quantos horários livres).
 
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
