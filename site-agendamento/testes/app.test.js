@@ -80,7 +80,7 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     await page.click('#back'); await naTela('scrServico');
   });
   await passo('avulso: Corte + Sobrancelha com Caique mostra preço dele (R$ 55)', async () => {
-    await page.click(`#servLista .card[data-id="${CORTE}"]`); await page.click(`#addLista .card[data-id="${SOBR}"]`);
+    await page.click(`#servLista .card[data-id="${CORTE}"]`); await page.click(`#carTrack .caritem[data-id="${SOBR}"]`);
     await continuar(); await naTela('scrBarbeiro');
     const bp = await page.$eval(`#barbLista .barber[data-id="${CAIQUE}"]`, e => e.textContent); if (!/55,00/.test(bp)) throw new Error(bp);
     const dv = await page.$eval(`#barbLista .barber[data-id="${DAVI}"]`, e => e.textContent); if (/R\$/.test(dv)) throw new Error('Davi com preço: ' + dv);
@@ -228,7 +228,7 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
       const card = await page.textContent(`#addLista .card[data-id="${SOBR}"]`);
       if (!/sem tempo extra/.test(card) || !/membro −10%/.test(card) || !/9,00/.test(card)) throw new Error('cartão: ' + card);
       const principal = await page.$eval('#servLista .card', e => e.dataset.id);
-      await page.click(`#servLista .card[data-id="${principal}"]`); await page.click(`#addLista .card[data-id="${SOBR}"]`); await continuar(); await naTela('scrBarbeiro');
+      await page.click(`#servLista .card[data-id="${principal}"]`); await page.click(`#carTrack .caritem[data-id="${SOBR}"]`); await continuar(); await naTela('scrBarbeiro');
       await page.click('#barbLista .barber'); await continuar(); await naTela('scrHorario');
       await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
       const dur = (await q('select duracao_min from ag_servicos where id = $1', [principal]))[0].duracao_min;
@@ -815,6 +815,91 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
         await page.close();
       } finally { await q('delete from ag_vagas where id=$1', [V]); }
     });
+  }
+
+  // ---------------------------------------------------------------- extras em carrossel e promoção (029)
+  await abrir();
+  await passo('extras: ao escolher o serviço, aparece "Gostaria de adicionar algum serviço extra?" em cima do Continuar e gira sozinho', async () => {
+    await page.fill('#tel', '35999990160'); await continuar(); await naTela('scrServico');
+    if (await page.isVisible('#addCar')) throw new Error('o carrossel apareceu antes de escolher o serviço');
+    if (!(await page.isVisible('#addLista'))) throw new Error('sem a lista de extras antes de escolher');
+    await page.click(`#servLista .card[data-id="${CORTE}"]`);
+    await page.waitForSelector('#addCar', { state: 'visible' }); await espera(450);   // depois da animação de entrada
+    if (!/Gostaria de adicionar algum serviço extra\?/.test(await page.textContent('#addCar'))) throw new Error('título: ' + await page.textContent('#addCar'));
+    if (await page.isVisible('#addLista') || await page.isVisible('#addLbl')) throw new Error('a lista do fim da página continuou aparecendo');
+    const car = await page.$eval('#addCar', e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+    const btn = await page.$eval('#btn', e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+    if (!(car.top >= 0 && car.bottom <= btn.top + 1 && btn.bottom <= 844)) throw new Error('posição: ' + JSON.stringify({ car, btn }));
+    const ids = await page.$$eval('#carTrack .caritem', e => e.map(x => x.dataset.id)); if (!ids.includes(SOBR)) throw new Error('sem a sobrancelha: ' + ids.length);
+    const t = await page.textContent(`#carTrack .caritem[data-id="${SOBR}"]`); if (!/R\$ 10,00/.test(t)) throw new Error('extra: ' + t);
+    await page.screenshot({ path: OUT + 'site-extras.png' });
+    const x0 = await page.$eval('#carTrack', e => e.scrollLeft);
+    await page.waitForFunction(x => document.querySelector('#carTrack').scrollLeft > x + 20, x0, { timeout: 9000 });
+  });
+  await passo('extras: tocar adiciona (para de girar), tocar de novo tira, o X fecha e a lista volta com o extra marcado', async () => {
+    const it = `#carTrack .caritem[data-id="${SOBR}"]`;
+    await page.click(it); await page.waitForSelector(`#carTrack .caritem.sel[data-id="${SOBR}"]`);
+    if (await page.getAttribute(it, 'aria-pressed') !== 'true' || !/Adicionado/.test(await page.textContent(it))) throw new Error('não marcou: ' + await page.textContent(it));
+    await espera(800); const x1 = await page.$eval('#carTrack', e => e.scrollLeft); await espera(4600);
+    if (Math.abs(await page.$eval('#carTrack', e => e.scrollLeft) - x1) > 2) throw new Error('continuou girando depois de escolher');
+    await page.click(it); await page.waitForSelector(`#carTrack .caritem[data-id="${SOBR}"]:not(.sel)`);
+    await page.click(it); await page.waitForSelector(`#carTrack .caritem.sel[data-id="${SOBR}"]`);
+    await page.click('#carX'); await page.waitForSelector('#addCar', { state: 'hidden' });
+    if (!(await page.isVisible(`#addLista .card.sel[data-id="${SOBR}"]`))) throw new Error('a lista não voltou com o extra marcado');
+    await continuar(); await naTela('scrBarbeiro');
+    if (await page.isVisible('#addCar')) throw new Error('o carrossel apareceu fora da tela de serviços');
+    await page.click('#back'); await naTela('scrServico');
+    if (await page.isVisible('#addCar')) throw new Error('voltou a aparecer depois de fechar');
+  });
+  await page.close();
+
+  await q("insert into ag_promocoes(barbearia_id, nome, ativo, dias, precos) values ($1, 'Promoção de segunda a quarta', true, '{1,2,3}', jsonb_build_object($2::text, 30))", [B, CORTE]);
+  try {
+    await abrir();
+    await passo('promoção: o cartão do corte mostra −25%, R$ 30,00 de seg a qua e o preço normal R$ 40,00', async () => {
+      await page.fill('#tel', '35999990161'); await continuar(); await naTela('scrServico');
+      const t = await page.textContent(`#servLista .card[data-id="${CORTE}"]`);
+      if (!/−25%\s*R\$ 30,00 · seg a qua/.test(t) || !/R\$ 40,00/.test(t)) throw new Error('cartão: ' + t);
+      const b = await page.textContent(`#servLista .card[data-id="${BARBA}"]`); if (/promoção/.test(b)) throw new Error('barba com promoção: ' + b);
+      await espera(450); await page.screenshot({ path: OUT + 'site-promo-servicos.png' });
+    });
+    await passo('promoção: só seg, ter e qua têm a marca −25%; no dia, no resumo e no banco o corte sai R$ 30,00', async () => {
+      await page.click(`#servLista .card[data-id="${CORTE}"]`); await page.click('#carX').catch(() => {});
+      await continuar(); await naTela('scrBarbeiro');
+      await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+      await page.waitForSelector('#dias .dia');
+      const marcas = await page.$$eval('#dias .dia', e => e.map(x => [x.dataset.d, x.querySelector('.pmd') ? x.querySelector('.pmd').textContent : '']));
+      const errado = marcas.filter(([d, m]) => (m === '−25%') !== [1, 2, 3].includes(new Date(d + 'T12:00').getDay()));
+      if (errado.length || !marcas.some(([, m]) => m)) throw new Error('marcas: ' + JSON.stringify(errado.length ? errado : marcas.slice(0, 6)));
+      const dia = marcas.find(([, m]) => m)[0];
+      await page.click(`#dias .dia[data-d="${dia}"]`); await page.waitForSelector('#horarios .hr');
+      const nota = await page.textContent('#pmNota'); if (!/Promoção neste dia: R\$ 30,00 em vez de R\$ 40,00 \(−25%\)/.test(nota)) throw new Error('nota: ' + nota);
+      if (await page.$('#horarios .hr.pm')) throw new Error('marcou horários com ponto numa promoção do dia todo');
+      await page.screenshot({ path: OUT + 'site-promo-dias.png' });
+      await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
+      const res = await page.textContent('#resumo'); if (!/Promoção\s*− R\$ 10,00/.test(res)) throw new Error('resumo: ' + res);
+      if (!/R\$ 30,00/.test(await page.textContent('#totalVal'))) throw new Error('total: ' + await page.textContent('#totalVal'));
+      await page.fill('#nome', 'Cliente Promo'); await continuar(); await naTela('scrSucesso');
+      const a = await q("select (select sum(preco) from ag_agendamento_servicos i where i.agendamento_id = a.id)::text t from ag_agendamentos a where cliente_chave = ag_chave('35999990161') and status = 'confirmado'");
+      if (a.length !== 1 || a[0].t !== '30.00') throw new Error(JSON.stringify(a));
+    });
+    await passo('promoção: a conta do site é a mesma do banco (dia, horário, período e profissional)', async () => {
+      await q(`insert into ag_promocoes(barbearia_id, nome, ativo, dias, hora_ini, hora_fim, data_ini, data_fim, barbeiros, precos)
+               values ($1, 'Manhã do Caique', true, '{2,4}', '09:00', '12:00', ag_hoje() + 3, ag_hoje() + 12, array[$2::uuid], jsonb_build_object($3::text, 25))`, [B, CAIQUE, CORTE]);
+      const lista = await m.rpc('ag_promos_site', { p_barbearia: B });
+      await page.evaluate(l => { PROMOS = l; }, lista);
+      const casos = [];
+      for (const b of [DAVI, CAIQUE]) for (let k = 0; k < 16; k++) for (const h of ['08:45', '09:00', '11:45', '12:00']) casos.push({ b, k, h });
+      const banco = (await q(`select ag_promo_preco($1, (c->>'b')::uuid, $2::uuid, ag_hoje() + (c->>'k')::int, (c->>'h')::time)::float8 v
+                               from jsonb_array_elements($3::jsonb) with ordinality x(c, n) order by n`, [B, CORTE, JSON.stringify(casos)])).map(r => r.v);
+      const site = await page.evaluate(([cs, sid, hoje]) => cs.map(c => { const d = new Date(hoje + 'T12:00'); d.setDate(d.getDate() + c.k); return promoPreco(c.b, sid, iso(d), c.h); }), [casos, CORTE, HOJE]);
+      const dif = casos.filter((c, i) => (banco[i] == null ? null : banco[i]) !== (site[i] == null ? null : site[i]));
+      if (dif.length) throw new Error('diferente em ' + dif.length + ': ' + JSON.stringify(dif.slice(0, 3)));
+      if (!banco.some(v => v === 25) || !banco.some(v => v === 30) || !banco.some(v => v == null)) throw new Error('casos fracos: ' + JSON.stringify([...new Set(banco)]));
+    });
+    await page.close();
+  } finally {
+    await q('delete from ag_promocoes where barbearia_id = $1', [B]);
   }
 
   await browser.close();

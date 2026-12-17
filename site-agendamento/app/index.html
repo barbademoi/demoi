@@ -192,7 +192,7 @@
   .barber b{font-size:14.5px;font-weight:800}
   .barber .bp{display:block;font-size:12px;font-weight:700;color:var(--txt2);margin-top:3px}
 
-  .dias{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 12px;scrollbar-width:thin;scrollbar-color:#3a3334 transparent}
+  .dias{display:flex;gap:8px;overflow-x:auto;padding:9px 2px 10px;margin:0 -2px 12px;scrollbar-width:thin;scrollbar-color:#3a3334 transparent}
   .dia{flex:0 0 auto;padding:10px 12px;border-radius:15px;border:1px solid var(--linha);background:var(--surf);cursor:pointer;text-align:center;min-width:62px;box-shadow:var(--shadow);transition:.12s}
   .dia span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.08em;color:var(--txt2);text-transform:uppercase}
   .dia b{display:block;font-size:19px;font-weight:900;margin:2px 0}
@@ -403,6 +403,48 @@
   .val s{color:var(--txt3);font-weight:700;margin-right:5px}
   .tt .mb{color:#5BD38B;font-weight:800}
 
+  /* promoção (029): preço especial em alguns dias */
+  .card .tt .pml{color:var(--vermelho-hi);font-weight:800;font-size:12px}
+  .card .tt .pml i{display:inline-block;font-style:normal;padding:1px 7px;margin-right:5px;border-radius:999px;background:var(--vermelho);color:#fff;
+    font-size:10.5px;font-weight:900;letter-spacing:.04em}
+  .barber .bd.pm{color:var(--vermelho-hi)}
+  .dia{position:relative}
+  .dia .pmd{position:absolute;top:-8px;left:50%;transform:translateX(-50%);padding:1px 6px;border-radius:999px;background:var(--vermelho);color:#fff;
+    font-size:9.5px;font-style:normal;font-weight:900;letter-spacing:.03em;white-space:nowrap;box-shadow:0 4px 10px -4px rgba(237,28,36,.8)}
+  .dia.sel .pmd{background:#fff;color:var(--vermelho-2)}
+  .pmnota{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border-radius:13px;background:var(--surf);border:1px solid var(--linha);
+    border-left:3px solid var(--vermelho);font-size:13px;color:var(--txt2);line-height:1.4}
+  .pmnota svg{flex:0 0 auto;width:17px;height:17px;color:var(--vermelho-hi);margin-top:1px}
+  .pmnota b{color:var(--txt)}
+  .hr.pm{position:relative}
+  .hr.pm::after,.pmdot{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--vermelho-hi)}
+  .hr.pm::after{position:absolute;top:6px;right:6px}
+  .hr.sel.pm::after{background:#fff}
+
+  /* "Gostaria de adicionar algum serviço extra?": carrossel fixo em cima do Continuar */
+  .addcar{margin:0 0 12px;padding:12px 0 11px;border-radius:18px;background:var(--surf);border:1px solid var(--linha2);
+    box-shadow:0 18px 40px -18px rgba(0,0,0,.95);animation:carIn .32s ease}
+  .addcar[hidden]{display:none}
+  .addcar .ch{display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;margin-bottom:9px}
+  .addcar .ch b{flex:1;font-size:13.5px;font-weight:900;letter-spacing:.01em;line-height:1.25}
+  .addcar .ch button{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid var(--linha2);background:var(--surf2);color:var(--txt2);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .addcar .ch button svg{width:13px;height:13px}
+  .cartrack{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 14px 3px;scroll-padding:0 14px;scrollbar-width:none}
+  .cartrack::-webkit-scrollbar{display:none}
+  .caritem{flex:0 0 auto;width:158px;scroll-snap-align:start;display:flex;gap:9px;align-items:center;padding:10px 11px;border-radius:14px;
+    border:1px solid var(--linha);background:var(--surf2);color:var(--txt);font-family:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+  .caritem .ic{flex:0 0 auto;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(237,28,36,.16);color:var(--vermelho-hi)}
+  .caritem .ic svg{width:14px;height:14px}
+  .caritem .tx{min-width:0}
+  .caritem .tx b{font-size:13px;font-weight:800;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .caritem .tx span{display:block;margin-top:2px;font-size:11.5px;color:var(--txt2);font-weight:700;white-space:nowrap}
+  .caritem.sel{border-color:var(--vermelho);background:var(--surf-sel);box-shadow:inset 0 0 0 1px var(--vermelho)}
+  .caritem.sel .ic{background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2));color:#fff}
+  .caritem.sel .tx span{color:#5BD38B}
+  @keyframes carIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  body.com-car main{padding-bottom:290px}
+
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none!important;transition:none!important}
   }
@@ -413,6 +455,7 @@
   <symbol id="i-scissors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></symbol>
   <symbol id="i-crown" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7l4 4 5-7 5 7 4-4-2 12H5L3 7z"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 16 14"/></symbol>
@@ -680,6 +723,10 @@
   </div>
 
   <div class="foot"><div class="inner">
+    <div class="addcar" id="addCar" role="region" aria-label="Serviços extras" hidden>
+      <div class="ch"><b>Gostaria de adicionar algum serviço extra?</b><button type="button" id="carX" aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+      <div class="cartrack" id="carTrack" role="list"></div>
+    </div>
     <button class="btn" id="btn">Continuar</button>
     <button class="link" id="back" style="display:none">Voltar</button>
   </div></div>
@@ -726,6 +773,7 @@ const S={tel:'',assinante:false,nome:'',plano:'',planoServ:null,servico:null,adi
 let DIA_LIVRES=null;   // {data, por: Map(barbeiro -> {livres, primeiro})} para mostrar quem tem horário nesse dia
 let CFG={clube_limite:2,fila_ativa:true,dias_a_frente:30};
 let SERVICOS=[],BARBEIROS=[],passoMin=15;
+let PROMOS=[];       // promoções ligadas (029): preço especial em alguns dias, para todos os clientes
 let HOR={}, BS={};   // HOR[barbeiro]=Set(dias da semana que trabalha) · BS['barbeiro|servico']={faz,duracao_min,preco}
 let HORD={};         // HORD[barbeiro][dia da semana]=[[início,fim] em minutos] (expediente, usado na fila)
 function hojeBR(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date()); }catch(e){ return iso(new Date()); } }
@@ -739,11 +787,69 @@ function precoDe(b,s){ const p=precoCheio(b,s); return (S.desconto&&s&&!s.is_clu
 function trabalha(b,dow){ const t=b&&HOR[b.id]; return (t&&t.size)? t.has(dow) : dow!==0; }
 function barbeirosDoServico(){ return BARBEIROS.filter(b=>faz(b,S.servico)&&faz(b,S.adicional)); }
 let tela='scrTel', carregou=false, enviando=false;
+const CAR={t:null,ini:null,parado:false,visivel:false};   // carrossel dos extras
 
 const ORD=['scrTel','scrServico','scrBarbeiro','scrHorario','scrConfirmar'];
 
 function dur(){ return durDe(S.barbeiro,S.servico)+durDe(S.barbeiro,S.adicional); }
-function totalPreco(){ return precoDe(S.barbeiro,S.servico)+precoDe(S.barbeiro,S.adicional); }
+function totalPreco(){ return precoFinal(S.barbeiro,S.servico,S.data,S.hora)+precoFinal(S.barbeiro,S.adicional,S.data,S.hora); }
+function totalSemPromo(){ return precoDe(S.barbeiro,S.servico)+precoDe(S.barbeiro,S.adicional); }
+
+/* ---------- promoção (a mesma conta do banco: vale o menor entre o preço do cliente e o da promoção) ---------- */
+function promoPreco(bid,sid,data,hora){
+  if(!data||!sid) return null; const dw=dowDe(data), h=String(hora||'').slice(0,5); let mn=null;
+  PROMOS.forEach(p=>{ const v=p&&p.precos? Number(p.precos[sid]) : NaN; if(!isFinite(v)) return;
+    if(!(p.dias||[]).includes(dw)) return;
+    if((p.data_ini&&data<p.data_ini)||(p.data_fim&&data>p.data_fim)) return;
+    if(!p.todos&&!(p.barbeiros||[]).includes(bid)) return;
+    if(p.hora_ini&&(!h||h<p.hora_ini||h>=p.hora_fim)) return;
+    if(mn==null||v<mn) mn=v; });
+  return mn;
+}
+function precoFinal(b,s,data,hora){ const p=precoDe(b,s); if(!s||s.is_clube) return p; const q=promoPreco(b&&b.id,s.id,data,hora); return (q!=null&&q<p)? q : p; }
+const DIA_MIN=['dom','seg','ter','qua','qui','sex','sáb'];
+function diasTxt(ds){
+  const d=[...new Set(ds||[])].map(Number).sort((a,b)=>a-b); if(d.length===7) return 'todo dia';
+  if(d.length>=3&&d[d.length-1]-d[0]===d.length-1) return DIA_MIN[d[0]]+' a '+DIA_MIN[d[d.length-1]];
+  return d.map(x=>DIA_MIN[x]).join(', ').replace(/, ([^,]*)$/,' e $1');
+}
+function horaTxt(h){ const p=String(h||'').split(':'); return (+p[0])+'h'+(p[1]&&p[1]!=='00'? p[1] : ''); }
+function nomesTxt(bs){ const n=bs.map(b=>(b.apelido||b.nome||'').trim().split(' ')[0]); return n.length>2? n.length+' profissionais' : n.join(' e '); }
+// a melhor promoção de um serviço, para o cartão da lista: preço, desconto e quando vale
+function promoDoServico(sv){
+  if(!sv||sv.is_clube) return null; const base=precoDe(null,sv), hoje=hojeBR(); let best=null;
+  PROMOS.forEach(p=>{ const v=p&&p.precos? Number(p.precos[sv.id]) : NaN; if(!isFinite(v)||!(v<base)) return;
+    if(p.data_fim&&p.data_fim<hoje) return;
+    const quem=BARBEIROS.filter(b=>faz(b,sv)&&(p.todos||(p.barbeiros||[]).includes(b.id))); if(!quem.length) return;
+    if(!best||v<best.preco) best={preco:v,p,quem}; });
+  if(!best) return null;
+  const p=best.p, n=Number(sv.preco)||0, pct=n>0? Math.round((1-best.preco/n)*100) : 0;
+  let quando=diasTxt(p.dias)+(p.hora_ini? ', '+horaTxt(p.hora_ini)+' às '+horaTxt(p.hora_fim) : '');
+  if(p.data_ini&&p.data_ini>hoje) quando+=', a partir de '+p.data_ini.slice(8,10)+'/'+p.data_ini.slice(5,7);
+  if(!p.todos) quando+=' com '+nomesTxt(best.quem);
+  return {preco:best.preco,pct,quando};
+}
+// promoção só de alguns profissionais: o cartão do profissional mostra
+function promoDoBarbeiro(b){
+  let best=null;
+  [S.servico,S.adicional].forEach(sv=>{ if(!sv||sv.is_clube) return; const n=precoDe(b,sv);
+    PROMOS.forEach(p=>{ const v=p&&p.precos? Number(p.precos[sv.id]) : NaN; if(!isFinite(v)||!(v<n)) return;
+      if(p.todos||!(p.barbeiros||[]).includes(b.id)) return;
+      if(p.data_fim&&p.data_fim<hojeBR()) return;
+      if(!best||v<best.v) best={v,p}; }); });
+  return best? 'Promoção '+diasTxt(best.p.dias) : '';
+}
+// maior desconto da promoção num dia com o profissional escolhido (qualquer horário), para a marca no dia
+function promoNoDia(key){
+  let best=0; const dw=dowDe(key);
+  [S.servico,S.adicional].forEach(sv=>{ if(!sv||sv.is_clube) return; const n=precoDe(S.barbeiro,sv);
+    PROMOS.forEach(p=>{ const v=p&&p.precos? Number(p.precos[sv.id]) : NaN; if(!isFinite(v)||!(v<n)) return;
+      if(!(p.dias||[]).includes(dw)) return;
+      if((p.data_ini&&key<p.data_ini)||(p.data_fim&&key>p.data_fim)) return;
+      if(!p.todos&&!(S.barbeiro&&(p.barbeiros||[]).includes(S.barbeiro.id))) return;
+      const pc=n>0? Math.round((1-v/n)*100) : 0; if(pc>best) best=pc; }); });
+  return best;
+}
 
 function go(t){ const mudou=t!==tela; tela=t; if(mudou&&typeof fecharPopup==='function') fecharPopup(true); render(); if(mudou){ try{ window.scrollTo(0,0); }catch(e){} } }
 
@@ -788,6 +894,7 @@ function render(){
   else if(tela==='scrCliRem'){
     btn.textContent=enviando? 'Remarcando…' : (CLI.rhora? 'Remarcar para '+dataBonita(CLI.rdata)+' às '+CLI.rhora : 'Escolha o novo horário');
     btn.disabled=enviando||!CLI.rhora; }
+  mostrarCarrossel();
 }
 
 /* ---------- telefone ---------- */
@@ -801,10 +908,11 @@ $('#tel').addEventListener('keydown',e=>{ if(e.key==='Enter' && tela==='scrTel' 
 /* ---------- carregar catálogo ---------- */
 async function carregar(){
   try{
-    const [serv,barb,cfg]=await Promise.all([
+    const [serv,barb,cfg,prom]=await Promise.all([
       tbl('ag_servicos?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,duracao_min,preco,is_clube,is_adicional,categoria,ordem,descricao,sem_tempo,desconto_clube&order=ordem,nome'),
       tbl('ag_barbeiros?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,apelido,foto_url,ordem&order=ordem,nome'),
-      tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=clube_limite,clube_janela_dias,fila_ativa,passo_min,dias_a_frente,antecedencia_min,fechamento')
+      tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=clube_limite,clube_janela_dias,fila_ativa,passo_min,dias_a_frente,antecedencia_min,fechamento'),
+      rpc('ag_promos_site',{p_barbearia:BARBEARIA}).catch(()=>[])   // promoções: se não vier, o site segue sem
     ]);
     const hor={}, bs={}, hord={};
     if(barb.length){
@@ -817,7 +925,7 @@ async function carregar(){
         const d=(hord[x.barbeiro_id]=hord[x.barbeiro_id]||{}); (d[x.dow]=d[x.dow]||[]).push([minDe(x.inicio),minDe(x.fim)]); });
       o.forEach(x=>{ bs[x.barbeiro_id+'|'+x.servico_id]=x; });
     }
-    SERVICOS=serv; BARBEIROS=barb; HOR=hor; BS=bs; HORD=hord;
+    SERVICOS=serv; BARBEIROS=barb; HOR=hor; BS=bs; HORD=hord; PROMOS=Array.isArray(prom)? prom : [];
     if(cfg&&cfg[0]){ CFG=Object.assign({},CFG,cfg[0]); passoMin=cfg[0].passo_min||15; }
     // aviso do WhatsApp automático: pedido à parte, pra nunca travar o site se falhar
     tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=wa_aviso_site').then(x=>{ CFG.wa_aviso=!!(x&&x[0]&&x[0].wa_aviso_site); }).catch(()=>{ CFG.wa_aviso=false; });
@@ -843,7 +951,7 @@ async function reconhecer(destino){
     S.limite=Math.max(1,Number(r&&r.limite)||Number(CFG.clube_limite)||2);
     S.noLimite=!!(S.assinante&&r&&r.no_limite);
     S.credito=(r&&r.credito&&Number(r.credito.saldo)>=0.01)? r.credito : null;
-    S.pagamento=null; S.diaPref=null; DIA_LIVRES=null;
+    S.pagamento=null; S.diaPref=null; DIA_LIVRES=null; S.carFechado=false;
     if(S.servico&&!servicoVisivel(S.servico)) S.servico=null;
     if(S.adicional&&!servicoVisivel(S.adicional)) S.adicional=null;
     montarServicos();
@@ -900,13 +1008,14 @@ $('#atrOnline').addEventListener('click',e=>irPagar({tipo:'cobranca',telefone:S.
 function iconeServico(){ return '#i-scissors'; }
 function cardServico(sv, grupo){
   const sel = (grupo==='main'? (S.servico&&S.servico.id===sv.id) : (S.adicional&&S.adicional.id===sv.id));
-  const free = Number(sv.preco)===0, pct = (S.desconto&&!sv.is_clube)? pctMembro(sv) : 0;
+  const free = Number(sv.preco)===0, pct = (S.desconto&&!sv.is_clube)? pctMembro(sv) : 0, pm = free? null : promoDoServico(sv);
   const val = free? '<span class="val free">Incluso</span>'
     : pct>0? '<span class="val"><s>'+money(sv.preco)+'</s>'+money(comDesconto(sv.preco,pct))+'</span>'
     : '<span class="val">'+money(sv.preco)+'</span>';
   return '<button class="card'+(grupo==='add'?' add':'')+(sel?' sel':'')+'" data-grp="'+grupo+'" data-id="'+sv.id+'">'
     +'<span class="thumb"><svg><use href="'+(sel?'#i-check':(grupo==='add'?'#i-plus':iconeServico()))+'"/></svg></span>'
-    +'<span class="tt"><b>'+esc(sv.nome)+'</b><span>'+((sv.is_adicional&&sv.sem_tempo)?'sem tempo extra':sv.duracao_min+' min')+(pct>0?' · <span class="mb">membro −'+String(pct).replace('.',',')+'%</span>':'')+'</span></span>'+val+'</button>';
+    +'<span class="tt"><b>'+esc(sv.nome)+'</b><span>'+((sv.is_adicional&&sv.sem_tempo)?'sem tempo extra':sv.duracao_min+' min')+(pct>0?' · <span class="mb">membro −'+String(pct).replace('.',',')+'%</span>':'')+'</span>'
+    +(pm?'<span class="pml"><i>'+(pm.pct>0? '−'+pm.pct+'%' : 'Promoção')+'</i>'+money(pm.preco)+' · '+esc(pm.quando)+'</span>':'')+'</span>'+val+'</button>';
 }
 function servicoVisivel(s){
   if(!BARBEIROS.some(b=>faz(b,s))) return false;
@@ -938,6 +1047,7 @@ function montarServicos(){
     $('#addLbl').style.display='block';
     $('#addLista').innerHTML = adds.map(s=>cardServico(s,'add')).join('');
   }else{ $('#addLbl').style.display='none'; $('#addLista').innerHTML=''; }
+  montarCarrossel();
 }
 $('#servLista').addEventListener('click',onPickServico);
 $('#addLista').addEventListener('click',onPickServico);
@@ -951,6 +1061,56 @@ function onPickServico(e){
   montarServicos(); render();
 }
 
+/* ---------- "Gostaria de adicionar algum serviço extra?" ---------- */
+// depois de escolher o serviço, os extras aparecem num carrossel em cima do Continuar (muita gente não desce
+// até o fim da lista). Gira sozinho devagar; para quando o cliente toca, escolhe ou se o aparelho pede menos movimento.
+function carItens(){
+  if(!S.servico) return [];
+  return SERVICOS.filter(a=>a.is_adicional&&a.id!==S.servico.id&&servicoVisivel(a)&&BARBEIROS.some(b=>faz(b,S.servico)&&faz(b,a)));
+}
+function montarCarrossel(){
+  const tr=$('#carTrack'), x=tr.scrollLeft;
+  tr.innerHTML=carItens().map(a=>{
+    const sel=!!(S.adicional&&S.adicional.id===a.id), free=Number(a.preco)===0;
+    const inf=sel? 'Adicionado' : (free? 'Incluso' : money(precoDe(null,a)))+((a.sem_tempo||free)? '' : ' · +'+durDe(null,a)+' min');
+    return '<button type="button" class="caritem'+(sel?' sel':'')+'" role="listitem" data-id="'+a.id+'" aria-pressed="'+(sel?'true':'false')+'">'
+      +'<span class="ic"><svg><use href="#i-'+(sel?'check':'plus')+'"/></svg></span><span class="tx"><b>'+esc(a.nome)+'</b><span>'+inf+'</span></span></button>';
+  }).join('');
+  tr.scrollLeft=x;
+}
+function poucoMovimento(){ try{ return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; } }
+function carParar(){ clearTimeout(CAR.ini); clearInterval(CAR.t); CAR.ini=CAR.t=null; }
+function carRodar(){
+  carParar(); if(CAR.parado||poucoMovimento()) return;
+  CAR.ini=setTimeout(()=>{ CAR.t=setInterval(()=>{
+    const tr=$('#carTrack'); if(!CAR.visivel||CAR.parado) return carParar();
+    const max=tr.scrollWidth-tr.clientWidth; if(max<=4) return;
+    const it=tr.querySelector('.caritem'), passo=it? it.getBoundingClientRect().width+10 : 168;
+    const x=tr.scrollLeft>=max-4? 0 : Math.min(max, tr.scrollLeft+passo);
+    try{ tr.scrollTo({left:x,behavior:'smooth'}); }catch(e){ tr.scrollLeft=x; }
+  },2600); },1800);
+}
+function mostrarCarrossel(){
+  const quer=tela==='scrServico'&&!!S.servico&&!S.carFechado&&carItens().length>0;
+  if(quer!==CAR.visivel){
+    CAR.visivel=quer; $('#addCar').hidden=!quer; document.body.classList.toggle('com-car',quer);
+    if(quer){ montarCarrossel(); CAR.parado=!!S.adicional; carRodar(); } else carParar();
+  }
+  // enquanto o carrossel aparece, a lista de extras do fim da página some (um lugar só para escolher)
+  const tem=$('#addLista').children.length>0;
+  $('#addLbl').style.display=(tem&&!quer)? 'block' : 'none';
+  $('#addLista').style.display=quer? 'none' : '';
+}
+['pointerdown','touchstart','wheel','focusin','mouseenter'].forEach(ev=>$('#carTrack').addEventListener(ev,()=>{ CAR.parado=true; carParar(); },{passive:true}));
+$('#carTrack').addEventListener('click',e=>{
+  const b=e.target.closest('.caritem'); if(!b) return;
+  const a=SERVICOS.find(x=>x.id===b.dataset.id); if(!a) return;
+  S.adicional=(S.adicional&&S.adicional.id===a.id)? null : a;
+  S.diaPref=null; DIA_LIVRES=null; CAR.parado=true; carParar();
+  montarServicos(); render();
+});
+$('#carX').addEventListener('click',()=>{ S.carFechado=true; render(); });
+
 /* ---------- barbeiros ---------- */
 function montarBarbeiros(){
   const lista=barbeirosDoServico();
@@ -963,7 +1123,8 @@ function montarBarbeiros(){
     const p=precoDe(b,S.servico)+precoDe(b,S.adicional);
     const dl=(DIA_LIVRES&&S.diaPref&&DIA_LIVRES.data===S.diaPref)? DIA_LIVRES.por.get(b.id) : undefined;
     const tag=dl===undefined? '' : (dl&&dl.livres>0? '<span class="bd ok">Tem horário '+diaCurto(S.diaPref)+'</span>' : '<span class="bd">Sem horário '+diaCurto(S.diaPref)+'</span>');
-    return '<div class="barber'+(sel?' sel':'')+'" data-id="'+b.id+'"><div class="av">'+av+'</div><b>'+esc(b.apelido||b.nome)+'</b>'+(p!==base?'<span class="bp">'+money(p)+'</span>':'')+tag+'</div>';
+    const tp=promoDoBarbeiro(b);
+    return '<div class="barber'+(sel?' sel':'')+'" data-id="'+b.id+'"><div class="av">'+av+'</div><b>'+esc(b.apelido||b.nome)+'</b>'+(p!==base?'<span class="bp">'+money(p)+'</span>':'')+(tp?'<span class="bd pm">'+esc(tp)+'</span>':'')+tag+'</div>';
   }).join('') || '<div class="empty">Nenhum profissional faz esse serviço pelo site agora.</div>';
 }
 $('#barbLista').addEventListener('click',e=>{
@@ -983,7 +1144,8 @@ function montarDias(){
     if(!trabalha(S.barbeiro,d.getDay())) continue;
     const key=iso(d);
     const sel=S.data===key;
-    html+='<div class="dia'+(sel?' sel':'')+'" data-d="'+key+'"><span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span>'+MES[d.getMonth()]+'</span></div>';
+    const pc=promoNoDia(key);
+    html+='<div class="dia'+(sel?' sel':'')+'" data-d="'+key+'"'+(pc?' title="Promoção: −'+pc+'%"':'')+'>'+(pc?'<i class="pmd">−'+pc+'%</i>':'')+'<span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span>'+MES[d.getMonth()]+'</span></div>';
     count++;
   }
   $('#dias').innerHTML=html||'<div class="empty">Sem dias de atendimento liberados.</div>';
@@ -1021,11 +1183,18 @@ async function carregarHorarios(auto,ini){
       semHorario(my, auto? S.data : null);
       return;
     }
-    wrap.innerHTML='<div class="horarios" id="horarios"></div>'
+    // promoção nesse dia: quanto fica e, se ela vale só em alguns horários, quais (marcados com um ponto)
+    const semP=totalSemPromo(), comP=hh=>precoFinal(S.barbeiro,S.servico,S.data,hh)+precoFinal(S.barbeiro,S.adicional,S.data,hh);
+    const pms=arr.filter(hh=>comP(hh)<semP-0.004), parte=pms.length>0&&pms.length<arr.length;
+    let nota='';
+    if(pms.length){ const menor=Math.min(...pms.map(comP)), pc=semP>0? Math.round((1-menor/semP)*100) : 0;
+      nota='<div class="pmnota" id="pmNota"><svg><use href="#i-info"/></svg><div><b>Promoção neste dia: '+money(menor)+'</b> em vez de '+money(semP)+(pc>0?' (−'+pc+'%)':'')+'.'
+        +(parte?'<br>Vale nos horários com <span class="pmdot"></span>':'')+'</div></div>'; }
+    wrap.innerHTML=nota+'<div class="horarios" id="horarios"></div>'
       + (CFG.fila_ativa!==false? '<button class="link" id="irFila2" style="margin-top:14px">Não achou o horário que queria? Entre na fila de espera</button>':'');
     const f2=$('#irFila2'); if(f2) f2.onclick=()=>{ prepararFila(); go('scrFila'); };
     const grid=$('#horarios');
-    grid.innerHTML=arr.map(hh=>'<button class="hr'+(S.hora===hh?' sel':'')+'" data-h="'+hh+'">'+hh+'</button>').join('');
+    grid.innerHTML=arr.map(hh=>'<button class="hr'+(S.hora===hh?' sel':'')+(parte&&pms.includes(hh)?' pm':'')+'" data-h="'+hh+'"'+(parte&&pms.includes(hh)?' aria-label="'+hh+', com promoção"':'')+'>'+hh+'</button>').join('');
     grid.addEventListener('click',e=>{
       const b=e.target.closest('.hr'); if(!b) return;
       S.hora=b.dataset.h;
@@ -1142,7 +1311,8 @@ function montarConfirmar(){
   r+=linhaResumo('Duração', dur()+' min');
   if(S.assinante) r+=linhaResumo('WhatsApp', esc(S.tel));
   if(S.atraso) r+=linhaResumo('Mensalidade', S.pagamento==='agora'? 'Pagar pelo link' : 'Pagar na barbearia');
-  const tot=totalPreco(), cu=credUso(tot);
+  const tot=totalPreco(), cu=credUso(tot), semP=totalSemPromo();
+  if(tot<semP-0.004) r+=linhaResumo('Promoção', '− '+money(Math.round((semP-tot)*100)/100));
   if(cu>0) r+=linhaResumo('Seu crédito', '− '+money(cu));
   $('#resumo').innerHTML=r;
   $('#totalVal').textContent = tot===0? 'Incluso no Clube' : (cu>=tot? 'Pago com seu crédito' : money(Math.round((tot-cu)*100)/100));
@@ -1662,7 +1832,8 @@ async function remarcar(){
     const r=await rpc('ag_cli_remarcar',{p_barbearia:BARBEARIA,p_token:CLI.token,p_id:CLI.ag.id,p_barbeiro:CLI.rb.id,p_data:CLI.rdata,p_inicio:CLI.rhora});
     enviando=false;
     if(r&&r.ok){
-      CLI.aviso={ok:true,t:'Pronto! Seu horário agora é '+dataBonita(r.data||CLI.rdata)+' às '+(r.inicio||CLI.rhora)+(r.barbeiro?' com '+r.barbeiro:'')+'.'};
+      const mud=(r.preco_antes!=null&&r.preco!=null&&Math.abs(Number(r.preco_antes)-Number(r.preco))>0.004)? ' O valor passou de '+money(r.preco_antes)+' para '+money(r.preco)+'.' : '';
+      CLI.aviso={ok:true,t:'Pronto! Seu horário agora é '+dataBonita(r.data||CLI.rdata)+' às '+(r.inicio||CLI.rhora)+(r.barbeiro?' com '+r.barbeiro:'')+'.'+mud};
       CLI.destaque=CLI.ag.id; CLI.ag=null; go('scrCli'); carregarMeus(); return;
     }
     if(r&&r.motivo==='sessao'){ go('scrCli'); return carregarMeus(); }
@@ -1674,7 +1845,7 @@ async function remarcar(){
 
 /* ---------- navegação ---------- */
 function reiniciar(){
-  S.servico=null;S.adicional=null;S.barbeiro=null;S.data=null;S.hora=null;
+  S.servico=null;S.adicional=null;S.barbeiro=null;S.data=null;S.hora=null;S.carFechado=false;
   if(!S.assinante) S.nome='';
   go('scrServico');
 }
