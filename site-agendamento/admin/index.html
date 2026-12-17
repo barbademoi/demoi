@@ -379,6 +379,16 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .diaH .ints{flex:1;display:flex;flex-direction:column;gap:6px;min-width:200px}
 .diaH .int{display:flex;align-items:center;gap:6px}
 .diaH .int input{width:112px}
+.diaH .dacts{display:flex;gap:6px;flex-wrap:wrap}
+.sug{border:1px solid var(--linha2);border-radius:14px;background:var(--surf2);margin-top:6px;overflow:hidden}
+.sug:empty{display:none}
+.sgi{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid var(--linha);background:none;color:inherit;font:inherit;cursor:pointer}
+.sgi:last-child{border-bottom:0}
+.sgi:hover,.sgi:focus-visible{background:var(--surf3);outline:none}
+.sgi .mn{flex:1;min-width:0;display:flex;flex-direction:column}
+.sgi .mn b{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgi .mn small{color:var(--txt2);font-size:12px;margin-top:1px}
+.sgi .tag{margin:0}
 
 /* ---------- toast ---------- */
 #toasts{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center;width:calc(100% - 28px);max-width:460px;pointer-events:none}
@@ -561,7 +571,7 @@ ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;l
       <div class="sb">Painel</div>
     </div>
     <div class="seg lseg" id="lQuem"><button type="button" data-q="dono" class="on">Dono</button><button type="button" data-q="equipe">Equipe</button></div>
-    <div id="lUsuW" hidden><label class="lbl" for="lUsu">Usuário</label><input class="inp" id="lUsu" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="seu usuário" /></div>
+    <div id="lUsuW" hidden><label class="lbl" for="lUsu">Seu WhatsApp</label><input class="inp" id="lUsu" type="tel" inputmode="tel" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="(35) 99999-9999" /></div>
     <label class="lbl" for="pin">Senha</label>
     <input class="inp" id="pin" type="password" placeholder="sua senha" autocomplete="current-password" />
     <label class="chk"><input type="checkbox" id="lembrar" checked /> Lembrar neste aparelho</label>
@@ -793,6 +803,10 @@ const MOT={
   transacao:'Esse pagamento já foi usado em outro pedido.',
   pago_online_maior:'O cliente pagou online mais do que o total desta comanda. Aumente o total ou devolva a diferença pelo app da InfinitePay.',
   dados:'Dados inválidos. Atualize a página e tente de novo.',
+  whatsapp_prof:'WhatsApp do profissional inválido: coloque DDD + número.',
+  whatsapp_acesso:'Para ter acesso ao painel, coloque o WhatsApp (ele é o usuário).',
+  whatsapp_usado:'Esse WhatsApp já é o usuário de outro acesso.',
+  desconto:'Desconto para membros: um número de 0 a 100.',
 };
 const msg=r=>{ const m=(r&&r.motivo)||'erro'; return (MOT[m]||('Não deu certo ('+m+').'))+(m==='erro'&&r&&r.detalhe?' '+r.detalhe:''); };
 const FORCAVEL=['fora_horario','fora_expediente','ocupado','bloqueado'];
@@ -860,7 +874,6 @@ const barbAtivos=()=>D.barbeiros.filter(b=>b.ativo&&(podeTodos()||b.id===D.eu.ba
 const ROTA_PERM={fila:'fila',clientes:'clientes',clube:'clube',caixa:'caixa',servicos:'config',produtos:'config',profissionais:'config',
   funcionamento:'config',templates:'config',whatsapp:'config',config:'config'};
 function rotaOk(id){
-  if(id==='equipe') return souDono();
   if(id==='conta') return !souDono();
   if(id==='relatorio') return pode('relatorios')||pode('faturamento');
   if(id==='bloqueios') return pode('bloquear')||podeTodos();
@@ -868,9 +881,19 @@ function rotaOk(id){
   const p=ROTA_PERM[id]; return !p||pode(p);
 }
 const bsOv=(b,sid)=>((b&&b.servicos)||[]).find(x=>x.servico_id===sid);
-function sDur(b,s){ const o=bsOv(b,s.id); return (o&&o.duracao_min)||s.duracao_min; }
+// adicional que "não ocupa tempo" entra com 0 min (igual ao banco)
+function sDur(b,s){ if(s.is_adicional&&s.sem_tempo) return 0; const o=bsOv(b,s.id); return (o&&o.duracao_min)||s.duracao_min; }
 function sPreco(b,s){ if(s.is_clube) return 0; const o=bsOv(b,s.id); return (o&&o.preco!=null)?Number(o.preco):Number(s.preco); }
 function sFaz(b,s){ const o=bsOv(b,s.id); return !o||o.faz!==false; }
+// desconto de membro do clube (% em cada serviço e produto); o banco faz a mesma conta
+const pctM=x=>Math.min(100,Math.max(0,Number(x&&x.desconto_clube)||0));
+const comDesc=(v,pct)=>pct>0?Math.round(Number(v||0)*(100-pct))/100:Number(v||0);
+function sPrecoM(b,s,membro){ const p=sPreco(b,s); return (membro&&!s.is_clube)?comDesc(p,pctM(s)):p; }
+function pPrecoM(p,membro){ return membro?comDesc(p.preco,pctM(p)):Number(p.preco||0); }
+const tagDesc=x=>pctM(x)>0?'<span class="tag clube">Membro −'+vbr(pctM(x))+'%</span>':'';
+// chave do telefone, igual ao banco (ag_chave): DDD + 8 últimos números
+const chaveTel=t=>{ const d=dig(t); if(d.length>=12&&d.startsWith('55')) return d.slice(2,4)+d.slice(-8); if(d.length>=10) return d.slice(0,2)+d.slice(-8); return d; };
+
 async function carregarDados(){ const r=await adm('dados'); if(r&&r.ok){ D=r; return true; } if(r&&r.motivo!=='senha') toast(msg(r),'er'); return false; }
 function avatar(b,px){ const u=b&&b.foto_url; px=px||50;
   return '<div class="av" style="width:'+px+'px;height:'+px+'px;font-size:'+Math.round(px/3)+'px">'+esc(bnome(b).slice(0,1))+(u?'<img src="'+esc(u)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>'; }
@@ -899,7 +922,7 @@ lqSet(LQ);
 async function entrar(){
   const pin=$('#pin').value.trim(); const b=$('#btnEntrar'); $('#loginErr').textContent='';
   const usu=LQ==='equipe'?$('#lUsu').value.trim().toLowerCase():'';
-  if(LQ==='equipe'&&!usu){ $('#loginErr').textContent='Digite seu usuário.'; return; }
+  if(LQ==='equipe'&&!usu){ $('#loginErr').textContent='Digite seu WhatsApp.'; return; }
   if(!pin){ $('#loginErr').textContent='Digite a senha.'; return; }
   ocupado(b,true,'Entrando…');
   let r, cred=pin;
@@ -913,7 +936,7 @@ async function entrar(){
   else if(r&&r.motivo==='bloqueado') $('#loginErr').textContent='Muitas tentativas erradas. Espere 15 minutos e tente de novo.';
   else if(r&&r.motivo==='rede') $('#loginErr').textContent=MOT.rede;
   else if(r&&r.motivo==='erro') $('#loginErr').textContent=msg(r);
-  else $('#loginErr').textContent=LQ==='equipe'?'Usuário ou senha incorretos.':'Senha incorreta.';
+  else $('#loginErr').textContent=LQ==='equipe'?'WhatsApp ou senha incorretos.':'Senha incorreta.';
 }
 function sair(aviso,antesDeSair){ const antes=PIN;
   // equipe: o código da sessão para de valer no servidor também (depois de tirar o aparelho das notificações)
@@ -924,6 +947,7 @@ function sair(aviso,antesDeSair){ const antes=PIN;
 $('#btnEntrar').onclick=entrar;
 $('#pin').addEventListener('keydown',e=>{ if(e.key==='Enter') entrar(); });
 $('#lUsu').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#pin').focus(); });
+$('#lUsu').addEventListener('input',e=>{ const x=e.target; if(/^[\d\s()+.-]+$/.test(x.value)) x.value=mask(x.value); });
 
 const ROTAS=[
   {g:'Dia a dia'},
@@ -939,7 +963,6 @@ const ROTAS=[
   {id:'servicos',t:'Serviços',i:'scis'},
   {id:'produtos',t:'Produtos',i:'bag'},
   {id:'profissionais',t:'Profissionais',i:'user'},
-  {id:'equipe',t:'Equipe e acessos',i:'users'},
   {id:'funcionamento',t:'Funcionamento',i:'clock'},
   {id:'bloqueios',t:'Horários bloqueados',i:'lock'},
   {id:'templates',t:'Mensagens',i:'msg'},
@@ -959,6 +982,7 @@ function montarMenu(){
   $('#btnMenu').onclick=()=>{ $('#menu').classList.add('on'); $('#scrim').classList.add('on'); };
   $('#scrim').onclick=fecharMenu;
   const lnkClube=$('#nav a[data-r="clube"]'); if(lnkClube) lnkClube.addEventListener('click',()=>{ if(rotaAtual==='clube'&&CB.ver){ CB.ver=null; fecharMenu(); VIEWS.clube(); } });
+  const lnkPf=$('#nav a[data-r="profissionais"]'); if(lnkPf) lnkPf.addEventListener('click',()=>{ if(rotaAtual==='profissionais'&&(PF.ver||PF.novo)){ PF.ver=null; PF.novo=false; fecharMenu(); VIEWS.profissionais(); } });
 }
 function fecharMenu(){ $('#menu').classList.remove('on'); $('#scrim').classList.remove('on'); }
 const VIEWS={};
@@ -968,6 +992,7 @@ function rota(){
   const id=(location.hash||'#agenda').slice(1);
   const r=ROTAS.find(x=>x.id===id&&rotaOk(x.id))||ROTAS[1];
   if(r.id==='clube'&&rotaAtual!=='clube'){ CB.ver=CB.abrir||null; CB.abrir=null; }
+  if(r.id==='profissionais'&&rotaAtual!=='profissionais'){ PF.ver=null; PF.novo=false; }
   rotaAtual=r.id; document.body.dataset.rota=r.id; fecharMenu();
   $$('#nav a[data-r]').forEach(a=>a.classList.toggle('on',a.dataset.r===r.id));
   $('#ttl').textContent=r.t; $('#topActs').innerHTML=''; const f=$('#fabs'); if(f) f.remove();
@@ -1037,7 +1062,7 @@ function desenharAgenda(){
     (rs.faltas?stt('y',rs.faltas,rs.faltas===1?'falta':'faltas'):'')+(rs.cancelados?stt('',rs.cancelados,rs.cancelados===1?'cancelado':'cancelados'):'')+stt('',brl(rs.faturado),'recebido');
   let lista=AG.barb==='todos'?barbAtivos():[barb(AG.barb)].filter(Boolean);
   if(AG.barb==='todos') r.agendamentos.forEach(a=>{ if(naAgenda(a)&&!lista.find(b=>b.id===a.barbeiro_id)){ const b=barb(a.barbeiro_id); if(b) lista.push(b); } });
-  if(!lista.length){ $('#agCols').innerHTML=vazio(souDono()||podeTodos()?'Nenhum profissional ativo. Cadastre em Profissionais.':'Seu acesso não está ligado a um profissional. Peça ao dono para ligar em Equipe e acessos.'); return; }
+  if(!lista.length){ $('#agCols').innerHTML=vazio(souDono()||podeTodos()?'Nenhum profissional ativo. Cadastre em Profissionais.':'Seu acesso não está ligado a um profissional. Peça ao dono para liberar a agenda de todos, em Profissionais.'); return; }
   const cnt=b=>{ const v=r.agendamentos.filter(a=>a.barbeiro_id===b.id&&vale(a)); const c=v.filter(a=>a.is_clube).length;
     return '<span class="cnt" title="Clube e avulsos do dia"><i class="cl">'+ico('star')+c+'</i><i class="avu">'+(v.length-c)+' avulso'+(v.length-c===1?'':'s')+'</i></span>'; };
   $('#agCols').innerHTML='<div class="dica">'+ico('move')+(matchMedia('(pointer:coarse)').matches?'Segure um horário e arraste para remarcar':'Arraste um horário para outra hora'+(podeTodos()?' ou outro profissional':''))+'</div>'+
@@ -1147,12 +1172,13 @@ function abrirBloqueio(x){
 function formAgendar(p){
   p=p||{};
   const bs=barbAtivos();
-  const st={sel:new Set(p.servicos||[]),atrasoOk:''};   // atrasoOk = telefone já confirmado no "marcar mesmo assim"
+  // atrasoOk = telefone já confirmado no "marcar mesmo assim"; cli = cliente reconhecido (clube, plano, desconto)
+  const st={sel:new Set(p.servicos||[]),atrasoOk:'',cli:null,todosClube:false};
   const bid=p.barbeiro_id||(bs[0]||{}).id;
   const m=modal(p.encaixe?'Encaixe':'Novo agendamento',
-    '<label class="lbl">Telefone (WhatsApp)</label><input class="inp" id="fTel" type="tel" inputmode="tel" placeholder="(35) 99999-9999" value="'+esc(mask(p.telefone||''))+'">'+
-    '<div id="fCli" class="hint"></div>'+
-    '<label class="lbl">Nome do cliente</label><input class="inp" id="fNome" autocomplete="off" placeholder="Nome e sobrenome" value="'+esc(p.nome||'')+'">'+
+    '<label class="lbl">Telefone (WhatsApp)</label><input class="inp" id="fTel" type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999" value="'+esc(mask(p.telefone||''))+'">'+
+    '<div class="sug" id="fSugT"></div><div id="fCli" class="hint"></div>'+
+    '<label class="lbl">Nome do cliente</label><input class="inp" id="fNome" autocomplete="off" placeholder="Nome e sobrenome" value="'+esc(p.nome||'')+'"><div class="sug" id="fSugN"></div>'+
     '<div class="row2"><div><label class="lbl">Profissional</label><select class="inp" id="fBarb">'+D.barbeiros.filter(b=>b.ativo||b.id===bid).map(b=>'<option value="'+b.id+'"'+(b.id===bid?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'</select></div>'+
     '<div><label class="lbl">Data</label><input class="inp" id="fData" type="date" value="'+(p.data||hojeSP())+'"></div></div>'+
     '<div class="row2"><div><label class="lbl">Horário</label><input class="inp" id="fHora" type="time" step="300" value="'+(p.inicio||'')+'"></div><div><label class="lbl">Termina</label><div class="inp" id="fFim" style="color:var(--txt2)">—</div></div></div>'+
@@ -1167,43 +1193,87 @@ function formAgendar(p){
   const E=s=>$(s,m.el);
   function servsHTML(){
     const b=barb(E('#fBarb').value); const q=E('#fBusca').value.trim().toLowerCase();
-    const grupos=[['Clube',s=>s.is_clube],['Serviços',s=>!s.is_clube&&!s.is_adicional],['Adicionais',s=>s.is_adicional]];
+    const c=st.cli, membro=!!(c&&c.assinante), desc=!!(c&&c.desconto);
+    const doPlano=s=>!c||!c.plano_servicos||c.plano_servicos.includes(s.id);
+    // assinante: primeiro os serviços do plano dele, depois adicionais e avulsos (os outros do clube ficam escondidos)
+    const grupos=membro?[['Plano'+(c.plano?' · '+c.plano:''),s=>s.is_clube&&(doPlano(s)||st.todosClube||st.sel.has(s.id))],['Adicionais',s=>s.is_adicional],['Serviços avulsos',s=>!s.is_clube&&!s.is_adicional]]
+      :[['Serviços',s=>!s.is_clube&&!s.is_adicional],['Adicionais',s=>s.is_adicional],['Clube',s=>s.is_clube]];
     let h='';
     grupos.forEach(([g,f])=>{
       const ss=D.servicos.filter(s=>(s.ativo||st.sel.has(s.id))&&f(s)&&(!q||s.nome.toLowerCase().includes(q)));
       if(!ss.length) return;
-      h+='<div class="pkh">'+g+'</div>'+ss.map(s=>{ const faz=sFaz(b,s);
-        return '<label class="pk'+(faz?'':' dis')+'"><input type="checkbox" data-s="'+s.id+'"'+(st.sel.has(s.id)?' checked':'')+(faz?'':' disabled')+'><div class="nm">'+esc(s.nome)+'<small>'+sDur(b,s)+' min'+(faz?'':' · não faz')+'</small></div><b>'+(s.is_clube?'Clube':brl(sPreco(b,s)))+'</b></label>'; }).join('');
+      h+='<div class="pkh">'+esc(g)+'</div>'+ss.map(s=>{ const faz=sFaz(b,s), cheio=sPreco(b,s), pr=sPrecoM(b,s,desc);
+        return '<label class="pk'+(faz?'':' dis')+'"><input type="checkbox" data-s="'+s.id+'"'+(st.sel.has(s.id)?' checked':'')+(faz?'':' disabled')+'><div class="nm">'+esc(s.nome)+
+          '<small>'+(s.is_adicional&&s.sem_tempo?'não ocupa tempo':sDur(b,s)+' min')+(faz?'':' · não faz')+(membro&&s.is_clube&&!doPlano(s)?' · fora do plano':'')+(pr<cheio?' · membro −'+vbr(pctM(s))+'%':'')+'</small></div>'+
+          '<b>'+(s.is_clube?'Clube':(pr<cheio?'<s class="muted small">'+brl(cheio)+'</s> ':'')+brl(pr))+'</b></label>'; }).join('');
     });
-    E('#fServs').innerHTML=h||'<div class="empty" style="padding:14px">Nenhum serviço.</div>';
-    $$('input[data-s]',E('#fServs')).forEach(c=>c.onchange=()=>{ c.checked?st.sel.add(c.dataset.s):st.sel.delete(c.dataset.s); calc(); });
+    const ocultos=membro&&!st.todosClube&&D.servicos.some(s=>s.ativo&&s.is_clube&&!doPlano(s)&&!st.sel.has(s.id));
+    E('#fServs').innerHTML=(h||'<div class="empty" style="padding:14px">Nenhum serviço.</div>')+
+      (ocultos?'<div style="padding:8px 12px"><button type="button" class="btn ghost xs" id="fTodosC">Ver os outros serviços do clube</button></div>':'');
+    $$('input[data-s]',E('#fServs')).forEach(x=>x.onchange=()=>{ x.checked?st.sel.add(x.dataset.s):st.sel.delete(x.dataset.s); calc(); });
+    const tc=E('#fTodosC'); if(tc) tc.onclick=()=>{ st.todosClube=true; servsHTML(); };
     calc();
   }
   function calc(){
-    const b=barb(E('#fBarb').value); let dur=0,tot=0,clube=false;
-    st.sel.forEach(id=>{ const s=serv(id); if(!s) return; dur+=sDur(b,s); tot+=sPreco(b,s); if(s.is_clube) clube=true; });
+    const b=barb(E('#fBarb').value), desc=!!(st.cli&&st.cli.desconto); let dur=0,tot=0,clube=false;
+    st.sel.forEach(id=>{ const s=serv(id); if(!s) return; dur+=sDur(b,s); tot+=sPrecoM(b,s,desc); if(s.is_clube) clube=true; });
     E('#fDur').textContent=st.sel.size?(st.sel.size+' serviço(s) · '+dur+' min'):'Nenhum serviço escolhido';
     E('#fTot').textContent=brl(tot);
     const h=E('#fHora').value; E('#fFim').textContent=(h&&dur)?m2t(t2m(h)+dur):'—';
     E('#fForcaL').hidden=!clube;
   }
-  let tmr=null;
-  async function buscarCli(){
-    const d=dig(E('#fTel').value); if(d.length<10){ E('#fCli').innerHTML=''; return; }
-    E('#fCli').textContent='Procurando cliente…';
-    const r=await adm('clientes',{busca:d});
-    if(dig(E('#fTel').value)!==d) return;
-    const c=r.ok&&r.itens&&r.itens[0];
-    if(c){ if(!E('#fNome').value.trim()) E('#fNome').value=c.nome||'';
-      E('#fCli').innerHTML='Cliente: <b>'+esc(c.nome||'(sem nome)')+'</b> · '+(c.visitas||0)+' visita(s)'+(c.assinante?' · <span class="tag clube">Clube · '+esc(c.plano||'')+'</span>':'')+(c.proxima?' · próximo: '+ddmm(c.proxima):'')+
-        ((c.faltas||c.cancelamentos)?'<div class="ctags">'+tagsCli(c)+'</div>':'')+
-        (c.atraso?'<div class="fatr" id="fAtr">'+ico('shield')+'<span><b>Inadimplente</b> · '+esc(txtAtraso(c.atraso))+'</span></div>':''); }
-    else E('#fCli').textContent='Cliente novo.';
+  // sugestão de clientes enquanto digita o telefone (4 números ou mais) ou o nome (2 letras ou mais)
+  let tmr=null, seq=0;
+  const limparSug=()=>{ E('#fSugT').innerHTML=''; E('#fSugN').innerHTML=''; };
+  function mostrarSug(box,itens){
+    box.innerHTML=itens.map((c,i)=>'<button type="button" class="sgi" data-i="'+i+'"><span class="mn"><b>'+esc(c.nome||'(sem nome)')+'</b><small>'+esc(mask(c.telefone||c.chave))+'</small></span>'+
+      (c.assinante?'<span class="tag clube">Clube'+(c.plano?' · '+esc(c.plano):'')+'</span>':'')+(c.atraso?'<span class="tag red">Em atraso</span>':'')+'</button>').join('');
+    $$('.sgi',box).forEach(x=>x.onclick=()=>escolher(itens[+x.dataset.i]));
   }
-  E('#fTel').addEventListener('input',e=>{ e.target.value=mask(e.target.value); clearTimeout(tmr); tmr=setTimeout(buscarCli,350); });
+  function sugerir(campo){
+    const s=++seq; clearTimeout(tmr); limparSug();
+    const tel=dig(E('#fTel').value), nome=E('#fNome').value.trim();
+    if(campo==='tel'){
+      if(tel.length>=10){ tmr=setTimeout(()=>buscarCli(null,s),300); return; }
+      if(st.cli){ st.cli=null; st.todosClube=false; E('#fCli').innerHTML=''; servsHTML(); }
+      if(tel.length<4) return;
+    } else if(nome.length<2||/\d/.test(nome)||tel.length>=10) return;
+    tmr=setTimeout(async()=>{
+      const r=await adm('cli_sugerir',{busca:campo==='tel'?tel:nome});
+      if(s!==seq) return;
+      mostrarSug(E(campo==='tel'?'#fSugT':'#fSugN'),(r&&r.ok&&r.itens)||[]);
+    },250);
+  }
+  function escolher(c){
+    const s=++seq; clearTimeout(tmr); limparSug();
+    E('#fTel').value=mask(c.telefone||c.chave); if(c.nome) E('#fNome').value=c.nome;
+    buscarCli(c,s);
+  }
+  async function buscarCli(pre,s){
+    const d=dig(E('#fTel').value); if(d.length<10){ E('#fCli').innerHTML=''; return; }
+    const ch=chaveTel(d);
+    E('#fCli').textContent='Procurando cliente…';
+    let c=pre&&pre.chave===ch?pre:null, info=null;
+    if(!c){ const r=await adm('cli_sugerir',{busca:d}); if(s!==seq) return; c=((r&&r.ok&&r.itens)||[]).find(x=>x.chave===ch)||null; }
+    if(pode('clientes')){ const r=await adm('clientes',{busca:d}); if(s!==seq) return; info=(r&&r.ok&&r.itens&&r.itens[0])||null; }
+    st.cli=c; st.todosClube=false; servsHTML();
+    if(!c&&!info){ E('#fCli').textContent='Cliente novo.'; return; }
+    const nome=(c&&c.nome)||(info&&info.nome)||'';
+    if(!E('#fNome').value.trim()) E('#fNome').value=nome;
+    const atr=info&&info.atraso?txtAtraso(info.atraso):(c&&c.atraso?'mensalidade do clube em atraso':'');
+    E('#fCli').innerHTML='Cliente: <b>'+esc(nome||'(sem nome)')+'</b>'+(info?' · '+(info.visitas||0)+' visita(s)':'')+
+      (c&&c.assinante?' · <span class="tag clube">Clube'+(c.plano?' · '+esc(c.plano):'')+'</span>':'')+
+      (c&&c.desconto&&D.servicos.some(x=>x.ativo&&!x.is_clube&&pctM(x)>0)?'<span class="tag grn">Desconto de membro</span>':'')+
+      (info&&info.proxima?' · próximo: '+ddmm(info.proxima):'')+
+      (info&&(info.faltas||info.cancelamentos)?'<div class="ctags">'+tagsCli(info)+'</div>':'')+
+      (atr?'<div class="fatr" id="fAtr">'+ico('shield')+'<span><b>Inadimplente</b> · '+esc(atr)+'</span></div>':'');
+  }
+  E('#fTel').addEventListener('input',e=>{ e.target.value=mask(e.target.value); sugerir('tel'); });
+  E('#fNome').addEventListener('input',()=>sugerir('nome'));
+  m.el.addEventListener('focusin',e=>{ if(!e.target.closest('#fTel,#fNome,.sug')) limparSug(); });
   E('#fBarb').onchange=servsHTML; E('#fBusca').oninput=servsHTML; E('#fHora').oninput=calc;
   E('#fRep').onchange=()=>{ E('#fVezesW').hidden=E('#fRep').value==='0'; };
-  servsHTML(); if(p.telefone) buscarCli();
+  servsHTML(); if(p.telefone) buscarCli(null,++seq);
   E('#fOk').onclick=async()=>{
     E('#fErr').textContent='';
     const dados={barbeiro_id:E('#fBarb').value,data:E('#fData').value,inicio:E('#fHora').value,servicos:[...st.sel],
@@ -1399,7 +1469,7 @@ function editarServAg(a,mAg){
     '<div class="acts"><button class="btn w" id="esOk">'+ico('check')+'Salvar serviços</button></div>');
   const E=s=>$(s,m.el);
   const durS=s=>orig.has(s.id)?(+orig.get(s.id).duracao_min||0):sDur(b,s);
-  const precoS=s=>orig.has(s.id)?(orig.get(s.id).is_clube?0:Number(orig.get(s.id).preco||0)):sPreco(b,s);
+  const precoS=s=>orig.has(s.id)?(orig.get(s.id).is_clube?0:Number(orig.get(s.id).preco||0)):sPrecoM(b,s,!!a.desc_membro);   // serviço novo de assinante já sai com o desconto
   function lista(){
     const q=E('#esB').value.trim().toLowerCase();
     const grupos=[['Clube',s=>s.is_clube],['Serviços',s=>!s.is_clube&&!s.is_adicional],['Adicionais',s=>s.is_adicional]];
@@ -1408,7 +1478,7 @@ function editarServAg(a,mAg){
       const ss=D.servicos.filter(s=>(s.ativo||orig.has(s.id))&&f(s)&&(!q||s.nome.toLowerCase().includes(q)));
       if(!ss.length) return;
       h+='<div class="pkh">'+g+'</div>'+ss.map(s=>{ const ok=orig.has(s.id)||sFaz(b,s);
-        return '<label class="pk'+(ok?'':' dis')+'"><input type="checkbox" data-s="'+s.id+'"'+(st.sel.has(s.id)?' checked':'')+(ok?'':' disabled')+'><div class="nm">'+esc(s.nome)+'<small>'+durS(s)+' min'+(ok?'':' · não faz')+'</small></div><b>'+(s.is_clube?'Clube':brl(precoS(s)))+'</b></label>'; }).join('');
+        return '<label class="pk'+(ok?'':' dis')+'"><input type="checkbox" data-s="'+s.id+'"'+(st.sel.has(s.id)?' checked':'')+(ok?'':' disabled')+'><div class="nm">'+esc(s.nome)+'<small>'+(durS(s)===0&&s.sem_tempo?'não ocupa tempo':durS(s)+' min')+(ok?'':' · não faz')+'</small></div><b>'+(s.is_clube?'Clube':brl(precoS(s)))+'</b></label>'; }).join('');
     });
     E('#esL').innerHTML=h||'<div class="empty" style="padding:14px">Nenhum serviço.</div>';
     $$('input[data-s]',E('#esL')).forEach(c=>c.onchange=()=>{ c.checked?st.sel.add(c.dataset.s):st.sel.delete(c.dataset.s); calc(); });
@@ -1486,16 +1556,16 @@ function imprimir(a){
 
 /* ---------- finalizar atendimento ---------- */
 function checkout(a){
-  const b=barb(a.barbeiro_id);
+  const b=barb(a.barbeiro_id), membro=!!a.desc_membro;   // assinante com desconto: serviço e produto novos já saem com o desconto
   const formas=D.formas.filter(f=>f.ativo);
   const st={sv:(a.servicos||[]).map(s=>({servico_id:s.servico_id,nome:s.nome,preco:Number(s.preco||0),clube:!!s.is_clube})),pr:[],desc:0,pg:[]};
   const onl=(a.pagamentos||[]).filter(p=>p.online), vOn=pagOnline(a);   // pago online: já entrou, fica travado
   const m=modal('Finalizar atendimento',
-    '<div class="muted" style="margin-bottom:6px">'+esc(a.cliente_nome)+' · '+a.inicio+' · '+esc(bnome(b))+'</div>'+
+    '<div class="muted" style="margin-bottom:6px">'+esc(a.cliente_nome)+' · '+a.inicio+' · '+esc(bnome(b))+(membro?' · <span class="tag clube">Membro</span>':'')+'</div>'+
     '<label class="lbl">Serviços</label><div id="cSv"></div><select class="inp sm" id="cAddSv" style="margin-top:8px"><option value="">+ adicionar serviço</option>'+
-      D.servicos.filter(s=>s.ativo).map(s=>'<option value="'+s.id+'">'+esc(s.nome)+' · '+(s.is_clube?'Clube':brl(sPreco(b,s)))+'</option>').join('')+'</select>'+
+      D.servicos.filter(s=>s.ativo).map(s=>'<option value="'+s.id+'">'+esc(s.nome)+' · '+(s.is_clube?'Clube':brl(sPrecoM(b,s,membro)))+'</option>').join('')+'</select>'+
     '<label class="lbl">Produtos</label><div id="cPr"></div><select class="inp sm" id="cAddPr" style="margin-top:8px"><option value="">'+(D.produtos.some(p=>p.ativo)?'+ adicionar produto':'(nenhum produto cadastrado)')+'</option>'+
-      D.produtos.filter(p=>p.ativo).map(p=>'<option value="'+p.id+'">'+esc(p.nome)+' · '+brl(p.preco)+(p.estoque!=null?' · estoque '+p.estoque:'')+'</option>').join('')+'</select>'+
+      D.produtos.filter(p=>p.ativo).map(p=>'<option value="'+p.id+'">'+esc(p.nome)+' · '+brl(pPrecoM(p,membro))+(p.estoque!=null?' · estoque '+p.estoque:'')+'</option>').join('')+'</select>'+
     '<div class="row2"><div><label class="lbl">Desconto (R$)</label><input class="inp" id="cDesc" inputmode="decimal" placeholder="0,00"></div><div><label class="lbl">Subtotal</label><div class="inp" id="cSub" style="color:var(--txt2)">—</div></div></div>'+
     '<div class="tot"><span>Total</span><span id="cTot"></span></div>'+
     '<label class="lbl">Pagamento</label>'+(vOn>0?onl.map(p=>'<div class="svl"><div class="nm">'+esc(p.forma_nome)+'<small>Pago online · já recebido</small></div><b>'+brl(p.valor)+'</b></div>').join(''):'')+'<div id="cPg"></div><button class="btn ghost sm" id="cAddPg" style="margin-top:8px">'+ico('plus')+'Dividir em outra forma</button><div class="hint" id="cFalta"></div>'+
@@ -1504,10 +1574,10 @@ function checkout(a){
   const E=s=>$(s,m.el);
   const total=()=>{ const sub=st.sv.reduce((t,s)=>t+(s.clube?0:num(s.preco)),0)+st.pr.reduce((t,p)=>t+num(p.qtd)*num(p.preco),0); return {sub:r2(sub),tot:r2(Math.max(0,sub-Math.min(st.desc,sub)))}; };
   function desenhar(){
-    E('#cSv').innerHTML=st.sv.length?st.sv.map((s,i)=>'<div class="svl"><div class="nm">'+esc(s.nome)+(s.clube?'<small>Clube · sem cobrança</small>':'')+'</div>'+
+    E('#cSv').innerHTML=st.sv.length?st.sv.map((s,i)=>'<div class="svl"><div class="nm">'+esc(s.nome)+(s.clube?'<small>Clube · sem cobrança</small>':'')+(s.dm?'<small>Membro −'+vbr(s.dm)+'%</small>':'')+'</div>'+
       (s.clube?'<b>R$ 0,00</b>':'<input class="inp sm" data-sp="'+i+'" inputmode="decimal" value="'+vbr(r2(s.preco).toFixed(2))+'">')+
       '<button class="icobtn sm" data-sx="'+i+'" aria-label="Remover">'+ico('x')+'</button></div>').join(''):'<div class="hint">Nenhum serviço.</div>';
-    E('#cPr').innerHTML=st.pr.map((p,i)=>'<div class="svl"><div class="nm">'+esc(p.nome)+'<small>'+brl(p.preco)+' cada</small></div><input class="inp sm q" type="number" min="1" data-pq="'+i+'" value="'+p.qtd+'">'+
+    E('#cPr').innerHTML=st.pr.map((p,i)=>'<div class="svl"><div class="nm">'+esc(p.nome)+'<small>'+brl(p.preco)+' cada'+(p.dm?' · membro −'+vbr(p.dm)+'%':'')+'</small></div><input class="inp sm q" type="number" min="1" data-pq="'+i+'" value="'+p.qtd+'">'+
       '<button class="icobtn sm" data-px="'+i+'" aria-label="Remover">'+ico('x')+'</button></div>').join('');
     $$('[data-sp]',m.el).forEach(el=>el.oninput=()=>{ st.sv[+el.dataset.sp].preco=num(el.value); calc(); });
     $$('[data-sx]',m.el).forEach(el=>el.onclick=()=>{ st.sv.splice(+el.dataset.sx,1); desenhar(); });
@@ -1534,8 +1604,8 @@ function checkout(a){
     if(resto===0) st.pg=[];
     pgHTML(); falta();
   }
-  E('#cAddSv').onchange=e=>{ const s=serv(e.target.value); if(s){ st.sv.push({servico_id:s.id,nome:s.nome,preco:sPreco(b,s),clube:!!s.is_clube}); desenhar(); } e.target.value=''; };
-  E('#cAddPr').onchange=e=>{ const p=D.produtos.find(x=>x.id===e.target.value); if(p){ const ex=st.pr.find(x=>x.produto_id===p.id); if(ex) ex.qtd++; else st.pr.push({produto_id:p.id,nome:p.nome,preco:Number(p.preco),qtd:1}); desenhar(); } e.target.value=''; };
+  E('#cAddSv').onchange=e=>{ const s=serv(e.target.value); if(s){ st.sv.push({servico_id:s.id,nome:s.nome,preco:sPrecoM(b,s,membro),clube:!!s.is_clube,dm:membro&&!s.is_clube?pctM(s):0}); desenhar(); } e.target.value=''; };
+  E('#cAddPr').onchange=e=>{ const p=D.produtos.find(x=>x.id===e.target.value); if(p){ const ex=st.pr.find(x=>x.produto_id===p.id); if(ex) ex.qtd++; else st.pr.push({produto_id:p.id,nome:p.nome,preco:pPrecoM(p,membro),qtd:1,dm:membro?pctM(p):0}); desenhar(); } e.target.value=''; };
   E('#cDesc').oninput=e=>{ st.desc=Math.max(0,num(e.target.value)); calc(); };
   E('#cAddPg').onclick=()=>{ const {tot}=total(); const pago=st.pg.reduce((t,p)=>t+num(p.valor),0); const outra=formas.find(f=>!st.pg.some(p=>p.forma_id===f.id))||formas[0];
     if(outra){ st.pg.push({forma_id:outra.id,valor:Math.max(0,r2(tot-vOn-pago))}); pgHTML(); falta(); } };
@@ -2560,8 +2630,8 @@ function csvRel(r){
 VIEWS.servicos=function(){
   $('#topActs').innerHTML=''; topBtn(ico('plus'),()=>editarServico(null));
   const grupos=[['Clube',s=>s.is_clube],['Serviços avulsos',s=>!s.is_clube&&!s.is_adicional],['Adicionais',s=>s.is_adicional]];
-  $('#main').innerHTML=grupos.map(([g,f])=>{ const ss=D.servicos.filter(f); return '<div class="lbl" style="margin-top:4px">'+g+'</div><div class="list">'+(ss.map(s=>'<div class="it'+(s.ativo?'':' off')+'" data-s="'+s.id+'"><div class="mn"><div class="t1">'+esc(s.nome)+(s.site===false?' <span class="tag cin">Fora do site</span>':'')+(s.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
-    '<div class="t2">'+s.duracao_min+' min'+(s.comissao_pct!=null?' · comissão '+vbr(s.comissao_pct)+'%':'')+(s.descricao?' · '+esc(s.descricao):'')+'</div></div><div class="rt">'+(s.is_clube?'Clube':brl(s.preco))+'</div></div>').join('')||'<div class="hint">Nenhum.</div>')+'</div>'; }).join('')+
+  $('#main').innerHTML=grupos.map(([g,f])=>{ const ss=D.servicos.filter(f); return '<div class="lbl" style="margin-top:4px">'+g+'</div><div class="list">'+(ss.map(s=>'<div class="it'+(s.ativo?'':' off')+'" data-s="'+s.id+'"><div class="mn"><div class="t1">'+esc(s.nome)+(s.is_adicional&&s.sem_tempo?' <span class="tag site">Não ocupa tempo</span>':'')+(!s.is_clube&&pctM(s)>0?' '+tagDesc(s):'')+(s.site===false?' <span class="tag cin">Fora do site</span>':'')+(s.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
+    '<div class="t2">'+(s.is_adicional&&s.sem_tempo?'não ocupa tempo':s.duracao_min+' min')+(s.comissao_pct!=null?' · comissão '+vbr(s.comissao_pct)+'%':'')+(s.descricao?' · '+esc(s.descricao):'')+'</div></div><div class="rt">'+(s.is_clube?'Clube':brl(s.preco))+'</div></div>').join('')||'<div class="hint">Nenhum.</div>')+'</div>'; }).join('')+
     '<div class="hint">Duração e preço diferentes para um profissional: ajuste em Profissionais.</div>';
   $$('#main [data-s]').forEach(el=>el.onclick=()=>editarServico(serv(el.dataset.s)));
 };
@@ -2571,12 +2641,21 @@ function editarServico(s){
   const m=modal(s.id?'Serviço':'Novo serviço','<label class="lbl">Nome</label><input class="inp" id="vN" value="'+esc(s.nome||'')+'">'+
     '<div class="row2"><div><label class="lbl">Duração (min)</label><input class="inp" id="vD" type="number" min="5" step="5" value="'+(s.duracao_min||45)+'"></div><div><label class="lbl">Preço (R$)</label><input class="inp" id="vP" inputmode="decimal" value="'+vbr(s.preco??0)+'"></div></div>'+
     '<label class="lbl">Tipo</label><select class="inp" id="vT"><option value="avulso">Serviço avulso</option><option value="clube"'+(tipo==='clube'?' selected':'')+'>Serviço do clube (sem cobrança, só assinante)</option><option value="adicional"'+(tipo==='adicional'?' selected':'')+'>Adicional (vai junto com outro)</option></select>'+
+    '<div id="vStW"><label class="chk"><input type="checkbox" id="vSt"'+(s.sem_tempo?' checked':'')+'> Não ocupa tempo na agenda</label>'+
+      '<div class="hint">O cliente marca junto com outro serviço e o horário não aumenta (ex.: sobrancelha feita no mesmo tempo do corte).</div></div>'+
+    '<div id="vDcW"><label class="lbl" for="vDc">Desconto para membros do clube (%)</label><input class="inp" id="vDc" inputmode="decimal" placeholder="0 = sem desconto" value="'+(pctM(s)>0?vbr(pctM(s)):'')+'">'+
+      '<div class="hint">O assinante paga menos automaticamente: no site, na agenda e na comanda.</div></div>'+
     '<div class="row2"><div><label class="lbl">Comissão (%)</label><input class="inp" id="vC" inputmode="decimal" placeholder="padrão do profissional" value="'+vbr(s.comissao_pct)+'"></div><div><label class="lbl">Categoria</label><input class="inp" id="vK" value="'+esc(s.categoria||'')+'"></div></div>'+
     '<label class="lbl">Descrição (aparece no site)</label><input class="inp" id="vX" value="'+esc(s.descricao||'')+'">'+
     '<label class="chk"><input type="checkbox" id="vS"'+(s.site!==false?' checked':'')+'> Aparece no site de agendamento</label><label class="chk"><input type="checkbox" id="vA"'+(s.ativo?' checked':'')+'> Ativo</label>'+
     '<div class="err" id="vE"></div><div class="acts"><button class="btn w" id="vOk">Salvar</button></div>');
+  const tipoMuda=()=>{ const t=$('#vT',m.el).value; $('#vStW',m.el).hidden=t!=='adicional'; $('#vDcW',m.el).hidden=t==='clube'; };
+  $('#vT',m.el).onchange=tipoMuda; tipoMuda();
   $('#vOk',m.el).onclick=async()=>{ const t=$('#vT',m.el).value;
+    const dc=$('#vDc',m.el).value.trim(), dcn=(t==='clube'||dc==='')?0:numIn(dc);
+    if(dcn==null||dcn<0||dcn>100){ $('#vE',m.el).textContent=MOT.desconto; return; }
     const r=await adm('servico_salvar',{id:s.id||null,nome:$('#vN',m.el).value,duracao_min:+$('#vD',m.el).value,preco:numIn($('#vP',m.el).value)??0,is_clube:t==='clube',is_adicional:t==='adicional',
+      sem_tempo:t==='adicional'&&$('#vSt',m.el).checked,desconto_clube:dcn,
       comissao_pct:numIn($('#vC',m.el).value),categoria:$('#vK',m.el).value,descricao:$('#vX',m.el).value,site:$('#vS',m.el).checked,ativo:$('#vA',m.el).checked});
     if(r.ok){ toast('Serviço salvo.','ok'); m.fechar(); await carregarDados(); refazer('servicos'); } else $('#vE',m.el).textContent=msg(r); };
 }
@@ -2586,7 +2665,7 @@ function editarServico(s){
    ===================================================================== */
 VIEWS.produtos=function(){
   $('#topActs').innerHTML=''; topBtn(ico('plus'),()=>editarProduto(null));
-  $('#main').innerHTML=D.produtos.length?'<div class="list">'+D.produtos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><div class="mn"><div class="t1">'+esc(p.nome)+'</div><div class="t2">'+
+  $('#main').innerHTML=D.produtos.length?'<div class="list">'+D.produtos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><div class="mn"><div class="t1">'+esc(p.nome)+(pctM(p)>0?' '+tagDesc(p):'')+'</div><div class="t2">'+
     (p.estoque!=null?'Estoque: '+p.estoque+(p.estoque<=2?' <span class="tag red">baixo</span>':''):'Sem controle de estoque')+(p.comissao_pct!=null?' · comissão '+vbr(p.comissao_pct)+'%':'')+'</div></div><div class="rt">'+brl(p.preco)+'</div></div>').join('')+'</div>'
     :vazio('Nenhum produto cadastrado.<br><span class="small">Cadastre pomadas, óleos etc. para vender no atendimento ou no balcão (Caixa).</span>');
   $$('#main [data-p]').forEach(el=>el.onclick=()=>editarProduto(D.produtos.find(p=>p.id===el.dataset.p)));
@@ -2596,8 +2675,12 @@ function editarProduto(p){
   const m=modal(p.id?'Produto':'Novo produto','<label class="lbl">Nome</label><input class="inp" id="oN" value="'+esc(p.nome||'')+'">'+
     '<div class="row2"><div><label class="lbl">Preço de venda (R$)</label><input class="inp" id="oP" inputmode="decimal" value="'+vbr(p.preco)+'"></div><div><label class="lbl">Custo (R$)</label><input class="inp" id="oC" inputmode="decimal" value="'+vbr(p.custo)+'"></div></div>'+
     '<div class="row2"><div><label class="lbl">Estoque</label><input class="inp" id="oE" type="number" placeholder="vazio = não controla" value="'+(p.estoque??'')+'"></div><div><label class="lbl">Comissão (%)</label><input class="inp" id="oK" inputmode="decimal" placeholder="padrão do profissional" value="'+vbr(p.comissao_pct)+'"></div></div>'+
+    '<label class="lbl" for="oDc">Desconto para membros do clube (%)</label><input class="inp" id="oDc" inputmode="decimal" placeholder="0 = sem desconto" value="'+(pctM(p)>0?vbr(pctM(p)):'')+'">'+
+    '<div class="hint">O assinante paga menos automaticamente na comanda.</div>'+
     '<label class="chk"><input type="checkbox" id="oA"'+(p.ativo?' checked':'')+'> Ativo</label><div class="err" id="oErr"></div><div class="acts"><button class="btn w" id="oOk">Salvar</button></div>');
-  $('#oOk',m.el).onclick=async()=>{ const r=await adm('produto_salvar',{id:p.id||null,nome:$('#oN',m.el).value,preco:numIn($('#oP',m.el).value)??0,custo:numIn($('#oC',m.el).value),
+  $('#oOk',m.el).onclick=async()=>{ const dc=$('#oDc',m.el).value.trim(), dcn=dc===''?0:numIn(dc);
+    if(dcn==null||dcn<0||dcn>100){ $('#oErr',m.el).textContent=MOT.desconto; return; }
+    const r=await adm('produto_salvar',{id:p.id||null,nome:$('#oN',m.el).value,preco:numIn($('#oP',m.el).value)??0,custo:numIn($('#oC',m.el).value),desconto_clube:dcn,
       estoque:$('#oE',m.el).value===''?null:parseInt($('#oE',m.el).value),comissao_pct:numIn($('#oK',m.el).value),ativo:$('#oA',m.el).checked});
     if(r.ok){ toast('Produto salvo.','ok'); m.fechar(); await carregarDados(); refazer('produtos'); } else $('#oErr',m.el).textContent=msg(r); };
 }
@@ -2605,32 +2688,195 @@ function editarProduto(p){
 /* =====================================================================
    PROFISSIONAIS
    ===================================================================== */
-VIEWS.profissionais=function(){
-  $('#topActs').innerHTML=''; topBtn(ico('plus'),()=>editarBarbeiro(null));
-  $('#main').innerHTML='<div class="list">'+D.barbeiros.map(b=>'<div class="it'+(b.ativo?'':' off')+'" data-b="'+b.id+'">'+avatar(b,44)+
-    '<div class="mn"><div class="t1">'+esc(b.nome)+(b.apelido&&b.apelido!==b.nome?' <span class="muted small">('+esc(b.apelido)+')</span>':'')+'</div><div class="t2">Serviço '+vbr(b.comissao_servico)+'% · Produto '+vbr(b.comissao_produto)+'% · Clube '+vbr(b.comissao_clube)+'%'+
-    (b.site===false?' · <span class="tag cin">Fora do site</span>':'')+(b.ativo?'':' · <span class="tag cin">Inativo</span>')+'</div></div></div>').join('')+'</div>';
-  $$('#main [data-b]').forEach(el=>el.onclick=()=>editarBarbeiro(barb(el.dataset.b)));
+// Lista e ficha do profissional (Dados, Horário, Serviços e, para o dono, Acesso ao painel).
+// O WhatsApp do profissional é o usuário dele no painel.
+const PF={ver:null,novo:false,aba:'dados'};
+function abrirProf(id){ PF.ver=id||null; PF.novo=!id; PF.aba='dados'; window.scrollTo(0,0); fichaProf(); }
+async function carregarEquipe(){   // acessos da equipe: só o dono vê
+  if(!souDono()) return false;
+  const r=await adm('equipe');
+  if(r&&r.ok){ EQ.itens=r.itens||[]; EQ.padrao=r.padrao||{}; return true; }
+  toast(msg(r),'er'); return false;
+}
+VIEWS.profissionais=async function(){
+  if(PF.ver||PF.novo) return fichaProf();
+  $('#topActs').innerHTML=''; const fb=$('#fabs'); if(fb) fb.remove();
+  fab([[ico('plus')+'Novo profissional',()=>abrirProf(null),'','fabPf']]);
+  let dono=false;
+  if(souDono()){ $('#main').innerHTML=spin; dono=await carregarEquipe(); if(rotaAtual!=='profissionais'||PF.ver||PF.novo) return; }
+  const acessoDe=b=>EQ.itens.find(u=>u.barbeiro_id===b.id);
+  const outros=dono?EQ.itens.filter(u=>!u.barbeiro_id):[];
+  $('#main').innerHTML=(dono?'<div class="card"><h3>Acesso ao painel</h3><p class="muted" style="margin:0">Cada profissional entra com o <b>WhatsApp</b> dele e a senha que você criar, tocando em <b>Equipe</b> na tela de entrada. Para dar o acesso, abra o profissional e vá em <b>Acesso</b>.</p>'+
+      '<div class="acts"><button class="btn sec" id="pfCp">'+ico('copy')+'Copiar link do painel</button></div></div>':'')+
+    '<div class="list" id="pfL">'+D.barbeiros.map(b=>{ const u=dono&&acessoDe(b);
+      const t2=[b.telefone?esc(mask(b.telefone)):'',b.comissao_servico!=null?'Serviço '+vbr(b.comissao_servico)+'% · Produto '+vbr(b.comissao_produto)+'% · Clube '+vbr(b.comissao_clube)+'%':''].filter(Boolean).join(' · ');
+      return '<div class="it'+(b.ativo?'':' off')+'" data-b="'+b.id+'">'+avatar(b,44)+'<div class="mn"><div class="t1">'+esc(b.nome)+(b.apelido&&b.apelido!==b.nome?' <span class="muted small">('+esc(b.apelido)+')</span>':'')+'</div>'+
+        (t2?'<div class="t2">'+t2+'</div>':'')+
+        '<div class="ctags">'+(dono?(u&&u.ativo?'<span class="tag grn">Acessa o painel</span>':u?'<span class="tag cin">Acesso desligado</span>':'<span class="tag cin">Sem acesso ao painel</span>'):'')+
+          (b.site===false?'<span class="tag cin">Fora do site</span>':'')+(b.ativo?'':'<span class="tag cin">Inativo</span>')+'</div></div>'+ico('r')+'</div>'; }).join('')+'</div>'+
+    (dono?'<div class="mh">Outros acessos <b>recepção, gerente</b></div>'+
+      (outros.length?'<div class="list" id="pfOu">'+outros.map(u=>'<div class="it" data-u="'+u.id+'"><div class="av" style="width:40px;height:40px">'+ico('user')+'</div><div class="mn"><div class="t1">'+esc(u.nome)+(u.ativo?'':' <span class="tag cin">Desligado</span>')+'</div>'+
+          '<div class="t2">'+esc(u.telefone?mask(u.telefone):'usuário '+u.login)+' · '+(u.ultimo_acesso?'último acesso '+quandoAcesso(u.ultimo_acesso):'ainda não entrou')+'</div></div></div>').join('')+'</div>':'')+
+      '<div class="acts"><button class="btn ghost sm" id="pfOutro">'+ico('plus')+'Acesso para quem não é profissional</button></div>':'');
+  $$('#pfL [data-b]').forEach(el=>el.onclick=()=>abrirProf(el.dataset.b));
+  $$('#pfOu [data-u]').forEach(el=>el.onclick=()=>editarAcesso(EQ.itens.find(u=>u.id===el.dataset.u)));
+  if($('#pfCp')) $('#pfCp').onclick=()=>copiar(PAINEL_URL);
+  if($('#pfOutro')) $('#pfOutro').onclick=()=>editarAcesso(null);
 };
-function editarBarbeiro(b){
-  b=b||{ativo:true,site:true,comissao_servico:50,comissao_produto:20,comissao_clube:50,servicos:[]};
-  const m=modal(b.id?'Profissional':'Novo profissional','<div class="row2"><div><label class="lbl">Nome</label><input class="inp" id="bN" value="'+esc(b.nome||'')+'"></div><div><label class="lbl">Apelido (aparece no site)</label><input class="inp" id="bA" value="'+esc(b.apelido||'')+'"></div></div>'+
-    '<div class="row2"><div><label class="lbl">Telefone</label><input class="inp" id="bT" type="tel" value="'+esc(b.telefone||'')+'"></div><div><label class="lbl">Ordem</label><input class="inp" id="bO" type="number" value="'+(b.ordem??'')+'"></div></div>'+
-    '<label class="lbl">Foto (link da imagem)</label><input class="inp" id="bF" placeholder="https://..." value="'+esc(b.foto_url||'')+'">'+
-    '<label class="lbl">Comissões (%)</label><div class="row3"><div><input class="inp" id="bCs" inputmode="decimal" value="'+vbr(b.comissao_servico)+'"><div class="hint">Serviços</div></div><div><input class="inp" id="bCp" inputmode="decimal" value="'+vbr(b.comissao_produto)+'"><div class="hint">Produtos</div></div><div><input class="inp" id="bCc" inputmode="decimal" value="'+vbr(b.comissao_clube)+'"><div class="hint">Clube (da fatia)</div></div></div>'+
-    '<div class="hint">Para o dono, coloque 100% nas três.</div>'+
-    '<label class="chk"><input type="checkbox" id="bS"'+(b.site!==false?' checked':'')+'> Aparece no site de agendamento</label><label class="chk"><input type="checkbox" id="bAt"'+(b.ativo?' checked':'')+'> Ativo</label>'+
-    '<label class="lbl">Serviços deste profissional</label><div class="hint" style="margin-bottom:6px">Desmarque o que ele não faz. Duração e preço vazios = padrão do serviço.</div>'+
-    '<div class="picklist" style="max-height:none">'+D.servicos.filter(s=>s.ativo).map(s=>{ const o=bsOv(b,s.id)||{};
-      return '<div class="pk" style="cursor:default"><input type="checkbox" data-faz="'+s.id+'"'+(o.faz===false?'':' checked')+'><div class="nm">'+esc(s.nome)+'<small>padrão '+s.duracao_min+' min · '+(s.is_clube?'clube':brl(s.preco))+'</small></div>'+
-        '<input class="inp sm" style="width:70px" data-dur="'+s.id+'" type="number" placeholder="min" value="'+(o.duracao_min??'')+'">'+(s.is_clube?'':'<input class="inp sm" style="width:84px" data-pre="'+s.id+'" inputmode="decimal" placeholder="R$" value="'+vbr(o.preco)+'">')+'</div>'; }).join('')+'</div>'+
-    '<div class="err" id="bE"></div><div class="acts"><button class="btn w" id="bOk">Salvar</button></div>'+(b.id?'':'<div class="hint">O novo profissional começa com o mesmo horário de trabalho de outro; ajuste em Funcionamento.</div>'));
-  $('#bOk',m.el).onclick=async()=>{
-    const servicos=D.servicos.filter(s=>s.ativo).map(s=>{ const pre=$('[data-pre="'+s.id+'"]',m.el); return {servico_id:s.id,faz:$('[data-faz="'+s.id+'"]',m.el).checked,duracao_min:$('[data-dur="'+s.id+'"]',m.el).value||null,preco:pre?numIn(pre.value):null}; });
-    const r=await adm('barbeiro_salvar',{id:b.id||null,nome:$('#bN',m.el).value,apelido:$('#bA',m.el).value,telefone:$('#bT',m.el).value,ordem:$('#bO',m.el).value||null,foto_url:$('#bF',m.el).value,
-      comissao_servico:numIn($('#bCs',m.el).value),comissao_produto:numIn($('#bCp',m.el).value),comissao_clube:numIn($('#bCc',m.el).value),site:$('#bS',m.el).checked,ativo:$('#bAt',m.el).checked,servicos});
-    if(r.ok){ toast('Profissional salvo.','ok'); m.fechar(); await carregarDados(); refazer('profissionais'); } else $('#bE',m.el).textContent=msg(r);
+async function fichaProf(){
+  const novo=PF.novo, alvo=PF.ver, b0=novo?null:barb(alvo);
+  if(!novo&&!b0){ PF.ver=null; return VIEWS.profissionais(); }
+  $('#topActs').innerHTML=''; const fb=$('#fabs'); if(fb) fb.remove();
+  const eu=(D&&D.eu)||{}, dono=souDono(), ehEu=!!b0&&!dono&&b0.id===eu.barbeiro_id;
+  const ve=dono||novo||ehEu;   // WhatsApp e comissão dos colegas ficam só com o dono
+  let comAcesso=false;
+  if(dono){ $('#main').innerHTML=spin; comAcesso=await carregarEquipe(); if(rotaAtual!=='profissionais'||PF.novo!==novo||PF.ver!==alvo) return; }
+  const mod=D.barbeiros.find(x=>x.ativo&&x.horarios&&x.horarios.length);   // profissional novo começa com o horário de outro
+  const b=b0||{ativo:true,site:true,comissao_servico:50,comissao_produto:20,comissao_clube:50,servicos:[],horarios:(mod&&mod.horarios)||[]};
+  const u=comAcesso&&b0?(EQ.itens.find(x=>x.barbeiro_id===b0.id)||null):null;
+  const st={h:(b.horarios||[]).map(h=>({dow:h.dow,inicio:h.inicio,fim:h.fim})),hMexeu:novo};
+  const abas=[['dados','Dados'],['hor','Horário'],['sv','Serviços']].concat(comAcesso?[['ac','Acesso']]:[]);
+  if(!abas.some(a=>a[0]===PF.aba)) PF.aba='dados';
+  const outrosB=barbAtivos().filter(x=>x.id!==b.id);
+  const fCom=(id,v,h)=>'<div><input class="inp" id="'+id+'" inputmode="decimal" value="'+vbr(v)+'"><div class="hint">'+h+'</div></div>';
+  const permsU=(u&&u.perms)||EQ.padrao||{};
+  $('#main').innerHTML='<div class="fh"><button class="icobtn" id="pfVolta" aria-label="Voltar">'+ico('l')+'</button><h2>'+esc(novo?'Novo profissional':bnome(b))+'</h2></div>'+
+    '<div class="bar cbtabs"><div class="seg" id="pfTabs">'+abas.map(([k,t])=>'<button data-a="'+k+'">'+t+'</button>').join('')+'</div></div>'+
+    '<div data-pn="dados"><div class="card">'+
+      '<div class="row2"><div><label class="lbl" for="bN">Nome</label><input class="inp" id="bN" value="'+esc(b.nome||'')+'"></div><div><label class="lbl" for="bA">Apelido (aparece no site)</label><input class="inp" id="bA" value="'+esc(b.apelido||'')+'"></div></div>'+
+      '<div class="row2">'+(ve?'<div><label class="lbl" for="bT">WhatsApp</label><input class="inp" id="bT" type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999" value="'+esc(b.telefone?mask(b.telefone):'')+'"></div>':'')+
+        '<div><label class="lbl" for="bO">Ordem no site</label><input class="inp" id="bO" type="number" value="'+(b.ordem??'')+'"></div></div>'+
+      (ve?'<div class="hint">O WhatsApp também é o usuário dele para entrar no painel.</div>':'')+
+      '<label class="lbl" for="bF">Foto (link da imagem)</label><input class="inp" id="bF" placeholder="https://..." value="'+esc(b.foto_url||'')+'">'+
+      (ve?'<label class="lbl">Comissões (%)</label><div class="row3">'+fCom('bCs',b.comissao_servico,'Serviços')+fCom('bCp',b.comissao_produto,'Produtos')+fCom('bCc',b.comissao_clube,'Clube (da fatia)')+'</div><div class="hint">Para o dono, coloque 100% nas três.</div>':'')+
+      '<label class="chk"><input type="checkbox" id="bS"'+(b.site!==false?' checked':'')+'> Aparece no site de agendamento</label><label class="chk"><input type="checkbox" id="bAt"'+(b.ativo?' checked':'')+'> Ativo</label></div></div>'+
+    '<div data-pn="hor"><div class="card"><h3>Horário de trabalho</h3><div id="pfH"></div>'+
+      '<div class="hint">Almoço = espaço entre dois intervalos (ex.: 08:30–12:00 e 13:30–19:00). Fechamento geral da barbearia: '+esc(String(D.config.fechamento||'19:00').slice(0,5))+' (em Configurações).</div>'+
+      (outrosB.length?'<label class="lbl">Copiar este horário também para</label><div style="display:flex;gap:6px;flex-wrap:wrap" id="pfR">'+outrosB.map(x=>'<span class="pill" data-r="'+x.id+'">'+esc(bnome(x))+'</span>').join('')+'</div>':'')+'</div></div>'+
+    '<div data-pn="sv"><div class="card"><h3>Serviços deste profissional</h3><div class="hint" style="margin-bottom:6px">Desmarque o que ele não faz. Duração e preço vazios = padrão do serviço.</div>'+
+      '<div class="picklist" style="max-height:none">'+D.servicos.filter(s=>s.ativo).map(s=>{ const o=bsOv(b,s.id)||{}, st0=s.is_adicional&&s.sem_tempo;
+        return '<div class="pk" style="cursor:default"><input type="checkbox" data-faz="'+s.id+'"'+(o.faz===false?'':' checked')+'><div class="nm">'+esc(s.nome)+'<small>padrão '+(st0?'não ocupa tempo':s.duracao_min+' min')+' · '+(s.is_clube?'clube':brl(s.preco))+'</small></div>'+
+          (st0?'':'<input class="inp sm" style="width:70px" data-dur="'+s.id+'" type="number" placeholder="min" value="'+(o.duracao_min??'')+'">')+
+          (s.is_clube?'':'<input class="inp sm" style="width:84px" data-pre="'+s.id+'" inputmode="decimal" placeholder="R$" value="'+vbr(o.preco)+'">')+'</div>'; }).join('')+'</div></div></div>'+
+    (comAcesso?'<div data-pn="ac"><div class="card"><h3>Acesso ao painel</h3>'+
+      '<label class="chk"><input type="checkbox" id="pfAc"'+(u&&u.ativo?' checked':'')+'> Pode entrar no painel</label>'+
+      '<div id="pfAcB"><div class="kv"><span>Usuário</span><span id="pfUsu"></span></div>'+
+        '<label class="lbl" for="pfS">'+(u?'Nova senha':'Senha (mín. 6)')+'</label><input class="inp" id="pfS" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="'+(u?'deixe vazio para manter':'')+'">'+
+        '<div class="hint">Passe o WhatsApp e a senha para ele. Na tela de entrada, ele toca em <b>Equipe</b>. Ele pode trocar a senha depois, em Minha conta. Senha nova desconecta os aparelhos dele.</div>'+
+        '<div class="cfgsub">O que pode fazer</div><div class="perms">'+PERMS.map(([k,t,h])=>'<label class="chk"><input type="checkbox" data-p="'+k+'"'+(permsU[k]?' checked':'')+'> <span>'+esc(t)+(h?'<small class="muted" style="display:block">'+esc(h)+'</small>':'')+'</span></label>').join('')+'</div>'+
+        '<div class="cfgsub">Notificações no celular</div><div class="hint">Ele ativa no celular dele, em <b>Minha conta</b> › Notificações no celular, e escolhe o que recebe: agendamentos, cancelamentos, fila de espera e o resumo do dia.</div></div>'+
+      (u?'<div class="hint" style="margin-top:10px">'+(u.ultimo_acesso?'Último acesso '+esc(quandoAcesso(u.ultimo_acesso)):'Ainda não entrou')+(u.aparelhos?' · '+u.aparelhos+(u.aparelhos>1?' aparelhos conectados':' aparelho conectado'):'')+'</div>'+
+        (u.aparelhos?'<div class="acts"><button class="btn sec" id="pfDc">'+ico('out')+'Desconectar aparelhos</button></div>':''):'')+
+      '</div></div>':'')+
+    '<div class="err" id="pfE"></div><div class="acts"><button class="btn w" id="pfOk">'+ico('check')+(novo?'Criar profissional':'Salvar')+'</button></div>';
+  const mostrar=k=>{ PF.aba=k; $$('#pfTabs button').forEach(x=>x.classList.toggle('on',x.dataset.a===k)); $$('#main [data-pn]').forEach(p=>p.hidden=p.dataset.pn!==k); };
+  $$('#pfTabs button').forEach(x=>x.onclick=()=>mostrar(x.dataset.a));
+  mostrar(PF.aba);
+  editorHorario($('#pfH'),st,()=>{ st.hMexeu=true; });
+  $$('#pfR .pill').forEach(p=>p.onclick=()=>p.classList.toggle('on'));
+  $('#pfVolta').onclick=()=>{ PF.ver=null; PF.novo=false; VIEWS.profissionais(); };
+  const usuTxt=()=>{ const el=$('#pfUsu'); if(!el) return; const t=dig($('#bT')?$('#bT').value:'');
+    el.innerHTML=t.length>=10?'<b>'+esc(mask(t))+'</b> <span class="muted small">(o WhatsApp)</span>':
+      (u&&u.login&&!/^\d+$/.test(u.login)?'<b>'+esc(u.login)+'</b>':'<span style="color:var(--vermelho-hi)">Coloque o WhatsApp em Dados</span>'); };
+  if($('#bT')) $('#bT').oninput=e=>{ e.target.value=mask(e.target.value); usuTxt(); };
+  if($('#pfAc')){ const acB=()=>{ $('#pfAcB').hidden=!$('#pfAc').checked; }; $('#pfAc').onchange=acB; acB(); usuTxt(); }
+  if($('#pfDc')) $('#pfDc').onclick=async()=>{
+    if(!(await confirmar('Desconectar todos os aparelhos de <b>'+esc(bnome(b))+'</b>?<br><span class="muted">Ele entra de novo com o WhatsApp e a senha.</span>',[{v:true,t:'Desconectar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    const r=await adm('usuario_desconectar',{id:u.id}); if(r.ok){ toast('Aparelhos desconectados.','ok'); fichaProf(); } else toast(msg(r),'er'); };
+  const ABA={nome:'dados',whatsapp_prof:'dados',whatsapp_usado:'dados',whatsapp_acesso:'dados',horario_invalido:'hor',horario_sobreposto:'hor',senha_curta:'ac'};
+  const erro=(t,aba)=>{ $('#pfE').textContent=t; if(aba&&$('#main [data-pn="'+aba+'"]')) mostrar(aba); };
+  $('#pfOk').onclick=async()=>{
+    $('#pfE').textContent='';
+    const v=id=>{ const el=$('#'+id); return el?el.value:''; };
+    const nome=v('bN').trim(), tel=$('#bT')?v('bT').trim():null;
+    if(nome.length<2) return erro(MOT.nome,'dados');
+    if(tel&&dig(tel).length<10) return erro(MOT.whatsapp_prof,'dados');
+    const servicos=D.servicos.filter(s=>s.ativo).map(s=>{ const o=bsOv(b,s.id)||{}, pre=$('[data-pre="'+s.id+'"]'), du=$('[data-dur="'+s.id+'"]');
+      return {servico_id:s.id,faz:$('[data-faz="'+s.id+'"]').checked,duracao_min:du?(du.value||null):(o.duracao_min??null),preco:pre?numIn(pre.value):null}; });
+    const barbeiro={id:b0?b0.id:null,nome,apelido:v('bA'),ordem:v('bO')||null,foto_url:v('bF'),site:$('#bS').checked,ativo:$('#bAt').checked,servicos};
+    if(tel!==null) barbeiro.telefone=tel;
+    if($('#bCs')){ barbeiro.comissao_servico=numIn(v('bCs')); barbeiro.comissao_produto=numIn(v('bCp')); barbeiro.comissao_clube=numIn(v('bCc')); }
+    const dados={barbeiro}, replicar=$$('#pfR .pill.on').map(p=>p.dataset.r);
+    if(st.hMexeu||replicar.length){ dados.horarios=st.h.filter(h=>h.inicio&&h.fim); dados.replicar=replicar; }
+    let acessoNovo=false;
+    if($('#pfAc')){
+      const lig=$('#pfAc').checked, senha=v('pfS').trim(), perms={};
+      $$('#pfAcB [data-p]').forEach(c=>perms[c.dataset.p]=c.checked);
+      if(lig&&dig(tel||'').length<10) return erro(MOT.whatsapp_acesso,'dados');
+      if(lig&&(!u||senha)&&senha.length<6) return erro(MOT.senha_curta,'ac');
+      dados.acesso={ligado:lig,senha,perms};
+      acessoNovo=lig&&(!u||!u.ativo||!!senha);
+    }
+    if(replicar.length&&!(await confirmar('Copiar este horário para '+replicar.length+' profissional(is)? O horário deles será substituído.'))) return;
+    const bt=$('#pfOk'); ocupado(bt,true,'Salvando…'); const r=await adm('profissional_salvar',dados); ocupado(bt,false);
+    if(!r.ok) return erro(msg(r),ABA[r.motivo]);
+    toast((novo?'Profissional criado.':'Profissional salvo.')+(acessoNovo?' Passe o WhatsApp e a senha para '+nome+'.':''),'ok');
+    await carregarDados(); PF.ver=null; PF.novo=false; refazer('profissionais');
   };
+}
+// acesso de quem não é profissional (recepção, gerente): entra com o WhatsApp
+function editarAcesso(u){
+  const novo=!u; u=u||{ativo:true,perms:Object.assign({},EQ.padrao)};
+  const legado=!novo&&!u.telefone&&!/^\d{10}$/.test(u.login||'');   // acesso antigo, com usuário em vez de WhatsApp
+  const m=modal(novo?'Novo acesso':'Acesso de '+u.nome,
+    '<p class="muted" style="margin:0 0 6px">Para quem não é profissional (recepção, gerente). O profissional ganha o acesso na ficha dele, na aba Acesso.</p>'+
+    '<label class="lbl" for="uN">Nome</label><input class="inp" id="uN" value="'+esc(u.nome||'')+'" autocomplete="off">'+
+    '<div class="row2"><div><label class="lbl" for="uW">WhatsApp (é o usuário)</label><input class="inp" id="uW" type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999" value="'+esc(u.telefone?mask(u.telefone):'')+'"></div>'+
+    '<div><label class="lbl" for="uS">'+(novo?'Senha (mín. 6)':'Nova senha')+'</label><input class="inp" id="uS" type="text" autocomplete="off" placeholder="'+(novo?'':'deixe vazio para manter')+'"></div></div>'+
+    (legado?'<div class="hint">Hoje entra com o usuário <b>'+esc(u.login)+'</b>. Coloque o WhatsApp para passar a entrar com o número.</div>':'')+
+    '<div class="hint">Passe o WhatsApp e a senha para a pessoa. Ela pode trocar a senha depois, em Minha conta. Senha nova desconecta os aparelhos dela.</div>'+
+    '<h3 style="margin:16px 0 6px">O que pode fazer</h3><div class="perms">'+PERMS.map(([k,t,h])=>'<label class="chk"><input type="checkbox" data-p="'+k+'"'+(u.perms&&u.perms[k]?' checked':'')+'> <span>'+esc(t)+(h?'<small class="muted" style="display:block">'+esc(h)+'</small>':'')+'</span></label>').join('')+'</div>'+
+    '<label class="chk" style="margin-top:10px"><input type="checkbox" id="uA"'+(u.ativo!==false?' checked':'')+'> Acesso ligado</label>'+
+    '<div class="err" id="uE"></div><div class="acts"><button class="btn w" id="uOk">Salvar</button></div>'+
+    (novo?'':'<div class="acts"><button class="btn sec" id="uDc">'+ico('out')+'Desconectar aparelhos</button><button class="btn red-o" id="uRm">'+ico('trash')+'Remover acesso</button></div>'));
+  const E=x=>$(x,m.el);
+  E('#uW').oninput=e=>{ e.target.value=mask(e.target.value); };
+  E('#uOk').onclick=async()=>{
+    const perms={}; $$('[data-p]',m.el).forEach(c=>perms[c.dataset.p]=c.checked);
+    const wa=E('#uW').value.trim();
+    const dados={id:u.id||null,nome:E('#uN').value.trim(),senha:E('#uS').value.trim(),barbeiro_id:null,ativo:E('#uA').checked,perms};
+    E('#uE').textContent='';
+    if(!dados.nome){ E('#uE').textContent=MOT.nome; return; }
+    if(wa){ if(dig(wa).length<10){ E('#uE').textContent=MOT.whatsapp; return; } dados.whatsapp=wa; }
+    else if(legado) dados.login=u.login;
+    else { E('#uE').textContent=MOT.whatsapp_acesso; return; }
+    if((novo||dados.senha)&&dados.senha.length<6){ E('#uE').textContent=MOT.senha_curta; return; }
+    const b=E('#uOk'); ocupado(b,true,'Salvando…'); const r=await adm('usuario_salvar',dados); ocupado(b,false);
+    if(r.ok){ toast(novo?'Acesso criado. Passe o WhatsApp e a senha para '+dados.nome+'.':'Acesso salvo.','ok'); m.fechar(); refazer('profissionais'); }
+    else E('#uE').textContent=msg(r);
+  };
+  if(!novo){
+    E('#uDc').onclick=async()=>{ if(!(await confirmar('Desconectar todos os aparelhos de <b>'+esc(u.nome)+'</b>?<br><span class="muted">A pessoa entra de novo com o WhatsApp e a senha.</span>',[{v:true,t:'Desconectar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+      const r=await adm('usuario_desconectar',{id:u.id}); if(r.ok){ toast('Aparelhos desconectados.','ok'); m.fechar(); refazer('profissionais'); } else toast(msg(r),'er'); };
+    E('#uRm').onclick=async()=>{ if(!(await confirmar('Remover o acesso de <b>'+esc(u.nome)+'</b>?<br><span class="muted">Os horários e as comandas continuam. Só o login some.</span>',[{v:true,t:'Remover'},{v:false,t:'Voltar',c:'sec'}]))) return;
+      const r=await adm('usuario_remover',{id:u.id}); if(r.ok){ toast('Acesso removido.','ok'); m.fechar(); refazer('profissionais'); } else toast(msg(r),'er'); };
+  }
+}
+// Editor do horário de trabalho (Funcionamento e ficha do profissional).
+// st.h = [{dow,inicio,fim}]. "Aplicar a todos" copia os intervalos de um dia para os outros dias.
+function editorHorario(el,st,mexeu){
+  mexeu=mexeu||(()=>{});
+  const des=()=>{
+    el.innerHTML=[1,2,3,4,5,6,0].map(d=>{ const ints=st.h.map((h,i)=>Object.assign({i},h)).filter(h=>h.dow===d);
+      return '<div class="diaH"><div class="dn">'+DOWS[d]+'</div><div class="ints">'+(ints.length?ints.map(h=>'<div class="int"><input class="inp sm" type="time" step="300" data-i="'+h.i+'" data-k="inicio" value="'+h.inicio+'"><span class="muted">às</span><input class="inp sm" type="time" step="300" data-i="'+h.i+'" data-k="fim" value="'+h.fim+'"><button class="icobtn sm" data-x="'+h.i+'" aria-label="Remover">'+ico('x')+'</button></div>').join(''):'<span class="muted small">Folga</span>')+
+        '</div><div class="dacts"><button class="btn ghost xs" data-add="'+d+'">'+ico('plus')+'intervalo</button><button class="btn ghost xs" data-todos="'+d+'">'+ico('copy')+'Aplicar a todos</button></div></div>'; }).join('');
+    $$('input[data-i]',el).forEach(x=>x.onchange=()=>{ st.h[+x.dataset.i][x.dataset.k]=x.value; mexeu(); });
+    $$('[data-x]',el).forEach(x=>x.onclick=()=>{ st.h.splice(+x.dataset.x,1); mexeu(); des(); });
+    $$('[data-add]',el).forEach(x=>x.onclick=()=>{ const d=+x.dataset.add; const ex=st.h.filter(h=>h.dow===d).sort((p,q)=>t2m(p.fim)-t2m(q.fim));
+      const ini=ex.length?m2t(Math.min(t2m(ex[ex.length-1].fim)+60,22*60)):'08:30'; st.h.push({dow:d,inicio:ini,fim:ex.length?m2t(Math.min(t2m(ini)+180,23*60)):'19:00'}); mexeu(); des(); });
+    $$('[data-todos]',el).forEach(x=>x.onclick=async()=>{
+      const d=+x.dataset.todos, ints=st.h.filter(h=>h.dow===d).map(h=>({inicio:h.inicio,fim:h.fim}));
+      const txt=ints.length?ints.map(h=>h.inicio+' às '+h.fim).join(' e '):'folga';
+      const alvo=await confirmar('Usar o horário de <b>'+DOWL[d]+'</b> ('+esc(txt)+') em quais dias?',
+        [{v:[1,2,3,4,5,6],t:'Segunda a sábado'},{v:[1,2,3,4,5],t:'Segunda a sexta'},{v:[0,1,2,3,4,5,6],t:'Todos os dias'},{v:false,t:'Voltar',c:'sec'}],'Aplicar a todos os dias');
+      if(!alvo) return;
+      const novos=st.h.filter(h=>!alvo.includes(h.dow)||h.dow===d);
+      alvo.filter(k=>k!==d).forEach(k=>ints.forEach(h=>novos.push({dow:k,inicio:h.inicio,fim:h.fim})));
+      st.h.splice(0,st.h.length,...novos); mexeu(); des();
+      toast('Horário de '+DOWS[d]+' copiado. Confira e salve.','ok');
+    });
+  };
+  des();
 }
 
 /* =====================================================================
@@ -2648,15 +2894,7 @@ VIEWS.funcionamento=function(){
     '<div class="err" id="fuE"></div><div class="acts"><button class="btn w" id="fuOk">Salvar horário</button></div></div>';
   $$('#fuC .chipb').forEach(c=>c.onclick=()=>{ FU.b=c.dataset.b; VIEWS.funcionamento(); });
   $$('#fuR .pill').forEach(p=>p.onclick=()=>p.classList.toggle('on'));
-  const des=()=>{ $('#fuD').innerHTML=[1,2,3,4,5,6,0].map(d=>{ const ints=st.h.map((h,i)=>Object.assign({i},h)).filter(h=>h.dow===d);
-      return '<div class="diaH"><div class="dn">'+DOWS[d]+'</div><div class="ints">'+(ints.length?ints.map(h=>'<div class="int"><input class="inp sm" type="time" step="300" data-i="'+h.i+'" data-k="inicio" value="'+h.inicio+'"><span class="muted">às</span><input class="inp sm" type="time" step="300" data-i="'+h.i+'" data-k="fim" value="'+h.fim+'"><button class="icobtn sm" data-x="'+h.i+'" aria-label="Remover">'+ico('x')+'</button></div>').join(''):'<span class="muted small">Folga</span>')+
-        '</div><button class="btn ghost xs" data-add="'+d+'">'+ico('plus')+'intervalo</button></div>'; }).join('');
-    $$('#fuD input[data-i]').forEach(el=>el.onchange=()=>{ st.h[+el.dataset.i][el.dataset.k]=el.value; });
-    $$('#fuD [data-x]').forEach(el=>el.onclick=()=>{ st.h.splice(+el.dataset.x,1); des(); });
-    $$('#fuD [data-add]').forEach(el=>el.onclick=()=>{ const d=+el.dataset.add; const ex=st.h.filter(h=>h.dow===d).sort((p,q)=>t2m(p.fim)-t2m(q.fim));
-      const ini=ex.length?m2t(Math.min(t2m(ex[ex.length-1].fim)+60,22*60)):'08:30'; st.h.push({dow:d,inicio:ini,fim:ex.length?m2t(Math.min(t2m(ini)+180,23*60)):'19:00'}); des(); });
-  };
-  des();
+  editorHorario($('#fuD'),st);
   $('#fuOk').onclick=async()=>{
     const replicar=$$('#fuR .pill.on').map(p=>p.dataset.r);
     if(replicar.length&&!(await confirmar('Copiar este horário para '+replicar.length+' profissional(is)? O horário deles será substituído.'))) return;
@@ -3181,6 +3419,9 @@ VIEWS.config=function(){
       '<div class="hint">Viram botões no site de agendamento: o do Instagram abre o perfil e o do WhatsApp abre uma conversa com esse número. Pode colar o link do perfil. Deixe em branco para o botão sumir do site.</div></div>'+
     '<div class="card"><h3>Clube</h3><div class="row2">'+f('gL','Limite de horários marcados',c.clube_limite,'type="number" min="0"')+f('gJ','Dentro de quantos dias',c.clube_janela_dias,'type="number" min="1"')+'</div>'+
       '<div class="hint">Ex.: 2 em 7 dias = o assinante pode ter até 2 horários do clube marcados nos próximos 7 dias.</div>'+
+      '<div class="cfgsub">Desconto de membro</div>'+
+      '<label class="chk"><input type="checkbox" id="gDa"'+(c.desconto_clube_atraso?' checked':'')+'> Dar o desconto também a quem está com a mensalidade em atraso</label>'+
+      '<div class="hint">O desconto de cada serviço e de cada produto fica no cadastro dele, em Serviços e em Produtos.</div>'+
       '<div class="cfgsub">Mensalidade em atraso</div>'+
       f('gLk','Link de pagamento (Pix ou cartão)',c.clube_link_pagamento||'','type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://..."')+
       '<label class="chk"><input type="checkbox" id="gAs"'+(c.atraso_site!==false?' checked':'')+'> Deixar o assinante em atraso agendar pelo site</label>'+
@@ -3224,7 +3465,7 @@ VIEWS.config=function(){
     if(lk&&!/^https:\/\/\S+$/i.test(lk)){ $('#gE').textContent=MOT.link; return; }
     const r=await adm('config_salvar',{barbearia_nome:v('gN'),fechamento:v('gF'),passo_min:v('gP'),dias_a_frente:v('gD'),antecedencia_min:v('gA'),clube_limite:v('gL'),clube_janela_dias:v('gJ'),
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
-      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),instagram:v('gIg').trim(),whatsapp:v('gWa').trim()});
+      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked});
     if(!r.ok){ $('#gE').textContent=msg(r); return; }
     const r2=await adm('cli_config_salvar',{cliente_area:$('#gCa').checked,cliente_cancelar:$('#gCc').checked,cliente_remarcar:$('#gCr').checked,cliente_remarcar_max:v('gCm')});
     if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }
@@ -3239,7 +3480,7 @@ VIEWS.config=function(){
   };
 };
 /* =====================================================================
-   EQUIPE E ACESSOS (só o dono) e MINHA CONTA (equipe)
+   PERMISSÕES DA EQUIPE e MINHA CONTA (equipe)
    ===================================================================== */
 const PERMS=[
   ['agenda_todos','Ver e mexer na agenda de todos','Sem isso, vê e mexe só na agenda dele.'],
@@ -3253,68 +3494,15 @@ const PERMS=[
   ['clube','Clube (assinantes e cobranças)',''],
   ['caixa','Caixa e vendas',''],
   ['relatorios','Relatório da barbearia (todos os números)',''],
-  ['config','Configurações, serviços, preços, horários e WhatsApp','Quase tudo do dono. A equipe e a senha do dono ficam só com você.'],
+  ['config','Configurações, serviços, preços, horários e WhatsApp','Quase tudo do dono. Os acessos da equipe e a senha do dono ficam só com você.'],
 ];
 const EQ={itens:[],padrao:{}};
 function quandoAcesso(t){ return t?ddmm(t.slice(0,10))+' às '+t.slice(11,16):''; }
-VIEWS.equipe=async function(){
-  if(!souDono()){ $('#main').innerHTML=vazio('Só o dono vê esta tela.'); return; }
-  fab([[ico('plus')+'Novo acesso',()=>editarUsuario(null),'','fabEq']]);
-  $('#main').innerHTML=spin;
-  const r=await adm('equipe');
-  if(rotaAtual!=='equipe') return;
-  if(!r.ok){ $('#main').innerHTML=vazio(esc(msg(r))); return; }
-  EQ.itens=r.itens||[]; EQ.padrao=r.padrao||{};
-  $('#main').innerHTML='<div class="card"><h3>Como funciona</h3><p class="muted" style="margin:0">Cada pessoa entra com o usuário e a senha que você criar aqui, tocando em <b>Equipe</b> na tela de entrada. Você escolhe o que cada uma pode ver e fazer. O que mudar aqui vale na hora.</p>'+
-    '<div class="acts"><button class="btn sec" id="eqCp">'+ico('copy')+'Copiar link do painel</button></div></div>'+
-    (EQ.itens.length?'<div class="list">'+EQ.itens.map(u=>{ const b=u.barbeiro_id&&barb(u.barbeiro_id); const n=PERMS.filter(p=>u.perms&&u.perms[p[0]]).length;
-      return '<div class="it" data-u="'+u.id+'">'+(b?avatar(b,40):'<div class="av" style="width:40px;height:40px">'+ico('user')+'</div>')+'<div class="mn"><div class="t1">'+esc(u.nome)+(u.ativo?'':' <span class="tag cin">Desligado</span>')+'</div>'+
-        '<div class="t2">usuário <b>'+esc(u.login)+'</b> · '+n+' de '+PERMS.length+' permissões · '+(u.ultimo_acesso?'último acesso '+quandoAcesso(u.ultimo_acesso):'ainda não entrou')+(u.aparelhos?' · '+u.aparelhos+' aparelho'+(u.aparelhos>1?'s':''):'')+'</div></div></div>'; }).join('')+'</div>'
-      :vazio('Ninguém da equipe tem acesso ainda.<br>Toque em <b>Novo acesso</b> para criar o primeiro.'));
-  $('#eqCp').onclick=()=>copiar(PAINEL_URL);
-  $$('#main [data-u]').forEach(el=>el.onclick=()=>editarUsuario(EQ.itens.find(u=>u.id===el.dataset.u)));
-};
-function editarUsuario(u){
-  const novo=!u; u=u||{ativo:true,perms:Object.assign({},EQ.padrao)};
-  const livres=D.barbeiros.filter(b=>(b.ativo&&!EQ.itens.some(x=>x.barbeiro_id===b.id))||b.id===u.barbeiro_id);
-  const m=modal(novo?'Novo acesso':'Acesso de '+u.nome,
-    '<label class="lbl" for="uB">Profissional</label><select class="inp" id="uB"><option value="">Ninguém (recepção, gerente)</option>'+livres.map(b=>'<option value="'+b.id+'"'+(b.id===u.barbeiro_id?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'</select>'+
-    '<label class="lbl" for="uN">Nome</label><input class="inp" id="uN" value="'+esc(u.nome||'')+'" autocomplete="off">'+
-    '<div class="row2"><div><label class="lbl" for="uL">Usuário</label><input class="inp" id="uL" value="'+esc(u.login||'')+'" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ex.: saulo"></div>'+
-    '<div><label class="lbl" for="uS">'+(novo?'Senha (mín. 6)':'Nova senha')+'</label><input class="inp" id="uS" type="text" autocomplete="off" placeholder="'+(novo?'':'deixe vazio para manter')+'"></div></div>'+
-    '<div class="hint">Passe o usuário e a senha para a pessoa. Ela pode trocar a senha depois, em Minha conta. Senha nova desconecta os aparelhos dela.</div>'+
-    '<h3 style="margin:16px 0 6px">O que pode fazer</h3><div class="perms">'+PERMS.map(([k,t,h])=>'<label class="chk"><input type="checkbox" data-p="'+k+'"'+(u.perms&&u.perms[k]?' checked':'')+'> <span>'+esc(t)+(h?'<small class="muted" style="display:block">'+esc(h)+'</small>':'')+'</span></label>').join('')+'</div>'+
-    '<label class="chk" style="margin-top:10px"><input type="checkbox" id="uA"'+(u.ativo!==false?' checked':'')+'> Acesso ligado</label>'+
-    '<div class="err" id="uE"></div><div class="acts"><button class="btn w" id="uOk">Salvar</button></div>'+
-    (novo?'':'<div class="acts"><button class="btn sec" id="uDc">'+ico('out')+'Desconectar aparelhos</button><button class="btn red-o" id="uRm">'+ico('trash')+'Remover acesso</button></div>'));
-  const E=x=>$(x,m.el);
-  E('#uB').onchange=()=>{ const b=barb(E('#uB').value); if(!b) return;
-    if(!E('#uN').value.trim()) E('#uN').value=bnome(b);
-    if(!E('#uL').value.trim()) E('#uL').value=bnome(b).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9._-]/g,'').slice(0,30); };
-  E('#uL').oninput=e=>{ e.target.value=e.target.value.toLowerCase().replace(/\s/g,''); };
-  E('#uOk').onclick=async()=>{
-    const perms={}; $$('[data-p]',m.el).forEach(c=>perms[c.dataset.p]=c.checked);
-    const dados={id:u.id||null,nome:E('#uN').value.trim(),login:E('#uL').value.trim(),senha:E('#uS').value.trim(),barbeiro_id:E('#uB').value||null,ativo:E('#uA').checked,perms};
-    E('#uE').textContent='';
-    if(!dados.nome){ E('#uE').textContent=MOT.nome; return; }
-    if(!/^[a-z0-9._-]{3,30}$/.test(dados.login)){ E('#uE').textContent=MOT.login; return; }
-    if((novo||dados.senha)&&dados.senha.length<6){ E('#uE').textContent=MOT.senha_curta; return; }
-    const b=E('#uOk'); ocupado(b,true,'Salvando…'); const r=await adm('usuario_salvar',dados); ocupado(b,false);
-    if(r.ok){ toast(novo?'Acesso criado. Passe o usuário e a senha para '+dados.nome+'.':'Acesso salvo.','ok'); m.fechar(); refazer('equipe'); }
-    else E('#uE').textContent=msg(r);
-  };
-  if(!novo){
-    E('#uDc').onclick=async()=>{ if(!(await confirmar('Desconectar todos os aparelhos de <b>'+esc(u.nome)+'</b>?<br><span class="muted">Ele entra de novo com o usuário e a senha.</span>',[{v:true,t:'Desconectar'},{v:false,t:'Voltar',c:'sec'}]))) return;
-      const r=await adm('usuario_desconectar',{id:u.id}); if(r.ok){ toast('Aparelhos desconectados.','ok'); m.fechar(); refazer('equipe'); } else toast(msg(r),'er'); };
-    E('#uRm').onclick=async()=>{ if(!(await confirmar('Remover o acesso de <b>'+esc(u.nome)+'</b>?<br><span class="muted">Os horários e as comandas continuam. Só o login some.</span>',[{v:true,t:'Remover'},{v:false,t:'Voltar',c:'sec'}]))) return;
-      const r=await adm('usuario_remover',{id:u.id}); if(r.ok){ toast('Acesso removido.','ok'); m.fechar(); refazer('equipe'); } else toast(msg(r),'er'); };
-  }
-}
 VIEWS.conta=function(){
   const eu=(D&&D.eu)||{}; const b=eu.barbeiro_id&&barb(eu.barbeiro_id);
   const lista=PERMS.filter(p=>eu.perms&&eu.perms[p[0]]).map(p=>'<li>'+esc(p[1])+'</li>').join('');
   $('#main').innerHTML='<div class="card"><h3>'+esc(eu.nome||'Minha conta')+'</h3>'+(b?'<p class="muted" style="margin:0 0 8px">Profissional: '+esc(bnome(b))+'</p>':'')+
-    '<div class="muted">O que você pode fazer:</div><ul class="plist">'+(lista||'<li>Ver a sua agenda</li>')+'</ul><div class="hint">Quem muda isso é o dono, em Equipe e acessos.</div></div>'+
+    '<div class="muted">O que você pode fazer:</div><ul class="plist">'+(lista||'<li>Ver a sua agenda</li>')+'</ul><div class="hint">Quem muda isso é o dono, em Profissionais.</div></div>'+
     '<div class="card"><h3>Trocar minha senha</h3><div class="row2"><div><label class="lbl" for="cA">Senha atual</label><input class="inp" id="cA" type="password" autocomplete="current-password"></div>'+
     '<div><label class="lbl" for="cN">Nova senha (mín. 6)</label><input class="inp" id="cN" type="password" autocomplete="new-password"></div></div>'+
     '<div class="err" id="cE"></div><div class="acts"><button class="btn sec w" id="cOk">Trocar senha</button></div></div>'+
@@ -3745,7 +3933,21 @@ async function pushAoIniciar(){
   if(pushSuporta()&&pushLigadoAqui()) await pushReg();   // quem ligou as notificações: deixa o receptor pronto (e atualizado)
   if(av!=null) pushAbrirAviso(av,'');
   pushSincronizar();
+  if(av==null) pushDica();
 }
+// Primeira vez de alguém da equipe neste aparelho: convida a ativar as notificações (uma vez só por aparelho)
+async function pushDica(){
+  try{
+    if(souDono()||!pushSuporta()||pushLigadoAqui()||Notification.permission==='denied'||localStorage.getItem('demoi_push_dica')==='1') return;
+    localStorage.setItem('demoi_push_dica','1');
+  }catch(e){ return; }
+  const ok=await confirmar('Receba no celular os agendamentos novos, os cancelamentos e a fila de espera, mesmo com o painel fechado.',
+    [{v:true,t:'Ativar agora'},{v:false,t:'Depois',c:'sec'}],'Notificações no celular');
+  if(!ok) return;
+  if(location.hash!=='#conta') location.hash='#conta';
+  setTimeout(()=>{ const c=$('#cardPush'); if(c) c.scrollIntoView({behavior:'smooth',block:'center'}); },400);
+}
+
 // Se o navegador trocou a inscrição (acontece de vez em quando), refaz sem perguntar nada
 async function pushSincronizar(){
   try{
