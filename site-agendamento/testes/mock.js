@@ -10,24 +10,31 @@ async function ehSet(fn){
   return (retset[fn] = !!r.rows[0].s);
 }
 const ident = s => { if(!/^[a-z_][a-z0-9_]*$/.test(s)) throw new Error('ident inválido: '+s); return s; };
-async function comoAnon(sql, params){
+const PAPEIS = ['anon', 'authenticated', 'service_role'];
+async function comoAnon(sql, params, papel = 'anon'){
+  if(!PAPEIS.includes(papel)) throw new Error('papel inválido: ' + papel);
   const c = await pool.connect();
   try{
-    await c.query('begin'); await c.query('set local role anon');
+    await c.query('begin'); await c.query('set local role ' + papel);
     const r = await c.query(sql, params);
     await c.query('commit'); return r;
   }catch(e){ try{ await c.query('rollback'); }catch(_){} throw e; }
   finally{ c.release(); }
 }
-async function rpc(fn, body){
+async function rpc(fn, body, papel = 'anon'){
   ident(fn);
   const ks = Object.keys(body||{}); const params = [];
   const args = ks.map((k,i)=>{ ident(k); const v = body[k]; params.push(v===null||v===undefined?null:(typeof v==='object'?JSON.stringify(v):String(v))); return k+' := $'+(i+1); }).join(', ');
   const set = await ehSet(fn);
   const sql = set ? `select coalesce(json_agg(t.x),'[]'::json) r from ${fn}(${args}) as t(x)` : `select to_json(${fn}(${args})) r`;
-  const r = await comoAnon(sql, params);
+  const r = await comoAnon(sql, params, papel);
   return r.rows[0].r;
 }
+// como a função do Supabase chama o banco (chave de serviço)
+const rpcComo = (papel, fn, body) => rpc(fn, body, papel);
+// funções do Supabase (/functions/v1/<nome>) simuladas nos testes: nome -> (Request) => Response
+const FUNCOES = {};
+function funcao(nome, handler){ FUNCOES[nome] = handler; }
 async function tabela(path){
   const u = new URL('http://x/'+path); const t = ident(u.pathname.slice(1));
   let cols = '*', order = '', where = [], params = [];
@@ -49,6 +56,20 @@ async function rotear(page){
     const CORS = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
     if(req.method()==='OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     const path = url.pathname.replace('/rest/v1/','') + url.search;
+    if(url.pathname.startsWith('/functions/v1/')){
+      const nome = url.pathname.split('/')[3]; const h = FUNCOES[nome];
+      if(!h) return route.fulfill({ status: 404, headers: CORS, body: 'sem a função ' + nome });
+      try{
+        const r = await h(new Request(req.url(), { method: req.method(), headers: req.headers(),
+          body: ['GET', 'HEAD'].includes(req.method()) ? undefined : req.postData() || '' }));
+        const corpo = await r.text();
+        LOG.push({ funcao: nome, status: r.status, corpo: corpo.slice(0, 300) });
+        return route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: corpo });
+      }catch(e){
+        LOG.push({ erro: e.message, funcao: nome });
+        return route.fulfill({ status: 500, headers: CORS, body: e.message });
+      }
+    }
     try{
       let j;
       if(url.pathname.startsWith('/rest/v1/rpc/')){
@@ -81,4 +102,4 @@ async function servir(page, host, arquivo){
     return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(arquivo, 'utf8') });
   });
 }
-module.exports = { rotear, servir, pool, LOG, rpc };
+module.exports = { rotear, servir, pool, LOG, rpc, rpcComo, funcao };

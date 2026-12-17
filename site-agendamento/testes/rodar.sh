@@ -49,5 +49,6 @@ relogio_fixo; novo_banco "$PF"; cat teste_local.sql teste_publico.sql teste_noti
   ../db/019_pagamentos.sql teste_pagamentos.sql \
   | $PF -d t -q 2>&1 | grep -E "FAIL|FALHA|ok / "
 [ "$1" = banco ] && exit 0
+echo "== função ag-pagamento (InfinitePay de mentira) =="; novo_banco "$P"; node teste_ag_pagamento.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== painel no navegador =="; novo_banco "$P"; node admin.test.js | grep -E 'FALHA|RESULTADO|erros'
 echo "== site do cliente no navegador =="; novo_banco "$P"; node app.test.js | grep -E 'FALHA|RESULTADO|erros'
