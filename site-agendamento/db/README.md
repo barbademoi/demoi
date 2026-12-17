@@ -224,8 +224,24 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   `search_path` fixo, como as outras `ag_*` (o verificador de segurança do
   Supabase apontou). Não muda o que fazem. Se uma migração futura recriar alguma
   delas, ponha `set search_path = public` na própria definição.
+- `023_pag_taxas.sql` — **quem paga a taxa do cartão** em cada tipo de cobrança
+  online. O ajuste "repassar taxas" do app da InfinitePay vale para a conta
+  inteira; o checkout integrado aceita, em cada link, `assured_installments`
+  (0 a 12: até quantas parcelas o lojista paga a taxa; acima disso paga o
+  cliente; 0 = o cliente paga sempre), mas só com a **chave de API do checkout**
+  (cabeçalho `X-Api-Key`). A chave fica em `ag_pag_chave` (fechada, sem acesso
+  público): só o dono grava ou apaga pelo painel, e o painel recebe só se existe e
+  os 4 últimos caracteres. `ag_pag_config` ganha `taxa_clube` (mensalidades e
+  cobranças do clube), `taxa_assinatura` (assinatura vendida no site) e
+  `taxa_servico` (serviço pago ao marcar ou pelo link da comanda); padrão 1, 1 e
+  "segue o app" (null). Sem a chave, tudo segue o ajuste do app e o link sai como
+  antes. Cada link guarda a regra mandada (`ag_checkouts.parcelas_assumidas`) e um
+  link aberto só é reaproveitado com a mesma regra. A função `ag-pagamento` pega a
+  chave com `ag_pag_chave_api` (só a chave de serviço chama, e só para um link
+  "criando" com regra). `ag_adm_permite_extra` foi recriada a partir da versão da
+  021 (mantém as ações da 020 e da 021) com a trava da chave.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021 e 022 em 17/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022 e 023 em 17/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -384,18 +400,18 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 022 e roda:
-1231 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 023 e roda:
+1266 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
-pagamentos online, "Meus horários" do cliente, notificações no celular e
-segurança), 53 da função `ag-pagamento` (com uma InfinitePay de mentira,
+pagamentos online, quem paga a taxa do cartão, "Meus horários" do cliente,
+notificações no celular e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
 `teste_ag_pagamento.mjs`), 38 da função `ag-push` (com um serviço de push de
 mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
-conferida, `teste_ag_push.mjs`), 24 do receptor `sw.js` (`teste_sw.mjs`), 105
+conferida, `teste_ag_push.mjs`), 24 do receptor `sw.js` (`teste_sw.mjs`), 106
 passos do painel no navegador (o navegador de mentira simula a inscrição) e 36
-do site (17/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+do site (17/12/2026, depois da 023: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
@@ -614,6 +630,23 @@ foi lida): o caminho banco → função → banco funciona no real.
   `dpl_5DTjijrzZDYhoeeXs8AimNKjuv7y` (9/9 arquivos iguais) e o site
   `dpl_7TeHUdDwxPBQvPPA3qp8ihfDYFxu` (16/16), já com os domínios próprios.
 
+## Testado no banco real (17/12/2026, depois da 023)
+Instalada como `ag_023_pag_taxas`. Impressão digital antes = a do local depois
+da 022 (952 objetos); depois = a do local depois da 023 (966 objetos, mesmas 34
+funções liberadas para a chave pública, nenhuma nova). Rodar a 023 duas vezes no
+local dá a mesma impressão. Teste desfeito no fim (nada gravado): a configuração
+da Demôi lê clube 1, assinatura 1, serviço "segue o app", sem chave ✓; com uma
+chave de mentira e o clube em 2, o painel recebe só o final da chave ✓ e as regras
+saem clube 2, assinatura 1, serviço nenhuma, teste = clube ✓; apagar a chave volta
+tudo para o app ✓; a equipe com `config` muda as escolhas mas não a chave ✓ e as
+ações da 020 e da 021 continuam liberadas ✓. A chave pública e o usuário logado
+não leem `ag_pag_chave` nem chamam `ag_pag_chave_api`; a chave de serviço chama ✓.
+Nenhuma chave guardada no real (o dono digita no painel). Função `ag-pagamento`
+versão 2 publicada (sem login do Supabase, como antes) e conferida arquivo por
+arquivo; painel `dpl_AtB4Vn8LhVpYqRqXwe38MmEQBPnJ` publicado (9/9 iguais), já em
+painel.demoibarbearia.com.br. Advisors: só o aviso esperado de `ag_pag_chave`
+"RLS sem policy" (proposital).
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -686,6 +719,9 @@ foi lida): o caminho banco → função → banco funciona no real.
   `ag_pag_confirmar`...) e as do celular (`ag_push_*`) só a chave de serviço
   chama; as do celular ainda pedem a chave `x-ag-push`. Os 8 avisos de
   `search_path` das ajudantes novas foram resolvidos na 022.
+- 17/12/2026 (023): `ag_pag_chave` aparece como "RLS sem policy" (proposital: a
+  chave de API do checkout não tem acesso público). `ag_pag_chave_api` só a chave
+  de serviço chama; a lista de funções que a chave pública chama não mudou.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
