@@ -9,8 +9,12 @@
 // O valor, a descrição e a InfiniteTag saem sempre do banco (ag_pag_preparar): o site e o painel só dizem
 // o que pagar. O aviso da InfinitePay e a volta do cliente ao site não são assinados: o pagamento só vale
 // depois de conferido no /payment_check, e o banco dá o efeito uma vez só (ag_pag_confirmar).
-// Não precisa de chave da InfinitePay: só a InfiniteTag com o "checkout integrado" ligado.
-// Os registros (logs) guardam só o nome do erro, nunca dados do cliente, a senha ou a chave do banco.
+// Sem chave de API, basta a InfiniteTag com o "checkout integrado" ligado, e quem paga a taxa do cartão segue
+// o ajuste do app da InfinitePay. Com a chave de API do checkout guardada (só o dono grava, pelo painel), o banco
+// diz em ag_pag_preparar ("assumir") até quantas parcelas a barbearia paga a taxa naquele tipo de cobrança, e o
+// link leva "assured_installments" com esse número. A chave sai do banco só para o link que acabou de ser
+// preparado (ag_pag_chave_api) e vai só no cabeçalho X-Api-Key do pedido à InfinitePay.
+// Os registros (logs) guardam só o nome do erro, nunca dados do cliente, a senha, a chave de API ou a chave do banco.
 //
 // Este arquivo roda no Deno (Supabase) e no Node dos testes: só TypeScript que some ao tirar os tipos.
 
@@ -96,13 +100,14 @@ export function criarHandler(op: Opcoes): (req: Request) => Promise<Response> {
   const espera = op.timeoutMs || 10_000;
   const log = op.log || ((m: string) => console.log(m));
 
-  async function postar(caminho: string, corpo: unknown, ms: number): Promise<{ status: number; json: unknown }> {
+  async function postar(caminho: string, corpo: unknown, ms: number, extra: Record<string, string> = {}):
+    Promise<{ status: number; json: unknown }> {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), ms);
     try {
       const r = await buscar(`${api}${caminho}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...extra },
         body: JSON.stringify(corpo),
         signal: ctl.signal,
       });
@@ -119,18 +124,24 @@ export function criarHandler(op: Opcoes): (req: Request) => Promise<Response> {
   }
 
   // cria o link; se a InfinitePay recusar os dados do comprador, tenta de novo sem eles
-  async function criarLink(corpo: Record<string, unknown>): Promise<{ url: string | null; erro: string | null }> {
+  // (com a chave de API: 401/403 é a chave recusada, e tirar o comprador não resolve)
+  async function criarLink(corpo: Record<string, unknown>, cab: Record<string, string> = {}):
+    Promise<{ url: string | null; erro: string | null }> {
+    const comChave = !!cab['X-Api-Key'];
+    const chaveRecusada = (s: number) => comChave && (s === 401 || s === 403);
     try {
-      let r = await postar('/links', corpo, espera);
-      if (r.status >= 400 && r.status < 500 && r.status !== 404 && corpo.customer) {
+      let r = await postar('/links', corpo, espera, cab);
+      if (r.status >= 400 && r.status < 500 && r.status !== 404 && !chaveRecusada(r.status) && corpo.customer) {
         const semCliente = { ...corpo };
         delete semCliente.customer;
-        r = await postar('/links', semCliente, espera);
+        r = await postar('/links', semCliente, espera, cab);
       }
       const url = r.status < 300 ? acharUrlCheckout(r.json) : null;
       if (url) return { url, erro: null };
       if (r.status < 300) return { url: null, erro: 'A InfinitePay não devolveu o link do checkout.' };
       log('ag-pagamento: links ' + r.status);
+      if (chaveRecusada(r.status))
+        return { url: null, erro: 'A InfinitePay recusou a chave de API do checkout. Confira a chave em Configurações › Pagamentos online.' };
       return { url: null, erro: erroInfinitePay(r.status, r.json) };
     } catch (e) {
       const abortou = (e as Error)?.name === 'AbortError';
@@ -208,7 +219,23 @@ export function criarHandler(op: Opcoes): (req: Request) => Promise<Response> {
     if (fone) cliente.phone_number = fone;
     if (Object.keys(cliente).length) corpo.customer = cliente;
 
-    const r = await criarLink(corpo);
+    // quem paga a taxa do cartão: só com a chave de API do checkout (o banco diz até quantas parcelas a barbearia paga)
+    const cab: Record<string, string> = {};
+    const assumir = prep.assumir;
+    if (typeof assumir === 'number' && Number.isInteger(assumir) && assumir >= 0 && assumir <= 12) {
+      const k = await op.rpc('ag_pag_chave_api', { p_id: prep.id });
+      const chaveApi = k && k.ok === true && typeof k.chave === 'string' ? k.chave.trim() : '';
+      if (!chaveApi) {
+        const erro = 'Não achei a chave de API do checkout. Confira em Configurações › Pagamentos online.';
+        log('ag-pagamento: sem_chave_api');
+        await op.rpc('ag_pag_link_salvar', { p_id: prep.id, p_url: null, p_erro: erro });
+        return resposta({ ok: false, motivo: 'infinitepay', erro, id: prep.id });
+      }
+      cab['X-Api-Key'] = chaveApi;
+      corpo.assured_installments = assumir;
+    }
+
+    const r = await criarLink(corpo, cab);
     const salvo = await op.rpc('ag_pag_link_salvar', { p_id: prep.id, p_url: r.url, p_erro: r.erro });
     if (!r.url || !salvo || salvo.ok !== true)
       return resposta({ ok: false, motivo: 'infinitepay', erro: r.erro || 'A InfinitePay devolveu um link estranho.', id: prep.id });

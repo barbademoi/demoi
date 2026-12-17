@@ -17,7 +17,7 @@ function passo(nome, cond, info) {
 
 // ---------------------------------------------------------------- InfinitePay de mentira
 const pedidos = [];
-let modoLinks = 'ok';   // ok | sem_cliente | desligado | demora | rede | sem_url
+let modoLinks = 'ok';   // ok | sem_cliente | desligado | demora | rede | sem_url | chave_recusada
 let conferencia = { status: 200, json: {} };
 async function buscar(url, init) {
   const corpo = JSON.parse(init.body);
@@ -29,6 +29,7 @@ async function buscar(url, init) {
     if (modoLinks === 'desligado') return Response.json({ error: 'external_checkout_not_enabled' }, { status: 422 });
     if (modoLinks === 'sem_cliente' && corpo.customer) return Response.json({ message: 'invalid customer' }, { status: 422 });
     if (modoLinks === 'sem_url') return Response.json({ ok: true });
+    if (modoLinks === 'chave_recusada') return Response.json({ message: 'unauthorized' }, { status: 401 });
     return Response.json({ data: { checkout_url: 'https://checkout.infinitepay.io/' + corpo.handle + '/' + corpo.order_nsu.slice(0, 8) } });
   }
   if (url.endsWith('/payment_check')) return Response.json(conferencia.json, { status: conferencia.status });
@@ -194,8 +195,52 @@ try {
   x = await pj({ acao: 'criar', barbearia: B, pin: 'S1.nao-existe', tipo: 'teste' });
   passo('banco recusa: acesso que não existe', x.j.ok === false && x.j.motivo === 'senha', x.j);
 
+  // ---------------------------------------------------------------- quem paga a taxa (chave de API do checkout)
+  const CHAVE = 'sk_teste_ABCDEFGH12345678wxyz';
+  const pl = await adm('plano_salvar', { nome: 'Clube Taxa', preco: 89.9 });
+  passo('taxa: plano para vender assinatura', pl.ok === true && !!pl.id, pl);
+  c = await adm('pag_config_salvar', { api_chave: CHAVE, taxa_clube: 2, taxa_assinatura: 0, taxa_servico: null });
+  passo('taxa: chave e regras salvas (o painel só vê o fim da chave)', c.ok === true && c.tem_chave === true && c.chave_fim === 'wxyz'
+    && c.taxa_clube === 2 && c.taxa_assinatura === 0 && c.taxa_servico === null && !JSON.stringify(c).includes('ABCDEFGH'), c);
+  n = pedidos.length;
+  x = await pj({ acao: 'criar', barbearia: B, pin: PIN, tipo: 'teste' });
+  let pK = pedidos[pedidos.length - 1];
+  passo('taxa: teste de R$ 1,00 vai com a chave no cabeçalho e a regra do clube (2)',
+    x.j.ok === true && pedidos.length === n + 1 && pK.headers['X-Api-Key'] === CHAVE && pK.corpo.assured_installments === 2, [x.j, pK.corpo]);
+  passo('taxa: a chave não vai no corpo nem volta para quem pediu',
+    !JSON.stringify(pK.corpo).includes('ABCDEFGH') && !JSON.stringify(x.j).includes('ABCDEFGH'), [pK.corpo, x.j]);
+  n = pedidos.length;
+  x = await pj({ acao: 'criar', barbearia: B, pin: PIN, tipo: 'assinatura', plano_id: pl.id, nome: 'Cliente Taxa', telefone: '11900000384' });
+  pK = pedidos[pedidos.length - 1];
+  passo('taxa: assinatura com 0 (o cliente paga a taxa em todas as parcelas)',
+    x.j.ok === true && pedidos.length === n + 1 && pK.headers['X-Api-Key'] === CHAVE && pK.corpo.assured_installments === 0
+    && pK.corpo.customer && pK.corpo.customer.phone_number === '+5511900000384', [x.j, pK.corpo]);
+  const a3 = await marcar('11:00', '(11) 90000-0383');
+  n = pedidos.length;
+  x = await pj({ acao: 'criar', barbearia: B, pin: PIN, tipo: 'agendamento', agendamento_id: a3.criados && a3.criados[0].id });
+  pK = pedidos[pedidos.length - 1];
+  passo('taxa: serviço seguindo o app: o link sai sem a chave e sem regra',
+    a3.ok && x.j.ok === true && pedidos.length === n + 1 && !('X-Api-Key' in pK.headers) && !('assured_installments' in pK.corpo), [x.j, pK]);
+  modoLinks = 'chave_recusada'; n = pedidos.length;
+  x = await pj({ acao: 'criar', barbearia: B, pin: PIN, tipo: 'assinatura', plano_id: pl.id, nome: 'Cliente Chave', telefone: '11900000385' });
+  const lk = x.j.id ? await q1('select status, erro from ag_checkouts where id = $1', [x.j.id]) : {};
+  passo('taxa: InfinitePay recusou a chave: avisa, guarda o erro e não tenta de novo sem o comprador',
+    x.j.ok === false && x.j.motivo === 'infinitepay' && String(x.j.erro).includes('chave de API') && lk.status === 'erro'
+    && pedidos.length === n + 1, [x.j, lk, pedidos.length - n]);
+  modoLinks = 'ok';
+  c = await adm('pag_config');
+  passo('taxa: erro num link de cliente não muda o resultado do teste de R$ 1,00', c.teste_ok === true, c);
+  c = await adm('pag_config_salvar', { apagar_chave: true });
+  n = pedidos.length;
+  x = await pj({ acao: 'criar', barbearia: B, pin: PIN, tipo: 'teste' });
+  pK = pedidos[pedidos.length - 1];
+  passo('taxa: sem a chave, o link sai como antes (sem cabeçalho e sem regra)',
+    c.ok === true && c.tem_chave === false && x.j.ok === true && pedidos.length === n + 1
+    && !('X-Api-Key' in pK.headers) && !('assured_installments' in pK.corpo), [c, pK]);
+
   // ---------------------------------------------------------------- registros
   const tudo = logs.join('\n');
+  passo('registros: a chave de API nunca aparece', !tudo.includes('ABCDEFGH'), logs);
   passo('registros: só nomes de erro (sem telefone, senha ou tag)',
     logs.length > 0 && !tudo.includes('90000') && !tudo.includes(PIN) && !tudo.includes('demoi_barbearia'), logs);
 } catch (e) {

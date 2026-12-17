@@ -80,6 +80,7 @@ select.inp{-webkit-appearance:none;appearance:none;padding-right:34px;background
 .err{color:#FF8D93;font-size:13.5px;min-height:18px;margin:6px 2px;line-height:1.4}
 .cfgsub{margin:16px 0 2px;padding-top:14px;border-top:1px solid var(--linha);font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#fff}
 .hint{font-size:12.5px;color:var(--txt3);margin:4px 2px 0;line-height:1.45}
+.hint.pgav{color:var(--amar);font-weight:700}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -780,6 +781,8 @@ const MOT={
   pag_off:'Os pagamentos online estão desligados. Ligue em Configurações › Pagamentos online.',
   tag:'InfiniteTag inválida: escreva só a sua InfiniteTag (ex.: $suatag), sem espaços.',
   site_url:'Endereço do site inválido: precisa começar com https://.',
+  taxa:'Escolha de quem paga a taxa inválida. Atualize a página e tente de novo.',
+  chave_api:'Chave de API inválida: cole a chave inteira, sem espaços.',
   infinitepay:'A InfinitePay não criou o link. Tente de novo.',
   infinitepay_fora:'A InfinitePay não respondeu agora. Tente de novo em alguns minutos.',
   tentar_depois:'A InfinitePay não respondeu agora. Tente de novo em alguns minutos.',
@@ -3383,6 +3386,12 @@ function venderPlano(p){
     abrirLinkPag({tipo:'assinatura',plano_id:p.id,nome,telefone:tel},{nome,telefone:tel,mot:{plano:'Esse plano está inativo. Ative o plano antes.',valor:'O plano precisa custar pelo menos R$ 1,00.'}});
   };
 }
+// quem paga a taxa do cartão em cada tipo de cobrança: '' = segue o app da InfinitePay; 0 a 12 = até quantas parcelas a barbearia paga
+const TAXA_OP=[['','Segue o ajuste do app'],['0','O cliente paga a taxa sempre'],['1','Você paga à vista (1×); parcelado, o cliente paga']]
+  .concat([2,3,4,5,6,7,8,9,10,11].map(n=>[String(n),'Você paga até '+n+'×; acima disso, o cliente paga']))
+  .concat([['12','Você paga sempre (até 12×)']]);
+const selTaxa=(id,rot,v)=>'<label class="lbl" for="'+id+'">'+rot+'</label><select class="inp" id="'+id+'">'+
+  TAXA_OP.map(([k,t])=>'<option value="'+k+'"'+((v==null?'':String(v))===k?' selected':'')+'>'+t+'</option>').join('')+'</select>';
 async function cardPag(){
   const B=$('#pgB'); if(!B) return;
   const r=await adm('pag_config');
@@ -3404,6 +3413,19 @@ async function cardPag(){
     '<div class="hint">Vale para os contratos com cobrança <b>manual</b> ('+(r.assinantes_manual||0)+' hoje). Os cobrados pelo Agenda Serviço continuam lá. O aviso de cobrança do WhatsApp passa a mandar o link do site.</div>'+
     '<label class="chk"><input type="checkbox" id="pgV"'+(r.venda_site?' checked':'')+'> Vender assinatura do clube no site</label>'+
     '<div class="hint">Mostra os planos ativos "Para todos" que custam pelo menos R$ 1,00 ('+(r.planos_site||0)+' hoje). O cliente paga o 1º mês e já entra no clube, com cobrança manual.</div>'+
+    '<div class="cfgsub">Quem paga a taxa do cartão</div>'+
+    '<div class="hint">No Pix não tem taxa para ninguém. No cartão, escolha em cada tipo de cobrança. <b>Segue o ajuste do app</b> usa o que está no app da InfinitePay (Configurações do Checkout → Parcelamento e taxas), que vale para a conta inteira.</div>'+
+    selTaxa('pgFc','Mensalidades e cobranças do clube',r.taxa_clube)+
+    selTaxa('pgFa','Assinatura vendida no site',r.taxa_assinatura)+
+    selTaxa('pgFs','Serviço (pago ao marcar ou pelo link da comanda)',r.taxa_servico)+
+    (!r.tem_chave&&[r.taxa_clube,r.taxa_assinatura,r.taxa_servico].some(v=>v!=null)
+      ?'<div class="hint pgav" id="pgSemK">Sem a chave de API, tudo segue o ajuste do app. Guarde a chave abaixo para estas escolhas valerem.</div>':'')+
+    (souDono()
+      ?'<label class="lbl" for="pgK">Chave de API do checkout</label><input class="inp" id="pgK" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="'+
+         (r.tem_chave?'Guardada, termina em '+esc(r.chave_fim||'')+'. Cole outra para trocar':'Cole aqui a chave de API')+'">'+
+       '<div class="hint">No app da InfinitePay: <b>Vendas → Checkout → Configurações</b>. Fica guardada trancada: o painel não mostra a chave de novo, só o final.</div>'+
+       (r.tem_chave?'<label class="chk"><input type="checkbox" id="pgKx"> Apagar a chave guardada (tudo volta a seguir o ajuste do app)</label>':'')
+      :'<div class="hint">'+(r.tem_chave?'Chave de API guardada (termina em '+esc(r.chave_fim||'')+').':'Sem chave de API.')+' Só o dono guarda ou troca a chave.</div>')+
     '<details class="wadet"><summary>Avançado</summary><label class="lbl" for="pgU">Endereço do site (para onde o cliente volta depois de pagar)</label>'+
       '<input class="inp" id="pgU" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="'+esc(r.site_url||'')+'"><div class="hint">Troque quando o site ganhar o seu domínio.</div></details>'+
     '<div class="hint">A taxa da InfinitePay é a do seu plano lá. Para o relatório e a comissão ficarem certos, coloque essa taxa nas formas <b>InfinitePay Pix</b> e <b>InfinitePay Cartão</b> (aparecem em Formas de pagamento depois do primeiro pagamento).</div>'+
@@ -3413,12 +3435,19 @@ async function cardPag(){
     const tag=$('#pgT').value.trim();
     if($('#pgA').checked&&!tag){ $('#pgE').textContent='Escreva a InfiniteTag antes de ligar.'; return null; }
     ocupado(btn,true,'Salvando…');
-    const x=await adm('pag_config_salvar',{infinitetag:tag,ativo:$('#pgA').checked,ao_marcar:$('#pgM').checked,atraso_online:$('#pgR').checked,venda_site:$('#pgV').checked,site_url:$('#pgU').value.trim()});
+    const dados={infinitetag:tag,ativo:$('#pgA').checked,ao_marcar:$('#pgM').checked,atraso_online:$('#pgR').checked,venda_site:$('#pgV').checked,site_url:$('#pgU').value.trim(),
+      taxa_clube:$('#pgFc').value,taxa_assinatura:$('#pgFa').value,taxa_servico:$('#pgFs').value};
+    // a chave só vai quando o dono escreveu uma (ou marcou para apagar)
+    const k=$('#pgK')?$('#pgK').value.trim():'';
+    if(k) dados.api_chave=k; else if($('#pgKx')&&$('#pgKx').checked) dados.apagar_chave=true;
+    const x=await adm('pag_config_salvar',dados);
     ocupado(btn,false);
     if(!x||!x.ok){ $('#pgE').textContent=msg(x); return null; }
-    PAG.st=null; return x;
+    if($('#pgK')) $('#pgK').value='';
+    PAG.st=null; x.chaveNova=!!k; return x;
   };
-  $('#pgOk').onclick=async e=>{ const x=await salvar(e.currentTarget); if(x){ toast('Pagamentos online salvos.','ok'); cardPag(); } };
+  $('#pgOk').onclick=async e=>{ const x=await salvar(e.currentTarget);
+    if(x){ toast(x.chaveNova?'Chave guardada. Toque em "Testar com R$ 1,00" para conferir.':'Pagamentos online salvos.','ok'); cardPag(); } };
   $('#pgTs').onclick=async e=>{
     const x=await salvar(e.currentTarget); if(!x) return;
     if(!x.pronto){ $('#pgE').textContent='Escreva a InfiniteTag e tente de novo.'; return; }

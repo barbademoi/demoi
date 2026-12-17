@@ -1009,6 +1009,34 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const card = (await (await page.$('#pgB')).evaluateHandle(e => e.closest('.card'))).asElement();
         await card.scrollIntoViewIfNeeded(); await espera(200); await card.screenshot({ path: OUT + 'admin-config-pagamentos.png' });
       });
+      await passo('pagamentos online: quem paga a taxa e a chave de API (o painel só mostra o final da chave)', async () => {
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb');
+        await page.goto(HOST + '#config'); await page.waitForSelector('#pgB #pgFc');
+        const val = () => page.evaluate(() => ['#pgFc', '#pgFa', '#pgFs'].map(s => document.querySelector(s).value).join('|'));
+        if (await val() !== '1|1|') throw new Error('começo: ' + await val());
+        if (!(await page.$('#pgSemK'))) throw new Error('sem o aviso de que falta a chave');
+        if (await page.$('#pgKx')) throw new Error('"apagar a chave" apareceu sem chave guardada');
+        await page.selectOption('#pgFa', '0'); await page.selectOption('#pgFs', '3');
+        await page.fill('#pgK', 'curta'); await page.click('#pgOk');
+        await page.waitForFunction(() => /Chave de API inválida/.test(document.querySelector('#pgE').textContent));
+        if ((await q('select count(*)::int n from ag_pag_chave'))[0].n) throw new Error('guardou a chave inválida');
+        await page.fill('#pgK', 'sk_teste_PAINEL12345678abcd'); await page.click('#pgOk'); await toast(/Chave guardada/);
+        const c = (await q('select taxa_clube, taxa_assinatura, taxa_servico from ag_pag_config'))[0];
+        if (c.taxa_clube !== 1 || c.taxa_assinatura !== 0 || c.taxa_servico !== 3) throw new Error('taxas: ' + JSON.stringify(c));
+        const k = await q('select api_chave from ag_pag_chave');
+        if (k.length !== 1 || k[0].api_chave !== 'sk_teste_PAINEL12345678abcd') throw new Error('chave não guardada');
+        await page.waitForSelector('#pgKx');
+        if (await val() !== '1|0|3') throw new Error('escolhas na tela: ' + await val());
+        const ph = await page.getAttribute('#pgK', 'placeholder');
+        if (!/termina em abcd/.test(ph) || await page.inputValue('#pgK') !== '') throw new Error('campo da chave: ' + ph);
+        if (await page.$('#pgSemK')) throw new Error('o aviso de falta da chave continuou');
+        if ((await page.content()).includes('PAINEL12345678')) throw new Error('a chave apareceu na página');
+        const card = (await (await page.$('#pgB')).evaluateHandle(e => e.closest('.card'))).asElement();
+        await (await page.$('#pgFc')).scrollIntoViewIfNeeded(); await espera(200); await card.screenshot({ path: OUT + 'admin-config-taxas.png' });
+        await page.check('#pgKx'); await page.click('#pgOk'); await toast(/Pagamentos online salvos/);
+        if ((await q('select count(*)::int n from ag_pag_chave'))[0].n) throw new Error('não apagou a chave');
+        await page.waitForSelector('#pgSemK');
+      });
       await passo('pagamentos online: link na comanda; pago, mostra "Pago online" e finaliza sem cobrar de novo', async () => {
         const ra = (await q("select ag_adm($1,$2,'agendar',$3::jsonb) r", [BARBEARIA, PIN, JSON.stringify({ barbeiro_id: CAIQUE, data: PAGDIA, inicio: '14:00',
           servicos: [CORTE], cliente_nome: 'Paga Online', cliente_telefone: '35999990071' })]))[0].r;
