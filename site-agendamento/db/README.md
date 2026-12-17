@@ -255,8 +255,30 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   assinante já está no limite de horários do clube (só sim ou não) e se tem
   desconto; `ag_livres_dia` (pública, como `ag_horarios_livres`) diz quantos
   horários livres cada profissional tem no dia, para o popup da fila.
+- `025_vagas_credito.sql` — **vagas a mais, bloqueio que se repete, telefones
+  do clube, crédito e comandas a receber**. Vagas a mais (`ag_vagas`): cada
+  profissional abre horário além do expediente (antes, depois ou no almoço) ou
+  dentro dele; "só painel" (o site não mostra) ou "site para avulsos" (o site
+  mostra só para quem não é do clube: `ag_horarios_site(..., p_avulso)`, com
+  `ag_janelas` e `ag_fora`); no painel a vaga conta como horário de trabalho
+  (não precisa de encaixe). Bloqueio e vaga podem se repetir a cada N semanas,
+  só nos dias de trabalho (`ag_datas_serie`), e apagar "este e os próximos" da
+  série. Clube: até 10 telefones a mais por plano, cada um com nome
+  (`ag_assinante_fones`, `ag_titular`, `ag_chaves_plano`); o limite do clube
+  conta por pessoa ou pelo plano (`ag_config.clube_limite_por`, padrão
+  "pessoa"). Comanda: o "x" cancela a mensagem do WhatsApp que ainda está na
+  fila (`wa_ag_cancelar`); produto vendido com a comissão de quem ofereceu ou
+  da barbearia (sem comissão). Crédito do cliente (`ag_creditos`,
+  `ag_credito_usos`): horário pago e cancelado (painel ou site) vira crédito por
+  `ag_config.credito_dias` (padrão 7), usado sozinho no próximo horário (site e
+  painel); o painel reembolsa (saída no caixa) ou anula. Comandas a receber:
+  fechar a comanda com o que falta "a receber" (`ag_agendamentos.a_receber`),
+  lista com filtro e mensagem pronta no WhatsApp com o link de pagamento (dá
+  baixa sozinha quando é pago) e/ou o Pix copia e cola da chave que o dono
+  digita no painel (baixa no "Recebi"); `receber_mandar` escolhe o que vai
+  (padrão "link").
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023 e 024 em 17/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024 e 025 (em 3 partes, mais um ajuste) em 17/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -675,6 +697,29 @@ painel 108, site 39 (0 falhas). Painel `dpl_BPoBYiauZ5Sx7VsZ92nwyLqefFKj` (9/9
 iguais) e site `dpl_3EvXGo8B3yrDTtjS3tQtvyUxH8yG` (16/16 iguais) publicados, já
 em painel. e agendar.demoibarbearia.com.br. Advisors: só o aviso esperado de
 `ag_livres_dia` (função pública do site, devolve só quantos horários livres).
+
+## Testado no banco real (17/12/2026, depois da 025)
+Grande demais para uma chamada só (197 KB): instalada em 3 partes,
+`ag_025a_vagas_credito` (tabelas, colunas, ajudantes, horários do site e
+permissões), `ag_025b_vagas_credito` (agendar, remarcar, comanda, dia, status,
+fechar, caixa e pagamentos online) e `ag_025c_vagas_credito` (clientes, clube,
+ações novas do painel e permissões). No banco de teste, as 3 partes em sequência
+deram a mesma impressão digital da 025 inteira, e entre uma parte e outra
+nenhuma função ficou liberada a mais (36). No banco real: antes = a do local
+depois da 024 (982 objetos); depois de cada parte = a do local (1089, 1089 e 1101
+objetos). O advisor apontou `ag_datas_serie` sem search_path fixo: corrigido no
+arquivo e no banco real (`ag_025d_search_path`); depois disso o banco real = um
+banco montado do zero com os arquivos (1101 objetos, 36 funções liberadas: a
+única nova é `ag_horarios_site`, de propósito). Conferência só de leitura com os
+dados reais: dia, caixa, a receber, créditos, vagas, bloqueios, clube e sugestão
+de clientes respondem; o site mostra os mesmos horários com a função nova e com
+a antiga (ainda não há vaga a mais). Testes: banco 1392 ok (19 grupos),
+ag-pagamento 63, ag-push 38, sw.js 24, painel 120, site 42 (0 falhas). Painel
+`dpl_EKwBhJmmfEAFxn39Nvno4bSZKfBs` (9/9 iguais) e site
+`dpl_FsxycfDhQK56bLSFDqYqataJ44Uc` (16/16 iguais) publicados, já em painel. e
+agendar.demoibarbearia.com.br. Advisors: as 4 tabelas novas com "RLS sem
+policy" (proposital: só as funções leem e gravam) e `ag_horarios_site` (função
+pública do site, como `ag_horarios_livres`).
 
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),

@@ -205,7 +205,7 @@ returns text language sql stable set search_path = public as $$
 
 -- datas de uma repetição: de .. até (no máximo 1 ano), só nos dias da semana escolhidos, a cada N semanas
 create or replace function ag_datas_serie(p_de date, p_ate date, p_dias int[], p_a_cada int)
-returns setof date language sql immutable as $$
+returns setof date language sql immutable set search_path = public as $$
   select g::date from generate_series(p_de::timestamp, greatest(p_de, least(coalesce(p_ate, p_de), p_de + 366))::timestamp,
                                       interval '1 day') g
    where (p_dias is null or cardinality(p_dias) = 0 or extract(dow from g)::int = any(p_dias))
