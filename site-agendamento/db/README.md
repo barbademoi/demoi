@@ -287,8 +287,20 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   observação). Opção `ag_config.clube_um_servico` (Configurações › Clube,
   ligada por padrão). No painel, tocar num serviço do clube desmarca o outro, e
   o grupo do clube mostra "escolha 1". Horários que já existem ficam como estão.
+- `027_ordem_vagas.sql` — **ordem dos serviços e várias vagas a mais de uma
+  vez**. `ag_x_servicos_ordem` (ação `servicos_ordem`, quem pode Configurações)
+  recebe a lista inteira na ordem nova e grava 1, 2, 3... em
+  `ag_servicos.ordem`; um serviço que não veio na lista vai para o fim, na ordem
+  de antes. A ordem vale no site (`order=ordem,nome`), no agendamento do painel
+  e na comanda. `ag_x_vaga_salvar` aceita a lista `horarios` para criar até 12
+  vagas no mesmo dia em horários diferentes (os da lista não podem se cruzar:
+  motivo `vaga_horarios_cruzam`); com "repetir", cada horário vira uma série
+  própria; horário que já tinha vaga é pulado e contado em `sobrepostas`. Um
+  horário só e editar continuam como antes. No painel, o horário livre abre
+  direto o agendamento, com "Bloquear horário" (bloqueio rápido e "Mais opções
+  de bloqueio") no topo.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste) e 026 em 17/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026 e 027 em 17/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -747,6 +759,21 @@ ag-pagamento 63, ag-push 38, sw.js 24, painel 122, site 42 (0 falhas). Painel
 `dpl_3vj6hvaj1wH3wGT4UHmYvDB6up5N` (9/9 iguais) publicado, já em
 painel.demoibarbearia.com.br. O site não mudou.
 
+## Testado no banco real (17/12/2026, depois da 027)
+`ag_027_ordem_vagas` numa chamada só. Antes: banco real = um banco montado do
+zero com os arquivos até a 026 (1102 objetos). Depois: banco real = um banco
+montado do zero com os arquivos até a 027 (1103 objetos: a função nova; mesmas
+36 funções liberadas; a nova fechada para o público e com search_path fixo).
+Teste no banco real que desfaz tudo no fim: a ordem atual dos 20 serviços
+gravada de novo como 1 a 20, na mesma sequência; lista com serviço repetido
+recusada (`servico`); 2 vagas criadas de uma vez num dia daqui a 70 dias
+(0 sobrepostas); dois horários que se cruzam recusados
+(`vaga_horarios_cruzam`, horários 1 e 2); nada gravado. Advisors: nada novo.
+Testes: banco 21 grupos ok, ag-pagamento 63, ag-push 38, sw.js 24, painel 126,
+site 42 (0 falhas). Painel `dpl_CRcTcvhHTVQpJjMDc1cso75xUJJx` (9/9 iguais) e
+site `dpl_4dv4NBDEyxWMvTC1uikYso3AjoLf` (16/16 iguais) publicados, já em
+painel. e agendar.demoibarbearia.com.br.
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -822,6 +849,8 @@ painel.demoibarbearia.com.br. O site não mudou.
 - 17/12/2026 (023): `ag_pag_chave` aparece como "RLS sem policy" (proposital: a
   chave de API do checkout não tem acesso público). `ag_pag_chave_api` só a chave
   de serviço chama; a lista de funções que a chave pública chama não mudou.
+- 17/12/2026 (027): nenhum aviso novo. `ag_x_servicos_ordem` é só do painel
+  (passa por `ag_adm`), fechada para a chave pública.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
