@@ -187,6 +187,37 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   antecedências que já existiam. Remarcado ou desmarcado pelo site vira aviso
   no painel ("Cliente remarcou"/"Cliente desmarcou") e segue a regra de
   mensagens da 015. Ação do painel: `cli_config_salvar` (precisa de `config`).
+- `021_push.sql` — **notificações no celular** (Web Push), mesmo com o painel
+  fechado, para o dono e para cada pessoa da equipe. Cada aparelho se inscreve
+  no painel (Configurações ou Minha conta) e escolhe o que recebe: agendamento
+  novo, cancelamento, remarcação, fila de espera, bloqueio, pagamento online,
+  resposta do WhatsApp e resumo do dia. Cada pessoa só pode escolher o que o
+  sino dela mostraria (mesma regra da 019: sem "ver a agenda de todos", o
+  barbeiro recebe o que é dele; fila precisa de `fila`; pagamento da casa precisa
+  de `clube` ou `caixa`; resumo precisa ser profissional ou ter `relatorios`).
+  Quem fez a ação não recebe (nem o aparelho, nem a pessoa: `ag_adm` agora
+  guarda quem é em `ag.eu`, lido no fim da transação). Um gatilho adiado em
+  `ag_notificacoes` põe uma linha por aparelho em `ag_push_fila` e acorda (uma
+  vez por transação, pelo `pg_net`) a função `ag-push`
+  (`../supabase/functions/ag-push`, sem login; só entra quem manda a chave
+  `x-ag-push`, que fica na tabela fechada `ag_push_sistema`). A função cifra
+  cada notificação (RFC 8291, aes128gcm) e assina com VAPID (RFC 8292); o par de
+  chaves VAPID é criado pela própria função na primeira vez e guardado no banco
+  (a chave privada nunca sai de lá). Só aceita endereços dos serviços de push
+  conhecidos (Google, Mozilla, Apple, Microsoft). Repete até 3 vezes em falha
+  passageira, tira da lista o aparelho que saiu (404/410) ou que falhou 10 vezes
+  seguidas, descarta o que ficou 6 horas na fila e apaga o histórico depois de
+  15 dias. Até 10 aparelhos por pessoa; 5 testes a cada 10 minutos por
+  aparelho. Resumo do dia no horário escolhido (`ag_push_config`, padrão
+  20:00): o dono recebe faturamento, atendimentos (clube e avulso), faltas e
+  marcados para amanhã; cada profissional recebe o dia dele (valor só com
+  `faturamento`). O relógio (`ag-push-tick`, a cada minuto, pg_cron) manda os
+  resumos e reacorda o envio que ficou parado. Ações do painel: `push_info`,
+  `push_inscrever`, `push_preferencias`, `push_remover`, `push_teste` e
+  `push_config_salvar` (precisa de `config`). Painel: `sw.js` (mostra a
+  notificação e, no toque, abre o painel no aviso), `manifest.webmanifest` e
+  ícones (dá para instalar na tela inicial). No iPhone, só funciona com o painel
+  adicionado à Tela de Início (iOS 16.4 ou mais novo).
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026.
 
@@ -242,6 +273,11 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
 - **WhatsApp** (`ag_wa_*`, 012): nenhum acesso público. Só pelo painel (`ag_adm`
   → ações `wa*`), pelo relógio (pg_cron) e pela função do webhook
   (`service_role` chama `ag_wa_receber`). O site lê só `ag_config.wa_aviso_site`.
+- **Notificações no celular** (`ag_push_*`, 021): nenhum acesso público. O
+  painel só chega pelas ações `push_*` (cada pessoa vê e mexe só nos próprios
+  aparelhos; o dono vê e remove os de todos). A função `ag-push` (`service_role`)
+  só chama `ag_push_vapid`, `ag_push_vapid_salvar`, `ag_push_lote` e
+  `ag_push_resultado`, e todas conferem a chave de `ag_push_sistema`.
 
 ## Funções (o site chama via RPC)
 - `ag_reconhecer(barbearia, telefone)` → `{assinante, nome, plano, servicos,
@@ -333,16 +369,27 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   "Já tem horário marcado?" no início, código no WhatsApp, lista com Remarcar e
   Desmarcar (com confirmação), mensalidade do clube com "Pagar", últimos
   atendimentos, "Agendar novo horário" já com o número e "Sair deste aparelho".
+- Notificações no celular (021): cartão "Notificações no celular" em
+  Configurações (dono) e em Minha conta (equipe): "Ativar neste aparelho",
+  escolher o que chega, "Enviar teste", "Desativar neste aparelho", lista de
+  aparelhos (o dono vê e remove os da equipe) e horário do resumo do dia. Tocar
+  na notificação abre o painel no aviso (dia da agenda, fila, pagamentos ou
+  relatório). "Sair deste aparelho" também tira o aparelho das notificações. Com
+  a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 020 e roda:
-1109 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 021 e roda:
+1231 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
-pagamentos online, "Meus horários" do cliente e segurança), 53 da função
-`ag-pagamento` (com uma InfinitePay de mentira, `teste_ag_pagamento.mjs`), 95
-passos do painel no navegador e 36 do site (17/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+pagamentos online, "Meus horários" do cliente, notificações no celular e
+segurança), 53 da função `ag-pagamento` (com uma InfinitePay de mentira,
+`teste_ag_pagamento.mjs`), 38 da função `ag-push` (com um serviço de push de
+mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
+conferida, `teste_ag_push.mjs`), 24 do receptor `sw.js` (`teste_sw.mjs`), 105
+passos do painel no navegador (o navegador de mentira simula a inscrição) e 36
+do site (17/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em

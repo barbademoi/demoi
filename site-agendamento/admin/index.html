@@ -6,6 +6,13 @@
 <title>Painel Demôi</title>
 <meta name="robots" content="noindex,nofollow" />
 <meta name="theme-color" content="#0B090A" />
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+<link rel="icon" type="image/png" href="/favicon.png" />
+<link rel="apple-touch-icon" href="/icone-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Painel Demôi" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -904,9 +911,9 @@ async function entrar(){
   else if(r&&r.motivo==='erro') $('#loginErr').textContent=msg(r);
   else $('#loginErr').textContent=LQ==='equipe'?'Usuário ou senha incorretos.':'Senha incorreta.';
 }
-function sair(aviso){ const antes=PIN;
-  // equipe: o código da sessão para de valer no servidor também
-  if(/^S1\./.test(antes)) rpc('ag_adm',{p_barbearia:BARBEARIA,p_pin:antes,p_acao:'sair',p_dados:{}}).catch(()=>{});
+function sair(aviso,antesDeSair){ const antes=PIN;
+  // equipe: o código da sessão para de valer no servidor também (depois de tirar o aparelho das notificações)
+  if(/^S1\./.test(antes)) Promise.resolve(antesDeSair).catch(()=>{}).then(()=>rpc('ag_adm',{p_barbearia:BARBEARIA,p_pin:antes,p_acao:'sair',p_dados:{}})).catch(()=>{});
   localStorage.removeItem('demoi_adm_pin'); sessionStorage.removeItem('demoi_adm_pin'); PIN=''; D=null; ntParar();
   MODAIS.slice().forEach(m=>m.fechar()); const f=$('#fabs'); if(f) f.remove();
   $('#app').hidden=true; $('#login').hidden=false; $('#pin').value=''; $('#loginErr').textContent=aviso||''; }
@@ -941,7 +948,7 @@ function montarMenu(){
   const vis=ROTAS.filter(r=>r.g||rotaOk(r.id)), lst=vis.filter((r,i)=>!r.g||(vis[i+1]&&!vis[i+1].g));
   $('#nav').innerHTML=lst.map(r=>r.g?'<div class="grp">'+r.g+'</div>':'<a href="#'+r.id+'" data-r="'+r.id+'">'+ico(r.i)+esc(r.t)+'</a>').join('')+
     '<div class="grp">Links</div><a href="'+SITE_URL+'" target="_blank" rel="noopener">'+ico('globe')+'Site de agendamento</a><a href="#" id="lnkSair">'+ico('out')+'Sair</a>';
-  $('#lnkSair').onclick=e=>{ e.preventDefault(); sair(); };
+  $('#lnkSair').onclick=e=>{ e.preventDefault(); sairDaqui(); };
   $('#btnMenu').innerHTML=ico('menu');
   $('#btnNotif').innerHTML=ico('bell')+'<span class="badge" id="nBadge" hidden></span>';
   $('#btnNotif').onclick=ntAbrirLista;
@@ -972,6 +979,7 @@ async function iniciar(){
   montarMenu();   // de novo, agora sabendo quem entrou (o menu mostra só o que a pessoa pode usar)
   rota();
   ntIniciar();
+  pushAoIniciar();
 }
 function topBtn(html,fn){ const b=document.createElement('button'); b.className='icobtn'; b.innerHTML=html; b.onclick=fn; $('#topActs').appendChild(b); return b; }
 function fab(botoes){ const f=document.createElement('div'); f.className='fab'; f.id='fabs'; botoes.forEach(([html,fn,cls,id])=>{ const b=document.createElement('button'); b.className='btn '+(cls||''); if(id) b.id=id; b.innerHTML=html; b.onclick=fn; f.appendChild(b); }); document.body.appendChild(f); }
@@ -3191,7 +3199,7 @@ VIEWS.config=function(){
     '<div class="card"><h3>Formas de pagamento e taxas</h3><div id="gFp" class="list"></div><button class="btn ghost sm" id="gFpAdd" style="margin-top:4px">'+ico('plus')+'Nova forma</button>'+
       '<div class="hint">Confira as taxas da sua maquininha. A taxa entra no relatório e no caixa.</div></div>'+
     '<div class="card" id="cardPag"><h3>Pagamentos online (InfinitePay)</h3><div id="pgB">'+spin+'</div></div>'+
-    cardAvisos()+
+    cardAvisos()+cardPush()+
     (souDono()?'<div class="card"><h3>Senha do painel</h3><div class="row2">'+f('sA','Senha atual','','type="password" autocomplete="current-password"')+f('sN','Nova senha (mín. 8)','','type="password" autocomplete="new-password"')+'</div>'+
       '<div class="err" id="sE"></div><div class="acts"><button class="btn sec w" id="sOk">Trocar senha</button></div></div>':'')+
     '<div class="card"><h3>Links</h3><div class="kv"><span>Site de agendamento</span><span><a href="'+SITE_URL+'" target="_blank" rel="noopener">'+SITE_URL.replace('https://','')+'</a></span></div>'+
@@ -3202,8 +3210,9 @@ VIEWS.config=function(){
   $('#gCp').onclick=()=>copiar(SITE_URL);
   $('#gWa').oninput=e=>{ const t=e.target; if(!/^\s*\+/.test(t.value)&&!/[a-z]/i.test(t.value)) t.value=mask(t.value); };
   ligarCardAvisos();
+  ligarCardPush();
   cardPag();
-  $('#gSair').onclick=()=>sair();
+  $('#gSair').onclick=()=>sairDaqui();
   $('#gOk').onclick=async()=>{
     const v=id=>$('#'+id).value;
     const lk=v('gLk').trim(); $('#gE').textContent='';
@@ -3304,8 +3313,10 @@ VIEWS.conta=function(){
     '<div class="card"><h3>Trocar minha senha</h3><div class="row2"><div><label class="lbl" for="cA">Senha atual</label><input class="inp" id="cA" type="password" autocomplete="current-password"></div>'+
     '<div><label class="lbl" for="cN">Nova senha (mín. 6)</label><input class="inp" id="cN" type="password" autocomplete="new-password"></div></div>'+
     '<div class="err" id="cE"></div><div class="acts"><button class="btn sec w" id="cOk">Trocar senha</button></div></div>'+
+    cardAvisos()+cardPush()+
     '<div class="card"><div class="acts"><button class="btn red-o" id="cSair">'+ico('out')+'Sair deste aparelho</button></div></div>';
-  $('#cSair').onclick=()=>sair();
+  $('#cSair').onclick=()=>sairDaqui();
+  ligarCardAvisos(); ligarCardPush();
   $('#cOk').onclick=async()=>{ const atual=$('#cA').value, nova=$('#cN').value.trim(); $('#cE').textContent='';
     if(nova.length<6){ $('#cE').textContent=MOT.senha_curta; return; }
     const bt=$('#cOk'); ocupado(bt,true,'Trocando…'); const r=await adm('minha_senha',{atual,nova}); ocupado(bt,false);
@@ -3547,7 +3558,7 @@ function ntAvisar(n){
   el.onclick=()=>{ el.remove(); ntAbrir(n); };
   $('#toasts').appendChild(el); setTimeout(()=>el.remove(),9000);
   const c=ntCfg();
-  if(c.sistema&&'Notification' in window&&Notification.permission==='granted'&&document.visibilityState!=='visible'){
+  if(c.sistema&&!pushLigadoAqui()&&'Notification' in window&&Notification.permission==='granted'&&document.visibilityState!=='visible'){
     try{ const no=new Notification(n.titulo,{body:n.texto||'',tag:'demoi-'+n.id}); no.onclick=()=>{ try{ window.focus(); }catch(e){} ntAbrir(n); no.close(); }; }catch(e){}
   }
 }
@@ -3580,7 +3591,7 @@ function ntAbrirLista(){
   const m=modal('Avisos','<div class="ntop"><span class="muted small">Agendamentos, cancelamentos, remarcações, fila, bloqueios e pagamentos.</span><button class="btn ghost xs" id="ntAj">'+ico('cfg')+'Ajustar</button></div><div id="ntLista" class="ntl" data-antes="'+antes+'"></div>');
   try{ localStorage.setItem('demoi_notif_visto',String(NT.ultimo||antes)); }catch(e){}
   ntBadge(); ntDesenharLista();
-  $('#ntAj',m.el).onclick=()=>{ m.fechar(); if(rotaAtual==='config') refazer('config'); else location.hash='#config'; setTimeout(()=>{ const c=$('#cardAvisos'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); },350); };
+  $('#ntAj',m.el).onclick=()=>{ m.fechar(); const alvo=rotaOk('config')?'config':'conta'; if(rotaAtual===alvo) refazer(alvo); else location.hash='#'+alvo; setTimeout(()=>{ const c=$('#cardAvisos'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); },350); };
   if(NT.ultimo==null) ntBuscar();
 }
 function ntDesenharLista(){
@@ -3600,7 +3611,7 @@ function cardAvisos(){
     '<label class="chk"><input type="checkbox" id="ntSom"'+(c.som?' checked':'')+'> Tocar um som</label>'+
     '<label class="chk"><input type="checkbox" id="ntSis"'+(c.sistema?' checked':'')+(temN?'':' disabled')+'> Aviso do sistema (aparece mesmo com o painel em outra aba)</label>'+
     '<div class="hint" id="ntPerm">'+(!temN?'Este navegador não mostra aviso do sistema. No iPhone, isso só funciona com o painel instalado como app.':perm==='denied'?'O navegador está bloqueando os avisos deste site. Libere nas configurações do navegador.':perm==='granted'?'Avisos do sistema liberados neste aparelho.':'Ao ligar, o navegador vai pedir permissão.')+'</div>'+
-    '<div class="hint">Os avisos chegam enquanto o painel estiver aberto (confere a cada '+NT_SEG+' segundos).</div>'+
+    '<div class="hint">Os avisos chegam enquanto o painel estiver aberto (confere a cada '+NT_SEG+' segundos). Para receber com o painel fechado, ative as <b>Notificações no celular</b>, logo abaixo.</div>'+
     '<div class="acts"><button class="btn sec" id="ntTeste">'+ico('vol')+'Testar aviso</button></div></div>';
 }
 function ligarCardAvisos(){
@@ -3615,6 +3626,177 @@ function ligarCardAvisos(){
     salvar();
   };
   $('#ntTeste').onclick=()=>{ ntSom(); ntAvisar({id:0,tipo:'novo',titulo:'Aviso de teste',texto:'É assim que um agendamento novo aparece.',quando:''}); };
+}
+
+/* =====================================================================
+   NOTIFICAÇÕES NO CELULAR (Web Push): chegam mesmo com o painel fechado.
+   O aparelho se inscreve aqui; quem manda as notificações é a função ag-push.
+   ===================================================================== */
+const PUSH_TIPOS={novo:'Agendamentos novos',cancelado:'Cancelamentos',remarcado:'Remarcações',fila:'Fila de espera',
+  bloqueio:'Bloqueios de horário',pagamento:'Pagamentos online',whatsapp:'Respostas do WhatsApp',resumo:'Resumo do dia'};
+const PUSH_MOT={
+  permissao_push:'O navegador não liberou as notificações. Se você tocou em "Bloquear", libere nas configurações do navegador (Notificações › Permitir).',
+  sem_sw:'Não consegui preparar as notificações neste navegador. Atualize a página e tente de novo.',
+  assinar:'O serviço de notificações do navegador não respondeu. Tente de novo em instantes.',
+  push_endpoint:'Este navegador usa um serviço de notificações que o painel não aceita. Use o Chrome (Android ou computador) ou o Safari no iPhone.',
+  push_chaves:'O navegador não entregou as chaves da notificação. Desative e ative de novo.',
+  limite:'Muitos testes seguidos. Espere alguns minutos e tente de novo.',
+  nao_encontrado:'Este aparelho não está mais na lista. Ative de novo.'};
+const pushMsg=r=>PUSH_MOT[r&&r.motivo]||msg(r);
+const pushSuporta=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&window.isSecureContext!==false;
+const ehIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const ehApp=()=>(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const pushLigadoAqui=()=>{ try{ return localStorage.getItem('demoi_push_on')==='1'; }catch(e){ return false; } };
+function b64uBytes(s){ s=String(s).replace(/-/g,'+').replace(/_/g,'/'); s+='='.repeat((4-s.length%4)%4); const b=atob(s); return Uint8Array.from(b,c=>c.charCodeAt(0)); }
+function bytesB64u(buf){ if(!buf) return ''; const a=new Uint8Array(buf); let s=''; for(let i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function quandoTS(ts){ if(!ts) return ''; try{ return quandoRel(new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ts)).replace(' ','T')); }catch(e){ return ''; } }
+function nomeAparelho(){ const u=navigator.userAgent||'';
+  const so=(/iPad/.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))?'iPad':/iPhone|iPod/.test(u)?'iPhone':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/CrOS/.test(u)?'Chromebook':/Mac OS X/.test(u)?'Mac':/Linux/.test(u)?'Linux':'Aparelho';
+  const nv=/EdgA?\/|Edg\//.test(u)?'Edge':/SamsungBrowser/.test(u)?'Samsung Internet':/Firefox|FxiOS/.test(u)?'Firefox':/OPR\//.test(u)?'Opera':/Chrome|CriOS/.test(u)?'Chrome':/Safari/.test(u)?'Safari':'';
+  return (so+(nv?' · '+nv:'')+(ehApp()?' (app)':'')).slice(0,60); }
+async function pushReg(){ if(!pushSuporta()) return null;
+  try{ return (await navigator.serviceWorker.getRegistration('/'))||(await navigator.serviceWorker.register('/sw.js',{scope:'/'})); }catch(e){ return null; } }
+async function pushRegExistente(){ if(!pushSuporta()) return null; try{ return (await navigator.serviceWorker.getRegistration('/'))||null; }catch(e){ return null; } }
+async function pushSub(){ const reg=await pushRegExistente(); if(!reg) return null; try{ return await reg.pushManager.getSubscription(); }catch(e){ return null; } }
+function pushMesmaChave(sub,publica){ try{ const k=sub&&sub.options&&sub.options.applicationServerKey; return !k||bytesB64u(k)===publica; }catch(e){ return true; } }
+function pushEnviarInscricao(sub){
+  const j=(sub.toJSON&&sub.toJSON())||{}, k=j.keys||{};
+  return adm('push_inscrever',{endpoint:sub.endpoint,p256dh:k.p256dh||bytesB64u(sub.getKey&&sub.getKey('p256dh')),
+    auth:k.auth||bytesB64u(sub.getKey&&sub.getKey('auth')),aparelho:nomeAparelho()});
+}
+// Liga neste aparelho. Precisa ser a primeira coisa do toque no botão: o iPhone só pergunta a permissão assim.
+async function pushAtivar(publica){
+  let p=Notification.permission;
+  if(p==='default'){ try{ p=await Notification.requestPermission(); }catch(e){ p='denied'; } }
+  if(p!=='granted') return {ok:false,motivo:'permissao_push'};
+  const reg=await pushReg(); if(!reg) return {ok:false,motivo:'sem_sw'};
+  try{ await navigator.serviceWorker.ready; }catch(e){}
+  let sub=null; try{ sub=await reg.pushManager.getSubscription(); }catch(e){}
+  if(sub&&!pushMesmaChave(sub,publica)){ try{ await sub.unsubscribe(); }catch(e){} sub=null; }
+  if(!sub){ try{ sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(publica)}); }
+    catch(e){ console.warn('push',e); return {ok:false,motivo:'assinar'}; } }
+  const r=await pushEnviarInscricao(sub);
+  if(r&&r.ok){ try{ localStorage.setItem('demoi_push_on','1'); }catch(e){} }
+  return r;
+}
+async function pushDesativarAqui(){
+  const sub=await pushSub(); let r={ok:true};
+  if(sub){ r=await adm('push_remover',{endpoint:sub.endpoint}); try{ await sub.unsubscribe(); }catch(e){} }
+  try{ localStorage.removeItem('demoi_push_on'); }catch(e){}
+  return (r&&r.motivo==='nao_encontrado')?{ok:true}:r;
+}
+// Ao sair deste aparelho: ele para de receber (o servidor tira da lista antes de a sessão acabar)
+async function pushAoSair(pin){
+  try{
+    try{ localStorage.removeItem('demoi_push_on'); }catch(e){}
+    const sub=await pushSub(); if(!sub) return;
+    if(pin) await rpc('ag_adm',{p_barbearia:BARBEARIA,p_pin:pin,p_acao:'push_remover',p_dados:{endpoint:sub.endpoint,_disp:DISP}});
+    await sub.unsubscribe();
+  }catch(e){}
+}
+function sairDaqui(){ sair('',pushAoSair(PIN)); }
+// Toque na notificação: abre o aviso (agenda do dia, fila, pagamentos) ou a tela indicada
+async function pushAbrirAviso(id,url){
+  if(!PIN||!D) return;
+  const n0=+id||0;
+  if(n0>0){
+    let n=NT.itens.find(x=>x.id===n0);
+    if(!n){ const r=await adm('notificacoes',{desde:n0-1,limite:100}); if(r&&r.ok) n=(r.itens||[]).find(x=>x.id===n0); }
+    if(n){ ntAbrir(n); return; }
+  }
+  const h=String(url||'').split('#')[1]||'';
+  if(h&&ROTAS.some(x=>x.id===h)&&rotaOk(h)){ MODAIS.slice().forEach(m=>m.fechar()); if(rotaAtual===h) refazer(h); else location.hash='#'+h; }
+}
+if('serviceWorker' in navigator){ try{ navigator.serviceWorker.addEventListener('message',e=>{ const d=e.data||{}; if(d&&d.tipo==='aviso') pushAbrirAviso(d.id,d.url); }); }catch(e){} }
+async function pushAoIniciar(){
+  const q=new URLSearchParams(location.search), av=q.get('aviso');
+  if(av!=null){ try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} }
+  if(pushSuporta()&&pushLigadoAqui()) await pushReg();   // quem ligou as notificações: deixa o receptor pronto (e atualizado)
+  if(av!=null) pushAbrirAviso(av,'');
+  pushSincronizar();
+}
+// Se o navegador trocou a inscrição (acontece de vez em quando), refaz sem perguntar nada
+async function pushSincronizar(){
+  try{
+    if(!pushSuporta()||Notification.permission!=='granted'||!pushLigadoAqui()) return;
+    const reg=await pushReg(); if(!reg) return;
+    let sub=await reg.pushManager.getSubscription();
+    const r=await adm('push_info',{endpoint:sub?sub.endpoint:''});
+    if(!r||!r.ok||!r.publica) return;
+    if(sub&&r.este&&pushMesmaChave(sub,r.publica)) return;
+    if(sub&&!pushMesmaChave(sub,r.publica)){ try{ await sub.unsubscribe(); }catch(e){} sub=null; }
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(r.publica)});
+    await pushEnviarInscricao(sub);
+  }catch(e){}
+}
+function cardPush(){ return '<div class="card" id="cardPush"><h3>Notificações no celular</h3><div id="puB">'+spin+'</div></div>'; }
+async function ligarCardPush(){
+  let B=$('#puB'); if(!B) return;
+  if(!pushSuporta()){
+    B.innerHTML=(ehIOS()&&!ehApp())
+      ?'<div class="pgef">No iPhone, as notificações só funcionam com o painel na Tela de Início:<ol class="plist"><li>No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta para cima).</li><li>Toque em <b>Adicionar à Tela de Início</b>.</li><li>Abra o painel pelo ícone novo, entre e volte aqui para ativar.</li></ol></div>'
+      :'<div class="hint" style="margin:0 2px">Este navegador não recebe notificações. No Android, use o Chrome. No iPhone, use o Safari com o painel na Tela de Início.</div>';
+    return;
+  }
+  const sub=await pushSub();
+  const r=await adm('push_info',{endpoint:sub?sub.endpoint:''});
+  B=$('#puB'); if(!B) return;
+  if(!r||!r.ok){ B.innerHTML='<div class="err">'+esc(msg(r))+'</div><div class="acts"><button class="btn sec" id="puTenta">'+ico('ref')+'Tentar de novo</button></div>'; $('#puTenta').onclick=ligarCardPush; return; }
+  const perm=Notification.permission, ativo=!!(r.este&&sub&&pushMesmaChave(sub,r.publica||''));
+  const aqui=(r.aparelhos||[]).find(a=>a.id===r.este), meus=(aqui&&aqui.tipos)||[];
+  let h='';
+  if(ativo){
+    h+='<div class="pgef"><b>Ativo neste aparelho.</b> Os avisos chegam mesmo com o painel fechado.</div>'+
+      '<div class="cfgsub">O que chega neste aparelho</div>'+
+      (r.tipos||[]).map(t=>'<label class="chk"><input type="checkbox" data-pt="'+esc(t)+'"'+(meus.includes(t)?' checked':'')+'> '+esc(PUSH_TIPOS[t]||t)+'</label>').join('')+
+      '<div class="hint">O que você mesmo faz neste aparelho não vira notificação.</div>'+
+      '<div class="acts"><button class="btn sec" id="puTeste">'+ico('bell')+'Enviar teste</button><button class="btn red-o" id="puOff">'+ico('x')+'Desativar neste aparelho</button></div>';
+  } else if(perm==='denied'){
+    h+='<div class="pgef av">As notificações estão bloqueadas para o painel neste aparelho. Libere nas configurações do navegador (Notificações › Permitir) e volte aqui.</div>'+
+      '<div class="acts"><button class="btn sec" id="puTenta">'+ico('ref')+'Já liberei</button></div>';
+  } else if(!r.publica){
+    h+='<div class="hint" style="margin:0 2px">Preparando as notificações… tente de novo em 1 minuto.</div><div class="acts"><button class="btn sec" id="puTenta">'+ico('ref')+'Tentar de novo</button></div>';
+  } else {
+    h+='<div class="hint" style="margin:0 2px 4px">Agendamentos novos, cancelamentos, fila de espera e o resumo do dia, mesmo com o painel fechado. Cada aparelho escolhe o que recebe.</div>'+
+      '<div class="acts"><button class="btn w" id="puOn">'+ico('bell')+'Ativar neste aparelho</button></div>';
+  }
+  const ap=r.aparelhos||[];
+  if(ap.length) h+='<div class="cfgsub">'+(souDono()?'Aparelhos que recebem':'Seus aparelhos')+'</div><div class="list">'+ap.map(a=>
+      '<div class="it" style="cursor:default"><div class="mn"><div class="t1">'+esc(a.aparelho||'Aparelho')+(a.id===r.este?' <span class="tag grn">Este</span>':'')+'</div>'+
+      '<div class="t2">'+(souDono()?esc(a.quem||'')+' · ':'')+(a.ultimo_erro?'O último aviso não chegou':a.ultimo_ok?'Último aviso '+esc(quandoTS(a.ultimo_ok)):'Ainda não recebeu aviso')+'</div></div>'+
+      '<button class="btn ghost xs" data-prm="'+esc(String(a.id))+'">Remover</button></div>').join('')+'</div>';
+  if(r.resumo) h+='<div class="cfgsub">Resumo do dia</div>'+
+      '<label class="chk"><input type="checkbox" id="puRs"'+(r.resumo.ligado?' checked':'')+'> Mandar um resumo no fim do dia</label>'+
+      '<div class="row2"><div><label class="lbl" for="puRh">Horário do resumo</label><input class="inp" id="puRh" type="time" step="300" value="'+esc(r.resumo.hora||'20:00')+'"></div></div>'+
+      '<div class="hint">Para o dono: faturamento, atendimentos (clube e avulso), faltas e quantos estão marcados para amanhã. Para cada profissional: o dia dele. Só chega em quem marcou "Resumo do dia".</div>'+
+      '<div class="acts"><button class="btn sec w" id="puRok">Salvar resumo</button></div>';
+  h+='<div class="err" id="puE"></div>';
+  B.innerHTML=h;
+  const E=t=>{ const e=$('#puE'); if(e) e.textContent=t||''; };
+  const tenta=$('#puTenta'); if(tenta) tenta.onclick=ligarCardPush;
+  const on=$('#puOn');
+  if(on) on.onclick=async()=>{ E(''); const ps=pushAtivar(r.publica); ocupado(on,true,'Ativando…'); const q=await ps; ocupado(on,false);
+    if(q&&q.ok){ toast('Notificações ligadas neste aparelho.','ok'); ligarCardPush(); } else { E(pushMsg(q)); if(q&&q.motivo==='permissao_push') ligarCardPush().then(()=>E(pushMsg(q))); } };
+  const off=$('#puOff');
+  if(off) off.onclick=async()=>{ E(''); ocupado(off,true,'Desativando…'); const q=await pushDesativarAqui(); ocupado(off,false);
+    if(q&&q.ok){ toast('Este aparelho não recebe mais notificações.','ok'); ligarCardPush(); } else E(pushMsg(q)); };
+  const te=$('#puTeste');
+  if(te) te.onclick=async()=>{ E(''); ocupado(te,true,'Enviando…'); const q=await adm('push_teste',{id:r.este}); ocupado(te,false);
+    if(q&&q.ok) toast('Teste enviado. Deve chegar em alguns segundos.','ok'); else E(pushMsg(q)); };
+  let tp=null;
+  $$('[data-pt]',B).forEach(x=>x.onchange=()=>{ clearTimeout(tp); tp=setTimeout(async()=>{ E('');
+    const q=await adm('push_preferencias',{id:r.este,tipos:$$('[data-pt]',B).filter(y=>y.checked).map(y=>y.dataset.pt)});
+    if(q&&q.ok) toast('Preferências salvas.','ok'); else E(pushMsg(q)); },400); });
+  $$('[data-prm]',B).forEach(x=>x.onclick=async()=>{
+    const id=+x.dataset.prm, a=ap.find(y=>y.id===id), meu=id===r.este;
+    if(!(await confirmar('Remover <b>'+esc((a&&a.aparelho)||'este aparelho')+'</b>'+(souDono()&&a&&!a.meu?' ('+esc(a.quem||'')+')':'')+'? Ele para de receber as notificações.',[{v:true,t:'Remover',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    const q=meu?await pushDesativarAqui():await adm('push_remover',{id});
+    if(q&&(q.ok||q.motivo==='nao_encontrado')){ toast('Aparelho removido.','ok'); ligarCardPush(); } else E(pushMsg(q)); });
+  const rok=$('#puRok');
+  if(rok) rok.onclick=async()=>{ E(''); const hr=$('#puRh').value;
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hr)){ E('Coloque um horário válido (ex.: 20:00).'); return; }
+    ocupado(rok,true,'Salvando…'); const q=await adm('push_config_salvar',{resumo_ligado:$('#puRs').checked,resumo_hora:hr}); ocupado(rok,false);
+    if(q&&q.ok) toast('Resumo do dia salvo.','ok'); else E(pushMsg(q)); };
 }
 
 /* ================= início ================= */

@@ -52,7 +52,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
   }
 
   const browser = await chromium.launch();
-  for (const vp of [{ nome: 'desktop', width: 1280, height: 900 }, { nome: 'celular', width: 390, height: 844 }]) {
+  for (const vp of (process.env.SO_PUSH ? [] : [{ nome: 'desktop', width: 1280, height: 900 }, { nome: 'celular', width: 390, height: 844 }])) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: +(process.env.DPR || 1), hasTouch: vp.nome === 'celular' });
     page = await ctx.newPage();
     page.setDefaultTimeout(8000);
@@ -1237,7 +1237,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
     await ctx.close();
   }
   // ===== acesso da equipe (018): o dono cria, o barbeiro entra e vê só o que pode =====
-  {
+  if (!process.env.SO_PUSH) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: +(process.env.DPR || 1) });
     page = await ctx.newPage(); page.setDefaultTimeout(8000);
     page.on('pageerror', e => erros.push('equipe pageerror: ' + e.message));
@@ -1314,6 +1314,142 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       await page.screenshot({ path: OUT + 'admin-equipe-acesso.png' });
       await page.click('#uRm'); await confirma(0); await toast(/Acesso removido/);
       if ((await q('select count(*)::int n from ag_usuarios'))[0].n !== 0) throw new Error('o acesso continuou no banco');
+    });
+    await ctx.close();
+  }
+  // ===== notificações no celular (021): ativar, escolher, testar, resumo, desativar, sair e abrir o aviso tocado =====
+  {
+    const cr = require('crypto');
+    const chavePub = () => cr.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ format: 'der', type: 'spki' }).subarray(-65).toString('base64url');
+    const VAPID = chavePub(), P256 = chavePub(), AUTH = cr.randomBytes(16).toString('base64url');
+    await q('update ag_push_sistema set vapid_publica = $1 where id = 1', [VAPID]);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: +(process.env.DPR || 1) });
+    // navegador de mentira com notificações (o serviço de push de verdade não existe aqui)
+    await ctx.addInitScript(({ P256, AUTH }) => {
+      const st = { sub: null, reg: null, n: 0, unsubs: 0, msg: null };
+      window.__push = st;
+      const b64 = u8 => btoa(String.fromCharCode(...new Uint8Array(u8))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const buf = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)).buffer;
+      const N = function(){ throw new Error('sem aviso do sistema neste teste'); };
+      N.permission = 'default';
+      function Sub(chave, endpoint){ this.endpoint = endpoint || 'https://fcm.googleapis.com/fcm/send/teste-painel-' + (++st.n); this.options = { applicationServerKey: chave }; }
+      // como o navegador de verdade, a inscrição e a permissão continuam depois de recarregar a página
+      const salvar = () => localStorage.setItem('__push', JSON.stringify({ n: st.n, perm: N.permission, reg: !!st.reg,
+        sub: st.sub && { endpoint: st.sub.endpoint, chave: b64(st.sub.options.applicationServerKey) } }));
+      Sub.prototype.toJSON = function(){ return { endpoint: this.endpoint, keys: { p256dh: P256, auth: AUTH } }; };
+      Sub.prototype.getKey = function(){ return null; };
+      Sub.prototype.unsubscribe = async function(){ st.unsubs++; if (st.sub === this) st.sub = null; salvar(); return true; };
+      const pm = { getSubscription: async () => st.sub,
+        subscribe: async o => { if (!o || o.userVisibleOnly !== true) throw new Error('userVisibleOnly'); st.chave = b64(o.applicationServerKey);
+          st.sub = new Sub(new Uint8Array(o.applicationServerKey).buffer); salvar(); return st.sub; } };
+      const novoReg = () => ({ scope: '/', pushManager: pm });
+      const sw = { register: async (u, o) => { st.url = u; st.scope = o && o.scope; st.reg = st.reg || novoReg(); salvar(); return st.reg; },
+        getRegistration: async () => st.reg || undefined, addEventListener: (t, f) => { if (t === 'message') st.msg = f; } };
+      Object.defineProperty(sw, 'ready', { get: () => Promise.resolve(st.reg) });
+      Object.defineProperty(navigator, 'serviceWorker', { value: sw, configurable: true });
+      window.PushManager = function(){};
+      N.requestPermission = async () => { N.permission = 'granted'; salvar(); return 'granted'; };
+      window.Notification = N;
+      try { const g = JSON.parse(localStorage.getItem('__push') || 'null');
+        if (g){ st.n = g.n || 0; N.permission = g.perm || 'default'; if (g.reg) st.reg = novoReg(); if (g.sub) st.sub = new Sub(buf(g.sub.chave), g.sub.endpoint); }
+      } catch (e) { /* começa do zero */ }
+    }, { P256, AUTH });
+    page = await ctx.newPage(); page.setDefaultTimeout(8000);
+    page.on('pageerror', e => erros.push('push pageerror: ' + e.message));
+    page.on('console', c => { if (c.type() === 'error') erros.push('push console: ' + c.text()); });
+    page.on('dialog', d => d.dismiss());
+    await m.rotear(page); await m.servir(page, HOST, ARQ);
+    await page.goto(HOST);
+    const insc = () => q('select i.id, i.usuario_id, u.nome, i.disp, i.aparelho, i.endpoint, i.p256dh, i.auth, i.tipos, i.ativo from ag_push_inscricoes i left join ag_usuarios u on u.id = i.usuario_id order by i.id');
+    const aviso = async (tipo, titulo, data, barb) => (await q("insert into ag_notificacoes(barbearia_id, tipo, titulo, texto, barbeiro_id, data, data_fim, origem) values ($1, $2, $3, 'Teste Push · Davi', $4, $5, $5, 'site') returning id", [BARBEARIA, tipo, titulo, barb, data]))[0].id;
+    const ate = async (fn, msg, arg) => { for (let i = 0; i < 40; i++){ if (await page.evaluate(fn, arg)) return; await espera(150); } throw new Error(msg); };
+    await passo('notificações: Configurações mostra "Ativar neste aparelho" sem instalar nada antes', async () => {
+      await page.fill('#pin', PIN); await page.click('#btnEntrar'); await page.waitForSelector('#app:not([hidden]) .dbar');
+      await page.goto(HOST + '#config'); await page.waitForSelector('#cardPush #puOn');
+      if (await page.evaluate(() => window.__push.reg)) throw new Error('instalou o receptor sem ninguém pedir');
+    });
+    await passo('notificações: ativar pede permissão, inscreve o aparelho e mostra "Ativo"', async () => {
+      await page.click('#puOn'); await toast(/Notificações ligadas/);
+      await page.waitForSelector('#cardPush [data-pt="novo"]');
+      const st = await page.evaluate(() => ({ url: window.__push.url, scope: window.__push.scope, chave: window.__push.chave, on: localStorage.getItem('demoi_push_on') }));
+      if (st.url !== '/sw.js' || st.scope !== '/') throw new Error('receptor: ' + JSON.stringify(st));
+      if (st.chave !== VAPID) throw new Error('inscreveu com outra chave');
+      if (st.on !== '1') throw new Error('não lembrou que está ligado');
+      const r = await insc();
+      if (r.length !== 1 || r[0].usuario_id !== null || !r[0].ativo || r[0].p256dh !== P256 || r[0].auth !== AUTH || !/^https:\/\/fcm\.googleapis\.com\//.test(r[0].endpoint)) throw new Error('banco: ' + JSON.stringify(r));
+      if (r[0].tipos.join(',') !== 'novo,cancelado,remarcado,fila,bloqueio,pagamento,whatsapp,resumo') throw new Error('tipos: ' + r[0].tipos);
+      if (!/Chrome/.test(r[0].aparelho) || !r[0].disp) throw new Error('aparelho: ' + r[0].aparelho + ' / ' + r[0].disp);
+      const t = await page.textContent('#cardPush'); if (!/Ativo neste aparelho/.test(t) || !/Este/.test(t) || !/Dono/.test(t)) throw new Error('cartão: ' + t.slice(0, 200));
+    });
+    await passo('notificações: desmarcar "Pagamentos online" e "Fila de espera" vale só para este aparelho', async () => {
+      await page.uncheck('#cardPush [data-pt="pagamento"]'); await page.uncheck('#cardPush [data-pt="fila"]'); await toast(/Preferências salvas/);
+      let t = ''; for (let i = 0; i < 20; i++){ t = (await insc())[0].tipos.join(','); if (!/fila/.test(t)) break; await espera(150); }
+      if (t !== 'novo,cancelado,remarcado,bloqueio,whatsapp,resumo') throw new Error('tipos: ' + t);
+    });
+    await passo('notificações: agendamento pelo site vai para a fila de envio deste aparelho (fila de espera não)', async () => {
+      const antes = (await q('select count(*)::int n from net.pedidos'))[0].n;
+      const n1 = await aviso('novo', 'Novo agendamento pelo site', DIA, DAVI), n2 = await aviso('fila', 'Fila de espera', DIA, null);
+      const f = await q('select notificacao_id from ag_push_fila where notificacao_id = any($1::bigint[])', [[n1, n2]]);
+      if (f.length !== 1 || +f[0].notificacao_id !== +n1) throw new Error('fila de envio: ' + JSON.stringify(f));
+      if ((await q('select count(*)::int n from net.pedidos'))[0].n <= antes) throw new Error('não acordou a função de envio');
+    });
+    await passo('notificações: "Enviar teste" entra na fila do envio', async () => {
+      await page.click('#puTeste'); await toast(/Teste enviado/);
+      const f = await q("select titulo, status from ag_push_fila where tag = 'teste'");
+      if (f.length !== 1 || f[0].status !== 'pendente' || !/Notificações ligadas/.test(f[0].titulo)) throw new Error('fila: ' + JSON.stringify(f));
+    });
+    await passo('notificações: resumo do dia às 21:30', async () => {
+      await page.fill('#puRh', '21:30'); await page.click('#puRok'); await toast(/Resumo do dia salvo/);
+      const c = await q("select resumo_ligado, to_char(resumo_hora, 'HH24:MI') h from ag_push_config");
+      if (c.length !== 1 || c[0].h !== '21:30' || !c[0].resumo_ligado) throw new Error(JSON.stringify(c));
+      await page.$eval('#cardPush', el => el.scrollIntoView({ block: 'center' })); await espera(200);
+      await page.screenshot({ path: OUT + 'admin-notificacoes.png' });
+    });
+    await passo('notificações: tocar na notificação com o painel aberto leva ao dia do agendamento', async () => {
+      const n = await aviso('novo', 'Novo agendamento pelo site', QUINTA, DAVI);
+      await page.evaluate(id => window.__push.msg({ data: { tipo: 'aviso', id, url: '/?aviso=' + id } }), +n);
+      await ate(d => document.body.dataset.rota === 'agenda' && typeof AG !== 'undefined' && AG.dia && AG.dia.data === d, 'não abriu a agenda do dia ' + QUINTA, QUINTA);
+      await page.evaluate(() => window.__push.msg({ data: { tipo: 'aviso', id: null, url: '/#relatorio' } }));
+      await ate(() => document.body.dataset.rota === 'relatorio', 'o resumo não abriu o relatório');
+      await page.evaluate(() => window.__push.msg({ data: { tipo: 'aviso', id: null, url: '/#naoexiste' } })); await espera(300);
+      if ((await page.evaluate(() => document.body.dataset.rota)) !== 'relatorio') throw new Error('foi para uma tela que não existe');
+    });
+    await passo('notificações: tocar com o painel fechado abre o painel no aviso e limpa o endereço', async () => {
+      const n = await aviso('cancelado', 'Cancelamento', DIA, DAVI);
+      await page.goto(HOST + '?aviso=' + n);
+      await ate(d => document.body.dataset.rota === 'agenda' && typeof AG !== 'undefined' && AG.dia && AG.dia.data === d, 'não abriu a agenda do dia ' + DIA, DIA);
+      if ((await page.evaluate(() => location.search)) !== '') throw new Error('o ?aviso= ficou no endereço');
+    });
+    await passo('notificações: Davi ativa em Minha conta e o dono vê o aparelho dele', async () => {
+      const r = await m.rpc('ag_adm', { p_barbearia: BARBEARIA, p_pin: PIN, p_acao: 'usuario_salvar', p_dados: { nome: 'Davi', login: 'davi.push', senha: 'tesoura1', barbeiro_id: DAVI, ativo: true, perms: { agendar: true, remarcar: true, bloquear: true, finalizar: true, faturamento: true } } });
+      if (!r || !r.ok) throw new Error('não criou o acesso: ' + JSON.stringify(r));
+      await page.goto(HOST + '#config'); await page.waitForSelector('#gSair'); await page.click('#gSair'); await page.waitForSelector('#login:not([hidden])');
+      let n = 1; for (let i = 0; i < 20 && n; i++){ await espera(150); n = (await insc()).length; }
+      if (n) throw new Error('"Sair deste aparelho" não tirou o aparelho do dono das notificações');
+      await page.click('#lQuem [data-q="equipe"]'); await page.fill('#lUsu', 'davi.push'); await page.fill('#pin', 'tesoura1'); await page.click('#btnEntrar');
+      await page.waitForSelector('#app:not([hidden]) .dbar');
+      await page.goto(HOST + '#conta'); await page.waitForSelector('#cardPush #puOn');
+      if (!(await page.$('#cardAvisos'))) throw new Error('os avisos do painel não aparecem em Minha conta');
+      await page.click('#puOn'); await toast(/Notificações ligadas/); await page.waitForSelector('#cardPush [data-pt="novo"]');
+      const tipos = await page.$$eval('#cardPush [data-pt]', els => els.map(e => e.dataset.pt).join(','));
+      if (tipos !== 'novo,cancelado,remarcado,bloqueio,pagamento,whatsapp,resumo') throw new Error('o Davi pode escolher: ' + tipos);
+      if (await page.$('#puRh')) throw new Error('o Davi vê o horário do resumo da casa');
+      const b = await insc();
+      if (b.length !== 1 || b[0].nome !== 'Davi' || b[0].tipos.join(',') !== tipos) throw new Error('banco: ' + JSON.stringify(b));
+      await page.screenshot({ path: OUT + 'admin-notificacoes-equipe.png' });
+      await page.click('#cSair'); await page.waitForSelector('#login:not([hidden])');
+      n = 1; for (let i = 0; i < 20 && n; i++){ await espera(150); n = (await insc()).length; }
+      if (n) throw new Error('sair não tirou o aparelho do Davi (a sessão acabou antes?)');
+    });
+    await passo('notificações: dono vê e remove o aparelho de outra pessoa; permissão negada mostra como liberar', async () => {
+      await q("insert into ag_push_inscricoes(barbearia_id, usuario_id, aparelho, endpoint, p256dh, auth, tipos) select $1, id, 'Android · Chrome', 'https://fcm.googleapis.com/fcm/send/teste-outro-aparelho', $2, $3, array['novo'] from ag_usuarios where login = 'davi.push'", [BARBEARIA, P256, AUTH]);
+      await page.click('#lQuem [data-q="dono"]'); await page.fill('#pin', PIN); await page.click('#btnEntrar'); await page.waitForSelector('#app:not([hidden]) .dbar');
+      await page.goto(HOST + '#config'); await page.waitForSelector('#cardPush [data-prm]');
+      const t = await page.textContent('#cardPush .list'); if (!/Android · Chrome/.test(t) || !/Davi/.test(t)) throw new Error('lista: ' + t);
+      await page.click('#cardPush [data-prm]'); await confirma(0); await toast(/Aparelho removido/);
+      if ((await insc()).length) throw new Error('o aparelho do Davi continuou');
+      await page.evaluate(() => { Notification.permission = 'denied'; }); await page.evaluate(() => ligarCardPush());
+      await page.waitForSelector('#cardPush .pgef.av'); if (!/bloqueadas/.test(await page.textContent('#cardPush'))) throw new Error('não explicou como liberar');
     });
     await ctx.close();
   }

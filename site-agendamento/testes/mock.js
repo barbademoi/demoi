@@ -93,7 +93,8 @@ async function servir(page, host, arquivo){
   const fs = require('fs'), path = require('path');
   const base = path.dirname(arquivo);
   const TIPOS = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
-    '.mp4': 'video/mp4', '.webm': 'video/webm', '.svg': 'image/svg+xml', '.json': 'application/json' };
+    '.mp4': 'video/mp4', '.webm': 'video/webm', '.svg': 'image/svg+xml', '.json': 'application/json',
+    '.js': 'text/javascript; charset=utf-8', '.webmanifest': 'application/manifest+json' };
   await page.route(host+'**', r => {
     const rel = decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\/+/, '');
     const p = path.join(base, rel);
