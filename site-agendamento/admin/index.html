@@ -912,6 +912,7 @@ const MOT={
   sem_plano:'Esse telefone não tem plano ativo no clube.',
   plano:'Esse serviço não faz parte do plano do assinante.',
   limite_clube:'O assinante já tem o limite de horários do clube marcados.',
+  clube_um_servico:'Assinante marca um serviço do clube por horário (Cabelo, Barba ou Cabelo + Barba). Os adicionais podem ir junto.',
   inadimplente:'Cliente com mensalidade do clube em atraso.',
   link:'O link de pagamento precisa começar com https:// (cole o link inteiro, sem espaços).',
   instagram:'Instagram inválido: escreva o @ do perfil (ex.: @demoibarbearia) ou cole o link do perfil.',
@@ -1068,6 +1069,12 @@ const vazio=t=>'<div class="empty">'+t+'</div>';
 let D=null;
 const barb=id=>D.barbeiros.find(b=>b.id===id);
 const serv=id=>D.servicos.find(s=>s.id===id);
+// assinante: um serviço do clube por horário (Configurações › Clube). Marcar um do clube tira os outros do clube
+// da seleção e devolve quais saíram, para desmarcar na tela
+const umClube=()=>!D||!D.config||D.config.clube_um_servico!==false;
+function soUmClube(sel,id,eClube){ eClube=eClube||(x=>!!(serv(x)||{}).is_clube);
+  if(!umClube()||!eClube(id)) return [];
+  const fora=[...sel].filter(x=>x!==id&&eClube(x)); fora.forEach(x=>sel.delete(x)); return fora; }
 const bnome=b=>b?(b.apelido||b.nome):'—';
 const souDono=()=>!D||!D.eu||D.eu.papel==='dono';
 const pode=p=>souDono()||!!(D.eu.perms&&D.eu.perms[p]);
@@ -1521,7 +1528,7 @@ function formAgendar(p){
     grupos.forEach(([g,f])=>{
       const ss=D.servicos.filter(s=>(s.ativo||st.sel.has(s.id))&&f(s)&&(!q||s.nome.toLowerCase().includes(q)));
       if(!ss.length) return;
-      h+='<div class="pkh">'+esc(g)+'</div>'+ss.map(s=>{ const faz=sFaz(b,s), cheio=sPreco(b,s), pr=sPrecoM(b,s,desc);
+      h+='<div class="pkh">'+esc(g+(umClube()&&ss.some(s=>s.is_clube)?' · escolha 1':''))+'</div>'+ss.map(s=>{ const faz=sFaz(b,s), cheio=sPreco(b,s), pr=sPrecoM(b,s,desc);
         return '<label class="pk'+(faz?'':' dis')+'"><input type="checkbox" data-s="'+s.id+'"'+(st.sel.has(s.id)?' checked':'')+(faz?'':' disabled')+'><div class="nm">'+esc(s.nome)+
           '<small>'+(s.is_adicional&&s.sem_tempo?'não ocupa tempo':sDur(b,s)+' min')+(faz?'':' · não faz')+(membro&&s.is_clube&&!doPlano(s)?' · fora do plano':'')+(pr<cheio?' · membro −'+vbr(pctM(s))+'%':'')+'</small></div>'+
           '<b>'+(s.is_clube?'Clube':(pr<cheio?'<s class="muted small">'+brl(cheio)+'</s> ':'')+brl(pr))+'</b></label>'; }).join('');
@@ -1529,7 +1536,10 @@ function formAgendar(p){
     const ocultos=membro&&!st.todosClube&&D.servicos.some(s=>s.ativo&&s.is_clube&&!doPlano(s)&&!st.sel.has(s.id));
     E('#fServs').innerHTML=(h||'<div class="empty" style="padding:14px">Nenhum serviço.</div>')+
       (ocultos?'<div style="padding:8px 12px"><button type="button" class="btn ghost xs" id="fTodosC">Ver os outros serviços do clube</button></div>':'');
-    $$('input[data-s]',E('#fServs')).forEach(x=>x.onchange=()=>{ x.checked?st.sel.add(x.dataset.s):st.sel.delete(x.dataset.s); calc(); });
+    $$('input[data-s]',E('#fServs')).forEach(x=>x.onchange=()=>{
+      if(x.checked){ soUmClube(st.sel,x.dataset.s).forEach(id=>{ const o=$('input[data-s="'+id+'"]',E('#fServs')); if(o) o.checked=false; }); st.sel.add(x.dataset.s); }
+      else st.sel.delete(x.dataset.s);
+      calc(); });
     const tc=E('#fTodosC'); if(tc) tc.onclick=()=>{ st.todosClube=true; servsHTML(); };
     calc();
   }
@@ -1821,6 +1831,7 @@ function editarServAg(a,mAg){
   const E=s=>$(s,m.el);
   const durS=s=>orig.has(s.id)?(+orig.get(s.id).duracao_min||0):sDur(b,s);
   const precoS=s=>orig.has(s.id)?(orig.get(s.id).is_clube?0:Number(orig.get(s.id).preco||0)):sPrecoM(b,s,!!a.desc_membro);   // serviço novo de assinante já sai com o desconto
+  const eCl=id=>orig.has(id)?!!orig.get(id).is_clube:!!(serv(id)||{}).is_clube;
   function lista(){
     const q=E('#esB').value.trim().toLowerCase();
     const grupos=[['Clube',s=>s.is_clube],['Serviços',s=>!s.is_clube&&!s.is_adicional],['Adicionais',s=>s.is_adicional]];
@@ -1828,11 +1839,14 @@ function editarServAg(a,mAg){
     grupos.forEach(([g,f])=>{
       const ss=D.servicos.filter(s=>(s.ativo||orig.has(s.id))&&f(s)&&(!q||s.nome.toLowerCase().includes(q)));
       if(!ss.length) return;
-      h+='<div class="pkh">'+g+'</div>'+ss.map(s=>{ const ok=orig.has(s.id)||sFaz(b,s);
+      h+='<div class="pkh">'+g+(umClube()&&g==='Clube'?' · escolha 1':'')+'</div>'+ss.map(s=>{ const ok=orig.has(s.id)||sFaz(b,s);
         return '<label class="pk'+(ok?'':' dis')+'"><input type="checkbox" data-s="'+s.id+'"'+(st.sel.has(s.id)?' checked':'')+(ok?'':' disabled')+'><div class="nm">'+esc(s.nome)+'<small>'+(durS(s)===0&&s.sem_tempo?'não ocupa tempo':durS(s)+' min')+(ok?'':' · não faz')+'</small></div><b>'+(s.is_clube?'Clube':brl(precoS(s)))+'</b></label>'; }).join('');
     });
     E('#esL').innerHTML=h||'<div class="empty" style="padding:14px">Nenhum serviço.</div>';
-    $$('input[data-s]',E('#esL')).forEach(c=>c.onchange=()=>{ c.checked?st.sel.add(c.dataset.s):st.sel.delete(c.dataset.s); calc(); });
+    $$('input[data-s]',E('#esL')).forEach(c=>c.onchange=()=>{
+      if(c.checked){ soUmClube(st.sel,c.dataset.s,eCl).forEach(id=>{ const o=$('input[data-s="'+id+'"]',E('#esL')); if(o) o.checked=false; }); st.sel.add(c.dataset.s); }
+      else st.sel.delete(c.dataset.s);
+      calc(); });
     calc();
   }
   function calc(){
@@ -4048,6 +4062,8 @@ VIEWS.config=function(){
       '<div class="hint">Ex.: 2 em 7 dias = o assinante pode ter até 2 horários do clube marcados nos próximos 7 dias.</div>'+
       '<label class="lbl">Planos com mais de um telefone (pai e filho)</label><div class="seg" id="gLp"><button type="button" data-v="pessoa" class="'+(c.clube_limite_por!=='plano'?'on':'')+'">Limite por pessoa</button><button type="button" data-v="plano" class="'+(c.clube_limite_por==='plano'?'on':'')+'">Limite somando o plano</button></div>'+
       '<div class="hint">Por pessoa: cada telefone do plano tem o próprio limite. Somando o plano: o limite vale para todos os telefones juntos.</div>'+
+      '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gUm"'+(c.clube_um_servico!==false?' checked':'')+'> Assinante marca só um serviço do clube por horário</label>'+
+      '<div class="hint">No plano Cabelo + Barba, ele escolhe Cabelo, Barba ou Cabelo + Barba, nunca dois juntos, para não tomar tempo a mais na agenda. Os adicionais podem ir junto. No site é sempre assim; esta opção vale para o painel.</div>'+
       '<div class="cfgsub">Desconto de membro</div>'+
       '<label class="chk"><input type="checkbox" id="gDa"'+(c.desconto_clube_atraso?' checked':'')+'> Dar o desconto também a quem está com a mensalidade em atraso</label>'+
       '<div class="hint">O desconto de cada serviço e de cada produto fica no cadastro dele, em Serviços e em Produtos.</div>'+
@@ -4096,7 +4112,7 @@ VIEWS.config=function(){
     const lk=v('gLk').trim(); $('#gE').textContent='';
     if(lk&&!/^https:\/\/\S+$/i.test(lk)){ $('#gE').textContent=MOT.link; return; }
     const r=await adm('config_salvar',{barbearia_nome:v('gN'),fechamento:v('gF'),passo_min:v('gP'),dias_a_frente:v('gD'),antecedencia_min:v('gA'),clube_limite:v('gL'),clube_janela_dias:v('gJ'),
-      clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,
+      clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,clube_um_servico:$('#gUm').checked,
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
       clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked});
     if(!r.ok){ $('#gE').textContent=msg(r); return; }

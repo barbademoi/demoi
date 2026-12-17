@@ -34,6 +34,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
   const DAVI = await id('ag_barbeiros','Davi'), CAIQUE = await id('ag_barbeiros','Caique');
   const CORTE = await id('ag_servicos','Corte de cabelo'), SOBR = await id('ag_servicos','Sobrancelha'), CABCLUBE = await id('ag_servicos','Cabelo Clube');
   const BARBA = await id('ag_servicos','Barba'), PEZ = await id('ag_servicos','Pezinho / acabamento');
+  const BARBACLUBE = await id('ag_servicos','Barba Clube');
   // próxima quarta-feira depois de hoje (Davi e Caique trabalham 08:30–19:00 na quarta)
   const DIA = (() => { const h = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })); const d = new Date(h); d.setDate(h.getDate() + (((3 - h.getDay()) + 7) % 7 || 7)); return d.toLocaleDateString('sv-SE'); })();
   const QUINTA = (() => { const d = new Date(DIA + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toLocaleDateString('sv-SE'); })();
@@ -185,6 +186,20 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.check(`#fServs input[data-s="${CABCLUBE}"]`); await page.click('#fOk');
         await page.waitForFunction(() => document.querySelector('#fErr').textContent.length > 3);
         const t = await page.textContent('#fErr'); if (!/plano ativo/.test(t)) throw new Error(t);
+        await page.click('.ov [data-x]'); await semModal();
+      });
+      await passo('clube: assinante marca um serviço do clube por horário (marcar outro do clube desmarca o primeiro)', async () => {
+        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="15:00"]`); await page.click('#aAg');
+        await page.fill('#fTel', '35900000001');
+        await page.waitForFunction(() => /Clube/.test(document.querySelector('#fCli').textContent), null, { timeout: 4000 });
+        const grupos = await page.$$eval('#fServs .pkh', els => els.map(e => e.textContent));
+        if (!/^Plano.*escolha 1/.test(grupos[0] || '')) throw new Error('o grupo do plano deveria dizer "escolha 1": ' + grupos.join(' | '));
+        await page.check(`#fServs input[data-s="${CABCLUBE}"]`);
+        await page.check(`#fServs input[data-s="${BARBACLUBE}"]`);
+        if (await page.isChecked(`#fServs input[data-s="${CABCLUBE}"]`)) throw new Error('marcar a Barba Clube deveria desmarcar o Cabelo Clube');
+        await page.check(`#fServs input[data-s="${SOBR}"]`);
+        if (!(await page.isChecked(`#fServs input[data-s="${BARBACLUBE}"]`))) throw new Error('o adicional não pode desmarcar o serviço do clube');
+        if (!(await page.isChecked(`#fServs input[data-s="${SOBR}"]`))) throw new Error('o adicional deveria ficar marcado');
         await page.click('.ov [data-x]'); await semModal();
       });
       await passo('recorrente: 3 semanas seguidas', async () => {
@@ -731,6 +746,14 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const c = await q('select clube_limite, cancel_em_cima_min from ag_config'); if (c[0].clube_limite !== 3 || c[0].cancel_em_cima_min !== 90) throw new Error('config=' + JSON.stringify(c[0]));
         await page.click('#gFp [data-f]'); await page.fill('#wT', '1,5'); await page.click('#wOk'); await toast(/Forma salva/);
         await page.fill('#gL', '2'); await page.click('#gOk'); await toast(/Configurações salvas/);
+      });
+      await passo('config: "um serviço do clube por horário" vem ligada, desliga e liga de novo', async () => {
+        await page.goto(HOST + '#config'); await page.waitForSelector('#gUm');
+        if (!(await page.isChecked('#gUm'))) throw new Error('a opção deveria vir ligada');
+        await page.uncheck('#gUm'); await page.click('#gOk'); await toast(/Configurações salvas/);
+        if ((await q('select clube_um_servico v from ag_config'))[0].v !== false) throw new Error('não desligou');
+        await page.waitForSelector('#gUm'); await page.check('#gUm'); await page.click('#gOk'); await toast(/Configurações salvas/);
+        if ((await q('select clube_um_servico v from ag_config'))[0].v !== true) throw new Error('não ligou de novo');
       });
       await passo('config: link de pagamento e regras do site para quem está em atraso', async () => {
         await page.goto(HOST + '#config'); await page.waitForSelector('#gLk');

@@ -14,7 +14,7 @@ cd "$(dirname "$0")"
 PGBIN=${PGBIN:-/usr/lib/postgresql/16/bin}
 MIGRACOES="001_init 002_seed_demoi 003_admin 004a_estrutura 004b_regras 004c_painel 005_fila_perguntas 006_notificacoes
   007_search_path 008_clube_cobrancas 009_historico_cliente 010_comanda_clube 011_atraso_encaixe 012_whatsapp 013_wa_modo_teste 014_wa_omni 015_wa_lembretes
-  016_comanda 017_site_redes 018_equipe 019_pagamentos 020_area_cliente 021_push 022_search_path 023_pag_taxas 024_profissionais 025_vagas_credito"
+  016_comanda 017_site_redes 018_equipe 019_pagamentos 020_area_cliente 021_push 022_search_path 023_pag_taxas 024_profissionais 025_vagas_credito 026_um_servico_clube"
 P="psql -h ${PGHOST:-/var/lib/postgresql/agtest/sock} -p ${PGPORT:-54329} -U postgres"
 FIXO=${FIXO_DIR:-/var/lib/postgresql/agtest/fixo}
 FIXO_PORTA=${FIXO_PORTA:-54330}
@@ -52,6 +52,7 @@ relogio_fixo; novo_banco "$PF"; cat teste_local.sql teste_publico.sql teste_noti
   ../db/023_pag_taxas.sql teste_pag_taxas.sql \
   ../db/024_profissionais.sql teste_profissionais.sql \
   ../db/025_vagas_credito.sql teste_vagas_credito.sql \
+  ../db/026_um_servico_clube.sql teste_um_clube.sql \
   | $PF -d t -q 2>&1 | grep -E "FAIL|FALHA|ok / "
 [ "$1" = banco ] && exit 0
 echo "== função ag-pagamento (InfinitePay de mentira) =="; novo_banco "$P"; node teste_ag_pagamento.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
