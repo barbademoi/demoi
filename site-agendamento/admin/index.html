@@ -626,6 +626,17 @@ ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;l
 .svbar .btn{flex:0 0 auto}
 .svbar.on{border-color:var(--azul);color:var(--txt)}
 .list.svord .it{cursor:default}
+.svth{width:44px;height:44px;border-radius:12px;flex:0 0 auto;overflow:hidden;background:var(--surf3);border:1px solid var(--linha2);display:flex;align-items:center;justify-content:center;color:var(--txt3)}
+.svth img{width:100%;height:100%;object-fit:cover;display:block}
+.svth .i{width:18px;height:18px;opacity:.75}
+.svft{display:flex;align-items:center;gap:14px;margin:2px 0 4px}
+.svft .pv{position:relative;width:128px;height:88px;border-radius:14px;overflow:hidden;flex:0 0 auto;background:radial-gradient(120% 90% at 30% 20%,rgba(237,28,36,.22),transparent 60%),var(--surf3);border:1px solid var(--linha2);display:flex;align-items:center;justify-content:center;color:var(--txt3)}
+.svft .pv img{width:100%;height:100%;object-fit:cover;display:block}
+.svft .pv .i{width:26px;height:26px;opacity:.7}
+.svft .bts{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
+.svft .bts .btn{display:inline-flex;align-items:center;gap:6px}
+.svft .bts .btn .i{width:15px;height:15px}
+.svft input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .list.svord .it:hover{background:var(--surf);border-color:var(--linha)}
 .svar{display:flex;gap:6px;flex:0 0 auto}
 .svar .icobtn:disabled{opacity:.28;pointer-events:none}
@@ -868,6 +879,7 @@ function hojeSP(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'Americ
 function agoraSPmin(){ try{ const p=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':'); return (+p[0])*60+(+p[1]); }catch(e){ const d=new Date(); return d.getHours()*60+d.getMinutes(); } }
 const ICO={
  up:'<polyline points="18 15 12 9 6 15"/>',
+ foto:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
  dn:'<polyline points="6 9 12 15 18 9"/>',
  cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
  fila:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
@@ -951,6 +963,9 @@ const pagOnline=a=>r2((a.pagamentos||[]).filter(p=>p.online).reduce((t,p)=>t+Num
 const valorServ=a=>r2((a.servicos||[]).reduce((t,s)=>t+(s.is_clube?0:Number(s.preco||0)),0));
 const MOT={
   rede:'Sem conexão com o servidor. Confira a internet e tente de novo.',
+  foto_invalida:'Não consegui ler essa foto. Tente outra (JPG, PNG ou WebP).',
+  foto_grande:'Foto grande demais. Tente outra.',
+  foto_tipo:'Use uma foto JPG, PNG ou WebP.',
   erro:'Erro no servidor.',
   senha:'Senha incorreta.',
   ocupado:'Esse horário choca com outro agendamento.',
@@ -3290,7 +3305,7 @@ VIEWS.servicos=function(){
   const ord=SV_ORD;
   $('#main').innerHTML='<div class="svbar'+(ord?' on':'')+'"><span id="svSt">'+(ord?'Use as setas para subir ou descer. A ordem vale no site e no painel.':'Esta é a ordem do site e do painel.')+'</span>'+
     '<button type="button" class="btn '+(ord?'':'sec ')+'xs" id="svOrd">'+(ord?ico('check')+'Pronto':ico('move')+'Mudar ordem')+'</button></div>'+
-    SV_GRUPOS.map(([g,f])=>{ const ss=D.servicos.filter(f); return '<div class="lbl" style="margin-top:4px">'+g+'</div><div class="list'+(ord?' svord':'')+'">'+(ss.map((s,i)=>'<div class="it'+(s.ativo?'':' off')+'" data-s="'+s.id+'"><div class="mn"><div class="t1">'+esc(s.nome)+(s.is_adicional&&s.sem_tempo?' <span class="tag site">Não ocupa tempo</span>':'')+(!s.is_clube&&pctM(s)>0?' '+tagDesc(s):'')+(s.site===false?' <span class="tag cin">Fora do site</span>':'')+(s.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
+    SV_GRUPOS.map(([g,f])=>{ const ss=D.servicos.filter(f); return '<div class="lbl" style="margin-top:4px">'+g+'</div><div class="list'+(ord?' svord':'')+'">'+(ss.map((s,i)=>'<div class="it'+(s.ativo?'':' off')+'" data-s="'+s.id+'">'+svThumb(s)+'<div class="mn"><div class="t1">'+esc(s.nome)+(s.is_adicional&&s.sem_tempo?' <span class="tag site">Não ocupa tempo</span>':'')+(!s.is_clube&&pctM(s)>0?' '+tagDesc(s):'')+(s.site===false?' <span class="tag cin">Fora do site</span>':'')+(s.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
     '<div class="t2">'+(s.is_adicional&&s.sem_tempo?'não ocupa tempo':s.duracao_min+' min')+(s.comissao_pct!=null?' · comissão '+vbr(s.comissao_pct)+'%':'')+(s.descricao?' · '+esc(s.descricao):'')+'</div></div>'+
     (ord?'<div class="svar"><button type="button" class="icobtn sm" data-up="'+s.id+'" aria-label="Subir '+esc(s.nome)+'"'+(i===0?' disabled':'')+'>'+ico('up')+'</button><button type="button" class="icobtn sm" data-dn="'+s.id+'" aria-label="Descer '+esc(s.nome)+'"'+(i===ss.length-1?' disabled':'')+'>'+ico('dn')+'</button></div>'
         :'<div class="rt">'+(s.is_clube?'Clube':brl(s.preco))+'</div>')+'</div>').join('')||'<div class="hint">Nenhum.</div>')+'</div>'; }).join('')+
@@ -3320,10 +3335,47 @@ async function salvarOrdemServ(avisar){
   if(r.ok){ const st=$('#svSt'); if(st&&SV_ORD&&rotaAtual==='servicos') st.textContent='Ordem salva. Vale no site e no painel.'; if(avisar) toast('Ordem dos serviços salva.','ok'); }
   else { toast(msg(r),'er'); if(await carregarDados()) refazer('servicos'); }
 }
+// ---------------------------------------------------------------- fotos dos serviços (030)
+// A foto aparece no site (cartão do serviço e carrossel de extras). O painel diminui a foto antes de
+// enviar: lado maior até 960 px, em WebP (ou JPEG, se o navegador não fizer WebP), até uns 300 KB.
+function fotoUrl(s){ return s&&s.id&&s.foto_v? SB+'/functions/v1/ag-foto?s='+encodeURIComponent(s.id)+'&v='+encodeURIComponent(s.foto_v) : ''; }
+function svThumb(s){ const u=fotoUrl(s); return '<div class="svth">'+(u?'<img data-ft src="'+esc(u)+'" alt="" loading="lazy" decoding="async">':ico('scis'))+'</div>'; }
+// foto que não abre volta para o ícone (lista e editor)
+document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='IMG'||!im.hasAttribute('data-ft')) return;
+  const p=im.parentNode; if(p) p.innerHTML=ico(p.classList&&p.classList.contains('pv')?'foto':'scis'); },true);
+function lerImagem(arq){
+  return new Promise((ok,erro)=>{ const u=URL.createObjectURL(arq), im=new Image();
+    im.onload=()=>{ URL.revokeObjectURL(u); ok(im); }; im.onerror=()=>{ URL.revokeObjectURL(u); erro(new Error('foto_invalida')); }; im.src=u; });
+}
+const blobDe=(cv,tipo,q)=>new Promise(ok=>{ try{ cv.toBlob(b=>ok(b),tipo,q); }catch(e){ ok(null); } });
+const base64De=b=>new Promise((ok,erro)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]||''); r.onerror=()=>erro(r.error); r.readAsDataURL(b); });
+async function prepararFoto(arq){
+  if(!arq) throw new Error('foto_invalida');
+  if(arq.type&&!/^image\//.test(arq.type)) throw new Error('foto_tipo');
+  const im=await lerImagem(arq), W=im.naturalWidth, H=im.naturalHeight;
+  if(!W||!H) throw new Error('foto_invalida');
+  let lado=960;
+  for(let t=0;t<4;t++){
+    const k=Math.min(1,lado/Math.max(W,H)), w=Math.max(1,Math.round(W*k)), h=Math.max(1,Math.round(H*k));
+    const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+    const cx=cv.getContext('2d'); cx.fillStyle='#231F20'; cx.fillRect(0,0,w,h); cx.drawImage(im,0,0,w,h);
+    let b=await blobDe(cv,'image/webp',.82);
+    if(!b||b.type!=='image/webp') b=await blobDe(cv,'image/jpeg',.85);
+    if(b&&b.size<=300*1024) return b;
+    lado=Math.round(lado*.75);
+  }
+  throw new Error('foto_grande');
+}
 function editarServico(s){
   s=s||{ativo:true,site:true,duracao_min:45,preco:0};
   const tipo=s.is_clube?'clube':(s.is_adicional?'adicional':'avulso');
-  const m=modal(s.id?'Serviço':'Novo serviço','<label class="lbl">Nome</label><input class="inp" id="vN" value="'+esc(s.nome||'')+'">'+
+  let fotoNova=null, fotoUrlNova='', fotoTirar=false;
+  const m=modal(s.id?'Serviço':'Novo serviço','<label class="lbl">Foto (aparece no site)</label>'+
+    '<div class="svft"><div class="pv" id="vFv"></div><div class="bts">'+
+      '<label class="btn sec xs" for="vFt" id="vFb">'+ico('foto')+'<span>Escolher foto</span></label><input type="file" id="vFt" accept="image/*">'+
+      '<button type="button" class="btn sec xs" id="vFx">'+ico('trash')+'Tirar foto</button></div></div>'+
+    '<div class="hint" id="vFh">Foto deitada ou quadrada fica melhor. O site mostra o centro da foto.</div>'+
+    '<label class="lbl">Nome</label><input class="inp" id="vN" value="'+esc(s.nome||'')+'">'+
     '<div class="row2"><div><label class="lbl">Duração (min)</label><input class="inp" id="vD" type="number" min="5" step="5" value="'+(s.duracao_min||45)+'"></div><div><label class="lbl">Preço (R$)</label><input class="inp" id="vP" inputmode="decimal" value="'+vbr(s.preco??0)+'"></div></div>'+
     '<label class="lbl">Tipo</label><select class="inp" id="vT"><option value="avulso">Serviço avulso</option><option value="clube"'+(tipo==='clube'?' selected':'')+'>Serviço do clube (sem cobrança, só assinante)</option><option value="adicional"'+(tipo==='adicional'?' selected':'')+'>Adicional (vai junto com outro)</option></select>'+
     '<div id="vStW"><label class="chk"><input type="checkbox" id="vSt"'+(s.sem_tempo?' checked':'')+'> Não ocupa tempo na agenda</label>'+
@@ -3333,16 +3385,53 @@ function editarServico(s){
     '<div class="row2"><div><label class="lbl">Comissão (%)</label><input class="inp" id="vC" inputmode="decimal" placeholder="padrão do profissional" value="'+vbr(s.comissao_pct)+'"></div><div><label class="lbl">Categoria</label><input class="inp" id="vK" value="'+esc(s.categoria||'')+'"></div></div>'+
     '<label class="lbl">Descrição (aparece no site)</label><input class="inp" id="vX" value="'+esc(s.descricao||'')+'">'+
     '<label class="chk"><input type="checkbox" id="vS"'+(s.site!==false?' checked':'')+'> Aparece no site de agendamento</label><label class="chk"><input type="checkbox" id="vA"'+(s.ativo?' checked':'')+'> Ativo</label>'+
-    '<div class="err" id="vE"></div><div class="acts"><button class="btn w" id="vOk">Salvar</button></div>');
+    '<div class="err" id="vE"></div><div class="acts"><button class="btn w" id="vOk">Salvar</button></div>',
+    {onClose:()=>{ if(fotoUrlNova) URL.revokeObjectURL(fotoUrlNova); }});
+  const fotoTela=()=>{
+    const u=fotoUrlNova||(!fotoTirar&&fotoUrl(s));
+    $('#vFv',m.el).innerHTML=u? '<img data-ft src="'+esc(u)+'" alt="Foto do serviço">' : ico('foto');
+    $('#vFb span',m.el).textContent=u? 'Trocar foto' : 'Escolher foto';
+    $('#vFx',m.el).hidden=!u;
+  };
+  fotoTela();
+  $('#vFt',m.el).onchange=async e=>{
+    const arq=e.target.files&&e.target.files[0]; e.target.value=''; if(!arq) return;
+    $('#vE',m.el).textContent=''; $('#vFh',m.el).textContent='Preparando a foto…';
+    try{
+      const b=await prepararFoto(arq);
+      if(fotoUrlNova) URL.revokeObjectURL(fotoUrlNova);
+      fotoNova=b; fotoUrlNova=URL.createObjectURL(b); fotoTirar=false; fotoTela();
+      $('#vFh',m.el).textContent='Foto pronta. Toque em Salvar para guardar.';
+    }catch(err){ $('#vFh',m.el).textContent=''; $('#vE',m.el).textContent=MOT[err&&err.message]||MOT.foto_invalida; }
+  };
+  $('#vFx',m.el).onclick=()=>{
+    if(fotoUrlNova) URL.revokeObjectURL(fotoUrlNova);
+    fotoNova=null; fotoUrlNova=''; fotoTirar=!!s.foto_v; fotoTela();
+    $('#vFh',m.el).textContent=fotoTirar? 'A foto sai do site quando você tocar em Salvar.' : 'Foto deitada ou quadrada fica melhor. O site mostra o centro da foto.';
+  };
   const tipoMuda=()=>{ const t=$('#vT',m.el).value; $('#vStW',m.el).hidden=t!=='adicional'; $('#vDcW',m.el).hidden=t==='clube'; };
   $('#vT',m.el).onchange=tipoMuda; tipoMuda();
-  $('#vOk',m.el).onclick=async()=>{ const t=$('#vT',m.el).value;
+  $('#vOk',m.el).onclick=async()=>{ const t=$('#vT',m.el).value, bt=$('#vOk',m.el);
     const dc=$('#vDc',m.el).value.trim(), dcn=(t==='clube'||dc==='')?0:numIn(dc);
     if(dcn==null||dcn<0||dcn>100){ $('#vE',m.el).textContent=MOT.desconto; return; }
+    if(bt.disabled) return; bt.disabled=true;
+    try{
     const r=await adm('servico_salvar',{id:s.id||null,nome:$('#vN',m.el).value,duracao_min:+$('#vD',m.el).value,preco:numIn($('#vP',m.el).value)??0,is_clube:t==='clube',is_adicional:t==='adicional',
       sem_tempo:t==='adicional'&&$('#vSt',m.el).checked,desconto_clube:dcn,
       comissao_pct:numIn($('#vC',m.el).value),categoria:$('#vK',m.el).value,descricao:$('#vX',m.el).value,site:$('#vS',m.el).checked,ativo:$('#vA',m.el).checked});
-    if(r.ok){ toast('Serviço salvo.','ok'); m.fechar(); await carregarDados(); refazer('servicos'); } else $('#vE',m.el).textContent=msg(r); };
+    if(!r.ok){ $('#vE',m.el).textContent=msg(r); return; }
+    if(r.id) s.id=r.id;   // salvar de novo (se a foto falhar) atualiza este serviço, não cria outro
+    let rf={ok:true};
+    if(fotoNova){ $('#vFh',m.el).textContent='Enviando a foto…'; rf=await adm('servico_foto_salvar',{id:s.id,dados:await base64De(fotoNova)}); }
+    else if(fotoTirar) rf=await adm('servico_foto_apagar',{id:s.id});
+    if(!rf.ok){
+      $('#vFh',m.el).textContent=''; $('#vE',m.el).textContent='Serviço salvo, mas a foto não foi: '+msg(rf);
+      if(await carregarDados()){ const n=serv(s.id); if(n) s.foto_v=n.foto_v; refazer('servicos'); }
+      return;
+    }
+    toast(fotoNova?'Serviço e foto salvos.':(fotoTirar?'Serviço salvo, sem foto.':'Serviço salvo.'),'ok'); m.fechar(); await carregarDados(); refazer('servicos');
+    } finally { bt.disabled=false; }
+  };
 }
 
 /* =====================================================================

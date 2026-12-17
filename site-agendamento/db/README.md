@@ -338,6 +338,25 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   `ag_x_venda` já aceitava; a comissão sai do valor com desconto). No site: marca
   da promoção no serviço, no profissional, no dia e no horário, e o carrossel
   "Gostaria de adicionar algum serviço extra?" acima do Continuar.
+- `030_fotos.sql` — **foto de cada serviço e adicional**. Coluna `foto_v` em
+  `ag_servicos` (a versão da foto: os 12 primeiros caracteres do md5 dela; vazia
+  sem foto; o site lê pela chave pública) e tabela fechada `ag_servico_fotos` (a
+  foto em si: WebP, JPEG ou PNG, até 400 KB, reconhecida pelos primeiros bytes,
+  nunca pelo nome do arquivo). Painel › Serviços › (serviço) › "Escolher foto": o
+  painel diminui a foto antes de enviar (lado maior até 960 px, WebP ou JPEG, até
+  uns 300 KB) e salva com `servico_foto_salvar`; "Tirar foto" chama
+  `servico_foto_apagar` (só quem mexe nas Configurações). Motivos: `foto_invalida`,
+  `foto_grande`, `foto_tipo`, `nao_encontrado`. A função `ag-foto` (Supabase,
+  publicada sem exigir login) entrega a foto em `?s=<serviço>&v=<versão>`, com
+  cache de 1 ano quando a versão bate (foto nova = versão nova = endereço novo);
+  ela lê pela `ag_foto_servico`, que só a chave de serviço pode chamar. Site: a
+  foto aparece no cartão do serviço e no carrossel de extras (se não abrir, volta
+  o ícone). O carrossel ficou com cartões maiores e passa devagar sem parar (com o
+  mouse em cima ele espera); dá para arrastar com o dedo ou com o mouse e usar a
+  rodinha. Também no site: quando o profissional escolhido não tem horário nos
+  próximos dias e ninguém mais tem no primeiro dia (por exemplo à noite, quando o
+  dia de hoje já acabou), o aviso procura nos dias seguintes quem tem horário e
+  oferece "Ver outro profissional".
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028 e 029 em 17/12/2026.
 
@@ -498,20 +517,21 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 029 e roda:
-1476 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 030 e roda:
+1494 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
 pagamentos online, quem paga a taxa do cartão, "Meus horários" do cliente,
 notificações no celular, profissionais, vagas a mais, crédito, a receber, um
 serviço do clube por horário, ordem dos serviços, várias vagas de uma vez,
-mensagens do clube, cartão recusado, promoções e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
+mensagens do clube, cartão recusado, promoções, fotos dos serviços e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
 `teste_ag_pagamento.mjs`), 38 da função `ag-push` (com um serviço de push de
 mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
-conferida, `teste_ag_push.mjs`), 24 do receptor `sw.js` (`teste_sw.mjs`), 133
-passos do painel no navegador (o navegador de mentira simula a inscrição) e 47
-do site (17/12/2026, depois da 029: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+conferida, `teste_ag_push.mjs`), 22 da função `ag-foto` (`teste_ag_foto.mjs`),
+24 do receptor `sw.js` (`teste_sw.mjs`), 135
+passos do painel no navegador (o navegador de mentira simula a inscrição) e 50
+do site (17/12/2026, depois da 030: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em

@@ -177,6 +177,14 @@
   .card .val{font-size:15px;font-weight:900;white-space:nowrap}
   .card .val.free{color:#3ddc84;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
   .add .thumb svg{color:var(--vermelho-hi);opacity:1}
+  /* foto do serviço no lugar do ícone (030): a marca de escolhido vai num selinho no canto */
+  .thumb.ft{position:relative;width:60px;height:60px;padding:0;overflow:hidden;background:#1f1a1b}
+  .card.sel .thumb.ft{background:#1f1a1b}
+  .thumb.ft img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb.ft .bd{position:absolute;right:3px;bottom:3px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:rgba(14,11,12,.85);border:1px solid rgba(255,255,255,.26)}
+  .thumb.ft .bd svg{width:12px;height:12px;color:#fff;opacity:1}
+  .card.sel .thumb.ft .bd{background:var(--vermelho);border-color:transparent}
 
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .barber{position:relative;padding:18px 10px 15px;border-radius:19px;border:1px solid var(--linha);background:var(--surf);cursor:pointer;
@@ -430,20 +438,37 @@
   .addcar .ch button{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid var(--linha2);background:var(--surf2);color:var(--txt2);
     display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
   .addcar .ch button svg{width:13px;height:13px}
-  .cartrack{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 14px 3px;scroll-padding:0 14px;scrollbar-width:none}
+  .cartrack{position:relative;display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-behavior:auto;
+    padding:2px 14px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .cartrack::-webkit-scrollbar{display:none}
-  .caritem{flex:0 0 auto;width:158px;scroll-snap-align:start;display:flex;gap:9px;align-items:center;padding:10px 11px;border-radius:14px;
-    border:1px solid var(--linha);background:var(--surf2);color:var(--txt);font-family:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
-  .caritem .ic{flex:0 0 auto;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(237,28,36,.16);color:var(--vermelho-hi)}
-  .caritem .ic svg{width:14px;height:14px}
-  .caritem .tx{min-width:0}
-  .caritem .tx b{font-size:13px;font-weight:800;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .caritem .tx span{display:block;margin-top:2px;font-size:11.5px;color:var(--txt2);font-weight:700;white-space:nowrap}
+  .caritem{flex:0 0 auto;width:168px;display:flex;flex-direction:column;align-items:stretch;padding:0;overflow:hidden;text-align:left;
+    border-radius:16px;border:1px solid var(--linha2);background:var(--surf2);color:var(--txt);font:inherit;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:border-color .2s,background .2s}
+  .caritem .ft{position:relative;display:flex;align-items:center;justify-content:center;height:104px;overflow:hidden;
+    background:radial-gradient(130% 100% at 15% 0%,#5a1c20 0%,#2b1f21 52%,#1a1617 100%)}
+  .caritem .ft img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+  .caritem .ft .ph{width:30px;height:30px;color:#fff;opacity:.34}
+  .caritem .bd{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:rgba(14,11,12,.8);border:1px solid rgba(255,255,255,.24);color:#fff;box-shadow:0 6px 14px -4px rgba(0,0,0,.6)}
+  .caritem .bd svg{width:15px;height:15px}
+  .caritem .tx{display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px;min-height:66px}
+  .caritem .tx b{font-size:14px;font-weight:800;line-height:1.22;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .caritem .tx span{font-size:12.5px;color:var(--txt2);font-weight:700;white-space:nowrap}
   .caritem.sel{border-color:var(--vermelho);background:var(--surf-sel);box-shadow:inset 0 0 0 1px var(--vermelho)}
-  .caritem.sel .ic{background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2));color:#fff}
+  .caritem.sel .bd{background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2));border-color:transparent}
   .caritem.sel .tx span{color:#5BD38B}
   @keyframes carIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-  body.com-car main{padding-bottom:290px}
+  body.com-car main{padding-bottom:calc(var(--carh,260px) + 150px)}
+  @media (max-height:720px){
+    .caritem{width:152px}
+    .caritem .ft{height:78px}
+    .caritem .tx{min-height:58px;padding:8px 10px 10px}
+  }
+  /* quem pede menos movimento no aparelho: o carrossel fica parado e o arrasto para em cada cartão */
+  @media (prefers-reduced-motion:reduce){
+    .cartrack{scroll-snap-type:x mandatory;scroll-padding:0 14px}
+    .caritem{scroll-snap-align:start}
+  }
 
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none!important;transition:none!important}
@@ -725,7 +750,7 @@
   <div class="foot"><div class="inner">
     <div class="addcar" id="addCar" role="region" aria-label="Serviços extras" hidden>
       <div class="ch"><b>Gostaria de adicionar algum serviço extra?</b><button type="button" id="carX" aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
-      <div class="cartrack" id="carTrack" role="list"></div>
+      <div class="cartrack" id="carTrack"></div>
     </div>
     <button class="btn" id="btn">Continuar</button>
     <button class="link" id="back" style="display:none">Voltar</button>
@@ -787,7 +812,9 @@ function precoDe(b,s){ const p=precoCheio(b,s); return (S.desconto&&s&&!s.is_clu
 function trabalha(b,dow){ const t=b&&HOR[b.id]; return (t&&t.size)? t.has(dow) : dow!==0; }
 function barbeirosDoServico(){ return BARBEIROS.filter(b=>faz(b,S.servico)&&faz(b,S.adicional)); }
 let tela='scrTel', carregou=false, enviando=false;
-const CAR={t:null,ini:null,parado:false,visivel:false};   // carrossel dos extras
+// carrossel dos extras: laco = dá a volta (lista repetida); set = largura de uma lista; pos = posição (com fração);
+// meu = onde o próprio carrossel deixou a rolagem; toque = último toque ou arrasto do cliente
+const CAR={visivel:false,laco:false,set:0,pos:0,meu:-1,raf:0,ult:0,toque:0,dentro:false,dedo:false,foco:false,chave:null,semClique:0,arr:null};
 
 const ORD=['scrTel','scrServico','scrBarbeiro','scrHorario','scrConfirmar'];
 
@@ -909,7 +936,7 @@ $('#tel').addEventListener('keydown',e=>{ if(e.key==='Enter' && tela==='scrTel' 
 async function carregar(){
   try{
     const [serv,barb,cfg,prom]=await Promise.all([
-      tbl('ag_servicos?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,duracao_min,preco,is_clube,is_adicional,categoria,ordem,descricao,sem_tempo,desconto_clube&order=ordem,nome'),
+      tbl('ag_servicos?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,duracao_min,preco,is_clube,is_adicional,categoria,ordem,descricao,sem_tempo,desconto_clube,foto_v&order=ordem,nome'),
       tbl('ag_barbeiros?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,apelido,foto_url,ordem&order=ordem,nome'),
       tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=clube_limite,clube_janela_dias,fila_ativa,passo_min,dias_a_frente,antecedencia_min,fechamento'),
       rpc('ag_promos_site',{p_barbearia:BARBEARIA}).catch(()=>[])   // promoções: se não vier, o site segue sem
@@ -1006,6 +1033,15 @@ $('#atrOnline').addEventListener('click',e=>irPagar({tipo:'cobranca',telefone:S.
 
 /* ---------- serviços ---------- */
 function iconeServico(){ return '#i-scissors'; }
+// foto do serviço (030): a função ag-foto entrega; a versão no endereço deixa o navegador guardar a foto
+function fotoUrl(s){ return s&&s.foto_v? SB+'/functions/v1/ag-foto?s='+encodeURIComponent(s.id)+'&v='+encodeURIComponent(s.foto_v) : ''; }
+// a foto do serviço (se tiver) ou o ícone; escolhido = selinho de check no canto da foto
+function thumbServico(sv,sel,grupo){
+  const f=fotoUrl(sv), ic=sel?'#i-check':(grupo==='add'?'#i-plus':'');
+  if(f) return '<span class="thumb ft"><img src="'+f+'" alt="" loading="lazy" decoding="async" data-ft="1">'
+    +(ic?'<span class="bd"><svg><use href="'+ic+'"/></svg></span>':'')+'</span>';
+  return '<span class="thumb"><svg><use href="'+(ic||iconeServico())+'"/></svg></span>';
+}
 function cardServico(sv, grupo){
   const sel = (grupo==='main'? (S.servico&&S.servico.id===sv.id) : (S.adicional&&S.adicional.id===sv.id));
   const free = Number(sv.preco)===0, pct = (S.desconto&&!sv.is_clube)? pctMembro(sv) : 0, pm = free? null : promoDoServico(sv);
@@ -1013,7 +1049,7 @@ function cardServico(sv, grupo){
     : pct>0? '<span class="val"><s>'+money(sv.preco)+'</s>'+money(comDesconto(sv.preco,pct))+'</span>'
     : '<span class="val">'+money(sv.preco)+'</span>';
   return '<button class="card'+(grupo==='add'?' add':'')+(sel?' sel':'')+'" data-grp="'+grupo+'" data-id="'+sv.id+'">'
-    +'<span class="thumb"><svg><use href="'+(sel?'#i-check':(grupo==='add'?'#i-plus':iconeServico()))+'"/></svg></span>'
+    +thumbServico(sv,sel,grupo)
     +'<span class="tt"><b>'+esc(sv.nome)+'</b><span>'+((sv.is_adicional&&sv.sem_tempo)?'sem tempo extra':sv.duracao_min+' min')+(pct>0?' · <span class="mb">membro −'+String(pct).replace('.',',')+'%</span>':'')+'</span>'
     +(pm?'<span class="pml"><i>'+(pm.pct>0? '−'+pm.pct+'%' : 'Promoção')+'</i>'+money(pm.preco)+' · '+esc(pm.quando)+'</span>':'')+'</span>'+val+'</button>';
 }
@@ -1047,7 +1083,7 @@ function montarServicos(){
     $('#addLbl').style.display='block';
     $('#addLista').innerHTML = adds.map(s=>cardServico(s,'add')).join('');
   }else{ $('#addLbl').style.display='none'; $('#addLista').innerHTML=''; }
-  montarCarrossel();
+  if(CAR.visivel) montarCarrossel();
 }
 $('#servLista').addEventListener('click',onPickServico);
 $('#addLista').addEventListener('click',onPickServico);
@@ -1063,53 +1099,160 @@ function onPickServico(e){
 
 /* ---------- "Gostaria de adicionar algum serviço extra?" ---------- */
 // depois de escolher o serviço, os extras aparecem num carrossel em cima do Continuar (muita gente não desce
-// até o fim da lista). Gira sozinho devagar; para quando o cliente toca, escolhe ou se o aparelho pede menos movimento.
+// até o fim da lista). Ele passa devagar o tempo todo e dá a volta sem emenda; o cliente também pode arrastar
+// para o lado (no computador: arrastar com o mouse ou rolar a rodinha). Enquanto o cliente toca, arrasta ou
+// passa o mouse em cima, ele espera; logo depois continua sozinho. Tocar num extra adiciona ou tira.
+// Fica parado quando todos os extras cabem na tela ou quando o aparelho pede menos movimento.
+const CAR_VEL=26;        // pixels por segundo: devagar
+const CAR_ESPERA=1600;   // depois de tocar ou arrastar, espera isso (ms) para voltar a andar
 function carItens(){
   if(!S.servico) return [];
   return SERVICOS.filter(a=>a.is_adicional&&a.id!==S.servico.id&&servicoVisivel(a)&&BARBEIROS.some(b=>faz(b,S.servico)&&faz(b,a)));
 }
-function montarCarrossel(){
-  const tr=$('#carTrack'), x=tr.scrollLeft;
-  tr.innerHTML=carItens().map(a=>{
-    const sel=!!(S.adicional&&S.adicional.id===a.id), free=Number(a.preco)===0;
-    const inf=sel? 'Adicionado' : (free? 'Incluso' : money(precoDe(null,a)))+((a.sem_tempo||free)? '' : ' · +'+durDe(null,a)+' min');
-    return '<button type="button" class="caritem'+(sel?' sel':'')+'" role="listitem" data-id="'+a.id+'" aria-pressed="'+(sel?'true':'false')+'">'
-      +'<span class="ic"><svg><use href="#i-'+(sel?'check':'plus')+'"/></svg></span><span class="tx"><b>'+esc(a.nome)+'</b><span>'+inf+'</span></span></button>';
-  }).join('');
-  tr.scrollLeft=x;
+function carInfo(a,sel){
+  const free=Number(a.preco)===0;
+  return sel? 'Adicionado' : (free? 'Incluso' : money(precoDe(null,a)))+((a.sem_tempo||free)? '' : ' · +'+durDe(null,a)+' min');
+}
+function carItem(a,copia){
+  const sel=!!(S.adicional&&S.adicional.id===a.id), f=fotoUrl(a);
+  return '<button type="button" class="caritem'+(sel?' sel':'')+'" data-id="'+a.id+'" aria-pressed="'+(sel?'true':'false')+'"'
+    +(copia?' aria-hidden="true" tabindex="-1" data-copia="1"':'')+'>'
+    +'<span class="ft">'+(f? '<img src="'+f+'" alt="" decoding="async" draggable="false" data-ft="1">' : '<svg class="ph"><use href="'+iconeServico()+'"/></svg>')
+    +'<span class="bd"><svg><use href="#i-'+(sel?'check':'plus')+'"/></svg></span></span>'
+    +'<span class="tx"><b>'+esc(a.nome)+'</b><span>'+carInfo(a,sel)+'</span></span></button>';
 }
 function poucoMovimento(){ try{ return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; } }
-function carParar(){ clearTimeout(CAR.ini); clearInterval(CAR.t); CAR.ini=CAR.t=null; }
-function carRodar(){
-  carParar(); if(CAR.parado||poucoMovimento()) return;
-  CAR.ini=setTimeout(()=>{ CAR.t=setInterval(()=>{
-    const tr=$('#carTrack'); if(!CAR.visivel||CAR.parado) return carParar();
-    const max=tr.scrollWidth-tr.clientWidth; if(max<=4) return;
-    const it=tr.querySelector('.caritem'), passo=it? it.getBoundingClientRect().width+10 : 168;
-    const x=tr.scrollLeft>=max-4? 0 : Math.min(max, tr.scrollLeft+passo);
-    try{ tr.scrollTo({left:x,behavior:'smooth'}); }catch(e){ tr.scrollLeft=x; }
-  },2600); },1800);
+function montarCarrossel(){
+  const tr=$('#carTrack');
+  if(!CAR.visivel){ CAR.chave=null; return; }
+  const itens=carItens();
+  const chave=itens.map(a=>a.id+':'+(a.foto_v||'')+':'+precoDe(null,a)+':'+durDe(null,a)).join(',')+'|'+tr.clientWidth+'|'+poucoMovimento();
+  if(chave===CAR.chave&&tr.children.length) return carMarcar();   // mesma lista: só atualiza o que está marcado
+  CAR.chave=chave; CAR.laco=false; CAR.set=0;
+  const um=itens.map(a=>carItem(a,false)).join('');
+  tr.innerHTML=um; tr.scrollLeft=0;
+  // sobrou extra fora da tela: repete a lista dos dois lados para dar a volta sem emenda
+  // (as cópias não contam para o leitor de tela nem para o Tab, mas o toque nelas vale igual)
+  if(itens.length>1&&!poucoMovimento()&&tr.scrollWidth>tr.clientWidth+8){
+    const copia=itens.map(a=>carItem(a,true)).join('');
+    tr.innerHTML=copia+um+copia;
+    const its=tr.children, n=itens.length;
+    CAR.set=its[n].offsetLeft-its[0].offsetLeft;
+    CAR.laco=CAR.set>0;
+    if(CAR.laco) carIr(tr,CAR.set);
+  }
+  CAR.pos=tr.scrollLeft; CAR.meu=tr.scrollLeft;
 }
+// marca ou desmarca sem refazer a lista (o carrossel não pula)
+function carMarcar(){
+  document.querySelectorAll('#carTrack .caritem').forEach(b=>{
+    const a=SERVICOS.find(x=>x.id===b.dataset.id); if(!a) return;
+    const sel=!!(S.adicional&&S.adicional.id===a.id);
+    if(b.classList.contains('sel')===sel) return;
+    b.classList.toggle('sel',sel); b.setAttribute('aria-pressed',sel?'true':'false');
+    const u=b.querySelector('.bd use'); if(u) u.setAttribute('href','#i-'+(sel?'check':'plus'));
+    const t=b.querySelector('.tx span'); if(t) t.textContent=carInfo(a,sel);
+  });
+}
+function carIr(tr,x){ tr.scrollLeft=x; CAR.pos=x; CAR.meu=tr.scrollLeft; }
+// fica sempre perto da lista do meio: andou meia lista para um lado, volta uma lista inteira (a tela fica igual)
+function carAjeitar(tr){
+  if(!CAR.laco||CAR.dedo) return;
+  const x=tr.scrollLeft;
+  if(x<CAR.set*0.5) carIr(tr,x+CAR.set);
+  else if(x>=CAR.set*1.5) carIr(tr,x-CAR.set);
+}
+function carLivre(){ return CAR.visivel&&CAR.laco&&!CAR.dentro&&!CAR.dedo&&!CAR.foco&&!document.hidden&&Date.now()-CAR.toque>CAR_ESPERA; }
+function carQuadro(t){
+  CAR.raf=0; if(!CAR.visivel||!CAR.laco) return;
+  const tr=$('#carTrack'), dt=CAR.ult? Math.min(50,t-CAR.ult) : 0; CAR.ult=t;
+  if(carLivre()){
+    if(Math.abs(tr.scrollLeft-CAR.meu)>1.5) CAR.pos=tr.scrollLeft;   // o cliente mexeu: continua dali
+    CAR.pos+=CAR_VEL*dt/1000; tr.scrollLeft=CAR.pos; CAR.meu=tr.scrollLeft;
+    carAjeitar(tr);
+  }
+  CAR.raf=requestAnimationFrame(carQuadro);
+}
+function carRodar(){ if(!CAR.raf&&CAR.visivel&&CAR.laco){ CAR.ult=0; CAR.raf=requestAnimationFrame(carQuadro); } }
+function carParar(){ if(CAR.raf) cancelAnimationFrame(CAR.raf); CAR.raf=0; }
+function carAltura(){ const h=$('#addCar').offsetHeight; document.body.style.setProperty('--carh',(h||260)+'px'); }
 function mostrarCarrossel(){
   const quer=tela==='scrServico'&&!!S.servico&&!S.carFechado&&carItens().length>0;
   if(quer!==CAR.visivel){
     CAR.visivel=quer; $('#addCar').hidden=!quer; document.body.classList.toggle('com-car',quer);
-    if(quer){ montarCarrossel(); CAR.parado=!!S.adicional; carRodar(); } else carParar();
+    if(quer){ CAR.chave=null; montarCarrossel(); carAltura(); CAR.toque=Date.now()-CAR_ESPERA+1200; carRodar(); }
+    else { carParar(); CAR.dentro=CAR.dedo=CAR.foco=false; }
   }
   // enquanto o carrossel aparece, a lista de extras do fim da página some (um lugar só para escolher)
   const tem=$('#addLista').children.length>0;
   $('#addLbl').style.display=(tem&&!quer)? 'block' : 'none';
   $('#addLista').style.display=quer? 'none' : '';
 }
-['pointerdown','touchstart','wheel','focusin','mouseenter'].forEach(ev=>$('#carTrack').addEventListener(ev,()=>{ CAR.parado=true; carParar(); },{passive:true}));
-$('#carTrack').addEventListener('click',e=>{
-  const b=e.target.closest('.caritem'); if(!b) return;
-  const a=SERVICOS.find(x=>x.id===b.dataset.id); if(!a) return;
-  S.adicional=(S.adicional&&S.adicional.id===a.id)? null : a;
-  S.diaPref=null; DIA_LIVRES=null; CAR.parado=true; carParar();
-  montarServicos(); render();
-});
-$('#carX').addEventListener('click',()=>{ S.carFechado=true; render(); });
+(function(){
+  const car=$('#addCar'), tr=$('#carTrack');
+  const mexeu=()=>{ CAR.toque=Date.now(); };
+  // mouse em cima (só mouse: no celular o toque também "entra" e não sairia mais)
+  car.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') CAR.dentro=true; });
+  car.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse'){ CAR.dentro=false; CAR.toque=Math.max(CAR.toque,Date.now()-CAR_ESPERA+600); } });
+  // dedo na tela: espera até o último dedo sair (o navegador cancela o "pointer" quando começa a arrastar,
+  // por isso o toque é contado pelos eventos de toque)
+  tr.addEventListener('touchstart',()=>{ CAR.dedo=true; mexeu(); },{passive:true});
+  const fimToque=e=>{ if(!(e.touches&&e.touches.length)){ CAR.dedo=false; mexeu(); carAjeitar(tr); } };
+  tr.addEventListener('touchend',fimToque,{passive:true}); tr.addEventListener('touchcancel',fimToque,{passive:true});
+  // botão do mouse (ou caneta) apertado
+  tr.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch') return;
+    CAR.dedo=true; mexeu();
+    if(e.pointerType==='mouse'&&e.button===0) CAR.arr={x:e.clientX,s:tr.scrollLeft,moveu:false};
+  });
+  const soltou=e=>{
+    if(e&&e.pointerType==='touch') return;
+    if(CAR.arr&&CAR.arr.moveu) CAR.semClique=Date.now();
+    CAR.arr=null; if(CAR.dedo){ CAR.dedo=false; mexeu(); carAjeitar(tr); }
+  };
+  window.addEventListener('pointerup',soltou); window.addEventListener('pointercancel',soltou);
+  // arrastar com o mouse (no celular o próprio navegador arrasta)
+  window.addEventListener('pointermove',e=>{
+    const a=CAR.arr; if(!a) return;
+    const dx=e.clientX-a.x; if(Math.abs(dx)>5) a.moveu=true;
+    if(a.moveu){ tr.scrollLeft=a.s-dx; mexeu(); }
+  });
+  // rodinha do mouse em cima do carrossel: anda para o lado
+  tr.addEventListener('wheel',e=>{
+    mexeu();
+    if(tr.scrollWidth<=tr.clientWidth+2) return;
+    if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){ tr.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1); e.preventDefault(); }
+  },{passive:false});
+  // rolagem que não foi do carrossel (dedo, mouse, teclado): espera e continua dali
+  tr.addEventListener('scroll',()=>{
+    if(Math.abs(tr.scrollLeft-CAR.meu)<=1.5) return;
+    mexeu(); CAR.pos=tr.scrollLeft; CAR.meu=tr.scrollLeft; carAjeitar(tr);
+  },{passive:true});
+  // foco pelo teclado (Tab) espera; o foco que vem do toque não conta
+  car.addEventListener('focusin',e=>{ try{ CAR.foco=!!(e.target&&e.target.matches&&e.target.matches(':focus-visible')); }catch(_){ CAR.foco=false; } });
+  car.addEventListener('focusout',()=>{ if(CAR.foco){ CAR.foco=false; mexeu(); } });
+  tr.addEventListener('click',e=>{
+    const b=e.target.closest('.caritem'); if(!b) return;
+    if(Date.now()-CAR.semClique<350) return;   // foi arrasto, não toque
+    const a=SERVICOS.find(x=>x.id===b.dataset.id); if(!a) return;
+    S.adicional=(S.adicional&&S.adicional.id===a.id)? null : a;
+    S.diaPref=null; DIA_LIVRES=null; mexeu();
+    montarServicos(); render();
+  });
+  $('#carX').addEventListener('click',()=>{ S.carFechado=true; render(); });
+  let rz=null;
+  window.addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ if(CAR.visivel){ montarCarrossel(); carAltura(); carRodar(); } },200); });
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ CAR.ult=0; carRodar(); } });
+})();
+// foto que não abriu (sem internet, função fora do ar): volta para o ícone
+document.addEventListener('error',e=>{
+  const im=e.target; if(!im||im.tagName!=='IMG'||!im.dataset||!im.dataset.ft) return;
+  const box=im.parentNode; if(!box) return;
+  if(box.classList.contains('thumb')){
+    const u=box.querySelector('.bd use'), ic=u? u.getAttribute('href') : iconeServico();
+    box.classList.remove('ft'); box.innerHTML='<svg><use href="'+ic+'"/></svg>';
+  }else{ im.remove(); if(!box.querySelector('.ph')) box.insertAdjacentHTML('afterbegin','<svg class="ph"><use href="'+iconeServico()+'"/></svg>'); }
+},true);
 
 /* ---------- barbeiros ---------- */
 function montarBarbeiros(){
@@ -1255,25 +1398,38 @@ function avisoLimite(){
 // sem horário livre com o profissional escolhido: oferece outro profissional ou a fila de espera
 async function semHorario(my, diaAuto){
   const b=S.barbeiro, dia=diaAuto||S.data; if(!b||!S.servico||!dia) return;
-  let lst=null;
-  try{
-    const r=await rpc('ag_livres_dia',{p_barbearia:BARBEARIA,p_data:dia,p_servico:S.servico.id,p_adicional:S.adicional?S.adicional.id:null});
-    if(Array.isArray(r)) lst=r;
-  }catch(e){ lst=null; }
-  if(my!==horReq||tela!=='scrHorario') return;   // o cliente já tocou em outro dia ou saiu da tela
   const quem=barbeirosDoServico();
+  const livresEm=async d=>{
+    try{ const r=await rpc('ag_livres_dia',{p_barbearia:BARBEARIA,p_data:d,p_servico:S.servico.id,p_adicional:S.adicional?S.adicional.id:null});
+      return Array.isArray(r)? r : null; }catch(e){ return null; }
+  };
+  const temOutro=l=>(l||[]).some(x=>x.barbeiro_id!==b.id&&(+x.livres||0)>0&&quem.some(q=>q.id===x.barbeiro_id));
+  let lst=await livresEm(dia), diaOutro=dia, procurou=false;
+  // o profissional não tem horário nos próximos dias e ninguém mais tem nesse dia (por exemplo à noite, quando o dia de hoje
+  // já acabou): procura nos dias seguintes quem tem horário, para oferecer outro profissional em vez de só a fila
+  if(diaAuto&&lst&&!temOutro(lst)&&my===horReq&&tela==='scrHorario'){
+    const ds=[...document.querySelectorAll('#dias .dia')].map(x=>x.dataset.d), i=ds.indexOf(dia);
+    const seg=i>=0? ds.slice(i+1,i+8) : [];
+    if(seg.length){
+      procurou=true;
+      const res=await Promise.all(seg.map(livresEm));
+      const k=res.findIndex(temOutro);
+      if(k>=0){ lst=res[k]; diaOutro=seg[k]; }
+    }
+  }
+  if(my!==horReq||tela!=='scrHorario') return;   // o cliente já tocou em outro dia ou saiu da tela
   const por=new Map((lst||[]).filter(x=>quem.some(q=>q.id===x.barbeiro_id)).map(x=>[x.barbeiro_id,{livres:+x.livres||0,primeiro:x.primeiro}]));
   const outros=quem.filter(q=>q.id!==b.id&&por.has(q.id)&&por.get(q.id).livres>0);
   const bn=esc(b.apelido||b.nome), fila=CFG.fila_ativa!==false, quando=diaAuto? 'nos próximos dias' : diaTxt(dia);
   const irFila=(comBarbeiro)=>()=>{ prepararFila(); if(!comBarbeiro) F.barbeiro=null; F.data=dia; montarFilaDias(); montarFilaHoras(); montarFilaBarbs(); go('scrFila'); };
-  const verOutro=()=>{ DIA_LIVRES={data:dia,por}; S.diaPref=dia; S.barbeiro=null; S.data=null; S.hora=null; montarBarbeiros(); go('scrBarbeiro'); };
+  const verOutro=()=>{ DIA_LIVRES={data:diaOutro,por}; S.diaPref=diaOutro; S.barbeiro=null; S.data=null; S.hora=null; montarBarbeiros(); go('scrBarbeiro'); };
   if(outros.length){
     const n=outros.length, nomes=outros.slice(0,3).map(x=>esc(x.apelido||x.nome)).join(', ');
     const bs=[{t:'Ver outro profissional',fn:verOutro}];
     if(fila) bs.push({t:'Entrar na fila de '+(b.apelido||b.nome),sec:true,fn:irFila(true)});
     bs.push({t:'Escolher outro dia',sec:true});
     popup({icone:'clock',titulo:'Sem horário com '+(b.apelido||b.nome),
-      html:'<b>'+bn+'</b> não tem horário livre '+quando+'.<br>'+(n===1?'<b>'+nomes+'</b> tem':'<b>'+nomes+(n>3?' e mais '+(n-3):'')+'</b> têm')+' horário '+(diaAuto? diaTxt(dia) : 'nesse dia')+'.',
+      html:'<b>'+bn+'</b> não tem horário livre '+quando+'.<br>'+(n===1?'<b>'+nomes+'</b> tem':'<b>'+nomes+(n>3?' e mais '+(n-3):'')+'</b> têm')+' horário '+(diaAuto? diaTxt(diaOutro) : 'nesse dia')+'.',
       botoes:bs});
     return;
   }
@@ -1285,7 +1441,7 @@ async function semHorario(my, diaAuto){
     return;
   }
   popup({icone:'clock',titulo:diaAuto?'Sem horário livre':'Sem horário nesse dia',
-    html:(diaAuto? '<b>'+bn+'</b> não tem horário livre nos próximos dias, e nenhum outro profissional tem horário '+diaTxt(dia)+'.'
+    html:(diaAuto? '<b>'+bn+'</b> não tem horário livre nos próximos dias, e nenhum outro profissional tem horário '+(procurou? 'nesses dias' : diaTxt(dia))+'.'
       : 'Nenhum profissional tem horário livre '+quando+' para esse serviço.')+'<br>Entre na <b>fila de espera</b>: se abrir uma vaga, a gente te chama no WhatsApp.',
     botoes:[{t:'Entrar na fila de espera',fn:irFila(false)},{t:'Escolher outro dia',sec:true}]});
 }

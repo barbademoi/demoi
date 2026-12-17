@@ -62,8 +62,10 @@ async function rotear(page){
       try{
         const r = await h(new Request(req.url(), { method: req.method(), headers: req.headers(),
           body: ['GET', 'HEAD'].includes(req.method()) ? undefined : req.postData() || '' }));
-        const corpo = await r.text();
-        LOG.push({ funcao: nome, status: r.status, corpo: corpo.slice(0, 300) });
+        // em bytes: a função ag-foto devolve imagem (texto estragaria os bytes)
+        const corpo = Buffer.from(await r.arrayBuffer());
+        const img = /^image\//.test(r.headers.get('content-type') || '');
+        LOG.push({ funcao: nome, status: r.status, corpo: img ? '[imagem ' + corpo.length + ' bytes]' : corpo.toString('utf8').slice(0, 300) });
         return route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: corpo });
       }catch(e){
         LOG.push({ erro: e.message, funcao: nome });

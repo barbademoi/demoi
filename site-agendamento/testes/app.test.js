@@ -15,9 +15,14 @@ async function passo(nome, fn){
 const tela = () => page.$eval('.screen.active', e => e.id);
 async function naTela(id, ms=8000){ await page.waitForFunction(i => document.querySelector('.screen.active') && document.querySelector('.screen.active').id === i, id, { timeout: ms }); }
 async function continuar(){ await page.waitForFunction(() => !document.querySelector('#btn').disabled, null, { timeout: 8000 }); await page.click('#btn'); }
+// o carrossel de extras passa sem parar; com o mouse em cima ele espera (como uma pessoa no computador)
+const EXTRA = id => `#carTrack .caritem:not([aria-hidden])[data-id="${id}"]`;
+async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'visible' }); await page.hover('#addCar .ch b'); await page.click(EXTRA(id)); }
 
 (async () => {
   const q = async (sql, p) => (await m.pool.query(sql, p)).rows;
+  { const { criarHandler } = await import('../supabase/functions/ag-foto/logica.ts');
+    m.funcao('ag-foto', criarHandler({ rpc: (fn, args) => m.rpcComo('service_role', fn, args), log: () => {} })); }
   const id = async (t, nome) => (await q(`select id from ${t} where nome=$1`, [nome]))[0].id;
   const DAVI = await id('ag_barbeiros','Davi'), CAIQUE = await id('ag_barbeiros','Caique'), SAULO = await id('ag_barbeiros','Saulo'), RANGEL = await id('ag_barbeiros','Rangel');
   const CORTE = await id('ag_servicos','Corte de cabelo'), BARBA = await id('ag_servicos','Barba'), SOBR = await id('ag_servicos','Sobrancelha');
@@ -80,7 +85,7 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     await page.click('#back'); await naTela('scrServico');
   });
   await passo('avulso: Corte + Sobrancelha com Caique mostra preço dele (R$ 55)', async () => {
-    await page.click(`#servLista .card[data-id="${CORTE}"]`); await page.click(`#carTrack .caritem[data-id="${SOBR}"]`);
+    await page.click(`#servLista .card[data-id="${CORTE}"]`); await tocarExtra(SOBR);
     await continuar(); await naTela('scrBarbeiro');
     const bp = await page.$eval(`#barbLista .barber[data-id="${CAIQUE}"]`, e => e.textContent); if (!/55,00/.test(bp)) throw new Error(bp);
     const dv = await page.$eval(`#barbLista .barber[data-id="${DAVI}"]`, e => e.textContent); if (/R\$/.test(dv)) throw new Error('Davi com preço: ' + dv);
@@ -206,11 +211,11 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
   await page.screenshot({ path: OUT+'app-fila.png' });
   await passo('fila desligada no painel → aviso, sem entrar', async () => {
     await q('update ag_config set fila_ativa=false');
-    await continuar(); await naTela('scrServico'); await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar();
-    await page.click(`#barbLista .barber[data-id="${RANGEL}"]`); await continuar(); await naTela('scrHorario');
-    await page.waitForFunction(() => /Sem horários/.test(document.querySelector('#horWrap').textContent), null, { timeout: 12000 });
-    // o site guardou a config antiga (fila ligada): o servidor recusa e o site avisa
     try {
+      await continuar(); await naTela('scrServico'); await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar();
+      await page.click(`#barbLista .barber[data-id="${RANGEL}"]`); await continuar(); await naTela('scrHorario');
+      await page.waitForFunction(() => /Sem horários/.test(document.querySelector('#horWrap').textContent), null, { timeout: 12000 });
+      // o site guardou a config antiga (fila ligada): o servidor recusa e o site avisa
       await page.waitForSelector('#pop:not([hidden])', { timeout: 12000 });
       const temBotao = await page.$('#popB .btn:has-text("fila")');
       if (temBotao) { await temBotao.click(); await naTela('scrFila'); await page.click('#filaHoras .op[data-h="qualquer"]');
@@ -228,7 +233,7 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
       const card = await page.textContent(`#addLista .card[data-id="${SOBR}"]`);
       if (!/sem tempo extra/.test(card) || !/membro −10%/.test(card) || !/9,00/.test(card)) throw new Error('cartão: ' + card);
       const principal = await page.$eval('#servLista .card', e => e.dataset.id);
-      await page.click(`#servLista .card[data-id="${principal}"]`); await page.click(`#carTrack .caritem[data-id="${SOBR}"]`); await continuar(); await naTela('scrBarbeiro');
+      await page.click(`#servLista .card[data-id="${principal}"]`); await tocarExtra(SOBR); await continuar(); await naTela('scrBarbeiro');
       await page.click('#barbLista .barber'); await continuar(); await naTela('scrHorario');
       await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
       const dur = (await q('select duracao_min from ag_servicos where id = $1', [principal]))[0].duracao_min;
@@ -261,6 +266,27 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
     await page.waitForSelector('#horarios .hr', { timeout: 12000 });
     const sel = await page.$eval('#dias .dia.sel', e => e.dataset.d); if (sel !== D2) throw new Error('abriu em ' + sel + ', esperado ' + D2);
+  });
+  await page.close();
+
+  await abrir();
+  await passo('hoje sem vaga com ninguém (como à noite): o aviso oferece outro profissional no próximo dia com horário', async () => {
+    const [bl] = await q("insert into ag_bloqueios(barbearia_id,barbeiro_id,data,inicio,fim,motivo) values($1,$2,ag_hoje(),'00:00','23:59','Teste noite') returning id", [B, DAVI]);
+    try {
+      await page.fill('#tel', '35999990205'); await continuar(); await naTela('scrServico');
+      await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+      await page.click(`#barbLista .barber[data-id="${RANGEL}"]`); await continuar(); await naTela('scrHorario');
+      await page.waitForSelector('#popB .btn:has-text("Ver outro profissional")', { timeout: 15000 });
+      const x = await page.textContent('#popX'); if (!/Rangel/.test(x) || !/Davi/.test(x) || /hoje/.test(x)) throw new Error('aviso: ' + x);
+      if (!(await page.$('#popB .btn:has-text("Entrar na fila de Rangel")'))) throw new Error('sem a fila do Rangel');
+      await page.screenshot({ path: OUT+'app-sem-horario-noite.png' });
+      await page.click('#popB .btn:has-text("Ver outro profissional")'); await naTela('scrBarbeiro');
+      const dv = await page.$eval(`#barbLista .barber[data-id="${DAVI}"] .bd`, e => e.className + ' | ' + e.textContent);
+      if (!/\bok\b/.test(dv) || !/Tem horário/.test(dv)) throw new Error('Davi: ' + dv);
+      await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+      await page.waitForSelector('#horarios .hr', { timeout: 12000 });
+      const sel = await page.$eval('#dias .dia.sel', e => e.dataset.d); if (!(sel > HOJE)) throw new Error('abriu em ' + sel);
+    } finally { await q('delete from ag_bloqueios where id=$1', [bl.id]); }
   });
   await page.close();
 
@@ -830,20 +856,52 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     const car = await page.$eval('#addCar', e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
     const btn = await page.$eval('#btn', e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
     if (!(car.top >= 0 && car.bottom <= btn.top + 1 && btn.bottom <= 844)) throw new Error('posição: ' + JSON.stringify({ car, btn }));
-    const ids = await page.$$eval('#carTrack .caritem', e => e.map(x => x.dataset.id)); if (!ids.includes(SOBR)) throw new Error('sem a sobrancelha: ' + ids.length);
-    const t = await page.textContent(`#carTrack .caritem[data-id="${SOBR}"]`); if (!/R\$ 10,00/.test(t)) throw new Error('extra: ' + t);
+    const ids = await page.$$eval('#carTrack .caritem:not([aria-hidden])', e => e.map(x => x.dataset.id)); if (!ids.includes(SOBR)) throw new Error('sem a sobrancelha: ' + ids.length);
+    const t = await page.textContent(EXTRA(SOBR)); if (!/R\$ 10,00/.test(t)) throw new Error('extra: ' + t);
+    // cards maiores: foto (ou fundo da marca) em cima, nome e preço embaixo
+    const tam = await page.$eval(EXTRA(SOBR), e => { const r = e.getBoundingClientRect(), f = e.querySelector('.ft').getBoundingClientRect(); return { w: r.width, h: r.height, fh: f.height }; });
+    if (!(tam.w >= 150 && tam.h >= 150 && tam.fh >= 70)) throw new Error('tamanho do card: ' + JSON.stringify(tam));
+    // a lista se repete dos dois lados (para dar a volta sem emenda); as cópias não contam para o leitor de tela nem para o Tab
+    const cop = await page.$$eval('#carTrack .caritem[aria-hidden="true"]', e => e.map(x => x.getAttribute('tabindex')));
+    if (cop.length !== 2 * ids.length || cop.some(x => x !== '-1')) throw new Error('cópias: ' + JSON.stringify({ n: cop.length, ids: ids.length }));
+    await page.mouse.move(2, 2);
     await page.screenshot({ path: OUT + 'site-extras.png' });
+    // passa sozinho, devagar (uns 26 px por segundo)
     const x0 = await page.$eval('#carTrack', e => e.scrollLeft);
-    await page.waitForFunction(x => document.querySelector('#carTrack').scrollLeft > x + 20, x0, { timeout: 9000 });
+    await page.waitForFunction(x => { const d = document.querySelector('#carTrack').scrollLeft - x; return Math.abs(d) > 20; }, x0, { timeout: 9000 });
+    const v = await page.evaluate(async () => { const tr = document.querySelector('#carTrack'), a = tr.scrollLeft, t0 = performance.now();
+      await new Promise(r => setTimeout(r, 2000)); const set = CAR.set; let d = tr.scrollLeft - a; d = ((d % set) + set) % set;
+      return d / ((performance.now() - t0) / 1000); });
+    if (!(v > 12 && v < 45)) throw new Error('velocidade: ' + v.toFixed(1) + ' px/s');
   });
-  await passo('extras: tocar adiciona (para de girar), tocar de novo tira, o X fecha e a lista volta com o extra marcado', async () => {
-    const it = `#carTrack .caritem[data-id="${SOBR}"]`;
-    await page.click(it); await page.waitForSelector(`#carTrack .caritem.sel[data-id="${SOBR}"]`);
+  await passo('extras: tocar adiciona e o carrossel continua passando; arrastar e a rodinha andam para o lado; tocar de novo tira; o X fecha', async () => {
+    const it = EXTRA(SOBR);
+    const pos = () => page.$eval('#carTrack', e => e.scrollLeft);
+    const anda = (a, b) => page.evaluate(([a, b]) => { const s = CAR.set; return (((b - a) % s) + s) % s; }, [a, b]);   // quanto andou para a frente (dando a volta)
+    await tocarExtra(SOBR); await page.waitForSelector(`#carTrack .caritem.sel:not([aria-hidden])[data-id="${SOBR}"]`);
     if (await page.getAttribute(it, 'aria-pressed') !== 'true' || !/Adicionado/.test(await page.textContent(it))) throw new Error('não marcou: ' + await page.textContent(it));
-    await espera(800); const x1 = await page.$eval('#carTrack', e => e.scrollLeft); await espera(4600);
-    if (Math.abs(await page.$eval('#carTrack', e => e.scrollLeft) - x1) > 2) throw new Error('continuou girando depois de escolher');
-    await page.click(it); await page.waitForSelector(`#carTrack .caritem[data-id="${SOBR}"]:not(.sel)`);
-    await page.click(it); await page.waitForSelector(`#carTrack .caritem.sel[data-id="${SOBR}"]`);
+    const copias = await page.$$eval(`#carTrack .caritem[aria-hidden][data-id="${SOBR}"]`, e => e.map(x => x.classList.contains('sel')));
+    if (copias.length !== 2 || copias.some(c => !c)) throw new Error('as cópias não ficaram marcadas: ' + JSON.stringify(copias));
+    // com o mouse em cima, espera; o mouse sai e ele volta a passar
+    const p0 = await pos(); await espera(1200);
+    if (Math.abs((await pos()) - p0) > 2) throw new Error('andou com o mouse em cima');
+    await page.mouse.move(2, 2); await espera(900); const p1 = await pos(); await espera(1600);
+    const d1 = await anda(p1, await pos()); if (!(d1 > 15)) throw new Error('parou depois de escolher: ' + d1);
+    // arrastar com o mouse para a esquerda anda para a frente, e não marca nem desmarca nada
+    await page.hover('#addCar .ch b');
+    const c = await page.$eval('#carTrack', tr => { const r = tr.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const a0 = await pos();
+    await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x - 150, c.y, { steps: 8 }); await page.mouse.up();
+    const da = await anda(a0, await pos());
+    if (!(da > 110 && da < 190)) throw new Error('arrastar: ' + da);
+    if (!(await page.isVisible(`#carTrack .caritem.sel:not([aria-hidden])[data-id="${SOBR}"]`))) throw new Error('o arrasto desmarcou o extra');
+    // a rodinha do mouse em cima do carrossel anda para o lado (e não rola a página)
+    await espera(400); const w0 = await pos(); const y0 = await page.evaluate(() => scrollY);
+    await page.mouse.move(c.x, c.y); await page.mouse.wheel(0, 120); await espera(250);
+    const dw = await anda(w0, await pos());
+    if (!(dw > 80 && dw < 160) || (await page.evaluate(() => scrollY)) !== y0) throw new Error('rodinha: ' + dw);
+    await page.click(it); await page.waitForSelector(`#carTrack .caritem:not([aria-hidden])[data-id="${SOBR}"]:not(.sel)`);
+    await page.click(it); await page.waitForSelector(`#carTrack .caritem.sel:not([aria-hidden])[data-id="${SOBR}"]`);
     await page.click('#carX'); await page.waitForSelector('#addCar', { state: 'hidden' });
     if (!(await page.isVisible(`#addLista .card.sel[data-id="${SOBR}"]`))) throw new Error('a lista não voltou com o extra marcado');
     await continuar(); await naTela('scrBarbeiro');
@@ -852,6 +910,37 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     if (await page.isVisible('#addCar')) throw new Error('voltou a aparecer depois de fechar');
   });
   await page.close();
+
+  // ---------------------------------------------------------------- fotos dos serviços (030)
+  const FT = (n) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'midia', n)).toString('base64');
+  const fadm = (acao, dados) => m.rpc('ag_adm', { p_barbearia: B, p_pin: 'TROQUE-ESTA-SENHA', p_acao: acao, p_dados: dados });
+  const fc = await fadm('servico_foto_salvar', { id: CORTE, dados: FT('foto-salao.jpg') });
+  const fs1 = await fadm('servico_foto_salvar', { id: SOBR, dados: FT('foto-produtos.jpg') });
+  try {
+    await abrir();
+    await passo('fotos: o cartão do corte e o extra da sobrancelha mostram a foto (com a versão no endereço)', async () => {
+      if (!fc.ok || !fs1.ok) throw new Error('salvar: ' + JSON.stringify([fc, fs1]));
+      await page.fill('#tel', '35999990162'); await continuar(); await naTela('scrServico');
+      const im = `#servLista .card[data-id="${CORTE}"] .thumb.ft img`;
+      await page.waitForFunction(s => { const i = document.querySelector(s); return i && i.complete && i.naturalWidth > 0; }, im, { timeout: 8000 });
+      const src = await page.getAttribute(im, 'src');
+      if (!src.includes('/functions/v1/ag-foto?s=' + CORTE) || !src.endsWith('&v=' + fc.foto_v)) throw new Error('endereço: ' + src);
+      if (await page.$(`#servLista .card[data-id="${BARBA}"] .thumb.ft`)) throw new Error('a barba (sem foto) ganhou foto');
+      await page.click(`#servLista .card[data-id="${CORTE}"]`);
+      if (!(await page.isVisible(`#servLista .card.sel[data-id="${CORTE}"] .thumb.ft .bd`))) throw new Error('sem o selinho de escolhido na foto');
+      const ex = EXTRA(SOBR) + ' .ft img';
+      await page.waitForFunction(s => { const i = document.querySelector(s); return i && i.complete && i.naturalWidth > 0; }, ex, { timeout: 8000 });
+      await espera(500); await page.mouse.move(2, 2);
+      await page.screenshot({ path: OUT + 'site-fotos.png' });
+    });
+    await passo('fotos: se a foto não abre, volta para o ícone', async () => {
+      await page.$eval(`#servLista .card[data-id="${CORTE}"] .thumb.ft img`, i => { i.src = 'https://x/nao-existe.jpg'; });
+      await page.waitForSelector(`#servLista .card[data-id="${CORTE}"] .thumb:not(.ft) svg`, { timeout: 5000 });
+    });
+    await page.close();
+  } finally {
+    await fadm('servico_foto_apagar', { id: CORTE }); await fadm('servico_foto_apagar', { id: SOBR });
+  }
 
   await q("insert into ag_promocoes(barbearia_id, nome, ativo, dias, precos) values ($1, 'Promoção de segunda a quarta', true, '{1,2,3}', jsonb_build_object($2::text, 30))", [B, CORTE]);
   try {

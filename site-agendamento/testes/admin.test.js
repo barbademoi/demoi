@@ -30,6 +30,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
 
 (async () => {
   const q = async (sql, p) => (await m.pool.query(sql, p)).rows;
+  { const { criarHandler } = await import('../supabase/functions/ag-foto/logica.ts');   // fotos dos serviços (030)
+    m.funcao('ag-foto', criarHandler({ rpc: (fn, args) => m.rpcComo('service_role', fn, args), log: () => {} })); }
   const id = async (t, nome) => (await q(`select id from ${t} where nome=$1`, [nome]))[0].id;
   const DAVI = await id('ag_barbeiros','Davi'), CAIQUE = await id('ag_barbeiros','Caique');
   const CORTE = await id('ag_servicos','Corte de cabelo'), SOBR = await id('ag_servicos','Sobrancelha'), CABCLUBE = await id('ag_servicos','Cabelo Clube');
@@ -518,6 +520,56 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const t = await page.textContent('#main [data-s="' + (await q("select id from ag_servicos where nome='Sobrancelha Teste'"))[0].id + '"]');
         if (!/Não ocupa tempo/.test(t) || !/Membro −10%/.test(t)) throw new Error('lista: ' + t);
         await q("update ag_servicos set ativo = false where nome = 'Sobrancelha Teste'");   // não muda os passos seguintes
+      });
+      await passo('serviço: foto — escolher (o painel diminui), ver a prévia, salvar e aparecer na lista; arquivo errado avisa; tirar a foto', async () => {
+        const sid = (await q("select id from ag_servicos where nome='Luzes Teste'"))[0].id;
+        const carregou = sel => page.waitForFunction(s => { const i = document.querySelector(s); return i && i.complete && i.naturalWidth > 0; }, sel, { timeout: 8000 });
+        await page.goto(HOST + '#servicos'); await page.waitForSelector(`#main [data-s="${sid}"]`);
+        if (await page.$(`#main [data-s="${sid}"] .svth img`)) throw new Error('já tinha foto');
+        await page.click(`#main [data-s="${sid}"]`); await page.waitForSelector('.ov #vFt', { state: 'attached' });
+        if (await page.isVisible('.ov #vFx')) throw new Error('"Tirar foto" sem foto');
+        // foto grande (2400 x 1600): o painel diminui antes de enviar
+        const grande = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 2400; c.height = 1600; const x = c.getContext('2d');
+          const g = x.createLinearGradient(0, 0, 2400, 1600); g.addColorStop(0, '#ED1C24'); g.addColorStop(1, '#4347E0'); x.fillStyle = g; x.fillRect(0, 0, 2400, 1600);
+          for (let i = 0; i < 3000; i++) { x.fillStyle = 'hsl(' + (i % 360) + ',70%,' + (30 + i % 40) + '%)'; x.fillRect((i * 97) % 2400, (i * 53) % 1600, 24, 24); }
+          return c.toDataURL('image/png').split(',')[1]; });
+        await page.setInputFiles('.ov #vFt', { name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(grande, 'base64') });
+        await page.waitForFunction(() => /Foto pronta/.test(document.querySelector('.ov #vFh').textContent), null, { timeout: 8000 });
+        await carregou('.ov #vFv img');
+        if (!(await page.isVisible('.ov #vFx')) || !/Trocar foto/.test(await page.textContent('.ov #vFb'))) throw new Error('botões depois de escolher');
+        await page.screenshot({ path: OUT + 'admin-servico-foto.png' });
+        await page.click('.ov #vOk'); await toast(/Serviço e foto salvos/); await semModal();
+        const f = await q('select f.mime, f.tamanho, s.foto_v from ag_servico_fotos f join ag_servicos s on s.id = f.servico_id where s.id = $1', [sid]);
+        if (f.length !== 1 || !/^image\/(webp|jpeg)$/.test(f[0].mime) || !(f[0].tamanho > 0 && f[0].tamanho <= 300 * 1024) || !f[0].foto_v) throw new Error(JSON.stringify(f));
+        const im = `#main [data-s="${sid}"] .svth img`; await carregou(im);
+        const dim = await page.$eval(im, i => [i.naturalWidth, i.naturalHeight]);
+        if (Math.max(...dim) > 960 || Math.abs(dim[0] / dim[1] - 1.5) > 0.01) throw new Error('tamanho: ' + dim);
+        if (!(await page.getAttribute(im, 'src')).endsWith('&v=' + f[0].foto_v)) throw new Error('endereço sem a versão');
+        await page.screenshot({ path: OUT + 'admin-servicos-fotos.png' });
+        // arquivo que não é foto: avisa e não troca nada
+        await page.click(`#main [data-s="${sid}"]`); await page.waitForSelector('.ov #vFt', { state: 'attached' }); await carregou('.ov #vFv img');
+        await page.setInputFiles('.ov #vFt', { name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('oi') });
+        await page.waitForFunction(() => /JPG, PNG ou WebP/.test(document.querySelector('.ov #vE').textContent));
+        if (!(await page.$('.ov #vFv img'))) throw new Error('o arquivo errado tirou a foto da prévia');
+        // tirar a foto
+        await page.click('.ov #vFx'); if (await page.$('.ov #vFv img')) throw new Error('a prévia continuou');
+        if (!/sai do site/.test(await page.textContent('.ov #vFh'))) throw new Error('sem o aviso de que a foto sai');
+        await page.click('.ov #vOk'); await toast(/sem foto/); await semModal();
+        const g2 = await q('select (select count(*)::int from ag_servico_fotos where servico_id = $1) n, foto_v from ag_servicos where id = $1', [sid]);
+        if (g2[0].n !== 0 || g2[0].foto_v !== null) throw new Error(JSON.stringify(g2));
+        if (await page.$(`#main [data-s="${sid}"] .svth img`)) throw new Error('a lista continuou com a foto');
+      });
+      await passo('serviço novo já com foto: salva o serviço e a foto juntos', async () => {
+        await page.goto(HOST + '#servicos'); await page.click('#topActs .icobtn'); await page.waitForSelector('.ov #vFt', { state: 'attached' });
+        await page.fill('#vN', 'Foto Nova Teste'); await page.fill('#vD', '30'); await page.fill('#vP', '25,00');
+        const jpg = require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'midia', 'foto-cafe.jpg'));
+        await page.setInputFiles('.ov #vFt', { name: 'cafe.jpg', mimeType: 'image/jpeg', buffer: jpg });
+        await page.waitForFunction(() => /Foto pronta/.test(document.querySelector('.ov #vFh').textContent), null, { timeout: 8000 });
+        await page.click('.ov #vOk'); await toast(/Serviço e foto salvos/); await semModal();
+        const r = await q("select s.id, s.foto_v, (select count(*)::int from ag_servico_fotos f where f.servico_id = s.id) n from ag_servicos s where s.nome = 'Foto Nova Teste'");
+        if (r.length !== 1 || r[0].n !== 1 || !r[0].foto_v) throw new Error(JSON.stringify(r));
+        await page.waitForFunction(s => { const i = document.querySelector(s); return i && i.complete && i.naturalWidth > 0; }, `#main [data-s="${r[0].id}"] .svth img`, { timeout: 8000 });
+        await q("update ag_servicos set ativo = false where nome = 'Foto Nova Teste'");   // não muda os passos seguintes
       });
       await passo('serviços: "Mudar ordem" com setas muda a ordem no painel e no banco; continua depois de recarregar', async () => {
         await page.goto(HOST + '#servicos'); await page.waitForSelector('#svOrd');
