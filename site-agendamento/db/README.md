@@ -277,8 +277,18 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   baixa sozinha quando é pago) e/ou o Pix copia e cola da chave que o dono
   digita no painel (baixa no "Recebi"); `receber_mandar` escolhe o que vai
   (padrão "link").
+- `026_um_servico_clube.sql` — **assinante marca um serviço do clube por
+  horário**: Cabelo, Barba ou Cabelo + Barba, nunca dois juntos (somariam tempo
+  na agenda); os adicionais continuam liberados. No site já era assim (um
+  principal e um extra, e o extra nunca é do clube). A regra vale para o painel:
+  `ag_x_agendar` (novo agendamento, nem "Encaixe" nem "forçar" passam por cima) e
+  `ag_x_comanda_salvar` (só barra quando um serviço do clube é acrescentado; num
+  horário antigo com dois ainda dá para tirar serviço e trocar nome, telefone ou
+  observação). Opção `ag_config.clube_um_servico` (Configurações › Clube,
+  ligada por padrão). No painel, tocar num serviço do clube desmarca o outro, e
+  o grupo do clube mostra "escolha 1". Horários que já existem ficam como estão.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024 e 025 (em 3 partes, mais um ajuste) em 17/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste) e 026 em 17/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -437,18 +447,19 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 023 e roda:
-1266 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 026 e roda:
+1416 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
 pagamentos online, quem paga a taxa do cartão, "Meus horários" do cliente,
-notificações no celular e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
+notificações no celular, profissionais, vagas a mais, crédito, a receber, um
+serviço do clube por horário e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
 `teste_ag_pagamento.mjs`), 38 da função `ag-push` (com um serviço de push de
 mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
-conferida, `teste_ag_push.mjs`), 24 do receptor `sw.js` (`teste_sw.mjs`), 106
-passos do painel no navegador (o navegador de mentira simula a inscrição) e 36
-do site (17/12/2026, depois da 023: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+conferida, `teste_ag_push.mjs`), 24 do receptor `sw.js` (`teste_sw.mjs`), 122
+passos do painel no navegador (o navegador de mentira simula a inscrição) e 42
+do site (17/12/2026, depois da 026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
@@ -720,6 +731,21 @@ ag-pagamento 63, ag-push 38, sw.js 24, painel 120, site 42 (0 falhas). Painel
 agendar.demoibarbearia.com.br. Advisors: as 4 tabelas novas com "RLS sem
 policy" (proposital: só as funções leem e gravam) e `ag_horarios_site` (função
 pública do site, como `ag_horarios_livres`).
+
+## Testado no banco real (17/12/2026, depois da 026)
+`ag_026_um_servico_clube` numa chamada só. Antes: banco real = um banco montado
+do zero com os arquivos até a 025 (1101 objetos). Depois: banco real = um banco
+montado do zero com os arquivos até a 026 (1102 objetos: a coluna nova; mesmas
+36 funções liberadas e mesmas permissões; as 3 funções mudadas continuam com
+search_path fixo e fechadas para o público). Teste no banco real que desfaz tudo
+no fim (telefone de mentira): dois ou três serviços do clube recusados com
+`clube_um_servico`, também com "Encaixe" e "forçar"; um serviço do clube com
+adicional ou com avulso passa pela regra (para em `sem_plano`, porque o número
+não é do clube); nenhum horário gravado. Opção ligada no banco real. Advisors:
+nada novo (a 026 não cria função). Testes: banco 1416 ok (20 grupos),
+ag-pagamento 63, ag-push 38, sw.js 24, painel 122, site 42 (0 falhas). Painel
+`dpl_3vj6hvaj1wH3wGT4UHmYvDB6up5N` (9/9 iguais) publicado, já em
+painel.demoibarbearia.com.br. O site não mudou.
 
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
