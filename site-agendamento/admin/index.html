@@ -2698,7 +2698,7 @@ const WA_CON={conectado:['Conectado','grn'],desconectado:['Desconectado','red'],
 const WA_GRUPOS=[['Agendamento',['confirmacao','lembrete_vespera','lembrete_dia','lembrete_extra','remarcado','cancelado','cancelado_serie']],
   ['Cobrança do clube',['cobranca_antes','cobranca_dia','cobranca_atraso']],
   ['Respostas automáticas',['resp_confirmou','resp_remarcar','resp_cancelou','resp_cancelar','resp_sair','resp_voltar']],['Teste',['teste']]];
-const WA_VARS_AG=['saudacao','primeiro_nome','nome','dia_semana','data','hora','quando','barbeiro','servicos','valor','barbearia','link'];
+const WA_VARS_AG=['saudacao','primeiro_nome','nome','dia_semana','data','hora','quando','barbeiro','servicos','valor','barbearia','link','link_horarios'];
 function waVars(tipo){
   if(/^cobranca_/.test(tipo)) return ['primeiro_nome','nome','plano','valor','vencimento','pagamento','barbearia','link'];
   if(tipo==='resp_sair'||tipo==='teste') return ['barbearia'];
@@ -2714,9 +2714,11 @@ function waSaudacao(){
 // exemplo da prévia dos textos; {valor} é o preço do horário (agendamento) ou a mensalidade (cobrança)
 function waExemplo(tipo,antes){
   const c=(WA.r&&WA.r.config)||{}, lk=(D.config&&D.config.clube_link_pagamento)||'', cob=/^cobranca_/.test(tipo||'');
+  const su=String(c.site_url||SITE_URL||'').trim();
+  const lh=!su? '' : (D.config&&D.config.cliente_area===false)? su : su.includes('?')? su+'&h=exemplo' : su.replace(/\/+$/,'')+'/?h=exemplo';
   const ex={saudacao:waSaudacao(),primeiro_nome:'João',nome:'João Silva',barbearia:(D.config&&D.config.barbearia_nome)||'Demôi Barbearia',dia_semana:'quarta-feira',data:'16/12',hora:'09:00',
     quando:'amanhã',barbeiro:'Zé',servicos:'Corte de cabelo',link:c.site_url||SITE_URL,plano:'Cabelo + Barba',valor:cob?'R$ 84,90':'R$ 40,00',vencimento:'16/12',
-    pagamento:lk?'Para pagar: '+lk:'Você pode pagar na barbearia.'};
+    pagamento:lk?'Para pagar: '+lk:'Você pode pagar na barbearia.',link_horarios:lh};
   return +antes>0?Object.assign(ex,waQuandoEx(+antes)):ex;
 }
 // prévia de um lembrete "X antes" do horário de exemplo (quarta, 09:00): "hoje"/"amanhã" e a saudação
@@ -3176,8 +3178,13 @@ VIEWS.config=function(){
       '<div class="row2">'+f('gFl','Máx. de pedidos por pessoa/dia',c.fila_limite_dia,'type="number" min="1" max="50"')+'</div></div>'+
     '<div class="card"><h3>Comissões</h3><label class="chk"><input type="checkbox" id="gCt"'+(c.comissao_desconta_taxa?' checked':'')+'> Descontar a taxa do cartão antes de calcular a comissão</label>'+
       '<div class="hint">Vale para os próximos atendimentos finalizados. A porcentagem de cada profissional fica em Profissionais.</div></div>'+
-    '<div class="card"><h3>Cancelar e remarcar (cliente)</h3><div class="row2">'+f('gC','Cancelar até (min antes)',c.cancelar_antecedencia_min,'type="number" min="0"')+f('gR','Remarcar até (min antes)',c.remarcar_antecedencia_min,'type="number" min="0"')+'</div>'+
-      '<div class="hint">Regras guardadas para quando o cliente puder cancelar ou remarcar sozinho pelo site.</div>'+
+    '<div class="card"><h3>Meus horários (cliente)</h3>'+
+      '<label class="chk"><input type="checkbox" id="gCa"'+(c.cliente_area!==false?' checked':'')+'> Mostrar "Meus horários" no site</label>'+
+      '<label class="chk"><input type="checkbox" id="gCc"'+(c.cliente_cancelar!==false?' checked':'')+'> O cliente pode desmarcar pelo site</label>'+
+      '<label class="chk"><input type="checkbox" id="gCr"'+(c.cliente_remarcar!==false?' checked':'')+'> O cliente pode remarcar pelo site</label>'+
+      '<div class="row2">'+f('gC','Desmarcar até (min antes)',c.cancelar_antecedencia_min,'type="number" min="0"')+f('gR','Remarcar até (min antes)',c.remarcar_antecedencia_min,'type="number" min="0"')+
+      f('gCm','Remarcações pelo site (por horário)',c.cliente_remarcar_max??2,'type="number" min="1" max="10"')+'</div>'+
+      '<div class="hint">No site, o cliente toca em "Já tem horário marcado?" e entra com um código que chega no WhatsApp dele (precisa do WhatsApp ligado e fora do modo teste). Ele vê os próximos horários e pode remarcar ou desmarcar dentro dessas regras (0 = até o horário). Horário pago online não pode ser desmarcado pelo site. Nas mensagens do WhatsApp, a variável <b>{link_horarios}</b> manda um link que já abre os horários dele.</div>'+
       '<div class="row2">'+f('gEc','Cancelou "em cima da hora" (min antes)',c.cancel_em_cima_min??120,'type="number" min="0"')+'</div>'+
       '<div class="hint">Cancelamento com menos antecedência que isso aparece como "em cima da hora" na ficha do cliente (120 = 2 horas).</div>'+
       '<div class="err" id="gE"></div><div class="acts"><button class="btn w" id="gOk">Salvar configurações</button></div></div>'+
@@ -3204,7 +3211,10 @@ VIEWS.config=function(){
     const r=await adm('config_salvar',{barbearia_nome:v('gN'),fechamento:v('gF'),passo_min:v('gP'),dias_a_frente:v('gD'),antecedencia_min:v('gA'),clube_limite:v('gL'),clube_janela_dias:v('gJ'),
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
       clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),instagram:v('gIg').trim(),whatsapp:v('gWa').trim()});
-    if(r.ok){ toast('Configurações salvas.','ok'); await carregarDados(); refazer('config'); } else $('#gE').textContent=msg(r);
+    if(!r.ok){ $('#gE').textContent=msg(r); return; }
+    const r2=await adm('cli_config_salvar',{cliente_area:$('#gCa').checked,cliente_cancelar:$('#gCc').checked,cliente_remarcar:$('#gCr').checked,cliente_remarcar_max:v('gCm')});
+    if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }
+    toast('Configurações salvas.','ok'); await carregarDados(); refazer('config');
   };
   if($('#sOk')) $('#sOk').onclick=async()=>{
     const atual=$('#sA').value, nova=$('#sN').value.trim(); $('#sE').textContent='';

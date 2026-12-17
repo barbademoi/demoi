@@ -702,6 +702,22 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const cfgCard = (await page.$('#gLk')).evaluateHandle(e => e.closest('.card'));
         const el = (await cfgCard).asElement(); await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: OUT + 'admin-config-atraso.png' });
       });
+      await passo('config: "Meus horários" do cliente (ligar, desligar e limite de remarcações)', async () => {
+        const orig = (await q('select remarcar_antecedencia_min r from ag_config'))[0].r;
+        await page.goto(HOST + '#config'); await page.waitForSelector('#gCa');
+        if (!(await page.isChecked('#gCa')) || !(await page.isChecked('#gCc')) || !(await page.isChecked('#gCr'))) throw new Error('deveria vir tudo ligado');
+        if ((await page.inputValue('#gCm')) !== '2') throw new Error('limite: ' + await page.inputValue('#gCm'));
+        await page.uncheck('#gCc'); await page.fill('#gCm', '15'); await page.fill('#gR', '60');
+        await page.click('#gOk'); await toast(/Configurações salvas/);
+        let c = (await q('select cliente_area a, cliente_cancelar cc, cliente_remarcar cr, cliente_remarcar_max m, remarcar_antecedencia_min r from ag_config'))[0];
+        if (c.a !== true || c.cc !== false || c.cr !== true || c.m !== 10 || c.r !== 60) throw new Error('config=' + JSON.stringify(c));
+        await page.waitForSelector('#gCa'); if (await page.isChecked('#gCc') || (await page.inputValue('#gCm')) !== '10') throw new Error('não mostrou o que foi salvo');
+        await espera(200); const card = (await (await page.$('#gCa')).evaluateHandle(e => e.closest('.card'))).asElement();
+        await card.scrollIntoViewIfNeeded(); await card.screenshot({ path: OUT + 'admin-meus-horarios.png' });
+        await page.check('#gCc'); await page.fill('#gCm', '2'); await page.fill('#gR', String(orig)); await page.click('#gOk'); await toast(/Configurações salvas/);
+        c = (await q('select cliente_cancelar cc, cliente_remarcar_max m, remarcar_antecedencia_min r from ag_config'))[0];
+        if (c.cc !== true || c.m !== 2 || c.r !== orig) throw new Error('volta=' + JSON.stringify(c));
+      });
       await passo('config: Instagram e WhatsApp do site', async () => {
         await page.goto(HOST + '#config'); await page.waitForSelector('#gIg');
         if ((await page.inputValue('#gIg')) !== '@demoibarbearia' || (await page.inputValue('#gWa')) !== '')
@@ -797,6 +813,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector('#waLxP:visible'); if (!/Posso confirmar seu horário hoje, às 09:00/.test(await page.textContent('#waLxP'))) throw new Error(await page.textContent('#waLxP'));
         await page.click('#waLxT'); await page.waitForSelector('.ov #xT');
         if (!(await page.$('.ov [data-var="valor"]')) || !(await page.$('.ov [data-var="saudacao"]'))) throw new Error('faltou {valor} ou {saudacao}');
+        if (!(await page.$('.ov [data-var="link_horarios"]'))) throw new Error('faltou {link_horarios}');
         await page.fill('.ov #xT', ''); await page.click('.ov [data-var="saudacao"]'); await page.type('.ov #xT', ', {primeiro_nome}! Seu horário de amanhã fica ');
         await page.click('.ov [data-var="valor"]');
         const pv = await page.textContent('.ov #xP'); if (!/^(Bom dia|Boa tarde|Boa noite), João! Seu horário de amanhã fica R\$ 40,00$/.test(pv)) throw new Error(pv);

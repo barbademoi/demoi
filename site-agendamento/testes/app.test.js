@@ -541,6 +541,115 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
     } finally { await pc.close(); }
   });
 
+  // ---------------------------------------------------------------- meus horários (área do cliente)
+  {
+    const TEL = '35999990601', TEL2 = '35999990602', CH2 = '3599990602';
+    // WhatsApp "conectado" de mentira: o envio só fica anotado em net.pedidos
+    await q('insert into ag_wa_config(barbearia_id) values ($1) on conflict (barbearia_id) do nothing', [B]);
+    await q(`update ag_wa_config set provedor='omni', instancia='canal-site', token='tokensite123', client_token='pk_site',
+             status_conexao='conectado', ligado=true, modo_teste=false, site_url='https://agendar.test/' where barbearia_id=$1`, [B]);
+    const DUR = (await q('select ag_dur($1,$2) d', [DAVI, CORTE]))[0].d;
+    const livres = async (data) => (await m.rpc('ag_horarios_livres', { p_barbearia: B, p_barbeiro: DAVI, p_data: data, p_duracao: DUR })).map(h => String(h).slice(0, 5));
+    let DIA = null, SL = [];
+    for (let k = 1; k <= 7 && !DIA; k++) { const d = (await q('select (ag_hoje()+$1::int)::text d', [k]))[0].d; const l = await livres(d); if (l.length >= 4) { DIA = d; SL = l; } }
+    const marcar = async (tel, nome, h) => m.rpc('ag_agendar', { p_barbearia: B, p_barbeiro: DAVI, p_data: DIA, p_inicio: h, p_cliente_nome: nome,
+      p_cliente_telefone: tel, p_servico_id: CORTE, p_adicional_id: null, p_pagamento: null });
+    const codigo = async (tel) => ((await q(`select substring(body->>'message' from ': ([0-9]{6})') c from net.pedidos
+      where body->>'phone' = '55' || $1 and body->>'message' like 'Seu código da %' order by id desc limit 1`, [tel]))[0] || {}).c;
+    let AG1 = null, AG2 = null;
+    await passo('meus horários: entrar com o código que chega no WhatsApp', async () => {
+      if (!DIA) throw new Error('sem dia livre para o Davi nos próximos 7 dias');
+      const r = await marcar(TEL, 'Cliente Área', SL[0]); if (!r || !r.ok) throw new Error('agendar: ' + JSON.stringify(r)); AG1 = r.id;
+      await abrir();
+      await page.waitForSelector('#cliEntrada', { state: 'visible' });
+      await page.screenshot({ path: OUT + 'site-inicio-meus-horarios.png' });
+      await page.click('#cliEntrada'); await naTela('scrCliEntrar');
+      if (!/Receber código/.test(await page.textContent('#btn'))) throw new Error('botão: ' + await page.textContent('#btn'));
+      await page.fill('#ceTel', TEL); await continuar();
+      await page.waitForSelector('#ceCodWrap', { state: 'visible' });
+      if (!/0601/.test(await page.textContent('#ceEnviado'))) throw new Error('sem o número: ' + await page.textContent('#ceEnviado'));
+      if (!(await page.isDisabled('#ceReenviar'))) throw new Error('reenviar deveria esperar');
+      const cod = await codigo(TEL); if (!/^\d{6}$/.test(cod || '')) throw new Error('o código não saiu no WhatsApp');
+      await page.screenshot({ path: OUT + 'site-meus-horarios-codigo.png' });
+      const errado = String((+cod + 1) % 1000000).padStart(6, '0');
+      await page.fill('#ceCod', errado);
+      await page.waitForFunction(() => /Código errado/.test(document.querySelector('#ceErr').textContent));
+      if (await tela() !== 'scrCliEntrar') throw new Error('entrou com o código errado');
+      await page.fill('#ceCod', cod); await naTela('scrCli');
+      const tok = await page.evaluate(() => localStorage.getItem('demoi_cli')); if (!/^C1\.[0-9a-f]{48}$/.test(tok || '')) throw new Error('token: ' + tok);
+      await page.waitForSelector('#cliLista .ag');
+      const cards = await page.$$eval('#cliLista .ag', a => a.map(x => ({ id: x.dataset.id, h: x.querySelector('.hora').textContent, d: x.querySelector('.det').textContent })));
+      if (cards.length !== 1 || cards[0].id !== AG1 || !cards[0].h.startsWith(SL[0]) || !/Davi/.test(cards[0].d)) throw new Error(JSON.stringify(cards));
+      if ((await page.textContent('#cliTitulo')) !== 'Olá, Cliente') throw new Error('título: ' + await page.textContent('#cliTitulo'));
+      if (!(await page.$('#cliLista [data-ac="rem"]')) || !(await page.$('#cliLista [data-ac="des"]'))) throw new Error('sem Remarcar/Desmarcar');
+      await espera(300); await page.screenshot({ path: OUT + 'site-meus-horarios.png', fullPage: true });
+    });
+    await passo('meus horários: remarcar para outro horário', async () => {
+      await page.click('#cliLista [data-ac="rem"]'); await naTela('scrCliRem');
+      await page.waitForSelector('#remHorWrap .hr');
+      if (!(await page.$(`#remBarbs .pill.sel[data-b="${DAVI}"]`))) throw new Error('profissional atual não veio marcado');
+      if (!(await page.$(`#remDias .dia.sel[data-d="${DIA}"]`))) throw new Error('o dia atual não veio marcado');
+      const hs = await page.$$eval('#remHorWrap .hr', b => b.map(x => x.dataset.h));
+      if (hs.includes(SL[0])) throw new Error('mostrou o próprio horário como opção');
+      const novo = hs.includes(SL[2]) ? SL[2] : hs[0];
+      if ((await page.isDisabled('#btn')) !== true) throw new Error('botão liberado sem escolher');
+      await page.click(`#remHorWrap .hr[data-h="${novo}"]`);
+      if (!/^Remarcar para .* às /.test(await page.textContent('#btn'))) throw new Error('botão: ' + await page.textContent('#btn'));
+      await espera(200); await page.screenshot({ path: OUT + 'site-remarcar.png', fullPage: true });
+      await continuar(); await naTela('scrCli');
+      await page.waitForFunction(() => !document.querySelector('#cliAviso').hidden && /Pronto!/.test(document.querySelector('#cliAviso').textContent));
+      const a = (await q("select to_char(inicio,'HH24:MI') h, remarcacoes_site n, status from ag_agendamentos where id=$1", [AG1]))[0];
+      if (a.h !== novo || a.n !== 1 || a.status !== 'confirmado') throw new Error(JSON.stringify(a));
+      await page.waitForFunction(h => { const c = document.querySelector('#cliLista .ag.dest .hora'); return c && c.textContent.startsWith(h); }, novo);
+    });
+    await passo('meus horários: desmarcar pede confirmação', async () => {
+      await page.click('#cliLista [data-ac="des"]'); await page.waitForSelector('#cliLista .pergunta');
+      await page.click('#cliLista [data-ac="manter"]'); await page.waitForSelector('#cliLista [data-ac="des"]');
+      if ((await q('select status from ag_agendamentos where id=$1', [AG1]))[0].status !== 'confirmado') throw new Error('desmarcou sem confirmar');
+      await page.click('#cliLista [data-ac="des"]'); await page.click('#cliLista [data-ac="sim"]');
+      await page.waitForFunction(() => /desmarcado/.test(document.querySelector('#cliAviso').textContent));
+      const a = (await q('select status, cancelado_por from ag_agendamentos where id=$1', [AG1]))[0];
+      if (a.status !== 'cancelado' || a.cancelado_por !== 'cliente') throw new Error(JSON.stringify(a));
+      await page.waitForFunction(() => /não tem horários marcados/.test(document.querySelector('#cliLista').textContent));
+      await espera(200); await page.screenshot({ path: OUT + 'site-desmarcado.png' });
+    });
+    await passo('meus horários: aparelho conectado entra direto e "Agendar novo horário" já leva o número', async () => {
+      await page.reload(); await page.waitForSelector('#cliEntrada', { state: 'visible' });
+      await page.click('#cliEntrada'); await naTela('scrCli');
+      await page.waitForFunction(() => !document.querySelector('#btn').disabled);
+      await page.click('#btn'); await naTela('scrServico');
+      if ((await page.inputValue('#tel')).replace(/\D/g, '') !== TEL) throw new Error('telefone: ' + await page.inputValue('#tel'));
+      await page.click('#back'); await naTela('scrCli');
+      await page.close();
+    });
+    await passo('meus horários: link da mensagem abre conectado, com o horário em destaque, e "Sair" desconecta', async () => {
+      const r = await marcar(TEL2, 'Outro Cliente', SL[3]); if (!r || !r.ok) throw new Error('agendar: ' + JSON.stringify(r)); AG2 = r.id;
+      const tok = (await q('select ag_cli_link_token(a) t from ag_agendamentos a where id=$1', [AG2]))[0].t;
+      const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
+      try {
+        await abrir(c2); await page.goto(HOST + '?h=' + tok); await naTela('scrCli');
+        await page.waitForSelector(`#cliLista .ag.dest[data-id="${AG2}"]`);
+        if (/[?&]h=/.test(page.url())) throw new Error('o link ficou na barra: ' + page.url());
+        if (!/^C1\./.test(await page.evaluate(() => localStorage.getItem('demoi_cli')) || '')) throw new Error('não guardou o aparelho');
+        await page.click('#cliSair'); await naTela('scrTel');
+        if (await page.evaluate(() => localStorage.getItem('demoi_cli'))) throw new Error('não apagou o aparelho');
+        const n = (await q('select count(*)::int n from ag_cli_sessoes where chave=$1 and revogado_em is null', [CH2]))[0].n;
+        if (n !== 0) throw new Error(n + ' sessão(ões) ainda valendo');
+        await page.goto(HOST + '?h=' + 'A'.repeat(43)); await naTela('scrCliEntrar');
+        if (!/link venceu/.test(await page.textContent('#ceErr'))) throw new Error('aviso: ' + await page.textContent('#ceErr'));
+        await page.close();
+      } finally { await c2.close(); }
+    });
+    await passo('meus horários: desligado no painel some do site', async () => {
+      try {
+        await q('update ag_config set cliente_area=false where barbearia_id=$1', [B]);
+        await abrir(); await espera(1200);
+        if (await page.isVisible('#cliEntrada')) throw new Error('a entrada aparece com a área desligada');
+        await page.close();
+      } finally { await q('update ag_config set cliente_area=true where barbearia_id=$1', [B]); }
+    });
+  }
+
   await browser.close();
   console.log(R.map(r => r.join(' | ')).join('\n'));
   console.log('\nRESULTADO: ' + R.filter(r => r[0] === 'ok').length + ' ok / ' + R.filter(r => r[0] !== 'ok').length + ' falhas');

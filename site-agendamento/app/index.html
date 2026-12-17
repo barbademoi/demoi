@@ -296,6 +296,53 @@
   select.campo.vazio{color:var(--txt2);font-weight:500}
   select.campo option{background:#262021;color:#fff}
 
+  /* ---------- meus horários (área do cliente) ---------- */
+  .cli-entrada{display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 0;padding:14px 2px 4px;border:0;border-top:1px solid var(--linha);background:none;color:var(--txt);
+    font-family:inherit;text-align:left;cursor:pointer}
+  .cli-entrada>svg{width:24px;height:24px;flex:0 0 auto;color:var(--vermelho-hi)}
+  .cli-entrada span{flex:1;min-width:0;font-size:12.5px;color:var(--txt2);line-height:1.35}
+  .cli-entrada b{display:block;font-size:14.5px;font-weight:800;color:var(--txt);letter-spacing:.005em}
+  .cli-entrada .seta{width:17px;height:17px;color:var(--txt3)}
+  input.codigo{font-size:26px;font-weight:900;letter-spacing:.45em;text-align:center;padding-left:calc(16px + .45em)}
+  .cli-enviado{margin:4px 0 0;font-size:13.5px;color:var(--txt2);line-height:1.5;text-align:center}
+  .cli-enviado b{color:var(--txt);white-space:nowrap}
+  .cli-acoes{display:flex;justify-content:space-between;gap:12px}
+  .cli-acoes .link{margin:0;padding:12px 0 0}
+  .cli-acoes .link:disabled{text-decoration:none;color:var(--txt3);cursor:default}
+  .cli-aviso{display:flex;gap:10px;align-items:flex-start;margin:0 0 16px;padding:12px 14px;border-radius:14px;background:#12281b;border:1px solid #1f6a3e;color:#c4f2d6;font-size:13.5px;line-height:1.45}
+  .cli-aviso svg{width:18px;height:18px;flex:0 0 auto;color:#3ddc84;margin-top:1px}
+  .cli-aviso.erro{background:#2b1416;border-color:#74282d;color:#ffd0d2}
+  .cli-aviso.erro svg{color:#ff8a8f}
+  .ag{position:relative;display:flex;gap:14px;padding:14px;border-radius:19px;border:1px solid var(--linha);background:var(--surf);box-shadow:var(--shadow);margin-bottom:12px}
+  .ag.dest{border-color:var(--vermelho);box-shadow:inset 0 0 0 1px var(--vermelho),0 14px 30px -16px rgba(237,28,36,.55)}
+  .ag .data{flex:0 0 60px;align-self:flex-start;border-radius:15px;padding:9px 4px;text-align:center;background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2));
+    box-shadow:0 10px 22px -12px rgba(237,28,36,.8)}
+  .ag .data span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.92)}
+  .ag .data b{display:block;font-size:22px;font-weight:900;line-height:1.1;margin:1px 0}
+  .ag .info{flex:1;min-width:0}
+  .ag .hora{font-size:18px;font-weight:900;letter-spacing:.01em}
+  .ag .det{font-size:13.5px;color:var(--txt2);margin-top:3px;line-height:1.4}
+  .ag .det b{color:var(--txt);font-weight:700}
+  .ag .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .tag{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+    background:var(--surf2);border:1px solid var(--linha2);color:var(--txt2)}
+  .tag svg{width:12px;height:12px}
+  .tag.clube{color:#fff;background:linear-gradient(180deg,#3d40a8,var(--azul));border-color:transparent}
+  .tag.pago{color:#c4f2d6;background:#12281b;border-color:#1f6a3e}
+  .ag .bts{display:flex;gap:8px;margin-top:12px}
+  .ag .bts button{flex:1;padding:11px 8px;border-radius:12px;font-family:inherit;font-size:12.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;
+    border:1px solid var(--linha2);background:var(--surf2);color:var(--txt)}
+  .ag .bts .des{color:#ff9a9e;border-color:#5e2b2e;background:#251618}
+  .ag .bts .sim{color:#fff;border-color:transparent;background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2))}
+  .ag .bts button:disabled{opacity:.55;cursor:wait}
+  .ag .pergunta{margin-top:12px;font-size:13.5px;font-weight:800}
+  .ag .obs{margin-top:10px;font-size:12.5px;color:var(--txt3);line-height:1.4}
+  .hist{background:var(--surf);border:1px solid var(--linha);border-radius:17px;padding:2px 15px;box-shadow:var(--shadow)}
+  .hist .ln{font-size:13.5px;padding:12px 0}
+  .hist .ln .v{font-weight:600;color:var(--txt2)}
+  .rem-atual{font-size:14px;color:var(--txt2);margin:12px 0 0;line-height:1.45}
+  .rem-atual b{color:var(--txt)}
+
   @media (hover:hover){
     .rd:hover{transform:translateY(-2px)}
     .rbtn:hover{transform:translateY(-1px)}
@@ -348,6 +395,7 @@
   <symbol id="i-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></symbol>
   <symbol id="i-ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.4"/><circle cx="12" cy="12" r="4.4"/><circle cx="17.6" cy="6.4" r="1.25" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-wa" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="8" y1="2.5" x2="8" y2="6.5"/><line x1="16" y1="2.5" x2="16" y2="6.5"/><circle cx="8.5" cy="14.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="14.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14.5" r="1.1" fill="currentColor" stroke="none"/></symbol>
 </defs></svg>
 
 <div class="fundo" aria-hidden="true"></div>
@@ -392,6 +440,7 @@
         <label class="lbl" for="tel">Seu WhatsApp</label>
         <div class="campo-tel"><svg aria-hidden="true"><use href="#i-wa"/></svg><input id="tel" type="tel" inputmode="numeric" placeholder="(35) 99999-9999" autocomplete="tel" /></div>
         <div class="err" id="telErr"></div>
+        <button type="button" class="cli-entrada" id="cliEntrada" hidden><svg aria-hidden="true"><use href="#i-cal"/></svg><span>Já tem horário marcado?<b>Ver, remarcar ou desmarcar</b></span><svg class="seta" aria-hidden="true"><use href="#i-seta"/></svg></button>
       </div>
 
       <div id="clubeVenda" hidden>
@@ -554,6 +603,51 @@
       <p class="sub center" id="filaRep" style="display:none">Você já fez pedidos na fila hoje. A gente já tem seu contato e te chama se abrir vaga.</p>
       <a class="rbtn ig solo" id="filaInsta" data-rede="ig" target="_blank" rel="noopener noreferrer" hidden><svg><use href="#i-ig"/></svg><span>Enquanto isso, siga a Demôi<small data-ig-nome></small></span><svg class="seta"><use href="#i-seta"/></svg></a>
     </section>
+
+    <!-- 8 · meus horários: entrar com o código que chega no WhatsApp -->
+    <section class="screen" id="scrCliEntrar">
+      <div class="ico-big sm"><svg><use href="#i-cal"/></svg></div>
+      <h1 class="center">Meus horários</h1>
+      <p class="sub center">Veja, remarque ou desmarque seus horários.</p>
+      <div id="ceTelWrap">
+        <label class="lbl" for="ceTel">Seu WhatsApp</label>
+        <div class="campo-tel"><svg aria-hidden="true"><use href="#i-wa"/></svg><input id="ceTel" type="tel" inputmode="numeric" placeholder="(35) 99999-9999" autocomplete="tel" /></div>
+        <p class="muted" style="margin-top:12px">Para confirmar que é você, mandamos um código de 6 números no seu WhatsApp.</p>
+      </div>
+      <div id="ceCodWrap" hidden>
+        <p class="cli-enviado" id="ceEnviado"></p>
+        <label class="lbl" for="ceCod">Código</label>
+        <input id="ceCod" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="Código de 6 números" />
+        <div class="cli-acoes"><button class="link" id="ceCorrigir" type="button">Corrigir número</button><button class="link" id="ceReenviar" type="button" disabled>Reenviar código</button></div>
+      </div>
+      <div class="err center" id="ceErr" role="alert"></div>
+      <a class="rbtn wa solo" id="ceWa" target="_blank" rel="noopener noreferrer" hidden><svg><use href="#i-wa"/></svg><span>Falar com a barbearia<small>no WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a>
+    </section>
+
+    <!-- 9 · meus horários -->
+    <section class="screen" id="scrCli">
+      <div id="cliTopo"></div>
+      <h1 id="cliTitulo">Meus horários</h1>
+      <p class="sub" id="cliSub"></p>
+      <div class="cli-aviso" id="cliAviso" role="status" hidden></div>
+      <div id="cliClube"></div>
+      <div id="cliLista"><div class="spin"></div></div>
+      <p class="muted" id="cliRegras"></p>
+      <div id="cliHistWrap" hidden><div class="secao-tit">Últimos atendimentos</div><div class="hist" id="cliHist"></div></div>
+      <button class="link" id="cliSair" type="button" style="margin-top:22px">Sair deste aparelho</button>
+    </section>
+
+    <!-- 10 · remarcar -->
+    <section class="screen" id="scrCliRem">
+      <h1>Remarcar</h1>
+      <p class="rem-atual" id="remAtual"></p>
+      <span class="lbl">Profissional</span>
+      <div class="pills" id="remBarbs"></div>
+      <span class="lbl">Novo dia</span>
+      <div class="dias" id="remDias"></div>
+      <div id="remHorWrap"></div>
+      <div class="err" id="remErr" role="alert"></div>
+    </section>
   </main>
 
   <div class="foot"><div class="inner">
@@ -652,6 +746,14 @@ function render(){
   else if(tela==='scrSucesso'){ btn.textContent='Fazer outro agendamento'; back.style.display='none'; }
   else if(tela==='scrFila'){ btn.textContent='Entrar na fila'; btn.disabled=enviando; }
   else if(tela==='scrFilaOk'){ btn.textContent='Voltar ao início'; back.style.display='none'; }
+  else if(tela==='scrCliEntrar'){
+    const cod=CLI.etapa==='cod';
+    btn.textContent=cod? (enviando?'Entrando…':'Entrar') : (enviando?'Enviando…':'Receber código no WhatsApp');
+    btn.disabled=enviando||(cod? soDigitos($('#ceCod').value).length!==6 : soDigitos($('#ceTel').value).length<10); }
+  else if(tela==='scrCli'){ btn.textContent='Agendar novo horário'; btn.disabled=!(CLI.d&&CLI.d.ok); back.textContent='Voltar ao início'; }
+  else if(tela==='scrCliRem'){
+    btn.textContent=enviando? 'Remarcando…' : (CLI.rhora? 'Remarcar para '+dataBonita(CLI.rdata)+' às '+CLI.rhora : 'Escolha o novo horário');
+    btn.disabled=enviando||!CLI.rhora; }
 }
 
 /* ---------- telefone ---------- */
@@ -690,7 +792,8 @@ async function carregar(){
 }
 
 /* ---------- reconhecer ---------- */
-async function reconhecer(){
+async function reconhecer(destino){
+  CLI.daArea=!!destino;
   $('#btn').disabled=true; $('#btn').textContent='...';
   try{
     if(!carregou) await carregar();
@@ -706,6 +809,7 @@ async function reconhecer(){
     if(S.servico&&!servicoVisivel(S.servico)) S.servico=null;
     if(S.adicional&&!servicoVisivel(S.adicional)) S.adicional=null;
     montarServicos();
+    if(destino==='mensal'&&S.assinante){ montarMensal(); go('scrMensal'); return; }
     if(S.atraso){ montarAtraso(); go('scrAtraso'); return; }
     if(MODO_PAGAR&&S.assinante){ montarMensal(); go('scrMensal'); return; }
     go('scrServico');
@@ -1087,6 +1191,341 @@ function montarFilaOk(repetido){
   $('#filaRep').style.display=repetido?'block':'none';
 }
 
+/* ---------- meus horários (área do cliente) ----------
+   O cliente entra com o código de 6 números que chega no WhatsApp dele, ou pelo link das mensagens
+   (?h=…), e o aparelho fica conectado. Tudo é conferido no banco: aqui só mostra e pede. */
+const CLI={info:null,token:null,d:null,daArea:false,etapa:'tel',tel:'',mascara:'',reenviar:0,timer:null,destaque:null,aviso:null,confirmar:null,ag:null,rb:null,rdata:null,rhora:null};
+const CLI_KEY='demoi_cli';
+const MOT_CLI={
+  telefone_invalido:'Confira o número de WhatsApp.',
+  limite:'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
+  whatsapp_off:'Não consigo mandar o código pelo WhatsApp agora. Fale com a barbearia.',
+  codigo:'Código errado. Confira os 6 números que chegaram no WhatsApp.',
+  expirado:'Esse código venceu ou já foi usado. Toque em "Reenviar código".',
+  desligado:'Essa opção está desligada no momento. Fale com a barbearia.',
+  link:'Esse link venceu. Entre com o código que chega no seu WhatsApp.',
+  sessao:'Entre de novo para ver seus horários.',
+  status:'Esse horário já mudou. Veja a lista atualizada.',
+  passou:'Esse horário já começou ou já passou.',
+  prazo:'Passou do prazo para mudar pelo site. Para mudar este horário, fale com a barbearia.',
+  pago:'Horário pago online. Para desmarcar, fale com a barbearia.',
+  igual:'Esse já é o seu horário. Escolha outro.',
+  nao_encontrado:'Não encontramos esse horário. Veja a lista atualizada.'
+};
+function cliMot(m){ return MOT_CLI[m]||MOTIVO[m]||'Não consegui concluir agora. Tente de novo em instantes.'; }
+function cliMotAg(m){
+  if(m==='limite'){ const mx=Math.max(1,+((CLI.d&&CLI.d.regras&&CLI.d.regras.remarcar_max)||2));
+    return 'Você já remarcou este horário '+(mx>1? mx+' vezes' : '1 vez')+' pelo site. Para mudar de novo, fale com a barbearia.'; }
+  return cliMot(m);
+}
+function waHref(){ const a=document.querySelector('a[data-rede="wa"][href]'); return a? a.getAttribute('href') : ''; }
+function cliTokenLer(){ try{ const t=localStorage.getItem(CLI_KEY)||''; return /^C1\.[0-9a-f]{48}$/.test(t)? t : null; }catch(e){ return null; } }
+function cliTokenSalvar(t){ CLI.token=t||null; try{ if(t) localStorage.setItem(CLI_KEY,t); else localStorage.removeItem(CLI_KEY); }catch(e){} }
+function carregarCli(){
+  CLI.token=cliTokenLer();
+  return rpc('ag_cli_info',{p_barbearia:BARBEARIA})
+    .then(r=>{ CLI.info=(r&&typeof r==='object')? r : null; montarEntrada(); })
+    .catch(()=>{ CLI.info=null; montarEntrada(); });
+}
+function montarEntrada(){ const i=CLI.info; $('#cliEntrada').hidden=!(i&&i.area&&(i.entrar||CLI.token)); }
+function abrirMeusHorarios(){
+  if(CLI.token){ CLI.d=null; CLI.aviso=null; go('scrCli'); carregarMeus(); return; }
+  prepararEntrar(); go('scrCliEntrar');
+}
+$('#cliEntrada').addEventListener('click',abrirMeusHorarios);
+
+/* entrar: número -> código no WhatsApp -> aparelho conectado */
+function prepararEntrar(msg){
+  CLI.etapa='tel'; clearInterval(CLI.timer);
+  if(!$('#ceTel').value&&S.tel) $('#ceTel').value=S.tel;
+  $('#ceCod').value=''; $('#ceErr').textContent=msg||''; $('#ceWa').hidden=true;
+  montarEntrar();
+}
+function montarEntrar(){
+  const cod=CLI.etapa==='cod';
+  $('#ceTelWrap').hidden=cod; $('#ceCodWrap').hidden=!cod;
+  if(cod) $('#ceEnviado').innerHTML='Enviamos um código para o WhatsApp <b>'+esc(CLI.mascara)+'</b>. Ele vale por 10 minutos.<br>Não chegou? O código só vai para números que já marcaram horário ou têm plano com a gente.';
+  contarReenvio();
+}
+function contarReenvio(){
+  clearInterval(CLI.timer);
+  const b=$('#ceReenviar');
+  const tick=()=>{ const s=Math.ceil((CLI.reenviar-Date.now())/1000);
+    if(s>0){ b.disabled=true; b.textContent='Reenviar em '+s+'s'; } else { b.disabled=false; b.textContent='Reenviar código'; clearInterval(CLI.timer); } };
+  tick(); if(CLI.reenviar>Date.now()) CLI.timer=setInterval(tick,1000);
+}
+function erroEntrar(m){
+  $('#ceErr').textContent=cliMot(m);
+  const wa=waHref(), a=$('#ceWa');
+  if(wa) a.href=wa; else a.removeAttribute('href');
+  a.hidden=!(wa&&(m==='whatsapp_off'||m==='desligado'||m==='limite'));
+  render();
+}
+async function pedirCodigo(){
+  const tel=$('#ceTel').value;
+  if(soDigitos(tel).length<10){ $('#ceErr').textContent=MOT_CLI.telefone_invalido; return; }
+  if(enviando) return;
+  enviando=true; $('#ceErr').textContent=''; $('#ceWa').hidden=true; render();
+  try{
+    const r=await rpc('ag_cli_pedir_codigo',{p_barbearia:BARBEARIA,p_telefone:tel});
+    enviando=false;
+    if(r&&r.ok){
+      CLI.tel=tel; CLI.mascara=r.telefone||mascara(tel); CLI.etapa='cod'; CLI.reenviar=Date.now()+40000;
+      $('#ceCod').value=''; montarEntrar(); render();
+      setTimeout(()=>{ try{ $('#ceCod').focus(); }catch(e){} },60);
+      return;
+    }
+    erroEntrar(r&&r.motivo);
+  }catch(e){ enviando=false; $('#ceErr').textContent='Não consegui conectar agora. Confira a internet e tente de novo.'; render(); }
+}
+async function entrarCodigo(){
+  const cod=soDigitos($('#ceCod').value);
+  if(cod.length!==6){ $('#ceErr').textContent='Digite os 6 números do código.'; return; }
+  if(enviando) return;
+  enviando=true; $('#ceErr').textContent=''; render();
+  try{
+    const r=await rpc('ag_cli_entrar',{p_barbearia:BARBEARIA,p_telefone:CLI.tel,p_codigo:cod});
+    enviando=false;
+    if(r&&r.ok&&r.token){
+      cliTokenSalvar(r.token); clearInterval(CLI.timer); montarEntrada();
+      CLI.d=null; CLI.aviso=null; CLI.destaque=null; go('scrCli'); carregarMeus();
+      return;
+    }
+    erroEntrar(r&&r.motivo);
+    if(r&&r.motivo==='codigo') try{ $('#ceCod').select(); }catch(e){}
+  }catch(e){ enviando=false; $('#ceErr').textContent='Não consegui conectar agora. Confira a internet e tente de novo.'; render(); }
+}
+$('#ceTel').addEventListener('input',e=>{ e.target.value=mascara(e.target.value); $('#ceErr').textContent=''; render(); });
+$('#ceTel').addEventListener('keydown',e=>{ if(e.key==='Enter'&&tela==='scrCliEntrar'&&!$('#btn').disabled) $('#btn').click(); });
+$('#ceCod').addEventListener('input',e=>{
+  e.target.value=soDigitos(e.target.value).slice(0,6); $('#ceErr').textContent=''; render();
+  if(e.target.value.length===6) entrarCodigo();
+});
+$('#ceCorrigir').addEventListener('click',()=>{ CLI.etapa='tel'; $('#ceErr').textContent=''; $('#ceWa').hidden=true; montarEntrar(); render(); });
+$('#ceReenviar').addEventListener('click',()=>{ $('#ceTel').value=mascara(CLI.tel); pedirCodigo(); });
+
+/* entrou pelo link da mensagem do WhatsApp */
+async function entrarPorLink(h){
+  try{ history.replaceState(null,'',location.pathname); }catch(e){}
+  tela='scrCli'; CLI.d=null; render(); $('#cliLista').innerHTML='<div class="spin"></div>';
+  try{
+    const r=await rpc('ag_cli_link',{p_barbearia:BARBEARIA,p_link:h});
+    if(r&&r.ok&&r.token){ cliTokenSalvar(r.token); CLI.destaque=r.destaque||null; montarEntrada(); return carregarMeus(); }
+    if(CLI.token) return carregarMeus();          // link vencido, mas este aparelho já está conectado
+    prepararEntrar(cliMot(r&&r.motivo==='desligado'? 'desligado' : 'link')); go('scrCliEntrar');
+  }catch(e){
+    if(CLI.token) return carregarMeus();
+    prepararEntrar('Não consegui abrir seus horários agora. Entre com o código que chega no seu WhatsApp.'); go('scrCliEntrar');
+  }
+}
+
+/* lista dos horários */
+let cliReq=0;
+async function carregarMeus(){
+  const my=++cliReq;
+  if(!CLI.d) $('#cliLista').innerHTML='<div class="spin"></div>';
+  try{
+    if(!carregou) await carregar();
+    const r=await rpc('ag_cli_dados',{p_barbearia:BARBEARIA,p_token:CLI.token});
+    if(my!==cliReq) return;
+    if(!r||!r.ok){
+      if(r&&(r.motivo==='sessao'||r.motivo==='desligado')){
+        cliTokenSalvar(null); montarEntrada(); CLI.d=null;
+        if(r.motivo==='desligado'){ go('scrTel'); $('#telErr').textContent=MOT_CLI.desligado; return; }
+        prepararEntrar(MOT_CLI.sessao); go('scrCliEntrar'); return;
+      }
+      throw new Error('dados');
+    }
+    CLI.d=r; montarMeus(); render();
+  }catch(e){
+    if(my!==cliReq) return;
+    $('#cliLista').innerHTML='<div class="empty">Não consegui carregar seus horários agora.<button class="link" id="cliTentar" type="button">Tentar de novo</button></div>';
+    const t=$('#cliTentar'); if(t) t.onclick=carregarMeus;
+  }
+}
+function tempoTxt(min){
+  min=+min||0; if(min<=0) return '';
+  if(min%1440===0) return (min/1440)+(min===1440?' dia':' dias');
+  if(min%60===0) return (min/60)+(min===60?' hora':' horas');
+  return min+' minutos';
+}
+function obsAg(a){
+  const m=[a.remarcar,a.cancelar].find(x=>x&&x!=='desligado'&&x!=='passou'&&x!=='status');
+  if(!m) return '';
+  if(a.cancelar==='pago') return MOT_CLI.pago;
+  return cliMotAg(m);
+}
+function cardAg(a){
+  const p=String(a.data||'').split('-'), dt=new Date(+p[0],+p[1]-1,+p[2]), conf=CLI.confirmar===a.id;
+  let tags='';
+  if(a.clube) tags+='<span class="tag clube"><svg><use href="#i-crown"/></svg>Clube</span>';
+  else if(Number(a.valor)>0) tags+='<span class="tag">'+money(a.valor)+'</span>';
+  if(Number(a.pago)>0) tags+='<span class="tag pago"><svg><use href="#i-check"/></svg>Pago</span>';
+  const podeR=a.remarcar==null, podeC=a.cancelar==null;
+  let bts='';
+  if(conf) bts='<div class="pergunta">Desmarcar este horário?</div><div class="bts"><button type="button" class="sim" data-ac="sim">Sim, desmarcar</button><button type="button" data-ac="manter">Manter</button></div>';
+  else if(podeR||podeC) bts='<div class="bts">'+(podeR?'<button type="button" data-ac="rem">Remarcar</button>':'')+(podeC?'<button type="button" class="des" data-ac="des">Desmarcar</button>':'')+'</div>';
+  const obs=conf? '' : obsAg(a);
+  return '<div class="ag'+(CLI.destaque===a.id?' dest':'')+'" data-id="'+esc(a.id)+'">'
+    +'<div class="data"><span>'+DOW[dt.getDay()]+'</span><b>'+dt.getDate()+'</b><span>'+MES[dt.getMonth()]+'</span></div>'
+    +'<div class="info"><div class="hora">'+esc(a.inicio)+(a.fim?' – '+esc(a.fim):'')+'</div>'
+    +'<div class="det">'+esc(a.servicos||'')+(a.barbeiro?'<br>com <b>'+esc(a.barbeiro)+'</b>':'')+'</div>'
+    +(tags?'<div class="tags">'+tags+'</div>':'')+bts+(obs?'<div class="obs">'+esc(obs)+'</div>':'')+'</div></div>';
+}
+function montarMeus(){
+  const d=CLI.d||{}, nome=String(d.nome||'').trim().split(' ')[0], c=d.clube||null;
+  $('#cliTopo').innerHTML=c? '<div class="badge"><svg><use href="#i-crown"/></svg> Clube'+(c.plano?' · '+esc(c.plano):'')+'</div>' : '';
+  $('#cliTitulo').textContent=nome? 'Olá, '+nome : 'Meus horários';
+  const lst=Array.isArray(d.proximos)? d.proximos : [];
+  $('#cliSub').textContent=lst.length===1? 'Seu próximo horário:' : lst.length? 'Seus próximos horários:' : '';
+  const A=CLI.aviso, av=$('#cliAviso');
+  av.hidden=!A; av.className='cli-aviso'+(A&&!A.ok?' erro':'');
+  av.innerHTML=A? '<svg><use href="#i-'+(A.ok?'check':'info')+'"/></svg><span>'+esc(A.t)+'</span>' : '';
+  let cl='';
+  if(c&&c.cobranca&&Number(c.cobranca.valor)>0){ const k=c.cobranca;
+    cl='<div class="pagnota"><div class="tx"><b>'+(k.qtd>1? k.qtd+' mensalidades em aberto' : 'Mensalidade '+(k.vencida?'venceu':'vence')+' dia '+diaVenc(k.vencimento))+'</b><br>'+money(k.valor)+' · Pix ou cartão</div><button type="button" id="cliPagar">Pagar</button></div>';
+  }else if(c&&c.atraso){ const dia=diaVenc(c.atraso.vencimento);
+    cl='<div class="pagnota"><div class="tx"><b>Mensalidade em aberto'+(dia?' desde '+dia:'')+'</b><br>Você pode pagar na barbearia.</div></div>';
+  }
+  $('#cliClube').innerHTML=cl;
+  const pg=$('#cliPagar');
+  if(pg) pg.onclick=async()=>{
+    S.tel=mascara(d.telefone||''); $('#tel').value=S.tel;
+    await reconhecer('mensal');
+    if(tela==='scrCli'){ CLI.aviso={ok:false,t:'Não consegui abrir o pagamento agora. Tente de novo.'}; montarMeus(); render(); }
+  };
+  $('#cliLista').innerHTML=lst.length? lst.map(cardAg).join('') : '<div class="empty">Você não tem horários marcados.</div>';
+  const rg=d.regras||{}, tc=rg.cancelar? tempoTxt(rg.cancelar_min) : '', tr=rg.remarcar? tempoTxt(rg.remarcar_min) : '';
+  $('#cliRegras').textContent=!lst.length? '' : (tc&&tc===tr)? 'Pelo site, você remarca ou desmarca até '+tc+' antes do horário.'
+    : [tr? 'Remarcar pelo site: até '+tr+' antes.' : '', tc? 'Desmarcar pelo site: até '+tc+' antes.' : ''].filter(Boolean).join(' ');
+  const h=Array.isArray(d.historico)? d.historico : [];
+  $('#cliHistWrap').hidden=!h.length;
+  $('#cliHist').innerHTML=h.map(x=>linhaResumo(dataBonita(x.data)+' · '+esc(x.inicio), esc(x.servicos||'')+(x.barbeiro?' · '+esc(x.barbeiro):''))).join('');
+  if(CLI.destaque){ const el=document.querySelector('.ag[data-id="'+CLI.destaque+'"]'); if(el&&el.scrollIntoView) setTimeout(()=>{ try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} },80); }
+}
+$('#cliLista').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-ac]'); if(!b) return;
+  const card=b.closest('.ag'), id=card&&card.dataset.id;
+  const a=((CLI.d&&CLI.d.proximos)||[]).find(x=>x.id===id); if(!a) return;
+  const ac=b.dataset.ac;
+  if(ac==='rem') return abrirRemarcar(a);
+  if(ac==='des'){ CLI.confirmar=a.id; CLI.aviso=null; montarMeus(); return; }
+  if(ac==='manter'){ CLI.confirmar=null; montarMeus(); return; }
+  if(ac==='sim') return desmarcar(a,card);
+});
+async function desmarcar(a,card){
+  if(enviando) return;
+  enviando=true; card.querySelectorAll('button').forEach(x=>x.disabled=true);
+  try{
+    const r=await rpc('ag_cli_cancelar',{p_barbearia:BARBEARIA,p_token:CLI.token,p_id:a.id});
+    enviando=false; CLI.confirmar=null;
+    if(r&&r.ok){ CLI.aviso={ok:true,t:'Pronto! Seu horário de '+dataBonita(a.data)+' às '+a.inicio+' foi desmarcado.'}; CLI.destaque=null; }
+    else if(!(r&&r.motivo==='sessao')) CLI.aviso={ok:false,t:cliMotAg(r&&r.motivo)};
+    try{ window.scrollTo(0,0); }catch(e){}
+    return carregarMeus();
+  }catch(e){
+    enviando=false; card.querySelectorAll('button').forEach(x=>x.disabled=false);
+    CLI.aviso={ok:false,t:'Não consegui conectar agora. Tente de novo.'}; montarMeus();
+  }
+}
+$('#cliSair').addEventListener('click',async()=>{
+  const t=CLI.token; cliTokenSalvar(null); CLI.d=null; CLI.aviso=null; CLI.destaque=null; montarEntrada(); go('scrTel');
+  try{ if(t) await rpc('ag_cli_sair',{p_barbearia:BARBEARIA,p_token:t}); }catch(e){}
+});
+function agendarDaArea(){
+  const d=CLI.d; if(!d) return;
+  S.tel=mascara(d.telefone||''); $('#tel').value=S.tel;
+  S.servico=null; S.adicional=null; S.barbeiro=null; S.data=null; S.hora=null; S.agId=null;
+  if(!$('#nome').value&&d.nome) $('#nome').value=d.nome;
+  reconhecer('area').then(()=>{ if(tela==='scrCli'){ CLI.aviso={ok:false,t:'Não consegui conectar agora. Confira a internet e tente de novo.'}; montarMeus(); render(); } });
+}
+
+/* remarcar: profissional, dia e horário (o banco confere tudo de novo) */
+let remReq=0;
+function remBarbs(){ const ids=(CLI.ag&&Array.isArray(CLI.ag.pode_com))? CLI.ag.pode_com : []; return BARBEIROS.filter(b=>ids.includes(b.id)); }
+function abrirRemarcar(a){
+  CLI.ag=a; CLI.rhora=null; CLI.aviso=null; $('#remErr').textContent='';
+  const lst=remBarbs();
+  CLI.rb=lst.find(b=>b.id===a.barbeiro_id)||lst[0]||null;
+  $('#remAtual').innerHTML='Agora: <b>'+dataBonita(a.data)+' às '+esc(a.inicio)+'</b>'+(a.barbeiro?' com <b>'+esc(a.barbeiro)+'</b>':'')+'. Escolha o novo horário.';
+  CLI.rdata=a.data; montarRemBarbs(); montarRemDias();
+  if(!document.querySelector('#remDias .dia[data-d="'+a.data+'"]')){ const f=document.querySelector('#remDias .dia'); CLI.rdata=f? f.dataset.d : null; montarRemDias(); }
+  go('scrCliRem'); carregarRemHorarios(1);
+}
+function montarRemBarbs(){
+  $('#remBarbs').innerHTML=remBarbs().map(b=>'<button type="button" class="pill'+(CLI.rb&&CLI.rb.id===b.id?' sel':'')+'" data-b="'+b.id+'">'+esc(b.apelido||b.nome)+'</button>').join('')
+    || '<div class="empty">Nenhum profissional disponível pelo site.</div>';
+}
+function montarRemDias(){
+  const p=hojeBR().split('-').map(Number), hoje=new Date(p[0],p[1]-1,p[2]);
+  const lim=Math.max(1,Number(CFG.dias_a_frente)||30); let html='', n=0;
+  for(let i=0;i<=lim&&n<30;i++){
+    const d=new Date(hoje); d.setDate(hoje.getDate()+i);
+    if(!CLI.rb||!trabalha(CLI.rb,d.getDay())) continue;
+    const k=iso(d);
+    html+='<div class="dia'+(CLI.rdata===k?' sel':'')+'" data-d="'+k+'"><span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span>'+MES[d.getMonth()]+'</span></div>'; n++;
+  }
+  $('#remDias').innerHTML=html||'<div class="empty">Sem dias liberados para esse profissional.</div>';
+  requestAnimationFrame(()=>{ const w=$('#remDias'), sel=w.querySelector('.dia.sel'); if(sel) w.scrollLeft=Math.max(0, sel.offsetLeft-w.offsetLeft-(w.clientWidth-sel.offsetWidth)/2); });
+}
+async function carregarRemHorarios(auto){
+  const wrap=$('#remHorWrap'), my=++remReq;
+  CLI.rhora=null; render();
+  if(!CLI.ag||!CLI.rb||!CLI.rdata){ wrap.innerHTML=''; return; }
+  wrap.innerHTML='<div class="spin"></div>';
+  try{
+    const r=await rpc('ag_cli_horarios',{p_barbearia:BARBEARIA,p_token:CLI.token,p_id:CLI.ag.id,p_barbeiro:CLI.rb.id,p_data:CLI.rdata});
+    if(my!==remReq) return;
+    if(!r||!r.ok){
+      if(r&&r.motivo==='sessao'){ go('scrCli'); return carregarMeus(); }
+      wrap.innerHTML='<div class="empty">'+esc(cliMotAg(r&&r.motivo))+'</div>'; return;
+    }
+    const arr=(Array.isArray(r.horarios)? r.horarios : []).map(h=>String(h).slice(0,5));
+    if(!arr.length&&auto&&auto<8){
+      const ds=[...document.querySelectorAll('#remDias .dia')].map(x=>x.dataset.d), i=ds.indexOf(CLI.rdata);
+      if(i>=0&&i<ds.length-1){ CLI.rdata=ds[i+1]; montarRemDias(); return carregarRemHorarios(auto+1); }
+    }
+    if(!arr.length){ wrap.innerHTML='<div class="empty">Sem horários livres nesse dia com '+esc(CLI.rb.apelido||CLI.rb.nome)+'.</div>'; return; }
+    wrap.innerHTML='<div class="horarios">'+arr.map(h=>'<button class="hr" type="button" data-h="'+h+'">'+h+'</button>').join('')+'</div>';
+  }catch(e){
+    if(my!==remReq) return;
+    wrap.innerHTML='<div class="empty">Não consegui carregar os horários agora. Toque no dia de novo.</div>';
+  }
+}
+$('#remBarbs').addEventListener('click',e=>{
+  const b=e.target.closest('.pill'); if(!b) return;
+  CLI.rb=BARBEIROS.find(x=>x.id===b.dataset.b)||null; $('#remErr').textContent='';
+  montarRemBarbs(); montarRemDias();
+  if(!document.querySelector('#remDias .dia[data-d="'+CLI.rdata+'"]')){ const f=document.querySelector('#remDias .dia'); CLI.rdata=f? f.dataset.d : null; montarRemDias(); }
+  carregarRemHorarios(1);
+});
+$('#remDias').addEventListener('click',e=>{
+  const d=e.target.closest('.dia'); if(!d) return;
+  CLI.rdata=d.dataset.d; $('#remErr').textContent=''; montarRemDias(); carregarRemHorarios();
+});
+$('#remHorWrap').addEventListener('click',e=>{
+  const b=e.target.closest('.hr'); if(!b) return;
+  CLI.rhora=b.dataset.h; $('#remErr').textContent='';
+  document.querySelectorAll('#remHorWrap .hr').forEach(x=>x.classList.toggle('sel',x.dataset.h===CLI.rhora));
+  render();
+});
+async function remarcar(){
+  if(enviando||!CLI.ag||!CLI.rb||!CLI.rdata||!CLI.rhora) return;
+  enviando=true; $('#remErr').textContent=''; render();
+  try{
+    const r=await rpc('ag_cli_remarcar',{p_barbearia:BARBEARIA,p_token:CLI.token,p_id:CLI.ag.id,p_barbeiro:CLI.rb.id,p_data:CLI.rdata,p_inicio:CLI.rhora});
+    enviando=false;
+    if(r&&r.ok){
+      CLI.aviso={ok:true,t:'Pronto! Seu horário agora é '+dataBonita(r.data||CLI.rdata)+' às '+(r.inicio||CLI.rhora)+(r.barbeiro?' com '+r.barbeiro:'')+'.'};
+      CLI.destaque=CLI.ag.id; CLI.ag=null; go('scrCli'); carregarMeus(); return;
+    }
+    if(r&&r.motivo==='sessao'){ go('scrCli'); return carregarMeus(); }
+    $('#remErr').textContent=cliMotAg(r&&r.motivo);
+    if(['ocupado','indisponivel','bloqueado','passado','fora_horario','fora_expediente'].includes(r&&r.motivo)) carregarRemHorarios();
+    else render();
+  }catch(e){ enviando=false; $('#remErr').textContent='Não consegui concluir agora. Tente de novo em instantes.'; render(); }
+}
+
 /* ---------- navegação ---------- */
 function reiniciar(){
   S.servico=null;S.adicional=null;S.barbeiro=null;S.data=null;S.hora=null;
@@ -1114,14 +1553,21 @@ $('#btn').addEventListener('click',()=>{
   if(tela==='scrPago') return depoisDoPagamento();
   if(tela==='scrFila') return entrarFila();
   if(tela==='scrFilaOk') return reiniciar();
+  if(tela==='scrCliEntrar') return CLI.etapa==='cod'? entrarCodigo() : pedirCodigo();
+  if(tela==='scrCli') return agendarDaArea();
+  if(tela==='scrCliRem') return remarcar();
 });
 $('#back').addEventListener('click',()=>{
-  if(tela==='scrServico') go(S.atraso?'scrAtraso':'scrTel');
+  if(tela==='scrServico'){ if(S.atraso) go('scrAtraso'); else if(CLI.daArea&&CLI.token){ go('scrCli'); carregarMeus(); } else go('scrTel'); }
+  else if((tela==='scrAtraso'||tela==='scrMensal')&&CLI.daArea&&CLI.token){ go('scrCli'); carregarMeus(); }
   else if(tela==='scrAtraso'||tela==='scrMensal'||tela==='scrAssinar') go('scrTel');
   else if(tela==='scrBarbeiro'){ montarServicos(); go('scrServico'); }
   else if(tela==='scrHorario'){ montarBarbeiros(); go('scrBarbeiro'); }
   else if(tela==='scrConfirmar'){ montarDias(); carregarHorarios(); go('scrHorario'); }
   else if(tela==='scrFila'){ montarDias(); carregarHorarios(); go('scrHorario'); }
+  else if(tela==='scrCliEntrar'){ clearInterval(CLI.timer); go('scrTel'); }
+  else if(tela==='scrCli'){ CLI.aviso=null; CLI.confirmar=null; go('scrTel'); }
+  else if(tela==='scrCliRem'){ remReq++; CLI.ag=null; go('scrCli'); montarMeus(); }
 });
 
 const _origGo=go;
@@ -1344,8 +1790,12 @@ carregarRedes();
 iniciarVideo();
 carregar();
 carregarPag();
+carregarCli();
 if(MODO_PAGAR) document.querySelector('#scrTel .cartao h2').textContent='Pague sua mensalidade';
+const LINK_H=QS.get('h'), ABRIR_HORARIOS=QS.get('horarios')==='1';
 if(VOLTA){ const v=lerVolta()||{}; PG.tipo=v.tipo||null; PG.tel=v.tel||''; tela='scrPago'; render(); conferirPagamento(); }
+else if(LINK_H&&/^[A-Za-z0-9_-]{20,80}$/.test(LINK_H)) entrarPorLink(LINK_H);
+else if(ABRIR_HORARIOS){ try{ history.replaceState(null,'',location.pathname); }catch(e){} abrirMeusHorarios(); }
 else render();
 </script>
 </body>

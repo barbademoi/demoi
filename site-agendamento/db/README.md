@@ -168,6 +168,25 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   `pag_config_salvar`, `pagamentos` e `pag_cancelar`. **Daqui pra frente, ação
   nova entra em `ag_adm_exec_extra` e `ag_adm_permite_extra`** (não precisa
   recriar `ag_adm_exec` nem `ag_adm_permite`).
+- `020_area_cliente.sql` — "Meus horários" no site: o cliente vê os próprios
+  horários, remarca e desmarca. Entra com um código de 6 números que chega no
+  WhatsApp dele (só vai para número que já marcou ou tem plano; a resposta é a
+  mesma para qualquer número) ou pelo link `{link_horarios}` das mensagens
+  (assinado, preso ao horário e ao telefone, vale até 30 dias depois do
+  horário). O aparelho fica conectado 60 dias (renova com o uso, no máximo 180;
+  até 10 aparelhos por número). Tabelas fechadas: `ag_cli_segredo` (a chave que
+  assina os links), `ag_cli_codigos` (só o hash do código; 5 tentativas; 10
+  minutos) e `ag_cli_sessoes` (só o hash do token `C1.`). Contra abuso do
+  WhatsApp da barbearia: 3 códigos a cada 15 minutos e 8 por dia por número, 10
+  por hora por aparelho (IP, guardado só como hash), 60 por hora e 300 por dia
+  no total. O código sai na hora e fica mascarado no histórico. Remarcar segue
+  as mesmas travas do site (expediente, bloqueios, conflito, limite do clube) e
+  o preço do novo profissional; desmarcar não vale para horário pago online.
+  Regras no `ag_config`: `cliente_area`, `cliente_cancelar`,
+  `cliente_remarcar`, `cliente_remarcar_max` (1 a 10 por horário) e as
+  antecedências que já existiam. Remarcado ou desmarcado pelo site vira aviso
+  no painel ("Cliente remarcou"/"Cliente desmarcou") e segue a regra de
+  mensagens da 015. Ação do painel: `cli_config_salvar` (precisa de `config`).
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026.
 
@@ -231,6 +250,12 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   online agora.
 - `ag_pag_site(barbearia)` (019) → o que está ligado no pagamento online e os
   planos à venda no site (ativos, "Para todos", a partir de R$ 1,00).
+- Meus horários (020): `ag_cli_info` (está ligado? o código chega?),
+  `ag_cli_pedir_codigo`, `ag_cli_entrar` (código → token do aparelho),
+  `ag_cli_link` (link da mensagem → token), `ag_cli_dados` (próximos horários,
+  o que dá para fazer em cada um, regras, clube e últimos atendimentos),
+  `ag_cli_horarios` e `ag_cli_remarcar`, `ag_cli_cancelar` e `ag_cli_sair`.
+  Tudo confere o token; o site nunca recebe dado de outro número.
 - `ag_horarios_livres(barbearia, barbeiro, data, duracao_min)` → lista de horários
   livres (respeita expediente, almoço, bloqueios e agendamentos).
 - `ag_agendar(barbearia, barbeiro, data, inicio, nome, telefone, servico, adicional)`
@@ -302,16 +327,22 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   mensalidade, e "Clube Demôi" no início com os planos à venda (paga o 1º mês e
   já entra no clube). O cliente paga na página da InfinitePay, na mesma aba, e
   volta para o site, que confere o pagamento.
+- Meus horários (020): Configurações › "Meus horários (cliente)": mostrar no
+  site, deixar desmarcar, deixar remarcar, até quanto tempo antes e quantas
+  remarcações por horário. `{link_horarios}` nos textos do WhatsApp. No site:
+  "Já tem horário marcado?" no início, código no WhatsApp, lista com Remarcar e
+  Desmarcar (com confirmação), mensalidade do clube com "Pagar", últimos
+  atendimentos, "Agendar novo horário" já com o número e "Sair deste aparelho".
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 019 e roda:
-1016 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 020 e roda:
+1109 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
-pagamentos online e segurança), 53 da função `ag-pagamento` (com uma InfinitePay
-de mentira, `teste_ag_pagamento.mjs`), 94 passos do painel no navegador e 30 do
-site (17/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+pagamentos online, "Meus horários" do cliente e segurança), 53 da função
+`ag-pagamento` (com uma InfinitePay de mentira, `teste_ag_pagamento.mjs`), 95
+passos do painel no navegador e 36 do site (17/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
