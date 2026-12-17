@@ -358,7 +358,7 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   dia de hoje já acabou), o aviso procura nos dias seguintes quem tem horário e
   oferece "Ver outro profissional".
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028 e 029 em 17/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -874,6 +874,28 @@ sw.js 24, painel 133, site 47 (0 falhas). Painel
 `dpl_HUvGU2z7wKYXeTt3WLwrFvgTWJti` (9/9 iguais) e site
 `dpl_FF7cHRiDVojEMH7VyYdcWQyyS1ek` (16/16 iguais) publicados, já em painel. e
 agendar.demoibarbearia.com.br.
+
+## Testado no banco real (17/12/2026, depois da 030)
+`ag_030_fotos` numa chamada só. Antes: banco real = um banco montado do zero
+com os arquivos até a 029 (1134 objetos). Depois: banco real = um banco montado
+do zero com os arquivos até a 030 (1151 objetos: a tabela `ag_servico_fotos`, a
+coluna `ag_servicos.foto_v` e as 4 funções novas; continuam 37 funções
+liberadas; `ag_foto_servico` só para o service_role, as outras fechadas para o
+público e com search_path fixo). Teste no banco real que desfaz tudo no fim, no
+primeiro adicional ativo: sem foto antes; foto PNG pequena salva (tipo
+image/png, versão igual à guardada no serviço); `ag_foto_servico` devolveu a
+mesma versão e os mesmos bytes; GIF recusado (`foto_tipo`); outra barbearia
+recusada (`nao_encontrado`); apagada pelo painel, sem foto depois; permissões
+certas (a chave pública lê só a versão da foto, não lê a tabela, não salva e não
+chama `ag_foto_servico`; o service_role chama). Conferido depois: nenhuma foto
+nem versão gravadas. Advisors: só o aviso informativo da tabela nova
+`ag_servico_fotos` (fechada de propósito, sem regra de leitura). Função
+`ag-foto` publicada (verify_jwt desligado, porque o site abre a foto direto);
+no ar, serviço que não existe → 404 e endereço inválido → 400. Testes: banco 24
+grupos ok (1494 verificações), ag-pagamento 63, ag-push 38, ag-foto 22, sw.js
+24, painel 135, site 50 (0 falhas). Painel `dpl_7Ahj89q2t4EkajPkqF4MmR6PNAmP`
+(9/9 iguais) e site `dpl_6ktS7xXQ8yzVD7ZfCyRYk1UA9p5v` (16/16 iguais)
+publicados, já em painel. e agendar.demoibarbearia.com.br.
 
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
