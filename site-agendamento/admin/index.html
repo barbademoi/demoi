@@ -148,6 +148,9 @@ main{flex:1;padding:16px 14px 112px;width:100%;max-width:1320px;margin:0 auto}
 .seg{display:inline-flex;background:var(--surf2);border:1px solid var(--linha2);border-radius:14px;padding:3px;gap:2px;flex-wrap:wrap}
 .seg button{border:0;background:transparent;color:var(--txt2);padding:8px 13px;border-radius:11px;font-weight:750;font-size:13px}
 .seg button.on{background:var(--g-red);color:#fff;box-shadow:0 8px 18px -10px rgba(237,28,36,.95),inset 0 1px 0 rgba(255,255,255,.2)}
+.lseg{display:flex;width:100%;margin:0 0 14px}.lseg button{flex:1;padding:10px 12px;font-size:14px}
+.perms .chk{align-items:flex-start;margin:7px 0}.perms .chk input{margin-top:3px}
+.plist{margin:6px 0 4px;padding-left:20px;line-height:1.75}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .kpi{position:relative;overflow:hidden;background:var(--surf3);border:1px solid var(--linha);border-radius:16px;padding:13px 14px;box-shadow:var(--hl)}
 .kpi::after{content:"";position:absolute;left:14px;right:14px;top:0;height:2px;background:var(--g-metal);opacity:.35}
@@ -533,9 +536,11 @@ ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;l
     <div class="brand">
       <div class="logo" role="img" aria-label="De Môi Barbearia"></div>
       <div class="metal"></div>
-      <div class="sb">Painel do dono</div>
+      <div class="sb">Painel</div>
     </div>
-    <label class="lbl" for="pin">Senha do painel</label>
+    <div class="seg lseg" id="lQuem"><button type="button" data-q="dono" class="on">Dono</button><button type="button" data-q="equipe">Equipe</button></div>
+    <div id="lUsuW" hidden><label class="lbl" for="lUsu">Usuário</label><input class="inp" id="lUsu" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="seu usuário" /></div>
+    <label class="lbl" for="pin">Senha</label>
     <input class="inp" id="pin" type="password" placeholder="sua senha" autocomplete="current-password" />
     <label class="chk"><input type="checkbox" id="lembrar" checked /> Lembrar neste aparelho</label>
     <div class="err" id="loginErr"></div>
@@ -690,6 +695,12 @@ const MOT={
   vazio:'Adicione pelo menos um produto.',
   linhas:'Nenhuma linha para importar.', muitas_linhas:'Máximo de 3000 linhas por vez.',
   acao:'Ação desconhecida. Atualize a página.',
+  permissao:'Seu acesso não permite isso. Fale com o dono.',
+  login:'Usuário: de 3 a 30 letras minúsculas, números, ponto ou traço, sem espaço e sem acento.',
+  login_usado:'Esse usuário já existe. Escolha outro.',
+  barbeiro_tem_acesso:'Esse profissional já tem um acesso. Edite o que já existe.',
+  senha_curta:'A senha precisa ter pelo menos 6 caracteres.',
+  senha_atual:'A senha atual não confere.',
   curta:'A nova senha precisa ter pelo menos 8 caracteres.',
   nao_faz:'Esse profissional não faz um dos serviços desse agendamento.',
   data_futura:'A data do recebimento não pode ser no futuro.',
@@ -780,7 +791,20 @@ let D=null;
 const barb=id=>D.barbeiros.find(b=>b.id===id);
 const serv=id=>D.servicos.find(s=>s.id===id);
 const bnome=b=>b?(b.apelido||b.nome):'—';
-const barbAtivos=()=>D.barbeiros.filter(b=>b.ativo);
+const souDono=()=>!D||!D.eu||D.eu.papel==='dono';
+const pode=p=>souDono()||!!(D.eu.perms&&D.eu.perms[p]);
+const podeTodos=()=>pode('agenda_todos');
+// sem "agenda de todos", a pessoa da equipe só vê (e só escolhe) o próprio profissional
+const barbAtivos=()=>D.barbeiros.filter(b=>b.ativo&&(podeTodos()||b.id===D.eu.barbeiro_id));
+const ROTA_PERM={fila:'fila',clientes:'clientes',clube:'clube',caixa:'caixa',servicos:'config',produtos:'config',profissionais:'config',
+  funcionamento:'config',templates:'config',whatsapp:'config',config:'config'};
+function rotaOk(id){
+  if(id==='equipe') return souDono();
+  if(id==='conta') return !souDono();
+  if(id==='relatorio') return pode('relatorios')||pode('faturamento');
+  if(id==='bloqueios') return pode('bloquear')||podeTodos();
+  const p=ROTA_PERM[id]; return !p||pode(p);
+}
 const bsOv=(b,sid)=>((b&&b.servicos)||[]).find(x=>x.servico_id===sid);
 function sDur(b,s){ const o=bsOv(b,s.id); return (o&&o.duracao_min)||s.duracao_min; }
 function sPreco(b,s){ if(s.is_clube) return 0; const o=bsOv(b,s.id); return (o&&o.preco!=null)?Number(o.preco):Number(s.preco); }
@@ -803,26 +827,41 @@ function waBotoes(tel,vars,chaves){
 }
 
 /* ================= login / navegação ================= */
+// Dono entra com a senha do painel. Equipe entra com usuário e senha e recebe um código de sessão,
+// que fica guardado no lugar da senha (começa com "S1.").
+let LQ=localStorage.getItem('demoi_login_quem')==='equipe'?'equipe':'dono';
+function lqSet(q){ LQ=q; $$('#lQuem button').forEach(b=>b.classList.toggle('on',b.dataset.q===q)); $('#lUsuW').hidden=q!=='equipe';
+  $('#loginErr').textContent=''; try{ localStorage.setItem('demoi_login_quem',q); }catch(e){} }
+$$('#lQuem button').forEach(b=>b.onclick=()=>{ lqSet(b.dataset.q); (b.dataset.q==='equipe'?$('#lUsu'):$('#pin')).focus(); });
+lqSet(LQ);
 async function entrar(){
   const pin=$('#pin').value.trim(); const b=$('#btnEntrar'); $('#loginErr').textContent='';
+  const usu=LQ==='equipe'?$('#lUsu').value.trim().toLowerCase():'';
+  if(LQ==='equipe'&&!usu){ $('#loginErr').textContent='Digite seu usuário.'; return; }
   if(!pin){ $('#loginErr').textContent='Digite a senha.'; return; }
   ocupado(b,true,'Entrando…');
-  const r=await rpc('ag_adm_login',{p_barbearia:BARBEARIA,p_pin:pin});
+  let r, cred=pin;
+  if(LQ==='equipe'){ r=await rpc('ag_painel_entrar',{p_barbearia:BARBEARIA,p_login:usu,p_senha:pin,p_disp:DISP}); if(r&&r.ok) cred=r.token; }
+  else r=await rpc('ag_adm_login',{p_barbearia:BARBEARIA,p_pin:pin});
   ocupado(b,false);
-  if(r&&r.ok){ PIN=pin;
-    if($('#lembrar').checked){ localStorage.setItem('demoi_adm_pin',pin); sessionStorage.removeItem('demoi_adm_pin'); }
-    else { localStorage.removeItem('demoi_adm_pin'); sessionStorage.setItem('demoi_adm_pin',pin); }
-    iniciar(); }
+  if(r&&r.ok&&cred){ PIN=cred;
+    if($('#lembrar').checked){ localStorage.setItem('demoi_adm_pin',cred); sessionStorage.removeItem('demoi_adm_pin'); }
+    else { localStorage.removeItem('demoi_adm_pin'); sessionStorage.setItem('demoi_adm_pin',cred); }
+    $('#pin').value=''; iniciar(); }
   else if(r&&r.motivo==='bloqueado') $('#loginErr').textContent='Muitas tentativas erradas. Espere 15 minutos e tente de novo.';
   else if(r&&r.motivo==='rede') $('#loginErr').textContent=MOT.rede;
   else if(r&&r.motivo==='erro') $('#loginErr').textContent=msg(r);
-  else $('#loginErr').textContent='Senha incorreta.';
+  else $('#loginErr').textContent=LQ==='equipe'?'Usuário ou senha incorretos.':'Senha incorreta.';
 }
-function sair(aviso){ localStorage.removeItem('demoi_adm_pin'); sessionStorage.removeItem('demoi_adm_pin'); PIN=''; D=null; ntParar();
+function sair(aviso){ const antes=PIN;
+  // equipe: o código da sessão para de valer no servidor também
+  if(/^S1\./.test(antes)) rpc('ag_adm',{p_barbearia:BARBEARIA,p_pin:antes,p_acao:'sair',p_dados:{}}).catch(()=>{});
+  localStorage.removeItem('demoi_adm_pin'); sessionStorage.removeItem('demoi_adm_pin'); PIN=''; D=null; ntParar();
   MODAIS.slice().forEach(m=>m.fechar()); const f=$('#fabs'); if(f) f.remove();
   $('#app').hidden=true; $('#login').hidden=false; $('#pin').value=''; $('#loginErr').textContent=aviso||''; }
 $('#btnEntrar').onclick=entrar;
 $('#pin').addEventListener('keydown',e=>{ if(e.key==='Enter') entrar(); });
+$('#lUsu').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#pin').focus(); });
 
 const ROTAS=[
   {g:'Dia a dia'},
@@ -837,14 +876,18 @@ const ROTAS=[
   {id:'servicos',t:'Serviços',i:'scis'},
   {id:'produtos',t:'Produtos',i:'bag'},
   {id:'profissionais',t:'Profissionais',i:'user'},
+  {id:'equipe',t:'Equipe e acessos',i:'users'},
   {id:'funcionamento',t:'Funcionamento',i:'clock'},
   {id:'bloqueios',t:'Horários bloqueados',i:'lock'},
   {id:'templates',t:'Mensagens',i:'msg'},
   {id:'whatsapp',t:'WhatsApp automático',i:'wa'},
   {id:'config',t:'Configurações',i:'cfg'},
+  {g:'Conta'},
+  {id:'conta',t:'Minha conta',i:'user'},
 ];
 function montarMenu(){
-  $('#nav').innerHTML=ROTAS.map(r=>r.g?'<div class="grp">'+r.g+'</div>':'<a href="#'+r.id+'" data-r="'+r.id+'">'+ico(r.i)+esc(r.t)+'</a>').join('')+
+  const vis=ROTAS.filter(r=>r.g||rotaOk(r.id)), lst=vis.filter((r,i)=>!r.g||(vis[i+1]&&!vis[i+1].g));
+  $('#nav').innerHTML=lst.map(r=>r.g?'<div class="grp">'+r.g+'</div>':'<a href="#'+r.id+'" data-r="'+r.id+'">'+ico(r.i)+esc(r.t)+'</a>').join('')+
     '<div class="grp">Links</div><a href="'+SITE_URL+'" target="_blank" rel="noopener">'+ico('globe')+'Site de agendamento</a><a href="#" id="lnkSair">'+ico('out')+'Sair</a>';
   $('#lnkSair').onclick=e=>{ e.preventDefault(); sair(); };
   $('#btnMenu').innerHTML=ico('menu');
@@ -852,7 +895,7 @@ function montarMenu(){
   $('#btnNotif').onclick=ntAbrirLista;
   $('#btnMenu').onclick=()=>{ $('#menu').classList.add('on'); $('#scrim').classList.add('on'); };
   $('#scrim').onclick=fecharMenu;
-  $('#nav a[data-r="clube"]').addEventListener('click',()=>{ if(rotaAtual==='clube'&&CB.ver){ CB.ver=null; fecharMenu(); VIEWS.clube(); } });
+  const lnkClube=$('#nav a[data-r="clube"]'); if(lnkClube) lnkClube.addEventListener('click',()=>{ if(rotaAtual==='clube'&&CB.ver){ CB.ver=null; fecharMenu(); VIEWS.clube(); } });
 }
 function fecharMenu(){ $('#menu').classList.remove('on'); $('#scrim').classList.remove('on'); }
 const VIEWS={};
@@ -860,7 +903,7 @@ let rotaAtual='';
 function refazer(id){ if(rotaAtual===id&&VIEWS[id]) VIEWS[id](); } // só redesenha se a pessoa ainda está nessa tela
 function rota(){
   const id=(location.hash||'#agenda').slice(1);
-  const r=ROTAS.find(x=>x.id===id)||ROTAS[1];
+  const r=ROTAS.find(x=>x.id===id&&rotaOk(x.id))||ROTAS[1];
   if(r.id==='clube'&&rotaAtual!=='clube'){ CB.ver=CB.abrir||null; CB.abrir=null; }
   rotaAtual=r.id; document.body.dataset.rota=r.id; fecharMenu();
   $$('#nav a[data-r]').forEach(a=>a.classList.toggle('on',a.dataset.r===r.id));
@@ -874,6 +917,7 @@ async function iniciar(){
   $('#login').hidden=true; $('#app').hidden=false; $('#main').innerHTML=spin;
   montarMenu();
   if(!(await carregarDados())){ if(PIN) $('#main').innerHTML=vazio('Não consegui carregar os dados.<br><br><button class="btn sm" id="btnTenta">Tentar de novo</button>'); const t=$('#btnTenta'); if(t) t.onclick=iniciar; return; }
+  montarMenu();   // de novo, agora sabendo quem entrou (o menu mostra só o que a pessoa pode usar)
   rota();
   ntIniciar();
 }
@@ -887,8 +931,9 @@ const AG={data:null,barb:null,dia:null};
 VIEWS.agenda=function(){
   if(!AG.data) AG.data=hojeSP();
   if(!AG.barb||(AG.barb!=='todos'&&!barb(AG.barb))) AG.barb=(window.innerWidth>=980?'todos':((barbAtivos()[0]||{}).id||'todos'));
+  if(!podeTodos()) AG.barb=(barbAtivos()[0]||{}).id||'todos';
   topBtn(ico('ref'),()=>carregarDia());
-  fab([[ico('zap')+'Encaixe',()=>formAgendar({encaixe:true,data:AG.data,barbeiro_id:AG.barb!=='todos'?AG.barb:null}),'sec','fabEnc'],
+  if(pode('agendar')) fab([[ico('zap')+'Encaixe',()=>formAgendar({encaixe:true,data:AG.data,barbeiro_id:AG.barb!=='todos'?AG.barb:null}),'sec','fabEnc'],
        [ico('plus')+'Agendar',()=>formAgendar({data:AG.data,barbeiro_id:AG.barb!=='todos'?AG.barb:null}),'','fabAg']]);
   $('#main').innerHTML='<div class="dbar"><button class="icobtn" id="dPrev" aria-label="Dia anterior">'+ico('l')+'</button><div class="dlab" id="dLab"></div><button class="icobtn" id="dNext" aria-label="Próximo dia">'+ico('r')+'</button><button class="btn sec sm" id="dHoje">Hoje</button></div>'+
     '<div class="chips" id="chips"></div><div class="resumo" id="resumo"></div><div id="agCols">'+spin+'</div>';
@@ -912,7 +957,7 @@ async function carregarDia(){
   AG.dia=r; desenharAgenda();
 }
 function desenharChips(){
-  $('#chips').innerHTML='<button class="chipb'+(AG.barb==='todos'?' on':'')+'" data-b="todos"><div class="av" style="width:50px;height:50px">'+ico('users')+'</div><span>Todos</span></button>'+
+  $('#chips').innerHTML=(podeTodos()?'<button class="chipb'+(AG.barb==='todos'?' on':'')+'" data-b="todos"><div class="av" style="width:50px;height:50px">'+ico('users')+'</div><span>Todos</span></button>':'')+
     barbAtivos().map(b=>'<button class="chipb'+(AG.barb===b.id?' on':'')+'" data-b="'+b.id+'">'+avatar(b,50)+'<span>'+esc(bnome(b))+'</span></button>').join('');
   $$('#chips .chipb').forEach(c=>c.onclick=()=>{ AG.barb=c.dataset.b; desenharChips(); desenharAgenda(); });
 }
@@ -928,10 +973,10 @@ function desenharAgenda(){
     (rs.faltas?stt('y',rs.faltas,rs.faltas===1?'falta':'faltas'):'')+(rs.cancelados?stt('',rs.cancelados,rs.cancelados===1?'cancelado':'cancelados'):'')+stt('',brl(rs.faturado),'recebido');
   let lista=AG.barb==='todos'?barbAtivos():[barb(AG.barb)].filter(Boolean);
   if(AG.barb==='todos') r.agendamentos.forEach(a=>{ if(naAgenda(a)&&!lista.find(b=>b.id===a.barbeiro_id)){ const b=barb(a.barbeiro_id); if(b) lista.push(b); } });
-  if(!lista.length){ $('#agCols').innerHTML=vazio('Nenhum profissional ativo. Cadastre em Profissionais.'); return; }
+  if(!lista.length){ $('#agCols').innerHTML=vazio(souDono()||podeTodos()?'Nenhum profissional ativo. Cadastre em Profissionais.':'Seu acesso não está ligado a um profissional. Peça ao dono para ligar em Equipe e acessos.'); return; }
   const cnt=b=>{ const v=r.agendamentos.filter(a=>a.barbeiro_id===b.id&&vale(a)); const c=v.filter(a=>a.is_clube).length;
     return '<span class="cnt" title="Clube e avulsos do dia"><i class="cl">'+ico('star')+c+'</i><i class="avu">'+(v.length-c)+' avulso'+(v.length-c===1?'':'s')+'</i></span>'; };
-  $('#agCols').innerHTML='<div class="dica">'+ico('move')+(matchMedia('(pointer:coarse)').matches?'Segure um horário e arraste para remarcar':'Arraste um horário para outra hora ou outro profissional')+'</div>'+
+  $('#agCols').innerHTML='<div class="dica">'+ico('move')+(matchMedia('(pointer:coarse)').matches?'Segure um horário e arraste para remarcar':'Arraste um horário para outra hora'+(podeTodos()?' ou outro profissional':''))+'</div>'+
     '<div class="cols'+(lista.length===1?' um':'')+'">'+lista.map(b=>'<div class="colb"><div class="colh">'+avatar(b,32)+'<span class="cn">'+esc(bnome(b))+'</span>'+cnt(b)+'</div>'+colunaHTML(b,r)+'</div>').join('')+'</div>';
   $$('#agCols [data-ag]').forEach(el=>el.onclick=()=>{ if(DR.sup) return; abrirAg(r.agendamentos.find(a=>a.id===el.dataset.ag)); });
   ligarArrasto();
@@ -997,6 +1042,7 @@ function evHTML(a){
     '<div class="sv">'+esc(svResumo(a))+'</div>'+(ob?'<div class="ob">'+esc(ob)+'</div>':'')+(tags?'<div class="tl">'+tags+'</div>':'')+'</div><div class="pr">'+(p>0?brl(p):'')+'</div></div>';
 }
 function acaoLivre(bid,hora){
+  if(!pode('agendar')&&!pode('bloquear')) return;
   const b=barb(bid), passo=Math.max(5,+(D.config&&D.config.passo_min)||15), ini=t2m(hora);
   const fech=t2m((D.config&&D.config.fechamento)||'19:00');
   const fimTrab=Math.max(0,...((b&&b.horarios)||[]).filter(h=>h.dow===dowOf(AG.data)).map(h=>t2m(h.fim)));
@@ -1013,6 +1059,8 @@ function acaoLivre(bid,hora){
   const E=s=>$(s,m.el);
   const rot=()=>{ const f=E('#aAte').value; E('#aBq').innerHTML=ico('lock')+'Bloquear das '+hora+' às '+f+' ('+dur(t2m(f)-ini)+')'; };
   E('#aAte').onchange=rot; rot();
+  if(!pode('agendar')) E('#aAg').hidden=true;
+  if(!pode('bloquear')){ E('.qb').hidden=true; E('#aDia').hidden=true; }
   E('#aAg').onclick=()=>{ m.fechar(); formAgendar({barbeiro_id:bid,data:AG.data,inicio:hora}); };
   E('#aDia').onclick=()=>{ m.fechar(); formBloqueio({barbeiro_id:bid,data:AG.data,diaInteiro:true,motivo:'Folga'}); };
   E('#aBq').onclick=async()=>{
@@ -1181,6 +1229,11 @@ function abrirAg(a){
   adm('wa_ag',{id:a.id}).then(r=>{ const el=$('#agWa',m.el); if(!el||!r||!r.ok) return; el.innerHTML=waAgHTML(r);
     const b=$('#agWaVisto',el); if(b) b.onclick=async()=>{ const x=await adm('wa_resposta_vista',{agendamento_id:a.id}); if(x.ok){ b.remove(); toast('Pedido marcado como resolvido.','ok'); if(rotaAtual==='agenda') carregarDia(); } else toast(msg(x),'er'); };
   }).catch(()=>{});
+  // equipe: some o botão do que o acesso não permite (o servidor também confere)
+  const ed=pode('agendar')||pode('finalizar');
+  const PA={cli:ed,srv:ed,obs:ed,baixa:pode('clube'),cob:pode('clube'),fin:pode('finalizar'),desf:pode('finalizar'),
+    rem:pode('remarcar'),falta:pode('remarcar'),canc:pode('remarcar'),reat:pode('remarcar')};
+  Object.keys(PA).forEach(k=>{ if(!PA[k]) $$('[data-a="'+k+'"]',m.el).forEach(el=>el.remove()); });
   const act=(k,fn)=>{ const el=$('[data-a="'+k+'"]',m.el); if(el) el.onclick=fn; };
   const recarregar=()=>{ m.fechar(); if(rotaAtual==='agenda') carregarDia(); };
   act('cli',()=>editarCliAg(a,m));
@@ -1444,6 +1497,7 @@ function remarcar(a){
 /* ---------- arrastar agendamento: mouse arrasta; no celular, segura e arrasta ---------- */
 const DR={on:false,sup:false};
 function ligarArrasto(){
+  if(!pode('remarcar')) return;
   $$('#agCols .ev.conf[data-ag]').forEach(el=>{
     el.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'&&e.button===0) arrastoMouse(e,el); });
     el.addEventListener('touchstart',e=>arrastoToque(e,el),{passive:true});
@@ -1597,7 +1651,7 @@ async function moverAg(a,bid,hora){
 function formBloqueio(p){
   p=p||{};
   const m=modal('Bloquear horário',
-    '<label class="lbl">Profissional</label><select class="inp" id="kB"><option value="">Todos os profissionais</option>'+barbAtivos().map(b=>'<option value="'+b.id+'"'+(b.id===p.barbeiro_id?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'</select>'+
+    '<label class="lbl">Profissional</label><select class="inp" id="kB">'+(pode('config')?'<option value="">Todos os profissionais</option>':'')+barbAtivos().map(b=>'<option value="'+b.id+'"'+(b.id===p.barbeiro_id?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'</select>'+
     '<div class="row2"><div><label class="lbl">De</label><input class="inp" type="date" id="kD" value="'+(p.data||hojeSP())+'"></div><div><label class="lbl">Até (opcional)</label><input class="inp" type="date" id="kA" value=""></div></div>'+
     '<label class="chk"><input type="checkbox" id="kDia"'+(p.diaInteiro?' checked':'')+'> Dia inteiro (folga)</label>'+
     '<div class="row2" id="kHoras"'+(p.diaInteiro?' hidden':'')+'><div><label class="lbl">Início</label><input class="inp" type="time" step="300" id="kI" value="'+(p.inicio||'12:00')+'"></div><div><label class="lbl">Fim</label><input class="inp" type="time" step="300" id="kF" value="'+(p.fim||'13:00')+'"></div></div>'+
@@ -2363,13 +2417,14 @@ VIEWS.relatorio=async function(){
   const per={mes:[h.slice(0,8)+'01',h],ant:[iso(new Date(y,mo-1,1)),iso(new Date(y,mo,0))],sem:[addD(h,-6),h],hoje:[h,h]};
   $('#main').innerHTML='<div class="bar"><div class="seg" id="rP"><button data-p="mes">Este mês</button><button data-p="ant">Mês passado</button><button data-p="sem">7 dias</button><button data-p="hoje">Hoje</button></div></div>'+
     '<div class="bar"><input class="inp" type="date" id="rDe" value="'+RL.de+'"><span class="muted">até</span><input class="inp" type="date" id="rAte" value="'+RL.ate+'">'+
-    '<input class="inp grow" id="rCl" inputmode="decimal" placeholder="Valor do clube no período (opcional)" value="'+esc(RL.clube)+'"><button class="btn sm" id="rGo">Calcular</button></div><div id="rC">'+spin+'</div>';
+    (pode('relatorios')?'<input class="inp grow" id="rCl" inputmode="decimal" placeholder="Valor do clube no período (opcional)" value="'+esc(RL.clube)+'">':'')+'<button class="btn sm" id="rGo">Calcular</button></div><div id="rC">'+spin+'</div>';
   $$('#rP button').forEach(b=>{ b.classList.toggle('on',per[b.dataset.p][0]===RL.de&&per[b.dataset.p][1]===RL.ate); b.onclick=()=>{ [RL.de,RL.ate]=per[b.dataset.p]; VIEWS.relatorio(); }; });
-  $('#rGo').onclick=()=>{ RL.de=$('#rDe').value; RL.ate=$('#rAte').value; RL.clube=$('#rCl').value; VIEWS.relatorio(); };
+  $('#rGo').onclick=()=>{ RL.de=$('#rDe').value; RL.ate=$('#rAte').value; RL.clube=($('#rCl')||{}).value||''; VIEWS.relatorio(); };
   const dados={de:RL.de,ate:RL.ate}; const cv=numIn(RL.clube); if(cv!=null) dados.clube_recebido=cv;
   const r=await adm('relatorio',dados);
   if(rotaAtual!=='relatorio'||!$('#rC')) return;
   if(!r.ok){ $('#rC').innerHTML=vazio(esc(msg(r))); return; }
+  if(r.proprio){ $('#rC').innerHTML=relProprio(r); return; }
   const c=r.clube||{}, k=r.contagem||{};
   let x='<div class="kpis"><div class="kpi dest"><div class="k">Faturamento bruto</div><div class="v">'+brl(r.bruto)+'</div><div class="s">serviços + produtos + clube</div></div>'+
     '<div class="kpi"><div class="k">Serviços avulsos</div><div class="v">'+brl(r.servicos)+'</div></div><div class="kpi"><div class="k">Produtos</div><div class="v">'+brl(r.produtos)+'</div></div>'+
@@ -2390,6 +2445,16 @@ VIEWS.relatorio=async function(){
   $('#rCp').onclick=()=>copiar(resumoTexto(r));
   $('#rCsv').onclick=()=>baixar('relatorio-demoi-'+r.de+'-a-'+r.ate+'.csv',csvRel(r));
 };
+// relatório de quem é da equipe e não vê os números da casa: só o dele
+function relProprio(r){
+  const b=(r.barbeiros||[])[0];
+  if(!b) return vazio('Nenhum atendimento seu no período.');
+  const kp=(k,v,s,cls)=>'<div class="kpi'+(cls?' '+cls:'')+'"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';
+  return '<div class="kpis">'+kp('Total a receber',brl(b.total_comissao),'de '+ddmmyy(r.de)+' a '+ddmmyy(r.ate),'dest')+kp('Atendimentos',b.atendimentos)+
+    kp('Serviços avulsos',brl(b.servicos),'sua comissão '+brl(b.comissao_servicos))+kp('Produtos',brl(b.produtos),'sua comissão '+brl(b.comissao_produtos))+
+    kp('Horas de clube',vbr(b.horas_clube)+' h','sua comissão '+brl(b.comissao_clube))+'</div>'+
+    '<div class="hint">A parte do clube depende do valor do clube no período, que o dono lança. Pode mudar até o fechamento do mês.</div>';
+}
 function resumoTexto(r){
   const c=r.clube||{};
   let t='*Relatório Demôi* '+ddmmyy(r.de)+' a '+ddmmyy(r.ate)+'\n\nBruto: '+brl(r.bruto)+'\nServiços: '+brl(r.servicos)+'\nProdutos: '+brl(r.produtos)+'\nClube: '+brl(c.usado)+' ('+vbr(c.horas)+' h · '+brl(c.valor_hora)+'/h)\nComissões: '+brl(r.comissoes)+'\nTaxas: '+brl(r.taxas)+'\nFica pra casa: '+brl(r.casa)+'\n\n*Comissões*\n';
@@ -3046,8 +3111,8 @@ VIEWS.config=function(){
     '<div class="card"><h3>Formas de pagamento e taxas</h3><div id="gFp" class="list"></div><button class="btn ghost sm" id="gFpAdd" style="margin-top:4px">'+ico('plus')+'Nova forma</button>'+
       '<div class="hint">Confira as taxas da sua maquininha. A taxa entra no relatório e no caixa.</div></div>'+
     cardAvisos()+
-    '<div class="card"><h3>Senha do painel</h3><div class="row2">'+f('sA','Senha atual','','type="password" autocomplete="current-password"')+f('sN','Nova senha (mín. 8)','','type="password" autocomplete="new-password"')+'</div>'+
-      '<div class="err" id="sE"></div><div class="acts"><button class="btn sec w" id="sOk">Trocar senha</button></div></div>'+
+    (souDono()?'<div class="card"><h3>Senha do painel</h3><div class="row2">'+f('sA','Senha atual','','type="password" autocomplete="current-password"')+f('sN','Nova senha (mín. 8)','','type="password" autocomplete="new-password"')+'</div>'+
+      '<div class="err" id="sE"></div><div class="acts"><button class="btn sec w" id="sOk">Trocar senha</button></div></div>':'')+
     '<div class="card"><h3>Links</h3><div class="kv"><span>Site de agendamento</span><span><a href="'+SITE_URL+'" target="_blank" rel="noopener">'+SITE_URL.replace('https://','')+'</a></span></div>'+
       '<div class="acts"><button class="btn sec" id="gCp">'+ico('copy')+'Copiar link do site</button><button class="btn red-o" id="gSair">'+ico('out')+'Sair deste aparelho</button></div></div>';
   $('#gFp').innerHTML=D.formas.map(x=>'<div class="it" data-f="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.nome)+(x.ativo?'':' <span class="tag cin">Inativa</span>')+'</div><div class="t2">Taxa '+vbr(x.taxa_pct)+'%</div></div></div>').join('');
@@ -3066,13 +3131,101 @@ VIEWS.config=function(){
       clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),instagram:v('gIg').trim(),whatsapp:v('gWa').trim()});
     if(r.ok){ toast('Configurações salvas.','ok'); await carregarDados(); refazer('config'); } else $('#gE').textContent=msg(r);
   };
-  $('#sOk').onclick=async()=>{
+  if($('#sOk')) $('#sOk').onclick=async()=>{
     const atual=$('#sA').value, nova=$('#sN').value.trim(); $('#sE').textContent='';
     if(nova.length<8){ $('#sE').textContent=MOT.curta; return; }
     const r=await rpc('ag_adm_trocar_senha',{p_barbearia:BARBEARIA,p_pin:atual,p_nova:nova});
     if(r&&r.ok){ PIN=nova; if(localStorage.getItem('demoi_adm_pin')) localStorage.setItem('demoi_adm_pin',nova); else sessionStorage.setItem('demoi_adm_pin',nova); $('#sA').value=''; $('#sN').value=''; toast('Senha trocada. Nos outros aparelhos, entre com a nova senha.','ok'); }
     else $('#sE').textContent=r&&r.motivo==='senha'?'A senha atual não confere.':msg(r);
   };
+};
+/* =====================================================================
+   EQUIPE E ACESSOS (só o dono) e MINHA CONTA (equipe)
+   ===================================================================== */
+const PERMS=[
+  ['agenda_todos','Ver e mexer na agenda de todos','Sem isso, vê e mexe só na agenda dele.'],
+  ['agendar','Marcar horários e editar a comanda',''],
+  ['remarcar','Remarcar, cancelar e marcar falta',''],
+  ['bloquear','Bloquear e desbloquear horários',''],
+  ['finalizar','Finalizar a comanda e receber',''],
+  ['faturamento','Ver o próprio faturamento e a comissão',''],
+  ['clientes','Clientes (lista, telefone e histórico)',''],
+  ['fila','Fila de espera',''],
+  ['clube','Clube (assinantes e cobranças)',''],
+  ['caixa','Caixa e vendas',''],
+  ['relatorios','Relatório da barbearia (todos os números)',''],
+  ['config','Configurações, serviços, preços, horários e WhatsApp','Quase tudo do dono. A equipe e a senha do dono ficam só com você.'],
+];
+const EQ={itens:[],padrao:{}};
+function quandoAcesso(t){ return t?ddmm(t.slice(0,10))+' às '+t.slice(11,16):''; }
+VIEWS.equipe=async function(){
+  if(!souDono()){ $('#main').innerHTML=vazio('Só o dono vê esta tela.'); return; }
+  fab([[ico('plus')+'Novo acesso',()=>editarUsuario(null),'','fabEq']]);
+  $('#main').innerHTML=spin;
+  const r=await adm('equipe');
+  if(rotaAtual!=='equipe') return;
+  if(!r.ok){ $('#main').innerHTML=vazio(esc(msg(r))); return; }
+  EQ.itens=r.itens||[]; EQ.padrao=r.padrao||{};
+  $('#main').innerHTML='<div class="card"><h3>Como funciona</h3><p class="muted" style="margin:0">Cada pessoa entra com o usuário e a senha que você criar aqui, tocando em <b>Equipe</b> na tela de entrada. Você escolhe o que cada uma pode ver e fazer. O que mudar aqui vale na hora.</p>'+
+    '<div class="acts"><button class="btn sec" id="eqCp">'+ico('copy')+'Copiar link do painel</button></div></div>'+
+    (EQ.itens.length?'<div class="list">'+EQ.itens.map(u=>{ const b=u.barbeiro_id&&barb(u.barbeiro_id); const n=PERMS.filter(p=>u.perms&&u.perms[p[0]]).length;
+      return '<div class="it" data-u="'+u.id+'">'+(b?avatar(b,40):'<div class="av" style="width:40px;height:40px">'+ico('user')+'</div>')+'<div class="mn"><div class="t1">'+esc(u.nome)+(u.ativo?'':' <span class="tag cin">Desligado</span>')+'</div>'+
+        '<div class="t2">usuário <b>'+esc(u.login)+'</b> · '+n+' de '+PERMS.length+' permissões · '+(u.ultimo_acesso?'último acesso '+quandoAcesso(u.ultimo_acesso):'ainda não entrou')+(u.aparelhos?' · '+u.aparelhos+' aparelho'+(u.aparelhos>1?'s':''):'')+'</div></div></div>'; }).join('')+'</div>'
+      :vazio('Ninguém da equipe tem acesso ainda.<br>Toque em <b>Novo acesso</b> para criar o primeiro.'));
+  $('#eqCp').onclick=()=>copiar(location.origin+location.pathname);
+  $$('#main [data-u]').forEach(el=>el.onclick=()=>editarUsuario(EQ.itens.find(u=>u.id===el.dataset.u)));
+};
+function editarUsuario(u){
+  const novo=!u; u=u||{ativo:true,perms:Object.assign({},EQ.padrao)};
+  const livres=D.barbeiros.filter(b=>(b.ativo&&!EQ.itens.some(x=>x.barbeiro_id===b.id))||b.id===u.barbeiro_id);
+  const m=modal(novo?'Novo acesso':'Acesso de '+u.nome,
+    '<label class="lbl" for="uB">Profissional</label><select class="inp" id="uB"><option value="">Ninguém (recepção, gerente)</option>'+livres.map(b=>'<option value="'+b.id+'"'+(b.id===u.barbeiro_id?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'</select>'+
+    '<label class="lbl" for="uN">Nome</label><input class="inp" id="uN" value="'+esc(u.nome||'')+'" autocomplete="off">'+
+    '<div class="row2"><div><label class="lbl" for="uL">Usuário</label><input class="inp" id="uL" value="'+esc(u.login||'')+'" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ex.: saulo"></div>'+
+    '<div><label class="lbl" for="uS">'+(novo?'Senha (mín. 6)':'Nova senha')+'</label><input class="inp" id="uS" type="text" autocomplete="off" placeholder="'+(novo?'':'deixe vazio para manter')+'"></div></div>'+
+    '<div class="hint">Passe o usuário e a senha para a pessoa. Ela pode trocar a senha depois, em Minha conta. Senha nova desconecta os aparelhos dela.</div>'+
+    '<h3 style="margin:16px 0 6px">O que pode fazer</h3><div class="perms">'+PERMS.map(([k,t,h])=>'<label class="chk"><input type="checkbox" data-p="'+k+'"'+(u.perms&&u.perms[k]?' checked':'')+'> <span>'+esc(t)+(h?'<small class="muted" style="display:block">'+esc(h)+'</small>':'')+'</span></label>').join('')+'</div>'+
+    '<label class="chk" style="margin-top:10px"><input type="checkbox" id="uA"'+(u.ativo!==false?' checked':'')+'> Acesso ligado</label>'+
+    '<div class="err" id="uE"></div><div class="acts"><button class="btn w" id="uOk">Salvar</button></div>'+
+    (novo?'':'<div class="acts"><button class="btn sec" id="uDc">'+ico('out')+'Desconectar aparelhos</button><button class="btn red-o" id="uRm">'+ico('trash')+'Remover acesso</button></div>'));
+  const E=x=>$(x,m.el);
+  E('#uB').onchange=()=>{ const b=barb(E('#uB').value); if(!b) return;
+    if(!E('#uN').value.trim()) E('#uN').value=bnome(b);
+    if(!E('#uL').value.trim()) E('#uL').value=bnome(b).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9._-]/g,'').slice(0,30); };
+  E('#uL').oninput=e=>{ e.target.value=e.target.value.toLowerCase().replace(/\s/g,''); };
+  E('#uOk').onclick=async()=>{
+    const perms={}; $$('[data-p]',m.el).forEach(c=>perms[c.dataset.p]=c.checked);
+    const dados={id:u.id||null,nome:E('#uN').value.trim(),login:E('#uL').value.trim(),senha:E('#uS').value.trim(),barbeiro_id:E('#uB').value||null,ativo:E('#uA').checked,perms};
+    E('#uE').textContent='';
+    if(!dados.nome){ E('#uE').textContent=MOT.nome; return; }
+    if(!/^[a-z0-9._-]{3,30}$/.test(dados.login)){ E('#uE').textContent=MOT.login; return; }
+    if((novo||dados.senha)&&dados.senha.length<6){ E('#uE').textContent=MOT.senha_curta; return; }
+    const b=E('#uOk'); ocupado(b,true,'Salvando…'); const r=await adm('usuario_salvar',dados); ocupado(b,false);
+    if(r.ok){ toast(novo?'Acesso criado. Passe o usuário e a senha para '+dados.nome+'.':'Acesso salvo.','ok'); m.fechar(); refazer('equipe'); }
+    else E('#uE').textContent=msg(r);
+  };
+  if(!novo){
+    E('#uDc').onclick=async()=>{ if(!(await confirmar('Desconectar todos os aparelhos de <b>'+esc(u.nome)+'</b>?<br><span class="muted">Ele entra de novo com o usuário e a senha.</span>',[{v:true,t:'Desconectar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+      const r=await adm('usuario_desconectar',{id:u.id}); if(r.ok){ toast('Aparelhos desconectados.','ok'); m.fechar(); refazer('equipe'); } else toast(msg(r),'er'); };
+    E('#uRm').onclick=async()=>{ if(!(await confirmar('Remover o acesso de <b>'+esc(u.nome)+'</b>?<br><span class="muted">Os horários e as comandas continuam. Só o login some.</span>',[{v:true,t:'Remover'},{v:false,t:'Voltar',c:'sec'}]))) return;
+      const r=await adm('usuario_remover',{id:u.id}); if(r.ok){ toast('Acesso removido.','ok'); m.fechar(); refazer('equipe'); } else toast(msg(r),'er'); };
+  }
+}
+VIEWS.conta=function(){
+  const eu=(D&&D.eu)||{}; const b=eu.barbeiro_id&&barb(eu.barbeiro_id);
+  const lista=PERMS.filter(p=>eu.perms&&eu.perms[p[0]]).map(p=>'<li>'+esc(p[1])+'</li>').join('');
+  $('#main').innerHTML='<div class="card"><h3>'+esc(eu.nome||'Minha conta')+'</h3>'+(b?'<p class="muted" style="margin:0 0 8px">Profissional: '+esc(bnome(b))+'</p>':'')+
+    '<div class="muted">O que você pode fazer:</div><ul class="plist">'+(lista||'<li>Ver a sua agenda</li>')+'</ul><div class="hint">Quem muda isso é o dono, em Equipe e acessos.</div></div>'+
+    '<div class="card"><h3>Trocar minha senha</h3><div class="row2"><div><label class="lbl" for="cA">Senha atual</label><input class="inp" id="cA" type="password" autocomplete="current-password"></div>'+
+    '<div><label class="lbl" for="cN">Nova senha (mín. 6)</label><input class="inp" id="cN" type="password" autocomplete="new-password"></div></div>'+
+    '<div class="err" id="cE"></div><div class="acts"><button class="btn sec w" id="cOk">Trocar senha</button></div></div>'+
+    '<div class="card"><div class="acts"><button class="btn red-o" id="cSair">'+ico('out')+'Sair deste aparelho</button></div></div>';
+  $('#cSair').onclick=()=>sair();
+  $('#cOk').onclick=async()=>{ const atual=$('#cA').value, nova=$('#cN').value.trim(); $('#cE').textContent='';
+    if(nova.length<6){ $('#cE').textContent=MOT.senha_curta; return; }
+    const bt=$('#cOk'); ocupado(bt,true,'Trocando…'); const r=await adm('minha_senha',{atual,nova}); ocupado(bt,false);
+    if(r.ok){ $('#cA').value=''; $('#cN').value=''; toast('Senha trocada. Nos outros aparelhos, entre de novo com a senha nova.','ok'); }
+    else $('#cE').textContent=msg(r); };
 };
 function editarForma(x){
   x=x||{ativo:true,taxa_pct:0};

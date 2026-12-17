@@ -1088,6 +1088,87 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
     }
     await ctx.close();
   }
+  // ===== acesso da equipe (018): o dono cria, o barbeiro entra e vê só o que pode =====
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: +(process.env.DPR || 1) });
+    page = await ctx.newPage(); page.setDefaultTimeout(8000);
+    page.on('pageerror', e => erros.push('equipe pageerror: ' + e.message));
+    page.on('console', c => { if (c.type() === 'error') erros.push('equipe console: ' + c.text()); });
+    page.on('dialog', d => d.dismiss());
+    await m.rotear(page); await m.servir(page, HOST, ARQ);
+    await page.goto(HOST);
+    await passo('equipe: dono cria o acesso do Davi pela tela Equipe e acessos', async () => {
+      await page.fill('#pin', PIN); await page.click('#btnEntrar'); await page.waitForSelector('#app:not([hidden]) .dbar');
+      await page.goto(HOST + '#equipe'); await page.waitForSelector('#eqCp');
+      await page.click('#fabEq'); await page.waitForSelector('#uB');
+      await page.selectOption('#uB', DAVI);
+      if ((await page.inputValue('#uN')) !== 'Davi' || (await page.inputValue('#uL')) !== 'davi') throw new Error('não preencheu nome e usuário');
+      const marcadas = await page.$$eval('.ov [data-p]', els => els.filter(e => e.checked).map(e => e.dataset.p).sort().join(','));
+      if (marcadas !== 'agendar,bloquear,faturamento,finalizar,remarcar') throw new Error('permissões padrão: ' + marcadas);
+      await page.fill('#uS', 'tesoura1');
+      await page.click('#uOk'); await toast(/Acesso criado/);
+      await page.waitForSelector('#main [data-u]');
+    });
+    await passo('equipe: Davi entra pela aba Equipe e o menu mostra só o que ele pode', async () => {
+      await page.goto(HOST + '#config'); await page.click('#gSair'); await page.waitForSelector('#login:not([hidden])');
+      await page.click('#lQuem [data-q="equipe"]'); await page.waitForSelector('#lUsu', { state: 'visible' });
+      await page.fill('#lUsu', 'Davi'); await page.fill('#pin', 'errada99'); await page.click('#btnEntrar');
+      await page.waitForFunction(() => /incorretos/.test(document.querySelector('#loginErr').textContent));
+      await page.fill('#pin', 'tesoura1'); await page.click('#btnEntrar');
+      await page.waitForSelector('#app:not([hidden]) .dbar');
+      const tok = await page.evaluate(() => localStorage.getItem('demoi_adm_pin'));
+      if (!/^S1\./.test(tok)) throw new Error('não guardou o código da sessão');
+      const menu = await page.$$eval('#nav a[data-r]', els => els.map(e => e.dataset.r));
+      if (menu.join(',') !== 'agenda,relatorio,bloqueios,conta') throw new Error('menu: ' + menu.join(','));
+    });
+    await passo('equipe: a agenda do Davi mostra só a coluna dele, sem "Todos"', async () => {
+      await setData('#dPick', DIA); await page.waitForSelector('#agCols .colb');
+      await page.waitForFunction(d => typeof AG !== 'undefined' && AG.dia && AG.dia.data === d, DIA);
+      const cols = await page.$$eval('#agCols .colb .cn', els => els.map(e => e.textContent.trim()));
+      if (cols.join(',') !== 'Davi') throw new Error('colunas: ' + cols.join(','));
+      if (await page.$('#chips [data-b="todos"]')) throw new Error('o botão Todos apareceu');
+      const outros = await page.evaluate(d => AG.dia.agendamentos.filter(a => a.barbeiro_id !== d).length, DAVI);
+      if (outros) throw new Error(outros + ' horários de outros profissionais chegaram ao painel');
+      await page.screenshot({ path: OUT + 'admin-agenda-equipe.png' });
+    });
+    await passo('equipe: Davi não abre Configurações nem Clube pelo endereço', async () => {
+      for (const r of ['config', 'clube', 'equipe']){
+        await page.goto(HOST + '#' + r); await espera(250);
+        if ((await page.evaluate(() => document.body.dataset.rota)) !== 'agenda') throw new Error('abriu ' + r);
+      }
+    });
+    await passo('equipe: relatório do Davi mostra só o faturamento dele', async () => {
+      await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rC .kpis, #rC .empty');
+      if (await page.$('#rCl')) throw new Error('o campo do valor do clube apareceu');
+      const t = await page.textContent('#rC'); if (/Fica pra casa|Faturamento bruto|Formas de pagamento/.test(t)) throw new Error('mostrou números da casa');
+    });
+    await passo('equipe: Minha conta troca a senha', async () => {
+      await page.goto(HOST + '#conta'); await page.waitForSelector('#cOk');
+      await page.fill('#cA', 'errada'); await page.fill('#cN', 'navalha2'); await page.click('#cOk');
+      await page.waitForFunction(() => /não confere/.test(document.querySelector('#cE').textContent));
+      await page.fill('#cA', 'tesoura1'); await page.click('#cOk'); await toast(/Senha trocada/);
+      await page.screenshot({ path: OUT + 'admin-conta-equipe.png' });
+    });
+    await passo('equipe: sair encerra a sessão no servidor', async () => {
+      const tok = await page.evaluate(() => localStorage.getItem('demoi_adm_pin'));
+      await page.click('#cSair'); await page.waitForSelector('#login:not([hidden])');
+      let n = 1; for (let i = 0; i < 20 && n; i++){ await espera(150); n = (await q("select count(*)::int n from ag_sessoes where token_hash = encode(extensions.digest($1,'sha256'),'hex')", [tok]))[0].n; }
+      if (n) throw new Error('a sessão continuou valendo');
+    });
+    await passo('equipe: dono volta pela aba Dono, vê Equipe e acessos e remove o acesso', async () => {
+      await page.click('#lQuem [data-q="dono"]'); await page.fill('#pin', PIN); await page.click('#btnEntrar');
+      await page.waitForSelector('#app:not([hidden]) .dbar');
+      const menu = await page.$$eval('#nav a[data-r]', els => els.map(e => e.dataset.r));
+      if (!menu.includes('equipe') || menu.includes('conta')) throw new Error('menu do dono: ' + menu.join(','));
+      await page.goto(HOST + '#equipe'); await page.waitForSelector('#main [data-u]');
+      await page.screenshot({ path: OUT + 'admin-equipe.png' });
+      await page.click('#main [data-u]'); await page.waitForSelector('#uRm'); await espera(450);
+      await page.screenshot({ path: OUT + 'admin-equipe-acesso.png' });
+      await page.click('#uRm'); await confirma(0); await toast(/Acesso removido/);
+      if ((await q('select count(*)::int n from ag_usuarios'))[0].n !== 0) throw new Error('o acesso continuou no banco');
+    });
+    await ctx.close();
+  }
   await browser.close();
   const rpcErros = m.LOG.filter(x => x.erro || x.motivo === 'erro');
   console.log(R.map(r => r.join(' | ')).join('\n'));
