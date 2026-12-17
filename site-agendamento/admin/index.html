@@ -594,7 +594,8 @@ ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;l
 const SB='https://pibuakgjfphxlhvcilwv.supabase.co';
 const KEY='sb_publishable_6SYgpx-XNvLlausdgI_oow_L5y2of-E';
 const BARBEARIA='60cd4fbd-dc1b-45ba-97d1-052cb6c191c7';
-const SITE_URL='https://demoi-agendamento.vercel.app';
+const SITE_URL='https://agendar.demoibarbearia.com.br';
+const PAINEL_URL='https://painel.demoibarbearia.com.br';
 const HDR={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
 
 /* ================= utilidades ================= */
@@ -3203,6 +3204,7 @@ VIEWS.config=function(){
     (souDono()?'<div class="card"><h3>Senha do painel</h3><div class="row2">'+f('sA','Senha atual','','type="password" autocomplete="current-password"')+f('sN','Nova senha (mín. 8)','','type="password" autocomplete="new-password"')+'</div>'+
       '<div class="err" id="sE"></div><div class="acts"><button class="btn sec w" id="sOk">Trocar senha</button></div></div>':'')+
     '<div class="card"><h3>Links</h3><div class="kv"><span>Site de agendamento</span><span><a href="'+SITE_URL+'" target="_blank" rel="noopener">'+SITE_URL.replace('https://','')+'</a></span></div>'+
+      '<div class="kv"><span>Painel (você e a equipe)</span><span><a href="'+PAINEL_URL+'" target="_blank" rel="noopener">'+PAINEL_URL.replace('https://','')+'</a></span></div>'+
       '<div class="acts"><button class="btn sec" id="gCp">'+ico('copy')+'Copiar link do site</button><button class="btn red-o" id="gSair">'+ico('out')+'Sair deste aparelho</button></div></div>';
   $('#gFp').innerHTML=D.formas.map(x=>'<div class="it" data-f="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.nome)+(x.ativo?'':' <span class="tag cin">Inativa</span>')+'</div><div class="t2">Taxa '+vbr(x.taxa_pct)+'%</div></div></div>').join('');
   $$('#gFp [data-f]').forEach(el=>el.onclick=()=>editarForma(D.formas.find(x=>x.id===el.dataset.f)));
@@ -3266,7 +3268,7 @@ VIEWS.equipe=async function(){
       return '<div class="it" data-u="'+u.id+'">'+(b?avatar(b,40):'<div class="av" style="width:40px;height:40px">'+ico('user')+'</div>')+'<div class="mn"><div class="t1">'+esc(u.nome)+(u.ativo?'':' <span class="tag cin">Desligado</span>')+'</div>'+
         '<div class="t2">usuário <b>'+esc(u.login)+'</b> · '+n+' de '+PERMS.length+' permissões · '+(u.ultimo_acesso?'último acesso '+quandoAcesso(u.ultimo_acesso):'ainda não entrou')+(u.aparelhos?' · '+u.aparelhos+' aparelho'+(u.aparelhos>1?'s':''):'')+'</div></div></div>'; }).join('')+'</div>'
       :vazio('Ninguém da equipe tem acesso ainda.<br>Toque em <b>Novo acesso</b> para criar o primeiro.'));
-  $('#eqCp').onclick=()=>copiar(location.origin+location.pathname);
+  $('#eqCp').onclick=()=>copiar(PAINEL_URL);
   $$('#main [data-u]').forEach(el=>el.onclick=()=>editarUsuario(EQ.itens.find(u=>u.id===el.dataset.u)));
 };
 function editarUsuario(u){

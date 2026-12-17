@@ -588,10 +588,38 @@ resolvidos na 022; sobram só os de sempre (veja a revisão de segurança). Às
 criou e guardou o par de chaves VAPID (pública com 87 caracteres; a privada não
 foi lida): o caminho banco → função → banco funciona no real.
 
+## Domínio próprio (17/12/2026)
+- **agendar.demoibarbearia.com.br** → projeto `demoi-agendamento` (site do cliente).
+- **painel.demoibarbearia.com.br** → projeto `demoi-painel` (dono e equipe).
+  Na Vercel o painel tem a proteção "todos menos os domínios próprios": no
+  endereço da Vercel continua fechado; no domínio próprio abre a tela de
+  entrada, que pede a senha do dono ou o usuário e a senha de cada pessoa da
+  equipe. O painel só tem a chave publicável do Supabase (a mesma do site) e
+  `noindex,nofollow`.
+- DNS do domínio na HostGator (dns3/dns4.hostgator.com.br): dois CNAME,
+  `painel` → `6474925972d78c9a.vercel-dns-016.com` e `agendar` →
+  `7824027f42b852af.vercel-dns-016.com`. A raiz (demoibarbearia.com.br) e o
+  e-mail continuam na HostGator, sem mudança.
+- Certificados (HTTPS) emitidos pela Vercel, com renovação automática.
+- Links trocados para o domínio novo: o link do site no WhatsApp
+  (`ag_wa_config.site_url`, vale para {link} e {link_horarios}) e a volta do
+  pagamento (`ag_pag_config.site_url`), pelas mesmas funções de salvar do
+  painel; `SITE_URL` e `PAINEL_URL` no painel ("Copiar link do painel" da
+  equipe usa o domínio novo); `og:url` e `og:image` do site.
+- Os endereços antigos (`*.vercel.app`) continuam no ar.
+- As notificações no celular valem por endereço: quem ativou no endereço antigo
+  precisa ativar de novo em painel.demoibarbearia.com.br.
+- Testes depois da troca: banco 1231 ok, ag-pagamento 53, ag-push 38, sw.js 24,
+  painel no navegador 105, site no navegador 36, 0 falhas. Publicados o painel
+  `dpl_5DTjijrzZDYhoeeXs8AimNKjuv7y` (9/9 arquivos iguais) e o site
+  `dpl_7TeHUdDwxPBQvPPA3qp8ihfDYFxu` (16/16), já com os domínios próprios.
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
-- No ar: **https://demoi-agendamento.vercel.app** (produção, pública).
+- No ar: **https://agendar.demoibarbearia.com.br** (produção, pública, desde
+  17/12/2026). O endereço antigo https://demoi-agendamento.vercel.app continua
+  funcionando, então os links já enviados não quebram.
 - Fluxos conferidos sem erro: assinante (clube + adicional), avulso (com nome),
   e recusa (limite do clube) mostrando o aviso sem reenviar.
 - Visual (16/12/2026): vídeo do salão em looping no topo (sem som; com
