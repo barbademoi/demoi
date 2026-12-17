@@ -317,8 +317,29 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   telefone do titular, no máximo uma por dia (`unico` = `clube_recusa:chave:dia`).
   No painel: aba Mensagens no Clube e botão "Cartão recusado" na ficha do
   assinante; os Ajustes do WhatsApp apontam para lá.
+- `029_promocoes.sql` — **promoções** (ex.: de segunda a quarta). Tabela
+  `ag_promocoes`: nome, ligada ou desligada, dias da semana, horário e período
+  opcionais, profissionais (nenhum = todos) e o preço da promoção de cada serviço
+  avulso ou adicional (serviço do clube não entra: motivo `promo_clube`; o preço
+  precisa ser menor que o normal ou que o de algum profissional:
+  `promo_preco_maior`; no máximo 20 promoções). Painel › Promoções: ação `promos`
+  para ler (todos do painel, porque o preço aparece ao agendar), `promo_salvar` e
+  `promo_apagar` para mudar (quem mexe nas Configurações). `ag_promo_preco` dá o
+  preço da promoção num dia e horário (vale o horário de início) e `ag_preco_p` o
+  preço final: o menor entre o do profissional com desconto de membro e o da
+  promoção (nunca somados). Vale ao marcar pelo site (`ag_agendar`), pelo painel
+  (`ag_x_agendar`, também nos que se repetem) e ao acrescentar serviço na comanda
+  (`ag_x_comanda_salvar`). Remarcar (`ag_x_remarcar`, também pelo "Meus horários"
+  em `ag_cli_remarcar`) recalcula o preço quando troca o profissional ou quando a
+  promoção do horário novo é outra, e devolve `preco_antes` e `preco`. Site:
+  `ag_promos_site` (pública) devolve só as promoções ligadas e não vencidas, com
+  os serviços e os profissionais do site. No painel também: venda de produto com
+  preço editável e "Dar 10% de desconto" (usa o `preco_unit` e o `desconto` que
+  `ag_x_venda` já aceitava; a comissão sai do valor com desconto). No site: marca
+  da promoção no serviço, no profissional, no dia e no horário, e o carrossel
+  "Gostaria de adicionar algum serviço extra?" acima do Continuar.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027 e 028 em 17/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028 e 029 em 17/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -477,20 +498,20 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 028 e roda:
-1449 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 029 e roda:
+1476 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
 pagamentos online, quem paga a taxa do cartão, "Meus horários" do cliente,
 notificações no celular, profissionais, vagas a mais, crédito, a receber, um
 serviço do clube por horário, ordem dos serviços, várias vagas de uma vez,
-mensagens do clube, cartão recusado e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
+mensagens do clube, cartão recusado, promoções e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
 `teste_ag_pagamento.mjs`), 38 da função `ag-push` (com um serviço de push de
 mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
-conferida, `teste_ag_push.mjs`), 24 do receptor `sw.js` (`teste_sw.mjs`), 129
-passos do painel no navegador (o navegador de mentira simula a inscrição) e 42
-do site (17/12/2026, depois da 028: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+conferida, `teste_ag_push.mjs`), 24 do receptor `sw.js` (`teste_sw.mjs`), 133
+passos do painel no navegador (o navegador de mentira simula a inscrição) e 47
+do site (17/12/2026, depois da 029: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
@@ -813,6 +834,27 @@ grupos ok (1449 verificações), ag-pagamento 63, ag-push 38, sw.js 24, painel
 129, site 42 (0 falhas). Painel `dpl_2QXoywJeSBosGh5UQ7eVTTfzQjGW` (9/9 iguais)
 publicado, já em painel.demoibarbearia.com.br; o site não mudou.
 
+## Testado no banco real (17/12/2026, depois da 029)
+`ag_029_promocoes` numa chamada só. Antes: banco real = um banco montado do zero
+com os arquivos até a 028 (1107 objetos). Depois: banco real = um banco montado
+do zero com os arquivos até a 029 (1134 objetos: a tabela `ag_promocoes` e as 7
+funções novas; 37 funções liberadas, a única nova é `ag_promos_site`, pública de
+propósito; as outras fechadas para o público e com search_path fixo). Rodar a
+029 duas vezes dá o mesmo resultado. Teste no banco real que desfaz tudo no fim:
+promoção criada só no dia da semana de daqui a 20 dias, com o serviço avulso
+mais caro R$ 5 mais barato; apareceu no site (0 → 1); preço da promoção nesse
+dia e nenhum no dia seguinte; horário de mentira (telefone falso, encaixe às
+23h) gravado com o preço da promoção; remarcado para o dia seguinte, voltou ao
+preço normal (valor antes e depois certos); desligada, sumiu do site; apagada;
+permissões certas (barbeiro sem nada lê e não muda; a chave pública não salva e
+lê a lista do site). Conferido depois: nenhuma promoção, agendamento, cliente ou
+mensagem do teste gravados. Advisors: nada novo além de `ag_promos_site`.
+Testes: banco 23 grupos ok (1476 verificações), ag-pagamento 63, ag-push 38,
+sw.js 24, painel 133, site 47 (0 falhas). Painel
+`dpl_HUvGU2z7wKYXeTt3WLwrFvgTWJti` (9/9 iguais) e site
+`dpl_FF7cHRiDVojEMH7VyYdcWQyyS1ek` (16/16 iguais) publicados, já em painel. e
+agendar.demoibarbearia.com.br.
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -895,6 +937,11 @@ publicado, já em painel.demoibarbearia.com.br; o site não mudou.
   painel (passam por `ag_adm`), fechadas para a chave pública. A leitura de
   Clube › Mensagens não devolve nada da conexão do WhatsApp além de "conectado",
   "ligado" e "modo de teste".
+- 17/12/2026 (029): `ag_promocoes` aparece como "RLS sem policy" (proposital: só
+  as funções leem e gravam). `ag_promos_site` entra na lista das funções que a
+  chave pública chama (de propósito: o site lê as promoções ligadas, sem dados de
+  cliente). As outras 6 funções novas são só do painel e das funções que agendam,
+  fechadas para a chave pública.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
