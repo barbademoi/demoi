@@ -218,8 +218,14 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   notificação e, no toque, abre o painel no aviso), `manifest.webmanifest` e
   ícones (dá para instalar na tela inicial). No iPhone, só funciona com o painel
   adicionado à Tela de Início (iOS 16.4 ou mais novo).
+- `022_search_path.sql` — as 8 ajudantes novas da 018 e da 021 (`ag_perms_lista`,
+  `ag_perms_padrao`, `ag_perms_limpar`, `ag_pode`, `ag_push_eu`,
+  `ag_push_categoria`, `ag_push_b64u`, `ag_push_endpoint_ok`) ganham
+  `search_path` fixo, como as outras `ag_*` (o verificador de segurança do
+  Supabase apontou). Não muda o que fazem. Se uma migração futura recriar alguma
+  delas, ponha `set search_path = public` na própria definição.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021 e 022 em 17/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -378,7 +384,7 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 021 e roda:
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 022 e roda:
 1231 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
@@ -553,6 +559,35 @@ chave pública lê os dois ✓ · em branco apaga ✓ · o resto das configuraç
 igual ✓. No fim, Instagram `demoibarbearia` e WhatsApp vazio (preencher no
 painel).
 
+## Testado no banco real (17/12/2026, depois da 018 a 022)
+Instaladas uma por vez (`ag_018_equipe`, `ag_019_pagamentos`,
+`ag_020_area_cliente`, `ag_021_push`, `ag_022_search_path`). Antes e depois de
+cada uma, uma "impressão digital" de tudo que é `ag_*` no banco (código de cada
+função, colunas, restrições, índices, gatilhos, RLS e quem pode chamar cada
+função) foi comparada com a do Postgres local depois da mesma migração: bateu em
+todas. Única diferença de texto: o banco real tem `extensions` no `search_path`,
+então mostra o padrão de `ag_push_sistema.chave_acordar` como
+`gen_random_bytes(...)` sem o nome do schema; com o mesmo `search_path` no local,
+a impressão é idêntica. Teste desfeito no fim (nada gravado): acesso da equipe
+criado, login com a senha certa ✓ e com a errada recusado ✓, permissões padrão
+mais as marcadas ✓, sem `config` não abre os pagamentos ✓, a equipe só pode
+escolher "bloqueio" no celular quando não é profissional nem vê a agenda de
+todos ✓ · pagamento online desligado até digitar a InfiniteTag (o site vê tudo
+desligado e nenhum plano à venda) ✓ · "Meus horários" ligado, com o código
+chegando pelo WhatsApp ✓, segredo da barbearia criado (32 bytes, não lido) ✓ ·
+celular: chave que acorda a função criada (48 caracteres, não lida) ✓, relógio
+`ag-push-tick` agendado ✓, resumo às 20:00 ✓, aparelho de mentira inscrito ✓,
+aviso vindo do site entra na fila do aparelho do dono ✓, aviso feito pelo próprio
+dono não entra ✓, lote com chave errada recusado ✓. Funções `ag-pagamento` e
+`ag-push` publicadas (sem login do Supabase, como planejado) e conferidas
+arquivo por arquivo com as daqui. Painel (9 arquivos) e site (16 arquivos)
+publicados e conferidos (sha1) com os do Git; o painel continua com o login da
+Vercel. Advisors do Supabase: os 8 avisos de `search_path` das ajudantes novas
+resolvidos na 022; sobram só os de sempre (veja a revisão de segurança). Às
+06:56 o relógio `ag-push-tick` acordou a função `ag-push` pelo `pg_net` e ela
+criou e guardou o par de chaves VAPID (pública com 87 caracteres; a privada não
+foi lida): o caminho banco → função → banco funciona no real.
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
@@ -614,6 +649,15 @@ painel).
   `ag_wa_config` (fechada); o painel recebe só os 4 últimos caracteres. O banco
   só aceita como endereço do aviso a função `ag-wa-webhook` de um projeto
   Supabase. Com a Omni, o webhook continua exigindo a chave `k` da barbearia.
+- 17/12/2026 (018 a 022): as 12 tabelas novas aparecem como "RLS sem policy"
+  (proposital: sem acesso público). Podem ser chamadas pela chave pública, por
+  desenho: `ag_painel_entrar` e `ag_adm_trocar_senha` (pedem usuário e senha,
+  com limite de tentativas), `ag_pag_site` (só diz o que está ligado) e as
+  funções de "Meus horários" (`ag_cli_*`: entram só com o código do WhatsApp ou
+  o link assinado). As de pagamento que dão efeito (`ag_pag_preparar`,
+  `ag_pag_confirmar`...) e as do celular (`ag_push_*`) só a chave de serviço
+  chama; as do celular ainda pedem a chave `x-ag-push`. Os 8 avisos de
+  `search_path` das ajudantes novas foram resolvidos na 022.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
@@ -621,7 +665,8 @@ painel).
    desatualizada). A extensão já captura essa tela.
 2. ~~Conectar o site (front) a essas funções e publicar pra teste.~~ **Feito.**
 3. Painel interno do Carlos (ver fila, agendamentos) — usa `service_role`.
-4. Pagamento (Asaas) — por último.
+4. ~~Pagamento~~ **Feito pela InfinitePay (019)**: falta o Carlos digitar a
+   InfiniteTag em Configurações › Pagamentos online, ligar e testar com R$ 1,00.
 5. **Ligar o WhatsApp**: na Z-API Omni, ter o canal de WhatsApp Web com
    assinatura ativa e o QR code lido; gerar uma **Chave de API** nova (Segurança,
    acesso total) e colar no painel (WhatsApp automático › Ajustes, com ID do
