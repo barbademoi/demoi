@@ -126,6 +126,21 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   (fechadas para a chave pública). Recria `ag_x_config_salvar` (a da 011 com os
   dois campos). A chave pública só lê as duas colunas novas. Já deixa o
   Instagram da Demôi preenchido.
+- `018_equipe.sql` — acesso de cada profissional (ou da recepção) com usuário e
+  senha próprios e permissões escolhidas pelo dono. Tabelas `ag_usuarios` (senha
+  com bcrypt), `ag_sessoes` (só o hash do token `S1.`; 30 dias, renovando com o
+  uso; até 10 aparelhos por pessoa) e `ag_usuarios_falhas` (8 senhas erradas do
+  mesmo usuário em 15 min, ou 40 da barbearia, travam o login; não contam na
+  trava do dono). `ag_painel_entrar` faz o login da equipe. O `ag_adm` passa a
+  conferir quem é (`ag_eu`), se a pessoa pode fazer a ação (`ag_adm_permite`) e
+  filtra o que volta (`ag_adm_filtrar`): sem "Ver a agenda de todos", o
+  profissional só vê e mexe na própria coluna, nos próprios avisos e no próprio
+  faturamento, e não vê comissão de colega. As ações antigas foram para
+  `ag_adm_exec`, sem mudança. Permissões: agenda_todos, agendar, remarcar,
+  bloquear, finalizar, clientes, fila, clube, caixa, relatorios, faturamento,
+  config (padrão: agendar, remarcar, bloquear, finalizar e faturamento). A equipe
+  nunca troca a senha do dono nem mexe nos acessos. **Daqui pra frente, ação nova
+  entra em `ag_adm_exec` e em `ag_adm_permite`** (não precisa recriar `ag_adm`).
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026.
 
@@ -240,14 +255,18 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   mais antiga em aberto (ou pergunta qual, se houver mais de uma).
 - Configurações › "Instagram e WhatsApp no site" (017): o WhatsApp ganha a
   máscara enquanto digita; valor inválido mostra o motivo e não salva.
+- Equipe e acessos (018): o dono cria um acesso por profissional (usuário e
+  senha), marca o que cada um pode fazer, desliga, troca a senha, desconecta os
+  aparelhos ou apaga. O login tem "Dono" e "Equipe". O profissional vê só o menu
+  permitido e a própria coluna da agenda; em "Minha conta" troca a própria senha.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 017 e roda:
-819 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 018 e roda:
+900 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
-aberto, Instagram e WhatsApp do site, e segurança), 80 passos do painel no
-navegador e 24 do site (16/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+aberto, Instagram e WhatsApp do site, acesso da equipe com permissões, e
+segurança), 88 passos do painel no navegador e 24 do site (17/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
