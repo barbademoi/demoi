@@ -369,6 +369,14 @@ select chk('assinatura: pago vira assinante ativo, cobrança manual, 1º mês pa
 insert into pg_r values ('r5', ag_reconhecer(pb(), '11900000375')::jsonb);
 select chk('assinatura: o site já reconhece como assinante em dia',
   (pr('r5')->>'assinante')::boolean and jsonb_typeof(pr('r5')->'atraso') = 'null' and pr('r5')->>'plano' = 'Clube Pag', pr('r5'));
+insert into pg_r values ('v7', pdono(jsonb_build_object('tipo', 'assinatura', 'plano_id', pid('pl'), 'nome', 'Venda Painel', 'telefone', '11900000379')));
+insert into pg_r values ('v7l', plink('v7'));
+insert into pg_r values ('v7p', ppago('v7', 9990, 'credit_card', 3));
+select chk('assinatura vendida pelo painel: aviso "pelo link" e assinante no cartão',
+  pok('v7') and (pr('v7p')->>'pago')::boolean and pnot(pid('v7'), 'Nova assinatura pelo link') = 1
+  and pnot(pid('v7'), 'Nova assinatura pelo site') = 0
+  and (select forma_pagamento = 'cartao' and status = 'ativo' from ag_assinantes
+        where barbearia_id = pb() and telefone_chave = ag_chave('11900000379')), pr('v7p'));
 insert into pg_r values ('w1', psite(jsonb_build_object('tipo', 'assinatura', 'plano_id', pid('pl'), 'nome', 'Duplo Pagador', 'telefone', '11900000376')));
 insert into pg_r values ('w2', psite(jsonb_build_object('tipo', 'assinatura', 'plano_id', pid('pl'), 'nome', 'Duplo Pagador', 'telefone', '11900000376')));
 insert into pg_r values ('w1l', plink('w1'));
@@ -395,7 +403,7 @@ select chk('limite: no site, no máximo 6 links por hora para o mesmo número',
 insert into pg_r values ('e5l', plink('e5'));
 insert into pg_r values ('l1', tt('pagamentos'));
 select chk('lista: resumo de hoje (pagos, com problema, abertos)',
-  pok('l1') and (pr('l1')->'resumo'->>'pagos')::int = 8 and (pr('l1')->'resumo'->>'problemas')::int = 3
+  pok('l1') and (pr('l1')->'resumo'->>'pagos')::int = 9 and (pr('l1')->'resumo'->>'problemas')::int = 3
   and (pr('l1')->'resumo'->>'abertos')::int = 1, pr('l1')->'resumo');
 select chk('lista: link só aparece enquanto está aberto',
   (select bool_and((e->>'link_url' is null) = (e->>'status' <> 'aberto')) from jsonb_array_elements(pr('l1')->'itens') e));

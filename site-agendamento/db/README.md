@@ -139,8 +139,35 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   `ag_adm_exec`, sem mudança. Permissões: agenda_todos, agendar, remarcar,
   bloquear, finalizar, clientes, fila, clube, caixa, relatorios, faturamento,
   config (padrão: agendar, remarcar, bloquear, finalizar e faturamento). A equipe
-  nunca troca a senha do dono nem mexe nos acessos. **Daqui pra frente, ação nova
-  entra em `ag_adm_exec` e em `ag_adm_permite`** (não precisa recriar `ag_adm`).
+  nunca troca a senha do dono nem mexe nos acessos. Ação nova entra em
+  `ag_adm_exec` e em `ag_adm_permite` (não precisa recriar `ag_adm`); depois da
+  019, nas versões `_extra` (veja abaixo).
+- `019_pagamentos.sql` — pagamentos online pela InfinitePay (link de Pix e
+  cartão). Tabelas `ag_pag_config` (InfiniteTag, ligado, onde usar, endereço do
+  site e resultado do teste) e `ag_checkouts` (cada link: o que cobra, valor,
+  situação aberto/pago/pago_menor/erro/cancelado, comprovante e o que foi feito
+  quando pagou), as duas fechadas para a chave pública; `ag_pagamentos` ganha
+  `checkout_id`. Quem fala com a InfinitePay é a função `ag-pagamento`
+  (`../supabase/functions/ag-pagamento`, com a chave de serviço):
+  `ag_pag_preparar` confere as regras e grava o pedido (o mesmo link aberto vale
+  por 12 horas; limite de links por hora no site e no painel),
+  `ag_pag_link_salvar` guarda o link, `ag_pag_dados` e `ag_pag_confirmar` dão
+  baixa quando a InfinitePay confirma. O aviso (webhook) da InfinitePay não é
+  assinado: a função sempre confere o pagamento na InfinitePay antes de dar
+  baixa, e o valor pago precisa bater (pago a menos não baixa nada e avisa).
+  Quando paga: horário → entra na comanda como "InfinitePay Pix" ou
+  "InfinitePay Cartão" (formas criadas sozinhas; o dono põe a taxa); mensalidade
+  → baixa as cobranças em aberto (o contrato volta a ativo); assinatura →
+  cadastra o assinante com cobrança manual e baixa o 1º mês; teste → "Teste
+  pago". Todo pagamento vira aviso no painel (tipo `pagamento`). Site:
+  `ag_pag_site` (o que está ligado e os planos à venda) e `ag_reconhecer` passa a
+  devolver a mensalidade que dá para pagar online. Com a opção ligada, o aviso
+  de cobrança do WhatsApp manda o link do site (`?pagar=1`) para quem tem
+  cobrança manual. Finalizar conta o que já foi pago online; desfazer não apaga
+  o pago online. Ações do painel: `pag_status`, `pag_config`,
+  `pag_config_salvar`, `pagamentos` e `pag_cancelar`. **Daqui pra frente, ação
+  nova entra em `ag_adm_exec_extra` e `ag_adm_permite_extra`** (não precisa
+  recriar `ag_adm_exec` nem `ag_adm_permite`).
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026.
 
@@ -198,8 +225,12 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   (`service_role` chama `ag_wa_receber`). O site lê só `ag_config.wa_aviso_site`.
 
 ## Funções (o site chama via RPC)
-- `ag_reconhecer(barbearia, telefone)` → `{assinante, nome, plano}`. Não expõe a
-  lista de assinantes; só diz se aquele número é do clube.
+- `ag_reconhecer(barbearia, telefone)` → `{assinante, nome, plano, servicos,
+  atraso, cobranca}`. Não expõe a lista de assinantes; só diz se aquele número
+  é do clube, se a mensalidade está em atraso e (019) quanto dá para pagar
+  online agora.
+- `ag_pag_site(barbearia)` (019) → o que está ligado no pagamento online e os
+  planos à venda no site (ativos, "Para todos", a partir de R$ 1,00).
 - `ag_horarios_livres(barbearia, barbeiro, data, duracao_min)` → lista de horários
   livres (respeita expediente, almoço, bloqueios e agendamentos).
 - `ag_agendar(barbearia, barbeiro, data, inicio, nome, telefone, servico, adicional)`
@@ -259,14 +290,28 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   senha), marca o que cada um pode fazer, desliga, troca a senha, desconecta os
   aparelhos ou apaga. O login tem "Dono" e "Equipe". O profissional vê só o menu
   permitido e a própria coluna da agenda; em "Minha conta" troca a própria senha.
+- Pagamentos online (019): Configurações › "Pagamentos online (InfinitePay)":
+  InfiniteTag, ligar, onde usar no site e "Testar com R$ 1,00". "Link de
+  pagamento" na comanda em aberto, na cobrança do clube e no plano ("Vender por
+  link"), com a mensagem pronta para o WhatsApp. A comanda mostra "Pago online"
+  (e quanto falta) e o finalizar já conta o que foi pago. Tela "Pagamentos
+  online": recebido, esperando, para conferir, o que cada pagamento fez e
+  cancelar link. No site: "Quer deixar pago?" depois de marcar, "Pagar agora"
+  na mensalidade em atraso (o cliente paga e volta para marcar), aviso da
+  mensalidade vencendo na lista de serviços, `?pagar=1` abre direto a
+  mensalidade, e "Clube Demôi" no início com os planos à venda (paga o 1º mês e
+  já entra no clube). O cliente paga na página da InfinitePay, na mesma aba, e
+  volta para o site, que confere o pagamento.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 018 e roda:
-900 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 019 e roda:
+1016 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
-aberto, Instagram e WhatsApp do site, acesso da equipe com permissões, e
-segurança), 88 passos do painel no navegador e 24 do site (17/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
+pagamentos online e segurança), 53 da função `ag-pagamento` (com uma InfinitePay
+de mentira, `teste_ag_pagamento.mjs`), 94 passos do painel no navegador e 30 do
+site (17/12/2026: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em

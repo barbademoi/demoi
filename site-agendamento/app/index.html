@@ -236,6 +236,28 @@
   .atr h1{font-size:23px}
   .atr .sub{margin-bottom:20px}
   .atr .muted{margin-top:14px}
+  /* clube à venda (início) */
+  .planos{display:grid;gap:12px}
+  .plano{position:relative;overflow:hidden;display:block;width:100%;text-align:left;padding:18px 18px 16px 22px;border-radius:20px;border:1px solid var(--linha2);color:var(--txt);
+    font-family:inherit;cursor:pointer;background:linear-gradient(160deg,#311416 0%,#1c1819 52%,#191b40 135%);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.07);transition:transform .15s}
+  .plano:active{transform:scale(.99)}
+  .plano::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2) 50%,var(--azul) 50%,var(--azul-hi))}
+  .plano .pn{display:block;font-size:17px;font-weight:900;text-transform:uppercase;letter-spacing:.02em}
+  .plano .pp{display:block;font-size:28px;font-weight:900;margin-top:6px;letter-spacing:-.01em}
+  .plano .pp small{font-size:13px;font-weight:700;color:var(--txt2);margin-left:3px;letter-spacing:0}
+  .plano .ps,.plano .pd{display:block;font-size:13px;color:var(--txt2);margin-top:7px;line-height:1.4}
+  .plano .pc{display:inline-flex;align-items:center;gap:6px;margin-top:13px;font-size:12.5px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--vermelho-hi)}
+  .plano .pc svg{width:15px;height:15px}
+  /* "quer deixar pago?" e mensalidade */
+  .pagbox{margin-top:18px;padding:18px 16px 14px;border-radius:19px;background:linear-gradient(180deg,#221d1e,#191516);border:1px solid var(--linha2);box-shadow:var(--shadow);text-align:center}
+  .pagbox b{display:block;font-size:16px;font-weight:900;text-transform:uppercase;letter-spacing:.03em}
+  .pagbox span{display:block;font-size:13.5px;color:var(--txt2);margin:6px 0 14px;line-height:1.45}
+  .pagnota{display:flex;gap:11px;align-items:center;background:var(--surf);border:1px solid var(--linha);border-left:3px solid var(--vermelho);border-radius:13px;padding:11px 12px 11px 14px;
+    font-size:13px;line-height:1.4;color:var(--txt2);margin:4px 0 14px;box-shadow:var(--shadow)}
+  .pagnota b{color:var(--txt)}
+  .pagnota .tx{flex:1;min-width:0}
+  .pagnota button{flex:0 0 auto;padding:10px 12px;border-radius:12px;border:0;font-family:inherit;font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#fff;cursor:pointer;
+    background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2))}
   .link{background:none;border:0;color:var(--txt2);font-size:13.5px;font-family:inherit;cursor:pointer;padding:13px 0 2px;display:block;margin:4px auto 0;text-align:center;text-decoration:underline;text-underline-offset:3px}
 
   .ico-big{position:relative;width:86px;height:86px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:24px auto 16px;
@@ -372,6 +394,11 @@
         <div class="err" id="telErr"></div>
       </div>
 
+      <div id="clubeVenda" hidden>
+        <div class="secao-tit">Clube Demôi</div>
+        <div class="planos" id="planos"></div>
+      </div>
+
       <div class="secao-tit">A experiência Demôi</div>
       <div class="galeria" id="galeria">
         <figure><img src="midia/foto-equipe.jpg" width="864" height="1080" loading="lazy" decoding="async" alt="Barbeiros da Demôi atendendo clientes" /><figcaption>Nossa equipe</figcaption></figure>
@@ -397,9 +424,45 @@
       <h1 class="center" id="atrTitulo">Seu plano venceu</h1>
       <p class="sub center" id="atrSub"></p>
       <a class="btn" id="atrPagar" target="_blank" rel="noopener noreferrer" style="display:none">Pagar agora</a>
+      <button class="btn" id="atrOnline" type="button" style="display:none">Pagar agora</button>
       <button class="btn sec" id="atrBarb" style="display:none">Pagar na barbearia</button>
+      <div class="err center" id="atrErr"></div>
       <p class="muted center" id="atrNota"></p>
       <a class="rbtn wa solo" id="atrWa" data-rede="wa" target="_blank" rel="noopener noreferrer" hidden><svg><use href="#i-wa"/></svg><span>Falar com a barbearia<small>no WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a>
+    </section>
+
+    <!-- 0c · mensalidade do clube (link do aviso de cobrança: ?pagar=1) -->
+    <section class="screen atr" id="scrMensal">
+      <div class="ico-big sm"><svg><use href="#i-crown"/></svg></div>
+      <h1 class="center" id="mnTitulo">Sua mensalidade</h1>
+      <p class="sub center" id="mnSub"></p>
+      <div class="resumo" id="mnResumo"></div>
+      <div class="err center" id="mnErr"></div>
+      <button class="btn" id="mnPagar" type="button" style="margin-top:14px">Pagar agora</button>
+      <button class="btn sec" id="mnAgendar" type="button">Agendar horário</button>
+    </section>
+
+    <!-- 0d · assinar o clube -->
+    <section class="screen" id="scrAssinar">
+      <div class="badge"><svg><use href="#i-crown"/></svg>Clube Demôi</div>
+      <h1 id="asTitulo">Assinar</h1>
+      <p class="sub" id="asSub"></p>
+      <div class="resumo" id="asResumo"></div>
+      <span class="lbl">Seu nome</span>
+      <input id="asNome" type="text" placeholder="Nome e sobrenome" autocomplete="name" maxlength="80" />
+      <span class="lbl">Seu WhatsApp</span>
+      <input id="asTel" type="tel" inputmode="numeric" placeholder="(35) 99999-9999" autocomplete="tel" />
+      <p class="muted" id="asNota" style="margin-top:12px"></p>
+      <div class="err" id="asErr"></div>
+    </section>
+
+    <!-- 0e · volta do pagamento (a InfinitePay traz o cliente de volta) -->
+    <section class="screen" id="scrPago">
+      <div class="ico-big wait" id="pgIco"><svg><use href="#i-clock"/></svg></div>
+      <h1 class="center" id="pgTitulo">Confirmando o pagamento</h1>
+      <p class="sub center" id="pgSub"></p>
+      <div class="resumo" id="pgResumo" hidden></div>
+      <a class="rbtn wa solo" id="pgWa" data-rede="wa" target="_blank" rel="noopener noreferrer" hidden><svg><use href="#i-wa"/></svg><span>Falar com a barbearia<small>no WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a>
     </section>
 
     <!-- 1 · serviço -->
@@ -447,6 +510,12 @@
       <h1 class="center">Agendado!</h1>
       <p class="sub center" id="okMsg"></p>
       <div class="resumo" id="okResumo" style="margin-top:6px"></div>
+      <div class="pagbox" id="okPagar" hidden>
+        <b>Quer deixar pago?</b>
+        <span>Pague agora no Pix ou no cartão e chegue só para cortar.</span>
+        <button class="btn" id="okPagarBtn" type="button">Pagar agora</button>
+        <div class="err" id="okPagErr"></div>
+      </div>
       <p class="sub center" id="okWa" hidden style="margin-top:14px;font-size:13.5px">Você vai receber a confirmação e um lembrete pelo WhatsApp. Para não receber, responda SAIR.</p>
       <a class="rbtn ig solo" id="okInsta" data-rede="ig" target="_blank" rel="noopener noreferrer" hidden><svg><use href="#i-ig"/></svg><span>Siga a Demôi no Instagram<small data-ig-nome></small></span><svg class="seta"><use href="#i-seta"/></svg></a>
     </section>
@@ -529,7 +598,7 @@ const DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 
-const S={tel:'',assinante:false,nome:'',plano:'',planoServ:null,servico:null,adicional:null,barbeiro:null,data:null,hora:null,atraso:null,pagamento:null};
+const S={tel:'',assinante:false,nome:'',plano:'',planoServ:null,servico:null,adicional:null,barbeiro:null,data:null,hora:null,atraso:null,pagamento:null,cobranca:null,agId:null};
 let CFG={clube_limite:2,fila_ativa:true,dias_a_frente:30};
 let SERVICOS=[],BARBEIROS=[],passoMin=15;
 let HOR={}, BS={};   // HOR[barbeiro]=Set(dias da semana que trabalha) · BS['barbeiro|servico']={faz,duracao_min,preco}
@@ -565,7 +634,7 @@ function render(){
   setSteps();
   const btn=$('#btn'), back=$('#back');
   btn.style.display='block'; btn.disabled=false; btn.textContent='Continuar';
-  back.style.display = (tela==='scrTel'||tela==='scrSucesso'||tela==='scrFilaOk')?'none':'block';
+  back.style.display = (tela==='scrTel'||tela==='scrSucesso'||tela==='scrFilaOk'||tela==='scrPago')?'none':'block';
   back.textContent='Voltar';
 
   if(tela==='scrTel'){ btn.textContent='Continuar'; btn.disabled=soDigitos(S.tel).length<10; }
@@ -573,7 +642,13 @@ function render(){
   else if(tela==='scrBarbeiro'){ btn.textContent='Continuar'; btn.disabled=!S.barbeiro; }
   else if(tela==='scrHorario'){ btn.textContent='Continuar'; btn.disabled=!S.hora; }
   else if(tela==='scrConfirmar'){ btn.textContent='Agendar'; btn.disabled=enviando; }
-  else if(tela==='scrAtraso'){ btn.style.display='none'; }
+  else if(tela==='scrAtraso'||tela==='scrMensal'){ btn.style.display='none'; }
+  else if(tela==='scrAssinar'){ btn.textContent=PLANO?'Assinar · '+money(PLANO.preco):'Assinar'; btn.disabled=enviando; }
+  else if(tela==='scrPago'){ back.style.display='none';
+    if(PG.estado==='conferindo'){ btn.textContent='Confirmando…'; btn.disabled=true; }
+    else if(PG.estado==='pendente'){ btn.textContent='Conferir de novo'; }
+    else if(PG.estado==='pago'&&PG.tipo!=='agendamento'&&PG.tipo!=='teste'&&PG.tel){ btn.textContent='Agendar horário'; }
+    else btn.textContent='Voltar ao início'; }
   else if(tela==='scrSucesso'){ btn.textContent='Fazer outro agendamento'; back.style.display='none'; }
   else if(tela==='scrFila'){ btn.textContent='Entrar na fila'; btn.disabled=enviando; }
   else if(tela==='scrFilaOk'){ btn.textContent='Voltar ao início'; back.style.display='none'; }
@@ -626,11 +701,13 @@ async function reconhecer(){
     S.plano=(r&&r.plano)||'';
     S.planoServ=(r&&Array.isArray(r.servicos)&&r.servicos.length)? r.servicos : null;
     S.atraso=(S.assinante&&r&&r.atraso)||null;
+    S.cobranca=(S.assinante&&r&&r.cobranca&&Number(r.cobranca.valor)>0)? r.cobranca : null;
     S.pagamento=null;
     if(S.servico&&!servicoVisivel(S.servico)) S.servico=null;
     if(S.adicional&&!servicoVisivel(S.adicional)) S.adicional=null;
     montarServicos();
     if(S.atraso){ montarAtraso(); go('scrAtraso'); return; }
+    if(MODO_PAGAR&&S.assinante){ montarMensal(); go('scrMensal'); return; }
     go('scrServico');
   }catch(e){
     $('#telErr').textContent='Não consegui conectar agora. Confira a internet e tente de novo.';
@@ -649,15 +726,22 @@ function diaVenc(key){
   return p[2]+'/'+p[1]+(p[0]!==ano?'/'+p[0]:'');
 }
 function montarAtraso(){
-  const a=S.atraso||{}, link=linkPagamento(), pode=a.pode_agendar!==false, dia=diaVenc(a.vencimento);
+  const a=S.atraso||{}, pode=a.pode_agendar!==false, dia=diaVenc(a.vencimento);
+  const online=!!(a.online&&S.cobranca), link=online? '' : linkPagamento();
+  const on=$('#atrOnline'); $('#atrErr').textContent='';
+  if(online){ on.style.display='block'; on.disabled=false; on.textContent='Pagar agora · '+money(S.cobranca.valor); } else on.style.display='none';
   $('#atrTitulo').textContent = dia? 'Seu plano'+(a.mensal?' mensal':'')+' venceu dia '+dia : 'Seu plano está com pagamento pendente';
-  $('#atrSub').textContent = pode
+  $('#atrSub').textContent = online
+    ? (pode? 'Pague agora no Pix ou no cartão, ou pague na barbearia no dia do atendimento.' : 'Para agendar pelo site, a mensalidade precisa estar em dia. Pague agora no Pix ou no cartão.')
+    : pode
     ? (link? 'Você pode pagar agora ou pagar na barbearia, no dia do atendimento.' : 'Você pode pagar na barbearia, no dia do atendimento.')
     : 'Para agendar pelo site, a mensalidade precisa estar em dia.';
   const pg=$('#atrPagar');
   if(link){ pg.href=link; pg.style.display='block'; } else { pg.removeAttribute('href'); pg.style.display='none'; }
   $('#atrBarb').style.display = pode? 'block':'none';
-  $('#atrNota').textContent = pode
+  $('#atrNota').textContent = online
+    ? 'Depois de pagar, você volta para cá e escolhe seu horário.'
+    : pode
     ? (link? 'O link abre em outra aba. Depois é só escolher seu horário aqui.' : '')
     : (link? 'Depois de pagar, a barbearia confirma e você já pode agendar. Se já pagou, fale com a gente.' : 'Fale com a barbearia para regularizar.');
 }
@@ -668,6 +752,7 @@ $('#atrPagar').addEventListener('click',()=>{
   if(S.atraso&&S.atraso.pode_agendar!==false) go('scrServico');
 });
 $('#atrBarb').addEventListener('click',()=>{ S.pagamento='barbearia'; go('scrServico'); });
+$('#atrOnline').addEventListener('click',e=>irPagar({tipo:'cobranca',telefone:S.tel},$('#atrErr'),e.currentTarget));
 
 /* ---------- serviços ---------- */
 function iconeServico(){ return '#i-scissors'; }
@@ -690,6 +775,11 @@ function montarServicos(){
   $('#saud').innerHTML = S.assinante
     ? '<div class="badge"><svg><use href="#i-crown"/></svg> Clube'+(S.plano?' · '+esc(S.plano):'')+'</div>'
     : '';
+  if(S.assinante&&S.cobranca&&!S.atraso){
+    const c=S.cobranca;
+    $('#saud').innerHTML+='<div class="pagnota"><div class="tx"><b>'+(c.qtd>1? c.qtd+' mensalidades em aberto' : 'Mensalidade '+(c.vencida?'venceu':'vence')+' dia '+diaVenc(c.vencimento))+'</b><br>'+money(c.valor)+' · Pix ou cartão</div><button type="button" id="servPagar">Pagar</button></div>';
+    $('#servPagar').onclick=()=>{ montarMensal(); go('scrMensal'); };
+  }
   $('#servTitulo').textContent = S.assinante? primeiro : 'Escolha o serviço';
   $('#servSub').textContent = S.assinante
     ? 'Escolha seu serviço do Clube. Se quiser, adicione um extra abaixo.'
@@ -858,6 +948,7 @@ async function agendar(){
     enviando=false;
     if(r&&r.ok){
       if(!S.assinante) S.nome=nome;
+      S.agId=r.id||null;
       montarSucesso();
       go('scrSucesso');
     }else{
@@ -881,7 +972,11 @@ function montarSucesso(){
   r+=linhaResumo('Horário', S.hora);
   $('#okResumo').innerHTML=r;
   $('#okWa').hidden=!CFG.wa_aviso;
+  const v=totalPreco(), box=$('#okPagar');
+  box.hidden=!(PAGS.ao_marcar&&S.agId&&v>=1);
+  if(!box.hidden){ $('#okPagarBtn').textContent='Pagar agora · '+money(v); $('#okPagarBtn').disabled=false; $('#okPagErr').textContent=''; }
 }
+$('#okPagarBtn').addEventListener('click',e=>{ if(S.agId) irPagar({tipo:'agendamento',agendamento_id:S.agId,telefone:S.tel},$('#okPagErr'),e.currentTarget); });
 
 /* ---------- fila ---------- */
 // "Qual horário gostaria?": períodos do dia (o banco traduz o código) ou um horário certo
@@ -1015,12 +1110,14 @@ $('#btn').addEventListener('click',()=>{
   if(tela==='scrHorario'){ if(S.hora){ montarConfirmar(); go('scrConfirmar'); } return; }
   if(tela==='scrConfirmar') return agendar();
   if(tela==='scrSucesso') return reiniciar();
+  if(tela==='scrAssinar') return assinar();
+  if(tela==='scrPago') return depoisDoPagamento();
   if(tela==='scrFila') return entrarFila();
   if(tela==='scrFilaOk') return reiniciar();
 });
 $('#back').addEventListener('click',()=>{
   if(tela==='scrServico') go(S.atraso?'scrAtraso':'scrTel');
-  else if(tela==='scrAtraso') go('scrTel');
+  else if(tela==='scrAtraso'||tela==='scrMensal'||tela==='scrAssinar') go('scrTel');
   else if(tela==='scrBarbeiro'){ montarServicos(); go('scrServico'); }
   else if(tela==='scrHorario'){ montarBarbeiros(); go('scrBarbeiro'); }
   else if(tela==='scrConfirmar'){ montarDias(); carregarHorarios(); go('scrHorario'); }
@@ -1033,6 +1130,178 @@ go=function(t){
   if(t==='scrBarbeiro') montarBarbeiros();
   _origGo(t);
 };
+
+/* ---------- pagamentos online (InfinitePay) ----------
+   O site só diz o que pagar; o valor sai sempre do banco. O cliente paga na página da InfinitePay
+   (Pix ou cartão) e volta para cá; a função ag-pagamento confere o pagamento com a InfinitePay. */
+const PAGFN=SB+'/functions/v1/ag-pagamento';
+const QS=new URLSearchParams(location.search);
+const MODO_PAGAR=QS.get('pagar')==='1';
+const VOLTA=QS.get('order_nsu')? {order_nsu:QS.get('order_nsu'), transaction_nsu:QS.get('transaction_nsu')||QS.get('transaction_id')||'',
+  slug:QS.get('slug')||QS.get('invoice_slug')||'', receipt_url:QS.get('receipt_url')||''} : null;
+let PAGS={ativo:false};
+let PLANO=null;
+const PG={estado:'conferindo',r:null,tipo:null,tel:'',tentativas:0};
+async function pagFn(corpo){
+  const r=await fetch(PAGFN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corpo)});
+  const t=await r.text(); let j=null; try{ j=t?JSON.parse(t):null; }catch(e){}
+  if(j&&typeof j==='object') return j;
+  throw new Error('Erro '+r.status);
+}
+function carregarPag(){
+  return rpc('ag_pag_site',{p_barbearia:BARBEARIA})
+    .then(r=>{ PAGS=(r&&typeof r==='object')? r : {ativo:false}; montarPlanos(); })
+    .catch(()=>{ PAGS={ativo:false}; montarPlanos(); });
+}
+const MOT_PAG={
+  pag_off:'O pagamento pelo site está desligado agora. Pague na barbearia.',
+  limite:'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
+  ja_assinante:'Esse número já é assinante do Clube. É só agendar com ele.',
+  sem_cobranca:'Não encontramos mensalidade em aberto para esse número.',
+  cobranca_externa:'Sua mensalidade é cobrada direto no cartão. Se tiver dúvida, fale com a barbearia.',
+  nao_encontrado:'Não encontramos esse horário. Fale com a barbearia.',
+  status:'Esse horário mudou. Fale com a barbearia.',
+  plano:'Esse plano não está disponível agora.',
+  nome:'Digite seu nome e sobrenome.',
+  telefone_invalido:'Confira o número de WhatsApp.',
+  valor:'Não há valor para pagar online.'
+};
+// o que precisa para continuar quando o cliente voltar da InfinitePay (mesma aba)
+function guardarVolta(x){ try{ sessionStorage.setItem('demoi_pag',JSON.stringify(Object.assign({tel:S.tel,em:Date.now()},x||{}))); }catch(e){} }
+function lerVolta(){ try{ const x=JSON.parse(sessionStorage.getItem('demoi_pag')||'null'); return (x&&Date.now()-(+x.em||0)<6*3600e3)? x : null; }catch(e){ return null; } }
+async function irPagar(dados, errEl, btn){
+  if(enviando) return;
+  enviando=true; const txt=btn? btn.textContent : '';
+  if(btn){ btn.disabled=true; btn.textContent='Abrindo o pagamento…'; }
+  if(errEl) errEl.textContent='';
+  const solta=()=>{ enviando=false; if(btn){ btn.disabled=false; btn.textContent=txt; } if(tela==='scrAssinar') render(); };
+  try{
+    const r=await pagFn(Object.assign({},dados,{acao:'criar',barbearia:BARBEARIA}));
+    if(r&&r.ok&&typeof r.url==='string'&&/^https:\/\/[^\s"'<>]+$/.test(r.url)){
+      guardarVolta({tipo:dados.tipo});
+      location.assign(r.url);   // a InfinitePay traz o cliente de volta para cá depois de pagar
+      setTimeout(solta,4000);   // se o cliente voltar sem pagar (botão voltar), o botão funciona de novo
+      return;
+    }
+    solta();
+    if(errEl) errEl.textContent=MOT_PAG[r&&r.motivo]||'Não consegui abrir o pagamento agora. Tente de novo em instantes ou pague na barbearia.';
+  }catch(e){
+    solta();
+    if(errEl) errEl.textContent='Não consegui abrir o pagamento agora. Confira a internet e tente de novo.';
+  }
+}
+window.addEventListener('pageshow',e=>{ if(e.persisted&&enviando){ enviando=false; render(); } });
+
+/* mensalidade do clube (assinante em dia ou link do aviso de cobrança) */
+function montarMensal(){
+  const c=S.cobranca, n=S.nome? S.nome.split(' ')[0]+', ' : '';
+  if(c){
+    $('#mnTitulo').textContent=c.vencida? 'Mensalidade vencida' : 'Sua mensalidade';
+    $('#mnSub').textContent=n+(c.qtd>1? 'você tem '+c.qtd+' mensalidades em aberto.' : (c.vencida? 'sua mensalidade venceu dia ' : 'sua mensalidade vence dia ')+diaVenc(c.vencimento)+'.');
+    $('#mnResumo').innerHTML=linhaResumo('Plano',esc(S.plano||'Clube'))+linhaResumo('Valor',money(c.valor))+linhaResumo('Pagamento','Pix ou cartão');
+    $('#mnPagar').style.display='block'; $('#mnPagar').disabled=false; $('#mnPagar').textContent='Pagar agora · '+money(c.valor);
+  }else{
+    $('#mnTitulo').textContent='Mensalidade em dia';
+    $('#mnSub').textContent=n+'não há mensalidade em aberto para pagar pelo site agora.';
+    $('#mnResumo').innerHTML=linhaResumo('Plano',esc(S.plano||'Clube'));
+    $('#mnPagar').style.display='none';
+  }
+  $('#mnErr').textContent='';
+}
+$('#mnPagar').addEventListener('click',e=>irPagar({tipo:'cobranca',telefone:S.tel},$('#mnErr'),e.currentTarget));
+$('#mnAgendar').addEventListener('click',()=>go('scrServico'));
+
+/* clube à venda no início */
+function montarPlanos(){
+  const pl=(PAGS&&PAGS.venda_site&&Array.isArray(PAGS.planos))? PAGS.planos.filter(p=>p&&p.id&&Number(p.preco)>=1) : [];
+  $('#clubeVenda').hidden=!pl.length;
+  $('#planos').innerHTML=pl.map((p,i)=>'<button type="button" class="plano" data-i="'+i+'"><span class="pn">'+esc(p.nome)+'</span><span class="pp">'+money(p.preco)+'<small>/mês</small></span>'+
+    (Array.isArray(p.servicos)&&p.servicos.length? '<span class="ps">'+p.servicos.map(esc).join(' · ')+'</span>' : '')+
+    (p.descricao? '<span class="pd">'+esc(p.descricao)+'</span>' : '')+'<span class="pc">Quero assinar <svg><use href="#i-seta"/></svg></span></button>').join('');
+  document.querySelectorAll('#planos [data-i]').forEach(b=>b.onclick=()=>{ PLANO=pl[+b.dataset.i]; montarAssinar(); go('scrAssinar'); });
+}
+function montarAssinar(){
+  const p=PLANO; if(!p) return;
+  $('#asTitulo').textContent=p.nome;
+  $('#asSub').textContent='Pague o 1º mês agora no Pix ou no cartão e já comece a agendar pelo Clube.';
+  $('#asResumo').innerHTML=linhaResumo('Plano',esc(p.nome))+linhaResumo('Valor',money(p.preco)+' por mês')+
+    (Array.isArray(p.servicos)&&p.servicos.length? linhaResumo('Inclui',esc(p.servicos.join(' · '))) : '');
+  if(!$('#asTel').value&&S.tel) $('#asTel').value=S.tel;
+  $('#asNota').textContent='Depois do 1º mês, a mensalidade vence todo dia '+(+hojeBR().slice(8,10))+'.';
+  $('#asErr').textContent='';
+}
+$('#asTel').addEventListener('input',e=>{ e.target.value=mascara(e.target.value); $('#asErr').textContent=''; });
+async function assinar(){
+  if(!PLANO||enviando) return;
+  const nome=($('#asNome').value||'').replace(/\s+/g,' ').trim(), tel=$('#asTel').value;
+  if(nome.length<2){ $('#asErr').textContent='Digite seu nome e sobrenome.'; return; }
+  if(soDigitos(tel).length<10){ $('#asErr').textContent='Confira o número de WhatsApp.'; return; }
+  S.tel=mascara(tel);
+  await irPagar({tipo:'assinatura',plano_id:PLANO.id,nome,telefone:tel},$('#asErr'),$('#btn'));
+}
+
+/* volta da InfinitePay: confere o pagamento e mostra o resultado */
+async function conferirPagamento(){
+  PG.estado='conferindo'; montarPago(); render();
+  try{
+    const corpo={acao:'conferir',order_nsu:VOLTA.order_nsu};
+    if(VOLTA.transaction_nsu) corpo.transaction_nsu=VOLTA.transaction_nsu;
+    if(VOLTA.slug) corpo.slug=VOLTA.slug;
+    if(/^https:\/\/\S+$/.test(VOLTA.receipt_url)) corpo.receipt_url=VOLTA.receipt_url;
+    const r=await pagFn(corpo);
+    PG.r=r;
+    PG.estado=(r&&r.ok&&r.pago)? 'pago' : ((r&&r.ok)||(r&&r.motivo==='tentar_depois'))? 'pendente' : 'erro';
+  }catch(e){ PG.estado='pendente'; }
+  PG.tentativas++;
+  if(PG.r&&PG.r.resumo&&PG.r.resumo.tipo) PG.tipo=PG.r.resumo.tipo;
+  montarPago(); render();
+  if(PG.estado==='pago'){ try{ history.replaceState(null,'',location.pathname); }catch(e){} }
+  else if(PG.estado==='pendente'&&PG.tentativas<3) setTimeout(()=>{ if(tela==='scrPago'&&PG.estado==='pendente') conferirPagamento(); },3000);
+}
+function montarPago(){
+  const r=PG.r||{}, z=r.resumo||{}, ico=$('#pgIco'), n=z.primeiro_nome? z.primeiro_nome+', ' : '';
+  $('#pgWa').hidden=true;
+  if(PG.estado==='conferindo'){
+    ico.className='ico-big wait'; ico.innerHTML='<svg><use href="#i-clock"/></svg>';
+    $('#pgTitulo').textContent='Confirmando o pagamento'; $('#pgSub').textContent='Só um instante…'; $('#pgResumo').hidden=true; return;
+  }
+  if(PG.estado==='pago'){
+    const menor=z.status==='pago_menor';
+    ico.className='ico-big '+(menor?'wait':'ok'); ico.innerHTML='<svg><use href="#i-'+(menor?'info':'check')+'"/></svg>';
+    $('#pgTitulo').textContent=menor? 'Pagamento recebido' : PG.tipo==='assinatura'? 'Bem-vindo ao Clube!' : 'Pagamento confirmado!';
+    $('#pgSub').textContent=menor? 'Recebemos um valor menor que o esperado. A barbearia vai conferir e falar com você.'
+      : PG.tipo==='agendamento'? n+'seu horário está pago. É só chegar e cortar.'
+      : PG.tipo==='cobranca'? n+'sua mensalidade está paga. Obrigado!'
+      : PG.tipo==='assinatura'? n+'seu 1º mês está pago e você já é do Clube. Agora é só agendar.'
+      : 'Recebemos o seu pagamento. Obrigado!';
+    let h=linhaResumo('Pagamento',esc(z.descricao||'—'))+linhaResumo('Valor',money(z.pago_valor!=null? z.pago_valor : z.valor));
+    if(z.metodo) h+=linhaResumo('Forma',esc(z.metodo));
+    if(z.agendamento) h+=linhaResumo('Horário',dataBonita(z.agendamento.data)+' às '+esc(z.agendamento.inicio))+(z.agendamento.barbeiro? linhaResumo('Profissional',esc(z.agendamento.barbeiro)) : '');
+    $('#pgResumo').innerHTML=h; $('#pgResumo').hidden=false;
+    if(menor) $('#pgWa').hidden=!$('#pgWa').getAttribute('href');
+    return;
+  }
+  ico.className='ico-big wait'; ico.innerHTML='<svg><use href="#i-info"/></svg>'; $('#pgResumo').hidden=true;
+  if(PG.estado==='pendente'){
+    $('#pgTitulo').textContent='Ainda confirmando';
+    $('#pgSub').textContent='A confirmação do pagamento ainda não chegou. Se você já pagou, toque em "Conferir de novo" em alguns segundos.';
+  }else{
+    $('#pgTitulo').textContent='Não consegui confirmar';
+    $('#pgSub').textContent='Se você pagou, fique tranquilo: a barbearia confere pelo sistema. Qualquer dúvida, fale com a gente.';
+    $('#pgWa').hidden=!$('#pgWa').getAttribute('href');
+  }
+}
+function depoisDoPagamento(){
+  if(PG.estado==='pendente') return conferirPagamento();
+  try{ history.replaceState(null,'',location.pathname); }catch(e){}
+  const tel=PG.tel;
+  try{ sessionStorage.removeItem('demoi_pag'); }catch(e){}
+  if(PG.estado==='pago'&&PG.tipo!=='agendamento'&&PG.tipo!=='teste'&&tel){   // mensalidade ou assinatura: segue para agendar
+    S.tel=mascara(tel); $('#tel').value=S.tel; go('scrTel'); reconhecer(); return;
+  }
+  S.servico=null; S.adicional=null; S.barbeiro=null; S.data=null; S.hora=null; S.agId=null;
+  go('scrTel');
+}
 
 /* ---------- Instagram e WhatsApp da barbearia (Configurações do painel) ---------- */
 const WA_TEXTO='Olá! Vim pelo site de agendamento da Demôi.';
@@ -1074,7 +1343,10 @@ $('#ano').textContent=hojeBR().slice(0,4);
 carregarRedes();
 iniciarVideo();
 carregar();
-render();
+carregarPag();
+if(MODO_PAGAR) document.querySelector('#scrTel .cartao h2').textContent='Pague sua mensalidade';
+if(VOLTA){ const v=lerVolta()||{}; PG.tipo=v.tipo||null; PG.tel=v.tel||''; tela='scrPago'; render(); conferirPagamento(); }
+else render();
 </script>
 </body>
 </html>

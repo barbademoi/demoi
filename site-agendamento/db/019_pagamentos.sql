@@ -493,7 +493,8 @@ begin
                   'motivo', case when sqlerrm like 'motivo:%' then substr(sqlerrm, 8) else 'erro' end);
       end;
     end if;
-    v_tit := case when v_ef ? 'aviso' then 'Pagamento online para conferir' else 'Nova assinatura pelo site' end;
+    v_tit := case when v_ef ? 'aviso' then 'Pagamento online para conferir'
+                  when k.origem = 'painel' then 'Nova assinatura pelo link' else 'Nova assinatura pelo site' end;
     v_txt := v_quem || ' · ' || coalesce((select pl.nome from ag_planos pl where pl.id = k.plano_id), 'Clube')
              || ' · ' || ag_wa_brl(k.valor) || ' (' || v_rot || ')'
              || case when v_ef->>'aviso' = 'ja_assinante' then ' · esse número já era assinante'

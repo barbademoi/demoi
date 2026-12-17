@@ -949,6 +949,137 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForFunction(() => !document.querySelector('#nBadge').hidden && document.querySelector('#nBadge').textContent === '1');
         await page.click('#ntTeste'); await toast(/Aviso de teste/);
       });
+      // ---------------- pagamentos online pela InfinitePay (019): a função ag-pagamento roda aqui, com uma InfinitePay de mentira
+      const { criarHandler } = await import('../supabase/functions/ag-pagamento/logica.ts');
+      const CHK = 'https://checkout.infinitepay.io/';
+      m.funcao('ag-pagamento', criarHandler({
+        rpc: (fn, args) => m.rpcComo('service_role', fn, args), timeoutMs: 3000, log: () => {},
+        funcaoUrl: 'https://pibuakgjfphxlhvcilwv.supabase.co/functions/v1/ag-pagamento',
+        buscar: async (url, init) => { const c = JSON.parse(init.body);
+          if (url.endsWith('/links')) return Response.json({ url: CHK + c.handle + '/' + c.order_nsu });
+          return new Response('?', { status: 404 }); } }));
+      // o cliente paga: a InfinitePay avisa a função (aqui, direto no banco, como o webhook faz no ar)
+      const pagar = (kid, centavos, metodo = 'pix') => m.rpcComo('service_role', 'ag_pag_confirmar', { p_id: kid, p_dados: { pago: true,
+        valor_centavos: centavos, pago_centavos: centavos, parcelas: 1, metodo, transaction_nsu: 'T' + kid.slice(0, 8), slug: 'S' + kid.slice(0, 8),
+        recibo_url: 'https://recibo.test/' + kid.slice(0, 8) } });
+      const PAGDIA = (() => { const d = new Date(DIA + 'T12:00:00'); d.setDate(d.getDate() + 6); return d.toLocaleDateString('sv-SE'); })();   // terça seguinte: dia livre
+      await passo('pagamentos online: InfiniteTag em Configurações, ligar e testar com R$ 1,00', async () => {
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb');
+        await page.goto(HOST + '#config'); await page.waitForSelector('#pgB #pgT');
+        const st = await page.textContent('#pgB .pgst'); if (!/Desligado/.test(st) || !/Ainda não testado/.test(st)) throw new Error('começo: ' + st);
+        await page.check('#pgA'); await page.click('#pgOk');
+        if (!/InfiniteTag/.test(await page.textContent('#pgE'))) throw new Error('ligou sem InfiniteTag: ' + await page.textContent('#pgE'));
+        await page.fill('#pgT', 'minha loja!'); await page.click('#pgOk');
+        await page.waitForFunction(() => /InfiniteTag inválida/.test(document.querySelector('#pgE').textContent));
+        if ((await q('select count(*)::int n from ag_pag_config where ativo'))[0].n) throw new Error('ligou com InfiniteTag inválida');
+        await page.fill('#pgT', '$Demoi_Teste'); await page.check('#pgM'); await page.check('#pgV');
+        if (!(await page.isChecked('#pgR'))) throw new Error('"pagar a mensalidade pelo site" deveria vir marcado');
+        await page.click('#pgOk'); await toast(/Pagamentos online salvos/);
+        const c = (await q('select infinitetag t, ativo, ao_marcar, atraso_online, venda_site from ag_pag_config'))[0];
+        if (c.t !== 'demoi_teste' || !c.ativo || !c.ao_marcar || !c.atraso_online || !c.venda_site) throw new Error('config: ' + JSON.stringify(c));
+        await page.waitForFunction(() => /Ligado/.test(document.querySelector('#pgB .pgst').textContent));
+        if (await page.inputValue('#pgT') !== '$demoi_teste') throw new Error('tag na tela: ' + await page.inputValue('#pgT'));
+        await page.click('#pgTs'); await page.waitForSelector('.ov #lpU');
+        const v = (await page.textContent('.ov .lkval')).replace(/\s/g, ' '); if (v !== 'R$ 1,00') throw new Error('valor: ' + v);
+        const url = await page.inputValue('.ov #lpU'); if (!url.startsWith(CHK + 'demoi_teste/')) throw new Error('link: ' + url);
+        if (!(await page.$(`.ov a.btn[href="${url}"]`))) throw new Error('sem o botão "Abrir e pagar"');
+        await espera(250); await page.screenshot({ path: OUT + 'admin-pag-teste.png' });
+        await page.keyboard.press('Escape'); await semModal();
+        const r = await pagar(url.split('/').pop(), 100); if (!r || !r.pago) throw new Error('confirmar: ' + JSON.stringify(r));
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb');
+        await page.goto(HOST + '#config'); await page.waitForFunction(() => /Teste pago/.test((document.querySelector('#pgB .pgst') || {}).textContent || ''));
+        await buscarAvisos(() => NT.itens.some(n => n.tipo === 'pagamento' && n.titulo === 'Pagamento de teste recebido'));
+        const card = (await (await page.$('#pgB')).evaluateHandle(e => e.closest('.card'))).asElement();
+        await card.scrollIntoViewIfNeeded(); await espera(200); await card.screenshot({ path: OUT + 'admin-config-pagamentos.png' });
+      });
+      await passo('pagamentos online: link na comanda; pago, mostra "Pago online" e finaliza sem cobrar de novo', async () => {
+        const ra = (await q("select ag_adm($1,$2,'agendar',$3::jsonb) r", [BARBEARIA, PIN, JSON.stringify({ barbeiro_id: CAIQUE, data: PAGDIA, inicio: '14:00',
+          servicos: [CORTE], cliente_nome: 'Paga Online', cliente_telefone: '35999990071' })]))[0].r;
+        if (!ra || !ra.ok) throw new Error('agendar: ' + JSON.stringify(ra));
+        const AG = (await q("select id, (select sum(preco) from ag_agendamento_servicos i where i.agendamento_id=a.id)::numeric(10,2)::text v from ag_agendamentos a where cliente_nome='Paga Online'"))[0];
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', PAGDIA);
+        await page.waitForSelector('.ev.conf:has-text("Paga Online")'); await page.click('.ev.conf:has-text("Paga Online")');
+        await page.waitForSelector('.ov [data-a="link"]:not([hidden])');
+        await page.click('.ov [data-a="link"]'); await page.waitForSelector('.ov:last-of-type #lpU');
+        const v = (await page.textContent('.ov:last-of-type .lkval')).replace(/\s/g, ' ');
+        if (v !== 'R$ ' + AG.v.replace('.', ',')) throw new Error('valor: ' + v + ' (esperado ' + AG.v + ')');
+        const url = await page.inputValue('.ov:last-of-type #lpU'); const kid = url.split('/').pop();
+        const wa = await page.getAttribute('.ov:last-of-type a.btn.wa', 'href');
+        if (!wa || !wa.startsWith('https://wa.me/5535999990071?text=') || !decodeURIComponent(wa).includes(url)) throw new Error('WhatsApp: ' + wa);
+        await espera(250); await page.screenshot({ path: OUT + 'admin-pag-link.png' });
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await semModal();
+        const r = await pagar(kid, Math.round(Number(AG.v) * 100)); if (!r || !r.pago) throw new Error('confirmar: ' + JSON.stringify(r));
+        await page.evaluate(() => carregarDia());
+        await page.waitForSelector('.ev.conf:has-text("Paga Online") .tag:has-text("Pago online")');
+        await page.click('.ev.conf:has-text("Paga Online")'); await page.waitForSelector('.ov .pgon');
+        const pg = await page.textContent('.ov .pgon'); if (!/comanda paga/.test(pg)) throw new Error('quadro: ' + pg);
+        if (await page.isVisible('.ov [data-a="link"]')) throw new Error('botão do link com a comanda paga');
+        await espera(250); await page.screenshot({ path: OUT + 'admin-pag-comanda.png' });
+        await page.click('.ov [data-a="fin"]'); await page.waitForSelector('#cFalta');
+        if (!/Pago online · já recebido/.test(await page.textContent('.ov:last-of-type'))) throw new Error('sem a linha do pago online');
+        const f = await page.textContent('#cFalta'); if (!/confere/.test(f)) throw new Error('falta=' + f);
+        await page.click('#cOk'); await toast(/finalizado/); await semModal();
+        const p = await q('select valor::text v, checkout_id is not null onl from ag_pagamentos where agendamento_id=$1', [AG.id]);
+        if (p.length !== 1 || !p[0].onl || p[0].v !== AG.v) throw new Error('pagamentos: ' + JSON.stringify(p));
+        if ((await q('select status from ag_agendamentos where id=$1', [AG.id]))[0].status !== 'concluido') throw new Error('não finalizou');
+      });
+      await passo('pagamentos online: link na cobrança do clube, com WhatsApp pronto', async () => {
+        await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs');
+        await page.click('#cbTabs [data-a="contratos"]'); await page.waitForSelector('#aL .list');
+        await page.click(`#aL [data-a="${NOVO}"]`); await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return h && h.textContent === 'Assinante Novo'; });
+        await page.waitForSelector('#fT [data-c]');
+        let i = await linhaFicha('Vencida'); if (i == null) i = await linhaFicha('A receber'); if (i == null) throw new Error('nenhuma cobrança em aberto na ficha');
+        await page.click(`#fT [data-c="${i}"]`); await page.waitForSelector('.ov #cgLk', { state: 'visible' });
+        await page.click('.ov #cgLk'); await page.waitForSelector('.ov:last-of-type #lpU');
+        const url = await page.inputValue('.ov:last-of-type #lpU');
+        const k = (await q('select tipo, status, origem, cliente_chave ch from ag_checkouts where id::text=$1', [url.split('/').pop()]))[0];
+        if (!k || k.tipo !== 'cobranca' || k.status !== 'aberto' || k.origem !== 'painel' || k.ch !== NOVO) throw new Error('link: ' + JSON.stringify(k));
+        const wa = await page.getAttribute('.ov:last-of-type a.btn.wa', 'href');
+        if (!wa || !wa.startsWith('https://wa.me/5535999990050?text=') || !decodeURIComponent(wa).includes(url)) throw new Error('WhatsApp: ' + wa);
+        await espera(250); await page.screenshot({ path: OUT + 'admin-pag-cobranca.png' });
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await semModal();
+      });
+      await passo('pagamentos online: tela com o que entrou e o que espera; cancelar um link', async () => {
+        await page.goto(HOST + '#pagonline'); await page.waitForSelector('#poL .kpis');
+        if (await page.$('#poL .pgoff')) throw new Error('aviso de desligado com o pagamento ligado');
+        const kp = (await page.textContent('#poL .kpis')).replace(/\s/g, ' ');
+        const rec = (await q("select coalesce(sum(valor),0)::numeric(10,2)::text v from ag_checkouts where status='pago'"))[0].v;
+        if (!kp.includes('R$ ' + rec.replace('.', ','))) throw new Error('recebido: ' + kp + ' (esperado ' + rec + ')');
+        await espera(250); await page.screenshot({ path: OUT + 'admin-pag-lista.png' });
+        const iAb = await page.$$eval('#poL [data-k]', els => { const e = els.find(x => /Esperando/.test(x.querySelector('.rt2 .tag').textContent) && /Assinante Novo/.test(x.textContent)); return e ? e.dataset.k : null; });
+        if (iAb == null) throw new Error('sem o link da cobrança esperando');
+        await page.click(`#poL [data-k="${iAb}"]`); await page.waitForSelector('.ov #poX');
+        if (!(await page.isVisible('.ov #poC'))) throw new Error('sem o link para copiar');
+        await page.click('.ov #poX'); await confirma(0); await toast(/Link cancelado/); await semModal();
+        const st = (await q("select status from ag_checkouts where tipo='cobranca' and cliente_chave=$1 order by criado_em desc limit 1", [NOVO]))[0].status;
+        if (st !== 'cancelado') throw new Error('status: ' + st);
+        await page.click('#poS [data-s="pago"]');
+        await page.waitForFunction(() => { const t = [...document.querySelectorAll('#poL [data-k] .rt2 .tag')]; return t.length >= 2 && t.every(x => x.textContent === 'Pago'); });
+      });
+      await passo('pagamentos online: vender plano por link e o cliente entra no clube ao pagar', async () => {
+        await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs'); await page.click('#cbTabs [data-a="planos"]');
+        await page.waitForSelector('#cbC [data-p]');
+        const pl = await page.evaluateHandle(() => [...document.querySelectorAll('#cbC [data-p]')].find(e => (e.querySelector('.t1') || e).textContent.trim().startsWith('Barba (ilimitado)')));
+        if (!pl.asElement()) throw new Error('não achei o plano Barba (ilimitado)');
+        await pl.asElement().click(); await page.waitForSelector('.ov #pVd', { state: 'visible' });
+        await page.click('.ov #pVd'); await page.waitForSelector('.ov #vpOk');
+        await page.click('.ov #vpOk'); if (!(await page.textContent('.ov #vpE')).trim()) throw new Error('não pediu o nome');
+        await page.fill('.ov #vpN', 'Venda Link'); await page.fill('.ov #vpT', '35999990072');
+        await page.click('.ov #vpOk'); await page.waitForSelector('.ov #lpU');
+        const v = (await page.textContent('.ov .lkval')).replace(/\s/g, ' '); if (v !== 'R$ 84,90') throw new Error('valor: ' + v);
+        const kid = (await page.inputValue('.ov #lpU')).split('/').pop();
+        await page.keyboard.press('Escape'); await semModal();
+        const r = await pagar(kid, 8490, 'credit_card'); if (!r || !r.pago) throw new Error('confirmar: ' + JSON.stringify(r));
+        const s = await q("select status, cobranca, forma_pagamento f from ag_assinantes where telefone_chave=ag_chave('35999990072')");
+        if (s.length !== 1 || s[0].status !== 'ativo' || s[0].cobranca !== 'manual' || s[0].f !== 'cartao') throw new Error('assinante: ' + JSON.stringify(s));
+        await buscarAvisos(() => NT.itens.some(n => n.tipo === 'pagamento' && n.titulo === 'Nova assinatura pelo link'));
+      });
+      await passo('pagamentos online: desligar em Configurações', async () => {
+        await page.goto(HOST + '#config'); await page.waitForSelector('#pgA:checked');
+        await page.uncheck('#pgA'); await page.click('#pgOk'); await toast(/Pagamentos online salvos/);
+        if ((await q('select ativo from ag_pag_config'))[0].ativo) throw new Error('não desligou');
+        await page.waitForFunction(() => /Desligado/.test(document.querySelector('#pgB .pgst').textContent));
+      });
       await page.screenshot({ path: OUT+'admin-config.png', fullPage: false });
       await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', DIA); await page.waitForSelector('.ev'); await espera(300);
       await page.screenshot({ path: OUT+'admin-agenda-desktop.png' });

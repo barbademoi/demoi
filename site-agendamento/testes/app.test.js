@@ -316,6 +316,156 @@ async function continuar(){ await page.waitForFunction(() => !document.querySele
   await page.close();
   await ctx2.close();
 
+  // ---- pagamentos online pela InfinitePay (019), com uma InfinitePay de mentira ----
+  const { criarHandler } = await import('../supabase/functions/ag-pagamento/logica.ts');
+  const CHK = 'https://checkout.infinitepay.io/';
+  const centavos = async kid => { const k = (await q('select valor from ag_checkouts where id::text=$1', [kid]))[0]; return k ? Math.round(Number(k.valor) * 100) : 0; };
+  m.funcao('ag-pagamento', criarHandler({
+    rpc: (fn, args) => m.rpcComo('service_role', fn, args), timeoutMs: 3000, log: () => {},
+    funcaoUrl: 'https://pibuakgjfphxlhvcilwv.supabase.co/functions/v1/ag-pagamento',
+    buscar: async (url, init) => {
+      const c = JSON.parse(init.body);
+      if (url.endsWith('/links')) return Response.json({ url: CHK + c.handle + '/' + c.order_nsu });
+      if (url.endsWith('/payment_check')) { const v = await centavos(c.order_nsu);
+        return Response.json({ success: true, paid: true, amount: v, paid_amount: v, installments: 1, capture_method: 'pix' }); }
+      return new Response('?', { status: 404 });
+    } }));
+  const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
+  await ctx3.route(CHK + '**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>InfinitePay</title><h1>Checkout</h1>' }));
+  let nTx = 0;
+  // o site abre a página da InfinitePay na mesma aba; aqui o "cliente paga" e a InfinitePay o traz de volta
+  async function pagarEVoltar(){
+    await page.waitForURL(u => String(u).startsWith(CHK), { timeout: 10000 });
+    const kid = page.url().split('/').pop(); nTx++;
+    await page.goto(HOST + '?order_nsu=' + kid + '&transaction_nsu=TX' + nTx + '&slug=SL' + nTx + '&receipt_url=' + encodeURIComponent('https://recibo.test/' + nTx));
+    await naTela('scrPago');
+    await page.waitForFunction(() => /Pagamento confirmado|Bem-vindo/.test(document.querySelector('#pgTitulo').textContent), null, { timeout: 12000 });
+    return kid;
+  }
+  const devido = async tel => (await q("select coalesce(sum((e->>'valor')::numeric),0)::numeric(10,2)::text v from jsonb_array_elements(ag_pag_itens($1, ag_chave($2))) e", [B, tel]))[0].v;
+  const reais = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+  const RC = await adm('pag_config_salvar', { infinitetag: '$demoi_teste', ativo: true, ao_marcar: true, atraso_online: true, venda_site: true, site_url: HOST });
+
+  await abrir(ctx3);
+  await passo('pagamento: Clube à venda no início; assinar e pagar o 1º mês pelo site', async () => {
+    if (!RC || RC.ok === false || !RC.ativo) throw new Error('config: ' + JSON.stringify(RC));
+    await page.waitForSelector('#clubeVenda .plano', { state: 'visible', timeout: 8000 });
+    const nomes = await page.$$eval('#planos .plano .pn', e => e.map(x => x.textContent));
+    if (nomes.includes('Pac. Cabelo e Barba CH')) throw new Error('plano só por link apareceu no site');
+    const i = nomes.indexOf('Cabelo (ilimitado)'); if (i < 0) throw new Error('planos: ' + nomes.join(', '));
+    await page.$eval('#clubeVenda', e => e.scrollIntoView({ block: 'center' })); await espera(600);
+    await page.screenshot({ path: OUT + 'site-clube-venda.png' });
+    await page.click(`#planos .plano[data-i="${i}"]`); await naTela('scrAssinar');
+    const bt = (await page.textContent('#btn')).trim(); if (bt !== 'Assinar · R$ 79,90') throw new Error('botão: ' + bt);
+    await page.click('#btn'); if (!/nome/.test(await page.textContent('#asErr'))) throw new Error('não pediu o nome');
+    if (await tela() !== 'scrAssinar') throw new Error('saiu da tela sem o nome');
+    await page.fill('#asNome', 'Bia Assinante'); await page.fill('#asTel', '35999990401');
+    await espera(300); await page.screenshot({ path: OUT + 'site-assinar.png' });
+    await page.click('#btn');
+    const kid = await pagarEVoltar();
+    const t = await page.textContent('#pgTitulo'); if (t !== 'Bem-vindo ao Clube!') throw new Error('título: ' + t);
+    if (!/^Bia, seu 1º mês está pago/.test(await page.textContent('#pgSub'))) throw new Error('texto: ' + await page.textContent('#pgSub'));
+    const s = await q("select status, cobranca from ag_assinantes where telefone_chave=ag_chave('35999990401') and not excluido");
+    if (s.length !== 1 || s[0].status !== 'ativo' || s[0].cobranca !== 'manual') throw new Error('assinante: ' + JSON.stringify(s));
+    const k = (await q('select status, efeito from ag_checkouts where id::text=$1', [kid]))[0];
+    if (!k || k.status !== 'pago' || !k.efeito || k.efeito.primeira_paga !== true) throw new Error('pagamento: ' + JSON.stringify(k));
+    if (/order_nsu/.test(page.url())) throw new Error('o endereço ficou com os dados do pagamento: ' + page.url());
+    if ((await page.textContent('#btn')).trim() !== 'Agendar horário') throw new Error('botão: ' + await page.textContent('#btn'));
+    await espera(400); await page.screenshot({ path: OUT + 'site-pago.png' });
+    await page.click('#btn'); await naTela('scrServico', 10000);
+    if (!/Clube/.test(await page.textContent('#saud'))) throw new Error('sem o selo do Clube');
+    if (await page.$('#servPagar')) throw new Error('pediu a mensalidade logo depois de pagar');
+    const ids = await page.$$eval('#servLista .card', e => e.map(x => x.dataset.id));
+    if (ids.length !== 1 || ids[0] !== CABCLUBE) throw new Error('lista ' + JSON.stringify(ids));
+  });
+  await page.close();
+
+  await abrir(ctx3);
+  await passo('pagamento: assinante em atraso paga a mensalidade no site e segue para o horário', async () => {
+    const v = await devido('35999990301'); if (!(Number(v) > 0)) throw new Error('nada em aberto para o Rui: ' + v);
+    await page.fill('#tel', '35999990301'); await continuar(); await naTela('scrAtraso');
+    if (await page.isVisible('#atrPagar')) throw new Error('mostrou o link fixo com o pagamento online ligado');
+    if (!(await page.isVisible('#atrOnline')) || !(await page.isVisible('#atrBarb'))) throw new Error('faltou Pagar agora ou Pagar na barbearia');
+    const bt = await page.textContent('#atrOnline'); if (bt !== 'Pagar agora · ' + reais(v)) throw new Error('botão: ' + bt + ' (esperado ' + reais(v) + ')');
+    if (!/Pix ou no cartão/.test(await page.textContent('#atrSub'))) throw new Error('texto: ' + await page.textContent('#atrSub'));
+    await espera(400); await page.screenshot({ path: OUT + 'site-atraso-online.png' });
+    await page.click('#atrOnline');
+    const kid = await pagarEVoltar();
+    const t = await page.textContent('#pgTitulo'); if (t !== 'Pagamento confirmado!') throw new Error('título: ' + t);
+    if (!/^Rui, sua mensalidade está paga/.test(await page.textContent('#pgSub'))) throw new Error('texto: ' + await page.textContent('#pgSub'));
+    const atr = (await q("select ag_atraso($1, ag_chave('35999990301')) a", [B]))[0].a;
+    if (atr) throw new Error('continua em atraso: ' + JSON.stringify(atr));
+    const k = (await q('select tipo, status, valor::text v from ag_checkouts where id::text=$1', [kid]))[0];
+    if (!k || k.tipo !== 'cobranca' || k.status !== 'pago' || k.v !== v) throw new Error('pagamento: ' + JSON.stringify(k));
+    await page.click('#btn'); await naTela('scrServico', 10000);
+    if (await page.$('#servPagar')) throw new Error('ainda pede a mensalidade');
+  });
+  await page.close();
+
+  const D3 = (await q("select (ag_hoje()+3)::text d"))[0].d;
+  const r402 = await adm('assinante_salvar', { novo: true, nome: 'Caio Mensal', telefone: '35999990402', plano_id: PLANO2,
+    cobranca: 'manual', forma_pagamento: 'pix', dia_vencimento: +D3.slice(8, 10), desde: D3 });
+  await abrir(ctx3);
+  await passo('pagamento: mensalidade vencendo aparece na lista de serviços e abre a tela da mensalidade', async () => {
+    if (!r402 || !r402.ok) throw new Error('assinante de teste: ' + JSON.stringify(r402));
+    await page.fill('#tel', '35999990402'); await continuar(); await naTela('scrServico');
+    await page.waitForSelector('#servPagar');
+    const nota = await page.textContent('#saud .pagnota'); if (!/Mensalidade vence dia/.test(nota)) throw new Error('aviso: ' + nota);
+    await espera(300); await page.screenshot({ path: OUT + 'site-servico-mensalidade.png' });
+    await page.click('#servPagar'); await naTela('scrMensal');
+    const t = await page.textContent('#mnTitulo'); if (t !== 'Sua mensalidade') throw new Error('título: ' + t);
+    await page.click('#mnAgendar'); await naTela('scrServico');
+  });
+  await page.close();
+
+  await abrir(ctx3);
+  await passo('pagamento: link do aviso de cobrança (?pagar=1) leva direto à mensalidade e abre o pagamento', async () => {
+    await page.goto(HOST + '?pagar=1');
+    const h2 = await page.textContent('#scrTel .cartao h2'); if (h2 !== 'Pague sua mensalidade') throw new Error('título: ' + h2);
+    const v = await devido('35999990402');
+    await page.fill('#tel', '35999990402'); await continuar(); await naTela('scrMensal');
+    const bt = await page.textContent('#mnPagar'); if (bt !== 'Pagar agora · ' + reais(v)) throw new Error('botão: ' + bt + ' (esperado ' + reais(v) + ')');
+    if (!/^Caio, sua mensalidade vence dia/.test(await page.textContent('#mnSub'))) throw new Error('texto: ' + await page.textContent('#mnSub'));
+    await espera(300); await page.screenshot({ path: OUT + 'site-mensal.png' });
+    await page.click('#mnPagar');
+    await page.waitForURL(u => String(u).startsWith(CHK), { timeout: 10000 });
+    const kid = page.url().split('/').pop();
+    const k = (await q('select tipo, status, origem, valor::text v from ag_checkouts where id::text=$1', [kid]))[0];
+    if (!k || k.tipo !== 'cobranca' || k.status !== 'aberto' || k.origem !== 'site' || k.v !== v) throw new Error('link: ' + JSON.stringify(k));
+  });
+  await page.close();
+
+  await abrir(ctx3);
+  await passo('pagamento: avulso marca e já deixa o horário pago pelo site', async () => {
+    await page.fill('#tel', '35999990403'); await continuar(); await naTela('scrServico');
+    await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+    await page.click(`#barbLista .barber[data-id="${CAIQUE}"]`); await continuar(); await naTela('scrHorario');
+    await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
+    await page.fill('#nome', 'Davi Pagante'); await continuar(); await naTela('scrSucesso');
+    await page.waitForSelector('#okPagar', { state: 'visible' });
+    const bt = await page.textContent('#okPagarBtn'); if (bt !== 'Pagar agora · R$ 45,00') throw new Error('botão: ' + bt);
+    await espera(300); await page.screenshot({ path: OUT + 'site-sucesso-pagar.png' });
+    await page.click('#okPagarBtn');
+    await pagarEVoltar();
+    if (!/^Davi, seu horário está pago/.test(await page.textContent('#pgSub'))) throw new Error('texto: ' + await page.textContent('#pgSub'));
+    const res = await page.textContent('#pgResumo'); if (!/Horário/.test(res) || !/Caique/.test(res)) throw new Error('resumo: ' + res);
+    if ((await page.textContent('#btn')).trim() !== 'Voltar ao início') throw new Error('botão: ' + await page.textContent('#btn'));
+    const p = await q("select x.valor::text v, x.forma_nome f from ag_pagamentos x join ag_agendamentos a on a.id=x.agendamento_id where a.cliente_chave=ag_chave('35999990403') and x.checkout_id is not null");
+    if (p.length !== 1 || p[0].v !== '45.00' || p[0].f !== 'InfinitePay Pix') throw new Error('pagamento na comanda: ' + JSON.stringify(p));
+    await page.click('#btn'); await naTela('scrTel');
+  });
+  await page.close();
+
+  await passo('pagamento: desligado no painel, o site esconde o Clube à venda e o aviso de pagar', async () => {
+    const r = await adm('pag_config_salvar', { ativo: false }); if (!r || r.ok === false || r.ativo) throw new Error('config: ' + JSON.stringify(r));
+    await abrir(ctx3); await espera(1200);
+    if (await page.isVisible('#clubeVenda')) throw new Error('Clube à venda com o pagamento desligado');
+    await page.fill('#tel', '35999990402'); await continuar(); await naTela('scrServico');
+    if (await page.$('#servPagar')) throw new Error('aviso de pagar com o pagamento desligado');
+    await page.close();
+  });
+  await ctx3.close();
+
   await passo('site: WhatsApp da barbearia vira botão; link inválido gravado no banco não aparece', async () => {
     try {
       await q("update ag_config set whatsapp='5535999990000' where barbearia_id=$1", [B]);

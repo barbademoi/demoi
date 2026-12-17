@@ -278,6 +278,20 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .agcli .btn{flex:0 0 auto}
 .agbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .agbt .btn{flex:1 1 auto}
+.pgon{display:flex;align-items:center;gap:11px;margin:12px 0 4px;padding:12px 13px;border-radius:14px;background:#0E6B37;border:1px solid #2FBF6E;color:#fff}
+.pgon svg.i{flex:0 0 auto;width:22px;height:22px}
+.pgon .ct{flex:1;min-width:0}
+.pgon b{display:block;font-size:14.5px;font-weight:900}
+.pgon span{display:block;font-size:12.5px;margin-top:2px;color:#D4FBE4;line-height:1.35}
+.pgoff{display:flex;align-items:center;gap:11px;margin:0 0 12px;padding:12px 13px;border-radius:14px;background:var(--surf3);border:1px solid var(--linha2)}
+.pgoff .ct{flex:1;min-width:0}.pgoff b{display:block;font-size:14px;font-weight:850}.pgoff span{display:block;font-size:12.5px;color:var(--txt2);margin-top:2px;line-height:1.4}
+.lkbox{display:flex;gap:8px;align-items:center;margin:10px 0 6px}
+.lkbox .inp{flex:1;min-width:0;font-size:13px}
+.lkval{font-size:30px;font-weight:900;letter-spacing:-.01em;margin:2px 0 0}
+.pgst{display:flex;align-items:center;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.pgst .tag{margin:0}
+.pgef{margin:12px 0 4px;padding:11px 13px;border-radius:14px;background:var(--surf3);border:1px solid var(--linha2);font-size:13.5px;line-height:1.45}
+.pgef.av{background:#3E2D07;border-color:#7A581A;color:#FFE1A3}
 .ev.falta{--c:var(--amar);background:linear-gradient(100deg,#40300A,#261F15);border-color:#664A17}
 .ev.canc{--c:#FF6B73;background:#1F1314;border-color:#4C2227;opacity:.72}
 .ev.canc .nm{text-decoration:line-through}
@@ -640,6 +654,8 @@ const ICO={
  shieldok:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>',
  wa:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
  minus:'<line x1="5" y1="12" x2="19" y2="12"/>',
+ card:'<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
 };
 const ico=n=>'<svg class="i" viewBox="0 0 24 24">'+(ICO[n]||'')+'</svg>';
 const DISP=(()=>{ let v=localStorage.getItem('demoi_disp'); if(!v){ v='ap'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); try{ localStorage.setItem('demoi_disp',v); }catch(e){} } return v; })();
@@ -659,6 +675,27 @@ async function adm(acao,dados){
   if(r&&r.ok===false&&r.motivo==='senha') sair('Sua senha mudou ou a sessão expirou. Entre de novo.');
   return r||{ok:false,motivo:'erro'};
 }
+// Pagamentos online (InfinitePay): o link é pedido à função ag-pagamento. O valor e a descrição saem
+// sempre do banco; o painel só diz o que cobrar (horário, mensalidade, plano).
+const PAGFN=SB+'/functions/v1/ag-pagamento';
+async function pagCriar(dados){
+  try{
+    const r=await fetch(PAGFN,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(Object.assign({},dados||{},{acao:'criar',barbearia:BARBEARIA,pin:PIN}))});
+    const t=await r.text(); let j=null; try{ j=t?JSON.parse(t):null; }catch(e){}
+    if(j&&typeof j==='object'){ if(j.ok===false&&j.motivo==='senha') sair('Sua senha mudou ou a sessão expirou. Entre de novo.'); return j; }
+    return {ok:false,motivo:'infinitepay_fora'};
+  }catch(e){ return {ok:false,motivo:'rede'}; }
+}
+const PAG={st:null,em:0};
+async function pagStatus(forcar){   // ligado? (guarda por 1 minuto)
+  if(!forcar&&PAG.st&&Date.now()-PAG.em<60000) return PAG.st;
+  const r=await adm('pag_status');
+  if(r&&r.ok){ PAG.st=r; PAG.em=Date.now(); }
+  return PAG.st||{ativo:false};
+}
+const pagOnline=a=>r2((a.pagamentos||[]).filter(p=>p.online).reduce((t,p)=>t+Number(p.valor||0),0));
+const valorServ=a=>r2((a.servicos||[]).reduce((t,s)=>t+(s.is_clube?0:Number(s.preco||0)),0));
 const MOT={
   rede:'Sem conexão com o servidor. Confira a internet e tente de novo.',
   erro:'Erro no servidor.',
@@ -732,6 +769,19 @@ const MOT={
   texto_longo:'Texto muito longo (máximo de 1000 letras).',
   nao_teste:'Esse número não está na lista de números de teste.',
   telefone:'Telefone inválido.',
+  pag_off:'Os pagamentos online estão desligados. Ligue em Configurações › Pagamentos online.',
+  tag:'InfiniteTag inválida: escreva só a sua InfiniteTag (ex.: $suatag), sem espaços.',
+  site_url:'Endereço do site inválido: precisa começar com https://.',
+  infinitepay:'A InfinitePay não criou o link. Tente de novo.',
+  infinitepay_fora:'A InfinitePay não respondeu agora. Tente de novo em alguns minutos.',
+  tentar_depois:'A InfinitePay não respondeu agora. Tente de novo em alguns minutos.',
+  ja_assinante:'Esse número já é assinante do clube.',
+  cobranca_externa:'Essa cobrança é feita pelo Agenda Serviço. Para cobrar pelo link, mude a cobrança do contrato para manual.',
+  sem_cobranca:'Esse assinante não tem mensalidade em aberto.',
+  limite:'Muitos links de pagamento em pouco tempo. Espere alguns minutos e tente de novo.',
+  transacao:'Esse pagamento já foi usado em outro pedido.',
+  pago_online_maior:'O cliente pagou online mais do que o total desta comanda. Aumente o total ou devolva a diferença pelo app da InfinitePay.',
+  dados:'Dados inválidos. Atualize a página e tente de novo.',
 };
 const msg=r=>{ const m=(r&&r.motivo)||'erro'; return (MOT[m]||('Não deu certo ('+m+').'))+(m==='erro'&&r&&r.detalhe?' '+r.detalhe:''); };
 const FORCAVEL=['fora_horario','fora_expediente','ocupado','bloqueado'];
@@ -803,6 +853,7 @@ function rotaOk(id){
   if(id==='conta') return !souDono();
   if(id==='relatorio') return pode('relatorios')||pode('faturamento');
   if(id==='bloqueios') return pode('bloquear')||podeTodos();
+  if(id==='pagonline') return pode('caixa')||pode('relatorios')||pode('clube');
   const p=ROTA_PERM[id]; return !p||pode(p);
 }
 const bsOv=(b,sid)=>((b&&b.servicos)||[]).find(x=>x.servico_id===sid);
@@ -872,6 +923,7 @@ const ROTAS=[
   {g:'Financeiro'},
   {id:'caixa',t:'Caixa',i:'cash'},
   {id:'relatorio',t:'Relatório',i:'chart'},
+  {id:'pagonline',t:'Pagamentos online',i:'card'},
   {g:'Cadastros'},
   {id:'servicos',t:'Serviços',i:'scis'},
   {id:'produtos',t:'Produtos',i:'bag'},
@@ -1035,7 +1087,7 @@ function evHTML(a){
   const cls={confirmado:'conf',concluido:'concl',nao_compareceu:'falta',cancelado:'canc'}[a.status]||'conf';
   const tags=(a.is_clube?'<span class="tag clube">'+ico('star')+'Clube</span>':'')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+
     (a.origem==='site'?'<span class="tag site">Site</span>':'')+(a.status==='nao_compareceu'?'<span class="tag amar">Faltou</span>':'')+(a.status==='cancelado'?'<span class="tag red">Cancelado</span>':'')+
-    tagCob(a)+tagWa(a);
+    tagCob(a)+tagWa(a)+(a.status==='confirmado'&&pagOnline(a)>0?'<span class="tag grn">'+ico('card')+'Pago online</span>':'');
   const p=precoAg(a), ob=String(a.obs||'').trim();   // observação: ícone amarelo antes do nome e o começo do texto
   return '<div class="ev '+cls+(a.is_clube?' clb':'')+(agVenc(a)?' venc':'')+(a.origem==='site'?' site':'')+'" data-ag="'+a.id+'"><div class="hr">'+a.inicio+'<small>'+a.fim+'</small></div><div class="mn"><div class="nm">'+
     (ob?'<span class="obsi" role="img" aria-label="Tem observação" title="Tem observação">'+ico('nota')+'</span>':'')+esc(a.cliente_nome)+'</div>'+
@@ -1208,14 +1260,19 @@ function abrirAg(a){
     h+='<h4>Serviço realizado</h4>'+svs.map((s,i)=>'<div class="kv"><span>'+(i+1)+' - '+esc(s.nome)+'</span><span>'+brl(s.valor_final!=null?s.valor_final:s.preco)+'</span></div>').join('')+
       (a.produtos||[]).map(p=>'<div class="kv"><span>'+p.qtd+'x '+esc(p.nome)+'</span><span>'+brl(p.total)+'</span></div>').join('')+
       (Number(a.desconto)>0?'<div class="kv"><span>Desconto</span><span>− '+brl(a.desconto)+'</span></div>':'')+
-      '<h4>Pagamento</h4>'+((a.pagamentos||[]).map(p=>'<div class="kv"><span>'+esc(p.forma_nome)+'</span><span>'+brl(p.valor)+'</span></div>').join('')||'<div class="hint">Sem cobrança.</div>')+
+      '<h4>Pagamento</h4>'+((a.pagamentos||[]).map(p=>'<div class="kv"><span>'+esc(p.forma_nome)+(p.online?' <span class="tag grn">online</span>':'')+'</span><span>'+brl(p.valor)+'</span></div>').join('')||'<div class="hint">Sem cobrança.</div>')+
       '<div class="tot"><span>Total</span><span>'+brl(a.total)+'</span></div>';
   } else {
     h+='<h4>Serviços</h4>'+svs.map((s,i)=>'<div class="kv"><span>'+(i+1)+' - '+esc(s.nome)+' <small class="muted">'+(s.duracao_min||0)+' min</small></span><span>'+(s.is_clube?'Clube':brl(s.preco))+'</span></div>').join('')+
       '<div class="tot"><span>Total</span><span>'+brl(precoAg(a))+'</span></div>';
+    const vOn=pagOnline(a);
+    if(vOn>0){ const resta=r2(valorServ(a)-vOn);
+      h+='<div class="pgon">'+ico('card')+'<div class="ct"><b>Pago online: '+brl(vOn)+'</b><span>'+esc((a.pagamentos||[]).filter(p=>p.online).map(p=>p.forma_nome).join(' + '))+
+        (resta>0.009?' · falta receber '+brl(resta):resta<-0.009?' · pagou '+brl(-resta)+' a mais que o total':' · comanda paga')+'</span></div></div>'; }
   }
   const bts=(aberta?'<button class="btn sec" data-a="srv">'+ico('plus')+'Adicionar ou trocar serviço</button>':'')+
-    (ob?'':'<button class="btn ghost" data-a="obs">'+ico('nota')+'Adicionar observação</button>');
+    (ob?'':'<button class="btn ghost" data-a="obs">'+ico('nota')+'Adicionar observação</button>')+
+    (aberta?'<button class="btn sec" data-a="link" hidden>'+ico('link')+'Link de pagamento</button>':'');
   if(bts) h+='<div class="agbt">'+bts+'</div>';
   h+='<h4>WhatsApp</h4>'+waBotoes(a.cliente_telefone,varsAg(a),['confirmacao','lembrete','falta','pos'].concat(a.is_clube?['clube']:[]));
   h+='<div id="agWa"></div>';
@@ -1231,7 +1288,7 @@ function abrirAg(a){
   }).catch(()=>{});
   // equipe: some o botão do que o acesso não permite (o servidor também confere)
   const ed=pode('agendar')||pode('finalizar');
-  const PA={cli:ed,srv:ed,obs:ed,baixa:pode('clube'),cob:pode('clube'),fin:pode('finalizar'),desf:pode('finalizar'),
+  const PA={cli:ed,srv:ed,obs:ed,link:ed,baixa:pode('clube'),cob:pode('clube'),fin:pode('finalizar'),desf:pode('finalizar'),
     rem:pode('remarcar'),falta:pode('remarcar'),canc:pode('remarcar'),reat:pode('remarcar')};
   Object.keys(PA).forEach(k=>{ if(!PA[k]) $$('[data-a="'+k+'"]',m.el).forEach(el=>el.remove()); });
   const act=(k,fn)=>{ const el=$('[data-a="'+k+'"]',m.el); if(el) el.onclick=fn; };
@@ -1239,15 +1296,19 @@ function abrirAg(a){
   act('cli',()=>editarCliAg(a,m));
   act('srv',()=>editarServAg(a,m));
   act('obs',()=>editarObsAg(a,m));
+  const bLk=$('[data-a="link"]',m.el);
+  if(bLk&&r2(valorServ(a)-pagOnline(a))>=1) pagStatus().then(s=>{ if(s&&s.ativo&&bLk.isConnected) bLk.hidden=false; });
+  act('link',()=>abrirLinkPag({tipo:'agendamento',agendamento_id:a.id},{nome:a.cliente_nome,telefone:a.cliente_telefone}));
+  const avOn=pagOnline(a)>0?'<br><b>Atenção:</b> o cliente já pagou '+brl(pagOnline(a))+' online. Se for devolver, faça pelo app da InfinitePay.':'';
   act('baixa',e=>darBaixaAg(a,m,e.currentTarget));
   act('fin',()=>{ m.fechar(); checkout(a); });
   act('rem',()=>{ m.fechar(); remarcar(a); });
   act('cob',()=>{ m.fechar(); CB.ftab='cob'; if(rotaAtual==='clube'){ CB.ver=a.cliente_chave; VIEWS.clube(); } else { CB.abrir=a.cliente_chave; location.hash='#clube'; } });
-  act('falta',async()=>{ if(!(await confirmar('Marcar que <b>'+esc(a.cliente_nome)+'</b> faltou?<br><span class="muted">Sai da agenda e fica guardado na ficha do cliente.</span>'))) return;
+  act('falta',async()=>{ if(!(await confirmar('Marcar que <b>'+esc(a.cliente_nome)+'</b> faltou?<br><span class="muted">Sai da agenda e fica guardado na ficha do cliente.</span>'+avOn))) return;
     const r=await adm('status',{id:a.id,status:'nao_compareceu'});
     if(r.ok){ const ids=(r.ids&&r.ids.length)?r.ids:[a.id]; toastDesfazer('Marcado como falta.',()=>desfazerCancel(ids)); recarregar(); } else toast(msg(r),'er'); });
   act('canc',async()=>{
-    const por=await confirmar('Cancelar o horário de <b>'+esc(a.cliente_nome)+'</b> ('+a.inicio+')?<br><span class="muted">Sai da agenda e fica guardado na ficha do cliente.</span>',
+    const por=await confirmar('Cancelar o horário de <b>'+esc(a.cliente_nome)+'</b> ('+a.inicio+')?<br><span class="muted">Sai da agenda e fica guardado na ficha do cliente.</span>'+avOn,
       [{v:'cliente',t:'Cliente desmarcou'},{v:'barbearia',t:'Barbearia cancelou',c:'sec'},{v:false,t:'Voltar',c:'ghost'}]);
     if(!por) return;
     let serie=false;
@@ -1258,7 +1319,7 @@ function abrirAg(a){
     else toast(msg(r),'er');
   });
   act('reat',async()=>{ const r=await adm('status',{id:a.id,status:'confirmado'}); if(r.ok){ toast('Voltou para agendado.','ok'); recarregar(); } else toast(msg(r),'er'); });
-  act('desf',async()=>{ if(!(await confirmar('Desfazer o registro? Os pagamentos e produtos desse atendimento serão apagados e ele volta para "agendado".',[{v:true,t:'Desfazer'},{v:false,t:'Voltar',c:'sec'}]))) return;
+  act('desf',async()=>{ if(!(await confirmar('Desfazer o registro? Os pagamentos e produtos desse atendimento serão apagados e ele volta para "agendado".'+(pagOnline(a)>0?' O que foi pago online continua guardado.':''),[{v:true,t:'Desfazer'},{v:false,t:'Voltar',c:'sec'}]))) return;
     const r=await adm('desfazer',{id:a.id}); if(r.ok){ toast('Registro desfeito.','ok'); recarregar(); } else toast(msg(r),'er'); });
   act('print',()=>imprimir(a));
 }
@@ -1416,6 +1477,7 @@ function checkout(a){
   const b=barb(a.barbeiro_id);
   const formas=D.formas.filter(f=>f.ativo);
   const st={sv:(a.servicos||[]).map(s=>({servico_id:s.servico_id,nome:s.nome,preco:Number(s.preco||0),clube:!!s.is_clube})),pr:[],desc:0,pg:[]};
+  const onl=(a.pagamentos||[]).filter(p=>p.online), vOn=pagOnline(a);   // pago online: já entrou, fica travado
   const m=modal('Finalizar atendimento',
     '<div class="muted" style="margin-bottom:6px">'+esc(a.cliente_nome)+' · '+a.inicio+' · '+esc(bnome(b))+'</div>'+
     '<label class="lbl">Serviços</label><div id="cSv"></div><select class="inp sm" id="cAddSv" style="margin-top:8px"><option value="">+ adicionar serviço</option>'+
@@ -1424,7 +1486,7 @@ function checkout(a){
       D.produtos.filter(p=>p.ativo).map(p=>'<option value="'+p.id+'">'+esc(p.nome)+' · '+brl(p.preco)+(p.estoque!=null?' · estoque '+p.estoque:'')+'</option>').join('')+'</select>'+
     '<div class="row2"><div><label class="lbl">Desconto (R$)</label><input class="inp" id="cDesc" inputmode="decimal" placeholder="0,00"></div><div><label class="lbl">Subtotal</label><div class="inp" id="cSub" style="color:var(--txt2)">—</div></div></div>'+
     '<div class="tot"><span>Total</span><span id="cTot"></span></div>'+
-    '<label class="lbl">Pagamento</label><div id="cPg"></div><button class="btn ghost sm" id="cAddPg" style="margin-top:8px">'+ico('plus')+'Dividir em outra forma</button><div class="hint" id="cFalta"></div>'+
+    '<label class="lbl">Pagamento</label>'+(vOn>0?onl.map(p=>'<div class="svl"><div class="nm">'+esc(p.forma_nome)+'<small>Pago online · já recebido</small></div><b>'+brl(p.valor)+'</b></div>').join(''):'')+'<div id="cPg"></div><button class="btn ghost sm" id="cAddPg" style="margin-top:8px">'+ico('plus')+'Dividir em outra forma</button><div class="hint" id="cFalta"></div>'+
     '<label class="lbl">Observação</label><input class="inp" id="cObs" placeholder="opcional" value="'+esc(a.obs||'')+'">'+
     '<div class="err" id="cErr"></div><div class="acts"><button class="btn grn w" id="cOk">'+ico('check')+'Confirmar</button></div>');
   const E=s=>$(s,m.el);
@@ -1449,26 +1511,29 @@ function checkout(a){
     $$('[data-pxx]',m.el).forEach(el=>el.onclick=()=>{ st.pg.splice(+el.dataset.pxx,1); pgHTML(); falta(); });
     E('#cAddPg').hidden=!st.pg.length;
   }
-  function falta(){ const {tot}=total(); const pago=r2(st.pg.reduce((t,p)=>t+num(p.valor),0)); const d=r2(tot-pago);
-    E('#cFalta').innerHTML=tot===0?'Sem cobrança (clube).':(Math.abs(d)<0.01?'<span style="color:var(--ok-hi)">Pagamento confere.</span>':(d>0?'Falta '+brl(d):'Sobrando '+brl(-d))); }
+  function falta(){ const {tot}=total(); const pago=r2(st.pg.reduce((t,p)=>t+num(p.valor),0)); const d=r2(tot-vOn-pago);
+    E('#cFalta').innerHTML=tot===0&&vOn===0?'Sem cobrança (clube).':vOn>tot+0.009?'<span style="color:var(--vermelho-hi)">O cliente pagou online '+brl(vOn-tot)+' a mais que o total.</span>':
+      (Math.abs(d)<0.01?'<span style="color:var(--ok-hi)">Pagamento confere.</span>':(d>0?'Falta '+brl(d):'Sobrando '+brl(-d))); }
   function calc(){
     const {sub,tot}=total(); E('#cSub').textContent=brl(sub); E('#cTot').textContent=brl(tot);
-    if(tot>0&&!st.pg.length) st.pg=[{forma_id:(formas.find(f=>/pix/i.test(f.nome))||formas[0]||{}).id,valor:tot}];
-    if(st.pg.length===1) st.pg[0].valor=tot;
-    if(tot===0) st.pg=[];
+    const resto=r2(Math.max(0,tot-vOn));
+    if(resto>0&&!st.pg.length) st.pg=[{forma_id:(formas.find(f=>/pix/i.test(f.nome)&&!/infinitepay/i.test(f.nome))||formas[0]||{}).id,valor:resto}];
+    if(st.pg.length===1) st.pg[0].valor=resto;
+    if(resto===0) st.pg=[];
     pgHTML(); falta();
   }
   E('#cAddSv').onchange=e=>{ const s=serv(e.target.value); if(s){ st.sv.push({servico_id:s.id,nome:s.nome,preco:sPreco(b,s),clube:!!s.is_clube}); desenhar(); } e.target.value=''; };
   E('#cAddPr').onchange=e=>{ const p=D.produtos.find(x=>x.id===e.target.value); if(p){ const ex=st.pr.find(x=>x.produto_id===p.id); if(ex) ex.qtd++; else st.pr.push({produto_id:p.id,nome:p.nome,preco:Number(p.preco),qtd:1}); desenhar(); } e.target.value=''; };
   E('#cDesc').oninput=e=>{ st.desc=Math.max(0,num(e.target.value)); calc(); };
   E('#cAddPg').onclick=()=>{ const {tot}=total(); const pago=st.pg.reduce((t,p)=>t+num(p.valor),0); const outra=formas.find(f=>!st.pg.some(p=>p.forma_id===f.id))||formas[0];
-    if(outra){ st.pg.push({forma_id:outra.id,valor:Math.max(0,r2(tot-pago))}); pgHTML(); falta(); } };
+    if(outra){ st.pg.push({forma_id:outra.id,valor:Math.max(0,r2(tot-vOn-pago))}); pgHTML(); falta(); } };
   desenhar();
   E('#cOk').onclick=async()=>{
     E('#cErr').textContent='';
     const {tot}=total(); const pago=r2(st.pg.reduce((t,p)=>t+num(p.valor),0));
     if(!st.sv.length&&!st.pr.length){ E('#cErr').textContent='Adicione pelo menos um serviço ou produto.'; return; }
-    if(Math.abs(pago-tot)>0.009){ E('#cErr').textContent=MOT.pagamento_diferente+' Total '+brl(tot)+', pagamentos '+brl(pago)+'.'; return; }
+    if(vOn>tot+0.009){ E('#cErr').textContent=MOT.pago_online_maior; return; }
+    if(Math.abs(pago+vOn-tot)>0.009){ E('#cErr').textContent=MOT.pagamento_diferente+' Total '+brl(tot)+', pagamentos '+brl(r2(pago+vOn))+'.'; return; }
     const btn=E('#cOk'); ocupado(btn,true,'Salvando…');
     const r=await adm('finalizar',{id:a.id,servicos:st.sv.map(s=>({servico_id:s.servico_id,nome:s.nome,preco:s.clube?0:r2(s.preco)})),
       produtos:st.pr.map(p=>({produto_id:p.produto_id,qtd:p.qtd,preco_unit:p.preco})),desconto:r2(st.desc),pagamentos:st.pg.map(p=>({forma_id:p.forma_id,valor:r2(p.valor)})),obs:E('#cObs').value.trim()});
@@ -2032,8 +2097,12 @@ function abrirCobranca(c,depois){
       '<div class="row2"><div><label class="lbl">Forma de pagamento</label><select class="inp" id="cgF"><option value="">—</option>'+D.formas.filter(f=>f.ativo!==false).map(f=>'<option>'+esc(f.nome)+'</option>').join('')+'<option'+(ext?' selected':'')+'>'+ASPAY+'</option></select></div>'+
       '<div><label class="lbl">Data do recebimento</label><input class="inp" type="date" id="cgD" value="'+hoje+'" max="'+hoje+'"></div></div><div class="err" id="cgE"></div>'+
       '<div class="acts"><button class="btn grn w" id="cgOk">'+ico('check')+'Marcar como recebida</button></div>'+
+      (ext?'':'<div class="acts" id="cgLkW" hidden><button class="btn sec w" id="cgLk">'+ico('link')+'Link de pagamento (Pix ou cartão)</button></div>')+
       '<div class="acts"><button class="btn sec" id="cgEd">'+ico('pen')+'Editar valor</button><button class="btn red-o" id="cgC">'+ico('x')+'Cancelar cobrança</button></div>'+
       '<h4>WhatsApp</h4>'+waBotoes(c.telefone||c.chave,{primeiro_nome:String(c.nome||'').trim().split(/\s+/)[0],nome:c.nome||'',plano:c.plano||'',valor:brl(c.valor),vencimento:ddmm(c.vencimento),data:ddmm(c.vencimento)},['clube','cobranca']);
+    const lkW=$('#cgLkW',m.el);
+    if(lkW&&pode('clube')&&Number(c.valor)>=1) pagStatus().then(s=>{ if(s&&s.ativo&&lkW.isConnected) lkW.hidden=false; });
+    if(lkW) $('#cgLk',m.el).onclick=()=>abrirLinkPag(Object.assign({tipo:'cobranca'},c.id?{id:c.id}:{competencia:c.competencia},c.chave?{chave:c.chave}:{}),{nome:c.nome,telefone:c.telefone});
     $('#cgOk',m.el).onclick=async()=>{ const b=$('#cgOk',m.el); ocupado(b,true,'Salvando…');
       const r=await adm('cobranca_pagar',Object.assign({},ref,{data:$('#cgD',m.el).value||null,forma_nome:$('#cgF',m.el).value||null})); ocupado(b,false);
       if(r.ok) pronto('Cobrança recebida.'); else $('#cgE',m.el).textContent=msg(r); };
@@ -2304,7 +2373,11 @@ function editarPlano(p){
     '<label class="lbl">Descrição</label><input class="inp" id="pD" value="'+esc(p.descricao||'')+'">'+
     '<label class="lbl">Link de pagamento deste plano</label><input class="inp" id="pL" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://... (opcional)" value="'+esc(p.link_pagamento||'')+'">'+
     '<div class="hint">Aparece no "Pagar agora" do site para quem está com a mensalidade em atraso. Vazio = usa o link geral de Configurações.</div>'+
-    '<label class="chk"><input type="checkbox" id="pA"'+(p.ativo?' checked':'')+'> Plano ativo</label><div class="err" id="pE"></div><div class="acts"><button class="btn w" id="pOk">Salvar</button></div>');
+    '<label class="chk"><input type="checkbox" id="pA"'+(p.ativo?' checked':'')+'> Plano ativo</label><div class="err" id="pE"></div><div class="acts"><button class="btn w" id="pOk">Salvar</button></div>'+
+    (p.id?'<div class="acts" id="pVdW" hidden><button class="btn sec w" id="pVd">'+ico('link')+'Vender por link (cliente paga o 1º mês)</button></div>':''));
+  const vdW=$('#pVdW',m.el);
+  if(vdW&&p.ativo&&Number(p.preco)>=1) pagStatus().then(s=>{ if(s&&s.ativo&&vdW.isConnected) vdW.hidden=false; });
+  if(vdW) $('#pVd',m.el).onclick=()=>{ m.fechar(); venderPlano(p); };
   $('#pOk',m.el).onclick=async()=>{ const lk=$('#pL',m.el).value.trim(); $('#pE',m.el).textContent='';
     if(lk&&!/^https:\/\/\S+$/i.test(lk)){ $('#pE',m.el).textContent=MOT.link; return; }
     const r=await adm('plano_salvar',{id:p.id||null,nome:$('#pN',m.el).value,preco:numIn($('#pP',m.el).value),visivel:$('#pV',m.el).value,
@@ -3098,7 +3171,7 @@ VIEWS.config=function(){
       f('gLk','Link de pagamento (Pix ou cartão)',c.clube_link_pagamento||'','type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://..."')+
       '<label class="chk"><input type="checkbox" id="gAs"'+(c.atraso_site!==false?' checked':'')+'> Deixar o assinante em atraso agendar pelo site</label>'+
       '<div class="row2">'+f('gAd','Bloquear no site depois de (dias de atraso)',c.atraso_dias_max??0,'type="number" min="0" max="365"')+'</div>'+
-      '<div class="hint">No site, o assinante em atraso vê "Seu plano mensal venceu dia..." e escolhe <b>Pagar agora</b> (abre o link) ou <b>Pagar na barbearia</b>. 0 dias = não bloqueia. Cada plano pode ter o próprio link em Clube › Planos. No painel você sempre consegue marcar: ele pergunta "Cliente inadimplente, marcar mesmo assim?".</div></div>'+
+      '<div class="hint">No site, o assinante em atraso vê "Seu plano mensal venceu dia..." e escolhe <b>Pagar agora</b> (abre o link) ou <b>Pagar na barbearia</b>. 0 dias = não bloqueia. Cada plano pode ter o próprio link em Clube › Planos. Com os pagamentos online ligados (mais abaixo), os contratos com cobrança manual pagam direto no site, pela InfinitePay. No painel você sempre consegue marcar: ele pergunta "Cliente inadimplente, marcar mesmo assim?".</div></div>'+
     '<div class="card"><h3>Fila de espera</h3><label class="chk"><input type="checkbox" id="gFa"'+(c.fila_ativa?' checked':'')+'> Oferecer a fila de espera no site quando não houver horário</label>'+
       '<div class="row2">'+f('gFl','Máx. de pedidos por pessoa/dia',c.fila_limite_dia,'type="number" min="1" max="50"')+'</div></div>'+
     '<div class="card"><h3>Comissões</h3><label class="chk"><input type="checkbox" id="gCt"'+(c.comissao_desconta_taxa?' checked':'')+'> Descontar a taxa do cartão antes de calcular a comissão</label>'+
@@ -3110,6 +3183,7 @@ VIEWS.config=function(){
       '<div class="err" id="gE"></div><div class="acts"><button class="btn w" id="gOk">Salvar configurações</button></div></div>'+
     '<div class="card"><h3>Formas de pagamento e taxas</h3><div id="gFp" class="list"></div><button class="btn ghost sm" id="gFpAdd" style="margin-top:4px">'+ico('plus')+'Nova forma</button>'+
       '<div class="hint">Confira as taxas da sua maquininha. A taxa entra no relatório e no caixa.</div></div>'+
+    '<div class="card" id="cardPag"><h3>Pagamentos online (InfinitePay)</h3><div id="pgB">'+spin+'</div></div>'+
     cardAvisos()+
     (souDono()?'<div class="card"><h3>Senha do painel</h3><div class="row2">'+f('sA','Senha atual','','type="password" autocomplete="current-password"')+f('sN','Nova senha (mín. 8)','','type="password" autocomplete="new-password"')+'</div>'+
       '<div class="err" id="sE"></div><div class="acts"><button class="btn sec w" id="sOk">Trocar senha</button></div></div>':'')+
@@ -3121,6 +3195,7 @@ VIEWS.config=function(){
   $('#gCp').onclick=()=>copiar(SITE_URL);
   $('#gWa').oninput=e=>{ const t=e.target; if(!/^\s*\+/.test(t.value)&&!/[a-z]/i.test(t.value)) t.value=mask(t.value); };
   ligarCardAvisos();
+  cardPag();
   $('#gSair').onclick=()=>sair();
   $('#gOk').onclick=async()=>{
     const v=id=>$('#'+id).value;
@@ -3236,6 +3311,174 @@ function editarForma(x){
 }
 
 /* =====================================================================
+   PAGAMENTOS ONLINE (InfinitePay): link, configuração e lista
+   ===================================================================== */
+// Gera (ou reaproveita) o link e oferece copiar ou mandar no WhatsApp
+async function abrirLinkPag(dados,info){
+  info=info||{};
+  const m=modal(info.teste?'Teste de pagamento':'Link de pagamento','<div id="lpB">'+spin+'<p class="muted" style="text-align:center;margin:6px 0 0">Gerando o link na InfinitePay…</p></div>');
+  const B=$('#lpB',m.el);
+  const r=await pagCriar(dados);
+  if(!m.el.isConnected) return;
+  if(!r||!r.ok||!r.url){
+    const t=r&&r.motivo==='infinitepay'?(r.erro||MOT.infinitepay):(info.mot&&r&&info.mot[r.motivo])||msg(r);
+    B.innerHTML='<div class="err" style="margin:4px 0 10px">'+esc(t)+'</div>'+
+      (r&&r.motivo==='pag_off'&&pode('config')?'<div class="acts"><button class="btn sec w" id="lpCfg">'+ico('cfg')+'Abrir Configurações</button></div>':'');
+    const c=$('#lpCfg',m.el);
+    if(c) c.onclick=()=>{ MODAIS.slice().forEach(x=>x.fechar()); if(rotaAtual==='config') refazer('config'); else location.hash='#config';
+      setTimeout(()=>{ const k=$('#cardPag'); if(k) k.scrollIntoView({behavior:'smooth',block:'start'}); },350); };
+    if(info.depois) info.depois(r);
+    return;
+  }
+  const nome1=String(info.nome||'').trim().split(/\s+/)[0]||'';
+  const texto=(nome1?'Olá, '+nome1+'! ':'Olá! ')+'Segue o link para pagamento'+(r.descricao?' ('+r.descricao+')':'')+', no valor de '+brl(r.valor)+'. Pode pagar no Pix ou no cartão:\n'+r.url;
+  B.innerHTML='<div class="muted small">'+esc(r.descricao||'')+'</div><div class="lkval">'+brl(r.valor)+'</div>'+
+    '<div class="lkbox"><input class="inp" id="lpU" readonly value="'+esc(r.url)+'"><button class="btn sec sm" id="lpC">'+ico('copy')+'Copiar</button></div>'+
+    (info.teste?'<div class="acts"><a class="btn w" target="_blank" rel="noopener" href="'+esc(r.url)+'">'+ico('card')+'Abrir e pagar '+brl(r.valor)+'</a></div>'+
+       '<div class="hint">Pague com o seu Pix ou cartão. O valor vai para a própria conta da InfinitePay da barbearia (menos a taxa). Quando cair, chega um aviso e aqui em Configurações aparece "Teste pago".</div>'
+     :(info.telefone&&dig(info.telefone).length>=10?'<div class="acts"><a class="btn wa w" target="_blank" rel="noopener" href="'+esc(waUrl(info.telefone,texto))+'">'+ico('msg')+'Enviar no WhatsApp</a></div>':'')+
+       '<div class="acts"><button class="btn ghost w" id="lpT">'+ico('copy')+'Copiar mensagem com o link</button></div>'+
+       '<div class="hint">'+(r.reuso?'Esse link já tinha sido gerado e continua valendo. ':'')+'Quando o cliente pagar, cai sozinho aqui e chega um aviso. O dinheiro vai para a conta da InfinitePay da barbearia. Acompanhe em Pagamentos online.</div>');
+  $('#lpC',m.el).onclick=()=>copiar(r.url);
+  const lt=$('#lpT',m.el); if(lt) lt.onclick=()=>copiar(texto);
+  $('#lpU',m.el).onclick=e=>e.target.select();
+  if(info.depois) info.depois(r);
+}
+// Clube › Planos › "Vender por link": o cliente paga o 1º mês e já vira assinante (cobrança manual)
+function venderPlano(p){
+  const m=modal('Vender '+p.nome,'<p class="muted" style="margin:2px 0 10px">'+brl(p.preco)+' por mês. O link cobra o 1º mês; quando o cliente pagar, ele entra no clube sozinho, com cobrança manual (as próximas mensalidades vão pelo aviso de cobrança do WhatsApp).</p>'+
+    '<label class="lbl" for="vpN">Nome do cliente</label><input class="inp" id="vpN" autocomplete="off" maxlength="80">'+
+    '<label class="lbl" for="vpT">WhatsApp</label><input class="inp" id="vpT" type="tel" inputmode="tel" placeholder="(35) 99999-9999">'+
+    '<div class="err" id="vpE"></div><div class="acts"><button class="btn w" id="vpOk">'+ico('link')+'Gerar link</button></div>');
+  const E=s=>$(s,m.el);
+  E('#vpT').addEventListener('input',e=>{ e.target.value=mask(e.target.value); });
+  E('#vpOk').onclick=()=>{
+    const nome=E('#vpN').value.replace(/\s+/g,' ').trim(), tel=E('#vpT').value; E('#vpE').textContent='';
+    if(nome.length<2){ E('#vpE').textContent=MOT.nome; return; }
+    if(dig(tel).length<10){ E('#vpE').textContent=MOT.telefone_invalido; return; }
+    m.fechar();
+    abrirLinkPag({tipo:'assinatura',plano_id:p.id,nome,telefone:tel},{nome,telefone:tel,mot:{plano:'Esse plano está inativo. Ative o plano antes.',valor:'O plano precisa custar pelo menos R$ 1,00.'}});
+  };
+}
+async function cardPag(){
+  const B=$('#pgB'); if(!B) return;
+  const r=await adm('pag_config');
+  if(!$('#pgB')) return;
+  if(!r||!r.ok){ B.innerHTML='<div class="err">'+esc(msg(r))+'</div>'; return; }
+  const teste=r.teste_ok?'<span class="tag grn">'+ico('check')+'Teste pago'+(r.testado_em?' em '+quandoAcesso(r.testado_em):'')+'</span>'
+    :r.teste_erro?'<span class="tag red">Último teste falhou</span>'
+    :r.testado_em?'<span class="tag amar">Link de teste gerado '+quandoAcesso(r.testado_em)+' · esperando o pagamento</span>':'<span class="tag cin">Ainda não testado</span>';
+  B.innerHTML='<div class="pgst">'+(r.ativo?'<span class="tag grn">Ligado</span>':'<span class="tag cin">Desligado</span>')+teste+'</div>'+
+    (r.teste_erro?'<div class="err" style="margin:0 2px 8px">'+esc(r.teste_erro)+'</div>':'')+
+    '<ol class="wasteps"><li>No app da InfinitePay: <b>Configurações do Checkout → Habilitar checkout integrado</b>.</li><li>Escreva abaixo a sua <b>InfiniteTag</b> (o nome com $ que aparece no app) e salve.</li>'+
+      '<li>Toque em <b>Testar com R$ 1,00</b>, pague o link e confira se o dinheiro caiu na sua conta.</li><li>Ligue os pagamentos e escolha onde usar.</li></ol>'+
+    '<label class="lbl" for="pgT">InfiniteTag da barbearia</label><input class="inp" id="pgT" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="$suatag" value="'+esc(r.infinitetag?'$'+r.infinitetag:'')+'">'+
+    '<div class="hint">O dinheiro dos links cai na conta dona dessa InfiniteTag.</div>'+
+    '<label class="chk"><input type="checkbox" id="pgA"'+(r.ativo?' checked':'')+'> Ligar pagamentos online (link de Pix e cartão na comanda, nas cobranças e nos planos)</label>'+
+    '<div class="cfgsub">No site de agendamento</div>'+
+    '<label class="chk"><input type="checkbox" id="pgM"'+(r.ao_marcar?' checked':'')+'> Depois de marcar, perguntar "Quer deixar pago?"</label>'+
+    '<label class="chk"><input type="checkbox" id="pgR"'+(r.atraso_online?' checked':'')+'> Assinante paga a mensalidade em aberto pelo site</label>'+
+    '<div class="hint">Vale para os contratos com cobrança <b>manual</b> ('+(r.assinantes_manual||0)+' hoje). Os cobrados pelo Agenda Serviço continuam lá. O aviso de cobrança do WhatsApp passa a mandar o link do site.</div>'+
+    '<label class="chk"><input type="checkbox" id="pgV"'+(r.venda_site?' checked':'')+'> Vender assinatura do clube no site</label>'+
+    '<div class="hint">Mostra os planos ativos "Para todos" que custam pelo menos R$ 1,00 ('+(r.planos_site||0)+' hoje). O cliente paga o 1º mês e já entra no clube, com cobrança manual.</div>'+
+    '<details class="wadet"><summary>Avançado</summary><label class="lbl" for="pgU">Endereço do site (para onde o cliente volta depois de pagar)</label>'+
+      '<input class="inp" id="pgU" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="'+esc(r.site_url||'')+'"><div class="hint">Troque quando o site ganhar o seu domínio.</div></details>'+
+    '<div class="hint">A taxa da InfinitePay é a do seu plano lá. Para o relatório e a comissão ficarem certos, coloque essa taxa nas formas <b>InfinitePay Pix</b> e <b>InfinitePay Cartão</b> (aparecem em Formas de pagamento depois do primeiro pagamento).</div>'+
+    '<div class="err" id="pgE"></div><div class="acts"><button class="btn w" id="pgOk">Salvar pagamentos online</button><button class="btn sec" id="pgTs">'+ico('card')+'Testar com R$ 1,00</button></div>';
+  const salvar=async btn=>{
+    $('#pgE').textContent='';
+    const tag=$('#pgT').value.trim();
+    if($('#pgA').checked&&!tag){ $('#pgE').textContent='Escreva a InfiniteTag antes de ligar.'; return null; }
+    ocupado(btn,true,'Salvando…');
+    const x=await adm('pag_config_salvar',{infinitetag:tag,ativo:$('#pgA').checked,ao_marcar:$('#pgM').checked,atraso_online:$('#pgR').checked,venda_site:$('#pgV').checked,site_url:$('#pgU').value.trim()});
+    ocupado(btn,false);
+    if(!x||!x.ok){ $('#pgE').textContent=msg(x); return null; }
+    PAG.st=null; return x;
+  };
+  $('#pgOk').onclick=async e=>{ const x=await salvar(e.currentTarget); if(x){ toast('Pagamentos online salvos.','ok'); cardPag(); } };
+  $('#pgTs').onclick=async e=>{
+    const x=await salvar(e.currentTarget); if(!x) return;
+    if(!x.pronto){ $('#pgE').textContent='Escreva a InfiniteTag e tente de novo.'; return; }
+    abrirLinkPag({tipo:'teste'},{teste:true,depois:()=>{ if(rotaAtual==='config') cardPag(); }});
+  };
+}
+const PGO={de:null,ate:null,st:'',seq:0};
+const PGST={pago:['Pago','grn'],pago_menor:['Pago a menos','amar'],aberto:['Esperando','blue'],criando:['Gerando','cin'],erro:['Erro','red'],cancelado:['Cancelado','cin']};
+const PGTP={agendamento:['Horário','cal'],cobranca:['Mensalidade do clube','star'],assinatura:['Assinatura nova','star'],teste:['Teste','card']};
+VIEWS.pagonline=function(){
+  if(!PGO.ate){ PGO.ate=hojeSP(); PGO.de=addD(PGO.ate,-30); }
+  $('#topActs').innerHTML=''; topBtn(ico('ref'),()=>listarPagOnline());
+  const CH=[['','Todos'],['pago','Pagos'],['aberto','Esperando'],['erro','Com erro'],['cancelado','Cancelados']];
+  $('#main').innerHTML='<div class="bar"><input class="inp" type="date" id="poDe" value="'+PGO.de+'" aria-label="De"><span class="muted small">até</span><input class="inp" type="date" id="poAte" value="'+PGO.ate+'" aria-label="Até"></div>'+
+    '<div class="chips" id="poS">'+CH.map(([k,t])=>'<button class="pill'+(k===PGO.st?' on':'')+'" data-s="'+k+'">'+t+'</button>').join('')+'</div><div id="poL">'+spin+'</div>';
+  $('#poDe').onchange=e=>{ if(e.target.value){ PGO.de=e.target.value; listarPagOnline(); } };
+  $('#poAte').onchange=e=>{ if(e.target.value){ PGO.ate=e.target.value; listarPagOnline(); } };
+  $$('#poS [data-s]').forEach(b=>b.onclick=()=>{ PGO.st=b.dataset.s; $$('#poS [data-s]').forEach(x=>x.classList.toggle('on',x===b)); listarPagOnline(); });
+  listarPagOnline();
+};
+async function listarPagOnline(){
+  const s=++PGO.seq;
+  const [r,stt]=await Promise.all([adm('pagamentos',{de:PGO.de,ate:PGO.ate,status:PGO.st||null}),pagStatus(true)]);
+  if(rotaAtual!=='pagonline'||s!==PGO.seq||!$('#poL')) return;
+  if(!r.ok){ $('#poL').innerHTML=vazio(esc(msg(r))); return; }
+  const z=r.resumo||{};
+  let h=(stt&&stt.ativo?'':'<div class="pgoff">'+ico('card')+'<div class="ct"><b>Pagamentos online desligados</b><span>'+(pode('config')?'Ligue em Configurações › Pagamentos online (InfinitePay).':'Quem liga é o dono, em Configurações.')+'</span></div></div>')+
+    '<div class="kpis"><div class="kpi dest"><div class="k">Recebido online</div><div class="v">'+brl(z.recebido||0)+'</div><div class="s">'+(z.pagos||0)+' pagamento(s) no período</div></div>'+
+    '<div class="kpi"><div class="k">Esperando</div><div class="v">'+(z.abertos||0)+'</div><div class="s">links ainda não pagos</div></div>'+
+    '<div class="kpi"><div class="k">Para conferir</div><div class="v">'+(z.problemas||0)+'</div><div class="s">erro ou pago a menos</div></div></div>';
+  h+=r.itens.length?'<div class="list">'+r.itens.map((k,i)=>{ const [st,cor]=PGST[k.status]||[k.status,'cin'], [tp,ic]=PGTP[k.tipo]||[k.tipo,'card'];
+      const k2=k.status==='pago'?'grn':(k.status==='erro'||k.status==='pago_menor')?'red':'cin';
+      return '<div class="it'+(k.status==='cancelado'?' off':'')+'" data-k="'+i+'"><span class="tic k-'+k2+'">'+ico(ic)+'</span><div class="mn"><div class="t1">'+esc(k.cliente_nome||tp)+'</div>'+
+        '<div class="t2">'+esc(k.descricao||tp)+'<br>'+esc(quandoAcesso(k.pago_em||k.criado_em))+(k.metodo?' · '+esc(k.metodo):'')+' · '+(k.origem==='site'?'pelo site':'pelo painel')+'</div></div>'+
+        '<div class="rt2"><b>'+brl(k.valor)+'</b><span class="tag '+cor+'">'+st+'</span></div></div>'; }).join('')+'</div>'
+    :vazio('Nenhum pagamento online neste período.');
+  $('#poL').innerHTML=h;
+  $$('#poL [data-k]').forEach(el=>el.onclick=()=>abrirPagOnline(r.itens[+el.dataset.k]));
+}
+function efeitoPag(k){
+  const ef=k.efeito||{}, av=ef.aviso;
+  if(k.status==='pago_menor') return [true,'O cliente pagou '+brl(k.pago_valor)+', menos que o valor do link. Nada foi baixado: confira no app da InfinitePay.'];
+  if(k.status!=='pago') return null;
+  if(k.tipo==='agendamento'){
+    if(av) return [true,'O pagamento não entrou na comanda porque o horário '+({agendamento_cancelado:'estava cancelado',agendamento_nao_compareceu:'estava marcado como falta',agendamento_concluido:'já estava finalizado',agendamento_apagado:'não existe mais'}[av]||'mudou')+'. Confira e, se for o caso, devolva pelo app da InfinitePay.'];
+    return [false,'Entrou na comanda do horário como '+(ef.forma||'pagamento online')+'.'];
+  }
+  if(k.tipo==='cobranca'){
+    const f=(ef.falhas||[]).length;
+    return [f>0,(ef.pagas?(ef.pagas===1?'1 mensalidade baixada no clube':ef.pagas+' mensalidades baixadas no clube'):'Nenhuma mensalidade baixada')+(ef.reativado?' · o contrato voltou para ativo':'')+(f?' · '+f+' não deu para baixar sozinho: confira no Clube.':'.')];
+  }
+  if(k.tipo==='assinatura'){
+    if(av==='ja_assinante') return [true,'Esse número já era assinante: confira o contrato e a mensalidade no Clube.'];
+    if(av) return [true,'Não consegui cadastrar o assinante sozinho: cadastre à mão no Clube e dê baixa no 1º mês.'];
+    return [false,'Assinante cadastrado no clube'+(ef.primeira_paga?' e 1º mês recebido.':'. Confira a 1ª mensalidade.')];
+  }
+  if(k.tipo==='teste') return [false,'Teste pago: os pagamentos online estão funcionando.'];
+  return null;
+}
+function abrirPagOnline(k){
+  const [st,cor]=PGST[k.status]||[k.status,'cin'], [tp]=PGTP[k.tipo]||[k.tipo], ef=efeitoPag(k);
+  const m=modal('Pagamento online','<div class="cbh"><span class="tic k-'+(k.status==='pago'?'grn':'cin')+'">'+ico('card')+'</span><div class="mn"><div class="t1">'+esc(k.cliente_nome||tp)+'</div><div class="t2">'+esc(tp)+'</div></div>'+
+      '<div class="rt2"><b>'+brl(k.valor)+'</b><span class="tag '+cor+'">'+st+'</span></div></div>'+
+    '<div class="kv"><span>O que é</span><span>'+esc(k.descricao||tp)+'</span></div>'+
+    (k.cliente_telefone?'<div class="kv"><span>WhatsApp</span><span>'+esc(mask(k.cliente_telefone))+'</span></div>':'')+
+    '<div class="kv"><span>Link gerado</span><span>'+esc(quandoAcesso(k.criado_em))+' · '+(k.origem==='site'?'pelo site':'pelo painel')+(k.criado_por?' ('+esc(k.criado_por)+')':'')+'</span></div>'+
+    (k.pago_em?'<div class="kv"><span>Pago em</span><span>'+esc(quandoAcesso(k.pago_em))+'</span></div>':'')+
+    (k.metodo?'<div class="kv"><span>Forma</span><span>'+esc(k.metodo)+'</span></div>':'')+
+    (k.pago_valor!=null&&Math.abs(Number(k.pago_valor)-Number(k.valor))>0.009?'<div class="kv"><span>Valor pago</span><span>'+brl(k.pago_valor)+'</span></div>':'')+
+    (ef?'<div class="pgef'+(ef[0]?' av':'')+'">'+esc(ef[1])+'</div>':'')+
+    (k.status==='erro'&&k.erro?'<div class="err" style="margin-top:10px">'+esc(k.erro)+'</div>':'')+
+    (k.recibo_url&&/^https:\/\//.test(k.recibo_url)?'<div class="acts"><a class="btn sec w" target="_blank" rel="noopener" href="'+esc(k.recibo_url)+'">'+ico('down')+'Ver comprovante</a></div>':'')+
+    (k.status==='aberto'&&k.link_url?'<div class="lkbox"><input class="inp" id="poU" readonly value="'+esc(k.link_url)+'"><button class="btn sec sm" id="poC">'+ico('copy')+'Copiar</button></div>'+
+       (k.cliente_telefone&&dig(k.cliente_telefone).length>=10?'<div class="acts"><a class="btn wa w" target="_blank" rel="noopener" href="'+esc(waUrl(k.cliente_telefone,'Olá! Segue o link para pagamento ('+(k.descricao||tp)+'), no valor de '+brl(k.valor)+':\n'+k.link_url))+'">'+ico('msg')+'Mandar de novo no WhatsApp</a></div>':'')+
+       '<div class="hint">Se o cliente pagou e aqui não mudou em alguns minutos, confira no app da InfinitePay e registre o pagamento à mão.</div>':'')+
+    (['aberto','erro','criando'].includes(k.status)?'<div class="acts"><button class="btn red-o" id="poX">'+ico('x')+'Cancelar este link</button></div>':''));
+  const c=$('#poC',m.el); if(c) c.onclick=()=>copiar(k.link_url);
+  const x=$('#poX',m.el);
+  if(x) x.onclick=async()=>{ if(!(await confirmar('Cancelar este link? Se o cliente tentar pagar depois, o pagamento fica "para conferir".',[{v:true,t:'Cancelar link',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    const r=await adm('pag_cancelar',{id:k.id}); if(r.ok){ toast('Link cancelado.','ok'); m.fechar(); refazer('pagonline'); } else toast(msg(r),'er'); };
+}
+
+/* =====================================================================
    AVISOS (notificações): agendamento novo, cancelamento, remarcação, fila, bloqueio
    ===================================================================== */
 const NT_TIPOS={
@@ -3246,6 +3489,7 @@ const NT_TIPOS={
   bloqueio:{t:'Horário bloqueado',i:'lock',k:'pink'},
   desbloqueio:{t:'Horário liberado',i:'unlock',k:'teal'},
   whatsapp:{t:'WhatsApp',i:'wa',k:'grn'},
+  pagamento:{t:'Pagamento online',i:'card',k:'grn'},
 };
 const NT={itens:[],ultimo:null,tmr:null,buscando:false};
 const NT_SEG=20;
@@ -3283,6 +3527,8 @@ async function ntBuscar(){
 function ntAtualizarTela(novos){
   if(rotaAtual==='agenda'&&!DR.on&&novos.some(n=>n.tipo!=='fila'&&(n.data===AG.data||n.tipo==='remarcado'))) carregarDia();
   if(rotaAtual==='fila'&&!MODAIS.length&&novos.some(n=>n.tipo==='fila')) refazer('fila');
+  if(rotaAtual==='pagonline'&&!MODAIS.length&&novos.some(n=>n.tipo==='pagamento')) refazer('pagonline');
+  if(rotaAtual==='config'&&novos.some(n=>n.tipo==='pagamento')&&$('#pgB')) cardPag();
 }
 function ntIco(n){ const tp=NT_TIPOS[n.tipo]||{i:'bell',k:'cin'}; return '<div class="tic k-'+tp.k+'">'+ico(tp.i)+'</div>'; }
 function ntAvisar(n){
@@ -3314,13 +3560,14 @@ function quandoRel(s){
 function ntAbrir(n){
   MODAIS.slice().forEach(m=>m.fechar());
   if(n.tipo==='fila'){ if(rotaAtual==='fila') refazer('fila'); else location.hash='#fila'; return; }
+  if(n.tipo==='pagamento'&&!n.data){ if(rotaOk('pagonline')){ if(rotaAtual==='pagonline') refazer('pagonline'); else location.hash='#pagonline'; } return; }
   if(!n.data) return;
   AG.data=n.data; if(n.barbeiro_id&&window.innerWidth<980) AG.barb=n.barbeiro_id;
   if(rotaAtual==='agenda') carregarDia(); else location.hash='#agenda';
 }
 function ntAbrirLista(){
   const antes=ntVisto();
-  const m=modal('Avisos','<div class="ntop"><span class="muted small">Agendamentos, cancelamentos, remarcações, fila e bloqueios.</span><button class="btn ghost xs" id="ntAj">'+ico('cfg')+'Ajustar</button></div><div id="ntLista" class="ntl" data-antes="'+antes+'"></div>');
+  const m=modal('Avisos','<div class="ntop"><span class="muted small">Agendamentos, cancelamentos, remarcações, fila, bloqueios e pagamentos.</span><button class="btn ghost xs" id="ntAj">'+ico('cfg')+'Ajustar</button></div><div id="ntLista" class="ntl" data-antes="'+antes+'"></div>');
   try{ localStorage.setItem('demoi_notif_visto',String(NT.ultimo||antes)); }catch(e){}
   ntBadge(); ntDesenharLista();
   $('#ntAj',m.el).onclick=()=>{ m.fechar(); if(rotaAtual==='config') refazer('config'); else location.hash='#config'; setTimeout(()=>{ const c=$('#cardAvisos'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); },350); };
