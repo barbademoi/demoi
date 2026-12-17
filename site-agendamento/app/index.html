@@ -802,8 +802,8 @@ $('#tel').addEventListener('keydown',e=>{ if(e.key==='Enter' && tela==='scrTel' 
 async function carregar(){
   try{
     const [serv,barb,cfg]=await Promise.all([
-      tbl('ag_servicos?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,duracao_min,preco,is_clube,is_adicional,categoria,ordem,descricao,sem_tempo,desconto_clube&order=ordem'),
-      tbl('ag_barbeiros?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,apelido,foto_url,ordem&order=ordem'),
+      tbl('ag_servicos?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,duracao_min,preco,is_clube,is_adicional,categoria,ordem,descricao,sem_tempo,desconto_clube&order=ordem,nome'),
+      tbl('ag_barbeiros?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,apelido,foto_url,ordem&order=ordem,nome'),
       tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=clube_limite,clube_janela_dias,fila_ativa,passo_min,dias_a_frente,antecedencia_min,fechamento')
     ]);
     const hor={}, bs={}, hord={};

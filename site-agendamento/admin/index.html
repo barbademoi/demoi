@@ -589,6 +589,20 @@ ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;l
 .vginfo b{display:block;font-size:14px;font-weight:900}
 .vginfo span{display:block;font-size:12.5px;color:#A7EDE2;margin-top:2px;line-height:1.4}
 .vginfo .btn{flex:0 0 auto}
+/* horário livre: o agendamento abre direto; a faixa de cima leva ao bloqueio */
+.fslot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:8px 8px 8px 13px;border-radius:14px;background:var(--surf2);border:1px solid var(--linha2);font-size:13px;color:var(--txt2)}
+.fslot .btn{flex:0 0 auto}
+/* serviços: mudar a ordem com setas */
+.svbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:9px 9px 9px 14px;border-radius:16px;background:var(--surf2);border:1px solid var(--linha2);font-size:13px;color:var(--txt2);line-height:1.4}
+.svbar .btn{flex:0 0 auto}
+.svbar.on{border-color:var(--azul);color:var(--txt)}
+.list.svord .it{cursor:default}
+.list.svord .it:hover{background:var(--surf);border-color:var(--linha)}
+.svar{display:flex;gap:6px;flex:0 0 auto}
+.svar .icobtn:disabled{opacity:.28;pointer-events:none}
+/* vaga a mais: vários horários na mesma janela */
+.vgrow{display:grid;grid-template-columns:1fr 1fr 34px;gap:10px;align-items:end}
+.vgrow+.vgrow{margin-top:8px}
 /* ===== a receber (âmbar) e crédito do cliente (verde) ===== */
 .arec{display:flex;align-items:center;gap:11px;margin:12px 0 4px;padding:12px 13px;border-radius:14px;background:#3E2D07;border:1px solid #F5A524;color:#FFE1A3}
 .arec>svg.i{width:22px;height:22px;flex:0 0 auto;color:var(--amar)}
@@ -821,6 +835,8 @@ const dowOf=s=>pd(s).getDay();
 function hojeSP(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date()); }catch(e){ return iso(new Date()); } }
 function agoraSPmin(){ try{ const p=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':'); return (+p[0])*60+(+p[1]); }catch(e){ const d=new Date(); return d.getHours()*60+d.getMinutes(); } }
 const ICO={
+ up:'<polyline points="18 15 12 9 6 15"/>',
+ dn:'<polyline points="6 9 12 15 18 9"/>',
  cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
  fila:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -995,6 +1011,8 @@ const MOT={
   whatsapp_usado:'Esse WhatsApp já é o usuário de outro acesso.',
   desconto:'Desconto para membros: um número de 0 a 100.',
   vaga_sobreposta:'Já existe uma vaga a mais nesse horário para esse profissional.',
+  vaga_muitas:'No máximo 12 horários de uma vez.',
+  vaga_horarios_cruzam:'Dois horários da lista se cruzam. Ajuste para um não passar por cima do outro.',
   passado:'Esse dia já passou.',
   visivel:'Escolha onde a vaga aparece.',
   credito_usado:'O crédito desse cancelamento já foi usado ou devolvido. Não dá para reativar este horário.',
@@ -1214,6 +1232,7 @@ function rota(){
   const r=ROTAS.find(x=>x.id===id&&rotaOk(x.id))||ROTAS[1];
   if(r.id==='clube'&&rotaAtual!=='clube'){ CB.ver=CB.abrir||null; CB.abrir=null; }
   if(r.id==='profissionais'&&rotaAtual!=='profissionais'){ PF.ver=null; PF.novo=false; }
+  if(r.id==='servicos'&&rotaAtual!=='servicos') SV_ORD=false;
   rotaAtual=r.id; document.body.dataset.rota=r.id; fecharMenu();
   $$('#nav a[data-r]').forEach(a=>a.classList.toggle('on',a.dataset.r===r.id));
   $('#ttl').textContent=r.t; $('#topActs').innerHTML=''; const f=$('#fabs'); if(f) f.remove();
@@ -1359,8 +1378,22 @@ function evHTML(a){
     (ob?'<span class="obsi" role="img" aria-label="Tem observação" title="Tem observação">'+ico('nota')+'</span>':'')+esc(a.cliente_nome)+'</div>'+
     '<div class="sv">'+esc(svResumo(a))+'</div>'+(ob?'<div class="ob">'+esc(ob)+'</div>':'')+(tags?'<div class="tl">'+tags+'</div>':'')+'</div><div class="pr">'+(p>0?brl(p):'')+'</div></div>';
 }
+// horário livre: abre direto o agendamento (quem só pode bloquear vai direto ao bloqueio)
 function acaoLivre(bid,hora,vg){
-  if(!pode('agendar')&&!pode('bloquear')) return;
+  if(pode('agendar')) formAgendar({barbeiro_id:bid,data:AG.data,inicio:hora,slot:{bid,hora,vg}});
+  else if(pode('bloquear')) acaoBloquear(bid,hora,vg);
+}
+function vgInfoHTML(vg){
+  return '<div class="vginfo">'+ico('plus')+'<div><b>Vaga a mais '+vg.inicio+' – '+vg.fim+'</b><span>'+(vg.visivel==='avulso'?'Aparece no site só para clientes avulsos e novos.':'Só aparece aqui no painel.')+(vg.obs?' '+esc(vg.obs):'')+'</span></div><button type="button" class="btn sec xs" id="aVg">Ver vaga</button></div>';
+}
+// topo do agendamento aberto por um horário livre: a vaga (se for) e o caminho para bloquear
+function slotTopo(sl){
+  if(!sl) return '';
+  return (sl.vg?vgInfoHTML(sl.vg):'')+(pode('bloquear')?'<div class="fslot"><span>Não é agendamento?</span><button type="button" class="btn sec xs" id="fBloq">'+ico('lock')+'Bloquear horário</button></div>':'');
+}
+// bloquear um horário livre: rápido (até, motivo, repetir) ou o bloqueio completo em "Mais opções de bloqueio"
+function acaoBloquear(bid,hora,vg){
+  if(!pode('bloquear')) return;
   const b=barb(bid), passo=Math.max(5,+(D.config&&D.config.passo_min)||15), ini=t2m(hora);
   const fech=t2m((D.config&&D.config.fechamento)||'19:00');
   const fimTrab=Math.max(0,...((b&&b.horarios)||[]).filter(h=>h.dow===dowOf(AG.data)).map(h=>t2m(h.fim)));
@@ -1368,9 +1401,8 @@ function acaoLivre(bid,hora,vg){
   const dur=m=>m<60?m+' min':(Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):''));
   let opts=''; for(let t=ini+passo;t<=lim;t+=passo) opts+='<option value="'+m2t(t)+'"'+(t===ini+passo?' selected':'')+'>'+m2t(t)+' ('+dur(t-ini)+')</option>';
   const dw=dowOf(AG.data);
-  const m=modal((vg?'Vaga a mais ':'Horário ')+hora,'<p class="muted" style="margin:2px 0 12px">'+esc(bnome(b))+' · '+DOWL[dw]+', '+ddmm(AG.data)+'</p>'+
-    (vg?'<div class="vginfo">'+ico('plus')+'<div><b>Vaga a mais '+vg.inicio+' – '+vg.fim+'</b><span>'+(vg.visivel==='avulso'?'Aparece no site só para clientes avulsos e novos.':'Só aparece aqui no painel.')+(vg.obs?' '+esc(vg.obs):'')+'</span></div><button type="button" class="btn sec xs" id="aVg">Ver vaga</button></div>':'')+
-    '<button class="btn w" id="aAg">'+ico('plus')+'Agendar às '+hora+'</button>'+
+  const m=modal('Bloquear horário','<p class="muted" style="margin:2px 0 12px">'+esc(bnome(b))+' · '+DOWL[dw]+', '+ddmm(AG.data)+' · '+hora+'</p>'+
+    (vg?vgInfoHTML(vg):'')+
     '<div class="qb"><div class="qbh">'+ico('lock')+'Bloquear este horário</div>'+
       '<div class="row2"><div><label class="lbl">Das</label><div class="inp ro">'+hora+'</div></div><div><label class="lbl" for="aAte">Até</label><select class="inp" id="aAte">'+opts+'</select></div></div>'+
       '<label class="lbl" for="aMot">Motivo (opcional)</label><input class="inp" id="aMot" placeholder="Ex.: almoço, médico, pausa" autocomplete="off">'+
@@ -1379,14 +1411,15 @@ function acaoLivre(bid,hora,vg){
         '<option value="t">Todos os dias em que trabalha</option></select>'+
       '<div id="aRepW" hidden><label class="lbl" for="aRepAte">Repetir até</label><input class="inp" type="date" id="aRepAte" min="'+addD(AG.data,1)+'" max="'+addD(AG.data,366)+'" value="'+addD(AG.data,7*12)+'"><p class="hint" style="margin-top:6px">Bloqueio recorrente. Para apagar depois, toque no bloqueio na agenda: dá para apagar só um dia ou ele e os próximos.</p></div>'+
       '<div class="err" id="aErr"></div><button class="btn pink w" id="aBq"></button></div>'+
-    '<button class="btn ghost w" id="aDia" style="margin-top:10px">'+ico('cal')+'Bloquear o dia inteiro (folga)</button>');
+    '<button class="btn ghost w" id="aMais" style="margin-top:10px">'+ico('cfg')+'Mais opções de bloqueio</button>'+
+    '<button class="btn ghost w" id="aDia" style="margin-top:8px">'+ico('cal')+'Bloquear o dia inteiro (folga)</button>'+
+    (pode('agendar')?'<button class="btn ghost w" id="aVolta" style="margin-top:8px">'+ico('plus')+'Voltar e agendar às '+hora+'</button>':''));
   const E=s=>$(s,m.el);
   const rot=()=>{ const f=E('#aAte').value, rp=E('#aRep').value; E('#aRepW').hidden=rp==='0'; E('#aBq').innerHTML=ico('lock')+'Bloquear das '+hora+' às '+f+' ('+dur(t2m(f)-ini)+')'+(rp!=='0'?' · repete':''); };
   E('#aAte').onchange=rot; E('#aRep').onchange=rot; rot();
   if(vg) E('#aVg').onclick=()=>{ m.fechar(); abrirVaga(vg); };
-  if(!pode('agendar')) E('#aAg').hidden=true;
-  if(!pode('bloquear')){ E('.qb').hidden=true; E('#aDia').hidden=true; }
-  E('#aAg').onclick=()=>{ m.fechar(); formAgendar({barbeiro_id:bid,data:AG.data,inicio:hora}); };
+  if(E('#aVolta')) E('#aVolta').onclick=()=>{ m.fechar(); formAgendar({barbeiro_id:bid,data:AG.data,inicio:hora,slot:{bid,hora,vg}}); };
+  E('#aMais').onclick=()=>{ const fim=E('#aAte').value, mot=E('#aMot').value.trim(); m.fechar(); formBloqueio({barbeiro_id:bid,data:AG.data,inicio:hora,fim,motivo:mot}); };
   E('#aDia').onclick=()=>{ m.fechar(); formBloqueio({barbeiro_id:bid,data:AG.data,diaInteiro:true,motivo:'Folga'}); };
   E('#aBq').onclick=async()=>{
     const fim=E('#aAte').value, rp=E('#aRep').value, ate=E('#aRepAte').value; E('#aErr').textContent='';
@@ -1427,6 +1460,8 @@ function repetirHTML(pre,data){
     '<option value="t">Todos os dias em que trabalha</option></select>'+
     '<div id="'+pre+'RepW" hidden><label class="lbl" for="'+pre+'RepAte">Repetir até</label><input class="inp" type="date" id="'+pre+'RepAte" value="'+addD(data,7*12)+'"></div>';
 }
+// as linhas de horário da janela de vaga a mais: [{inicio, fim}, ...]
+function vagaLinhas(el){ return $$('#vHs .vgrow',el).map(r=>{ const x=$$('input',r); return {inicio:x[0].value,fim:x[1].value}; }); }
 function formVaga(p){
   p=p||{};
   const edit=!!p.id, bs=barbAtivos().filter(podeVaga);
@@ -1438,7 +1473,10 @@ function formVaga(p){
     (edit?'<div class="kv"><span>Profissional</span><span>'+esc(bnome(barb(p.barbeiro_id)))+'</span></div><div class="kv"><span>Dia</span><span>'+DOWS[dowOf(p.data)]+' '+ddmmyy(p.data)+'</span></div>':
       '<label class="lbl" for="vB">Profissional</label><select class="inp" id="vB">'+bs.map(b=>'<option value="'+b.id+'"'+(b.id===p.barbeiro_id?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'</select>'+
       '<label class="lbl" for="vD">Dia</label><input class="inp" type="date" id="vD" min="'+hojeSP()+'" value="'+dia+'">')+
-    '<div class="row2"><div><label class="lbl" for="vI">Das</label><input class="inp" type="time" step="300" id="vI" value="'+String(p.inicio||fech).slice(0,5)+'"></div><div><label class="lbl" for="vF">Até</label><input class="inp" type="time" step="300" id="vF" value="'+String(p.fim||m2t(t2m(fech)+60)).slice(0,5)+'"></div></div>'+
+    (edit?'<div class="row2"><div><label class="lbl" for="vI">Das</label><input class="inp" type="time" step="300" id="vI" value="'+String(p.inicio||fech).slice(0,5)+'"></div><div><label class="lbl" for="vF">Até</label><input class="inp" type="time" step="300" id="vF" value="'+String(p.fim||m2t(t2m(fech)+60)).slice(0,5)+'"></div></div>':
+      '<div id="vHs"><div class="vgrow"><div><label class="lbl" for="vI">Das</label><input class="inp" type="time" step="300" id="vI" value="'+String(p.inicio||fech).slice(0,5)+'"></div><div><label class="lbl" for="vF">Até</label><input class="inp" type="time" step="300" id="vF" value="'+String(p.fim||m2t(t2m(fech)+60)).slice(0,5)+'"></div><span></span></div></div>'+
+      '<button type="button" class="btn ghost xs" id="vMais" style="margin-top:8px">'+ico('plus')+'Outro horário</button>'+
+      '<p class="hint" style="margin-top:6px">Para criar vagas em horários diferentes do mesmo dia (ex.: 07:30, 12:00 e 19:00).</p>')+
     '<label class="lbl">Onde aparece</label><div class="seg" id="vVis"><button type="button" data-v="painel">Só no painel</button><button type="button" data-v="avulso">No site, só avulsos</button></div>'+
     '<p class="hint" id="vVisH" style="margin-top:6px"></p>'+
     '<label class="lbl" for="vO">Observação (opcional)</label><input class="inp" id="vO" maxlength="200" placeholder="Ex.: oferecer no WhatsApp para clientes novos" value="'+esc(p.obs||'')+'">'+
@@ -1453,13 +1491,32 @@ function formVaga(p){
     const rep=()=>{ E('#vRepW').hidden=E('#vRep').value==='0'; };
     E('#vRep').onchange=rep; rep();
     E('#vD').onchange=()=>{ const v=E('#vD').value||dia, r0=E('#vRep').value, a0=E('#vRepAte').value; E('#vRepBox').innerHTML=repetirHTML('v',v); E('#vRep').value=r0; if(a0>v) E('#vRepAte').value=a0; E('#vRep').onchange=rep; rep(); };
+    // "Outro horário": a linha nova começa onde a última termina, com a mesma duração
+    const rotOk=()=>{ const n=$$('#vHs .vgrow',m.el).length; E('#vOk').innerHTML=ico('plus')+(n>1?'Criar '+n+' vagas':'Criar vaga'); E('#vMais').hidden=n>=12; };
+    E('#vMais').onclick=()=>{
+      const ls=vagaLinhas(m.el), u=ls[ls.length-1]||{}, hm=v=>/^\d{1,2}:\d{2}/.test(v||'')?t2m(v):null;
+      const a=hm(u.inicio), b=hm(u.fim), dur=(a!=null&&b!=null&&b>a)?b-a:60;
+      const ini=Math.min(b!=null?b:t2m(fech), 23*60+50), fim=Math.min(ini+dur, 23*60+55);
+      const r=document.createElement('div'); r.className='vgrow'; r.dataset.r='';
+      r.innerHTML='<div><input class="inp" type="time" step="300" data-i value="'+m2t(ini)+'" aria-label="Das"></div><div><input class="inp" type="time" step="300" data-f value="'+m2t(fim)+'" aria-label="Até"></div><button type="button" class="icobtn sm" data-rm aria-label="Tirar este horário">'+ico('x')+'</button>';
+      $('[data-rm]',r).onclick=()=>{ r.remove(); rotOk(); };
+      E('#vHs').appendChild(r); rotOk();
+    };
+    rotOk();
   }
   E('#vOk').onclick=async()=>{
     E('#vErr').textContent='';
     const d={inicio:E('#vI').value,fim:E('#vF').value,visivel:vis,obs:E('#vO').value.trim()};
+    let ls=null;
     if(edit) d.id=p.id;
     else {
       d.barbeiro_id=E('#vB').value; d.data=E('#vD').value;
+      ls=vagaLinhas(m.el);
+      if(ls.length>1){
+        for(let k=0;k<ls.length;k++) if(!ls[k].inicio||!ls[k].fim||t2m(ls[k].fim)<=t2m(ls[k].inicio)){ E('#vErr').textContent='Confira o '+(k+1)+'º horário: o fim precisa ser depois do início.'; return; }
+        for(let a=0;a<ls.length;a++) for(let c=a+1;c<ls.length;c++) if(t2m(ls[a].inicio)<t2m(ls[c].fim)&&t2m(ls[a].fim)>t2m(ls[c].inicio)){ E('#vErr').textContent='O '+(a+1)+'º e o '+(c+1)+'º horários se cruzam. Ajuste para um não passar por cima do outro.'; return; }
+        d.horarios=ls;
+      }
       const rp=E('#vRep').value, ate=E('#vRepAte').value;
       if(rp!=='0'){ if(!ate||ate<=d.data){ E('#vErr').textContent='Escolha até quando repetir (depois do primeiro dia).'; return; }
         if(rp==='t') Object.assign(d,{data_fim:ate,so_dias_trabalho:true}); else Object.assign(d,{data_fim:ate,dias_semana:[dowOf(d.data)],a_cada_semanas:+rp}); }
@@ -1467,8 +1524,9 @@ function formVaga(p){
     const b=E('#vOk'); ocupado(b,true);
     const r=await adm('vaga_salvar',d);
     ocupado(b,false);
-    if(!r.ok){ E('#vErr').textContent=msg(r); return; }
-    toast(edit?'Vaga salva.':(r.criadas>1?r.criadas+' vagas criadas.':'Vaga criada.')+(r.sobrepostas?' '+r.sobrepostas+' dia(s) já tinham vaga nesse horário e ficaram como estavam.':''),'ok');
+    if(!r.ok){ E('#vErr').textContent=(ls&&ls.length>1&&r.motivo==='periodo'&&r.horario)?'Confira o '+r.horario+'º horário: o fim precisa ser depois do início.':msg(r); return; }
+    const sob=+r.sobrepostas||0;
+    toast(edit?'Vaga salva.':(r.criadas>1?r.criadas+' vagas criadas.':'Vaga criada.')+(sob?' '+sob+(sob>1?' já existiam nesse horário e ficaram como estavam.':' já existia nesse horário e ficou como estava.'):''),'ok');
     m.fechar(); if(p.depois) p.depois(); if(rotaAtual==='agenda') carregarDia();
   };
 }
@@ -1502,7 +1560,7 @@ function formAgendar(p){
   const st={sel:new Set(p.servicos||[]),atrasoOk:'',cli:null,todosClube:false};
   const bid=p.barbeiro_id||(bs[0]||{}).id;
   const m=modal(p.encaixe?'Encaixe':'Novo agendamento',
-    '<label class="lbl">Telefone (WhatsApp)</label><input class="inp" id="fTel" type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999" value="'+esc(mask(p.telefone||''))+'">'+
+    slotTopo(p.slot)+'<label class="lbl">Telefone (WhatsApp)</label><input class="inp" id="fTel" type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999" value="'+esc(mask(p.telefone||''))+'">'+
     '<div class="sug" id="fSugT"></div><div id="fCli" class="hint"></div>'+
     '<label class="lbl">Nome do cliente</label><input class="inp" id="fNome" autocomplete="off" placeholder="Nome e sobrenome" value="'+esc(p.nome||'')+'"><div class="sug" id="fSugN"></div>'+
     '<div class="row2"><div><label class="lbl">Profissional</label><select class="inp" id="fBarb">'+D.barbeiros.filter(b=>b.ativo||b.id===bid).map(b=>'<option value="'+b.id+'"'+(b.id===bid?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'</select></div>'+
@@ -1517,6 +1575,11 @@ function formAgendar(p){
     '<div id="fVezesW" hidden><label class="lbl">Quantas vezes</label><input class="inp" id="fVezes" type="number" min="2" max="52" value="4"></div></div>'+
     '<div class="err" id="fErr"></div><div class="acts"><button class="btn w" id="fOk">'+ico('check')+'Agendar</button></div>');
   const E=s=>$(s,m.el);
+  if(p.slot){
+    const sl=p.slot, fb=E('#fBloq'), fv=E('#aVg');
+    if(fb) fb.onclick=()=>{ m.fechar(); acaoBloquear(sl.bid,sl.hora,sl.vg); };
+    if(fv) fv.onclick=()=>{ m.fechar(); abrirVaga(sl.vg); };
+  }
   function servsHTML(){
     const b=barb(E('#fBarb').value); const q=E('#fBusca').value.trim().toLowerCase();
     const c=st.cli, membro=!!(c&&c.assinante), desc=!!(c&&c.desconto);
@@ -3054,14 +3117,44 @@ function csvRel(r){
 /* =====================================================================
    SERVIÇOS
    ===================================================================== */
+// serviços: a lista na ordem do site e do painel; "Mudar ordem" mostra setas (cada grupo tem a sua ordem)
+let SV_ORD=false, svTmr=null;
+const SV_GRUPOS=[['Clube',s=>s.is_clube],['Serviços avulsos',s=>!s.is_clube&&!s.is_adicional],['Adicionais',s=>s.is_adicional]];
 VIEWS.servicos=function(){
   $('#topActs').innerHTML=''; topBtn(ico('plus'),()=>editarServico(null));
-  const grupos=[['Clube',s=>s.is_clube],['Serviços avulsos',s=>!s.is_clube&&!s.is_adicional],['Adicionais',s=>s.is_adicional]];
-  $('#main').innerHTML=grupos.map(([g,f])=>{ const ss=D.servicos.filter(f); return '<div class="lbl" style="margin-top:4px">'+g+'</div><div class="list">'+(ss.map(s=>'<div class="it'+(s.ativo?'':' off')+'" data-s="'+s.id+'"><div class="mn"><div class="t1">'+esc(s.nome)+(s.is_adicional&&s.sem_tempo?' <span class="tag site">Não ocupa tempo</span>':'')+(!s.is_clube&&pctM(s)>0?' '+tagDesc(s):'')+(s.site===false?' <span class="tag cin">Fora do site</span>':'')+(s.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
-    '<div class="t2">'+(s.is_adicional&&s.sem_tempo?'não ocupa tempo':s.duracao_min+' min')+(s.comissao_pct!=null?' · comissão '+vbr(s.comissao_pct)+'%':'')+(s.descricao?' · '+esc(s.descricao):'')+'</div></div><div class="rt">'+(s.is_clube?'Clube':brl(s.preco))+'</div></div>').join('')||'<div class="hint">Nenhum.</div>')+'</div>'; }).join('')+
+  const ord=SV_ORD;
+  $('#main').innerHTML='<div class="svbar'+(ord?' on':'')+'"><span id="svSt">'+(ord?'Use as setas para subir ou descer. A ordem vale no site e no painel.':'Esta é a ordem do site e do painel.')+'</span>'+
+    '<button type="button" class="btn '+(ord?'':'sec ')+'xs" id="svOrd">'+(ord?ico('check')+'Pronto':ico('move')+'Mudar ordem')+'</button></div>'+
+    SV_GRUPOS.map(([g,f])=>{ const ss=D.servicos.filter(f); return '<div class="lbl" style="margin-top:4px">'+g+'</div><div class="list'+(ord?' svord':'')+'">'+(ss.map((s,i)=>'<div class="it'+(s.ativo?'':' off')+'" data-s="'+s.id+'"><div class="mn"><div class="t1">'+esc(s.nome)+(s.is_adicional&&s.sem_tempo?' <span class="tag site">Não ocupa tempo</span>':'')+(!s.is_clube&&pctM(s)>0?' '+tagDesc(s):'')+(s.site===false?' <span class="tag cin">Fora do site</span>':'')+(s.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
+    '<div class="t2">'+(s.is_adicional&&s.sem_tempo?'não ocupa tempo':s.duracao_min+' min')+(s.comissao_pct!=null?' · comissão '+vbr(s.comissao_pct)+'%':'')+(s.descricao?' · '+esc(s.descricao):'')+'</div></div>'+
+    (ord?'<div class="svar"><button type="button" class="icobtn sm" data-up="'+s.id+'" aria-label="Subir '+esc(s.nome)+'"'+(i===0?' disabled':'')+'>'+ico('up')+'</button><button type="button" class="icobtn sm" data-dn="'+s.id+'" aria-label="Descer '+esc(s.nome)+'"'+(i===ss.length-1?' disabled':'')+'>'+ico('dn')+'</button></div>'
+        :'<div class="rt">'+(s.is_clube?'Clube':brl(s.preco))+'</div>')+'</div>').join('')||'<div class="hint">Nenhum.</div>')+'</div>'; }).join('')+
     '<div class="hint">Duração e preço diferentes para um profissional: ajuste em Profissionais.</div>';
-  $$('#main [data-s]').forEach(el=>el.onclick=()=>editarServico(serv(el.dataset.s)));
+  $('#svOrd').onclick=()=>{ SV_ORD=!SV_ORD; if(!SV_ORD) salvarOrdemServ(true); VIEWS.servicos(); };
+  if(ord){
+    $$('#main [data-up]').forEach(b=>b.onclick=()=>moverServ(b.dataset.up,-1));
+    $$('#main [data-dn]').forEach(b=>b.onclick=()=>moverServ(b.dataset.dn,1));
+  } else $$('#main [data-s]').forEach(el=>el.onclick=()=>editarServico(serv(el.dataset.s)));
 };
+// troca o serviço com o vizinho do mesmo grupo e salva logo depois a lista inteira, na ordem da tela
+function moverServ(id,dir){
+  const gs=SV_GRUPOS.map(([,f])=>D.servicos.filter(f));
+  const g=gs.find(x=>x.some(s=>s.id===id)); if(!g) return;
+  const i=g.findIndex(s=>s.id===id), j=i+dir; if(j<0||j>=g.length) return;
+  [g[i],g[j]]=[g[j],g[i]];
+  const vistos=new Set(); D.servicos=[].concat(...gs,D.servicos).filter(s=>!vistos.has(s.id)&&vistos.add(s.id));
+  D.servicos.forEach((s,k)=>{ s.ordem=k+1; });
+  VIEWS.servicos();
+  const foco=$('#main [data-'+(dir<0?'up':'dn')+'="'+id+'"]:not(:disabled)')||$('#main [data-'+(dir<0?'dn':'up')+'="'+id+'"]'); if(foco) foco.focus();
+  const st=$('#svSt'); if(st) st.textContent='Salvando a ordem…';
+  clearTimeout(svTmr); svTmr=setTimeout(()=>salvarOrdemServ(),700);
+}
+async function salvarOrdemServ(avisar){
+  if(!svTmr) return; clearTimeout(svTmr); svTmr=null;
+  const r=await adm('servicos_ordem',{ids:D.servicos.map(s=>s.id)});
+  if(r.ok){ const st=$('#svSt'); if(st&&SV_ORD&&rotaAtual==='servicos') st.textContent='Ordem salva. Vale no site e no painel.'; if(avisar) toast('Ordem dos serviços salva.','ok'); }
+  else { toast(msg(r),'er'); if(await carregarDados()) refazer('servicos'); }
+}
 function editarServico(s){
   s=s||{ativo:true,site:true,duracao_min:45,preco:0};
   const tipo=s.is_clube?'clube':(s.is_adicional?'adicional':'avulso');

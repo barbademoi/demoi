@@ -96,7 +96,6 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       });
       await passo('agendar pelo horário livre (corte + sobrancelha)', async () => {
         await page.click(`.slot[data-b="${DAVI}"][data-livre="10:00"]`);
-        await page.click('#aAg');
         await page.fill('#fTel', '35999990001'); await espera(500);
         await page.fill('#fNome', 'Teste Ponta');
         await page.check(`#fServs input[data-s="${CORTE}"]`); await page.check(`#fServs input[data-s="${SOBR}"]`);
@@ -167,7 +166,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if (g[0].status !== 'cancelado' || g[0].cancelado_por !== 'cliente') throw new Error(JSON.stringify(g[0]));
       });
       await passo('clube: assinante escolhido pela sugestão do nome marca Cabelo Clube (plano primeiro, preço 0, tag Clube)', async () => {
-        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="09:00"]`); await page.click('#aAg');
+        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="09:00"]`);
         await page.fill('#fNome', 'Cliente Teste'); await page.waitForSelector('#fSugN .sgi:has-text("90000-0002")');
         if (!/Clube/.test(await page.textContent('#fSugN .sgi:has-text("90000-0002")'))) throw new Error('a sugestão não mostra que é do clube');
         await page.click('#fSugN .sgi:has-text("90000-0002")');
@@ -181,7 +180,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector(`.ev.conf .tag.clube`);
       });
       await passo('clube: telefone sem plano é recusado', async () => {
-        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="15:00"]`); await page.click('#aAg');
+        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="15:00"]`);
         await page.fill('#fTel', '35999990077'); await page.fill('#fNome', 'Sem Plano');
         await page.check(`#fServs input[data-s="${CABCLUBE}"]`); await page.click('#fOk');
         await page.waitForFunction(() => document.querySelector('#fErr').textContent.length > 3);
@@ -189,7 +188,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('.ov [data-x]'); await semModal();
       });
       await passo('clube: assinante marca um serviço do clube por horário (marcar outro do clube desmarca o primeiro)', async () => {
-        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="15:00"]`); await page.click('#aAg');
+        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="15:00"]`);
         await page.fill('#fTel', '35900000001');
         await page.waitForFunction(() => /Clube/.test(document.querySelector('#fCli').textContent), null, { timeout: 4000 });
         const grupos = await page.$$eval('#fServs .pkh', els => els.map(e => e.textContent));
@@ -203,7 +202,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('.ov [data-x]'); await semModal();
       });
       await passo('recorrente: 3 semanas seguidas', async () => {
-        await page.click(`.slot[data-b="${DAVI}"][data-livre="16:00"]`); await page.click('#aAg');
+        await page.click(`.slot[data-b="${DAVI}"][data-livre="16:00"]`);
         await page.fill('#fTel', '35999990003'); await page.fill('#fNome', 'Fixo Semanal');
         await page.check(`#fServs input[data-s="${CORTE}"]`); await page.selectOption('#fRep', '1'); await page.fill('#fVezes', '3');
         await page.click('#fOk'); await toast(/Agendado|agendado/); await semModal();
@@ -219,7 +218,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if (d !== '0|1 avulso') throw new Error('Davi: ' + d);
       });
       await passo('bloqueio rápido: clicar no horário livre bloqueia só 15 min (Almoço teste)', async () => {
-        await page.click(`.slot[data-b="${DAVI}"][data-livre="11:15"]`);
+        await page.click(`.slot[data-b="${DAVI}"][data-livre="11:15"]`); await page.click('.ov #fBloq');
         const ate = await page.$eval('#aAte', s => s.value); if (ate !== '11:30') throw new Error('até veio ' + ate);
         const rot = await page.textContent('#aBq'); if (!/11:15 às 11:30 \(15 min\)/.test(rot)) throw new Error('botão: ' + rot);
         await page.fill('#aMot', 'Almoço teste'); await page.click('#aBq'); await toast(/Horário bloqueado: 11:15 às 11:30/); await semModal();
@@ -229,7 +228,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector(`.slot[data-b="${DAVI}"][data-livre="11:30"]`);
       });
       await passo('bloqueio rápido: escolher "até 18:00" bloqueia das 17:00 às 18:00', async () => {
-        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="17:00"]`);
+        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="17:00"]`); await page.click('.ov #fBloq');
         await page.selectOption('#aAte', '18:00');
         const rot = await page.textContent('#aBq'); if (!/17:00 às 18:00 \(1h\)/.test(rot)) throw new Error('botão: ' + rot);
         await page.click('#aBq'); await toast(/Horário bloqueado: 17:00 às 18:00/); await semModal();
@@ -238,9 +237,33 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector(`.slot[data-b="${CAIQUE}"][data-livre="18:00"]`);
         for (const h of ['17:00', '17:15', '17:30', '17:45']) if (await page.$(`.slot[data-b="${CAIQUE}"][data-livre="${h}"]`)) throw new Error(h + ' continua livre');
       });
+      await passo('horário livre: abre direto o agendamento; "Bloquear horário" leva ao bloqueio rápido, volta e abre as opções completas', async () => {
+        const mais15 = x => { const [a, b] = x.split(':').map(Number); const t = a * 60 + b + 15; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+        const bq0 = (await q('select count(*)::int n from ag_bloqueios where barbeiro_id=$1', [DAVI]))[0].n;
+        const h = await page.$eval(`.slot[data-b="${DAVI}"][data-livre]`, e => e.dataset.livre);
+        await page.click(`.slot[data-b="${DAVI}"][data-livre="${h}"]`); await page.waitForSelector('.ov #fTel');
+        if (await page.inputValue('.ov #fHora') !== h) throw new Error('horário: ' + await page.inputValue('.ov #fHora'));
+        if (await page.inputValue('.ov #fBarb') !== DAVI) throw new Error('profissional não veio marcado');
+        if (!/Não é agendamento\?/.test(await page.textContent('.ov .fslot'))) throw new Error('sem a faixa de bloquear');
+        await espera(200); await page.screenshot({ path: OUT + 'admin-livre-agendar.png' });
+        await page.click('.ov #fBloq'); await page.waitForSelector('.ov #aBq');
+        await espera(200); await page.screenshot({ path: OUT + 'admin-livre-bloquear.png' });
+        if (await page.$('.ov #fTel')) throw new Error('o agendamento continuou aberto');
+        if ((await page.textContent('.ov #aVolta')).indexOf('Voltar e agendar às ' + h) < 0) throw new Error('voltar: ' + await page.textContent('.ov #aVolta'));
+        await page.click('.ov #aVolta'); await page.waitForSelector('.ov #fTel');
+        if (await page.inputValue('.ov #fHora') !== h) throw new Error('voltou sem o horário');
+        await page.click('.ov #fBloq'); await page.waitForSelector('.ov #aMais');
+        await page.fill('.ov #aMot', 'Reunião'); await page.click('.ov #aMais'); await page.waitForSelector('.ov #kOk');
+        if (await page.inputValue('.ov #kB') !== DAVI) throw new Error('bloqueio completo sem o profissional');
+        if (await page.inputValue('.ov #kI') !== h || await page.inputValue('.ov #kF') !== mais15(h)) throw new Error('horas: ' + await page.inputValue('.ov #kI') + '–' + await page.inputValue('.ov #kF'));
+        if (await page.inputValue('.ov #kM') !== 'Reunião') throw new Error('o motivo não veio');
+        if ((await page.$$('.ov')).length !== 1) throw new Error('janelas abertas: ' + (await page.$$('.ov')).length);
+        await page.keyboard.press('Escape'); await semModal();
+        if ((await q('select count(*)::int n from ag_bloqueios where barbeiro_id=$1', [DAVI]))[0].n !== bq0) throw new Error('bloqueou sem querer');
+      });
       await passo('folga: bloquear o dia inteiro do Rangel', async () => {
         const RANGEL = (await q("select id from ag_barbeiros where nome='Rangel'"))[0].id;
-        await page.click(`.slot[data-b="${RANGEL}"][data-livre="08:30"]`); await page.click('#aDia');
+        await page.click(`.slot[data-b="${RANGEL}"][data-livre="08:30"]`); await page.click('.ov #fBloq'); await page.click('#aDia');
         if (!(await page.isChecked('#kDia'))) throw new Error('dia inteiro não veio marcado');
         await page.click('#kOk'); await toast(/bloqueio/); await semModal();
         const livres = await page.$$eval(`.slot[data-b="${RANGEL}"]`, e => e.length); if (livres !== 0) throw new Error('ainda tem ' + livres + ' livres');
@@ -368,7 +391,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       await passo('comanda: observação com ícone amarelo na agenda', async () => {
         await setData('#dPick', SEXTA);
         await page.waitForSelector(`.slot[data-b="${CAIQUE}"][data-livre="10:00"]`);
-        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="10:00"]`); await page.click('#aAg');
+        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="10:00"]`);
         await page.fill('#fTel', '35999990094'); await espera(400); await page.fill('#fNome', 'Comanda Teste');
         await page.check(`#fServs input[data-s="${CORTE}"]`); await page.click('#fOk'); await toast(/Agendado/); await semModal();
         const ev = await evCom('Comanda Teste');
@@ -408,7 +431,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       });
       await passo('comanda: adicionar serviço, encaixe quando choca e trocar serviço', async () => {
         // um vizinho às 11:00 para o tempo a mais chocar
-        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="11:00"]`); await page.click('#aAg');
+        await page.click(`.slot[data-b="${CAIQUE}"][data-livre="11:00"]`);
         await page.fill('#fTel', '35999990096'); await espera(400); await page.fill('#fNome', 'Vizinho Teste');
         await page.check(`#fServs input[data-s="${CORTE}"]`); await page.click('#fOk'); await toast(/Agendado/); await semModal();
         const linha = async () => (await q("select to_char(a.fim,'HH24:MI') fim, a.duracao_min d, a.encaixe e, (select string_agg(i.nome, '+' order by i.nome) from ag_agendamento_servicos i where i.agendamento_id=a.id) s from ag_agendamentos a where a.cliente_nome='Comanda Renomeada'"))[0];
@@ -495,6 +518,33 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const t = await page.textContent('#main [data-s="' + (await q("select id from ag_servicos where nome='Sobrancelha Teste'"))[0].id + '"]');
         if (!/Não ocupa tempo/.test(t) || !/Membro −10%/.test(t)) throw new Error('lista: ' + t);
         await q("update ag_servicos set ativo = false where nome = 'Sobrancelha Teste'");   // não muda os passos seguintes
+      });
+      await passo('serviços: "Mudar ordem" com setas muda a ordem no painel e no banco; continua depois de recarregar', async () => {
+        await page.goto(HOST + '#servicos'); await page.waitForSelector('#svOrd');
+        const nomes = async () => page.$$eval('#main .list', ls => ls.map(l => [...l.querySelectorAll('.it .t1')].map(t => t.childNodes[0].textContent.trim())));
+        const avulsos = async () => (await q('select nome from ag_servicos where not is_clube and not is_adicional order by ordem, nome')).map(x => x.nome);
+        const antes = (await nomes())[1];
+        if (antes.length < 2 || antes.join('|') !== (await avulsos()).join('|')) throw new Error('lista: ' + antes.join('|'));
+        if (await page.$('#main [data-up]')) throw new Error('setas antes de "Mudar ordem"');
+        await page.click('#svOrd'); await page.waitForSelector('#main [data-dn]');
+        await espera(200); await page.screenshot({ path: OUT + 'admin-servicos-ordem.png' });
+        const id0 = (await q('select id from ag_servicos where nome=$1', [antes[0]]))[0].id;
+        if (!(await page.$eval(`#main [data-up="${id0}"]`, b => b.disabled))) throw new Error('o primeiro do grupo pode subir');
+        await page.click(`#main [data-s="${id0}"] .t1`); await espera(200);
+        if (await page.$('.ov')) throw new Error('tocar no serviço abriu a edição durante a troca de ordem');
+        await page.click(`#main [data-dn="${id0}"]`);
+        const depois = (await nomes())[1];
+        if (depois[0] !== antes[1] || depois[1] !== antes[0]) throw new Error('tela: ' + depois.join('|'));
+        await page.waitForFunction(() => /Ordem salva/.test(document.querySelector('#svSt').textContent), null, { timeout: 5000 });
+        const banco = await avulsos(); if (banco[0] !== antes[1] || banco[1] !== antes[0]) throw new Error('banco: ' + banco.join('|'));
+        const tipos = (await q('select is_clube c, is_adicional a from ag_servicos order by ordem, nome')).map(x => x.c ? 'c' : x.a ? 'd' : 'a').join('');
+        if (!/^c*a*d*$/.test(tipos)) throw new Error('grupos misturados: ' + tipos);
+        await page.click('#svOrd'); await page.waitForFunction(() => !document.querySelector('#main [data-dn]'));
+        await page.reload(); await page.waitForSelector('#svOrd');
+        if ((await nomes())[1][0] !== antes[1]) throw new Error('não ficou depois de recarregar: ' + (await nomes())[1].join('|'));
+        await page.click('#svOrd'); await page.waitForSelector(`#main [data-up="${id0}"]`);
+        await page.click(`#main [data-up="${id0}"]`); await page.click('#svOrd'); await toast(/Ordem dos serviços salva/);
+        if ((await avulsos()).join('|') !== antes.join('|')) throw new Error('não voltou: ' + (await avulsos()).join('|'));
       });
       await passo('profissional: Davi não faz Luzes, Caique faz em 60 min (ficha, aba Serviços)', async () => {
         await page.goto(HOST + '#profissionais'); await page.click(`#pfL [data-b="${DAVI}"]`);
@@ -632,7 +682,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         // o Assinante Novo paga por fora do Agenda Serviço (manual) e tem mensalidade vencida
         await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', QUINTA);
         await page.waitForSelector(`.slot[data-b="${DAVI}"][data-livre="11:00"]`);
-        await page.click(`.slot[data-b="${DAVI}"][data-livre="11:00"]`); await page.click('#aAg');
+        await page.click(`.slot[data-b="${DAVI}"][data-livre="11:00"]`);
         await page.fill('#fTel', '35999990050'); await page.waitForFunction(() => /Clube/.test(document.querySelector('#fCli').textContent), null, { timeout: 4000 });
         // já ao digitar o telefone aparece o aviso vermelho
         await page.waitForSelector('#fCli #fAtr'); const fa = await page.textContent('#fCli #fAtr');
@@ -1223,7 +1273,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       });
       await passo('vagas a mais: marcar na vaga sem encaixe, mudar para "no site, só avulsos" e apagar', async () => {
         await page.click(`.slot.vaga[data-b="${DAVI}"][data-livre="19:00"]`); await page.waitForSelector('.ov .vginfo');
-        await page.click('.ov #aAg'); await page.waitForSelector('.ov #fTel');
+        await page.waitForSelector('.ov #fTel');
         await page.fill('#fTel', '35999990801'); await espera(500); await page.fill('#fNome', 'Cliente Vaga');
         await page.check(`#fServs input[data-s="${CORTE}"]`); await page.click('#fOk'); await toast(/Agendado/); await semModal();
         const a = await q("select to_char(inicio,'HH24:MI') i, encaixe from ag_agendamentos where cliente_chave=ag_chave('35999990801')");
@@ -1244,8 +1294,34 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForFunction(() => !document.querySelector('#agCols .vgh'));
         if ((await q("select status from ag_agendamentos where cliente_chave=ag_chave('35999990801')"))[0].status !== 'confirmado') throw new Error('apagar a vaga mexeu no horário marcado');
       });
+      await passo('vagas a mais: vários horários na mesma janela (07:30, 12:00 e 19:00)', async () => {
+        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.waitForSelector('.ov #vMais');
+        const linhas = async () => page.$$eval('.ov #vHs .vgrow', rs => rs.map(r => [...r.querySelectorAll('input')].map(i => i.value).join('-')));
+        const botao = async () => (await page.textContent('.ov #vOk')).trim();
+        if (!/Criar vaga/.test(await botao())) throw new Error('botão: ' + await botao());
+        await page.fill('.ov #vI', '07:30'); await page.fill('.ov #vF', '08:00');
+        await page.click('.ov #vMais');
+        let l = await linhas(); if (l.join(' ') !== '07:30-08:00 08:00-08:30') throw new Error('linha nova: ' + l.join(' '));
+        if (!/Criar 2 vagas/.test(await botao())) throw new Error('botão: ' + await botao());
+        await page.fill('.ov #vHs .vgrow:nth-child(2) [data-i]', '12:00'); await page.fill('.ov #vHs .vgrow:nth-child(2) [data-f]', '12:30');
+        await page.click('.ov #vMais'); await page.click('.ov #vMais');
+        l = await linhas(); if (l.length !== 4 || l[2] !== '12:30-13:00' || l[3] !== '13:00-13:30') throw new Error('linhas: ' + l.join(' '));
+        await page.click('.ov #vHs .vgrow:nth-child(4) [data-rm]');
+        if (!/Criar 3 vagas/.test(await botao())) throw new Error('tirar a linha: ' + await botao());
+        await espera(200); await page.screenshot({ path: OUT + 'admin-vaga-varios.png' });
+        await page.fill('.ov #vHs .vgrow:nth-child(3) [data-i]', '12:15'); await page.fill('.ov #vHs .vgrow:nth-child(3) [data-f]', '12:45');
+        await page.click('.ov #vOk'); await page.waitForFunction(() => /se cruzam/.test(document.querySelector('.ov #vErr').textContent));
+        if ((await q('select count(*)::int n from ag_vagas'))[0].n !== 0) throw new Error('criou com horários que se cruzam');
+        await page.fill('.ov #vHs .vgrow:nth-child(3) [data-i]', '19:00'); await page.fill('.ov #vHs .vgrow:nth-child(3) [data-f]', '19:30');
+        await page.click('.ov #vOk'); await toast(/3 vagas criadas/); await semModal();
+        const v = await q("select to_char(inicio,'HH24:MI')||'-'||to_char(fim,'HH24:MI') h, recorrencia_id r from ag_vagas where barbeiro_id=$1 and data=$2 order by inicio", [DAVI, DIA2]);
+        if (v.map(x => x.h).join(' ') !== '07:30-08:00 12:00-12:30 19:00-19:30' || v.some(x => x.r)) throw new Error(JSON.stringify(v));
+        await page.waitForSelector(`.slot.vaga[data-b="${DAVI}"][data-livre="07:30"]`);
+        await q('delete from ag_vagas where barbeiro_id=$1 and data=$2', [DAVI, DIA2]); await recarregarDia();
+        await page.waitForFunction(() => !document.querySelector('#agCols .vgh'));
+      });
       await passo('bloqueio que se repete: toda quarta por 3 semanas; apagar "só este dia" e depois "este e os próximos"', async () => {
-        await page.click(`.slot[data-b="${DAVI}"][data-livre="11:00"]`); await page.waitForSelector('.ov #aRep');
+        await page.click(`.slot[data-b="${DAVI}"][data-livre="11:00"]`); await page.click('.ov #fBloq'); await page.waitForSelector('.ov #aRep');
         if (!(await page.$eval('.ov #aRepW', e => e.hidden))) throw new Error('"Repetir até" aparece sem repetir');
         await page.selectOption('.ov #aRep', '1');
         if (await page.$eval('.ov #aRepW', e => e.hidden)) throw new Error('"Repetir até" não apareceu');
@@ -1336,7 +1412,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       });
       await passo('crédito: novo horário do mesmo cliente usa o crédito sozinho e a comanda fecha sem cobrar', async () => {
         await irDia(DIA2);
-        await page.click(`.slot[data-b="${DAVI}"][data-livre="15:00"]`); await page.click('.ov #aAg'); await page.waitForSelector('.ov #fTel');
+        await page.click(`.slot[data-b="${DAVI}"][data-livre="15:00"]`); await page.waitForSelector('.ov #fTel');
         await page.fill('#fTel', REC_TEL);
         await page.waitForFunction(() => /Crédito R\$\s?40,00/.test(document.querySelector('#fCli').textContent));
         if (await page.inputValue('#fNome') !== 'Cliente Receber') throw new Error('nome: ' + await page.inputValue('#fNome'));
@@ -1506,6 +1582,30 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const lg = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); if (lg[0] > lg[1]) throw new Error('a ficha ficou mais larga que a tela: ' + lg);
         await page.screenshot({ path: OUT + 'admin-clube-celular-ficha.png', fullPage: true });
         await page.click('#fVolta'); await page.waitForSelector('#cbTabs');
+      });
+      await passo('celular: horário livre abre o agendamento com "Bloquear horário"; vaga com vários horários e setas dos serviços cabem na tela', async () => {
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#chips .chipb.on'); await setData('#dPick', DIA);
+        await page.click(`#chips [data-b="${DAVI}"]`); await page.waitForSelector(`#agCols .slot[data-b="${DAVI}"][data-livre]`);
+        const dentro = async sel => page.$$eval(sel, es => es.length > 0 && es.every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; }));
+        const h = await page.$eval(`#agCols .slot[data-b="${DAVI}"][data-livre]`, e => e.dataset.livre);
+        await page.click(`#agCols .slot[data-b="${DAVI}"][data-livre="${h}"]`); await page.waitForSelector('.ov #fTel'); await espera(250);
+        if (!(await dentro('.ov .fslot, .ov #fBloq'))) throw new Error('a faixa "Não é agendamento?" saiu da tela');
+        await page.screenshot({ path: OUT + 'admin-livre-agendar-celular.png' });
+        await page.click('.ov #fBloq'); await page.waitForSelector('.ov #aBq'); await espera(250);
+        if (!(await dentro('.ov #aMais, .ov #aVolta'))) throw new Error('botões do bloqueio fora da tela');
+        await page.screenshot({ path: OUT + 'admin-livre-bloquear-celular.png' });
+        await page.keyboard.press('Escape'); await semModal();
+        const v0 = (await q('select count(*)::int n from ag_vagas'))[0].n;
+        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.waitForSelector('.ov #vMais');
+        await page.click('.ov #vMais'); await page.click('.ov #vMais'); await espera(250);
+        if ((await page.$$('.ov #vHs .vgrow')).length !== 3 || !(await dentro('.ov #vHs .vgrow'))) throw new Error('linhas de horário fora da tela');
+        await page.screenshot({ path: OUT + 'admin-vaga-varios-celular.png' });
+        await page.keyboard.press('Escape'); await semModal();
+        if ((await q('select count(*)::int n from ag_vagas'))[0].n !== v0) throw new Error('criou vaga sem querer');
+        await page.goto(HOST + '#servicos'); await page.waitForSelector('#svOrd'); await page.click('#svOrd'); await page.waitForSelector('#main [data-dn]'); await espera(200);
+        if (!(await dentro('#main .svar, #svOrd'))) throw new Error('setas fora da tela');
+        await page.screenshot({ path: OUT + 'admin-servicos-ordem-celular.png' });
+        await page.click('#svOrd'); await page.waitForFunction(() => !document.querySelector('#main [data-dn]'));
       });
       await passo('celular: comanda com observação e botões de editar cabem na tela', async () => {
         await page.goto(HOST + '#agenda'); await page.waitForSelector('#chips .chipb.on'); await setData('#dPick', SEXTA);
