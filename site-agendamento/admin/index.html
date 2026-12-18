@@ -1483,7 +1483,7 @@ function tagCob(a){
 }
 function avisoCob(a){
   const c=a.clube_cob||{}, h=hojeSP(), q=+c.qtd||0;
-  const atras=c.contrato==='inadimplente'||(q>0&&c.vencimento<h);
+  const atras=c.atrasado!=null?!!c.atrasado:(c.contrato==='inadimplente'||(q>0&&c.vencimento<h));
   const quando=!q?'':c.vencimento<h?'vencida desde '+ddmmyy(c.vencimento):c.vencimento===h?'vence hoje':'vence '+ddmmyy(c.vencimento);
   const txt=q?(q===1?'1 cobrança em aberto':q+' cobranças em aberto')+' · '+brl(c.valor)+' · '+quando:'Contrato marcado como inadimplente.';
   return '<div class="cobav" id="agCob">'+ico('shield')+'<div class="ct"><b>'+(atras?'Inadimplente no clube':'Mensalidade do clube')+'</b><span>'+txt+'</span></div>'+
@@ -2653,7 +2653,7 @@ function cardUso(u,geral){
   T.push(['Retorno médio',u.retorno_dias!=null?'a cada '+n1(u.retorno_dias)+' dias':'—','entre uma visita e outra'],['Recebido',brl(u.recebido),'lançado no período'],['Previsto',brl(u.previsto),'cobranças do período']);
   if(geral&&u.marcados) T.push(['Ainda marcados',u.marcados,'atendimentos do clube no período']);
   const N=[];
-  if(tot&&num(u.agenda_servico)>0) N.push('O valor do clube inclui '+brl(u.agenda_servico)+' do Agenda Serviço'+(num(u.coberto)>0?'; o que foi lançado aqui nesses mesmos dias ('+brl(u.coberto)+') já está nesse valor e não soma de novo':'')+'.');
+  if(tot&&(num(u.agenda_servico)>0||num(u.coberto)>0)) N.push((num(u.agenda_servico)>0?'O valor do clube inclui '+brl(u.agenda_servico)+' do Agenda Serviço. ':'')+(num(u.coberto)>0?'O que foi lançado aqui em dias que vieram do Agenda Serviço ('+brl(u.coberto)+') já está no valor de lá e não soma de novo.':''));
   if(tot&&num(u.minutos_total)>num(u.minutos)) N.push('Clientes, frequência e retorno contam só os horários marcados neste sistema: as comandas do Agenda Serviço não trazem o telefone do cliente.');
   return (geral?'<h3>Uso do clube</h3>':'')+'<div class="cbgrid">'+T.map(([k,v,s])=>'<div class="cbst"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>').join('')+'</div>'+(N.length?'<div class="hint">'+N.join(' ')+'</div>':'');
 }
@@ -2773,9 +2773,10 @@ function abrirCobranca(c,depois){
     $('#cgRe',m.el).onclick=async()=>{ const r=await adm('cobranca_desfazer',{id:c.id}); if(r.ok) pronto('Cobrança reaberta.'); else toast(msg(r),'er'); };
   } else {
     const ext=c.status==='externa', hoje=hojeSP();
-    P.innerHTML=(ext?'<div class="hint" style="margin:10px 2px 0">Essa é cobrada pelo Agenda Serviço. Se quiser, marque aqui quando cair, para entrar no valor-hora do clube.</div>':'')+
+    P.innerHTML=(ext?'<div class="hint" style="margin:10px 2px 0">Essa é cobrada pelo Agenda Serviço. Se quiser, marque aqui quando cair, com a data em que ele cobrou: nos dias que vieram do Agenda Serviço, ela não soma de novo no valor do clube.</div>':'')+
       '<div class="row2"><div><label class="lbl">Forma de pagamento</label><select class="inp" id="cgF"><option value="">—</option>'+D.formas.filter(f=>f.ativo!==false).map(f=>'<option>'+esc(f.nome)+'</option>').join('')+'<option'+(ext?' selected':'')+'>'+ASPAY+'</option></select></div>'+
-      '<div><label class="lbl">Data do recebimento</label><input class="inp" type="date" id="cgD" value="'+hoje+'" max="'+hoje+'"></div></div><div class="err" id="cgE"></div>'+
+      '<div><label class="lbl">Data do recebimento</label><input class="inp" type="date" id="cgD" value="'+hoje+'" max="'+hoje+'"></div></div>'+
+      (ext?'':'<div class="hint">Se foi cobrado pelo Agenda Serviço, use a data em que ele cobrou.</div>')+'<div class="err" id="cgE"></div>'+
       '<div class="acts"><button class="btn grn w" id="cgOk">'+ico('check')+'Marcar como recebida</button></div>'+
       (ext?'':'<div class="acts" id="cgLkW" hidden><button class="btn sec w" id="cgLk">'+ico('link')+'Link de pagamento (Pix ou cartão)</button></div>')+
       '<div class="acts"><button class="btn sec" id="cgEd">'+ico('pen')+'Editar valor</button><button class="btn red-o" id="cgC">'+ico('x')+'Cancelar cobrança</button></div>'+
@@ -2949,8 +2950,9 @@ function editarContrato(a){
       '<div><label class="lbl">Recorrência</label><select class="inp" id="eR">'+Object.entries(RECN).map(([k,t])=>'<option value="'+k+'"'+(k===a.recorrencia?' selected':'')+'>'+t+'</option>').join('')+'</select></div></div>'+
     '<div class="row2"><div><label class="lbl">Vence todo dia</label><input class="inp" id="eD" type="number" min="1" max="31" value="'+(a.dia_vencimento||'')+'" placeholder="'+(a.desde?pd(a.desde).getDate():'')+'"></div>'+
       '<div><label class="lbl">Primeira transação</label><input class="inp" id="eDe" type="date" value="'+(a.desde||'')+'"></div></div>'+
-    (a.importado?'<div class="hint">Veio da lista importada: a data real de início não é conhecida. Se souber, coloque aqui.</div>':'')+
+    (a.importado?'<div class="hint">Veio da lista importada: a data real de início não é conhecida. Se souber, coloque aqui (os meses antes da importação não viram cobrança vencida).</div>':'')+
     '<label class="lbl">Forma de cobrança</label><select class="inp" id="eC"><option value="agenda_servico">Pelo Agenda Serviço (AS Pay)</option><option value="manual"'+(a.cobranca==='manual'?' selected':'')+'>Manual (marco aqui quando receber)</option><option disabled>Automática pelo app (em breve)</option></select>'+
+    (a.cobranca==='agenda_servico'?'<div class="hint">Se passar para Manual, o que venceu até ontem fica como cobrado pelo Agenda Serviço.</div>':'')+
     '<label class="lbl">Forma de pagamento</label><select class="inp" id="eF"><option value="">—</option>'+Object.entries(FPAG).map(([k,t])=>'<option value="'+k+'"'+(k===a.forma_pagamento?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
     '<label class="lbl">Quantidade de cobranças</label><div class="row2"><label class="chk" style="margin:0"><input type="checkbox" id="eI"'+(a.qtd_cobrancas?'':' checked')+'> Indeterminado</label>'+
       '<input class="inp" id="eQ" type="number" min="1" max="120" value="'+(a.qtd_cobrancas||12)+'"'+(a.qtd_cobrancas?'':' disabled')+'></div>'+
@@ -3186,7 +3188,7 @@ async function clubeMensagens(){
 /* ---------- aba Recebimentos ---------- */
 async function clubeReceb(){
   const s=++CB.lseq, per=cbPer();
-  $('#cbC').innerHTML='<div class="bar"><span class="muted small grow" style="line-height:1.5">O que entrou do clube no período: é a base do <b>valor-hora</b>. Cobrança marcada como recebida entra aqui sozinha.</span><button class="btn sm" id="rNovo">'+ico('plus')+'Lançar</button></div><div id="rL">'+spin+'</div>';
+  $('#cbC').innerHTML='<div class="bar"><span class="muted small grow" style="line-height:1.5">O que entrou do clube no período. Cobrança marcada como recebida entra aqui sozinha. No <b>valor-hora</b>, o que foi lançado em dias que vieram do Agenda Serviço não soma de novo (já está no valor de lá); pagamento online sempre soma.</span><button class="btn sm" id="rNovo">'+ico('plus')+'Lançar</button></div><div id="rL">'+spin+'</div>';
   $('#rNovo').onclick=()=>novoReceb();
   const r=await adm('clube_receb',per);
   if(rotaAtual!=='clube'||CB.ver||CB.aba!=='receb'||s!==CB.lseq||!$('#rL')) return;
@@ -3331,12 +3333,12 @@ VIEWS.relatorio=async function(){
   const c=r.clube||{}, k=r.contagem||{};
   let x='<div class="kpis largo"><div class="kpi dest"><div class="k">Faturamento bruto</div><div class="v">'+brl(r.bruto)+'</div><div class="s">serviços + produtos + clube</div></div>'+
     '<div class="kpi"><div class="k">Serviços avulsos</div><div class="v">'+brl(r.servicos)+'</div></div><div class="kpi"><div class="k">Produtos</div><div class="v">'+brl(r.produtos)+'</div></div>'+
-    '<div class="kpi"><div class="k">Clube</div><div class="v">'+brl(c.usado)+'</div><div class="s">'+(cv!=null?'valor digitado':Number(c.agenda_servico)>0?'inclui '+brl(c.agenda_servico)+' do Agenda Serviço':'lançado em Clube › Recebimentos')+'</div></div>'+
+    '<div class="kpi"><div class="k">Clube</div><div class="v">'+brl(c.usado)+'</div><div class="s">'+(cv!=null?'valor digitado':Number(c.agenda_servico)>0?'inclui '+brl(c.agenda_servico)+' do Agenda Serviço':Number(c.coberto)>0?'sem os '+brl(c.coberto)+' já contados no Agenda Serviço':'lançado em Clube › Recebimentos')+'</div></div>'+
     '<div class="kpi"><div class="k">Comissões</div><div class="v">'+brl(r.comissoes)+'</div></div><div class="kpi"><div class="k">Taxas</div><div class="v">'+brl(r.taxas)+'</div></div>'+
     '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div></div></div>';
   x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(c.horas)+' h</span></div>'+
     '<div class="kv"><span>Valor da hora do clube</span><span>'+brl(c.valor_hora)+'</span></div><div class="hint">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar).'+
-    (cv==null&&Number(c.agenda_servico)>0?' Nos dias que vieram do Agenda Serviço, entra o valor do clube do relatório de lá (página 1), na proporção das horas de clube do período'+(Number(c.coberto)>0?'; o que foi lançado em Clube › Recebimentos nesses mesmos dias ('+brl(c.coberto)+') já está nesse valor e não soma de novo':'')+'. Se você digitar o valor do clube, vale o digitado.':'')+'</div></div>';
+    (cv==null&&(Number(c.agenda_servico)>0||Number(c.coberto)>0)?' Nos dias que vieram do Agenda Serviço, entra o valor do clube do relatório de lá (página 1), na proporção das horas de clube do período'+(Number(c.coberto)>0?'; o que foi lançado em Clube › Recebimentos nesses mesmos dias ('+brl(c.coberto)+') já está nesse valor e não soma de novo':'')+'. Se você digitar o valor do clube, vale o digitado.':'')+'</div></div>';
   x+='<div class="card"><h3>Comissões por profissional</h3><div class="tbw"><table class="tb"><tr><th>Profissional</th><th class="n">Atend.</th><th class="n">Serviços</th><th class="n">Com. serv.</th><th class="n">Produtos</th><th class="n">Com. prod.</th><th class="n">Horas clube</th><th class="n">Fatia clube</th><th class="n">Com. clube</th><th class="n">Total a pagar</th></tr>'+
     r.barbeiros.map(b=>'<tr><td>'+esc(b.nome)+'</td><td class="n">'+b.atendimentos+'</td><td class="n">'+brl(b.servicos)+'</td><td class="n">'+brl(b.comissao_servicos)+'</td><td class="n">'+brl(b.produtos)+'</td><td class="n">'+brl(b.comissao_produtos)+'</td><td class="n">'+vbr(b.horas_clube)+'</td><td class="n">'+brl(b.fatia_clube)+'</td><td class="n">'+brl(b.comissao_clube)+' <small class="muted">('+vbr(b.pct_clube)+'%)</small></td><td class="n"><b>'+brl(b.total_comissao)+'</b></td></tr>').join('')+
     '<tr class="tot"><td>Total</td><td class="n">'+r.barbeiros.reduce((t,b)=>t+b.atendimentos,0)+'</td><td class="n">'+brl(r.servicos)+'</td><td></td><td class="n">'+brl(r.produtos)+'</td><td></td><td class="n">'+vbr(c.horas)+'</td><td class="n">'+brl(c.usado)+'</td><td></td><td class="n">'+brl(r.comissoes)+'</td></tr></table></div>'+
@@ -4884,7 +4886,7 @@ VIEWS.config=function(){
       f('gLk','Link de pagamento (Pix ou cartão)',c.clube_link_pagamento||'','type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://..."')+
       '<label class="chk"><input type="checkbox" id="gAs"'+(c.atraso_site!==false?' checked':'')+'> Deixar o assinante em atraso agendar pelo site</label>'+
       '<div class="row2">'+f('gAcar','Considerar em atraso depois de (dias)',c.atraso_carencia??0,'type="number" min="0" max="30"')+f('gAd','Bloquear no site depois de (dias de atraso)',c.atraso_dias_max??0,'type="number" min="0" max="365"')+'</div>'+
-      '<div class="hint"><b>Considerar em atraso depois de</b>: quantos dias depois do vencimento o site e o painel passam a tratar a mensalidade como atrasada (0 = já no dia seguinte). Enquanto o Agenda Serviço ainda cobra o cartão, 3 dias dão tempo de dar a baixa aqui antes de o assinante ver o aviso. No site, o assinante em atraso vê "Seu plano mensal venceu dia..." e escolhe <b>Pagar agora</b> (abre o link) ou <b>Pagar na barbearia</b>. 0 dias = não bloqueia. Cada plano pode ter o próprio link em Clube › Planos. Com os pagamentos online ligados (mais abaixo), os contratos com cobrança manual pagam direto no site, pela InfinitePay. No painel você sempre consegue marcar: ele pergunta "Cliente inadimplente, marcar mesmo assim?".</div></div>'+
+      '<div class="hint"><b>Considerar em atraso depois de</b>: quantos dias depois do vencimento o site e o painel passam a tratar a mensalidade como atrasada (0 = já no dia seguinte). Enquanto o Agenda Serviço ainda cobra o cartão, 3 dias dão tempo de dar a baixa aqui antes de o assinante ver o aviso. No site, o assinante em atraso vê "Seu plano mensal venceu dia..." e escolhe <b>Pagar agora</b> (abre o link) ou <b>Pagar na barbearia</b>. <b>Bloquear no site depois de</b>: conta os dias de atraso depois da carência (carência 3 e bloquear depois de 5 = bloqueia a partir do 9º dia depois do vencimento); 0 = não bloqueia. Cada plano pode ter o próprio link em Clube › Planos. Com os pagamentos online ligados (mais abaixo), os contratos com cobrança manual pagam direto no site, pela InfinitePay. No painel você sempre consegue marcar: ele pergunta "Cliente inadimplente, marcar mesmo assim?".</div></div>'+
     '<div class="card"><h3>Fila de espera</h3><label class="chk"><input type="checkbox" id="gFa"'+(c.fila_ativa?' checked':'')+'> Oferecer a fila de espera no site quando não houver horário</label>'+
       '<div class="row2">'+f('gFl','Máx. de pedidos por pessoa/dia',c.fila_limite_dia,'type="number" min="1" max="50"')+'</div></div>'+
     '<div class="card"><h3>Comissões</h3><label class="chk"><input type="checkbox" id="gCt"'+(c.comissao_desconta_taxa?' checked':'')+'> Descontar a taxa do cartão antes de calcular a comissão</label>'+
@@ -5061,6 +5063,8 @@ async function cardPag(){
     '<label class="chk"><input type="checkbox" id="pgM"'+(r.ao_marcar?' checked':'')+'> Depois de marcar, perguntar "Quer deixar pago?"</label>'+
     '<label class="chk"><input type="checkbox" id="pgR"'+(r.atraso_online?' checked':'')+'> Assinante paga a mensalidade em aberto pelo site</label>'+
     '<div class="hint">Vale para os contratos com cobrança <b>manual</b> ('+(r.assinantes_manual||0)+' hoje). Os cobrados pelo Agenda Serviço continuam lá. O aviso de cobrança do WhatsApp passa a mandar o link do site.</div>'+
+    '<label class="chk"><input type="checkbox" id="pgI"'+(r.importados_online?' checked':'')+'> Inclusive os assinantes que vieram do Agenda Serviço</label>'+
+    '<div class="hint">Deixe desligado enquanto o Agenda Serviço ainda cobra a mensalidade deles ('+(r.assinantes_importados||0)+' hoje), para ninguém pagar duas vezes. Desligado, o site não oferece o pagamento da mensalidade para eles.</div>'+
     '<label class="chk"><input type="checkbox" id="pgV"'+(r.venda_site?' checked':'')+'> Vender assinatura do clube no site</label>'+
     '<div class="hint">Mostra os planos ativos "Para todos" que custam pelo menos R$ 1,00 ('+(r.planos_site||0)+' hoje). O cliente paga o 1º mês e já entra no clube, com cobrança manual.</div>'+
     '<div class="cfgsub">Quem paga a taxa do cartão</div>'+
@@ -5085,7 +5089,7 @@ async function cardPag(){
     const tag=$('#pgT').value.trim();
     if($('#pgA').checked&&!tag){ $('#pgE').textContent='Escreva a InfiniteTag antes de ligar.'; return null; }
     ocupado(btn,true,'Salvando…');
-    const dados={infinitetag:tag,ativo:$('#pgA').checked,ao_marcar:$('#pgM').checked,atraso_online:$('#pgR').checked,venda_site:$('#pgV').checked,site_url:$('#pgU').value.trim(),
+    const dados={infinitetag:tag,ativo:$('#pgA').checked,ao_marcar:$('#pgM').checked,atraso_online:$('#pgR').checked,importados_online:$('#pgI').checked,venda_site:$('#pgV').checked,site_url:$('#pgU').value.trim(),
       taxa_clube:$('#pgFc').value,taxa_assinatura:$('#pgFa').value,taxa_servico:$('#pgFs').value};
     // a chave só vai quando o dono escreveu uma (ou marcou para apagar)
     const k=$('#pgK')?$('#pgK').value.trim():'';

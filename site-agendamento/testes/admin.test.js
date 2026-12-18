@@ -1396,9 +1396,11 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if ((await q('select count(*)::int n from ag_pag_config where ativo'))[0].n) throw new Error('ligou com InfiniteTag inválida');
         await page.fill('#pgT', '$Demoi_Teste'); await page.check('#pgM'); await page.check('#pgV');
         if (!(await page.isChecked('#pgR'))) throw new Error('"pagar a mensalidade pelo site" deveria vir marcado');
+        if (await page.isChecked('#pgI')) throw new Error('"inclusive quem veio do Agenda Serviço" deveria vir desmarcado');
+        if (!/0 hoje/.test(await page.textContent('#pgB'))) throw new Error('sem a conta de quem veio do Agenda Serviço');
         await page.click('#pgOk'); await toast(/Pagamentos online salvos/);
-        const c = (await q('select infinitetag t, ativo, ao_marcar, atraso_online, venda_site from ag_pag_config'))[0];
-        if (c.t !== 'demoi_teste' || !c.ativo || !c.ao_marcar || !c.atraso_online || !c.venda_site) throw new Error('config: ' + JSON.stringify(c));
+        const c = (await q('select infinitetag t, ativo, ao_marcar, atraso_online, venda_site, importados_online i from ag_pag_config'))[0];
+        if (c.t !== 'demoi_teste' || !c.ativo || !c.ao_marcar || !c.atraso_online || !c.venda_site || c.i) throw new Error('config: ' + JSON.stringify(c));
         await page.waitForFunction(() => /Ligado/.test(document.querySelector('#pgB .pgst').textContent));
         if (await page.inputValue('#pgT') !== '$demoi_teste') throw new Error('tag na tela: ' + await page.inputValue('#pgT'));
         await page.click('#pgTs'); await page.waitForSelector('.ov #lpU');

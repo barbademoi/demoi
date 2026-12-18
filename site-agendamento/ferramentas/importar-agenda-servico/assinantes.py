@@ -19,10 +19,14 @@ O que vira cada aba (uma pessoa = DDD + 8 últimos números do telefone):
 Todo o resto entra com cobrança manual: daqui pra frente o dono dá baixa no painel.
 Valor e dia do contrato: os da cobrança mais nova em A Receber; senão Inadimplentes; senão Recebidos;
 senão a venda. Quem já está no painel fica de fora (o banco conta e diz o motivo).
-Se uma parte der erro, ela volta atrás inteira; rode de novo: o lote continua de onde parou.
+Se uma parte der erro, ela volta atrás inteira; rode de novo com a mesma planilha: o lote continua de onde
+parou. O lote só fecha se o que ficou no banco bater com a planilha; se não bater, ele continua aberto e o
+programa mostra o id dele (quem cuida do banco confere e, se for preciso, desfaz com ag_imp_assin_desfazer).
+A mesma planilha não entra duas vezes.
 """
 import collections
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -31,6 +35,7 @@ import sys
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -50,6 +55,7 @@ ABAS = {
 }
 PARTICULAS = {"da", "de", "do", "das", "dos", "e"}
 OBS_SEM_COBRANCA = "Conferir: ativo sem cobrança no Agenda Serviço."
+SITUACAO = {"areceber": "a vencer", "inad": "vencida", "novos": "ativo", "semcob": "ativo"}
 
 
 class Erro(Exception):
@@ -116,6 +122,11 @@ def nome_limpo(v):
     return s
 
 
+def texto(v):
+    """Texto sem acento, minúsculo e com um espaço só (para comparar)."""
+    return re.sub(r"\s+", " ", sem_acento(str(v or ""))).strip().lower()
+
+
 def plano_chave(s):
     return re.sub(r"\s+", "", str(s or "")).lower()
 
@@ -161,7 +172,9 @@ def ler(caminho):
                 continue
             dig = digitos(cel[1], onde + ", telefone")
             x = {"linha": r, "dig": dig, "ch": chave(dig), "nome": nome_limpo(cel[0]), "plano": str(cel[2] or "").strip(),
-                 "valor": dinheiro(cel[4], onde + ", valor")}
+                 "valor": dinheiro(cel[4], onde + ", valor"), "tipo": texto(cel[3])}
+            if nome in SITUACAO:
+                x["situacao"] = texto(cel[6])
             if nome in ("receb", "areceber", "inad"):
                 x["venc"] = data(cel[5], onde + ", vencimento")
             else:
@@ -200,10 +213,15 @@ def venc_contrato(desde, dia, k, importado):
 def montar(abas, posicao):
     """Junta as linhas por pessoa e devolve (pessoas, problemas). Cada pessoa já no formato do banco."""
     por = collections.OrderedDict()
+    pessoas, prob = [], collections.Counter()
     for nome in ("receb", "areceber", "inad", "novos", "semcob"):
         for x in abas[nome]:
             por.setdefault(x["ch"], collections.defaultdict(list))[nome].append(x)
-    pessoas, prob = [], collections.Counter()
+            if x["tipo"] != "assinatura":
+                prob["tipo_de_contrato"] += 1          # só contratos de assinatura (mensal)
+            if nome in SITUACAO and x["situacao"] != SITUACAO[nome]:
+                prob["situacao"] += 1
+    dias = dt.timedelta
     for ch, g in por.items():
         todas = [x for n in g for x in g[n]]
         planos = {plano_chave(x["plano"]) for x in todas}
@@ -227,12 +245,27 @@ def montar(abas, posicao):
         fonte = (ultima(g["areceber"], "venc") or ultima(g["inad"], "venc") or ultima(g["receb"], "venc")
                  or (g["semcob"] or [None])[0] or (g["novos"] or [None])[0])
         dia = (fonte.get("venc") or fonte.get("venda")).day
+        mais_antiga = min((dt.date.fromisoformat(c["vencimento"]) for c in cob), default=None)
         if g["novos"]:
             desde, imp = min(x["venda"] for x in g["novos"]), False
+            if mais_antiga and mais_antiga < desde:
+                desde = mais_antiga        # cobrança antes da venda: o contrato começa nela
         elif g["semcob"]:
             desde, imp = min(x["venda"] for x in g["semcob"]), False
         else:
             desde, imp = posicao.replace(day=1), True
+            if mais_antiga and mais_antiga < desde:
+                desde = mais_antiga.replace(day=1)
+        # os mesmos limites que o banco confere (assim uma --posicao errada aparece já no --conferir)
+        if not posicao - dias(days=3660) <= desde <= posicao:
+            prob["inicio_fora_do_periodo"] += 1
+        for c in cob:
+            if not posicao - dias(days=400) <= dt.date.fromisoformat(c["vencimento"]) <= posicao + dias(days=62):
+                prob["vencimento_fora_do_periodo"] += 1
+            if c["status"] == "paga" and not posicao - dias(days=400) <= dt.date.fromisoformat(c["pago_em"]) <= posicao:
+                prob["pagamento_fora_do_periodo"] += 1
+        if fonte["valor"] <= 0:
+            prob["valor_zero"] += 1
         if g["semcob"] and cob:
             prob["sem_cobranca_mas_com_cobranca"] += 1
         manual = bool(cob) or not g["semcob"]
@@ -344,13 +377,26 @@ def enviar(pessoas, posicao, arquivo):
     parte = int(arg("--parte", "50"))
     if not 1 <= parte <= 200:
         raise SystemExit("--parte vai de 1 a 200")
+    u = urllib.parse.urlsplit(arg("--url"))
+    if not (u.scheme == "https" or (u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1"))):
+        raise SystemExit("--url precisa começar com https:// (http:// só para teste no próprio computador)")
     db = Banco(arg("--url"), arg("--chave-publica"), chave_uso)
 
     r, seg = db.rpc("assin_lote", {"posicao": posicao.isoformat(), "arquivo": arquivo})
     if not r.get("ok"):
-        raise SystemExit(f"[lote] recusado: {r.get('motivo')}")
+        mot = r.get("motivo")
+        if mot == "lote_aberto":
+            raise SystemExit(f"[lote] recusado: há um lote aberto de outra planilha (lote {r.get('lote')}, posição "
+                             f"{r.get('posicao')}, aberto em {r.get('criado_em')}). Termine com aquela planilha ou peça "
+                             "para desfazer esse lote (ag_imp_assin_desfazer). Nada foi enviado.")
+        if mot == "ja_importado":
+            raise SystemExit(f"[lote] esta planilha já foi importada (lote {r.get('lote')}, fechado em {r.get('fim_em')}). "
+                             "Nada foi enviado.")
+        if mot == "posicao":
+            raise SystemExit("[lote] recusado: a data da planilha (--posicao) precisa ser de hoje ou dos últimos 60 dias")
+        raise SystemExit(f"[lote] recusado: {mot}")
     lote = r["lote"]
-    print(("lote retomado" if r.get("retomado") else "lote aberto") + f" em {seg:.1f}s")
+    print(("lote retomado" if r.get("retomado") else "lote aberto") + f" (lote {lote}) em {seg:.1f}s")
 
     no_lote, pulados = [], collections.Counter()
     gravado = collections.Counter()
@@ -378,11 +424,20 @@ def enviar(pessoas, posicao, arquivo):
         print(f"  parte {n}: {veio['criados']} assinantes, {veio['pagas']} pagas, {veio['abertas']} em aberto"
               f"{', ' + str(len(fora)) + ' de fora' if fora else ''} em {seg:.1f}s")
 
-    r, _ = db.rpc("assin_fim", {"lote": lote})
-    if not r.get("ok"):
-        raise SystemExit(f"[fim] recusado: {r.get('motivo')}")
-    res = r["resumo"]
+    # o banco só fecha o lote se o que ficou gravado bater com a planilha
     t, s = totais(no_lote)
+    pedido = {"assinantes": t["pessoas"], "manual": t["manual"], "agenda_servico": t["agenda_servico"],
+              "valor_mensal": str(s["valor_mensal"]), "pagas": t["paga"], "valor_pagas": str(s["valor_paga"]),
+              "abertas": t["aberta"], "valor_abertas": str(s["valor_aberta"]),
+              "recebimentos": t["recebimentos"], "valor_recebimentos": str(s["valor_recebimentos"])}
+    r, _ = db.rpc("assin_fim", {"lote": lote, "esperado": pedido})
+    if not r.get("ok"):
+        if r.get("motivo") == "nao_bateu":
+            raise SystemExit(f"o lote não bateu com a planilha (diferente: {', '.join(r.get('diferente') or [])}): "
+                             f"gravado {r.get('resumo')}, esperado {pedido}. O lote {lote} continua aberto: confira e, "
+                             "se for preciso, peça para desfazer (ag_imp_assin_desfazer).")
+        raise SystemExit(f"[fim] recusado: {r.get('motivo')} (lote {lote})")
+    res = r["resumo"]
     esperado = {"assinantes": t["pessoas"], "manual": t["manual"], "agenda_servico": t["agenda_servico"],
                 "pagas": t["paga"], "abertas": t["aberta"], "recebimentos": t["recebimentos"],
                 "valor_pagas": centavos(s["valor_paga"]), "valor_abertas": centavos(s["valor_aberta"]),
@@ -396,6 +451,8 @@ def enviar(pessoas, posicao, arquivo):
           f"conferir valor: {res.get('conferir_valor')}; fichas de cliente novas: {res.get('clientes_novos')}")
     if pulados:
         print("de fora:", ", ".join(f"{k} {v}" for k, v in pulados.most_common()))
+    if veio["assinantes"] == 0:
+        print("atenção: nenhum assinante novo neste lote (todos já estavam no painel)")
     if "--fim" in sys.argv:
         r, _ = db.rpc("fim")
         print("chave apagada" if r.get("ok") else f"não consegui apagar a chave: {r.get('motivo')}")
@@ -417,7 +474,9 @@ def main():
     if "--enviar" in sys.argv:
         if prob:
             raise SystemExit("há problemas na planilha: nada foi enviado")
-        enviar(pessoas, posicao, f"Assinantes do Agenda Serviço (posição {posicao.strftime('%d/%m/%Y')})")
+        with open(sys.argv[1], "rb") as f:
+            codigo = hashlib.sha256(f.read()).hexdigest()[:12]
+        enviar(pessoas, posicao, f"Assinantes do Agenda Serviço (posição {posicao.strftime('%d/%m/%Y')}, arquivo {codigo})")
 
 
 if __name__ == "__main__":

@@ -454,7 +454,8 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   e "inclui R$ … do Agenda Serviço" no clube. Motivos: `importado`,
   `nada_para_agenda`, `nao_encontrado`, `mes`, `permissao`.
 - `033_assinantes_importados.sql` — **assinantes do Agenda Serviço, valor do
-  clube sem contar em dobro e carência do atraso**.
+  clube sem contar em dobro, carência do atraso e pagamento online dos
+  importados**.
   - Importação da planilha "Relatório de Assinantes" por lote
     (`ag_imp_assin_lote`, `ag_imp_assin_parte`, `ag_imp_assin_fim`), pela mesma
     chave de uso único da 031 (`ag_imp_carga`, ações `assin_lote`, `assin_parte`
@@ -471,32 +472,62 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     (`ja_no_painel`, `ja_importado`, `outro_plano`). Erro em qualquer assinante
     desfaz a parte inteira; mandar a mesma parte de novo não duplica nada. Cobrança
     igual à que o contrato calcularia fica "não editada" (desfazer a baixa volta
-    para o cálculo); outro valor, outro dia ou mês antes do contrato fica gravada.
-    Nada é enviado: nenhuma mensagem, aviso ou push.
+    para o cálculo); outro valor ou outro dia fica gravada. Cobrança de antes do
+    início do contrato é recusada (`antes_do_inicio`): o carregador começa o
+    contrato no mês da cobrança mais antiga. Nada é enviado: nenhuma mensagem,
+    aviso ou push.
+  - O lote guarda o que cada parte gravou (`parcial`) e cada contrato, quando
+    foi criado (`imp_em`). Com um lote aberto, outra planilha é recusada
+    (`lote_aberto`, com o lote); a mesma planilha continua nele. Depois de
+    fechado, a mesma planilha (posição e arquivo) devolve `ja_importado`.
+    `assin_fim` exige o que a planilha diz (`esperado`: contratos, manual, pelo
+    Agenda Serviço, valor por mês, pagas, em aberto, recebimentos e as somas) e
+    só fecha o lote se o banco bater; senão devolve `nao_bateu` com o que ficou
+    `diferente`, e o lote continua aberto.
   - Tudo o que a importação cria leva o id do lote (`imp_lote`).
     `ag_imp_assin_desfazer(barbearia, lote)` apaga o lote (só por dentro do
-    banco). Se o painel já mexeu nesses contratos (baixa, recebimento, cobrança
-    cancelada, telefone extra, edição, horário do clube marcado depois), recusa
-    com `mexido` e a quantidade; com `p_forcar => true` apaga mesmo assim. Ficha
-    de cliente criada pelo lote só sai se o cliente não tem horário e a ficha não
-    mudou.
+    banco). Se o painel já mexeu nesses contratos depois da importação (baixa,
+    recebimento, cobrança cancelada, telefone extra, edição, horário do clube
+    marcado depois), recusa com `mexido` e a quantidade; com `p_forcar => true`
+    apaga mesmo assim. Nunca apaga o que já existia antes do lote (volta em
+    `anteriores`). Ficha de cliente criada pelo lote só sai se o cliente não tem
+    horário e a ficha não mudou.
+  - Painel: passar um contrato de "Pelo Agenda Serviço" para Manual cancela, como
+    "Cobrada pelo Agenda Serviço", o que venceu até ontem; pôr num contrato
+    importado uma data de início anterior à importação cancela, como "Antes da
+    importação", os meses antes dela (os dois dá para reabrir no painel).
   - Valor do clube (`ag_clube_pool`): recebimento lançado num dia que veio do
     Agenda Serviço (mês levado para a agenda) já está no valor do clube de lá e
-    não soma de novo, nem no Relatório nem no valor-hora do Clube. O valor-hora da
+    não soma de novo, nem no Relatório nem no valor-hora do Clube. Pagamento
+    online (InfinitePay) soma sempre: o Agenda Serviço não o viu. O valor-hora da
     tela do Clube passa a ser a mesma conta do Relatório (com as horas das
-    comandas importadas). Valor digitado no Relatório continua valendo.
+    comandas importadas) e "Serviços do clube" conta as comandas importadas.
+    Quem não vê Relatórios não vê, na tela do Clube, o valor que veio do Agenda
+    Serviço; o valor-hora dele usa só o lançado no painel. Valor digitado no
+    Relatório continua valendo.
   - Contrato ativo com mensalidade em atraso aparece e é contado em
-    "Inadimplentes" (`atrasado` na lista e na ficha).
+    "Inadimplentes" (`atrasado` na lista e na ficha); o "por mês" de Contratos
+    soma só os Ativos.
   - Carência do atraso (`ag_config.atraso_carencia`, 0 a 30 dias, Configurações
     › Clube): quantos dias depois do vencimento o sistema passa a tratar a
     mensalidade como atraso (aviso no site com "Pagar agora", aviso ao marcar no
-    painel, desconto de membro em atraso e "Inadimplentes"). A cobrança continua
-    "vencida" desde o dia seguinte ao vencimento. 0 = como antes. Serve para dar
-    tempo de dar a baixa do que o Agenda Serviço cobrou no cartão.
-  Motivos da carga: `posicao`, `lote_aberto`, `lote`, `pessoas` e, com a posição
-  na parte, `pessoa`, `telefone`, `plano`, `valor`, `dia`, `desde`, `importado`,
-  `cobranca`, `forma_pagamento`, `cobrancas`, `cobranca_externa`, `vencimento`,
-  `status`, `competencia_repetida`, `pago_em`.
+    painel, "Inadimplente no clube" na comanda, desconto de membro em atraso e
+    "Inadimplentes"). A cobrança continua "vencida" desde o dia seguinte ao
+    vencimento; passada a carência, a quantidade e o valor contam todas as
+    vencidas. "Bloquear no site depois de N dias" conta os dias depois da
+    carência. 0 = como antes. Serve para dar tempo de dar a baixa do que o
+    Agenda Serviço cobrou no cartão.
+  - Pagamento online dos importados (`ag_pag_config.importados_online`,
+    desligado): enquanto o Agenda Serviço ainda cobra deles, quem veio da
+    planilha não vê "Pagar" no site (aviso da mensalidade, botão do atraso e
+    link das mensagens do clube). Liga em Configurações › Pagamentos online ›
+    "Inclusive os assinantes que vieram do Agenda Serviço". Contratos criados no
+    painel ou vendidos no site não mudam.
+  Motivos da carga: `posicao`, `lote_aberto`, `ja_importado`, `lote`, `pessoas`,
+  `esperado`, `nao_bateu` e, com a posição na parte, `pessoa`, `telefone`,
+  `plano`, `valor`, `dia`, `desde`, `importado`, `cobranca`, `forma_pagamento`,
+  `cobrancas`, `cobranca_externa`, `vencimento`, `status`,
+  `competencia_repetida`, `pago_em`, `antes_do_inicio`.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031 e 032 em 18/12/2026.
 

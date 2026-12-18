@@ -89,6 +89,9 @@ Todo o resto entra com cobrança manual: daqui pra frente o dono dá baixa no
 painel (Clube › ficha do assinante, ou na comanda). Valor e dia do contrato vêm
 da cobrança mais nova de A Receber; senão de Inadimplentes; senão de Recebidos;
 senão da venda. Quem já está no painel fica de fora (o banco conta e diz o motivo).
+O contrato começa no mês da cobrança mais antiga da planilha (para os Novos, na
+data da venda, ou antes se houver cobrança anterior); o banco recusa cobrança de
+antes do início do contrato (`antes_do_inicio`).
 
 Passos (Python 3 com `openpyxl`, sempre `python3 -I`, numa pasta de trabalho
 separada):
@@ -103,18 +106,26 @@ separada):
    `select ag_imp_chave_nova('<barbearia>', '<sha256 da chave, sem a quebra de linha>', 30);`
 3. Gravar:
    `python3 -I assinantes.py planilha.xlsx --posicao AAAA-MM-DD --enviar --url https://<projeto>.supabase.co --chave-publica <chave pública do site> --chave chave.txt --parte 50 --fim`
-   Abre um lote, manda as pessoas em partes de 50 e confere, em cada parte, as
-   contagens e as somas que o banco devolve. Se uma parte der erro, ela volta
-   atrás inteira: rode de novo com a mesma planilha e o lote continua de onde
-   parou (quem já entrou volta como `ja_importado`). No fim compara o resumo do
-   lote com a planilha e, com `--fim`, apaga a chave. Depois apague `chave.txt`.
+   Só aceita endereço `https://`. Abre um lote, manda as pessoas em partes de 50
+   e confere, em cada parte, as contagens e as somas que o banco devolve. Se uma
+   parte der erro, ela volta atrás inteira: rode de novo com a mesma planilha e o
+   lote que ficou aberto continua de onde parou (quem já entrou volta como
+   `ja_importado`). Enquanto esse lote estiver aberto, outra planilha é recusada
+   (`lote_aberto`). No fim o banco compara o lote com a planilha (contratos, valor
+   por mês, pagas, em aberto, recebimentos e as somas): o lote só fecha se tudo
+   bater; se não bater, mostra o que ficou diferente e o lote continua aberto.
+   Depois de fechado, a mesma planilha (mesma posição e mesmo arquivo) não abre
+   outro lote. Com `--fim`, apaga a chave. Depois apague `chave.txt`.
 4. Conferir no painel: Clube › Contratos (Ativos e Inadimplentes) e Clube ›
    Cobranças do mês.
 
 Para desfazer um lote inteiro (só por dentro do banco):
 `select ag_imp_assin_desfazer('<barbearia>', '<id do lote>');` Se o painel já
-mexeu nesses contratos, ele recusa (`mexido`) e diz quantas coisas;
-`ag_imp_assin_desfazer('<barbearia>', '<id do lote>', true)` apaga mesmo assim.
+mexeu nesses contratos depois da importação, ele recusa (`mexido`) e diz quantas
+coisas; `ag_imp_assin_desfazer('<barbearia>', '<id do lote>', true)` apaga mesmo
+assim. Nunca apaga o que já existia antes do lote (cobranças e recebimentos
+lançados antes voltam em `anteriores` e ficam), nem ficha de cliente que o painel
+editou.
 O id do lote está em `ag_imp_assin_lotes`.
 
 Cuidados enquanto o Agenda Serviço ainda cobra o cartão:
@@ -123,4 +134,13 @@ Cuidados enquanto o Agenda Serviço ainda cobra o cartão:
   depois de (dias)" (por exemplo 3) para dar tempo de dar a baixa antes de o
   assinante ver "Seu plano venceu" no site;
 - não ligue as mensagens de cobrança do clube (Clube › Mensagens): elas iriam
-  para todos os contratos de cobrança manual.
+  para todos os contratos de cobrança manual;
+- ao dar baixa do que o Agenda Serviço cobrou, use a data em que ele cobrou (não
+  a de hoje): o que cai nos dias que vieram do Agenda Serviço já está no valor do
+  clube de lá e não soma de novo;
+- o pagamento online da mensalidade (Configurações › Pagamentos online) não vale
+  para quem veio da planilha enquanto "Inclusive os assinantes que vieram do
+  Agenda Serviço" estiver desligado. Ligue só quando o Agenda Serviço parar de
+  cobrar, para ninguém pagar duas vezes;
+- passar um contrato de "Pelo Agenda Serviço" para Manual deixa os meses que já
+  venceram como cobrados pelo Agenda Serviço (dá para reabrir cada um no painel).

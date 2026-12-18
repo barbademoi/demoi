@@ -2,7 +2,7 @@
 -- ===== Assinantes do Agenda Serviço por lote, valor do clube sem contar em dobro e carência do atraso (033) =====
 -- Roda depois de teste_comandas_importadas.sql, com a 033 aplicada logo antes. Relógio: hoje = terça 15/12/2026.
 -- Usa tt e chk (teste_local.sql) e imb() (teste_importado.sql).
--- Tudo aqui é de mentira: "Assinante Teste 033 ...", telefones (11) 90000-0720 a 0791, planos "Plano Teste 033 ...",
+-- Tudo aqui é de mentira: "Assinante Teste 033 ...", telefones (11) 90000-0720 a 0799, planos "Plano Teste 033 ...",
 -- um mês de novembro "levado para a agenda" sem comandas. Limpa tudo no fim.
 truncate res;
 create temp table ai_r(k text primary key, v jsonb);
@@ -59,6 +59,9 @@ insert into ag_clientes(barbearia_id, nome, telefone, chave) values (imb(), 'Cli
 insert into ag_imp_meses(barbearia_id, origem, mes, inicio, fim, arquivo, total, na_agenda, agenda_em, agenda_resumo)
 values (imb(), 'agenda_servico', '2026-11-01', '2026-11-01', '2026-11-30', 'Teste 033', '{}', true, now(),
         '{"clube_pool": 0, "clube_min": 0}');
+-- um recebimento lançado antes da importação para um número que a planilha traz: o "desfazer" nunca apaga
+insert into ag_clube_receb(barbearia_id, data, valor, assinante_chave, forma_nome, descricao)
+values (imb(), '2026-12-14', 50, aich('0733'), 'Pix', 'Teste 033 antes do lote');
 insert into ai_r values ('fora0', ai_fora());
 insert into ai_r values ('res0', ag_x_assinantes(imb(), '{}')->'resumo');
 insert into ai_r values ('car0', to_jsonb((select atraso_carencia from ag_config where barbearia_id = imb())));
@@ -92,8 +95,9 @@ select chk('lote: chave curta não entra; posição no futuro, com mais de 60 di
 select chk('lote: abre um lote novo e, com a mesma planilha, retoma o mesmo lote',
   aiok('l4') and not (air('l4')->>'retomado')::boolean and aiok('l5') and (air('l5')->>'retomado')::boolean
   and air('l5')->>'lote' = air('l4')->>'lote', jsonb_build_array(air('l4'), air('l5')));
-select chk('lote: com um lote aberto, outra planilha é recusada; desfazer não existe pela internet',
-  aimot('l6') = 'lote_aberto' and aimot('l7') = 'acao', jsonb_build_array(air('l6'), air('l7')));
+select chk('lote: com um lote aberto, outra planilha é recusada (dizendo o lote, a data e quando abriu); desfazer não existe pela internet',
+  aimot('l6') = 'lote_aberto' and air('l6')->>'lote' = air('l4')->>'lote' and air('l6')->>'posicao' = '2026-12-15'
+  and air('l6') ? 'criado_em' and aimot('l7') = 'acao', jsonb_build_array(air('l6'), air('l7')));
 
 -- ---------------------------------------------------------------- 2) parte com erro: nada entra
 create temp table ai_v(k text primary key, pessoas jsonb, esperado text);
@@ -126,6 +130,8 @@ insert into ai_v values
      ai_cb('2026-12-10', '80.00', 'aberta'), ai_cb('2026-12-20', '80.00', 'aberta')))), 'competencia_repetida (posição 0)'),
  ('v_pago_em', jsonb_build_array(ai_ok('0790') || jsonb_build_object('cobrancas', jsonb_build_array(
      ai_cb('2026-12-10', '80.00', 'paga', '2026-12-16', 'Pix')))), 'pago_em (posição 0)'),
+ ('v_antes', jsonb_build_array(ai_ok('0790') || jsonb_build_object('cobrancas', jsonb_build_array(
+     ai_cb('2026-11-10', '80.00', 'paga', '2026-11-10', 'Pix')))), 'antes_do_inicio (posição 0)'),
  ('v_meio', jsonb_build_array(ai_ok('0790'), ai_ok('0791') || '{"dia":"0"}'), 'dia (posição 1)');
 insert into ai_r select k, ag_imp_carga(imb(), :'ai_k', 'assin_parte', jsonb_build_object('lote', :'ai_lote', 'pessoas', pessoas)) from ai_v;
 insert into ai_r values ('v_lote', ag_imp_carga(imb(), :'ai_k', 'assin_parte',
@@ -161,8 +167,8 @@ select jsonb_build_object('lote', :'ai_lote', 'pessoas', jsonb_build_array(
   -- 6: cliente novo do clube (já tinha ficha de cliente)
   ai_ps('0722', 'Assinante Teste 033 Cinco', 'Plano Teste 033 Cabelo', '80.00', 12, '2026-12-03', false, 'manual', 'pix', null,
         jsonb_build_array(ai_cb('2026-12-03', '80.00', 'paga', '2026-12-03', 'Pix'))),
-  -- 7: novembro com outro valor (antes do contrato) e dezembro pago um dia depois
-  ai_ps('0734', 'Assinante Teste 033 Seis', 'Plano Teste 033 Cabelo', '80.00', 10, '2026-12-01', true, 'manual', 'dinheiro', null,
+  -- 7: novembro com outro valor e outro dia, e dezembro pago um dia depois (o contrato começa em novembro, como o carregador manda)
+  ai_ps('0734', 'Assinante Teste 033 Seis', 'Plano Teste 033 Cabelo', '80.00', 10, '2026-11-01', true, 'manual', 'dinheiro', null,
         jsonb_build_array(ai_cb('2026-11-25', '75.00', 'paga', '2026-11-25', 'Dinheiro'), ai_cb('2026-12-10', '80.00', 'paga', '2026-12-11', 'Dinheiro'))),
   -- 8: mensalidade de R$ 0,00 paga (cortesia): conta como paga, sem recebimento
   ai_ps('0735', 'Assinante Teste 033 Sete', 'Plano Teste 033 Barba', '85.00', 15, '2026-12-01', true, 'manual', null, null,
@@ -202,7 +208,7 @@ select chk('fichas de cliente: a que já existia ficou com o nome dela e sem o l
   (select x.nome = 'Cliente Teste 033 Antigo' and x.imp_lote is null from ag_clientes x where x.barbearia_id = imb() and x.chave = aich('0722'))
   and (select count(*) from ag_clientes x where x.imp_lote = :'ai_lote'::uuid) = 6
   and (select x.nome = 'Assinante Teste 033 Um' from ag_clientes x where x.barbearia_id = imb() and x.chave = aich('0730')));
-select chk('cobranças: igual ao que o contrato calcularia fica "não editada"; outro valor ou mês antes do contrato fica gravada',
+select chk('cobranças: igual ao que o contrato calcularia fica "não editada"; outro valor ou outro dia fica gravada',
   (select string_agg(right(c.assinante_chave, 2) || to_char(c.competencia, 'MM') || case when c.editada then 'E' else '-' end, ' '
                      order by c.assinante_chave, c.competencia)
      from ag_cobrancas c where c.imp_lote = :'ai_lote'::uuid) = '2212- 3012- 3112- 3212- 3411E 3412- 3512E',
@@ -215,16 +221,35 @@ select chk('recebimentos: um por mensalidade paga com valor, ligado à cobrança
   and (select c.receb_id is null and c.status = 'paga' and c.valor = 0 from ag_cobrancas c where c.assinante_chave = aich('0735'))
   and (select count(*) from ag_clube_receb r where r.imp_lote = :'ai_lote'::uuid) = 4);
 select chk('a importação não manda WhatsApp nem aviso no painel', air('fora1') = air('fora0'), jsonb_build_array(air('fora0'), air('fora1')));
+select chk('o lote guarda o que as partes gravaram e cada contrato, quando foi criado (para o "desfazer" ver o que mudou depois)',
+  (select parcial from ag_imp_assin_lotes where id = :'ai_lote'::uuid) = '{"assinantes": 7, "pagas": 5, "abertas": 2, "recebimentos": 4}'::jsonb
+  and not exists(select 1 from ag_assinantes where imp_lote = :'ai_lote'::uuid and (imp_em is null or atualizado_em <> imp_em)),
+  (select parcial from ag_imp_assin_lotes where id = :'ai_lote'::uuid));
 
 -- ---------------------------------------------------------------- 4) fim do lote
+-- o que a planilha diz (o carregador manda): o lote só fecha se o banco bater com isso
+select '{"assinantes": 7, "manual": 6, "agenda_servico": 1, "valor_mensal": "685.00", "pagas": 5, "valor_pagas": "315.00",
+         "abertas": 2, "valor_abertas": "280.00", "recebimentos": 4, "valor_recebimentos": "315.00"}' as ai_esp \gset
 set role anon;
-select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'ai_k', 'assin_fim', jsonb_build_object('lote', :'ai_lote'))::text as ai_f1 \gset
+select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'ai_k', 'assin_fim', jsonb_build_object('lote', :'ai_lote'))::text as ai_f0,
+       ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'ai_k', 'assin_fim',
+         jsonb_build_object('lote', :'ai_lote', 'esperado', :'ai_esp'::jsonb || '{"pagas": 4}'))::text as ai_f0b \gset
+reset role;
+insert into ai_r values ('f0', :'ai_f0'), ('f0b', :'ai_f0b'),
+  ('f0_aberto', to_jsonb((select fim_em is null from ag_imp_assin_lotes where id = :'ai_lote'::uuid)));
+set role anon;
+select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'ai_k', 'assin_fim', jsonb_build_object('lote', :'ai_lote', 'esperado', :'ai_esp'::jsonb))::text as ai_f1 \gset
 select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'ai_k', 'assin_fim', jsonb_build_object('lote', :'ai_lote'))::text as ai_f2,
-       ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'ai_k', 'assin_parte', :'ai_parte'::jsonb)::text as ai_f3 \gset
+       ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'ai_k', 'assin_parte', :'ai_parte'::jsonb)::text as ai_f3,
+       ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'ai_k', 'assin_lote', '{"posicao":"2026-12-15","arquivo":"Planilha teste 033"}')::text as ai_f6 \gset
 select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'ai_k', 'fim', '{}')::text as ai_f4 \gset
 select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'ai_k', 'assin_fim', jsonb_build_object('lote', :'ai_lote'))::text as ai_f5 \gset
 reset role;
-insert into ai_r values ('f1', :'ai_f1'), ('f2', :'ai_f2'), ('f3', :'ai_f3'), ('f4', :'ai_f4'), ('f5', :'ai_f5');
+insert into ai_r values ('f1', :'ai_f1'), ('f2', :'ai_f2'), ('f3', :'ai_f3'), ('f4', :'ai_f4'), ('f5', :'ai_f5'), ('f6', :'ai_f6');
+select chk('fim: sem o que a planilha diz, ou com algo diferente, não fecha: diz o que não bateu e o lote continua aberto',
+  aimot('f0') = 'esperado' and aimot('f0b') = 'nao_bateu' and air('f0b')->'diferente' = '["pagas"]'::jsonb
+  and air('f0b')->>'lote' = :'ai_lote' and (air('f0b')->'resumo'->>'pagas')::int = 5 and air('f0_aberto') = 'true'::jsonb,
+  jsonb_build_array(air('f0'), air('f0b'), air('f0_aberto')));
 select chk('fim: guarda o resumo do lote (contratos, valores, vencidas e recebimentos)',
   aiok('f1') and air('f1')->'resumo' = air('f1')->'resumo_gravado'
   and (air('f1')->'resumo') @> '{"assinantes": 7, "manual": 6, "agenda_servico": 1, "conferir_valor": 1, "clientes_novos": 6,
@@ -232,12 +257,13 @@ select chk('fim: guarda o resumo do lote (contratos, valores, vencidas e recebim
   and (air('f1')->'resumo'->>'valor_mensal')::numeric = 685 and (air('f1')->'resumo'->>'valor_pagas')::numeric = 315
   and (air('f1')->'resumo'->>'valor_abertas')::numeric = 280 and (air('f1')->'resumo'->>'valor_recebimentos')::numeric = 315,
   air('f1'));
-select chk('fim: chamar de novo só devolve o resumo; lote fechado não aceita parte; "fim" apaga a chave e ela não serve mais',
+select chk('fim: chamar de novo só devolve o resumo; lote fechado não aceita parte; a mesma planilha não abre outro lote; "fim" apaga a chave',
   aiok('f2') and air('f2')->'resumo_gravado' = air('f1')->'resumo' and aimot('f3') = 'lote' and aiok('f4') and aimot('f5') = 'chave'
+  and aimot('f6') = 'ja_importado' and air('f6')->>'lote' = :'ai_lote' and air('f6') ? 'fim_em'
   and not exists(select 1 from ag_imp_chave where barbearia_id = imb())
   and (select l.fim_em is not null and l.desfeito_em is null and l.posicao = '2026-12-15' and l.arquivo = 'Planilha teste 033'
          from ag_imp_assin_lotes l where l.id = :'ai_lote'::uuid),
-  jsonb_build_array(air('f2'), air('f3'), air('f4'), air('f5')));
+  jsonb_build_array(air('f2'), air('f3'), air('f4'), air('f5'), air('f6')));
 
 -- ---------------------------------------------------------------- 5) painel: contratos, ficha e atraso
 insert into ai_r values ('res1', ag_x_assinantes(imb(), '{}')->'resumo');
@@ -288,7 +314,103 @@ select chk('carência: fica entre 0 e 30 dias; vazio mantém o que estava; o ban
   and ai_tenta('update ag_config set atraso_carencia = 31 where barbearia_id = ''60cd4fbd-dc1b-45ba-97d1-052cb6c191c7''') like '%atraso_carencia%'
   and (select to_jsonb(c) ? 'atraso_carencia' from ag_config c where c.barbearia_id = imb()),
   jsonb_build_array(air('c99v'), air('cnegv'), air('cvaziov')));
+select chk('Contratos: "R$ por mês nos contratos ativos" soma os mesmos contratos da aba Ativos (sem os em atraso)',
+  ain('res1', 'mensal') - ain('res0', 'mensal') = 605 and ain('c10_res', 'mensal') - ain('res0', 'mensal') = 685,
+  jsonb_build_array(air('res0'), air('res1'), air('c10_res')));
+-- comanda e agenda: "Inadimplente no clube" só passada a carência (um horário de mentira hoje, desfeito no fim)
+create or replace function ai_dia_cob() returns jsonb language plpgsql as $$
+declare v_id uuid; v0 jsonb; v10 jsonb;
+begin
+  begin
+    insert into ag_agendamentos(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, inicio, fim, duracao_min, is_clube)
+    values (imb(), (select id from ag_barbeiros where barbearia_id = imb() order by id limit 1), 'Assinante Teste 033 Dois',
+            '(11) 90000-0731', aich('0731'), ag_hoje(), '05:00', '05:45', 45, true)
+    returning id into v_id;
+    update ag_config set atraso_carencia = 0 where barbearia_id = imb();
+    select e->'clube_cob' into v0 from jsonb_array_elements(ag_x_dia(imb(), jsonb_build_object('data', ag_hoje()))->'agendamentos') e
+     where (e->>'id')::uuid = v_id;
+    update ag_config set atraso_carencia = 10 where barbearia_id = imb();
+    select e->'clube_cob' into v10 from jsonb_array_elements(ag_x_dia(imb(), jsonb_build_object('data', ag_hoje()))->'agendamentos') e
+     where (e->>'id')::uuid = v_id;
+    raise exception 'ai_r:%', jsonb_build_object('car0', v0, 'car10', v10)::text;
+  exception when raise_exception then
+    if sqlerrm like 'ai\_r:%' then return substr(sqlerrm, 6)::jsonb; end if;
+    raise;
+  end;
+end $$;
+insert into ai_r values ('dia_cob', ai_dia_cob());
+select chk('comanda: mensalidade vencida há 10 dias é atraso com carência 0; com carência 10 aparece em aberto, sem "Inadimplente"',
+  air('dia_cob')->'car0' @> '{"qtd": 1, "vencimento": "2026-12-05", "atrasado": true}'::jsonb
+  and air('dia_cob')->'car10' @> '{"qtd": 1, "vencimento": "2026-12-05", "atrasado": false}'::jsonb
+  and not exists(select 1 from ag_agendamentos where barbearia_id = imb() and cliente_chave = aich('0731')),
+  air('dia_cob'));
+-- a carência decide SE há atraso; a quantidade e o valor contam todas as vencidas; o bloqueio do site conta depois da carência
+create or replace function ai_carencia_ver() returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  begin
+    update ag_assinantes set desde = '2026-11-01' where barbearia_id = imb() and telefone_chave = aich('0731');
+    update ag_config set atraso_carencia = 30, atraso_site = true, atraso_dias_max = 15 where barbearia_id = imb();
+    v := jsonb_build_object('atraso', ag_atraso(imb(), aich('0731')));
+    v := v || jsonb_build_object('site15', ag_atraso_site(imb(), v->'atraso'));
+    update ag_config set atraso_dias_max = 5 where barbearia_id = imb();
+    v := v || jsonb_build_object('site5', ag_atraso_site(imb(), v->'atraso'));
+    raise exception 'ai_r:%', v::text;
+  exception when raise_exception then
+    if sqlerrm like 'ai\_r:%' then return substr(sqlerrm, 6)::jsonb; end if;
+    raise;
+  end;
+end $$;
+insert into ai_r values ('car_qtd', ai_carencia_ver());
+select chk('carência 30: novembro (40 dias) é atraso e o aviso conta as 2 vencidas (R$ 160), não só a mais antiga',
+  air('car_qtd')->'atraso' @> '{"qtd": 2, "vencimento": "2026-11-05", "dias": 40}'::jsonb
+  and (air('car_qtd')->'atraso'->>'valor')::numeric = 160
+  and (select s.desde = '2026-12-01' from ag_assinantes s where s.barbearia_id = imb() and s.telefone_chave = aich('0731')),
+  air('car_qtd'));
+select chk('bloqueio do site conta depois da carência: 40 dias com carência 30 = 10 de atraso (bloqueia com 5, não com 15)',
+  air('car_qtd')->'site15' = 'true'::jsonb and air('car_qtd')->'site5' = 'false'::jsonb, air('car_qtd'));
 update ag_config set atraso_carencia = 0 where barbearia_id = imb();
+
+-- ---------------------------------------------------------------- 6b) contrato importado editado no painel (testado e desfeito)
+-- salva no painel, lê as cobranças e desfaz tudo (devolve o que viu)
+create or replace function ai_salvar_ver(p_suf text, p_d jsonb, p_de date, p_ate date) returns jsonb language plpgsql as $$
+declare v_r jsonb; v_c text; v_a jsonb; v_v int; v_s jsonb;
+begin
+  begin
+    v_r := ag_x_assinante_salvar(imb(), p_d);
+    select string_agg(concat_ws(' ', to_char(c.vencimento, 'DD/MM'), c.status, case when c.status = 'cancelada' then c.descricao end),
+                      '; ' order by c.vencimento)
+      into v_c from ag_cob_ciclos(imb(), p_de, p_ate, aich(p_suf)) c;
+    v_a := ag_atraso(imb(), aich(p_suf));
+    select count(*) into v_v from ag_cob_ciclos(imb(), date '2026-12-15' - 400, date '2026-12-14', aich(p_suf)) c where c.status = 'vencida';
+    select jsonb_build_object('importado', s.importado, 'desde', s.desde, 'cobranca', s.cobranca) into v_s
+      from ag_assinantes s where s.barbearia_id = imb() and s.telefone_chave = aich(p_suf);
+    raise exception 'ai_r:%', jsonb_build_object('salvar', v_r, 'ciclos', v_c, 'atraso', v_a, 'vencidas', v_v, 'contrato', v_s)::text;
+  exception when raise_exception then
+    if sqlerrm like 'ai\_r:%' then return substr(sqlerrm, 6)::jsonb; end if;
+    raise;
+  end;
+end $$;
+insert into ai_r values ('e1', ai_salvar_ver('0733', jsonb_build_object('chave', aich('0733'), 'telefone', '(11) 90000-0733',
+  'nome', 'Assinante Teste 033 Quatro', 'plano_id', (select id from ag_planos where barbearia_id = imb() and nome = 'Plano Teste 033 Cabelo'),
+  'valor', '80', 'dia_vencimento', '1', 'status', 'ativo', 'recorrencia', 'mensal', 'cobranca', 'manual', 'forma_pagamento', 'cartao_pix'),
+  '2026-12-01', '2027-01-31'));
+insert into ai_r values ('e2', ai_salvar_ver('0730', jsonb_build_object('chave', aich('0730'), 'telefone', '(11) 90000-0730',
+  'nome', 'Assinante Teste 033 Um', 'plano_id', (select id from ag_planos where barbearia_id = imb() and nome = 'Plano Teste 033 Cabelo'),
+  'valor', '80', 'dia_vencimento', '10', 'status', 'ativo', 'recorrencia', 'mensal', 'cobranca', 'manual', 'forma_pagamento', 'cartao',
+  'desde', '2026-09-05'), '2026-09-01', '2026-12-31'));
+select chk('painel: passar o contrato de "Pelo Agenda Serviço" para Manual deixa o que venceu até ontem como cobrado por lá (não vencido)',
+  (air('e1')->'salvar'->>'ok')::boolean and air('e1')->'contrato'->>'cobranca' = 'manual'
+  and air('e1')->>'ciclos' = '01/12 cancelada Cobrada pelo Agenda Serviço; 01/01 aberta'
+  and air('e1')->'atraso' = 'null'::jsonb and (air('e1')->>'vencidas')::int = 0, air('e1'));
+select chk('painel: colocar a data real de início num contrato importado não cria vencidas nos meses antes da importação',
+  (air('e2')->'salvar'->>'ok')::boolean and air('e2')->'contrato' @> '{"importado": false, "desde": "2026-09-05"}'::jsonb
+  and air('e2')->>'ciclos' = '05/09 cancelada Antes da importação; 10/10 cancelada Antes da importação; 10/11 cancelada Antes da importação; 10/12 paga'
+  and air('e2')->'atraso' = 'null'::jsonb and (air('e2')->>'vencidas')::int = 0, air('e2'));
+select chk('painel: o teste acima foi desfeito (contratos e cobranças como estavam)',
+  (select s.cobranca = 'agenda_servico' and s.importado from ag_assinantes s where s.barbearia_id = imb() and s.telefone_chave = aich('0733'))
+  and (select s.desde = '2026-12-01' and s.importado from ag_assinantes s where s.barbearia_id = imb() and s.telefone_chave = aich('0730'))
+  and (select count(*) from ag_cobrancas c where c.barbearia_id = imb() and c.assinante_chave in (aich('0733'), aich('0730'))) = 1);
 
 -- ---------------------------------------------------------------- 7) valor do clube: o lançado nos dias do Agenda Serviço não soma de novo
 insert into ai_r values ('pool1', ag_clube_pool(imb(), '2026-11-20', '2026-12-15'));
@@ -309,6 +431,104 @@ select chk('Relatório e tela do Clube usam a mesma conta (registrado, coberto e
   jsonb_build_array(air('rel1'), air('uso1')));
 select chk('valor digitado no Relatório continua valendo por cima da conta',
   (ag_x_relatorio(imb(), '{"de":"2026-11-20","ate":"2026-12-15","clube_recebido":"1234.50"}')->'clube'->>'usado')::numeric = 1234.50);
+-- pagamento online (InfinitePay) o Agenda Serviço não viu: soma sempre, mesmo num dia que veio de lá
+insert into ag_clube_receb(barbearia_id, data, valor, assinante_chave, forma_nome, descricao)
+values (imb(), '2026-11-28', 20, aich('0740'), 'InfinitePay Pix', 'Teste 033 pago online');
+insert into ai_r values ('pool2', ag_clube_pool(imb(), '2026-11-20', '2026-12-15'));
+select chk('valor do clube: pagamento online (InfinitePay) num dia do Agenda Serviço soma (não fica como "já contado")',
+  ain('pool2', 'registrado') - ain('pool1', 'registrado') = 20 and ain('pool2', 'coberto') = ain('pool1', 'coberto')
+  and ain('pool2', 'fora') - ain('pool1', 'fora') = 20 and ain('pool2', 'valor') - ain('pool1', 'valor') = 20,
+  jsonb_build_array(air('pool1'), air('pool2')));
+delete from ag_clube_receb where barbearia_id = imb() and assinante_chave = aich('0740');
+insert into ai_r values ('cr_staff', ag_adm_filtrar(imb(), '{"papel":"barbeiro","perms":{"clube":true}}', 'clube_resumo', '{}',
+  ag_x_clube_resumo(imb(), '{"de":"2026-11-20","ate":"2026-12-15"}'))->'uso');
+insert into ai_r values ('cr_rel', ag_adm_filtrar(imb(), '{"papel":"barbeiro","perms":{"clube":true,"relatorios":true}}', 'clube_resumo', '{}',
+  ag_x_clube_resumo(imb(), '{"de":"2026-11-20","ate":"2026-12-15"}'))->'uso');
+select chk('Clube para quem não vê Relatórios: sem o valor do Agenda Serviço; o valor-hora usa só o lançado no painel',
+  not (air('cr_staff') ?| array['agenda_servico', 'coberto', 'valor_clube', 'minutos_total', 'atendimentos_total'])
+  and ain('cr_staff', 'valor_hora') = case when ain('cr_staff', 'minutos') > 0
+        then round(ain('cr_staff', 'recebido') / (ain('cr_staff', 'minutos') / 60.0), 2) else 0 end
+  and air('cr_rel') ? 'valor_clube' and air('cr_rel') ? 'agenda_servico',
+  jsonb_build_array(air('cr_staff'), air('cr_rel')));
+
+-- ---------------------------------------------------------------- 7b) pagamento online de quem veio do Agenda Serviço (testado e desfeito)
+-- com o pagamento online ligado, devolve o que o site veria com "Inclusive os assinantes que vieram do Agenda Serviço"
+-- desligado (p_imp false) ou ligado (true); desfaz tudo no fim
+create or replace function ai_pag_ver(p_imp boolean) returns jsonb language plpgsql as $$
+declare v jsonb; v_p jsonb;
+begin
+  begin
+    insert into ag_pag_config(barbearia_id, infinitetag, ativo, atraso_online, importados_online)
+    values (imb(), 'demoi_barbearia', true, true, p_imp)
+    on conflict (barbearia_id) do update set infinitetag = excluded.infinitetag, ativo = true, atraso_online = true,
+                                             importados_online = excluded.importados_online;
+    begin
+      v_p := ag_pag_preparar(imb(), '', '{"tipo":"cobranca","telefone":"(11) 90000-0732"}');
+    exception when others then
+      v_p := jsonb_build_object('erro', sqlerrm);
+    end;
+    v := jsonb_build_object(
+      'on_0732', ag_pag_clube_on(imb(), aich('0732')),
+      'on_0720', ag_pag_clube_on(imb(), aich('0720')),
+      'cob_0732', ag_reconhecer(imb(), '(11) 90000-0732')::jsonb->'cobranca',
+      'online_0731', ag_reconhecer(imb(), '(11) 90000-0731')::jsonb->'atraso'->'online',
+      'prep_0732', v_p,
+      'config', ag_x_pag_config(imb(), '{}') - 'api_final');
+    raise exception 'ai_r:%', v::text;
+  exception when raise_exception then
+    if sqlerrm like 'ai\_r:%' then return substr(sqlerrm, 6)::jsonb; end if;
+    raise;
+  end;
+end $$;
+-- salva pelo painel (Configurações › Pagamentos online) e desfaz
+create or replace function ai_pag_salvar_ver() returns jsonb language plpgsql as $$
+declare v jsonb := '{}';
+begin
+  begin
+    v := v || jsonb_build_object('s1', tt('pag_config_salvar', '{"infinitetag":"demoi_barbearia","importados_online":true}'));
+    v := v || jsonb_build_object('v1', (select importados_online from ag_pag_config where barbearia_id = imb()));
+    v := v || jsonb_build_object('s2', tt('pag_config_salvar', '{"taxa_clube":1}'));
+    v := v || jsonb_build_object('v2', (select importados_online from ag_pag_config where barbearia_id = imb()));
+    v := v || jsonb_build_object('s3', tt('pag_config_salvar', '{"importados_online":false}'));
+    v := v || jsonb_build_object('v3', (select importados_online from ag_pag_config where barbearia_id = imb()));
+    raise exception 'ai_r:%', v::text;
+  exception when raise_exception then
+    if sqlerrm like 'ai\_r:%' then return substr(sqlerrm, 6)::jsonb; end if;
+    raise;
+  end;
+end $$;
+insert into ai_r values ('pg_antes', coalesce((select to_jsonb(c) from ag_pag_config c where c.barbearia_id = imb()), 'null'::jsonb));
+insert into ai_r values ('pg_off', ai_pag_ver(false));
+insert into ai_r values ('pg_on', ai_pag_ver(true));
+insert into ai_r values ('pg_salvar', ai_pag_salvar_ver());
+insert into ai_r values ('pg_depois', coalesce((select to_jsonb(c) from ag_pag_config c where c.barbearia_id = imb()), 'null'::jsonb));
+select chk('pagamento online: quem veio da lista não vê "Pagar" no site enquanto a opção estiver desligada (o Agenda Serviço ainda cobra)',
+  air('pg_off')->'on_0732' = 'false'::jsonb and jsonb_typeof(air('pg_off')->'cob_0732') = 'null'
+  and air('pg_off')->'online_0731' = 'false'::jsonb and air('pg_off')->'prep_0732'->>'motivo' = 'cobranca_externa',
+  air('pg_off'));
+select chk('pagamento online: contrato criado no painel continua pagando pelo site com a opção desligada',
+  air('pg_off')->'on_0720' = 'true'::jsonb, air('pg_off'));
+select chk('Pagamentos online mostra a opção (desligada) e quantos vieram do Agenda Serviço com cobrança manual',
+  air('pg_off')->'config'->'importados_online' = 'false'::jsonb
+  and (air('pg_off')->'config'->>'assinantes_importados')::int = 6
+  and (air('pg_off')->'config'->>'assinantes_importados')::int
+      = (select count(*) from ag_assinantes s where s.barbearia_id = imb() and s.imp_lote is not null and not s.excluido
+           and s.cobranca = 'manual' and s.status in ('ativo', 'inadimplente')),
+  air('pg_off')->'config');
+select chk('pagamento online: com a opção ligada, quem veio da lista paga pelo site (aviso, botão no atraso e link)',
+  air('pg_on')->'on_0732' = 'true'::jsonb
+  and air('pg_on')->'cob_0732' @> '{"qtd": 1, "vencimento": "2026-12-20", "vencida": false}'::jsonb
+  and (air('pg_on')->'cob_0732'->>'valor')::numeric = 200
+  and air('pg_on')->'online_0731' = 'true'::jsonb and air('pg_on')->'config'->'importados_online' = 'true'::jsonb
+  and coalesce(air('pg_on')->'prep_0732'->>'motivo', '') <> 'cobranca_externa' and not (air('pg_on')->'prep_0732' ? 'erro'),
+  air('pg_on'));
+select chk('Pagamentos online: o painel grava a opção; salvar outra coisa não mexe nela',
+  (air('pg_salvar')->'s1'->>'ok')::boolean and air('pg_salvar')->'v1' = 'true'::jsonb
+  and (air('pg_salvar')->'s2'->>'ok')::boolean and air('pg_salvar')->'v2' = 'true'::jsonb
+  and (air('pg_salvar')->'s3'->>'ok')::boolean and air('pg_salvar')->'v3' = 'false'::jsonb,
+  air('pg_salvar'));
+select chk('pagamento online: os testes acima foram desfeitos (configuração como estava)', air('pg_depois') = air('pg_antes'),
+  jsonb_build_array(air('pg_antes'), air('pg_depois')));
 
 -- ---------------------------------------------------------------- 8) desfazer o lote (só quem cuida do banco)
 -- o painel mexeu: um recebimento lançado à mão, uma cobrança importada cancelada e uma ficha de cliente editada
@@ -317,22 +537,26 @@ values (imb(), '2026-12-15', 10, aich('0732'), 'Pix', 'Teste 033 lançado no pai
 insert into ai_r values ('d1', ag_imp_assin_desfazer(imb(), :'ai_lote'::uuid));
 update ag_cobrancas set status = 'cancelada' where imp_lote = :'ai_lote'::uuid and assinante_chave = aich('0732');
 update ag_clientes set nome = 'Cliente Teste 033 Mudou', atualizado_em = clock_timestamp() where barbearia_id = imb() and chave = aich('0734');
+update ag_assinantes set obs = 'Teste 033 editado no painel', atualizado_em = clock_timestamp() where barbearia_id = imb() and telefone_chave = aich('0735');
 insert into ai_r values ('d2', ag_imp_assin_desfazer(imb(), :'ai_lote'::uuid));
 insert into ai_r values ('d0', ag_imp_assin_desfazer(imb(), '00000000-0000-4000-8000-000000000033'));
-select chk('desfazer: se o painel já mexeu, recusa e diz quanto (recebimento lançado, cobrança cancelada e diferença do resumo)',
-  aimot('d1') = 'mexido' and ain('d1', 'qtd') = 1 and aimot('d2') = 'mexido' and ain('d2', 'qtd') = 3 and aimot('d0') = 'lote'
+select chk('desfazer: se o painel já mexeu, recusa e diz quanto (recebimento lançado, cobrança cancelada, contrato editado e diferença do resumo)',
+  aimot('d1') = 'mexido' and ain('d1', 'qtd') = 1 and ain('d1', 'anteriores') = 1
+  and aimot('d2') = 'mexido' and ain('d2', 'qtd') = 4 and aimot('d0') = 'lote'
   and (select count(*) from ag_assinantes where imp_lote = :'ai_lote'::uuid) = 7,
   jsonb_build_array(air('d1'), air('d2'), air('d0')));
 insert into ai_r values ('d3', ag_imp_assin_desfazer(imb(), :'ai_lote'::uuid, true));
 insert into ai_r values ('d4', ag_imp_assin_desfazer(imb(), :'ai_lote'::uuid, true));
-select chk('desfazer forçado: apaga contratos, cobranças e recebimentos desses números (até o lançado à mão)',
-  aiok('d3') and ain('d3', 'assinantes') = 7 and ain('d3', 'cobrancas') = 7 and ain('d3', 'recebimentos') = 5 and ain('d3', 'mexido') = 3
+select chk('desfazer forçado: apaga contratos, cobranças e recebimentos desses números (até o lançado à mão depois); o de antes do lote fica',
+  aiok('d3') and ain('d3', 'assinantes') = 7 and ain('d3', 'cobrancas') = 7 and ain('d3', 'recebimentos') = 5 and ain('d3', 'mexido') = 4
+  and ain('d3', 'anteriores') = 1
   and not exists(select 1 from ag_assinantes where barbearia_id = imb()
                   and telefone_chave in (select aich(x) from unnest(array['0730','0731','0732','0733','0722','0734','0735']) x))
   and not exists(select 1 from ag_cobrancas where barbearia_id = imb()
                   and assinante_chave in (select aich(x) from unnest(array['0730','0731','0732','0733','0722','0734','0735']) x))
-  and not exists(select 1 from ag_clube_receb where barbearia_id = imb()
-                  and assinante_chave in (select aich(x) from unnest(array['0730','0731','0732','0733','0722','0734','0735']) x))
+  and (select count(*) from ag_clube_receb where barbearia_id = imb()
+        and assinante_chave in (select aich(x) from unnest(array['0730','0731','0732','0733','0722','0734','0735']) x)) = 1
+  and exists(select 1 from ag_clube_receb where barbearia_id = imb() and assinante_chave = aich('0733') and descricao = 'Teste 033 antes do lote')
   and aimot('d4') = 'ja_desfeito',
   jsonb_build_array(air('d3'), air('d4')));
 select chk('desfazer forçado: fichas criadas saem, menos a editada depois (fica, sem o lote); a ficha antiga fica',
@@ -347,13 +571,39 @@ select chk('desfazer forçado: fichas criadas saem, menos a editada depois (fica
 -- depois de desfeito, um lote novo pode abrir (e um lote vazio fecha e desfaz sem nada)
 insert into ai_r values ('k1', ag_imp_chave_nova(imb(), :'ai_h', 30));
 insert into ai_r values ('n1', ag_imp_carga(imb(), :'ai_k', 'assin_lote', '{"posicao":"2026-12-14","arquivo":"Planilha teste 033 b"}'));
-insert into ai_r values ('n2', ag_imp_carga(imb(), :'ai_k', 'assin_fim', jsonb_build_object('lote', air('n1')->>'lote')));
+insert into ai_r values ('n2', ag_imp_carga(imb(), :'ai_k', 'assin_fim', jsonb_build_object('lote', air('n1')->>'lote', 'esperado',
+  '{"assinantes": 0, "manual": 0, "agenda_servico": 0, "valor_mensal": "0", "pagas": 0, "valor_pagas": "0",
+    "abertas": 0, "valor_abertas": "0", "recebimentos": 0, "valor_recebimentos": "0"}'::jsonb)));
 insert into ai_r values ('n3', ag_imp_assin_desfazer(imb(), (air('n1')->>'lote')::uuid));
 select chk('depois de desfeito, abre um lote novo; lote sem ninguém fecha com tudo zero e desfaz sem recusar',
   aiok('n1') and not (air('n1')->>'retomado')::boolean and air('n1')->>'lote' <> :'ai_lote'
   and aiok('n2') and (air('n2')->'resumo') @> '{"assinantes": 0, "pagas": 0, "recebimentos": 0}'::jsonb
   and aiok('n3') and ain('n3', 'mexido') = 0,
   jsonb_build_array(air('n1'), air('n2'), air('n3')));
+-- um lote que ficou aberto (o carregador parou no meio): o desfazer compara com o que as partes gravaram
+insert into ai_r values ('o1', ag_imp_carga(imb(), :'ai_k', 'assin_lote', '{"posicao":"2026-12-14","arquivo":"Planilha teste 033 c"}'));
+insert into ai_r values ('o2', ag_imp_carga(imb(), :'ai_k', 'assin_parte', jsonb_build_object('lote', air('o1')->>'lote', 'pessoas', jsonb_build_array(
+  ai_ps('0736', 'Assinante Teste 033 Oito', 'Plano Teste 033 Cabelo', '80.00', 10, '2026-12-01', true, 'manual', 'pix', null,
+        jsonb_build_array(ai_cb('2026-12-10', '80.00', 'paga', '2026-12-10', 'Pix'))),
+  ai_ps('0737', 'Assinante Teste 033 Nove', 'Plano Teste 033 Cabelo', '80.00', 12, '2026-12-01', true, 'manual', 'pix', null,
+        jsonb_build_array(ai_cb('2026-12-12', '80.00', 'aberta')))))));
+insert into ai_r values ('o2_parcial', (select parcial from ag_imp_assin_lotes where id = (air('o1')->>'lote')::uuid));
+delete from ag_clube_receb where barbearia_id = imb() and imp_lote = (air('o1')->>'lote')::uuid;
+update ag_clientes set nome = 'Cliente Teste 033 Nove Editado', atualizado_em = clock_timestamp() where barbearia_id = imb() and chave = aich('0737');
+insert into ai_r values ('o3', ag_imp_assin_desfazer(imb(), (air('o1')->>'lote')::uuid));
+insert into ai_r values ('o4', ag_imp_assin_desfazer(imb(), (air('o1')->>'lote')::uuid, true));
+select chk('lote aberto: guarda o que as partes gravaram; o desfazer vê o recebimento apagado depois e recusa',
+  aiok('o1') and aiok('o2') and ain('o2', 'criados') = 2
+  and air('o2_parcial') = '{"assinantes": 2, "pagas": 1, "abertas": 1, "recebimentos": 1}'::jsonb
+  and aimot('o3') = 'mexido' and ain('o3', 'qtd') = 1 and ain('o3', 'anteriores') = 0,
+  jsonb_build_array(air('o1'), air('o2'), air('o2_parcial'), air('o3')));
+select chk('lote aberto, desfazer forçado: tira os 2 contratos e a ficha criada; a ficha editada depois fica, sem o lote',
+  aiok('o4') and ain('o4', 'assinantes') = 2 and ain('o4', 'cobrancas') = 2 and ain('o4', 'recebimentos') = 0
+  and ain('o4', 'clientes') = 1 and ain('o4', 'mexido') = 1
+  and not exists(select 1 from ag_assinantes where barbearia_id = imb() and telefone_chave in (aich('0736'), aich('0737')))
+  and not exists(select 1 from ag_clientes where barbearia_id = imb() and chave = aich('0736'))
+  and (select x.nome = 'Cliente Teste 033 Nove Editado' and x.imp_lote is null from ag_clientes x where x.barbearia_id = imb() and x.chave = aich('0737')),
+  air('o4'));
 
 -- ---------------------------------------------------------------- 9) segurança
 select chk('as funções novas não podem ser chamadas pelo site (anon) nem por authenticated e têm search_path fixo',
