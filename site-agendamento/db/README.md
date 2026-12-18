@@ -388,7 +388,7 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   Motivos: `busca_curta`, `mes`, `nao_encontrado`, `permissao` (painel); `chave`,
   `acao`, `barbearia`, `periodo`, `resumo`, `ja_importado`, `linha_fora_do_mes` (carga).
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031 em 18/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -927,6 +927,30 @@ grupos ok (1494 verificações), ag-pagamento 63, ag-push 38, ag-foto 22, sw.js
 24, painel 135, site 50 (0 falhas). Painel `dpl_7Ahj89q2t4EkajPkqF4MmR6PNAmP`
 (9/9 iguais) e site `dpl_6ktS7xXQ8yzVD7ZfCyRYk1UA9p5v` (16/16 iguais)
 publicados, já em painel. e agendar.demoibarbearia.com.br.
+
+## Testado no banco real (18/12/2026, depois da 031)
+`ag_031_importado` numa chamada só. Antes: banco real = um banco montado do zero
+com os arquivos até a 030 (1151 objetos). Depois: banco real = um banco montado
+do zero com os arquivos até a 031 (1241 objetos: as 6 tabelas `ag_imp_*`, todas
+com RLS e fechadas, e as funções novas; 38 funções liberadas, a nova é
+`ag_imp_carga`, que sem chave válida só responde `chave`). Carga de setembro,
+outubro e novembro de 2026 pelo `enviar.py`, com uma chave de uso único de 30
+minutos (só o sha256 dela passou pelo banco; apagada pela ação `fim`, e o arquivo
+dela apagado): 6, 7 e 6 partes, cada chamada abaixo de 1 s. Conferido no banco
+real: em cada mês, a quantidade e a soma das linhas de serviço e de produto e os
+totais da página 1 iguais aos do relatório; a tela do mês (`ag_x_imp_mes`, sem
+os ids dos profissionais) com o mesmo md5 da carga de teste nos 3 meses; 2 nomes
+da página 1 sem cadastro de profissional (o dono e os produtos da casa); nenhuma
+chave sobrando. Pela chave pública: `ag_imp_carga` com chave errada → `chave`;
+`ag_imp_mes_criar`, `ag_imp_linhas`, `ag_imp_chave_nova`, `ag_x_imp_mes`,
+`ag_x_imp_busca` e `ag_x_imp_apagar` → 401 (sem permissão). Advisors: os avisos
+informativos das 6 tabelas novas (fechadas de propósito, sem regra de leitura) e
+o aviso de função security definer liberada para `ag_imp_carga`, o mesmo das
+outras portas de entrada do site e do painel. Testes: banco 25 grupos ok (1536
+verificações), ag-pagamento 63, ag-push 38, ag-foto 22, sw.js 24, painel 137,
+site 50 (0 falhas). Painel `dpl_44TTogkUWBMA8UBFaUri3gRLnSPq` (9/9 iguais)
+publicado, já em painel.demoibarbearia.com.br. Os PDFs, o texto extraído e os
+arquivos de carga ficaram fora do Git.
 
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
