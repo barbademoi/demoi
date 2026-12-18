@@ -454,7 +454,7 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   e "inclui R$ … do Agenda Serviço" no clube. Motivos: `importado`,
   `nada_para_agenda`, `nao_encontrado`, `mes`, `permissao`.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031 em 18/12/2026.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031 e 032 em 18/12/2026.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -1023,6 +1023,37 @@ Dezembro de 2026, parcial (relatório tirado em 18/12, com atendimentos de 1 a
 5 partes, conferido igual aos outros meses (quantidade e soma das linhas, totais
 da página 1 e a tela do mês com o mesmo md5 da carga de teste), chave apagada.
 Quando o mês fechar, o relatório completo entra no lugar com `--substituir`.
+
+## Testado no banco real (18/12/2026, depois da 032)
+Antes de instalar, a pedido do dono, a confirmação e os lembretes do WhatsApp
+foram desligados no banco real (`ag_x_wa_salvar`: confirmação, lembrete antes do
+horário, lembrete extra e lembrete de vencimento do clube). Ele liga de novo pelo
+painel. Os avisos de horário mudado e desmarcado e a cobrança do clube (no dia e
+depois do vencimento) ficaram como estavam.
+
+`ag_032_comandas_importadas` numa chamada só. Antes: banco real = um banco
+montado do zero com os arquivos até a 031 (1241 objetos). Depois: banco real =
+um banco montado do zero com os arquivos até a 032 (1273 objetos; continuam 38
+funções liberadas, nenhuma nova: as funções da 032 só respondem pelo painel).
+Advisors: nada novo para os objetos da 032.
+
+Teste no banco real dentro de uma transação desfeita no fim (`raise exception`):
+"Levar para a agenda" nos 4 meses (setembro a dezembro), cada mês abaixo de
+0,7 s. Em cada mês: os serviços e os produtos de cada profissional iguais aos da
+página 1, os pagamentos de cada comanda somando o total dela, nenhuma comanda sem
+horário, de hoje ou já no sistema. Nada fora do histórico mudou: mensagens do
+WhatsApp, avisos, push, créditos, clientes, clube, caixa, estoque, agendamentos,
+pagamentos e vendas do sistema e a fila de chamadas web, contados antes e depois.
+
+Painel `dpl_FU3WYSGC72rUDqAhLEbbsYdhVFSn` (9/9 iguais) publicado, já em
+painel.demoibarbearia.com.br. Depois, os 4 meses levados de verdade, com o mesmo
+resultado. Conferido de novo no banco real: os 4 meses marcados como "na agenda";
+todas as comandas finalizadas, com origem Agenda Serviço e sem telefone; os
+mesmos totais por profissional; nenhuma mensagem, aviso, push, crédito, cliente
+ou movimento de caixa criado; o mesmo retrato do banco (1273 objetos). Os
+atendimentos do dono ficam de fora, porque ele não está em Profissionais.
+Testes: banco 26 grupos, ag-pagamento 63, ag-push 38, ag-foto 22, sw.js 24,
+painel 138, site 50 (0 falhas).
 
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
