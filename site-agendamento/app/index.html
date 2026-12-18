@@ -409,6 +409,7 @@
 
   /* plano vencido: aviso grande e bem marcado, abre quando o assinante em atraso tenta agendar */
   .pop.atrpop{align-items:center;z-index:70;background:rgba(10,3,4,.86)}
+  .pop.atrpop .atrc{max-height:calc(100vh - 32px - env(safe-area-inset-bottom));max-height:calc(100dvh - 32px - env(safe-area-inset-bottom))}
   .atrc{max-width:460px;padding:0;border:2px solid var(--vermelho);background:var(--surf);
     box-shadow:0 0 0 6px rgba(237,28,36,.2),0 40px 90px -24px rgba(0,0,0,.95)}
   .atrc::before{display:none}
@@ -430,7 +431,8 @@
   .atrc .atrbody p.sub{margin:0 0 18px;font-size:16px;line-height:1.5;color:var(--txt)}
   .atrbody .btn{display:block;text-align:center;text-decoration:none}
   .atrbody .btn+.btn{margin-top:10px}
-  .btn.pagar{background:linear-gradient(180deg,#2FCC73,#1C9A50);box-shadow:0 14px 30px -14px rgba(39,174,96,.85),inset 0 1px 0 rgba(255,255,255,.28)}
+  .btn.pagar{background:linear-gradient(180deg,#15803D,#0E6B33);box-shadow:0 14px 30px -14px rgba(21,128,61,.9),inset 0 1px 0 rgba(255,255,255,.22)}
+  .btn.pagar:disabled{background:linear-gradient(180deg,#1F4A33,#1A3F2C);color:rgba(255,255,255,.88);box-shadow:none;cursor:wait}
   .atrbody .err:empty{display:none}
   .atrc .atrbody p.muted{margin:14px 0 0;font-size:13.5px;color:var(--txt2)}
   .atrc .atrbody p.muted:empty{display:none}
@@ -1026,13 +1028,14 @@ async function reconhecer(destino){
     if(S.servico&&!servicoVisivel(S.servico)) S.servico=null;
     if(S.adicional&&!servicoVisivel(S.adicional)) S.adicional=null;
     montarServicos();
-    if(destino==='mensal'&&S.assinante){ montarMensal(); go('scrMensal'); return; }
-    if(S.atraso){ montarAtraso(); render(); abrirAtraso(); return; }   // mensalidade em atraso: aviso grande antes de tudo (o aviso do limite aparece ao seguir)
-    if(MODO_PAGAR&&S.assinante){ montarMensal(); go('scrMensal'); return; }
-    render(); irServicos();
+    if(destino==='mensal'&&S.assinante){ montarMensal(); go('scrMensal'); return true; }
+    if(S.atraso){ montarAtraso(); render(); abrirAtraso(); return true; }   // mensalidade em atraso: aviso grande antes de tudo (o aviso do limite aparece ao seguir)
+    if(MODO_PAGAR&&S.assinante){ montarMensal(); go('scrMensal'); return true; }
+    render(); irServicos(); return true;
   }catch(e){
     $('#telErr').textContent='Não consegui conectar agora. Confira a internet e tente de novo.';
     render();
+    return false;
   }
 }
 
@@ -1076,10 +1079,12 @@ let atrVolta=null;   // o que tinha o foco antes de abrir, para devolver ao fech
 function atrFocaveis(){ return Array.from($('#popAtr').querySelectorAll('a[href],button:not([disabled])')).filter(x=>!x.hidden&&x.getClientRects().length>0); }
 function atrFundo(on){ ['.app','#media'].forEach(s=>{ const el=document.querySelector(s); if(el) el.inert=on; }); }
 function abrirAtraso(){
-  const p=$('#popAtr');
+  const p=$('#popAtr'), novo=p.hidden;
   fecharPopup(true);
-  if(p.hidden) atrVolta=document.activeElement;
+  // o botão do rodapé fica desabilitado enquanto o número é conferido e o navegador tira o foco dele: ao fechar, o foco volta para ele
+  if(novo){ const a=document.activeElement; atrVolta=(a&&a!==document.body)? a : $('#btn'); }
   p.hidden=false; document.body.classList.add('com-pop'); atrFundo(true);
+  if(novo){ const c=p.querySelector('.atrc'); if(c) c.scrollTop=0; }   // abre sempre do topo (o navegador guardava a rolagem da vez anterior)
   // o foco vai já para o primeiro botão do aviso (o resto da página fica inerte)
   const f=['#atrOnline','#atrPagar','#atrBarb','#atrWa'].map(s=>$(s)).find(x=>x&&!x.hidden&&x.getClientRects().length>0)||$('#atrX');
   try{ f.focus({preventScroll:true}); }catch(e){}
@@ -1460,6 +1465,8 @@ function areaDisponivel(){ const i=CLI.info; return !!(i&&i.area&&(i.entrar||CLI
 // assinante que já tem os horários do clube que pode ter
 // assinante que já tem os horários do clube que pode ter (também vindo de Meus horários): avisa em vez de abrir os serviços
 function irServicos(){
+  // plano vencido: antes dos serviços, o aviso grande (o cliente escolhe como vai pagar), venha de onde vier
+  if(S.atraso&&!S.pagamento){ montarAtraso(); abrirAtraso(); return false; }
   if(S.assinante&&S.noLimite){ avisoLimite(); return false; }
   go('scrServico'); return true;
 }
@@ -1545,7 +1552,7 @@ function montarConfirmar(){
   r+=linhaResumo('Horário', S.hora||'—');
   r+=linhaResumo('Duração', dur()+' min');
   if(S.assinante) r+=linhaResumo('WhatsApp', esc(S.tel));
-  if(S.atraso) r+=linhaResumo('Mensalidade', S.pagamento==='agora'? 'Pagar pelo link' : 'Pagar na barbearia');
+  if(S.atraso) r+=linhaResumo('Mensalidade', S.pagamento==='agora'? 'Pagar pelo link' : S.pagamento==='barbearia'? 'Pagar na barbearia' : 'Em aberto');
   const tot=totalPreco(), cu=credUso(tot), semP=totalSemPromo();
   if(tot<semP-0.004) r+=linhaResumo('Promoção', '− '+money(Math.round((semP-tot)*100)/100));
   if(cu>0) r+=linhaResumo('Seu crédito', '− '+money(cu));
@@ -1585,7 +1592,7 @@ async function agendar(){
       p_barbearia:BARBEARIA, p_barbeiro:S.barbeiro.id, p_data:S.data, p_inicio:S.hora,
       p_cliente_nome:nome, p_cliente_telefone:S.tel,
       p_servico_id:S.servico.id, p_adicional_id:S.adicional?S.adicional.id:null,
-      p_pagamento:S.atraso? (S.pagamento||'barbearia') : null
+      p_pagamento:S.atraso? (S.pagamento||null) : null
     });
     enviando=false;
     if(r&&r.ok){
@@ -1941,8 +1948,8 @@ function montarMeus(){
   const pg=$('#cliPagar');
   if(pg) pg.onclick=async()=>{
     S.tel=mascara(d.telefone||''); $('#tel').value=S.tel;
-    await reconhecer('mensal');
-    if(tela==='scrCli'){ CLI.aviso={ok:false,t:'Não consegui abrir o pagamento agora. Tente de novo.'}; montarMeus(); render(); }
+    const ok=await reconhecer('mensal');
+    if(!ok&&tela==='scrCli'){ CLI.aviso={ok:false,t:'Não consegui abrir o pagamento agora. Tente de novo.'}; montarMeus(); render(); }
   };
   $('#cliLista').innerHTML=lst.length? lst.map(cardAg).join('') : '<div class="empty">Você não tem horários marcados.</div>';
   const rg=d.regras||{}, tc=rg.cancelar? tempoTxt(rg.cancelar_min) : '', tr=rg.remarcar? tempoTxt(rg.remarcar_min) : '';
@@ -1988,7 +1995,7 @@ function agendarDaArea(){
   S.tel=mascara(d.telefone||''); $('#tel').value=S.tel;
   S.servico=null; S.adicional=null; S.barbeiro=null; S.data=null; S.hora=null; S.agId=null;
   if(!$('#nome').value&&d.nome) $('#nome').value=d.nome;
-  reconhecer('area').then(()=>{ if(tela==='scrCli'){ CLI.aviso={ok:false,t:'Não consegui conectar agora. Confira a internet e tente de novo.'}; montarMeus(); render(); } });
+  reconhecer('area').then(ok=>{ if(!ok&&tela==='scrCli'){ CLI.aviso={ok:false,t:'Não consegui conectar agora. Confira a internet e tente de novo.'}; montarMeus(); render(); } });
 }
 
 /* remarcar: profissional, dia e horário (o banco confere tudo de novo) */

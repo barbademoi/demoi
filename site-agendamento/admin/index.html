@@ -1492,11 +1492,14 @@ function precoAg(a){ if(a.status==='concluido'&&a.total!=null) return Number(a.t
 function naAgenda(a){ return a.status!=='cancelado'&&a.status!=='nao_compareceu'; } // cancelado e faltou ficam só na ficha do cliente
 function cobPend(a){ const c=a.clube_cob; return !!c&&(a.status==='confirmado'||a.status==='concluido')&&(c.contrato==='inadimplente'||c.qtd>0); }
 function agVenc(a){ return a.status==='confirmado'&&(cobPend(a)||(a.is_clube&&!a.assinante)); } // comanda vermelha
-// plano vencido = passou da carência (o mesmo critério do aviso grande do site); antes disso é só "mensalidade vencida"
+// em atraso = passou da carência ou o contrato foi marcado como inadimplente (o mesmo critério do aviso grande do site);
+// antes disso é só "mensalidade vencida"
 function cobAtras(a){ const c=a.clube_cob||{}, q=+c.qtd||0; return c.atrasado!=null? !!c.atrasado : (c.contrato==='inadimplente'||(q>0&&c.vencimento<hojeSP())); }
+// em atraso com mensalidade vencida = "Plano vencido"; em atraso sem nada vencido (só o contrato marcado) = "Inadimplente"
+function cobVenceu(a){ const c=a.clube_cob||{}; return (+c.qtd||0)>0&&!!c.vencimento&&c.vencimento<hojeSP(); }
 function tagCob(a){
   if(cobPend(a)){ const c=a.clube_cob, h=hojeSP();
-    if(cobAtras(a)) return '<span class="tag red forte">'+ico('alerta')+'Plano vencido</span>';
+    if(cobAtras(a)) return '<span class="tag red forte">'+ico('alerta')+(cobVenceu(a)?'Plano vencido':'Inadimplente')+'</span>';
     const t=c.contrato==='inadimplente'&&!c.qtd?'Inadimplente':c.vencimento<h?'Mensalidade vencida':c.vencimento===h?'Mensalidade vence hoje':'Mensalidade vence '+ddmm(c.vencimento);
     return '<span class="tag red">'+t+'</span>'; }
   return a.is_clube&&!a.assinante&&a.status==='confirmado'?'<span class="tag red">Plano inativo</span>':'';
@@ -1509,12 +1512,12 @@ function escolhaAtraso(a){
   return null;
 }
 function avisoCob(a){
-  const c=a.clube_cob||{}, h=hojeSP(), q=+c.qtd||0, atras=cobAtras(a), e=escolhaAtraso(a);
+  const c=a.clube_cob||{}, h=hojeSP(), q=+c.qtd||0, atras=cobAtras(a), venceu=cobVenceu(a), e=escolhaAtraso(a);
   const quando=!q?'':c.vencimento<h?'vencida desde '+ddmmyy(c.vencimento):c.vencimento===h?'vence hoje':'vence '+ddmmyy(c.vencimento);
   const txt=q?(q===1?'1 cobrança em aberto':q+' cobranças em aberto')+' · '+brl(c.valor)+' · '+quando:'Contrato marcado como inadimplente.';
-  const tit=atras?'Plano vencido':q&&c.vencimento<h?'Mensalidade vencida':q&&c.vencimento===h?'Mensalidade vence hoje':'Mensalidade do clube';
+  const tit=atras?(venceu?'Plano vencido':'Inadimplente'):q&&c.vencimento<h?'Mensalidade vencida':q&&c.vencimento===h?'Mensalidade vence hoje':'Mensalidade do clube';
   return '<div class="cobav'+(atras?' forte':'')+'" id="agCob"><div class="cbt">'+ico(atras?'alerta':'shield')+
-    '<div class="ct"><small>'+(atras?'Inadimplente no clube':'Clube')+'</small><b>'+tit+'</b><span>'+txt+'</span>'+
+    '<div class="ct"><small>'+(atras&&venceu?'Inadimplente no clube':'Clube')+'</small><b>'+tit+'</b><span>'+txt+'</span>'+
     (e?'<span class="cbesc">'+ico(e.i)+esc(e.t)+'</span>':'')+'</div></div>'+
     '<div class="cobbt">'+(q?'<button class="btn sm cbx" data-a="baixa">'+ico('check')+'Dar baixa</button>':'')+'<button class="btn sm" data-a="cob">Ver cobranças</button></div></div>';
 }

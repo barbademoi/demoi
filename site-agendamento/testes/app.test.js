@@ -387,6 +387,8 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     if (await tela() !== 'scrTel' || await page.evaluate(() => document.querySelector('.app').inert || document.body.classList.contains('com-pop'))) throw new Error('não voltou para o telefone');
     await continuar(); await naAtraso();
     await page.keyboard.press('Escape'); await semAtraso();
+    const fv = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    if (fv !== 'btn') throw new Error('ao fechar, o foco deveria voltar para Continuar: ' + fv);
     await continuar(); await naAtraso();
     await page.mouse.click(6, 6); await semAtraso();
     await continuar(); await naAtraso();
@@ -424,6 +426,8 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     if (await tela() !== 'scrCli') throw new Error('saiu de Meus horários: ' + await tela());
     await page.keyboard.press('Escape'); await semAtraso();
     if (await tela() !== 'scrCli') throw new Error('fechar deveria voltar para Meus horários');
+    await espera(300);
+    if (!(await page.evaluate(() => document.querySelector('#cliAviso').hidden))) throw new Error('erro falso em Meus horários: ' + await page.textContent('#cliAviso'));
     // o Rui já tem os 2 horários do clube: "Pagar na barbearia" fecha este aviso e mostra o do limite (um aviso por vez)
     await continuar(); await naAtraso();
     await page.click('#atrBarb'); await page.waitForSelector('#pop:not([hidden])');
@@ -431,6 +435,8 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     if (!/Você já tem 2 horários marcados/.test(await page.textContent('#popT'))) throw new Error('aviso: ' + await page.textContent('#popT'));
     await page.click('#popB .btn:has-text("Entendi")'); await page.waitForSelector('#pop', { state: 'hidden' });
     if (await tela() !== 'scrCli' || await page.evaluate(() => document.body.classList.contains('com-pop') || document.querySelector('.app').inert)) throw new Error('a tela ficou travada');
+    if (!(await page.evaluate(() => document.querySelector('#cliAviso').hidden))) throw new Error('erro falso depois do aviso do limite: ' + await page.textContent('#cliAviso'));
+    await page.evaluate(() => cliTokenSalvar(null));   // o próximo passo usa o mesmo contexto: entra como visitante
   });
   await page.close();
 
@@ -528,6 +534,22 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     if (ids.length !== 1 || ids[0] !== CABCLUBE) throw new Error('lista ' + JSON.stringify(ids));
   });
   await page.close();
+
+  // contexto próprio: entrar pelo link de Meus horários não pode mudar os passos seguintes
+  const ctxM = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
+  await abrir(ctxM);
+  await passo('atraso: na tela da mensalidade (Pagar em Meus horários), "Agendar horário" abre o aviso grande antes dos serviços', async () => {
+    const tok = (await q("select ag_cli_link_token(a) t from ag_agendamentos a where cliente_chave=ag_chave('35999990301') and status='confirmado' order by criado_em limit 1"))[0].t;
+    await page.goto(HOST + '?h=' + tok); await naTela('scrCli');
+    await page.waitForSelector('#cliPagar'); await page.click('#cliPagar'); await naTela('scrMensal');
+    const t = await page.textContent('#mnTitulo'); if (t !== 'Mensalidade vencida') throw new Error('título: ' + t);
+    await page.click('#mnAgendar'); await naAtraso();
+    if (await tela() !== 'scrMensal') throw new Error('abriu outra tela sem passar pelo aviso: ' + await tela());
+    if (!(await page.isVisible('#atrOnline')) || !(await page.isVisible('#atrBarb'))) throw new Error('faltou Pagar agora ou Pagar na barbearia');
+    await page.keyboard.press('Escape'); await semAtraso();
+    if (await tela() !== 'scrMensal') throw new Error('fechar deveria voltar para a mensalidade: ' + await tela());
+  });
+  await page.close(); await ctxM.close();
 
   await abrir(ctx3);
   await passo('pagamento: assinante em atraso paga a mensalidade no site e segue para o horário', async () => {

@@ -777,11 +777,14 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       await passo('comanda do clube: "Dar baixa" recebe a mensalidade pela própria comanda', async () => {
         // marcado pelo site com "Pagar na barbearia": a escolha do cliente aparece no aviso
         await q("update ag_agendamentos set obs='Mensalidade em atraso: vai pagar na barbearia' where cliente_chave=ag_chave('35999990050') and status='confirmado'");
-        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', QUINTA);
-        await (await page.waitForSelector('#agCols .ev.conf.venc:has-text("Assinante Novo")')).click();
-        await page.waitForSelector('.ov #agCob [data-a="baixa"]');
-        const es = await page.textContent('.ov #agCob .cbesc').catch(() => ''); if (es !== 'Escolheu pagar na barbearia') throw new Error('escolha: ' + es);
-        await q("update ag_agendamentos set obs=null where cliente_chave=ag_chave('35999990050') and status='confirmado'");
+        try {
+          await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', QUINTA);
+          await (await page.waitForSelector('#agCols .ev.conf.venc:has-text("Assinante Novo")')).click();
+          await page.waitForSelector('.ov #agCob [data-a="baixa"]');
+          const es = await page.textContent('.ov #agCob .cbesc').catch(() => ''); if (es !== 'Escolheu pagar na barbearia') throw new Error('escolha: ' + es);
+        } finally {
+          await q("update ag_agendamentos set obs=null where cliente_chave=ag_chave('35999990050') and status='confirmado'");
+        }
         const av = await page.textContent('.ov #agCob'); const n = +((/(\d+) cobranças? em aberto/.exec(av) || [])[1] || 0); if (!n) throw new Error('aviso: ' + av);
         await espera(200); await page.screenshot({ path: OUT + 'admin-comanda-baixa.png' });
         await page.click('.ov #agCob [data-a="baixa"]');
@@ -801,6 +804,29 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('.ov #agCob [data-a="cob"]'); await semModal();
         await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return location.hash === '#clube' && h && h.textContent === 'Assinante Novo'; });
         await page.waitForSelector('#fT [data-c]');
+      });
+      await passo('comanda do clube: "Plano vencido" só com mensalidade vencida; contrato marcado como inadimplente mostra "Inadimplente"; na carência, só "Mensalidade vencida"', async () => {
+        const r = await page.evaluate(() => {
+          const base = { status: 'confirmado', is_clube: true, assinante: true };
+          const casos = {
+            so: { contrato: 'inadimplente', qtd: 0, valor: 0, vencimento: null, atrasado: true },
+            futura: { contrato: 'inadimplente', qtd: 1, valor: 80, vencimento: '2099-12-21', atrasado: true },
+            vencida: { contrato: 'ativo', qtd: 2, valor: 160, vencimento: '2000-01-10', atrasado: true },
+            carencia: { contrato: 'ativo', qtd: 1, valor: 80, vencimento: '2000-01-10', atrasado: false } };
+          const out = {};
+          for (const k in casos) { const a = Object.assign({}, base, { clube_cob: casos[k] }); const d = document.createElement('div');
+            d.innerHTML = tagCob(a); const tg = d.querySelector('.tag'); d.innerHTML = avisoCob(a);
+            out[k] = { tag: tg && tg.textContent, forte: !!(tg && tg.classList.contains('forte')), kicker: d.querySelector('small').textContent,
+              tit: d.querySelector('b').textContent, txt: d.querySelector('.ct span').textContent, faixa: d.firstElementChild.classList.contains('forte') }; }
+          return out;
+        });
+        const ver = (k, tag, forte, tit, kicker, txt) => { const x = r[k];
+          if (x.tag !== tag || x.forte !== forte || x.faixa !== forte || x.tit !== tit || x.kicker !== kicker || !txt.test(x.txt)) throw new Error(k + ': ' + JSON.stringify(x)); };
+        ver('so', 'Inadimplente', true, 'Inadimplente', 'Clube', /marcado como inadimplente/);
+        ver('futura', 'Inadimplente', true, 'Inadimplente', 'Clube', /1 cobrança em aberto .* vence 21\/12\/2099/);
+        ver('vencida', 'Plano vencido', true, 'Plano vencido', 'Inadimplente no clube', /2 cobranças em aberto .* vencida desde 10\/01\/2000/);
+        // ainda na carência: só "Mensalidade vencida", sem o destaque forte
+        ver('carencia', 'Mensalidade vencida', false, 'Mensalidade vencida', 'Clube', /1 cobrança em aberto .* vencida desde 10\/01\/2000/);
       });
       await passo('cobrança: editar valor e cancelar ficam à vista (sem abas)', async () => {
         const i = await linhaFicha('Vencida'); if (i == null) throw new Error('nenhuma vencida');
