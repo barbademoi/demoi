@@ -5,6 +5,8 @@ uso:
       só lê e confere: mostra contagens e somas (nunca nomes ou telefones)
   python3 -I assinantes.py planilha.xlsx --posicao AAAA-MM-DD --enviar --url https://<projeto>.supabase.co \\
       --chave-publica <chave pública do site> --chave arquivo_da_chave [--parte 50] [--fim]
+  acrescente --somente numeros.txt (um telefone por linha) para mandar só essas pessoas da planilha,
+  num lote à parte ("complemento"): serve para quem ficou de fora porque já estava no painel.
 
 --posicao é a data da planilha ("posição em ..."), a mesma do Resumo.
 A chave de uso único é a mesma da importação dos relatórios (ver enviar.py): quem cuida do banco cria a
@@ -22,7 +24,10 @@ senão a venda. Quem já está no painel fica de fora (o banco conta e diz o mot
 Se uma parte der erro, ela volta atrás inteira; rode de novo com a mesma planilha: o lote continua de onde
 parou. O lote só fecha se o que ficou no banco bater com a planilha; se não bater, ele continua aberto e o
 programa mostra o id dele (quem cuida do banco confere e, se for preciso, desfaz com ag_imp_assin_desfazer).
-A mesma planilha não entra duas vezes.
+A mesma planilha não entra duas vezes; o mesmo complemento (mesma planilha e mesmos números) também não.
+Com --somente, todos os números do arquivo precisam estar na planilha e entrar no lote: se algum ficar de
+fora (por exemplo, o contrato antigo ainda está no painel), o lote não fecha e o programa diz qual (só os
+4 últimos números). Tire o motivo e rode de novo com o mesmo arquivo: o lote continua de onde parou.
 """
 import collections
 import datetime as dt
@@ -64,7 +69,10 @@ class Erro(Exception):
 
 def arg(nome, padrao=None):
     if nome in sys.argv:
-        return sys.argv[sys.argv.index(nome) + 1]
+        i = sys.argv.index(nome) + 1
+        if i >= len(sys.argv) or sys.argv[i].startswith("--"):
+            raise SystemExit(f"{nome} precisa de um valor")
+        return sys.argv[i]
     return padrao
 
 
@@ -312,6 +320,42 @@ def totais(pessoas):
     return t, s
 
 
+def ler_somente(caminho):
+    """--somente: um telefone por linha ('#' começa um comentário). Devolve as chaves na ordem do arquivo."""
+    chaves = []
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            linhas = f.read().splitlines()
+    except OSError:
+        raise SystemExit("--somente: não consegui abrir o arquivo")
+    for n, linha in enumerate(linhas, start=1):
+        t = linha.split("#", 1)[0].strip()
+        if not t:
+            continue
+        try:
+            d = digitos(t, f"--somente, linha {n}")
+        except Erro as e:
+            raise SystemExit(str(e))
+        if chave(d) in chaves:
+            raise SystemExit(f"--somente, linha {n}: número repetido (final {d[-4:]})")
+        chaves.append(chave(d))
+    if not chaves:
+        raise SystemExit("--somente: o arquivo não tem nenhum número")
+    if len(chaves) > 200:
+        raise SystemExit("--somente: no máximo 200 números")
+    return chaves
+
+
+def filtrar(pessoas, chaves):
+    """Só as pessoas do --somente, na ordem do arquivo. Todas precisam estar na planilha (e sem problema)."""
+    por = {chave(re.sub(r"\D", "", p["telefone"])): p for p in pessoas}
+    faltam = [k for k in chaves if k not in por]
+    if faltam:
+        raise SystemExit("--somente: " + ", ".join(f"final {k[-4:]}" for k in faltam)
+                         + " não está na planilha (ou ficou de fora por um problema dela). Nada foi enviado.")
+    return [por[k] for k in chaves]
+
+
 def conferir(abas, sobras, pessoas, prob, posicao):
     print(f"planilha na posição de {posicao.strftime('%d/%m/%Y')}")
     for nome in ("receb", "areceber", "inad", "novos", "semcob"):
@@ -367,7 +411,11 @@ def centavos(v):
     return int((Decimal(str(v)) * 100).to_integral_value(rounding=ROUND_HALF_UP))
 
 
-def enviar(pessoas, posicao, arquivo):
+def final(p):
+    return re.sub(r"\D", "", p["telefone"])[-4:]
+
+
+def enviar(pessoas, posicao, arquivo, complemento=False):
     if arg("--url") is None or arg("--chave-publica") is None or arg("--chave") is None:
         raise SystemExit(__doc__)
     with open(arg("--chave"), encoding="utf-8") as f:
@@ -390,8 +438,8 @@ def enviar(pessoas, posicao, arquivo):
                              f"{r.get('posicao')}, aberto em {r.get('criado_em')}). Termine com aquela planilha ou peça "
                              "para desfazer esse lote (ag_imp_assin_desfazer). Nada foi enviado.")
         if mot == "ja_importado":
-            raise SystemExit(f"[lote] esta planilha já foi importada (lote {r.get('lote')}, fechado em {r.get('fim_em')}). "
-                             "Nada foi enviado.")
+            raise SystemExit(f"[lote] {'este complemento (mesma planilha e mesmos números)' if complemento else 'esta planilha'}"
+                             f" já foi importado (lote {r.get('lote')}, fechado em {r.get('fim_em')}). Nada foi enviado.")
         if mot == "posicao":
             raise SystemExit("[lote] recusado: a data da planilha (--posicao) precisa ser de hoje ou dos últimos 60 dias")
         raise SystemExit(f"[lote] recusado: {mot}")
@@ -423,6 +471,13 @@ def enviar(pessoas, posicao, arquivo):
         gravado["clientes_novos"] += int(r.get("clientes_novos") or 0)
         print(f"  parte {n}: {veio['criados']} assinantes, {veio['pagas']} pagas, {veio['abertas']} em aberto"
               f"{', ' + str(len(fora)) + ' de fora' if fora else ''} em {seg:.1f}s")
+        # complemento: cada número pedido tem que entrar; quem ficou de fora segura o lote aberto
+        barrados = {j: mot for j, mot in fora.items() if mot != "ja_importado"}
+        if complemento and barrados:
+            raise SystemExit("--somente: " + ", ".join(f"final {final(bloco[j])} ({mot})" for j, mot in sorted(barrados.items()))
+                             + f" ficou de fora. O lote {lote} continua aberto e não fecha assim: tire o motivo (por exemplo,"
+                             " o contrato antigo desse número ainda está no painel) e rode de novo com o mesmo arquivo, ou"
+                             " peça para desfazer o lote (ag_imp_assin_desfazer).")
 
     # o banco só fecha o lote se o que ficou gravado bater com a planilha
     t, s = totais(no_lote)
@@ -465,18 +520,34 @@ def main():
         posicao = dt.date.fromisoformat(arg("--posicao"))
     except ValueError:
         raise SystemExit("--posicao precisa ser AAAA-MM-DD")
+    chaves = None
+    if "--somente" in sys.argv:
+        chaves = ler_somente(arg("--somente"))
     try:
         abas, sobras = ler(sys.argv[1])
     except Erro as e:
         raise SystemExit(f"não consegui ler a planilha: {e}")
     pessoas, prob = montar(abas, posicao)
     conferir(abas, sobras, pessoas, prob, posicao)
+    if chaves is not None:
+        pessoas = filtrar(pessoas, chaves)
+        t, s = totais(pessoas)
+        print(f"somente os {len(chaves)} número(s) do arquivo ({', '.join('final ' + final(p) for p in pessoas)}): "
+              f"cobrança manual {t['manual']}, pelo Agenda Serviço {t['agenda_servico']}, valor mensal somado "
+              f"{br(s['valor_mensal'])}; cobranças pagas {t['paga']} ({br(s['valor_paga'])}), em aberto {t['aberta']} "
+              f"({br(s['valor_aberta'])}), recebimentos {t['recebimentos']} ({br(s['valor_recebimentos'])})")
     if "--enviar" in sys.argv:
         if prob:
             raise SystemExit("há problemas na planilha: nada foi enviado")
         with open(sys.argv[1], "rb") as f:
             codigo = hashlib.sha256(f.read()).hexdigest()[:12]
-        enviar(pessoas, posicao, f"Assinantes do Agenda Serviço (posição {posicao.strftime('%d/%m/%Y')}, arquivo {codigo})")
+        arquivo = f"Assinantes do Agenda Serviço (posição {posicao.strftime('%d/%m/%Y')}, arquivo {codigo})"
+        if chaves is not None:
+            cod = hashlib.sha256(",".join(sorted(chaves)).encode("utf-8")).hexdigest()[:8]
+            arquivo += f" - complemento {cod}, {len(chaves)} número{'s' if len(chaves) > 1 else ''}"
+        if len(arquivo) > 120:
+            raise SystemExit("nome do lote longo demais")
+        enviar(pessoas, posicao, arquivo, complemento=chaves is not None)
 
 
 if __name__ == "__main__":
