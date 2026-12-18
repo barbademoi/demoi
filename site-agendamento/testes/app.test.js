@@ -397,6 +397,11 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     await page.click('#atrBarb'); await naTela('scrServico'); await semAtraso();
     if (await page.evaluate(() => document.querySelector('.app').inert || document.body.classList.contains('com-pop'))) throw new Error('a página ficou travada');
     await page.click('#back'); await naTela('scrTel'); await naAtraso();
+    // o Voltar some na tela do telefone: ao fechar o aviso, o foco vai para o botão do rodapé (não se perde)
+    await page.keyboard.press('Escape'); await semAtraso();
+    const fb = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    if (fb !== 'btn') throw new Error('foco depois de fechar o aviso reaberto pelo Voltar: ' + fb);
+    await continuar(); await naAtraso();
     await page.click('#atrBarb'); await marcarClube();
     const res = await page.textContent('#resumo'); if (!/Mensalidade\s*Pagar na barbearia/.test(res)) throw new Error('resumo: ' + res);
     await espera(450); await page.screenshot({ path: OUT + 'site-atraso-confirmar.png' });
@@ -548,6 +553,25 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     if (!(await page.isVisible('#atrOnline')) || !(await page.isVisible('#atrBarb'))) throw new Error('faltou Pagar agora ou Pagar na barbearia');
     await page.keyboard.press('Escape'); await semAtraso();
     if (await tela() !== 'scrMensal') throw new Error('fechar deveria voltar para a mensalidade: ' + await tela());
+    // o botão fica desabilitado enquanto confere: ao fechar, o foco volta para ele (e não se perde)
+    const fm = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    if (fm !== 'mnAgendar') throw new Error('foco depois de fechar: ' + fm);
+  });
+  await passo('atraso: "Agendar horário" na mensalidade confere de novo (paga com a tela aberta, segue para os serviços)', async () => {
+    // daqui em diante o servidor responde como se a mensalidade tivesse sido paga (baixa no balcão ou link em outra aba)
+    const RECON = 'https://pibuakgjfphxlhvcilwv.supabase.co/rest/v1/rpc/ag_reconhecer';
+    let consultas = 0;
+    await page.route(RECON, async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      consultas++;
+      const j = await m.rpc('ag_reconhecer', JSON.parse(route.request().postData() || '{}'));
+      delete j.atraso; delete j.cobranca; j.no_limite = false;
+      await route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(j) });
+    });
+    if (await tela() !== 'scrMensal') throw new Error('fora da tela da mensalidade: ' + await tela());
+    await page.click('#mnAgendar'); await naTela('scrServico'); await semAtraso();
+    if (consultas !== 1) throw new Error('deveria conferir de novo uma vez: ' + consultas);
+    await page.unroute(RECON);
   });
   await page.close(); await ctxM.close();
 

@@ -1008,12 +1008,13 @@ async function carregar(){
 
 /* ---------- reconhecer ---------- */
 async function reconhecer(destino){
-  CLI.daArea=!!destino;
+  if(destino!=='agendar') CLI.daArea=!!destino;   // 'agendar' (da tela da mensalidade) confere de novo sem mudar de onde o cliente veio
   $('#btn').disabled=true; $('#btn').textContent='...';
   try{
     if(!carregou) await carregar();
     if(!carregou) throw new Error('rede');
     const r=await rpc('ag_reconhecer',{p_barbearia:BARBEARIA,p_telefone:S.tel});
+    if(destino==='agendar'&&tela!=='scrMensal') return false;   // o cliente saiu da tela da mensalidade enquanto conferia
     S.assinante=!!(r&&r.assinante);
     S.nome=(r&&r.nome)||'';
     S.plano=(r&&r.plano)||'';
@@ -1029,11 +1030,12 @@ async function reconhecer(destino){
     if(S.adicional&&!servicoVisivel(S.adicional)) S.adicional=null;
     montarServicos();
     if(destino==='mensal'&&S.assinante){ montarMensal(); go('scrMensal'); return true; }
+    if(destino==='agendar'&&S.assinante) montarMensal();   // a tela da mensalidade, atrás do aviso, também fica com os dados de agora
     if(S.atraso){ montarAtraso(); render(); abrirAtraso(); return true; }   // mensalidade em atraso: aviso grande antes de tudo (o aviso do limite aparece ao seguir)
-    if(MODO_PAGAR&&S.assinante){ montarMensal(); go('scrMensal'); return true; }
+    if(MODO_PAGAR&&S.assinante&&destino!=='agendar'){ montarMensal(); go('scrMensal'); return true; }
     render(); irServicos(); return true;
   }catch(e){
-    $('#telErr').textContent='Não consegui conectar agora. Confira a internet e tente de novo.';
+    if(!destino) $('#telErr').textContent='Não consegui conectar agora. Confira a internet e tente de novo.';   // de Meus horários e da mensalidade, o erro aparece na tela deles
     render();
     return false;
   }
@@ -1078,11 +1080,14 @@ function montarAtraso(){
 let atrVolta=null;   // o que tinha o foco antes de abrir, para devolver ao fechar
 function atrFocaveis(){ return Array.from($('#popAtr').querySelectorAll('a[href],button:not([disabled])')).filter(x=>!x.hidden&&x.getClientRects().length>0); }
 function atrFundo(on){ ['.app','#media'].forEach(s=>{ const el=document.querySelector(s); if(el) el.inert=on; }); }
+// pode receber o foco de volta: ainda na página, visível e habilitado
+function focoOk(x){ return !!(x&&x!==document.body&&document.contains(x)&&typeof x.focus==='function'&&!x.disabled&&!x.closest('[hidden]')&&x.getClientRects().length>0); }
 function abrirAtraso(){
   const p=$('#popAtr'), novo=p.hidden;
   fecharPopup(true);
-  // o botão do rodapé fica desabilitado enquanto o número é conferido e o navegador tira o foco dele: ao fechar, o foco volta para ele
-  if(novo){ const a=document.activeElement; atrVolta=(a&&a!==document.body)? a : $('#btn'); }
+  // guarda o que tinha o foco só se ainda estiver à vista: o botão do rodapé fica desabilitado enquanto o número é conferido
+  // (o navegador tira o foco dele), o Voltar some na tela do telefone e o aviso do limite acabou de fechar
+  if(novo){ const a=document.activeElement; atrVolta=focoOk(a)? a : null; }
   p.hidden=false; document.body.classList.add('com-pop'); atrFundo(true);
   if(novo){ const c=p.querySelector('.atrc'); if(c) c.scrollTop=0; }   // abre sempre do topo (o navegador guardava a rolagem da vez anterior)
   // o foco vai já para o primeiro botão do aviso (o resto da página fica inerte)
@@ -1094,7 +1099,11 @@ function fecharAtraso(semFoco){
   p.hidden=true; atrFundo(false);
   if($('#pop').hidden) document.body.classList.remove('com-pop');
   const v=atrVolta; atrVolta=null;
-  if(!semFoco&&v&&v!==document.body&&document.contains(v)&&typeof v.focus==='function') try{ v.focus({preventScroll:true}); }catch(e){}
+  if(semFoco) return;
+  // o foco volta para o que o tinha; se ele sumiu, para o botão principal da tela (rodapé, "Agendar horário" da mensalidade ou o primeiro da tela)
+  const s=document.getElementById(tela);
+  const alvo=[v,$('#btn'),$('#mnAgendar')].find(focoOk)||(s? Array.from(s.querySelectorAll('button,a[href],input,select,textarea')).find(focoOk) : null);
+  if(alvo) try{ alvo.focus({preventScroll:true}); }catch(e){}
 }
 $('#atrX').addEventListener('click',()=>fecharAtraso());
 $('#popAtr').addEventListener('click',e=>{ if(e.target===$('#popAtr')) fecharAtraso(); });
@@ -2219,7 +2228,15 @@ function montarMensal(){
   $('#mnErr').textContent='';
 }
 $('#mnPagar').addEventListener('click',e=>irPagar({tipo:'cobranca',telefone:S.tel},$('#mnErr'),e.currentTarget));
-$('#mnAgendar').addEventListener('click',()=>irServicos());
+// plano vencido: confere de novo antes do aviso (a mensalidade pode ter sido paga com esta tela aberta)
+$('#mnAgendar').addEventListener('click',async e=>{
+  if(!(S.atraso&&!S.pagamento)) return irServicos();
+  const b=e.currentTarget; if(b.disabled) return;
+  const t=b.textContent; b.disabled=true; b.textContent='...'; $('#mnErr').textContent='';
+  let ok=false;
+  try{ ok=await reconhecer('agendar'); }finally{ b.disabled=false; b.textContent=t; }
+  if(!ok&&tela==='scrMensal') $('#mnErr').textContent='Não consegui conectar agora. Confira a internet e tente de novo.';
+});
 
 /* clube à venda no início */
 function montarPlanos(){
