@@ -26,8 +26,10 @@ parou. O lote só fecha se o que ficou no banco bater com a planilha; se não ba
 programa mostra o id dele (quem cuida do banco confere e, se for preciso, desfaz com ag_imp_assin_desfazer).
 A mesma planilha não entra duas vezes; o mesmo complemento (mesma planilha e mesmos números) também não.
 Com --somente, todos os números do arquivo precisam estar na planilha e entrar no lote: se algum ficar de
-fora (por exemplo, o contrato antigo ainda está no painel), o lote não fecha e o programa diz qual (só os
-4 últimos números). Tire o motivo e rode de novo com o mesmo arquivo: o lote continua de onde parou.
+fora (o número já tem contrato no painel, de qualquer situação), o lote não fecha e o programa diz qual (só
+os 4 últimos números) e quantos já entraram. Confira esse contrato (contrato que está valendo não se apaga)
+e rode de novo com o mesmo arquivo: o lote continua de onde parou. Ou peça para desfazer o lote.
+As opções vão sempre separadas do valor ("--somente numeros.txt", nunca "--somente=numeros.txt").
 """
 import collections
 import datetime as dt
@@ -65,6 +67,31 @@ SITUACAO = {"areceber": "a vencer", "inad": "vencida", "novos": "ativo", "semcob
 
 class Erro(Exception):
     """Erro de leitura que diz só aba, linha e coluna (nunca o conteúdo da célula)."""
+
+
+OPCOES_COM_VALOR = {"--posicao", "--url", "--chave-publica", "--chave", "--parte", "--somente"}
+OPCOES_SEM_VALOR = {"--conferir", "--enviar", "--fim"}
+
+
+def conferir_opcoes(argv):
+    """Recusa opção desconhecida, "--opção=valor" e argumento solto (não mostra o texto: pode ser um telefone)."""
+    if len(argv) < 2 or argv[1].startswith("--"):
+        raise SystemExit(__doc__)
+    i, vistas = 2, set()
+    while i < len(argv):
+        a = argv[i]
+        if a in OPCOES_COM_VALOR or a in OPCOES_SEM_VALOR:
+            if a in vistas:
+                raise SystemExit(f"opção repetida: {a} (vale só uma vez). Nada foi enviado.")
+            vistas.add(a)
+            i += 2 if a in OPCOES_COM_VALOR else 1
+            continue
+        if a.startswith("--"):
+            nome = a.split("=", 1)[0]
+            if "=" in a and nome in OPCOES_COM_VALOR:
+                raise SystemExit(f"use '{nome} valor' (com espaço, sem '='). Nada foi enviado.")
+            raise SystemExit(f"opção desconhecida: {nome}. Nada foi enviado.")
+        raise SystemExit(f"argumento a mais na posição {i} (só a planilha vai sem opção na frente). Nada foi enviado.")
 
 
 def arg(nome, padrao=None):
@@ -324,10 +351,12 @@ def ler_somente(caminho):
     """--somente: um telefone por linha ('#' começa um comentário). Devolve as chaves na ordem do arquivo."""
     chaves = []
     try:
-        with open(caminho, encoding="utf-8") as f:
+        with open(caminho, encoding="utf-8-sig") as f:
             linhas = f.read().splitlines()
     except OSError:
         raise SystemExit("--somente: não consegui abrir o arquivo")
+    except UnicodeDecodeError:
+        raise SystemExit("--somente: o arquivo precisa estar em UTF-8 (salve de novo como UTF-8)")
     for n, linha in enumerate(linhas, start=1):
         t = linha.split("#", 1)[0].strip()
         if not t:
@@ -415,6 +444,10 @@ def final(p):
     return re.sub(r"\D", "", p["telefone"])[-4:]
 
 
+MOTIVOS = {"ja_no_painel": "já tem contrato no painel: ativo, encerrado, excluído ou de outro lote",
+           "outro_plano": "é telefone extra de outro plano"}
+
+
 def enviar(pessoas, posicao, arquivo, complemento=False):
     if arg("--url") is None or arg("--chave-publica") is None or arg("--chave") is None:
         raise SystemExit(__doc__)
@@ -434,12 +467,14 @@ def enviar(pessoas, posicao, arquivo, complemento=False):
     if not r.get("ok"):
         mot = r.get("motivo")
         if mot == "lote_aberto":
-            raise SystemExit(f"[lote] recusado: há um lote aberto de outra planilha (lote {r.get('lote')}, posição "
-                             f"{r.get('posicao')}, aberto em {r.get('criado_em')}). Termine com aquela planilha ou peça "
-                             "para desfazer esse lote (ag_imp_assin_desfazer). Nada foi enviado.")
+            raise SystemExit(f"[lote] recusado: há outro lote aberto, de outra planilha ou de outro arquivo do --somente "
+                             f"(lote {r.get('lote')}, posição {r.get('posicao')}, aberto em {r.get('criado_em')}). Termine "
+                             "aquele lote (rode de novo com a mesma planilha e o mesmo arquivo de números) ou peça para "
+                             "desfazê-lo (ag_imp_assin_desfazer). Nada foi enviado.")
         if mot == "ja_importado":
-            raise SystemExit(f"[lote] {'este complemento (mesma planilha e mesmos números)' if complemento else 'esta planilha'}"
-                             f" já foi importado (lote {r.get('lote')}, fechado em {r.get('fim_em')}). Nada foi enviado.")
+            o_que = ("este complemento (mesma planilha e mesmos números) já foi importado" if complemento
+                     else "esta planilha já foi importada")
+            raise SystemExit(f"[lote] {o_que} (lote {r.get('lote')}, fechado em {r.get('fim_em')}). Nada foi enviado.")
         if mot == "posicao":
             raise SystemExit("[lote] recusado: a data da planilha (--posicao) precisa ser de hoje ou dos últimos 60 dias")
         raise SystemExit(f"[lote] recusado: {mot}")
@@ -452,7 +487,13 @@ def enviar(pessoas, posicao, arquivo, complemento=False):
         bloco = pessoas[i:i + parte]
         r, seg = db.rpc("assin_parte", {"lote": lote, "pessoas": bloco})
         if not r.get("ok"):
-            raise SystemExit(f"[parte {n}] recusada: {r.get('motivo')} (nada desta parte ficou gravado; rode de novo)")
+            mot = str(r.get("motivo"))
+            if "23505" in mot:
+                raise SystemExit(f"[parte {n}] recusada: {mot} (nada desta parte ficou gravado). 23505 quer dizer que já "
+                                 "existe no painel uma cobrança igual, em geral a mensalidade do mesmo mês de um contrato "
+                                 "antigo desse número: rodar de novo não resolve; apague por dentro do banco a cobrança "
+                                 f"antiga sem recebimento e rode de novo (o lote {lote} continua aberto).")
+            raise SystemExit(f"[parte {n}] recusada: {mot} (nada desta parte ficou gravado; rode de novo)")
         fora = {x["i"]: x["motivo"] for x in r.get("pulados") or []}
         criados = [p for j, p in enumerate(bloco) if j not in fora]
         for j, mot in fora.items():
@@ -474,10 +515,17 @@ def enviar(pessoas, posicao, arquivo, complemento=False):
         # complemento: cada número pedido tem que entrar; quem ficou de fora segura o lote aberto
         barrados = {j: mot for j, mot in fora.items() if mot != "ja_importado"}
         if complemento and barrados:
-            raise SystemExit("--somente: " + ", ".join(f"final {final(bloco[j])} ({mot})" for j, mot in sorted(barrados.items()))
-                             + f" ficou de fora. O lote {lote} continua aberto e não fecha assim: tire o motivo (por exemplo,"
-                             " o contrato antigo desse número ainda está no painel) e rode de novo com o mesmo arquivo, ou"
-                             " peça para desfazer o lote (ag_imp_assin_desfazer).")
+            qtd, ja = len(barrados), len(no_lote)
+            entraram = ("nenhum número do arquivo entrou ainda" if ja == 0 else
+                        "1 número do arquivo já entrou e está no painel" if ja == 1 else
+                        f"{ja} números do arquivo já entraram e estão no painel")
+            raise SystemExit(
+                "--somente: " + ", ".join(f"final {final(bloco[j])} ({MOTIVOS.get(mot, mot)})" for j, mot in sorted(barrados.items()))
+                + (" ficou" if qtd == 1 else " ficaram") + f" de fora; {entraram}. O lote {lote} continua aberto e segura"
+                " outras cargas até fechar ou ser desfeito. Confira o contrato "
+                + ("desse número" if qtd == 1 else "desses números") + " antes de mexer: contrato que está valendo não"
+                " se apaga (só um contrato de teste já excluído pode ser apagado por dentro do banco). Depois rode de novo"
+                " com o mesmo arquivo (o lote continua de onde parou) ou peça para desfazer o lote (ag_imp_assin_desfazer).")
 
     # o banco só fecha o lote se o que ficou gravado bater com a planilha
     t, s = totais(no_lote)
@@ -514,6 +562,7 @@ def enviar(pessoas, posicao, arquivo, complemento=False):
 
 
 def main():
+    conferir_opcoes(sys.argv)
     if len(sys.argv) < 2 or arg("--posicao") is None or not ({"--conferir", "--enviar"} & set(sys.argv)):
         raise SystemExit(__doc__)
     try:
@@ -532,7 +581,8 @@ def main():
     if chaves is not None:
         pessoas = filtrar(pessoas, chaves)
         t, s = totais(pessoas)
-        print(f"somente os {len(chaves)} número(s) do arquivo ({', '.join('final ' + final(p) for p in pessoas)}): "
+        quais = ", ".join("final " + final(p) for p in pessoas)
+        print(f"{'somente o número' if len(chaves) == 1 else f'somente os {len(chaves)} números'} do arquivo ({quais}): "
               f"cobrança manual {t['manual']}, pelo Agenda Serviço {t['agenda_servico']}, valor mensal somado "
               f"{br(s['valor_mensal'])}; cobranças pagas {t['paga']} ({br(s['valor_paga'])}), em aberto {t['aberta']} "
               f"({br(s['valor_aberta'])}), recebimentos {t['recebimentos']} ({br(s['valor_recebimentos'])})")

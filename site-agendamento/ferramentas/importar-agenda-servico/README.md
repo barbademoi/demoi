@@ -121,20 +121,29 @@ separada):
 
 Complemento (quem ficou de fora porque o número já estava no painel,
 `ja_no_painel`): o banco pula qualquer número que já tenha contrato no painel,
-mesmo excluído. Para trazer essa pessoa como está na planilha:
-- tire do painel o contrato antigo desse número. Se for um contrato de teste
-  excluído, apague-o de vez por dentro do banco, junto com as cobranças dele que
-  não têm recebimento (o banco não aceita duas mensalidades do mesmo mês para o
-  mesmo número);
+de qualquer situação (ativo, encerrado, excluído ou de outro lote). Para trazer
+essa pessoa como está na planilha:
+- confira o contrato que já está no painel. Só um contrato de teste já
+  excluído, sem recebimento, pode ser apagado de vez por dentro do banco, junto
+  com as cobranças dele que não têm recebimento (o banco não aceita duas
+  mensalidades do mesmo mês para o mesmo número). Contrato ativo, encerrado ou
+  com pagamento não se apaga: deixe esse número fora do complemento;
 - grave num arquivo fora do Git os telefones, um por linha (`#` começa um
-  comentário), e rode os passos 2 e 3 com `--somente numeros.txt`. Com
-  `--conferir --somente numeros.txt`, mostra só os totais desses números.
+  comentário; o arquivo precisa estar em UTF-8), e rode os passos 2 e 3 com
+  `--somente numeros.txt`, com a mesma planilha e a mesma `--posicao` do lote
+  principal. A conferência continua valendo para a planilha inteira (se ela
+  mostrar problemas, nada é enviado) e, no fim, mostra numa linha à parte os
+  totais só desses números;
+- as opções vão separadas do valor (`--somente numeros.txt`); opção
+  desconhecida, repetida ou escrita com `=` faz o programa parar sem enviar nada;
 - o complemento abre um lote à parte, com nome próprio ("... - complemento
   <código>, N números"), e só fecha se todos os números do arquivo entrarem: se
-  algum ficar de fora, o programa diz qual (só os 4 últimos números) e o lote
-  continua aberto até rodar de novo com o mesmo arquivo. O mesmo complemento não
-  entra duas vezes. Os pagamentos entram como os do lote principal: os que caem
-  nos dias que vieram do Agenda Serviço não somam de novo no valor do clube;
+  algum ficar de fora, o programa diz qual (só os 4 últimos números) e quantos do
+  arquivo já entraram (esses já valem no painel), e o lote continua aberto,
+  segurando outras cargas, até rodar de novo com o mesmo arquivo ou ser desfeito.
+  O mesmo complemento não entra duas vezes. Os pagamentos entram como os do lote
+  principal: os que caem nos dias que vieram do Agenda Serviço não somam de novo
+  no valor do clube;
 - a ficha de cliente que já existia continua como estava (o banco só cria ficha
   nova). Se ela tinha um nome de teste, troque pelo nome do contrato.
 
