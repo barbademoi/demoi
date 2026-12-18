@@ -288,6 +288,10 @@ begin
   select * into l from ag_imp_assin_lotes where id = p_lote and barbearia_id = b for update;
   if l.id is null then return jsonb_build_object('ok', false, 'motivo', 'lote'); end if;
   if l.desfeito_em is not null then return jsonb_build_object('ok', false, 'motivo', 'ja_desfeito'); end if;
+  -- depois de ligar "importados_online" (o Agenda Serviço parou de cobrar), a lista passou a ser deste sistema:
+  -- não desfaz mais (pagamentos online já podem estar nesses contratos). Desligue a opção antes, se precisar mesmo.
+  if coalesce((select g.importados_online from ag_pag_config g where g.barbearia_id = b), false) then
+    return jsonb_build_object('ok', false, 'motivo', 'importados_online'); end if;
   select coalesce(array_agg(s.telefone_chave), '{}') into v_chs from ag_assinantes s where s.barbearia_id = b and s.imp_lote = p_lote;
   v_agora := ag_imp_assin_totais(b, p_lote);
   v_base := coalesce(l.resumo, l.parcial);   -- fechado: o resumo do fim; aberto: o que as partes gravaram
@@ -498,7 +502,7 @@ declare
   v_ate date := coalesce(ag_cob_data(d->>'ate'), (ag_mes(ag_hoje()) + interval '1 month' - interval '1 day')::date);
   v_cob jsonb; v_uso jsonb; v_serv jsonb; v_pan jsonb; v_cont jsonb;
   v_receb numeric; v_prev numeric; v_min numeric; v_venc int; v_fim date; v_ini date; v_base date;
-  v_cp jsonb; v_mint numeric; v_att int;
+  v_cp jsonb; v_mint numeric; v_att int; v_planilha boolean := false;
 begin
   if v_ate < v_de or v_ate - v_de > 731 then return jsonb_build_object('ok',false,'motivo','periodo'); end if;
 
@@ -561,13 +565,16 @@ begin
   v_fim := least(ag_mes(v_ate), ag_mes(v_hoje));
   v_ini := (v_fim - interval '11 months')::date;
   -- antes da 1ª importação da lista, o sistema não sabia de todos os assinantes: esses meses ficam sem total
-  -- 033: quem veio da planilha conta a partir da data da planilha: o início do contrato pode ser mais antigo
-  -- (mês da cobrança mais antiga), mas quem saiu antes da planilha não está na lista
-  select coalesce(min(case when s.imp_lote is not null then coalesce(l.posicao, s.desde, v_hoje) else coalesce(s.desde, v_hoje) end)
-                    filter (where s.importado or s.imp_lote is not null),
-                  min(coalesce(s.desde, v_hoje))) into v_base
-    from ag_assinantes s left join ag_imp_assin_lotes l on l.id = s.imp_lote and l.barbearia_id = b
+  -- 033: com contrato vindo da planilha do Agenda Serviço, o total só é conhecido a partir da data da planilha
+  -- (o início do contrato pode ser mais antigo, mas quem saiu antes da planilha não está na lista)
+  select min(l.posicao) into v_base
+    from ag_assinantes s join ag_imp_assin_lotes l on l.id = s.imp_lote and l.barbearia_id = b
    where s.barbearia_id = b and not s.excluido;
+  v_planilha := v_base is not null;
+  if v_base is null then
+    select coalesce(min(coalesce(s.desde, v_hoje)) filter (where s.importado), min(coalesce(s.desde, v_hoje))) into v_base
+      from ag_assinantes s where s.barbearia_id = b and not s.excluido;
+  end if;
   with m as (
     select gs::date ini, least((gs + interval '1 month' - interval '1 day')::date, v_hoje) fim
       from generate_series(v_ini::timestamp, v_fim::timestamp, interval '1 month') gs
@@ -603,7 +610,8 @@ begin
     into v_cont from ag_assinantes s left join ag_planos p on p.id = s.plano_id where s.barbearia_id = b and not s.excluido;
 
   return jsonb_build_object('ok', true, 'de', v_de, 'ate', v_ate, 'hoje', v_hoje,
-    'cobrancas', v_cob, 'uso', v_uso, 'servicos', v_serv, 'panorama', v_pan, 'vencidas', v_venc, 'contratos', v_cont);
+    'cobrancas', v_cob, 'uso', v_uso, 'servicos', v_serv, 'panorama', v_pan, 'vencidas', v_venc, 'contratos', v_cont,
+    'panorama_base', v_base, 'panorama_planilha', v_planilha);   -- 033
 end; $$;
 
 -- quem não vê Relatórios não recebe na tela do Clube o valor que veio do Agenda Serviço:
@@ -720,7 +728,9 @@ begin
                     'recebido', z.fora,
                     'valor_hora', case when z.mn > 0 then round(z.fora / (z.mn / 60.0), 2) else 0 end,
                     -- previsto de um período com dias do Agenda Serviço inclui as mensalidades das horas de lá
-                    'valor_hora_previsto', case when z.mn > 0 and not z.tem_as then round(z.prev / (z.mn / 60.0), 2) else 0 end)
+                    'valor_hora_previsto', case when z.mn > 0 and not z.tem_as then round(z.prev / (z.mn / 60.0), 2) else 0 end,
+                    -- período com dias do Agenda Serviço: o painel diz que é só a parte deste sistema
+                    'parcial', z.tem_as)
           from (select coalesce((r->'uso'->>'recebido')::numeric, 0) - coalesce((r->'uso'->>'coberto')::numeric, 0) fora,
                        coalesce((r->'uso'->>'minutos')::numeric, 0) mn,
                        coalesce((r->'uso'->>'previsto')::numeric, 0) prev,
@@ -739,8 +749,8 @@ begin
 end; $$;
 
 -- passar de "Pelo Agenda Serviço" para "Manual", ou pôr a data real de início num contrato importado,
--- não transforma os meses que já passaram em vencidos: ficam pulados. Contrato novo (excluído e cadastrado de novo,
--- ou encerrado que recomeçou com outra data de início, como na venda pelo site) deixa de ser da lista importada (base: 025_vagas_credito.sql)
+-- não transforma os meses que já passaram em vencidos: ficam pulados. O contrato da lista continua da lista (imp_lote)
+-- mesmo encerrado e reativado, ou excluído e cadastrado de novo: o Agenda Serviço ainda cobra essa pessoa (base: 025_vagas_credito.sql)
 create or replace function ag_x_assinante_salvar(b uuid, d jsonb) returns jsonb
 language plpgsql set search_path = public as $$
 declare v_old text := nullif(d->>'chave',''); v_new text := ag_chave(d->>'telefone');
@@ -799,11 +809,6 @@ begin
                  else coalesce(v_desde, ag_assinantes.desde, excluded.desde) end,
     importado = case when v_desde is not null and v_desde is distinct from ag_assinantes.desde then false
                      when ag_assinantes.excluido then false else ag_assinantes.importado end,
-    -- 033: contrato novo deixa de ser da lista importada: pode pagar pelo site e o Desfazer da importação não o apaga
-    imp_lote = case when ag_assinantes.excluido or (ag_assinantes.status = 'cancelado' and v_desde is not null
-                         and v_desde is distinct from ag_assinantes.desde) then null else ag_assinantes.imp_lote end,
-    imp_em = case when ag_assinantes.excluido or (ag_assinantes.status = 'cancelado' and v_desde is not null
-                       and v_desde is distinct from ag_assinantes.desde) then null else ag_assinantes.imp_em end,
     status = excluded.status, obs = excluded.obs, excluido = false,
     cancelado_em = case when excluded.status = 'cancelado' then coalesce(ag_assinantes.cancelado_em, ag_hoje()) end,
     pausado_desde = case when excluded.status = 'pausado' then coalesce(ag_assinantes.pausado_desde, ag_hoje()) end,
@@ -1143,7 +1148,8 @@ language sql stable set search_path = public as $$
       limit 1),
     (select ag_link_ok(c.clube_link_pagamento) from ag_config c where c.barbearia_id = b)) end $$;
 
--- o site não cria pagamento da mensalidade de quem veio da lista importada (a não ser com "importados_online") (base: 025_vagas_credito.sql)
+-- o site não cria pagamento da mensalidade de quem veio da lista importada, e número da lista (mesmo encerrado
+-- ou excluído) não compra o plano pelo site nem pelo link do painel (a não ser com "importados_online") (base: 025_vagas_credito.sql)
 create or replace function ag_pag_preparar(p_barbearia uuid, p_pin text, p_dados jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -1256,6 +1262,11 @@ begin
     if exists(select 1 from ag_assinantes where barbearia_id = p_barbearia and telefone_chave = ag_titular(p_barbearia, v_chave)
                and not excluido and status in ('ativo', 'inadimplente', 'pausado')) then
       return jsonb_build_object('ok', false, 'motivo', 'ja_assinante'); end if;
+    -- 033: número da lista do Agenda Serviço (mesmo encerrado ou excluído) não compra o plano pelo sistema enquanto
+    -- o Agenda Serviço ainda cobra: voltaria como contrato da lista, com as mensalidades de lá
+    if not coalesce(c.importados_online, false) and exists(select 1 from ag_assinantes x where x.barbearia_id = p_barbearia
+         and x.telefone_chave = ag_titular(p_barbearia, v_chave) and x.imp_lote is not null) then
+      return jsonb_build_object('ok', false, 'motivo', case when v_site then 'pag_off' else 'importado_externo' end); end if;
     v_valor := p.preco; v_desc := 'Assinatura ' || left(p.nome, 80) || ' · 1º mês'; v_plano := p.id;
 
   else
@@ -1306,6 +1317,71 @@ begin
     'valor', v_valor, 'valor_centavos', round(v_valor * 100)::int, 'descricao', left(v_desc, 140),
     'cliente', jsonb_build_object('nome', left(v_nome, 80), 'telefone', left(v_tel, 30)),
     'redirect_url', coalesce(c.site_url, 'https://demoi-agendamento.vercel.app/'), 'assumir', v_assumir);
+end; $$;
+
+-- as cobranças automáticas do clube (lembrete, no dia e depois) não vão para quem veio da lista do Agenda Serviço
+-- enquanto ele ainda cobra ("importados_online" desligado) (base: 012_whatsapp.sql)
+create or replace function ag_wa_cobrancas(p_b uuid) returns int
+language plpgsql security definer set search_path = public as $$
+declare c ag_wa_config; r record; v_tipo text; v_hoje date := ag_hoje(); n int := 0;
+begin
+  select * into c from ag_wa_config where barbearia_id = p_b;
+  if c.barbearia_id is null or not c.ligado or c.cobranca_rodou is not distinct from v_hoje
+     or ag_agora()::time < c.cobranca_hora then return 0; end if;
+  update ag_wa_config set cobranca_rodou = v_hoje where barbearia_id = p_b;
+  for r in select x.* from ag_cob_ciclos(p_b, v_hoje - greatest(c.cobranca_depois, 0), v_hoje + greatest(c.cobranca_antes, 0)) x
+            where x.tipo = 'mensalidade' and x.cobranca = 'manual' and x.status in ('aberta','vencida')
+              and x.assinante_status in ('ativo','inadimplente')
+              -- 033: quem veio da lista do Agenda Serviço não recebe cobrança enquanto ele ainda cobra
+              and (coalesce((select g.importados_online from ag_pag_config g where g.barbearia_id = p_b), false)
+                   or not exists(select 1 from ag_assinantes s where s.barbearia_id = p_b and s.telefone_chave = x.chave
+                                  and not s.excluido and s.imp_lote is not null)) loop
+    v_tipo := case when c.cobranca_antes > 0 and r.vencimento = v_hoje + c.cobranca_antes then 'cobranca_antes'
+                   when c.cobranca_no_dia and r.vencimento = v_hoje then 'cobranca_dia'
+                   when c.cobranca_depois > 0 and r.vencimento = v_hoje - c.cobranca_depois then 'cobranca_atraso' end;
+    continue when v_tipo is null;
+    if ag_wa_por(p_b, v_tipo, null, r.chave || '|' || r.vencimento || '|' || coalesce(r.competencia::text, ''),
+                 'cob:' || v_tipo || ':' || r.chave || ':' || r.vencimento, r.telefone, r.nome, null, now(),
+                 (v_hoje + c.janela_fim) at time zone 'America/Sao_Paulo') is not null then
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end; $$;
+
+-- Clube > Mensagens conta à parte quem veio da lista do Agenda Serviço (não recebe as cobranças enquanto ele ainda cobra) (base: 028_mensagens_clube.sql)
+create or replace function ag_x_clube_msgs(b uuid, d jsonb) returns jsonb
+language plpgsql stable set search_path = public as $$
+declare c ag_wa_config;
+begin
+  select * into c from ag_wa_config where barbearia_id = b;
+  return jsonb_build_object('ok', true,
+    'config', jsonb_build_object(
+      'cobranca_antes', coalesce(c.cobranca_antes, 3), 'cobranca_no_dia', coalesce(c.cobranca_no_dia, true),
+      'cobranca_depois', coalesce(c.cobranca_depois, 3),
+      'cobranca_hora', to_char(coalesce(c.cobranca_hora, '10:00'::time), 'HH24:MI')),
+    'whatsapp', jsonb_build_object(
+      'conectado', coalesce(c.instancia is not null and c.token is not null
+                            and coalesce(c.status_conexao, '') not in ('desconectado', 'erro'), false),
+      'ligado', coalesce(c.ligado, false), 'modo_teste', coalesce(c.modo_teste, true),
+      'janela_ini', to_char(coalesce(c.janela_ini, '08:00'::time), 'HH24:MI'),
+      'janela_fim', to_char(coalesce(c.janela_fim, '20:00'::time), 'HH24:MI')),
+    'textos', (select jsonb_agg(jsonb_build_object('tipo', t, 'nome', ag_wa_nome_tipo(t), 'texto', ag_wa_texto(c, t),
+                                                    'padrao', ag_wa_padrao(t),
+                                                    'mudou', coalesce(btrim(c.textos->>t), '') <> '') order by o)
+                 from unnest(array['cobranca_antes','cobranca_dia','cobranca_atraso','clube_recusa']) with ordinality u(t, o)),
+    'assinantes', (select jsonb_build_object(
+        'manual', count(*) filter (where s.cobranca = 'manual'),
+        'agenda_servico', count(*) filter (where s.cobranca is distinct from 'manual'),
+        -- 033: cobrança manual que veio da lista do Agenda Serviço: fora das cobranças automáticas até ligar "importados_online"
+        'importados', count(*) filter (where s.cobranca = 'manual' and s.imp_lote is not null
+                                         and not coalesce((select g.importados_online from ag_pag_config g where g.barbearia_id = b), false)))
+      from ag_assinantes s where s.barbearia_id = b and not s.excluido and s.status in ('ativo', 'inadimplente')),
+    -- mensagens do clube que saíram hoje (lembrete, cobranças e cartão recusado)
+    'hoje', (select count(*) from ag_wa_saida s
+              where s.barbearia_id = b and s.tipo in ('cobranca_antes','cobranca_dia','cobranca_atraso','clube_recusa')
+                and s.status in ('enviando','enviado','entregue','lido')
+                and s.enviado_em >= ag_hoje()::timestamp at time zone 'America/Sao_Paulo'));
 end; $$;
 
 -- Pagamentos online mostra a opção dos importados e quantos são (base: 023_pag_taxas.sql)

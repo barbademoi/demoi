@@ -123,9 +123,12 @@ Para desfazer um lote inteiro (só por dentro do banco):
 `select ag_imp_assin_desfazer('<barbearia>', '<id do lote>');` Se o painel já
 mexeu nesses contratos depois da importação, ele recusa (`mexido`) e diz quantas
 coisas; `ag_imp_assin_desfazer('<barbearia>', '<id do lote>', true)` apaga mesmo
-assim. Nunca apaga o que já existia antes do lote (cobranças e recebimentos
+assim, inclusive o contrato da lista que foi cadastrado de novo, reativado ou
+corrigido. Nunca apaga o que já existia antes do lote (cobranças e recebimentos
 lançados antes voltam em `anteriores` e ficam), nem ficha de cliente que o painel
-editou.
+editou. Depois de ligar "Inclusive os assinantes que vieram do Agenda Serviço"
+(Configurações › Pagamentos online), o lote não pode mais ser desfeito
+(`importados_online`).
 O id do lote está em `ag_imp_assin_lotes`.
 
 Cuidados enquanto o Agenda Serviço ainda cobra o cartão:
@@ -133,17 +136,21 @@ Cuidados enquanto o Agenda Serviço ainda cobra o cartão:
   aparece como vencido. Use Configurações › Clube › "Considerar em atraso
   depois de (dias)" (por exemplo 3) para dar tempo de dar a baixa antes de o
   assinante ver "Seu plano venceu" no site;
-- não ligue as mensagens de cobrança do clube (Clube › Mensagens): elas iriam
-  para todos os contratos de cobrança manual;
+- as mensagens de cobrança do clube (Clube › Mensagens) não vão para quem veio
+  da planilha enquanto "Inclusive os assinantes que vieram do Agenda Serviço"
+  estiver desligado; ligadas, elas vão só para os outros contratos de cobrança
+  manual (a tela diz quantos);
 - ao dar baixa do que o Agenda Serviço cobrou, use a data em que ele cobrou (não
   a de hoje): o que cai nos dias que vieram do Agenda Serviço já está no valor do
   clube de lá e não soma de novo;
 - o pagamento online da mensalidade (Configurações › Pagamentos online) e o
   link fixo de pagamento (do plano ou do clube) não valem para quem veio da
   planilha enquanto "Inclusive os assinantes que vieram do Agenda Serviço"
-  estiver desligado: o site não mostra "Pagar" e as mensagens não levam link.
+  estiver desligado: o site não mostra "Pagar", as mensagens não levam link e a
+  venda do plano para um número da lista, pelo site ou pelo painel, é recusada.
   Ligue só quando o Agenda Serviço parar de cobrar, para ninguém pagar duas
-  vezes. Contrato da lista excluído e cadastrado de novo, ou encerrado e vendido
-  de novo pelo site, vira contrato novo e paga pelo site;
+  vezes. Contrato da lista continua da lista mesmo excluído e cadastrado de
+  novo, reativado ou com a data de início corrigida: se ele recomeçar, cancele as
+  cobranças antigas que não valem mais;
 - passar um contrato de "Pelo Agenda Serviço" para Manual deixa os meses que já
   venceram como cobrados pelo Agenda Serviço (dá para reabrir cada um no painel).

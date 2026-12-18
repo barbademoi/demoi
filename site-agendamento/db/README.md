@@ -489,17 +489,23 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     banco). Se o painel já mexeu nesses contratos depois da importação (baixa,
     recebimento, cobrança cancelada, telefone extra, edição, horário do clube
     marcado depois), recusa com `mexido` e a quantidade; com `p_forcar => true`
-    apaga mesmo assim. Nunca apaga o que já existia antes do lote (volta em
+    apaga mesmo assim, inclusive o contrato da lista que foi cadastrado de novo,
+    reativado ou corrigido. Com "Inclusive os assinantes que vieram do Agenda
+    Serviço" ligado, recusa sempre (`importados_online`): a lista já é deste
+    sistema. Nunca apaga o que já existia antes do lote (volta em
     `anteriores`). Ficha de cliente criada pelo lote só sai se o cliente não tem
     horário e a ficha não mudou.
   - Painel: passar um contrato de "Pelo Agenda Serviço" para Manual cancela, como
     "Cobrada pelo Agenda Serviço", o que venceu até ontem; pôr num contrato
     importado uma data de início anterior à importação cancela, como "Antes da
     importação", os meses antes dela (os dois dá para reabrir no painel).
-    Contrato da lista excluído e cadastrado de novo, ou encerrado que recomeça
-    com outra data de início (como na venda pelo site), vira contrato novo: perde
-    `imp_lote` e `imp_em`, paga pelo site e o desfazer não o apaga. Reativado com
-    a mesma data, ou com a data real de início, continua da lista.
+    Contrato da lista continua da lista (não perde `imp_lote` nem `imp_em`)
+    mesmo excluído e cadastrado de novo, encerrado e reativado ou com a data de
+    início corrigida; mudar a data só tira dele a marca `importado` (a data
+    deixa de ser a da planilha). Enquanto "Inclusive os assinantes que vieram do
+    Agenda Serviço" estiver desligado, vender o plano de novo para um número da
+    lista, pelo site ou pelo painel, é recusado (`pag_off` no site,
+    `importado_externo` no painel), mesmo com o contrato excluído ou encerrado.
   - Valor do clube (`ag_clube_pool`): recebimento lançado num dia que veio do
     Agenda Serviço (mês levado para a agenda) já está no valor do clube de lá e
     não soma de novo, nem no Relatório nem no valor-hora do Clube. Pagamento
@@ -509,12 +515,14 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     comandas importadas) e "Serviços do clube" conta as comandas importadas.
     Quem não vê Relatórios não vê, na tela do Clube, o valor que veio do Agenda
     Serviço; o recebido e o valor-hora dele usam só o lançado fora dos dias que
-    vieram do Agenda Serviço (÷ horas deste sistema), e o "previsto ÷ horas" só
-    aparece em período sem dias de lá. Valor digitado no Relatório continua
-    valendo.
+    vieram do Agenda Serviço (÷ horas deste sistema), com `parcial` e um aviso
+    na tela, e o "previsto ÷ horas" só aparece em período sem dias de lá. Valor
+    digitado no Relatório continua valendo.
   - Panorama do Clube: com a lista importada, os meses antes da data da
     planilha ficam sem total de ativos (o início do contrato pode ser mais
-    antigo, mas quem saiu antes da planilha não está na lista).
+    antigo, mas quem saiu antes da planilha não está na lista). A conta devolve
+    a data (`panorama_base`, `panorama_planilha`) e o painel diz a partir de
+    quando o total é conhecido.
   - Contrato ativo com mensalidade em atraso aparece e é contado em
     "Inadimplentes" (`atrasado` na lista e na ficha); o "por mês" de Contratos
     soma só os Ativos.
@@ -530,15 +538,20 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   - Pagamento online dos importados (`ag_pag_config.importados_online`,
     desligado): enquanto o Agenda Serviço ainda cobra deles, quem veio da
     planilha não vê "Pagar" no site (aviso da mensalidade, botão do atraso e
-    link das mensagens do clube) nem recebe o link fixo de pagamento (do plano
-    ou do clube), no site ou nas mensagens. Liga em Configurações › Pagamentos
-    online › "Inclusive os assinantes que vieram do Agenda Serviço". Contratos
-    criados no painel ou vendidos no site não mudam.
+    link das mensagens do clube), não recebe o link fixo de pagamento (do plano
+    ou do clube), no site ou nas mensagens, não recebe as cobranças automáticas
+    do WhatsApp (Clube › Mensagens diz quantos ficam de fora: `importados`) e
+    não compra o plano de novo pelo sistema. O dono ainda pode gerar no painel o
+    link de uma cobrança. Liga em Configurações › Pagamentos online ›
+    "Inclusive os assinantes que vieram do Agenda Serviço". Contratos criados no
+    painel ou vendidos no site não mudam.
   Motivos da carga: `posicao`, `lote_aberto`, `ja_importado`, `lote`, `pessoas`,
   `esperado`, `nao_bateu` e, com a posição na parte, `pessoa`, `telefone`,
   `plano`, `valor`, `dia`, `desde`, `importado`, `cobranca`, `forma_pagamento`,
   `cobrancas`, `cobranca_externa`, `vencimento`, `status`,
-  `competencia_repetida`, `pago_em`, `antes_do_inicio`.
+  `competencia_repetida`, `pago_em`, `antes_do_inicio`. Fora da carga:
+  `pag_off` (site) e `importado_externo` (painel) na venda do plano para um
+  número da lista; `mexido` e `importados_online` no desfazer.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031 e 032 em 18/12/2026.
 

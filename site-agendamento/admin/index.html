@@ -1104,6 +1104,7 @@ const MOT={
   infinitepay_fora:'A InfinitePay não respondeu agora. Tente de novo em alguns minutos.',
   tentar_depois:'A InfinitePay não respondeu agora. Tente de novo em alguns minutos.',
   ja_assinante:'Esse número já é assinante do clube.',
+  importado_externo:'Esse número veio da lista do Agenda Serviço, que ainda cobra a mensalidade dele. Para vender o plano por aqui, ligue "Inclusive os assinantes que vieram do Agenda Serviço" em Configurações › Pagamentos online.',
   cobranca_externa:'Essa cobrança é feita pelo Agenda Serviço. Para cobrar pelo link, mude a cobrança do contrato para manual.',
   sem_cobranca:'Esse assinante não tem mensalidade em aberto.',
   limite:'Muitos links de pagamento em pouco tempo. Espere alguns minutos e tente de novo.',
@@ -2647,13 +2648,16 @@ function cardCobrancas(r){
 function cardUso(u,geral){
   /* tela geral: horas, atendimentos e valor-hora com as comandas do Agenda Serviço (igual ao Relatório); a ficha continua com o que é do assinante */
   const tot=geral&&u.minutos_total!=null, base=tot?num(u.valor_clube):num(u.recebido);
-  const vh=base>0?[brl(u.valor_hora),tot?'valor do clube ÷ horas (igual ao Relatório)':'recebido ÷ horas']:(num(u.valor_hora_previsto)>0?[brl(u.valor_hora_previsto),'previsto ÷ horas (nada recebido ainda)']:['—','sem horas no período']);
+  /* parcial: período com dias do Agenda Serviço para quem não vê Relatórios (só a parte lançada neste sistema) */
+  const parc=!tot&&!!u.parcial;
+  const vh=base>0?[brl(u.valor_hora),tot?'valor do clube ÷ horas (igual ao Relatório)':(parc?'lançado aqui ÷ horas daqui':'recebido ÷ horas')]:(num(u.valor_hora_previsto)>0?[brl(u.valor_hora_previsto),'previsto ÷ horas (nada recebido ainda)']:['—',parc?'período com dias do Agenda Serviço':(num(tot?u.minutos_total:u.minutos)>0?'nada recebido no período':'sem horas no período')]);
   const T=[['Horas de atendimento',hm(tot?u.minutos_total:u.minutos),'serviços do clube'],['Valor-hora',vh[0],vh[1]],['Atendimentos',(tot?u.atendimentos_total:u.atendimentos)||0,'do clube, já feitos']];
   if(geral) T.push(['Clientes atendidos',u.clientes||0,'assinantes diferentes'],['Frequência média',num(u.frequencia)?n1(u.frequencia)+'x':'—','visitas por cliente']);
-  T.push(['Retorno médio',u.retorno_dias!=null?'a cada '+n1(u.retorno_dias)+' dias':'—','entre uma visita e outra'],['Recebido',brl(u.recebido),'lançado no período'],['Previsto',brl(u.previsto),'cobranças do período']);
+  T.push(['Retorno médio',u.retorno_dias!=null?'a cada '+n1(u.retorno_dias)+' dias':'—','entre uma visita e outra'],['Recebido',brl(u.recebido),parc?'lançado fora dos dias do Agenda Serviço':'lançado no período'],['Previsto',brl(u.previsto),'cobranças do período']);
   if(geral&&u.marcados) T.push(['Ainda marcados',u.marcados,'atendimentos do clube no período']);
   const N=[];
   if(tot&&(num(u.agenda_servico)>0||num(u.coberto)>0)) N.push((num(u.agenda_servico)>0?'O valor do clube inclui '+brl(u.agenda_servico)+' do Agenda Serviço. ':'')+(num(u.coberto)>0?'O que foi lançado aqui em dias que vieram do Agenda Serviço ('+brl(u.coberto)+') já está no valor de lá e não soma de novo.':''));
+  if(parc) N.push('O período tem dias que vieram do Agenda Serviço: aqui aparece só o que foi lançado neste sistema fora desses dias.');
   if(tot&&num(u.minutos_total)>num(u.minutos)) N.push('Clientes, frequência e retorno contam só os horários marcados neste sistema: as comandas do Agenda Serviço não trazem o telefone do cliente.');
   return (geral?'<h3>Uso do clube</h3>':'')+'<div class="cbgrid">'+T.map(([k,v,s])=>'<div class="cbst"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>').join('')+'</div>'+(N.length?'<div class="hint">'+N.join(' ')+'</div>':'');
 }
@@ -2673,15 +2677,22 @@ function desenharPanorama(){
   if(CB.tabela){
     box.innerHTML='<div class="tbw"><table class="tb"><thead><tr><th>Mês</th><th class="n">Ativos</th><th class="n">Novos</th><th class="n">Encerrados</th><th class="n">Inadimpl.</th></tr></thead><tbody>'+
       P.slice().reverse().map(m=>{ const d=pd(m.mes); return '<tr><td>'+MES3[d.getMonth()]+'/'+String(d.getFullYear()).slice(2)+'</td><td class="n">'+(m.ativos==null?'—':m.ativos)+'</td><td class="n">'+m.novos+'</td><td class="n">'+m.encerrados+'</td><td class="n">'+m.inadimplentes+'</td></tr>'; }).join('')+
-      '</tbody></table></div><div class="hint">"—": antes da lista de assinantes ser importada o total não é conhecido.</div>';
+      '</tbody></table></div><div class="hint">'+esc(pnSemTotal(r))+'</div>';
     return;
   }
   box.innerHTML='<div class="pnt">Assinantes ativos</div><div class="pnc" id="pnA"></div>'+
     '<div class="pnt" style="margin-top:12px">Entradas e saídas</div><div class="leg">'+[['novos','Novos'],['encerrados','Encerrados'],['inadimplentes','Inadimplentes']].map(([k,t])=>'<span><i style="background:'+PN[k]+'"></i>'+t+'</span>').join('')+'</div><div class="pnc" id="pnB"></div>'+
     '<div class="hint">Novos: primeira cobrança no mês. Inadimplentes: cobrança manual vencida e não paga no fim do mês.</div>';
   const M=P.map(m=>m.mes);
-  grafLinhas($('#pnA'),M,[{nome:'Ativos',cor:PN.ativos,vals:P.map(m=>m.ativos)}],{h:150,fim:'valor',mr:100,vazio:'Aparece depois que a lista de assinantes for importada (Contratos → Importar lista).'});
+  grafLinhas($('#pnA'),M,[{nome:'Ativos',cor:PN.ativos,vals:P.map(m=>m.ativos)}],{h:150,fim:'valor',mr:100,vazio:pnSemTotal(r)});
+  if(P.some(m=>m.ativos==null)&&P.some(m=>m.ativos!=null)) $('#pnA').insertAdjacentHTML('afterend','<div class="hint">'+esc(pnSemTotal(r))+'</div>');
   grafLinhas($('#pnB'),M,[{nome:'Novos',cor:PN.novos,vals:P.map(m=>m.novos)},{nome:'Encerrados',cor:PN.encerrados,vals:P.map(m=>m.encerrados)},{nome:'Inadimplentes',cor:PN.inadimplentes,vals:P.map(m=>m.inadimplentes)}],{h:170,fim:'nome',mr:100});
+}
+/* meses sem total de ativos: antes da data da planilha do Agenda Serviço (ou do contrato mais antigo) */
+function pnSemTotal(r){
+  if(r&&r.panorama_planilha&&r.panorama_base) return 'O total de ativos só é conhecido a partir de '+ddmmyy(r.panorama_base)+', a data da planilha do Agenda Serviço.';
+  if(r&&r.panorama_base) return 'O total de ativos só é conhecido a partir de '+ddmmyy(r.panorama_base)+', o início do contrato mais antigo.';
+  return 'O total de ativos aparece quando houver contratos no Clube.';
 }
 function passoY(mx){ const raw=mx/4, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p; return Math.max(1,(f<=1?1:f<=2?2:f<=5?5:10)*p); }
 function grafLinhas(el,meses,series,o){
@@ -3148,7 +3159,8 @@ async function clubeMensagens(){
     '<div class="cmn"><input class="inp" id="'+id+'" type="number" min="1" max="'+max+'" inputmode="numeric" aria-label="Dias" value="'+(v>0?v:3)+'"'+dis+'><span>'+txt+'</span></div></div>';
   $('#cbC').innerHTML='<div id="cmBox" data-v="'+s+'">'+
     '<div class="card"><h3>WhatsApp automático</h3><div class="wast'+est[3]+'"><div class="tic k-'+est[1]+'">'+ico('wa')+'</div><div><b>'+est[0]+'</b><span>'+esc(est[2])+'</span></div></div>'+
-      '<div class="hint">O lembrete e as cobranças saem sozinhos para os <b>'+(A.manual||0)+'</b> assinante(s) com cobrança <b>Manual</b>.'+
+      '<div class="hint">O lembrete e as cobranças saem sozinhos para os <b>'+Math.max(0,(A.manual||0)-(A.importados||0))+'</b> assinante(s) com cobrança <b>Manual</b>.'+
+      (A.importados?' Os '+A.importados+' com cobrança Manual que vieram do Agenda Serviço não recebem enquanto ele ainda cobra (ligue em Configurações › Pagamentos online › Inclusive os assinantes que vieram do Agenda Serviço).':'')+
       (A.agenda_servico?' Os '+A.agenda_servico+' que pagam pelo Agenda Serviço continuam recebendo de lá.':'')+
       ' O aviso de cartão recusado vale para todos: você manda pelo botão na ficha do assinante.'+(r.hoje?' Hoje saíram '+r.hoje+' mensagem(ns) do clube.':'')+'</div>'+
       (ed&&(!w.conectado||!w.ligado||w.modo_teste)?'<div class="acts"><button class="btn sec sm" id="cmWa">'+ico('wa')+'Abrir WhatsApp automático</button></div>':'')+'</div>'+
@@ -5001,7 +5013,7 @@ async function abrirLinkPag(dados,info){
   if(!r||!r.ok||!r.url){
     const t=r&&r.motivo==='infinitepay'?(r.erro||MOT.infinitepay):(info.mot&&r&&info.mot[r.motivo])||msg(r);
     B.innerHTML='<div class="err" style="margin:4px 0 10px">'+esc(t)+'</div>'+
-      (r&&r.motivo==='pag_off'&&pode('config')?'<div class="acts"><button class="btn sec w" id="lpCfg">'+ico('cfg')+'Abrir Configurações</button></div>':'');
+      (r&&(r.motivo==='pag_off'||r.motivo==='importado_externo')&&pode('config')?'<div class="acts"><button class="btn sec w" id="lpCfg">'+ico('cfg')+'Abrir Configurações</button></div>':'');
     const c=$('#lpCfg',m.el);
     if(c) c.onclick=()=>{ MODAIS.slice().forEach(x=>x.fechar()); if(rotaAtual==='config') refazer('config'); else location.hash='#config';
       setTimeout(()=>{ const k=$('#cardPag'); if(k) k.scrollIntoView({behavior:'smooth',block:'start'}); },350); };
@@ -5062,9 +5074,9 @@ async function cardPag(){
     '<div class="cfgsub">No site de agendamento</div>'+
     '<label class="chk"><input type="checkbox" id="pgM"'+(r.ao_marcar?' checked':'')+'> Depois de marcar, perguntar "Quer deixar pago?"</label>'+
     '<label class="chk"><input type="checkbox" id="pgR"'+(r.atraso_online?' checked':'')+'> Assinante paga a mensalidade em aberto pelo site</label>'+
-    '<div class="hint">Vale para os contratos com cobrança <b>manual</b> ('+(r.assinantes_manual||0)+' hoje). Os cobrados pelo Agenda Serviço continuam lá. O aviso de cobrança do WhatsApp passa a mandar o link do site.</div>'+
+    '<div class="hint">Vale para os contratos com cobrança <b>manual</b> ('+(r.importados_online?(r.assinantes_manual||0):Math.max(0,(r.assinantes_manual||0)-(r.assinantes_importados||0)))+' hoje'+(!r.importados_online&&r.assinantes_importados?'; os '+r.assinantes_importados+' que vieram do Agenda Serviço, só com a opção abaixo ligada':'')+'). Os cobrados pelo Agenda Serviço continuam lá. O aviso de cobrança do WhatsApp passa a mandar o link do site.</div>'+
     '<label class="chk"><input type="checkbox" id="pgI"'+(r.importados_online?' checked':'')+'> Inclusive os assinantes que vieram do Agenda Serviço</label>'+
-    '<div class="hint">Deixe desligado enquanto o Agenda Serviço ainda cobra a mensalidade deles ('+(r.assinantes_importados||0)+' hoje), para ninguém pagar duas vezes. Desligado, eles não recebem link de pagamento da mensalidade: nem no site, nem nas mensagens.</div>'+
+    '<div class="hint">Deixe desligado enquanto o Agenda Serviço ainda cobra a mensalidade deles ('+(r.assinantes_importados||0)+' hoje), para ninguém pagar duas vezes. Desligado, eles não recebem link de pagamento da mensalidade (nem no site, nem nas mensagens), não recebem as cobranças automáticas do WhatsApp e não compram o plano de novo pelo sistema. Ligue só quando o Agenda Serviço parar de cobrar.</div>'+
     '<label class="chk"><input type="checkbox" id="pgV"'+(r.venda_site?' checked':'')+'> Vender assinatura do clube no site</label>'+
     '<div class="hint">Mostra os planos ativos "Para todos" que custam pelo menos R$ 1,00 ('+(r.planos_site||0)+' hoje). O cliente paga o 1º mês e já entra no clube, com cobrança manual.</div>'+
     '<div class="cfgsub">Quem paga a taxa do cartão</div>'+

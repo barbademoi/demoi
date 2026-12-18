@@ -1416,6 +1416,30 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const card = (await (await page.$('#pgB')).evaluateHandle(e => e.closest('.card'))).asElement();
         await card.scrollIntoViewIfNeeded(); await espera(200); await card.screenshot({ path: OUT + 'admin-config-pagamentos.png' });
       });
+      await passo('lista do Agenda Serviço: Pagamentos online e Mensagens do clube dizem quantos ficam de fora enquanto ele cobra', async () => {
+        // 2 contratos de mentira, com cobrança manual, vindos de uma "lista" do Agenda Serviço
+        const L = (await q("insert into ag_imp_assin_lotes(barbearia_id, arquivo, posicao) values ('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', 'Teste painel 033', current_date) returning id"))[0].id;
+        try {
+          await q(`insert into ag_assinantes(barbearia_id, nome, telefone, telefone_chave, plano, valor, dia_vencimento, desde, status, excluido,
+                     recorrencia, cobranca, importado, imp_lote, imp_em)
+                   select '60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', 'Teste Lista ' || x, '(11) 90000-07' || x, ag_chave('(11) 90000-07' || x), 'Clube', 80, 10,
+                          current_date, 'ativo', false, 'mensal', 'manual', true, $1, now()
+                     from unnest(array['80', '81']) x`, [L]);
+          const man = (await q("select count(*)::int n from ag_assinantes where not excluido and cobranca = 'manual' and status in ('ativo','inadimplente')"))[0].n;
+          await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb');
+          await page.goto(HOST + '#config'); await page.waitForSelector('#pgB #pgI');
+          const t = (await page.textContent('#pgB')).replace(/\s+/g, ' ');
+          if (!t.includes('(' + (man - 2) + ' hoje; os 2 que vieram do Agenda Serviço, só com a opção abaixo ligada)')) throw new Error('assinante paga pelo site: ' + t.slice(0, 700));
+          if (!t.includes('cobra a mensalidade deles (2 hoje)') || !t.includes('não recebem as cobranças automáticas do WhatsApp e não compram o plano de novo pelo sistema')) throw new Error('inclusive quem veio de lá: ' + t.slice(0, 900));
+          await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs'); await page.click('#cbTabs [data-a="msgs"]');
+          await page.waitForSelector('#cmBox .cmsg[data-t="clube_recusa"]');
+          const h = (await page.textContent('#cmBox .card .hint')).replace(/\s+/g, ' ');
+          if (!h.startsWith('O lembrete e as cobranças saem sozinhos para os ' + (man - 2) + ' assinante(s) com cobrança Manual. Os 2 com cobrança Manual que vieram do Agenda Serviço não recebem enquanto ele ainda cobra')) throw new Error('mensagens do clube: ' + h);
+        } finally {
+          await q('delete from ag_assinantes where imp_lote = $1', [L]);
+          await q('delete from ag_imp_assin_lotes where id = $1', [L]);
+        }
+      });
       await passo('pagamentos online: quem paga a taxa e a chave de API (o painel só mostra o final da chave)', async () => {
         await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb');
         await page.goto(HOST + '#config'); await page.waitForSelector('#pgB #pgFc');
