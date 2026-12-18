@@ -248,7 +248,7 @@ insert into vc_r values ('f1', tt('assinante_fones_salvar', jsonb_build_object('
                              jsonb_build_object('nome', 'Lia Filha', 'telefone', '11900000508')))));
 select chk('telefones: o plano do Paulo ganha os celulares do Pedro e da Lia, cada um com o nome',
   vok('f1') and (vr('f1')->>'fones')::int = 2
-  and (select array_agg(nome order by nome) from ag_assinante_fones f join ag_assinantes a on a.id = f.assinante_id
+  and (select array_agg(f.nome order by f.nome) from ag_assinante_fones f join ag_assinantes a on a.id = f.assinante_id
         where a.telefone_chave = ag_chave('11900000505')) = array['Lia Filha', 'Pedro Filho']
   and ag_titular(vb(), ag_chave('11900000507')) = ag_chave('11900000505')
   and ag_titular(vb(), ag_chave('11900000505')) = ag_chave('11900000505')

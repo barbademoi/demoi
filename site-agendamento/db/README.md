@@ -368,7 +368,14 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   (`ag_imp_mes_criar` e `ag_imp_linhas`, fechadas para o público; recusa mês
   repetido com `ja_importado`, a não ser com `substituir`, e linha fora do mês).
   O PDF é lido fora do banco e as somas são conferidas com a página 1 antes de
-  gravar; os PDFs e as linhas com nomes de clientes não vão para o Git. Profissional
+  gravar; os PDFs e as linhas com nomes de clientes não vão para o Git. Para não
+  colar as linhas num editor de SQL, a carga também pode ir pela internet:
+  `ag_imp_chave_nova` (fechada; recebe só o sha256 de uma chave de uso único,
+  que vale de 1 a 120 minutos, padrão 30) e `ag_imp_carga` (a única função
+  pública da 031: sem chave válida responde `chave` e não faz nada; com ela
+  chama o mês, as linhas ou `fim`, que apaga a chave). Tabela fechada
+  `ag_imp_chave` (uma linha por barbearia, só o hash). Programa:
+  `../ferramentas/importar-agenda-servico/enviar.py`. Profissional
   do relatório é ligado ao do sistema pelo nome ou apelido, sem acento; quem não
   existe no sistema fica sem ligação. Clube = linha de "assinatura" ou serviço do
   clube a R$ 0,00. Painel › Relatório › "Histórico do Agenda Serviço"
@@ -378,7 +385,8 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   avulso, dias trabalhados, média por dia); dias da semana; serviços e produtos
   mais vendidos; busca por cliente, serviço ou produto (no mês ou em todos, até
   300 linhas); copiar resumo, baixar planilha (CSV) e comparar os meses.
-  Motivos: `busca_curta`, `mes`, `nao_encontrado`, `permissao`.
+  Motivos: `busca_curta`, `mes`, `nao_encontrado`, `permissao` (painel); `chave`,
+  `acao`, `barbearia`, `periodo`, `resumo`, `ja_importado`, `linha_fora_do_mes` (carga).
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026.
 
@@ -539,21 +547,22 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 030 e roda:
-1494 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 031 e roda:
+1536 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
 pagamentos online, quem paga a taxa do cartão, "Meus horários" do cliente,
 notificações no celular, profissionais, vagas a mais, crédito, a receber, um
 serviço do clube por horário, ordem dos serviços, várias vagas de uma vez,
-mensagens do clube, cartão recusado, promoções, fotos dos serviços e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
+mensagens do clube, cartão recusado, promoções, fotos dos serviços, histórico importado do Agenda
+Serviço com a carga por chave de uso único e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
 `teste_ag_pagamento.mjs`), 38 da função `ag-push` (com um serviço de push de
 mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
 conferida, `teste_ag_push.mjs`), 22 da função `ag-foto` (`teste_ag_foto.mjs`),
-24 do receptor `sw.js` (`teste_sw.mjs`), 135
+24 do receptor `sw.js` (`teste_sw.mjs`), 137
 passos do painel no navegador (o navegador de mentira simula a inscrição) e 50
-do site (17/12/2026, depois da 030: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+do site (17/12/2026, depois da 031: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em

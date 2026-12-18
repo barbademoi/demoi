@@ -24,7 +24,8 @@ create or replace function ovordem() returns text language sql as
 $$ select string_agg(nome, ' | ' order by ordem, nome) from ag_servicos where barbearia_id = ovb() $$;
 -- os números da ordem são 1, 2, 3... sem buraco (outros testes criam serviços a mais, que vão para o fim)
 create or replace function ovnums_ok() returns boolean language sql as
-$$ select array_agg(ordem order by ordem) = (select array_agg(g order by g) from generate_series(1, count(*)::int) g)
+$$ select coalesce(array_agg(ordem order by ordem), '{}') =
+          array(select generate_series(1, (select count(*)::int from ag_servicos where barbearia_id = ovb())))
      from ag_servicos where barbearia_id = ovb() $$;
 create or replace function ovids(p text[]) returns jsonb language sql as
 $$ select jsonb_agg(ovserv(n) order by o) from unnest(p) with ordinality u(n, o) $$;

@@ -12,7 +12,8 @@
 --     cliente, serviço ou produto.
 --   · Quem vê: quem tem "Relatórios" (os números da casa). Apagar um mês: só o dono.
 --   · A carga é feita por fora do painel (ag_imp_mes_criar e ag_imp_linhas,
---     fechadas para o público): o PDF é lido fora do banco e as somas são
+--     fechadas para o público, ou ag_imp_carga com uma chave de uso único que
+--     vale poucos minutos): o PDF é lido fora do banco e as somas são
 --     conferidas com a página 1 antes de gravar.
 --
 -- Só mexe no que é do sistema novo (ag_*). Pode rodar de novo.
@@ -218,6 +219,52 @@ begin
   select coalesce(sum((e->>'valor')::numeric), 0) into v_vs from jsonb_array_elements(v_s) e;
   select coalesce(sum((e->>'valor')::numeric), 0) into v_vp from jsonb_array_elements(v_p) e;
   return jsonb_build_object('ok', true, 'servicos', v_ns, 'produtos', v_np, 'valor_servicos', v_vs, 'valor_produtos', v_vp);
+end; $$;
+
+-- ---------------------------------------------------------------------------- carga pela internet
+-- Para gravar um mês sem colar as linhas (com nomes de clientes) num editor de SQL: quem cuida do
+-- banco cria uma chave de uso único (ag_imp_chave_nova, que só recebe o sha256 da chave e não é
+-- pública), e o programa de carga manda as partes para ag_imp_carga pela chave pública do site.
+-- A chave vale poucos minutos (padrão 30, no máximo 120), serve só para a barbearia dela e é
+-- apagada com a ação 'fim'. Sem chave válida, ag_imp_carga não faz nada.
+create table if not exists ag_imp_chave(
+  barbearia_id uuid primary key,
+  chave_hash text not null,
+  expira_em timestamptz not null
+);
+alter table ag_imp_chave enable row level security;
+revoke all on ag_imp_chave from public, anon, authenticated;
+
+create or replace function ag_imp_chave_nova(b uuid, p_hash text, p_minutos int default 30) returns jsonb
+language plpgsql set search_path = public as $$
+declare v_exp timestamptz := now() + make_interval(mins => least(greatest(coalesce(p_minutos, 30), 1), 120));
+begin
+  if b is null or not exists(select 1 from ag_config c where c.barbearia_id = b) then
+    return jsonb_build_object('ok', false, 'motivo', 'barbearia'); end if;
+  if coalesce(p_hash, '') !~ '^[0-9a-f]{64}$' then
+    return jsonb_build_object('ok', false, 'motivo', 'chave'); end if;
+  insert into ag_imp_chave(barbearia_id, chave_hash, expira_em) values (b, p_hash, v_exp)
+  on conflict (barbearia_id) do update set chave_hash = excluded.chave_hash, expira_em = excluded.expira_em;
+  return jsonb_build_object('ok', true, 'expira_em', v_exp);
+end; $$;
+
+create or replace function ag_imp_carga(p_barbearia uuid, p_chave text, p_acao text, d jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare k ag_imp_chave;
+begin
+  select * into k from ag_imp_chave where barbearia_id = p_barbearia;
+  if k.barbearia_id is null or k.expira_em <= now() or coalesce(length(p_chave), 0) < 32
+     or k.chave_hash <> encode(sha256(convert_to(p_chave, 'UTF8')), 'hex') then
+    return jsonb_build_object('ok', false, 'motivo', 'chave');
+  end if;
+  case p_acao
+    when 'mes'    then return ag_imp_mes_criar(p_barbearia, coalesce(d, '{}'::jsonb));
+    when 'linhas' then return ag_imp_linhas(p_barbearia, coalesce(d, '{}'::jsonb));
+    when 'fim'    then
+      delete from ag_imp_chave where barbearia_id = p_barbearia;
+      return jsonb_build_object('ok', true);
+    else return jsonb_build_object('ok', false, 'motivo', 'acao');
+  end case;
 end; $$;
 
 -- ---------------------------------------------------------------------------- painel
@@ -520,3 +567,7 @@ revoke all on function ag_x_imp_meses(uuid, jsonb) from public, anon, authentica
 revoke all on function ag_x_imp_mes(uuid, jsonb) from public, anon, authenticated;
 revoke all on function ag_x_imp_busca(uuid, jsonb) from public, anon, authenticated;
 revoke all on function ag_x_imp_apagar(uuid, jsonb) from public, anon, authenticated;
+revoke all on function ag_imp_chave_nova(uuid, text, int) from public, anon, authenticated;
+-- a única pública: sem uma chave válida (criada por dentro do banco) ela só responde "chave"
+revoke all on function ag_imp_carga(uuid, text, text, jsonb) from public;
+grant execute on function ag_imp_carga(uuid, text, text, jsonb) to anon, authenticated;

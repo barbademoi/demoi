@@ -27,8 +27,20 @@ trabalho separada:
    Gera `01_mes.sql` (cria o mês e devolve o `mes_id`), `02_linhas_NN.sql` (as
    linhas, em partes) e `conferencia.json` (o que tem que bater depois).
    `--substituir` troca um mês que já foi importado.
-4. Gravar: rodar `01_mes.sql`, pegar o `mes_id` e rodar cada `02_linhas_NN.sql`
-   trocando o texto `MES_ID` por ele.
+4. Gravar, sem colar as linhas num editor de SQL (os nomes dos clientes vão
+   direto para o banco):
+   - crie uma chave de 64 letras e números num arquivo só seu, por exemplo
+     `openssl rand -hex 32 > chave.txt` (com permissão só para você);
+   - grave no banco só o sha256 dela (sem a quebra de linha), por dentro do banco:
+     `select ag_imp_chave_nova('<barbearia>', '<sha256>', 30);` (vale 30 minutos,
+     no máximo 120);
+   - mande cada mês:
+     `python3 -I enviar.py mes.json --url https://<projeto>.supabase.co --chave-publica <chave pública do site> --chave chave.txt`
+     e, no último mês, acrescente `--fim` para apagar a chave.
+   O `enviar.py` para no primeiro erro e confere as contagens e as somas que o
+   banco devolve. Se parar no meio, rode o mesmo mês de novo com `--substituir`.
+   Outro jeito (só por dentro do banco): rodar `01_mes.sql`, pegar o `mes_id` e
+   rodar cada `02_linhas_NN.sql` trocando o texto `MES_ID` por ele.
 5. Conferir no banco: linhas, somas e a coluna "Total" do mês têm que bater com
    o `conferencia.json`.
 

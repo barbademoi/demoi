@@ -2,7 +2,8 @@
 -- ===== notificações do painel + remarcar (arrastar) + fila com dia =====
 -- Cada passo é uma transação separada, como acontece no site e no painel de verdade.
 truncate res;
-truncate ag_notificacoes;
+-- cascade: a fila de push (021) aponta para os avisos
+truncate ag_notificacoes cascade;
 create or replace function quinta() returns date language sql as
 $$ select ag_hoje() + 7 + ((4 - extract(dow from ag_hoje())::int + 7) % 7) $$;
 create or replace function bid(n text) returns uuid language sql as $$ select id from ag_barbeiros where nome = n $$;

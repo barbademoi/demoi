@@ -200,17 +200,28 @@ delete from ag_usuarios where id = (imr('u1')->>'id')::uuid;
 
 -- ---------------------------------------------------------------- 6) segurança: fechado para o site e para quem não está logado
 select chk('as tabelas do histórico ficam fechadas (RLS ligado e sem acesso para anon e authenticated)',
-  (select bool_and(c.relrowsecurity) from pg_class c where c.relname in ('ag_imp_meses', 'ag_imp_resumo', 'ag_imp_formas', 'ag_imp_servicos', 'ag_imp_produtos')
-     and c.relnamespace = 'public'::regnamespace)
-  and not exists(select 1 from unnest(array['ag_imp_meses', 'ag_imp_resumo', 'ag_imp_formas', 'ag_imp_servicos', 'ag_imp_produtos']) t,
+  (select count(*) filter (where c.relrowsecurity) from pg_class c
+    where c.relname in ('ag_imp_meses', 'ag_imp_resumo', 'ag_imp_formas', 'ag_imp_servicos', 'ag_imp_produtos', 'ag_imp_chave')
+      and c.relnamespace = 'public'::regnamespace) = 6
+  and not exists(select 1 from unnest(array['ag_imp_meses', 'ag_imp_resumo', 'ag_imp_formas', 'ag_imp_servicos', 'ag_imp_produtos', 'ag_imp_chave']) t,
                    unnest(array['anon', 'authenticated']) r
                   where has_table_privilege(r, 'public.' || t, 'select') or has_table_privilege(r, 'public.' || t, 'insert')
                      or has_table_privilege(r, 'public.' || t, 'delete')));
 select chk('as funções do histórico não podem ser chamadas pelo site (anon) nem por authenticated',
   not exists(select 1 from unnest(array['ag_imp_mes_criar(uuid,jsonb)', 'ag_imp_linhas(uuid,jsonb)', 'ag_x_imp_meses(uuid,jsonb)',
                    'ag_x_imp_mes(uuid,jsonb)', 'ag_x_imp_busca(uuid,jsonb)', 'ag_x_imp_apagar(uuid,jsonb)', 'ag_imp_norm(text)',
-                   'ag_imp_mes_de(text)', 'ag_imp_barbeiro(uuid,text)']) f, unnest(array['anon', 'authenticated']) r
+                   'ag_imp_mes_de(text)', 'ag_imp_barbeiro(uuid,text)', 'ag_imp_chave_nova(uuid,text,integer)']) f,
+                   unnest(array['anon', 'authenticated']) r
               where has_function_privilege(r, f, 'execute')));
+select chk('a carga pela internet (ag_imp_carga) é a única pública, roda como dono do banco e não é aberta para "public"',
+  has_function_privilege('anon', 'ag_imp_carga(uuid,text,text,jsonb)', 'execute')
+  and has_function_privilege('authenticated', 'ag_imp_carga(uuid,text,text,jsonb)', 'execute')
+  and (select p.prosecdef from pg_proc p where p.oid = 'ag_imp_carga(uuid,text,text,jsonb)'::regprocedure)
+  and not exists(select 1 from pg_proc p, aclexplode(p.proacl) a
+                  where p.oid = 'ag_imp_carga(uuid,text,text,jsonb)'::regprocedure and a.grantee = 0)
+  and (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
+         and (p.proname like 'ag_imp_%' or p.proname like 'ag_x_imp_%')
+         and has_function_privilege('anon', p.oid, 'execute')) = 1);
 select chk('as funções do histórico têm search_path fixo',
   not exists(select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
               and (p.proname like 'ag_imp_%' or p.proname like 'ag_x_imp_%')
@@ -237,9 +248,66 @@ insert into im_r values ('d3', tt('imp_meses'));
 select chk('apagar de novo: não encontrado; a lista de meses fica vazia',
   immot('d2') = 'nao_encontrado' and imok('d3') and imr('d3')->'meses' = '[]'::jsonb, jsonb_build_array(imr('d2'), imr('d3')));
 
+-- ---------------------------------------------------------------- 8) carga pela internet com chave de uso único
+-- chaves de mentira (64 letras); o banco só guarda o sha256 da chave
+select repeat('ab12', 16) as im_k1, repeat('cd34', 16) as im_k2, im_cab()::text as im_cabtxt,
+       encode(sha256(convert_to(repeat('ab12', 16), 'UTF8')), 'hex') as im_h1 \gset
+insert into im_r values ('k0', ag_imp_carga(imb(), :'im_k1', 'mes', im_cab()));
+insert into im_r values ('k1', ag_imp_chave_nova(imb(), 'nao-e-um-hash'));
+insert into im_r values ('k2', ag_imp_chave_nova('00000000-0000-4000-8000-000000000031', :'im_h1'));
+insert into im_r values ('k3', ag_imp_chave_nova(imb(), :'im_h1', 999));
+select chk('chave: sem chave criada nada é gravado; hash inválido e barbearia que não existe são recusados; vale no máximo 120 min',
+  immot('k0') = 'chave' and immot('k1') = 'chave' and immot('k2') = 'barbearia' and imok('k3')
+  and (select expira_em from ag_imp_chave where barbearia_id = imb()) between now() + interval '119 minutes' and now() + interval '121 minutes'
+  and (select chave_hash from ag_imp_chave where barbearia_id = imb()) = :'im_h1'
+  and not exists(select 1 from ag_imp_meses), jsonb_build_array(imr('k0'), imr('k1'), imr('k2'), imr('k3')));
+insert into im_r values ('k4', ag_imp_chave_nova(imb(), :'im_h1'));
+set role anon;
+select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'im_k2', 'mes', :'im_cabtxt'::jsonb)::text as im_a1,
+       ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', left(:'im_k1', 20), 'mes', :'im_cabtxt'::jsonb)::text as im_a2,
+       ag_imp_carga('00000000-0000-4000-8000-000000000031', :'im_k1', 'mes', :'im_cabtxt'::jsonb)::text as im_a3,
+       ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'im_k1', 'apagar', '{}')::text as im_a4 \gset
+select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'im_k1', 'mes', :'im_cabtxt'::jsonb)::text as im_a5 \gset
+reset role;
+select chk('chave: pelo site (anon), chave errada, curta ou de outra barbearia e ação desconhecida não fazem nada; a certa cria o mês',
+  (:'im_a1'::jsonb)->>'motivo' = 'chave' and (:'im_a2'::jsonb)->>'motivo' = 'chave' and (:'im_a3'::jsonb)->>'motivo' = 'chave'
+  and (:'im_a4'::jsonb)->>'motivo' = 'acao' and coalesce(((:'im_a5'::jsonb)->>'ok')::boolean, false)
+  and (select count(*) from ag_imp_meses) = 1 and (select count(*) from ag_imp_resumo) = 3,
+  jsonb_build_array(:'im_a1'::jsonb, :'im_a2'::jsonb, :'im_a3'::jsonb, :'im_a4'::jsonb, :'im_a5'::jsonb));
+select jsonb_build_object('mes_id', (:'im_a5'::jsonb)->>'mes_id',
+  'servicos', jsonb_build_array(im_s('2026-08-03', '09:00', 'Caíque', '-CORTE DE CABELO', '45.00', false, 'Pix', 'Cliente Teste Oito'),
+                                im_s('2026-08-04', '10:00', 'Zé', 'CABELO CLUBE', '0', true, '', 'Cliente Teste Nove')),
+  'produtos', jsonb_build_array(jsonb_build_object('data', '2026-08-04', 'profissional', 'Zé', 'produto', 'POMADA', 'qtd', 1,
+                                                   'valor', '30.00', 'cliente', 'Cliente Teste Nove')))::text as im_lin \gset
+set role anon;
+select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'im_k1', 'linhas', :'im_lin'::jsonb)::text as im_a6 \gset
+select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'im_k1', 'mes', :'im_cabtxt'::jsonb)::text as im_a7 \gset
+select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'im_k1', 'fim')::text as im_a8 \gset
+select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'im_k1', 'linhas', :'im_lin'::jsonb)::text as im_a9 \gset
+reset role;
+insert into im_r values ('k5', tt('imp_mes', '{"mes":"2026-08"}'));
+select chk('chave: grava as linhas, recusa o mesmo mês de novo e, depois do "fim", a chave some e não vale mais',
+  coalesce(((:'im_a6'::jsonb)->>'ok')::boolean, false) and ((:'im_a6'::jsonb)->>'servicos')::int = 2
+  and ((:'im_a6'::jsonb)->>'produtos')::int = 1 and (:'im_a7'::jsonb)->>'motivo' = 'ja_importado'
+  and coalesce(((:'im_a8'::jsonb)->>'ok')::boolean, false) and (:'im_a9'::jsonb)->>'motivo' = 'chave'
+  and not exists(select 1 from ag_imp_chave) and (select count(*) from ag_imp_servicos) = 2 and (select count(*) from ag_imp_produtos) = 1
+  and imok('k5') and (imr('k5')->'contagem'->>'atendimentos')::int = 2,
+  jsonb_build_array(:'im_a6'::jsonb, :'im_a7'::jsonb, :'im_a8'::jsonb, :'im_a9'::jsonb, imr('k5')->'contagem'));
+insert into im_r values ('k6', ag_imp_chave_nova(imb(), :'im_h1'));
+update ag_imp_chave set expira_em = now() - interval '1 second' where barbearia_id = imb();
+set role anon;
+select ag_imp_carga('60cd4fbd-dc1b-45ba-97d1-052cb6c191c7', :'im_k1', 'fim')::text as im_a10 \gset
+reset role;
+insert into im_r values ('k7', tt('imp_apagar', '{"mes":"2026-08"}'));
+delete from ag_imp_chave where barbearia_id = imb();
+select chk('chave vencida não vale (nem para o "fim"); o mês da carga é apagado pelo dono',
+  imok('k6') and (:'im_a10'::jsonb)->>'motivo' = 'chave' and imok('k7') and not exists(select 1 from ag_imp_meses),
+  jsonb_build_array(imr('k6'), :'im_a10'::jsonb, imr('k7')));
+
 -- ---------------------------------------------------------------- limpeza
-select chk('limpeza: nada do teste ficou (histórico vazio, acesso da Rita apagado) e o resto do sistema não mudou',
-  not exists(select 1 from ag_imp_meses) and not exists(select 1 from ag_usuarios where login = 'rita.imp')
+select chk('limpeza: nada do teste ficou (histórico vazio, sem chave, acesso da Rita apagado) e o resto do sistema não mudou',
+  not exists(select 1 from ag_imp_meses) and not exists(select 1 from ag_imp_chave)
+  and not exists(select 1 from ag_usuarios where login = 'rita.imp')
   and im_fora() = imr('fora0'));
 
 select case when ok then 'PASS' else 'FAIL' end || ' ' || label || coalesce(case when not ok then '  => '||info end,'') from res order by n;
