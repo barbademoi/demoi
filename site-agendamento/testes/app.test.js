@@ -33,7 +33,10 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
   await q('update ag_barbeiros set site=false where id=$1', [SAULO]);
   await q("insert into ag_bloqueios(barbearia_id,barbeiro_id,data,inicio,fim,motivo) select $1,$2,ag_hoje()+g,'00:00','23:59','Folga' from generate_series(0,1) g", [B, CAIQUE]);
   await q("insert into ag_bloqueios(barbearia_id,barbeiro_id,data,inicio,fim,motivo) select $1,$2,ag_hoje()+g,'00:00','23:59','Folga' from generate_series(0,20) g", [B, RANGEL]);
-  const HOJE = (await q("select ag_hoje()::text d"))[0].d, D2 = (await q("select (ag_hoje()+2)::text d"))[0].d;
+  const HOJE = (await q("select ag_hoje()::text d"))[0].d;
+  // D2 = 1º dia depois da folga do Caique em que ele trabalha (domingo é fechado: numa sexta, D2 é a segunda)
+  const D2 = (await q(`select min(d)::date::text d from generate_series(ag_hoje() + 2, ag_hoje() + 9, interval '1 day') d
+                        where exists (select 1 from ag_horarios h where h.barbeiro_id = $1 and h.dow = extract(dow from d)::int)`, [CAIQUE]))[0].d;
 
   const browser = await chromium.launch();
   const DPR = +(process.env.DPR || 1);
@@ -271,7 +274,8 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
 
   await abrir();
   await passo('hoje sem vaga com ninguém (como à noite): o aviso oferece outro profissional no próximo dia com horário', async () => {
-    const [bl] = await q("insert into ag_bloqueios(barbearia_id,barbeiro_id,data,inicio,fim,motivo) values($1,$2,ag_hoje(),'00:00','23:59','Teste noite') returning id", [B, DAVI]);
+    // como à noite: hoje ninguém tem horário (todos bloqueados hoje), a qualquer hora em que o teste rodar
+    const bls = await q("insert into ag_bloqueios(barbearia_id,barbeiro_id,data,inicio,fim,motivo) select $1, id, ag_hoje(), '00:00', '23:59', 'Teste noite' from ag_barbeiros where barbearia_id = $1 returning id", [B]);
     try {
       await page.fill('#tel', '35999990205'); await continuar(); await naTela('scrServico');
       await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
@@ -286,7 +290,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
       await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
       await page.waitForSelector('#horarios .hr', { timeout: 12000 });
       const sel = await page.$eval('#dias .dia.sel', e => e.dataset.d); if (!(sel > HOJE)) throw new Error('abriu em ' + sel);
-    } finally { await q('delete from ag_bloqueios where id=$1', [bl.id]); }
+    } finally { await q('delete from ag_bloqueios where id = any($1::uuid[])', [bls.map(x => x.id)]); }
   });
   await page.close();
 

@@ -81,6 +81,9 @@ def main():
     mes_id = r["mes_id"]
     print(f"mês {cab['mes']} criado ({r.get('profissionais')} profissionais na página 1, "
           f"sem cadastro: {len(r.get('sem_cadastro') or [])}) em {seg:.1f}s")
+    if r.get("estava_na_agenda"):
+        print(f"  atenção: este mês estava na agenda; as comandas dele saíram de lá. "
+              f"Depois da carga, use \"Levar de novo\" no painel (Histórico do Agenda Serviço).")
 
     serv, prod = mc.linhas(d)
     tot = {"servicos": 0, "produtos": 0, "valor_servicos": 0, "valor_produtos": 0}

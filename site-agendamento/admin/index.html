@@ -193,6 +193,37 @@ table.tb tr.tot td{font-weight:900;border-top:1px solid var(--linha2)}
 .kpis.largo{grid-template-columns:repeat(auto-fill,minmax(196px,1fr))}
 @media (max-width:520px){.kpis.largo{grid-template-columns:1fr 1fr}.kpis.largo .kpi{padding:12px}.kpis.largo .kpi .v{font-size:19.5px}}
 .ikv .kv>span:last-child{white-space:nowrap}
+/* 032: comandas do Agenda Serviço (aba Comandas do histórico, caixa "Comandas na agenda" e comanda só para consulta) */
+.impbx{display:flex;align-items:center;gap:11px;margin:12px 0 4px;padding:12px 13px;border-radius:14px;background:#1A1C4D;border:1px solid #4A4FE0;color:#D9DBFF}
+.impbx>svg.i{width:20px;height:20px;flex:0 0 auto}
+.impbx .ct{flex:1;min-width:0}
+.impbx b{display:block;font-size:14px;font-weight:900;color:#fff}
+.impbx span{display:block;font-size:12.5px;margin-top:2px;line-height:1.4}
+.icagt{display:flex;gap:10px;align-items:flex-start;margin:0;font-size:14px;line-height:1.5;color:var(--txt2)}
+.icagt>svg.i{width:20px;height:20px;flex:0 0 auto;margin-top:1px;color:var(--txt3)}
+.icag.on .icagt>svg.i{color:var(--ok-hi)}
+.icagt b{color:var(--txt)}
+.icagl{margin:10px 0 0;padding-left:20px;font-size:13px;line-height:1.5;color:var(--txt2)}
+.icagl li{margin:4px 0}
+.icagl b{color:var(--txt)}
+.icaga{margin:12px 0 0}
+.dbar .dlab select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.ibar .pill svg.i{width:14px;height:14px}
+.icps{padding-top:0}
+.icps .pill small{font-weight:850;opacity:.75}
+.icver{margin:0 0 12px}
+.card h3 .icnt{margin-left:auto;font-size:11.5px;font-weight:800;letter-spacing:.04em;color:var(--txt2);white-space:nowrap}
+.card h3 .tag{margin:0}
+.icm{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--linha)}
+.icm:last-child{border-bottom:0}
+.ich{flex:0 0 50px;font-weight:900;font-size:14px;padding-top:1px;color:var(--txt)}
+.ich svg.i{width:18px;height:18px;color:var(--txt3)}
+.icm .mn{flex:1;min-width:0}
+.icm .t1{font-weight:750;font-size:14.5px;overflow-wrap:anywhere}
+.icm .t2{font-size:12.5px;color:var(--txt2);margin-top:2px;line-height:1.45}
+.icm .rt{text-align:right;font-weight:850;font-size:14px;white-space:nowrap}
+.icm .rt small{display:block;font-size:11.5px;font-weight:700;color:var(--txt3);margin-top:2px}
+.icvs{margin:12px 0 2px}
 /* tabelas largas do histórico: o nome fica parado na esquerda quando a tabela rola para o lado */
 .card table.ifx tr>*:first-child,.card table.ifx tr:hover>*:first-child{position:sticky;left:0;z-index:1;background:var(--surf)}
 .muted{color:var(--txt2)}
@@ -815,6 +846,8 @@ html.claro .arec,html.claro .rcsum{background:#FFF3D6;border-color:#E7A93A;color
 html.claro .arec b,html.claro .rcsum b{color:#3D2700}
 html.claro .credbx,html.claro .rcsum.cred{background:#E3F7EB;border-color:#5CC98B;color:#0B5A2E}
 html.claro .credbx b,html.claro .rcsum.cred b{color:#063D1F}
+html.claro .impbx{background:#ECEDFF;border-color:#A8ABF5;color:#262A8C}
+html.claro .impbx b{color:#151862}
 html.claro .chk.rec{color:#7A4D00}
 html.claro .icobtn.wax{background:#FFE4E6;border-color:#F3B1B5;color:#C8161E}
 html.claro .icobtn.wax:hover{background:#FFD0D4;color:#8E0E14}
@@ -1009,6 +1042,8 @@ const MOT={
   status:'Esse agendamento mudou. Atualize a agenda.',
   concluido:'Atendimento já finalizado. Use "Desfazer registro" antes.',
   nao_encontrado:'Não encontrado (pode ter sido apagado). Atualize.',
+  importado:'Comanda do Agenda Serviço: só para consulta. Para tirar da agenda, use Relatório › Histórico do Agenda Serviço.',
+  nada_para_agenda:'Nada para levar à agenda: nenhum atendimento desse mês tem profissional cadastrado, horário e data antes de hoje.',
   busca_curta:'Digite pelo menos 2 letras para procurar.',
   pagamento_diferente:'A soma dos pagamentos tem que ser igual ao total.',
   forma:'Forma de pagamento inválida.',
@@ -1462,7 +1497,7 @@ function tagWa(a){   // resposta do cliente pelo WhatsApp automático
 function evHTML(a){
   const cls={confirmado:'conf',concluido:'concl',nao_compareceu:'falta',cancelado:'canc'}[a.status]||'conf';
   const tags=(a.is_clube?'<span class="tag clube">'+ico('star')+'Clube</span>':'')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+
-    (a.origem==='site'?'<span class="tag site">Site</span>':'')+(a.status==='nao_compareceu'?'<span class="tag amar">Faltou</span>':'')+(a.status==='cancelado'?'<span class="tag red">Cancelado</span>':'')+
+    (a.imp?'<span class="tag cin">Agenda Serviço</span>':'')+(a.origem==='site'?'<span class="tag site">Site</span>':'')+(a.status==='nao_compareceu'?'<span class="tag amar">Faltou</span>':'')+(a.status==='cancelado'?'<span class="tag red">Cancelado</span>':'')+
     tagCob(a)+tagWa(a)+(a.status==='confirmado'&&pagOnline(a)>0?'<span class="tag grn">'+ico('card')+'Pago online</span>':'');
   const p=precoAg(a), ob=String(a.obs||'').trim();   // observação: ícone amarelo antes do nome e o começo do texto
   return '<div class="ev '+cls+(a.is_clube?' clb':'')+(agVenc(a)?' venc':'')+(a.origem==='site'?' site':'')+'" data-ag="'+a.id+'"><div class="hr">'+a.inicio+'<small>'+a.fim+'</small></div><div class="mn"><div class="nm">'+
@@ -1815,13 +1850,16 @@ async function desfazerCancel(ids){
 function abrirAg(a){
   if(!a) return;
   const svs=a.servicos||[], aberta=a.status==='confirmado', ob=String(a.obs||'').trim();
-  let h='<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px">'+STL[a.status]+(a.is_clube?'<span class="tag clube">Clube</span>':'')+(a.origem==='site'?'<span class="tag site">Pelo site</span>':'<span class="tag cin">Pelo painel</span>')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+'</div>'+
-    '<div class="agcli"><div class="mn"><div class="nmx">'+esc(a.cliente_nome)+'</div><div class="muted">'+esc(mask(a.cliente_telefone))+'</div></div>'+
+  let h='<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px">'+STL[a.status]+(a.is_clube?'<span class="tag clube">Clube</span>':'')+(a.imp?'<span class="tag cin">Agenda Serviço</span>':a.origem==='site'?'<span class="tag site">Pelo site</span>':'<span class="tag cin">Pelo painel</span>')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+'</div>'+
+    '<div class="agcli"><div class="mn"><div class="nmx">'+esc(a.cliente_nome)+'</div><div class="muted">'+(a.imp?'Sem telefone (veio do Agenda Serviço)':esc(mask(a.cliente_telefone)))+'</div></div>'+
       (aberta?'<button class="btn sm sec" data-a="cli" title="Alterar nome e WhatsApp">'+ico('pen')+'Editar</button>':'')+'</div>'+
     '<div class="ctags" id="agHist"></div>'+
     (ob?'<div class="obsbx" id="agObs">'+ico('nota')+'<div class="ct"><b>Observação</b><p>'+esc(ob)+'</p></div><button class="btn sm" data-a="obs">'+ico('pen')+'Editar</button></div>':'')+
     '<div class="kv"><span>Quando</span><span>'+a.inicio+' – '+a.fim+' · '+DOWS[dowOf(a.data)]+' '+ddmmyy(a.data)+'</span></div>'+
     '<div class="kv"><span>Profissional</span><span>'+esc(bnome(barb(a.barbeiro_id)))+'</span></div>';
+  // 032: comanda que veio do relatório do Agenda Serviço: só para consulta
+  if(a.imp) h+='<div class="impbx">'+ico('lock')+'<div class="ct"><b>Veio do Agenda Serviço</b><span>Só para consulta: não dá para editar, desfazer nem mandar mensagem por aqui.'+
+    (souDono()?' Para tirar da agenda, use Relatório › Histórico do Agenda Serviço.':'')+'</span></div></div>';
   if(cobPend(a)) h+=avisoCob(a);
   else if(a.is_clube&&!a.assinante&&a.status==='confirmado') h+='<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>';
   if(a.status==='concluido'){
@@ -1845,19 +1883,22 @@ function abrirAg(a){
         (resta>0.009?' · falta receber '+brl(resta):resta<-0.009?' · pagou '+brl(-resta)+' a mais que o total':' · comanda paga')+'</span></div></div>'; }
   }
   const bts=(aberta?'<button class="btn sec" data-a="srv">'+ico('plus')+'Adicionar ou trocar serviço</button>':'')+
-    (ob?'':'<button class="btn ghost" data-a="obs">'+ico('nota')+'Adicionar observação</button>')+
+    (ob||a.imp?'':'<button class="btn ghost" data-a="obs">'+ico('nota')+'Adicionar observação</button>')+
     (aberta?'<button class="btn sec" data-a="link" hidden>'+ico('link')+'Link de pagamento</button>':'');
   if(bts) h+='<div class="agbt">'+bts+'</div>';
-  h+='<h4>WhatsApp</h4>'+waBotoes(a.cliente_telefone,varsAg(a),['confirmacao','lembrete','falta','pos'].concat(a.is_clube?['clube']:[]));
-  h+='<div id="agWa"></div>';
+  if(!a.imp){
+    h+='<h4>WhatsApp</h4>'+waBotoes(a.cliente_telefone,varsAg(a),['confirmacao','lembrete','falta','pos'].concat(a.is_clube?['clube']:[]));
+    h+='<div id="agWa"></div>';
+  }
   h+='<div class="acts">';
   if(a.status==='confirmado') h+='<button class="btn grn w" data-a="fin">'+ico('check')+'Finalizar atendimento</button><button class="btn sec" data-a="rem">Remarcar</button><button class="btn sec" data-a="falta">Faltou</button><button class="btn red-o" data-a="canc">Cancelar</button>';
+  else if(a.status==='concluido'&&a.imp) h+='<button class="btn sec w" data-a="print">'+ico('print')+'Imprimir</button>';
   else if(a.status==='concluido') h+='<button class="btn sec" data-a="print">'+ico('print')+'Imprimir</button><button class="btn red-o" data-a="desf">Desfazer registro</button>'+
     (credOn()&&pagoAg(a)>0?'<button class="btn red-o" data-a="canccred">'+ico('cash')+'Cancelar e virar crédito</button>':'');
   else h+='<button class="btn sec w" data-a="reat">Voltar para agendado</button>';
   h+='</div>';
   const m=modal('Agendamento',h);
-  if(a.cliente_chave) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok) el.innerHTML=tagsCli(r.contagem); }).catch(()=>{});
+  if(a.cliente_chave&&!a.imp) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok) el.innerHTML=tagsCli(r.contagem); }).catch(()=>{});
   const waCarregar=()=>adm('wa_ag',{id:a.id}).then(r=>{ const el=$('#agWa',m.el); if(!el||!r||!r.ok) return;
     const podeX=pode('agendar')||pode('remarcar')||pode('finalizar')||pode('config');
     el.innerHTML=waAgHTML(r,podeX);
@@ -1869,7 +1910,7 @@ function abrirAg(a){
       if(y.ok) toast('Envio cancelado.','ok'); else toast(msg(y),'er');
       waCarregar(); });
   }).catch(()=>{});
-  waCarregar();
+  if(!a.imp) waCarregar();
   // equipe: some o botão do que o acesso não permite (o servidor também confere)
   const ed=pode('agendar')||pode('finalizar');
   const PA={cli:ed,srv:ed,obs:ed,link:ed,baixa:pode('clube'),cob:pode('clube'),fin:pode('finalizar'),desf:pode('finalizar'),
@@ -3186,8 +3227,9 @@ VIEWS.caixa=async function(){
     (r.creditos&&Number(r.creditos.qtd)>0?'<a class="kpi kpil" href="#receber" data-cred><div class="k">Crédito dos clientes</div><div class="v">'+brl(r.creditos.valor)+'</div><div class="s">'+r.creditos.qtd+' cliente(s) · ver</div></a>':'')+'</div>';
   h+='<div class="card"><h3>Por forma de pagamento</h3>'+(r.por_forma.length?'<div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Recebido</th><th class="n">Taxas</th><th class="n">Entradas</th><th class="n">Saídas</th><th class="n">Saldo</th></tr>'+
     r.por_forma.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+brl(f.recebido)+'</td><td class="n">'+brl(f.taxas)+'</td><td class="n">'+brl(f.entradas)+'</td><td class="n">'+brl(f.saidas)+'</td><td class="n"><b>'+brl(f.saldo)+'</b></td></tr>').join('')+'</table></div>':'<div class="hint">Nada lançado.</div>')+'</div>';
-  h+='<div class="card"><h3>Pagamentos</h3>'+(r.pagamentos.length?r.pagamentos.map(p=>'<div class="kv"><span>'+(p.inicio?p.inicio+' · ':'')+esc(p.cliente||(p.venda_ref?'Venda de produto':''))+(p.barbeiro?' · '+esc(p.barbeiro):'')+'<br><small class="muted">'+esc(p.descricao||'')+' · '+esc(p.forma_nome)+'</small></span><span>'+brl(p.valor)+
-    (p.venda_ref?'<br><button class="btn ghost xs" data-vr="'+p.venda_ref+'">desfazer venda</button>':'')+'</span></div>').join(''):'<div class="hint">Nenhum pagamento neste dia.</div>')+'</div>';
+  h+='<div class="card"><h3>Pagamentos</h3>'+(r.pagamentos.length?r.pagamentos.map(p=>'<div class="kv"><span>'+(p.inicio?p.inicio+' · ':'')+esc(p.cliente||(p.venda_ref?'Venda de produto':''))+(p.barbeiro?' · '+esc(p.barbeiro):'')+'<br><small class="muted">'+esc(p.descricao||'')+' · '+esc(p.forma_nome)+'</small>'+(p.imp?' <span class="tag cin">Agenda Serviço</span>':'')+'</span><span>'+brl(p.valor)+
+    (p.venda_ref&&!p.imp?'<br><button class="btn ghost xs" data-vr="'+p.venda_ref+'">desfazer venda</button>':'')+'</span></div>').join('')+
+    (r.pagamentos.some(p=>p.imp)?'<div class="hint">Os pagamentos marcados com Agenda Serviço vieram do relatório de lá: só para consulta.</div>':''):'<div class="hint">Nenhum pagamento neste dia.</div>')+'</div>';
   h+='<div class="card"><h3>Entradas e saídas</h3>'+(r.movimentos.length?r.movimentos.map(x=>'<div class="kv"><span>'+({abertura:'Abertura',entrada:'Entrada',saida:'Saída'}[x.tipo])+' · '+esc(x.forma_nome)+(x.descricao?'<br><small class="muted">'+esc(x.descricao)+'</small>':'')+'</span><span>'+(x.tipo==='saida'?'− ':'')+brl(x.valor)+
     '<br><button class="btn ghost xs" data-mv="'+x.id+'">apagar</button></span></div>').join(''):'<div class="hint">Nenhuma.</div>')+'</div>';
   $('#xC').innerHTML=h;
@@ -3258,7 +3300,7 @@ function vendaProduto(pre){
    ===================================================================== */
 // imp: null = relatório do sistema; 'AAAA-MM-01' = um mês importado do Agenda Serviço; 'cmp' = comparar os meses
 // impM: meses importados (guardados depois da primeira busca); impQ: o que foi procurado no histórico
-const RL={de:null,ate:null,clube:'',imp:null,impM:null,impQ:''};
+const RL={de:null,ate:null,clube:'',imp:null,impM:null,impQ:'',impAba:'resumo',impDia:'',impProf:''};
 VIEWS.relatorio=async function(){
   if(RL.imp&&pode('relatorios')) return relImp();
   const h=hojeSP();
@@ -3281,18 +3323,20 @@ VIEWS.relatorio=async function(){
   const c=r.clube||{}, k=r.contagem||{};
   let x='<div class="kpis largo"><div class="kpi dest"><div class="k">Faturamento bruto</div><div class="v">'+brl(r.bruto)+'</div><div class="s">serviços + produtos + clube</div></div>'+
     '<div class="kpi"><div class="k">Serviços avulsos</div><div class="v">'+brl(r.servicos)+'</div></div><div class="kpi"><div class="k">Produtos</div><div class="v">'+brl(r.produtos)+'</div></div>'+
-    '<div class="kpi"><div class="k">Clube</div><div class="v">'+brl(c.usado)+'</div><div class="s">'+(cv!=null?'valor digitado':'lançado em Clube › Recebimentos')+'</div></div>'+
+    '<div class="kpi"><div class="k">Clube</div><div class="v">'+brl(c.usado)+'</div><div class="s">'+(cv!=null?'valor digitado':Number(c.agenda_servico)>0?'inclui '+brl(c.agenda_servico)+' do Agenda Serviço':'lançado em Clube › Recebimentos')+'</div></div>'+
     '<div class="kpi"><div class="k">Comissões</div><div class="v">'+brl(r.comissoes)+'</div></div><div class="kpi"><div class="k">Taxas</div><div class="v">'+brl(r.taxas)+'</div></div>'+
     '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div></div></div>';
   x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(c.horas)+' h</span></div>'+
-    '<div class="kv"><span>Valor da hora do clube</span><span>'+brl(c.valor_hora)+'</span></div><div class="hint">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar).</div></div>';
+    '<div class="kv"><span>Valor da hora do clube</span><span>'+brl(c.valor_hora)+'</span></div><div class="hint">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar).'+
+    (cv==null&&Number(c.agenda_servico)>0?' Nos dias que vieram do Agenda Serviço, entra o valor do clube do relatório de lá (página 1), na proporção das horas de clube do período. Se você digitar o valor do clube, vale o digitado.':'')+'</div></div>';
   x+='<div class="card"><h3>Comissões por profissional</h3><div class="tbw"><table class="tb"><tr><th>Profissional</th><th class="n">Atend.</th><th class="n">Serviços</th><th class="n">Com. serv.</th><th class="n">Produtos</th><th class="n">Com. prod.</th><th class="n">Horas clube</th><th class="n">Fatia clube</th><th class="n">Com. clube</th><th class="n">Total a pagar</th></tr>'+
     r.barbeiros.map(b=>'<tr><td>'+esc(b.nome)+'</td><td class="n">'+b.atendimentos+'</td><td class="n">'+brl(b.servicos)+'</td><td class="n">'+brl(b.comissao_servicos)+'</td><td class="n">'+brl(b.produtos)+'</td><td class="n">'+brl(b.comissao_produtos)+'</td><td class="n">'+vbr(b.horas_clube)+'</td><td class="n">'+brl(b.fatia_clube)+'</td><td class="n">'+brl(b.comissao_clube)+' <small class="muted">('+vbr(b.pct_clube)+'%)</small></td><td class="n"><b>'+brl(b.total_comissao)+'</b></td></tr>').join('')+
     '<tr class="tot"><td>Total</td><td class="n">'+r.barbeiros.reduce((t,b)=>t+b.atendimentos,0)+'</td><td class="n">'+brl(r.servicos)+'</td><td></td><td class="n">'+brl(r.produtos)+'</td><td></td><td class="n">'+vbr(c.horas)+'</td><td class="n">'+brl(c.usado)+'</td><td></td><td class="n">'+brl(r.comissoes)+'</td></tr></table></div>'+
-    '<div class="hint">'+(r.desconta_taxa?'A taxa do cartão está sendo descontada antes da comissão.':'A taxa do cartão não é descontada da comissão (mude em Configurações).')+' A comissão fica registrada no momento em que o atendimento é finalizado.</div></div>';
+    '<div class="hint">'+(r.desconta_taxa?'A taxa do cartão está sendo descontada antes da comissão.':'A taxa do cartão não é descontada da comissão (mude em Configurações).')+' A comissão fica registrada no momento em que o atendimento é finalizado.'+
+    (k.do_agenda_servico>0?' Nas comandas do Agenda Serviço, vale a comissão do cadastro de cada profissional no dia em que o mês foi levado para a agenda.':'')+'</div></div>';
   x+='<div class="card"><h3>Formas de pagamento</h3>'+(r.formas.length?'<div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+'</table></div>':'<div class="hint">Nenhum pagamento no período.</div>')+'</div>';
   x+='<div class="card"><h3>Serviços mais feitos</h3>'+(r.top_servicos.length?r.top_servicos.map(s=>'<div class="kv"><span>'+esc(s.nome)+(s.clube?' <span class="tag clube">Clube</span>':'')+'</span><span>'+s.qtd+'x · '+brl(s.valor)+'</span></div>').join(''):'<div class="hint">Nada no período.</div>')+'</div>';
-  x+='<div class="card"><h3>Agendamentos</h3><div class="kpis" style="margin:0">'+[['Total',k.total],['Concluídos',k.concluidos],['Agendados',k.confirmados],['Cancelados',k.cancelados],['Faltas',k.faltas],['Pelo site',k.pelo_site],['Pelo painel',k.pelo_painel],['Clube',k.clube],['Avulsos',Math.max(0,(k.concluidos||0)+(k.confirmados||0)-(k.clube||0))],['Fila de espera',k.fila],['Clientes novos',k.novos_clientes]].map(([a,b])=>'<div class="kpi"><div class="k">'+a+'</div><div class="v">'+(b||0)+'</div></div>').join('')+'</div></div>';
+  x+='<div class="card"><h3>Agendamentos</h3><div class="kpis" style="margin:0">'+[['Total',k.total],['Concluídos',k.concluidos],['Agendados',k.confirmados],['Cancelados',k.cancelados],['Faltas',k.faltas],['Pelo site',k.pelo_site],['Pelo painel',k.pelo_painel],...(k.do_agenda_servico>0?[['Do Agenda Serviço',k.do_agenda_servico]]:[]),['Clube',k.clube],['Avulsos',Math.max(0,(k.concluidos||0)+(k.confirmados||0)-(k.clube||0))],['Fila de espera',k.fila],['Clientes novos',k.novos_clientes]].map(([a,b])=>'<div class="kpi"><div class="k">'+a+'</div><div class="v">'+(b||0)+'</div></div>').join('')+'</div></div>';
   x+='<div class="acts"><button class="btn sec" id="rCp">'+ico('copy')+'Copiar resumo</button><button class="btn sec" id="rCsv">'+ico('down')+'Baixar planilha (CSV)</button></div>';
   $('#rC').innerHTML=x;
   $('#rCp').onclick=()=>copiar(resumoTexto(r));
@@ -3323,7 +3367,8 @@ function csvRel(r){
 }
 
 /* ---------- Histórico do Agenda Serviço: meses importados do relatório de faturamento deles ----------
-   Só leitura (Relatórios). Não entra no Caixa, nas comissões nem no relatório do sistema. Apagar um mês: só o dono. */
+   Só leitura (Relatórios). Fica fora do Caixa e do relatório do sistema até o dono levar o mês para a agenda (032).
+   Apagar um mês, levar para a agenda e tirar da agenda: só o dono. */
 const mesCurto=m=>{ const d=pd(m); return MESES[d.getMonth()].slice(0,3).replace(/^./,c=>c.toUpperCase())+'/'+String(d.getFullYear()).slice(2); };
 const mesLongo=m=>{ const d=pd(m); return MESES[d.getMonth()]+' de '+d.getFullYear(); };
 const impNome=s=>s?esc(s):'<span class="muted">(sem nome no relatório)</span>';
@@ -3339,7 +3384,7 @@ async function impMeses(forcar){
 function impBarra(ms,atual){
   if(!ms||!ms.length) return '';
   return '<div class="bar ibar"><span class="lbl">Histórico do Agenda Serviço</span><div class="chips">'+
-    ms.slice().reverse().map(m=>'<button type="button" class="pill'+(atual===m.mes?' on':'')+'" data-im="'+esc(m.mes)+'">'+mesCurto(m.mes)+'</button>').join('')+
+    ms.slice().reverse().map(m=>'<button type="button" class="pill'+(atual===m.mes?' on':'')+'" data-im="'+esc(m.mes)+'"'+(m.na_agenda?' title="Comandas na agenda"':'')+'>'+mesCurto(m.mes)+(m.na_agenda?ico('cal'):'')+'</button>').join('')+
     (ms.length>1?'<button type="button" class="pill'+(atual==='cmp'?' on':'')+'" data-im="cmp">'+ico('chart')+'Comparar</button>':'')+'</div></div>';
 }
 function impLigar(el){ if(el) $$('[data-im]',el).forEach(b=>b.onclick=()=>{ RL.imp=b.dataset.im; VIEWS.relatorio(); }); }
@@ -3360,21 +3405,37 @@ async function relImp(){
   const r=await adm('imp_mes',{mes:atual});
   if(!vivo()) return;
   if(!r.ok){ $('#iC').innerHTML=vazio(esc(msg(r))); if(r.motivo==='nao_encontrado') impMeses(true); return; }
-  $('#iC').innerHTML=impMesHtml(r);
+  // 032: o mês tem duas abas: Resumo (os números do relatório) e Comandas (por dia e profissional)
+  $('#iC').innerHTML='<div class="wt">'+esc(mesLongo(r.mes))+' · Agenda Serviço</div>'+
+    '<div class="bar"><div class="seg" id="iAba"><button type="button" data-a="resumo">Resumo</button><button type="button" data-a="comandas">Comandas</button></div></div>'+
+    '<div id="iAg">'+impAgCard(r)+'</div><div id="iX"></div>';
+  $$('#iAba button').forEach(b=>b.onclick=()=>{ if(RL.impAba===b.dataset.a) return; RL.impAba=b.dataset.a; impMostrar(r); });
+  impAgLigar(r);
+  impMostrar(r);
+}
+function impMostrar(r){
+  const aba=RL.impAba==='comandas'?'comandas':'resumo';
+  $$('#iAba button').forEach(b=>b.classList.toggle('on',b.dataset.a===aba));
+  if(aba==='comandas'){ impComandas(r); return; }
+  $('#iX').innerHTML=impMesHtml(r);
   $('#iCp').onclick=()=>copiar(impResumoTexto(r));
   $('#iCsv').onclick=()=>baixar('agenda-servico-'+String(r.mes).slice(0,7)+'.csv',impCsv(r));
   $('#iQb').onclick=()=>impBuscar(r.mes);
   $('#iQ').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); impBuscar(r.mes); } });
   const del=$('#iDel');
   if(del) del.onclick=async()=>{
-    const ok=await confirmar('Apagar do histórico o mês de <b>'+esc(mesLongo(r.mes))+'</b> que veio do Agenda Serviço? Some só deste relatório: o Agenda Serviço, o Caixa e as comissões não mudam. Dá para importar de novo depois.',
+    const g=r.agenda||{}, nc=g.na_agenda&&g.resumo?Number(g.resumo.comandas)||0:0;
+    const ok=await confirmar('Apagar do histórico o mês de <b>'+esc(mesLongo(r.mes))+'</b> que veio do Agenda Serviço? '+
+      (nc?'As <b>'+impNum(nc)+(nc===1?' comanda</b> dele que está na agenda também sai':' comandas</b> dele que estão na agenda também saem')+', e com elas o que entrou no Caixa e no Relatório. ':'Some só deste relatório: o Caixa e as comissões não mudam. ')+
+      'O Agenda Serviço não muda. Dá para importar de novo depois.',
       [{v:true,t:'Apagar o mês',c:'red-o'},{v:false,t:'Voltar',c:'sec'}],'Apagar mês importado');
     if(!ok) return;
     ocupado(del,true);
     const x=await adm('imp_apagar',{mes:r.mes});
     ocupado(del,false);
     if(!x.ok){ toast(msg(x),'er'); return; }
-    toast('Mês apagado do histórico.','ok');
+    const na=Number(x.comandas_agenda)||0;
+    toast('Mês apagado do histórico.'+(na?' '+impNum(na)+(na===1?' comanda saiu':' comandas saíram')+' da agenda.':''),'ok');
     const resto=await impMeses(true);
     RL.imp=resto.length?resto[0].mes:null;
     VIEWS.relatorio();
@@ -3383,8 +3444,9 @@ async function relImp(){
 function impMesHtml(r){
   const t=r.totais||{}, k=r.contagem||{}, P=r.profissionais||[], F=r.formas||[];
   const kp=(a,v,s,cls)=>'<div class="kpi'+(cls?' '+cls:'')+'"><div class="k">'+a+'</div><div class="v">'+v+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';
-  let x='<div class="wt">'+esc(mesLongo(r.mes))+' · Agenda Serviço</div>'+
-    '<div class="hint" style="margin:-4px 2px 12px">Números do relatório de faturamento do Agenda Serviço, de '+ddmm(r.inicio)+' a '+ddmm(r.fim)+'. Ficam só aqui: não entram no Caixa, nas comissões nem no relatório do sistema novo.</div>';
+  const na=!!(r.agenda&&r.agenda.na_agenda);
+  let x='<div class="hint" style="margin:-2px 2px 12px">Números do relatório de faturamento do Agenda Serviço, de '+ddmm(r.inicio)+' a '+ddmm(r.fim)+'. '+
+    (na?'As comandas deste mês também estão na agenda: entram no Caixa e no relatório do sistema novo.':'Ficam só aqui: não entram no Caixa, nas comissões nem no relatório do sistema novo.')+'</div>';
   x+='<div class="kpis largo">'+kp('Faturamento bruto',brl(t.bruto),'serviços + produtos + clube','dest')+kp('Serviços avulsos',brl(t.servicos))+kp('Produtos',brl(t.produtos))+
     kp('Clube',brl(t.assinaturas),'assinaturas')+kp('Comissões',brl(t.comissoes))+kp('Taxas',brl(t.taxas),'maquininha e Pix')+
     kp('Líquido',brl(t.liquido),'bruto − comissões')+kp('Fica pra casa',brl(t.casa),'líquido − taxas','dest')+'</div>';
@@ -3424,6 +3486,114 @@ function impMesHtml(r){
   x+='<div class="acts"><button type="button" class="btn sec" id="iCp">'+ico('copy')+'Copiar resumo</button><button type="button" class="btn sec" id="iCsv">'+ico('down')+'Baixar planilha (CSV)</button></div>';
   if(souDono()) x+='<div class="acts"><button type="button" class="btn red-o" id="iDel">'+ico('trash')+'Apagar este mês do histórico</button></div>';
   return x;
+}
+// 032: "Comandas na agenda": o dono leva o mês para a agenda, leva de novo ou tira
+const quandoTs=t=>{ if(!t) return ''; const d=new Date(t); if(isNaN(d)) return '';
+  return d.toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})+' às '+d.toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}); };
+const impPl=(n,um,varios)=>impNum(n)+' '+(Number(n)===1?um:varios);
+// o que ficou de fora ao levar (quem não está em Profissionais, linhas sem horário, dias de hoje em diante) e os avisos
+function impAgResumo(s){
+  if(!s) return '';
+  const L=[], pl=s.pulados||[];
+  if(pl.length){ const n=pl.reduce((t,p)=>t+(Number(p.comandas)||0),0), v=pl.reduce((t,p)=>t+(Number(p.valor)||0),0);
+    L.push('<b>Ficaram de fora '+impPl(n,'comanda','comandas')+' ('+brl(v)+')</b> de quem não está em Profissionais: '+pl.map(p=>esc(p.profissional)+' ('+impNum(p.comandas)+')').join(', ')+
+      '. Para levar também, cadastre em Profissionais com o mesmo nome do relatório (pode deixar inativo) e toque em Levar de novo.'); }
+  if(Number(s.ja_no_sistema)>0) L.push('<b>Atenção:</b> já '+(Number(s.ja_no_sistema)===1?'existe 1 atendimento':'existem '+impNum(s.ja_no_sistema)+' atendimentos')+
+    ' do sistema novo neste mês. Se for o mesmo cliente, conta duas vezes no Caixa e no Relatório.');
+  if(Number(s.sem_horario)>0) L.push(impPl(s.sem_horario,'linha veio','linhas vieram')+' sem horário no relatório e ficaram de fora.');
+  if(Number(s.de_hoje)>0) L.push(impPl(s.de_hoje,'linha é','linhas são')+' de hoje em diante e ficaram de fora: só vão os dias que já passaram.');
+  if(Number(s.fora_do_cadastro)>0) L.push(impPl(s.fora_do_cadastro,'serviço não achou','serviços não acharam')+' o mesmo nome em Serviços e ficaram com o nome do Agenda Serviço.');
+  return L.length?'<ul class="icagl">'+L.map(t=>'<li>'+t+'</li>').join('')+'</ul>':'';
+}
+function impAgCard(r){
+  const g=r.agenda||{}, s=g.resumo||{}, na=!!g.na_agenda;
+  if(!souDono()&&!na) return '';
+  let x='<div class="card icag'+(na?' on':'')+'"><h3>Comandas na agenda</h3>';
+  x+=na?'<p class="icagt">'+ico('check')+'<span>Este mês está na agenda: <b>'+impPl(s.comandas,'comanda finalizada','comandas finalizadas')+'</b>'+
+      (Number(s.vendas_avulsas)>0?' e '+impPl(s.vendas_avulsas,'venda','vendas')+' sem atendimento':'')+(g.em?', levadas em '+esc(quandoTs(g.em)):'')+'. Entram no Caixa e no Relatório do sistema.</span></p>'
+    :'<p class="icagt">'+ico('cal')+'<span>As comandas deste mês ainda não estão na agenda. Levando, cada atendimento de quem está em Profissionais vira uma comanda finalizada, com serviços, produtos e pagamento, e entra no Caixa e no Relatório do sistema. Ninguém recebe mensagem, o estoque não muda e as comandas ficam só para consulta.</span></p>';
+  if(na) x+=impAgResumo(s);
+  if(souDono()) x+='<div class="acts icaga">'+(na?'<button type="button" class="btn sec sm" id="iLev">'+ico('ref')+'Levar de novo</button><button type="button" class="btn red-o sm" id="iTir">'+ico('x')+'Tirar da agenda</button>'
+    :'<button type="button" class="btn sm" id="iLev">'+ico('cal')+'Levar para a agenda</button>')+'</div>';
+  return x+'</div>';
+}
+function impAgLigar(r){
+  const lev=$('#iLev'), tir=$('#iTir'), na=!!(r.agenda&&r.agenda.na_agenda);
+  const refaz=async()=>{ await impMeses(true); if(rotaAtual==='relatorio'&&RL.imp===r.mes) relImp(); };
+  if(lev) lev.onclick=async()=>{
+    const ok=await confirmar(na?'Levar de novo as comandas de <b>'+esc(mesLongo(r.mes))+'</b>?<br><span class="muted">As que estão na agenda saem e entram de novo, com o cadastro de hoje: profissionais, serviços e comissões.</span>'
+      :'Levar as comandas de <b>'+esc(mesLongo(r.mes))+'</b> para a agenda?<br><span class="muted">Cada atendimento vira uma comanda finalizada do profissional e entra no Caixa e no Relatório do sistema. Ninguém recebe mensagem e o estoque não muda. Dá para tirar depois.</span>',
+      [{v:true,t:na?'Levar de novo':'Levar para a agenda'},{v:false,t:'Voltar',c:'sec'}],'Comandas na agenda');
+    if(!ok) return;
+    ocupado(lev,true,'Levando…');
+    const x=await adm('imp_agenda',{mes:r.mes});
+    ocupado(lev,false);
+    if(!x.ok){
+      if(x.motivo==='nada_para_agenda') modal('Nada para levar','<p style="margin:4px 0 6px;line-height:1.5">'+esc(MOT.nada_para_agenda)+'</p>'+impAgResumo(x));
+      else toast(msg(x),'er');
+      return; }
+    toast(impPl(x.comandas,'comanda levada','comandas levadas')+' para a agenda.','ok');
+    refaz();
+  };
+  if(tir) tir.onclick=async()=>{
+    const s=(r.agenda&&r.agenda.resumo)||{};
+    const ok=await confirmar('Tirar da agenda '+(Number(s.comandas)===1?'a <b>comanda</b>':'as <b>'+impNum(s.comandas)+' comandas</b>')+' de <b>'+esc(mesLongo(r.mes))+'</b>?<br><span class="muted">Saem da agenda, do Caixa e do Relatório do sistema. O mês continua aqui no Histórico, e dá para levar de novo.</span>',
+      [{v:true,t:'Tirar da agenda',c:'red-o'},{v:false,t:'Voltar',c:'sec'}],'Tirar da agenda');
+    if(!ok) return;
+    ocupado(tir,true,'Tirando…');
+    const x=await adm('imp_agenda_tirar',{mes:r.mes});
+    ocupado(tir,false);
+    if(!x.ok){ toast(msg(x),'er'); return; }
+    toast(impPl(x.comandas,'comanda saiu','comandas saíram')+' da agenda.','ok');
+    refaz();
+  };
+}
+// 032: comandas de um dia do mês importado, por profissional, como vieram nas linhas do relatório
+async function impComandas(r){
+  const el=$('#iX'); if(!el) return;
+  const mes=r.mes, dia=RL.impDia&&RL.impDia.slice(0,7)===String(mes).slice(0,7)?RL.impDia:'';
+  el.innerHTML=spin;
+  const x=await adm('imp_comandas',{mes,data:dia});
+  if(rotaAtual!=='relatorio'||RL.imp!==mes||RL.impAba!=='comandas'||!el.isConnected) return;
+  if(!x.ok){ el.innerHTML=vazio(esc(msg(x))); return; }
+  if(!(x.dias||[]).length||!x.data){ el.innerHTML=vazio('Nenhum lançamento neste mês.'); return; }
+  RL.impDia=x.data;
+  impComandasDesenhar(r,x);
+}
+function impComandasDesenhar(r,x){
+  const el=$('#iX'); if(!el) return;
+  const dias=x.dias||[], i=dias.findIndex(d=>d.data===x.data), D0=dias[i]||{}, P=x.profissionais||[];
+  if(RL.impProf&&!P.some(p=>p.profissional===RL.impProf)) RL.impProf='';
+  const Pv=RL.impProf?P.filter(p=>p.profissional===RL.impProf):P;
+  const soma=(a,f)=>a.reduce((t,v)=>t+(Number(f(v))||0),0);
+  const cms=Pv.flatMap(p=>p.comandas||[]), avs=Pv.flatMap(p=>p.avulsos||[]);
+  const tS=soma(cms,c=>soma(c.servicos||[],s=>s.valor)), tP=soma(cms,c=>soma(c.produtos||[],q=>q.valor))+soma(avs,v=>v.valor);
+  const vl=(v,cl)=>cl&&!(Number(v)>0)?'<span class="tag clube">Clube</span>':brl(v);
+  const fm=f=>f&&f!=='-'?'<small>'+esc(f)+'</small>':'';
+  let h='<div class="dbar"><button type="button" class="icobtn" id="icP" aria-label="Dia anterior"'+(i>0?'':' disabled')+'>'+ico('l')+'</button>'+
+    '<div class="dlab">'+DOWL[dowOf(x.data)]+', '+ddmmyy(x.data)+'<small>'+impPl(D0.comandas,'comanda','comandas')+' · toque pra escolher o dia</small>'+
+    '<select id="icD" aria-label="Escolher o dia">'+dias.map(d=>'<option value="'+esc(d.data)+'"'+(d.data===x.data?' selected':'')+'>'+DOWS[dowOf(d.data)]+' '+ddmm(d.data)+' · '+impPl(d.comandas,'comanda','comandas')+'</option>').join('')+'</select></div>'+
+    '<button type="button" class="icobtn" id="icN" aria-label="Próximo dia"'+(i>=0&&i<dias.length-1?'':' disabled')+'>'+ico('r')+'</button></div>';
+  if(P.length>1) h+='<div class="chips icps">'+[''].concat(P.map(p=>p.profissional)).map(n=>{ const p=P.find(y=>y.profissional===n);
+    return '<button type="button" class="pill'+(RL.impProf===n?' on':'')+'" data-p="'+esc(n)+'">'+(n?esc(n)+' <small>'+impNum(p.qtd)+'</small>':'Todos')+'</button>'; }).join('')+'</div>';
+  h+='<div class="kpis">'+[['Comandas',impNum(cms.length)],['Serviços',brl(tS)],['Produtos',brl(tP)],['Clube',impNum(cms.filter(c=>c.clube).length)]]
+    .map(([a,b])=>'<div class="kpi"><div class="k">'+a+'</div><div class="v">'+b+'</div></div>').join('')+'</div>';
+  if(x.na_agenda) h+='<div class="acts icver"><button type="button" class="btn sec sm" id="icAg">'+ico('cal')+'Ver este dia na agenda</button></div>';
+  h+=Pv.map(p=>'<div class="card icpro"><h3>'+esc(p.profissional)+(p.cadastro?'':'<span class="tag cin">Fora de Profissionais</span>')+'<span class="icnt">'+impPl(p.qtd,'comanda','comandas')+' · '+brl(p.total)+'</span></h3>'+
+    (p.comandas||[]).map(c=>'<div class="icm"><div class="ich">'+esc(c.hora||'')+'</div><div class="mn"><div class="t1">'+impNome(c.cliente)+(c.clube?' <span class="tag clube">Clube</span>':'')+'</div>'+
+      '<div class="t2">'+(c.servicos||[]).map(s=>impNome(s.nome)+' · '+vl(s.valor,s.clube)).join(' + ')+'</div>'+
+      ((c.produtos||[]).length?'<div class="t2">'+c.produtos.map(q=>(Number(q.qtd)>1?impNum(q.qtd)+'x ':'')+impNome(q.nome)+' · '+brl(q.valor)).join(' + ')+'</div>':'')+'</div>'+
+      '<div class="rt">'+brl(c.total)+fm(c.forma)+'</div></div>').join('')+
+    ((p.avulsos||[]).length?'<div class="lbl icvs">Vendas sem atendimento</div>'+p.avulsos.map(v=>'<div class="icm"><div class="ich">'+ico('bag')+'</div><div class="mn"><div class="t1">'+(Number(v.qtd)>1?impNum(v.qtd)+'x ':'')+impNome(v.nome)+'</div>'+
+      (v.cliente?'<div class="t2">'+esc(v.cliente)+'</div>':'')+'</div><div class="rt">'+brl(v.valor)+'</div></div>').join(''):'')+'</div>').join('')||vazio('Nada neste dia.');
+  h+='<div class="hint">Como vieram nas linhas do relatório do Agenda Serviço: produtos pelo preço de tabela (a página 1 tem os descontos). Uma comanda é o mesmo cliente no mesmo horário e profissional.</div>';
+  el.innerHTML=h;
+  const ir=d=>{ if(!d||d===RL.impDia) return; RL.impDia=d; impComandas(r); };
+  $('#icP').onclick=()=>{ if(i>0) ir(dias[i-1].data); };
+  $('#icN').onclick=()=>{ if(i>=0&&i<dias.length-1) ir(dias[i+1].data); };
+  $('#icD').onchange=e=>ir(e.target.value);
+  $$('#iX .icps [data-p]').forEach(b=>b.onclick=()=>{ RL.impProf=b.dataset.p; impComandasDesenhar(r,x); });
+  const ag=$('#icAg'); if(ag) ag.onclick=()=>{ AG.data=x.data; if(podeTodos()) AG.barb='todos'; location.hash='#agenda'; };
 }
 async function impBuscar(mes){
   const el=$('#iQr'); if(!el) return;

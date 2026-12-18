@@ -890,6 +890,68 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const s = await q("select count(*)::int n from ag_imp_servicos"); if (s[0].n !== 3) throw new Error('linhas no banco: ' + s[0].n);
         await page.click('#iVolta'); await page.waitForSelector('#rC .kpis');
       });
+      await passo('histórico do Agenda Serviço: aba Comandas, levar o mês para a agenda, comanda só para consulta e tirar', async () => {
+        const nb = x => String(x).replace(/\u00a0/g, ' ');
+        await page.click('#rImp [data-im="2026-11-01"]'); await page.waitForSelector('#iAba');
+        const c0 = nb(await page.textContent('#iAg'));
+        if (!/ainda não estão na agenda/.test(c0) || !(await page.$('#iLev'))) throw new Error('caixa "Comandas na agenda": ' + c0.slice(0, 200));
+        await page.click('#iAba [data-a="comandas"]'); await page.waitForSelector('#iX .dbar');
+        let t = nb(await page.textContent('#iX'));
+        // abre no último dia com lançamento: 05/11, o corte de R$ 55 e a pomada de R$ 35 do mesmo cliente
+        for (const x of ['05/11/2026', 'Cliente Teste Um', 'corte de cabelo', 'POMADA MODELADORA', 'R$ 35,00', 'R$ 90,00', 'Pix'])
+          if (!t.includes(x)) throw new Error('faltou "' + x + '" no dia 05/11: ' + t.slice(0, 300));
+        const op = await page.$$eval('#icD option', els => els.map(e => e.value));
+        if (op.join('|') !== '2026-11-03|2026-11-05') throw new Error('dias para escolher: ' + op.join('|'));
+        await page.click('#icP'); await page.waitForFunction(() => /03\/11\/2026/.test((document.querySelector('#iX .dlab') || {}).textContent || ''));
+        t = nb(await page.textContent('#iX'));
+        for (const x of ['09:00', '10:00', 'Cliente Teste Dois', 'CABELO CLUBE', 'Clube', 'R$ 45,00'])
+          if (!t.includes(x)) throw new Error('faltou "' + x + '" no dia 03/11: ' + t.slice(0, 300));
+        await page.screenshot({ path: OUT + 'admin-historico-comandas.png', fullPage: true });
+        // levar para a agenda: 3 comandas do Caíque, sem mensagem para ninguém
+        const wa0 = (await q('select count(*)::int n from ag_wa_saida'))[0].n;
+        await page.click('#iLev'); await confirma(0); await toast(/3 comandas levadas para a agenda/);
+        await page.waitForSelector('#iTir');
+        const n1 = (await q('select count(*)::int n from ag_agendamentos where imp_mes_id is not null'))[0].n; if (n1 !== 3) throw new Error('comandas na agenda: ' + n1);
+        const wa1 = (await q('select count(*)::int n from ag_wa_saida'))[0].n; if (wa1 !== wa0) throw new Error('mensagens novas na fila do WhatsApp: ' + (wa1 - wa0));
+        const c1 = nb(await page.textContent('#iAg'));
+        if (!/Este mês está na agenda/.test(c1) || !/3 comandas finalizadas/.test(c1)) throw new Error('caixa depois de levar: ' + c1.slice(0, 200));
+        if (!(await page.$('#rImp [data-im="2026-11-01"] svg'))) throw new Error('o mês não ganhou a marca de "na agenda"');
+        // ver o dia na agenda: as comandas vêm marcadas e ficam só para consulta
+        await page.waitForSelector('#icAg'); await page.click('#icAg');
+        await page.waitForSelector('#agCols .ev[data-ag]');
+        const ev = nb(await page.textContent('#agCols'));
+        if (!/Agenda Serviço/.test(ev) || !/Cliente Teste Dois/.test(ev)) throw new Error('agenda do dia 03/11: ' + ev.slice(0, 300));
+        await page.click('#agCols .ev[data-ag]:has-text("Cliente Teste Um")'); await page.waitForSelector('.ov .impbx');
+        const md = nb(await page.textContent('.ov .sheet'));
+        if (!/Veio do Agenda Serviço/.test(md) || !/Sem telefone/.test(md) || !/Corte de cabelo/.test(md)) throw new Error('comanda: ' + md.slice(0, 300));
+        for (const b of ['desf', 'obs', 'cli', 'srv', 'canccred', 'fin']) if (await page.$('.ov [data-a="' + b + '"]')) throw new Error('botão que não devia aparecer: ' + b);
+        if (!(await page.$('.ov [data-a="print"]'))) throw new Error('sem o botão Imprimir');
+        if (/WhatsApp/.test(md)) throw new Error('seção de WhatsApp na comanda do Agenda Serviço');
+        await page.screenshot({ path: OUT + 'admin-comanda-importada.png' });
+        await page.keyboard.press('Escape'); await semModal();
+        // relatório do sistema em novembro: conta as comandas e o clube do Agenda Serviço
+        await page.goto(HOST + '#relatorio'); await page.waitForSelector('#iVolta'); await page.click('#iVolta'); await page.waitForSelector('#rC .kpis');
+        await page.fill('#rDe', '2026-11-01'); await page.fill('#rAte', '2026-11-30'); await page.click('#rGo');
+        await page.waitForFunction(() => /Do Agenda Serviço/.test((document.querySelector('#rC') || {}).textContent || ''), null, { timeout: 6000 });
+        const rt = nb(await page.textContent('#rC'));
+        if (!rt.includes('inclui R$ 200,00 do Agenda Serviço')) throw new Error('clube no relatório: ' + rt.slice(0, 400));
+        // caixa do dia 05/11: o pagamento vem marcado e sem "desfazer venda"
+        await page.goto(HOST + '#caixa'); await page.waitForSelector('#xD'); await setData('#xD', '2026-11-05');
+        await page.waitForFunction(() => /Agenda Serviço/.test((document.querySelector('#xC') || {}).textContent || ''), null, { timeout: 6000 });
+        const cx = nb(await page.textContent('#xC'));
+        if (!cx.includes('R$ 85,00') || !/só para consulta/.test(cx)) throw new Error('caixa 05/11: ' + cx.slice(0, 300));
+        if (await page.$('#xC [data-vr]')) throw new Error('"desfazer venda" num pagamento do Agenda Serviço');
+        await setData('#xD', new Date().toISOString().slice(0, 10));
+        // tirar da agenda: sai tudo e o mês continua no histórico
+        await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rImp [data-im="2026-11-01"]'); await page.click('#rImp [data-im="2026-11-01"]');
+        await page.waitForSelector('#iTir'); await page.click('#iTir'); await confirma(0); await toast(/3 comandas saíram da agenda/);
+        await page.waitForSelector('#iLev');
+        const n2 = (await q('select count(*)::int n from ag_agendamentos where imp_mes_id is not null'))[0].n; if (n2 !== 0) throw new Error('comandas que ficaram: ' + n2);
+        const p2 = (await q('select count(*)::int n from ag_pagamentos where imp_mes_id is not null'))[0].n; if (p2 !== 0) throw new Error('pagamentos que ficaram: ' + p2);
+        const v2 = (await q('select count(*)::int n from ag_vendas_produtos where imp_mes_id is not null'))[0].n; if (v2 !== 0) throw new Error('produtos que ficaram: ' + v2);
+        await page.click('#iAba [data-a="resumo"]'); await page.waitForSelector('#iX #iDel');
+        await page.click('#iVolta'); await page.waitForSelector('#rC .kpis'); await page.click('#rP [data-p="mes"]'); await page.waitForSelector('#rC .kpis');
+      });
       await passo('bloqueios: lista e apaga', async () => {
         await page.goto(HOST + '#bloqueios'); await page.waitForSelector('#kL [data-k]');
         const total = (await q('select count(*)::int n from ag_bloqueios'))[0].n; if (total !== 3) throw new Error('bloqueios antes=' + total);

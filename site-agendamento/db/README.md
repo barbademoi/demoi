@@ -387,6 +387,58 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   300 linhas); copiar resumo, baixar planilha (CSV) e comparar os meses.
   Motivos: `busca_curta`, `mes`, `nao_encontrado`, `permissao` (painel); `chave`,
   `acao`, `barbearia`, `periodo`, `resumo`, `ja_importado`, `linha_fora_do_mes` (carga).
+- `032_comandas_importadas.sql` — **comandas do Agenda Serviço na agenda**
+  (opcional, mês a mês, só o dono). "Levar para a agenda" (`ag_imp_agenda`) pega
+  as linhas de um mês já importado pela 031 e cria na agenda do sistema novo as
+  comandas já atendidas, como finalizadas, com pagamento e venda de produto, para
+  que entrem no Caixa, no Relatório e nas comissões. Nada é enviado: nenhuma
+  mensagem, cobrança, aviso ou push. Regras:
+  - só entram linhas com profissional cadastrado (nome ou apelido, sem acento),
+    com horário e com data antes de hoje; o resto aparece no resumo da operação
+    (`pulados`, `sem_horario`, `de_hoje`, `fora_do_cadastro`). Para trazer quem
+    ficou de fora, cadastre o profissional com o mesmo nome e use "Levar de novo";
+  - uma comanda por cliente, profissional, dia e horário. O tempo na agenda é a
+    duração do serviço no cadastro (a do profissional, quando houver), limitada
+    pela próxima comanda dele e de no mínimo 15 minutos; adicional sem tempo não
+    ocupa tempo. Serviço que não existe no cadastro fica com o nome do Agenda
+    Serviço (o do clube ocupa 30 minutos). Comanda finalizada pode encostar em
+    outra: a trava de horário só vale para agendamento confirmado;
+  - produto vai para a comanda do mesmo cliente com o mesmo profissional no mesmo
+    dia; sem comanda, vira venda avulsa. O valor do produto é o da página 1 (com
+    o desconto), dividido entre as linhas na proporção, com ajuste de centavos.
+    Produto de quem não tem cadastro de profissional vira venda da barbearia;
+  - um pagamento por comanda, com a forma do relatório e a taxa daquele mês;
+    venda sem forma fica como "Não informada";
+  - comissão: a mesma conta do "Finalizar" (percentuais do profissional; só
+    desconta a taxa se "comissão desconta a taxa" estiver ligada);
+  - clube: a comanda do clube entra com valor zero. No Relatório, o dinheiro do
+    clube daquele período vem da coluna "assinaturas" da página 1 dos
+    profissionais cadastrados, na proporção do tempo de clube atendido dentro do
+    período (minutos no período ÷ minutos do mês), e é repartido entre eles pelo
+    valor-hora, como o resto do clube. Se o dono digitar o valor do clube no
+    Relatório, vale o digitado. Se o mesmo dinheiro também foi lançado no sistema
+    novo (cobranças recebidas do clube), digite o valor para não contar duas
+    vezes. Clube › Resumo e a cor de "vencendo" na agenda ignoram as comandas
+    importadas (elas não têm telefone e não se ligam à ficha do cliente);
+  - só para consulta: comanda, itens, pagamento e venda importados ficam
+    marcados (`imp_mes_id`) e travados por gatilhos (`ag_imp_guarda` e
+    `ag_imp_guarda_filho`). Não dá para editar, cancelar, mudar serviço, desfazer
+    venda, usar crédito nem gerar checkout em cima deles (`importado`). Só as
+    funções da 032 mexem neles, e "Tirar da agenda" (`ag_imp_agenda_tirar`) apaga
+    tudo de uma vez;
+  - substituir o mês na carga (`--substituir`) ou apagar o mês no painel tira as
+    comandas dele da agenda (`estava_na_agenda` na carga, `comandas_agenda` no
+    apagar). Depois de substituir, use "Levar de novo".
+  Painel: Relatório › "Histórico do Agenda Serviço" ganha as abas "Resumo" e
+  "Comandas". "Comandas" (`imp_comandas`, quem tem "Relatórios") mostra o mês
+  por dia e por profissional (cliente, serviços, produtos, forma e total), com
+  "Ver este dia na agenda" quando o mês está na agenda. No "Resumo", o cartão da
+  agenda tem "Levar para a agenda", "Levar de novo" e "Tirar da agenda"
+  (`imp_agenda` e `imp_agenda_tirar`: só o dono). Na agenda a comanda aparece com
+  a etiqueta "Agenda Serviço", sem telefone e só com "Imprimir"; no Caixa, com a
+  etiqueta e sem "desfazer venda"; no Relatório, "Do Agenda Serviço" na contagem
+  e "inclui R$ … do Agenda Serviço" no clube. Motivos: `importado`,
+  `nada_para_agenda`, `nao_encontrado`, `mes`, `permissao`.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031 em 18/12/2026.
 

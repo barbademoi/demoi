@@ -43,6 +43,11 @@ trabalho separada:
    rodar cada `02_linhas_NN.sql` trocando o texto `MES_ID` por ele.
 5. Conferir no banco: linhas, somas e a coluna "Total" do mês têm que bater com
    o `conferencia.json`.
+6. (Opcional) Levar o mês para a agenda: painel › Relatório › "Histórico do
+   Agenda Serviço" › "Levar para a agenda" (só o dono). As comandas já atendidas
+   entram na agenda como finalizadas, com pagamento, e passam a contar no Caixa,
+   no Relatório e nas comissões. Nenhuma mensagem é enviada. Regras na 032, em
+   `db/README.md`.
 
 ## Regras da carga
 
@@ -53,7 +58,11 @@ trabalho separada:
   a própria barbearia) fica sem ligação e aparece pelo nome do relatório.
 - A taxa de cada forma de pagamento vai como está no relatório (por exemplo
   `1,50%` vira `1.5`).
-- Nada da carga vira agendamento, mensagem, cobrança, comissão ou Caixa do
-  sistema novo.
+- A carga sozinha não vira agendamento, mensagem, cobrança, comissão ou Caixa do
+  sistema novo. Isso só acontece se o dono usar "Levar para a agenda" (032), e
+  mesmo assim nada é enviado ao cliente.
 - Para tirar um mês: painel › Histórico › "Apagar este mês do histórico" (só o
   dono).
+- `--substituir` e "Apagar este mês" também tiram da agenda as comandas daquele
+  mês (o banco devolve `estava_na_agenda` e o `enviar.py` avisa). Depois de
+  substituir, use "Levar de novo" no painel.
