@@ -477,6 +477,117 @@ update ag_produtos set comissao_pct = 20 where barbearia_id = imb() and nome = '
 select chk('setembro apagado: só agosto continua na agenda, e os serviços de teste saíram',
   ciok('s9d') and (cir('s9d')->>'comandas_agenda')::int = 8 and ci_n('ag_agendamentos') = 7 and ci_n('ag_pagamentos') = 8
   and not exists(select 1 from ag_servicos where nome in ('Hidratação Teste Set', 'Toalha quente teste')), cir('s9d'));
+
+-- ---------------------------------------------------------------- 6c) outubro: formas de pagamento, centavos, horários e "nada para levar"
+-- a forma que pagou mais (também quando outra vem antes no alfabeto), linha paga sem forma, comanda sem forma nenhuma,
+-- empate de formas, desconto lançado numa forma (valor negativo), o mesmo cliente duas vezes no dia com um produto,
+-- centavos espalhados (um por item, sem passar da tabela nem de zero), bloco mínimo de 15 min (também a última do
+-- dia) e levar de novo quando não sobra nenhuma comanda, mas o mês tem produtos.
+insert into ag_servicos(barbearia_id, nome, duracao_min, preco, ativo, ordem)
+values (imb(), 'Pezinho Teste Out', 10, 15, true, 93);
+insert into ci_r values ('o1', ag_imp_mes_criar(imb(), jsonb_build_object('mes', '2026-10', 'inicio', '2026-10-01', 'fim', '2026-10-31',
+  'resumo', jsonb_build_array(
+    jsonb_build_object('profissional', 'Caíque', 'servicos', '546.00', 'produtos', '90.00', 'assinaturas', '0',
+                       'bruto', '636.00', 'comissoes', '0', 'liquido', '636.00'),
+    jsonb_build_object('profissional', 'Zé', 'servicos', '0', 'produtos', '1399.00', 'assinaturas', '0',
+                       'bruto', '1399.00', 'comissoes', '0', 'liquido', '1399.00'),
+    jsonb_build_object('profissional', 'Loja Teste Out', 'servicos', '0', 'produtos', '0.05', 'assinaturas', '0',
+                       'bruto', '0.05', 'comissoes', '0', 'liquido', '0.05')),
+  'formas', jsonb_build_array(
+    jsonb_build_object('forma', 'Pix', 'bruto', '100.00', 'taxa_pct', '1.00', 'liquido', '99.00'),
+    jsonb_build_object('forma', 'Dinheiro', 'bruto', '100.00', 'taxa_pct', '0', 'liquido', '100.00'),
+    jsonb_build_object('forma', 'Cartão Crédito', 'bruto', '100.00', 'taxa_pct', '3.00', 'liquido', '97.00')))));
+select (cir('o1')->>'mes_id') as ci_mes10 \gset
+insert into ci_r values ('o2', ag_imp_linhas(imb(), jsonb_build_object('mes_id', :'ci_mes10',
+  'servicos', jsonb_build_array(
+    im_s('2026-10-01', '09:00', 'Caíque', 'CORTE DE CABELO', '100.00', false, 'Cartão Crédito', 'Cliente Teste Out Um'),
+    im_s('2026-10-01', '09:00', 'Caíque', 'BARBA', '10.00', false, 'Pix', 'Cliente Teste Out Um'),
+    im_s('2026-10-01', '11:00', 'Caíque', 'CORTE DE CABELO', '45.00', false, 'Pix', 'Cliente Teste Out Dois'),
+    im_s('2026-10-01', '11:00', 'Caíque', 'BARBA', '38.00', false, '-', 'Cliente Teste Out Dois'),
+    im_s('2026-10-01', '14:00', 'Caíque', 'CORTE DE CABELO', '45.00', false, '', 'Cliente Teste Out Três'),
+    im_s('2026-10-01', '16:00', 'Caíque', 'CORTE DE CABELO', '40.00', false, 'Pix', 'Cliente Teste Out Quatro'),
+    im_s('2026-10-01', '16:00', 'Caíque', 'BARBA', '40.00', false, 'Dinheiro', 'Cliente Teste Out Quatro'),
+    im_s('2026-10-02', '09:00', 'Caíque', 'CORTE DE CABELO', '50.00', false, 'Pix', 'Cliente Teste Out Cinco'),
+    im_s('2026-10-02', '09:00', 'Caíque', 'DESCONTO TESTE', '-10.00', false, 'Dinheiro', 'Cliente Teste Out Cinco'),
+    im_s('2026-10-02', '10:00', 'Caíque', 'CORTE DE CABELO', '45.00', false, 'Pix', 'Cliente Teste Out Seis'),
+    im_s('2026-10-02', '15:00', 'Caíque', 'BARBA', '38.00', false, 'Pix', 'Cliente Teste Out Seis'),
+    im_s('2026-10-03', '10:00', 'Caíque', 'CORTE DE CABELO', '45.00', false, 'Pix', 'Cliente Teste Out Sete'),
+    im_s('2026-10-03', '10:05', 'Caíque', 'CORTE DE CABELO', '45.00', false, 'Pix', 'Cliente Teste Out Oito'),
+    im_s('2026-10-04', '18:00', 'Caíque', 'PEZINHO TESTE OUT', '15.00', false, 'Pix', 'Cliente Teste Out Nove')),
+  'produtos', jsonb_build_array(
+    ci_p('2026-10-01', 'Caíque', 'POMADA DEMOI', 1, '30.00', 'Cliente Teste Out Um'),
+    ci_p('2026-10-01', 'Caíque', 'POMADA DEMOI', 1, '30.00', 'Cliente Teste Out Quatro'),
+    ci_p('2026-10-02', 'Caíque', 'POMADA DEMOI', 1, '30.00', 'Cliente Teste Out Seis'))
+    || (select jsonb_agg(ci_p('2026-10-05', 'Zé', 'CERA TESTE OUT', 1, '35.00', 'Cliente Teste Out Dez')) from generate_series(1, 40))
+    || (select jsonb_agg(ci_p('2026-10-06', 'Loja Teste Out', 'BALA TESTE OUT', 1, '1.00', 'Cliente Teste Out Onze')) from generate_series(1, 10)))));
+insert into ci_r values ('o3', tt('imp_agenda', '{"mes":"2026-10"}'));
+-- os pagamentos de uma comanda de outubro do Caíque, por forma
+create or replace function ci_pg(p_data text, p_hora text) returns jsonb language sql as $$
+  select coalesce(jsonb_agg(jsonb_build_object('f', p.forma_nome, 'v', p.valor, 't', p.taxa_valor) order by p.forma_nome), '[]'::jsonb)
+    from ag_pagamentos p where p.agendamento_id = (ci_ag(p_data, p_hora, 'Caique')).id $$;
+select chk('outubro: 10 comandas, 14 serviços, 53 produtos (2 vendas sem atendimento), 14 pagamentos e R$ 2.035,05; só o desconto não achou o cadastro',
+  ciok('o1') and ciok('o2') and (cir('o2')->>'servicos')::int = 14 and (cir('o2')->>'produtos')::int = 53 and ciok('o3')
+  and cir('o3') @> '{"comandas":10,"clube":0,"servicos":14,"produtos":53,"vendas_avulsas":2,"pagamentos":14,"fora_do_cadastro":1}'::jsonb
+  and cir('o3')->'pulados' = '[]'::jsonb and (cir('o3')->>'valor')::numeric = 2035.05 and ci_n('ag_agendamentos') = 17,
+  jsonb_build_array(cir('o1'), cir('o2'), cir('o3')));
+select chk('forma principal = a que pagou mais, também quando vem antes no alfabeto: crédito 100 + Pix 10 + pomada 30 = crédito 130 (taxa 3,90) e Pix 10 (0,10)',
+  ci_pg('2026-10-01', '09:00') = '[{"f":"Cartão Crédito","v":130.00,"t":3.90},{"f":"Pix","v":10.00,"t":0.10}]'::jsonb,
+  ci_pg('2026-10-01', '09:00'));
+select chk('linha paga sem forma entra na forma que pagou (corte 45 Pix + barba 38 sem forma = Pix 83); comanda sem forma nenhuma fica "Não informada" (45, sem taxa)',
+  ci_pg('2026-10-01', '11:00') = '[{"f":"Pix","v":83.00,"t":0.83}]'::jsonb
+  and ci_pg('2026-10-01', '14:00') = '[{"f":"Não informada","v":45.00,"t":0}]'::jsonb
+  and (select p.forma_id is null and p.taxa_pct = 0 from ag_pagamentos p where p.agendamento_id = (ci_ag('2026-10-01', '14:00', 'Caique')).id),
+  jsonb_build_array(ci_pg('2026-10-01', '11:00'), ci_pg('2026-10-01', '14:00')));
+select chk('empate de formas: a principal sai pelo nome, sempre a mesma (40 Pix e 40 dinheiro com a pomada de 30: dinheiro 70 e Pix 40)',
+  ci_pg('2026-10-01', '16:00') = '[{"f":"Dinheiro","v":70.00,"t":0},{"f":"Pix","v":40.00,"t":0.40}]'::jsonb, ci_pg('2026-10-01', '16:00'));
+select chk('desconto lançado em outra forma (corte 50 no Pix e -10 no dinheiro): um pagamento só, Pix 40, igual ao total da comanda',
+  ci_pg('2026-10-02', '09:00') = '[{"f":"Pix","v":40.00,"t":0.40}]'::jsonb and (ci_ag('2026-10-02', '09:00', 'Caique')).total = 40,
+  ci_pg('2026-10-02', '09:00'));
+select chk('outubro: em todas as comandas os pagamentos somam o total',
+  not exists(select 1 from ag_agendamentos a where a.imp_mes_id = :'ci_mes10'
+              and a.total <> coalesce((select sum(p.valor) from ag_pagamentos p where p.agendamento_id = a.id), 0)),
+  (select jsonb_agg(jsonb_build_object('d', a.data, 'i', a.inicio, 't', a.total,
+                                       'p', (select sum(p.valor) from ag_pagamentos p where p.agendamento_id = a.id)) order by a.data, a.inicio)
+     from ag_agendamentos a where a.imp_mes_id = :'ci_mes10'));
+select chk('o mesmo cliente duas vezes no dia (10:00 e 15:00): o produto vai na primeira comanda (10:00 = 75) e a das 15:00 fica só com a barba (38)',
+  (select count(*) = 1 from ag_vendas_produtos v where v.agendamento_id = (ci_ag('2026-10-02', '10:00', 'Caique')).id)
+  and not exists(select 1 from ag_vendas_produtos v where v.agendamento_id = (ci_ag('2026-10-02', '15:00', 'Caique')).id)
+  and (ci_ag('2026-10-02', '10:00', 'Caique')).total = 75 and (ci_ag('2026-10-02', '15:00', 'Caique')).total = 38,
+  jsonb_build_object('t10', (ci_ag('2026-10-02', '10:00', 'Caique')).total, 't15', (ci_ag('2026-10-02', '15:00', 'Caique')).total));
+select chk('centavos: 40 ceras de 35,00 com 1.399,00 na página 1 somam exatamente 1.399,00 (um centavo a mais em 20 delas), nenhuma acima de 35,00',
+  (select count(*) = 40 and sum(v.valor_final) = 1399 and max(v.valor_final) <= 35 and count(*) filter (where v.valor_final = 34.98) = 20
+          and bool_and(v.barbeiro_id = imbarb('Zé Lucas'))
+     from ag_vendas_produtos v where v.imp_mes_id = :'ci_mes10' and v.nome = 'CERA TESTE OUT'),
+  (select jsonb_build_object('n', count(*), 'soma', sum(v.valor_final), 'max', max(v.valor_final), 'min', min(v.valor_final))
+     from ag_vendas_produtos v where v.imp_mes_id = :'ci_mes10' and v.nome = 'CERA TESTE OUT'));
+select chk('centavos para baixo: 10 balas de 1,00 com 0,05 na página 1 somam 0,05 e nenhuma fica abaixo de zero (venda da barbearia, sem comissão)',
+  (select count(*) = 10 and sum(v.valor_final) = 0.05 and min(v.valor_final) >= 0 and bool_and(v.barbeiro_id is null and v.comissao_valor = 0)
+     from ag_vendas_produtos v where v.imp_mes_id = :'ci_mes10' and v.nome = 'BALA TESTE OUT'),
+  (select jsonb_build_object('n', count(*), 'soma', sum(v.valor_final), 'min', min(v.valor_final))
+     from ag_vendas_produtos v where v.imp_mes_id = :'ci_mes10' and v.nome = 'BALA TESTE OUT'));
+select chk('bloco mínimo de 15 min: 10:00 com outro às 10:05 fica 10:00-10:15; a última do dia, com um serviço de 10 min, também fica com 15 (18:00-18:15)',
+  (ci_ag('2026-10-03', '10:00', 'Caique')).fim = '10:15' and (ci_ag('2026-10-03', '10:00', 'Caique')).duracao_min = 15
+  and (ci_ag('2026-10-03', '10:05', 'Caique')).fim = '10:50'
+  and (ci_ag('2026-10-04', '18:00', 'Caique')).fim = '18:15' and (ci_ag('2026-10-04', '18:00', 'Caique')).duracao_min = 15,
+  (select jsonb_agg(jsonb_build_object('d', data, 'i', inicio, 'f', fim, 'm', duracao_min) order by data, inicio)
+     from ag_agendamentos where imp_mes_id = :'ci_mes10' and data in ('2026-10-03', '2026-10-04')));
+-- ninguém do mês no cadastro (os produtos continuam no mês): levar de novo não pode tirar nada da agenda
+select (select jsonb_agg(id order by id) from ag_agendamentos where imp_mes_id = :'ci_mes10')::text as ci_ids10 \gset
+update ag_imp_servicos set profissional = 'Ninguém Teste Out' where mes_id = :'ci_mes10';
+update ag_imp_produtos set profissional = 'Ninguém Teste Out' where mes_id = :'ci_mes10' and profissional = 'Caíque';
+insert into ci_r values ('o4', tt('imp_agenda', '{"mes":"2026-10"}'));
+select chk('levar de novo sem nenhuma comanda, mas com produtos no mês: nada para levar, e as comandas, os pagamentos e os produtos que já estavam continuam lá',
+  cimot('o4') = 'nada_para_agenda' and (cir('o4')->>'na_agenda')::boolean
+  and cir('o4')->'pulados' = '[{"profissional":"Ninguém Teste Out","comandas":10,"valor":546.00}]'::jsonb
+  and (select jsonb_agg(id order by id) from ag_agendamentos where imp_mes_id = :'ci_mes10') = :'ci_ids10'::jsonb
+  and ci_n('ag_agendamentos') = 17 and ci_n('ag_pagamentos') = 22 and ci_n('ag_vendas_produtos') = 60
+  and (select na_agenda and (agenda_resumo->>'comandas')::int = 10 from ag_imp_meses where id = :'ci_mes10'), cir('o4'));
+insert into ci_r values ('o5', tt('imp_apagar', '{"mes":"2026-10"}'));
+delete from ag_barbeiro_servico where servico_id in (select id from ag_servicos where barbearia_id = imb() and nome = 'Pezinho Teste Out');
+delete from ag_servicos where barbearia_id = imb() and nome = 'Pezinho Teste Out';
+select chk('outubro apagado: só agosto continua na agenda, e o serviço de teste saiu',
+  ciok('o5') and (cir('o5')->>'comandas_agenda')::int = 10 and ci_n('ag_agendamentos') = 7 and ci_n('ag_pagamentos') = 8
+  and ci_n('ag_vendas_produtos') = 7 and not exists(select 1 from ag_servicos where nome = 'Pezinho Teste Out'), cir('o5'));
 insert into ci_r values ('d1', tt('imp_apagar', '{"mes":"2026-08"}'));
 select chk('apagar o mês tira as comandas dele da agenda e conta quantas eram',
   ciok('l2') and ciok('a4') and (cir('a4')->>'comandas')::int = 7 and ciok('d1') and (cir('d1')->>'comandas_agenda')::int = 7
@@ -543,6 +654,8 @@ select chk('as funções novas não podem ser chamadas pelo site (anon) nem por 
   and not exists(select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
               and (p.proname like 'ag_imp_%' or p.proname like 'ag_x_imp_%')
               and not coalesce(p.proconfig::text like '%search_path=public%', false)));
+select chk('levar para a agenda roda com o jit desligado (não perde tempo compilando a consulta no painel)',
+  (select coalesce(p.proconfig::text like '%jit=off%', false) from pg_proc p where p.oid = to_regprocedure('ag_imp_agenda(uuid,date)')));
 select chk('as regras de só leitura estão nas 6 tabelas (comanda, serviços, pagamentos, produtos, créditos usados e links de pagamento)',
   (select count(*) from pg_trigger t where not t.tgisinternal and t.tgname in ('ag_aa_imp_guarda', 'ag_aa_imp_filho')) = 8
   and (select count(distinct t.tgrelid) from pg_trigger t where not t.tgisinternal and t.tgname in ('ag_aa_imp_guarda', 'ag_aa_imp_filho')) = 6);

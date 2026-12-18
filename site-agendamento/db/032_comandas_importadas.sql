@@ -214,8 +214,9 @@ begin
      where s.mes_id = m.id;
 
   -- as comandas: mesmo dia, hora, profissional e cliente. O bloco na agenda vai até o próximo horário
-  -- (diferente) do profissional, se ele começou antes de acabar o tempo do cadastro, com 15 min no mínimo;
-  -- duas comandas no mesmo horário vão as duas até o próximo. Começo depois de 23:44 fica em 23:44.
+  -- (diferente) do profissional, se ele começou antes de acabar o tempo do cadastro; 15 min no mínimo
+  -- (também a última do dia); duas comandas no mesmo horário vão as duas até o próximo. Começo depois
+  -- de 23:44 fica em 23:44 e nada passa das 23:59.
   drop table if exists _imp_c;
   create temp table _imp_c on commit drop as
     with g as (
@@ -233,9 +234,9 @@ begin
     )
     select gen_random_uuid() id, w.data, w.hora, ag_m2t(w.ini) ini, w.profissional, w.barbeiro_id, w.cn, w.cliente,
            w.clube, w.servicos,
-           ag_m2t(least(w.ini + case when w.prox is not null
-                                     then greatest(least(w.bloco, ag_t2m(w.prox) - ag_t2m(w.hora)), 15)
-                                     else w.bloco end, 1439)) fim
+           ag_m2t(least(w.ini + greatest(case when w.prox is not null
+                                              then least(w.bloco, ag_t2m(w.prox) - ag_t2m(w.hora))
+                                              else w.bloco end, 15), 1439)) fim
       from w;
   update _imp_l l set cmd_id = c.id from _imp_c c
    where c.data = l.data and c.hora = l.hora and c.profissional = l.profissional and c.cn = l.cn;
@@ -265,20 +266,24 @@ begin
            where p.mes_id = m.id
            group by p.profissional, r.produtos) f
    where f.profissional = x.profissional;
-  -- os centavos do arredondamento vão no maior item de cada profissional (sem passar do preço de tabela)
+  -- os centavos do arredondamento: um centavo por item, dos maiores para os menores, até a soma de cada
+  -- profissional bater com a página 1 (nenhum item passa do preço de tabela nem fica abaixo de zero)
   with t as (
     select x.profissional, r.produtos alvo, sum(x.valor_final) soma, count(*) n,
            (select count(*) from ag_imp_produtos y where y.mes_id = m.id and y.profissional = x.profissional) n_mes
       from _imp_p x join ag_imp_resumo r on r.mes_id = m.id and r.profissional = x.profissional
      group by x.profissional, r.produtos
+  ), d as (
+    select t.profissional, sign(t.alvo - t.soma) sinal, round(abs(t.alvo - t.soma) * 100)::int k
+      from t where t.n = t.n_mes and abs(t.alvo - t.soma) between 0.005 and 0.5
   ), a as (
-    select distinct on (x.profissional) x.lid, t.alvo - t.soma dif
-      from _imp_p x join t on t.profissional = x.profissional
-     where t.n = t.n_mes and abs(t.alvo - t.soma) between 0.005 and 0.5
-     order by x.profissional, x.valor_final desc, x.lid
+    select x.lid, d.sinal, d.k,
+           row_number() over (partition by x.profissional order by x.valor_final desc, x.data, x.lid) ordem
+      from _imp_p x join d on d.profissional = x.profissional
+     where x.valor_final + d.sinal * 0.01 between 0 and x.valor
   )
-  update _imp_p x set valor_final = x.valor_final + a.dif from a
-   where x.lid = a.lid and x.valor_final + a.dif between 0 and x.valor;
+  update _imp_p x set valor_final = x.valor_final + a.sinal * 0.01
+    from a where x.lid = a.lid and a.ordem <= a.k;
 
   -- vendas avulsas: uma por dia, profissional e cliente
   drop table if exists _imp_v;
@@ -305,20 +310,23 @@ begin
       left join (select distinct on (cf.cmd_id) cf.cmd_id, cf.forma from _imp_cf cf
                   order by cf.cmd_id, cf.valor desc, cf.forma) fp on fp.cmd_id = c.id;
 
-  -- os pagamentos: um por forma. O que veio sem forma e os produtos vão na forma principal
-  -- (comanda sem forma nenhuma: "Não informada"). A taxa é a de cada forma.
+  -- os pagamentos: um por forma. O que veio sem forma, os produtos e uma forma que somou zero ou menos
+  -- (um desconto lançado numa forma) ficam na forma principal (comanda sem forma nenhuma: "Não informada"),
+  -- então os pagamentos somam o total da comanda. A taxa é a de cada forma.
   drop table if exists _imp_pg;
   create temp table _imp_pg on commit drop as
+    with o as (
+      select cf.cmd_id, cf.forma, cf.valor
+        from _imp_cf cf join _imp_t t on t.id = cf.cmd_id
+       where cf.forma <> t.forma_principal and cf.valor > 0
+    )
     select y.cmd_id, y.forma_nome, fm.forma_id, coalesce(fm.taxa_pct, 0) taxa_pct, y.valor,
            round(y.valor * coalesce(fm.taxa_pct, 0) / 100, 2) taxa_valor
-      from (select t.id cmd_id, t.forma_principal forma_nome,
-                   t.total - coalesce((select sum(cf.valor) from _imp_cf cf
-                                        where cf.cmd_id = t.id and cf.forma <> t.forma_principal), 0) valor
+      from (select t.id cmd_id, t.forma_principal forma_nome, t.total - coalesce(s.outras, 0) valor
               from _imp_t t
+              left join (select o.cmd_id, sum(o.valor) outras from o group by o.cmd_id) s on s.cmd_id = t.id
             union all
-            select cf.cmd_id, cf.forma, cf.valor
-              from _imp_cf cf join _imp_t t on t.id = cf.cmd_id
-             where cf.forma <> t.forma_principal) y
+            select o.cmd_id, o.forma, o.valor from o) y
       left join _imp_fm fm on fm.forma = y.forma_nome
      where y.valor > 0;
   update _imp_t t set taxa = s.taxa
@@ -346,8 +354,9 @@ begin
                        where a.barbearia_id = b and a.imp_mes_id is null and a.data between m.inicio and m.fim
                          and a.status in ('concluido', 'confirmado')));
 
-  -- nada para levar: não mexe em nada (o que já estava na agenda continua lá)
-  if not exists(select 1 from _imp_c) and not exists(select 1 from _imp_p) then
+  -- nada para levar (nenhuma comanda, mesmo que o mês tenha produtos): não mexe em nada,
+  -- e o que já estava na agenda continua lá
+  if not exists(select 1 from _imp_c) then
     return jsonb_build_object('ok', false, 'motivo', 'nada_para_agenda', 'mes', m.mes, 'na_agenda', m.na_agenda,
              'comandas', 0, 'clube', 0, 'servicos', 0, 'produtos', 0, 'vendas_avulsas', 0, 'pagamentos', 0, 'valor', 0) || v_info;
   end if;

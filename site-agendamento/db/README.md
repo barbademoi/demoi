@@ -406,19 +406,25 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     finalizada pode encostar em outra: a trava de horário só vale para
     agendamento confirmado;
   - produto vai para a comanda do mesmo cliente com o mesmo profissional no mesmo
-    dia; sem comanda, vira venda avulsa. O valor do produto é o da página 1 (com
-    o desconto), dividido entre as linhas na proporção, com ajuste de centavos.
-    Produto de quem não tem cadastro de profissional vira venda da barbearia;
+    dia (se o cliente teve duas comandas no dia, na primeira); sem comanda, vira
+    venda avulsa. O valor do produto é o da página 1 (com o desconto), dividido
+    entre as linhas na proporção. Os centavos do arredondamento vão um por item,
+    dos maiores para os menores, até a soma de cada profissional bater com a
+    página 1, sem passar do preço de tabela nem ficar abaixo de zero. Produto de
+    quem não tem cadastro de profissional vira venda da barbearia;
   - um pagamento para cada forma de pagamento da comanda, com a taxa daquela
     forma no mês. O que veio sem forma e os produtos entram na forma que pagou
-    mais; comanda sem forma nenhuma (e venda avulsa sem forma) fica como "Não
-    informada". Na aba "Comandas", a forma mostra todas as formas da comanda;
+    mais (no empate, a primeira pelo nome); comanda sem forma nenhuma (e venda
+    avulsa sem forma) fica como "Não informada". Uma forma que somou zero ou
+    menos (um desconto lançado nela) não vira pagamento: entra na forma que
+    pagou mais, e os pagamentos somam o total da comanda. Na aba "Comandas", a
+    forma mostra todas as formas da comanda;
   - comissão: a mesma conta do "Finalizar" (percentuais do profissional; só
     desconta a taxa, a soma das taxas dos pagamentos da comanda, se "comissão
     desconta a taxa" estiver ligada);
-  - "Levar de novo" sem nada para levar (`nada_para_agenda`, por exemplo quando
-    nenhum profissional do mês está no cadastro) não mexe em nada: o que já
-    estava na agenda continua lá;
+  - "Levar de novo" sem nenhuma comanda para levar (`nada_para_agenda`, por
+    exemplo quando nenhum profissional do mês está no cadastro, mesmo que o mês
+    tenha produtos) não mexe em nada: o que já estava na agenda continua lá;
   - clube: a comanda do clube entra com valor zero. No Relatório, o dinheiro do
     clube daquele período vem da coluna "assinaturas" da página 1 dos
     profissionais cadastrados, na proporção do tempo de clube atendido dentro do

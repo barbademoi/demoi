@@ -894,7 +894,10 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const nb = x => String(x).replace(/\u00a0/g, ' ');
         // uma venda sem atendimento em 05/11, de quem não está em Profissionais: vira venda da barbearia, só para consulta
         const mid = (await q("select id from ag_imp_meses where mes = '2026-11-01'"))[0].id;
+        // e um atendimento da Casa Teste com um nome comprido e sem espaço, para ver se a linha quebra no celular
+        const longo = 'CABELO+BARBA+SOBRANCELHA+PEZINHO+HIDRATACAO';
         const lv = (await q('select ag_imp_linhas($1::uuid, $2::jsonb) r', [BARBEARIA, JSON.stringify({ mes_id: mid,
+          servicos: [{ data: '2026-11-05', hora: '15:00', profissional: 'Casa Teste', servico: longo, valor: '25.00', clube: false, forma: 'Pix', cliente: 'Cliente Teste Quatro' }],
           produtos: [{ data: '2026-11-05', profissional: 'Casa Teste', produto: 'OLEO DE BARBA', qtd: 1, valor: '20.00', cliente: 'Cliente Teste Tres' }] })]))[0].r;
         if (!lv.ok) throw new Error('carga da venda sem atendimento: ' + JSON.stringify(lv));
         await page.click('#rImp [data-im="2026-11-01"]'); await page.waitForSelector('#iAba');
@@ -905,7 +908,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         // abre no último dia com lançamento: 05/11, o corte de R$ 55 e a pomada de R$ 35 do mesmo cliente
         for (const x of ['05/11/2026', 'Cliente Teste Um', 'corte de cabelo', 'POMADA MODELADORA', 'R$ 35,00', 'R$ 90,00', 'Pix'])
           if (!t.includes(x)) throw new Error('faltou "' + x + '" no dia 05/11: ' + t.slice(0, 300));
-        if (!t.includes('Fora de Profissionais') || !t.includes('OLEO DE BARBA')) throw new Error('venda da Casa Teste no dia 05/11: ' + t.slice(0, 300));
+        if (!t.includes('Fora de Profissionais') || !t.includes('OLEO DE BARBA') || !t.includes(longo)) throw new Error('venda e atendimento da Casa Teste no dia 05/11: ' + t.slice(0, 300));
         // no celular, o card de quem não está em Profissionais não passa da largura da tela
         await page.setViewportSize({ width: 390, height: 844 });
         await page.waitForTimeout(400); // o menu lateral leva 0,22 s para recolher quando a tela fica estreita
@@ -958,6 +961,21 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if (vr !== 1) throw new Error('venda sem atendimento no caixa: ' + vr);
         if (await page.$('#xC [data-vr]')) throw new Error('"desfazer venda" num pagamento do Agenda Serviço');
         await setData('#xD', new Date().toISOString().slice(0, 10));
+        // levar de novo quando ninguém do mês está em Profissionais (o mês ainda tem produtos): "Nada para levar" e nada muda
+        const idsAg = async () => (await q("select coalesce(string_agg(id::text, ',' order by id), '') s from ag_agendamentos where imp_mes_id is not null"))[0].s;
+        const ids0 = await idsAg();
+        await q("update ag_imp_servicos set profissional = 'Ninguém Teste' where mes_id = $1 and profissional = 'Caíque'", [mid]);
+        await q("update ag_imp_produtos set profissional = 'Ninguém Teste' where mes_id = $1 and profissional = 'Caíque'", [mid]);
+        await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rImp [data-im="2026-11-01"]'); await page.click('#rImp [data-im="2026-11-01"]');
+        await page.waitForSelector('#iLev'); await page.click('#iLev'); await confirma(0);
+        await page.waitForFunction(() => /Nada para levar/.test((document.querySelector('.ov:last-of-type') || {}).textContent || ''), null, { timeout: 6000 });
+        const nd = nb(await page.textContent('.ov:last-of-type'));
+        if (!/Nada mudou/.test(nd) || !/Ninguém Teste \(3\)/.test(nd)) throw new Error('aviso de "nada para levar": ' + nd.slice(0, 300));
+        await page.screenshot({ path: OUT + 'admin-historico-nada-para-levar.png' });
+        if ((await idsAg()) !== ids0 || ids0.split(',').length !== 3) throw new Error('as comandas da agenda mudaram depois de "nada para levar"');
+        await page.keyboard.press('Escape'); await semModal();
+        await q("update ag_imp_servicos set profissional = 'Caíque' where mes_id = $1 and profissional = 'Ninguém Teste'", [mid]);
+        await q("update ag_imp_produtos set profissional = 'Caíque' where mes_id = $1 and profissional = 'Ninguém Teste'", [mid]);
         // tirar da agenda: sai tudo e o mês continua no histórico
         await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rImp [data-im="2026-11-01"]'); await page.click('#rImp [data-im="2026-11-01"]');
         await page.waitForSelector('#iTir'); await page.click('#iTir'); await confirma(0); await toast(/3 comandas saíram da agenda/);
