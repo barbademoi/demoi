@@ -4883,7 +4883,7 @@ VIEWS.config=function(){
       '<div class="cfgsub">Mensalidade em atraso</div>'+
       f('gLk','Link de pagamento (Pix ou cartão)',c.clube_link_pagamento||'','type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://..."')+
       '<label class="chk"><input type="checkbox" id="gAs"'+(c.atraso_site!==false?' checked':'')+'> Deixar o assinante em atraso agendar pelo site</label>'+
-      '<div class="row2">'+f('gCa','Considerar em atraso depois de (dias)',c.atraso_carencia??0,'type="number" min="0" max="30"')+f('gAd','Bloquear no site depois de (dias de atraso)',c.atraso_dias_max??0,'type="number" min="0" max="365"')+'</div>'+
+      '<div class="row2">'+f('gAcar','Considerar em atraso depois de (dias)',c.atraso_carencia??0,'type="number" min="0" max="30"')+f('gAd','Bloquear no site depois de (dias de atraso)',c.atraso_dias_max??0,'type="number" min="0" max="365"')+'</div>'+
       '<div class="hint"><b>Considerar em atraso depois de</b>: quantos dias depois do vencimento o site e o painel passam a tratar a mensalidade como atrasada (0 = já no dia seguinte). Enquanto o Agenda Serviço ainda cobra o cartão, 3 dias dão tempo de dar a baixa aqui antes de o assinante ver o aviso. No site, o assinante em atraso vê "Seu plano mensal venceu dia..." e escolhe <b>Pagar agora</b> (abre o link) ou <b>Pagar na barbearia</b>. 0 dias = não bloqueia. Cada plano pode ter o próprio link em Clube › Planos. Com os pagamentos online ligados (mais abaixo), os contratos com cobrança manual pagam direto no site, pela InfinitePay. No painel você sempre consegue marcar: ele pergunta "Cliente inadimplente, marcar mesmo assim?".</div></div>'+
     '<div class="card"><h3>Fila de espera</h3><label class="chk"><input type="checkbox" id="gFa"'+(c.fila_ativa?' checked':'')+'> Oferecer a fila de espera no site quando não houver horário</label>'+
       '<div class="row2">'+f('gFl','Máx. de pedidos por pessoa/dia',c.fila_limite_dia,'type="number" min="1" max="50"')+'</div></div>'+
@@ -4927,7 +4927,7 @@ VIEWS.config=function(){
     const r=await adm('config_salvar',{barbearia_nome:v('gN'),fechamento:v('gF'),passo_min:v('gP'),dias_a_frente:v('gD'),antecedencia_min:v('gA'),clube_limite:v('gL'),clube_janela_dias:v('gJ'),
       clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,clube_um_servico:$('#gUm').checked,
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
-      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gCa'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked});
+      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gAcar'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked});
     if(!r.ok){ $('#gE').textContent=msg(r); return; }
     const r2=await adm('cli_config_salvar',{cliente_area:$('#gCa').checked,cliente_cancelar:$('#gCc').checked,cliente_remarcar:$('#gCr').checked,cliente_remarcar_max:v('gCm')});
     if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }

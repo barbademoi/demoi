@@ -719,7 +719,9 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const n = await q("select count(*)::int n from ag_assinantes where status='ativo'"); if (n[0].n !== 5) throw new Error('ativos=' + n[0].n);
         const d = await q("select to_char(desde,'YYYY-MM-DD') d, importado from ag_assinantes where telefone_chave=ag_chave('35999990060')");
         if (d[0].d !== '2026-10-01' || d[0].importado) throw new Error('data de início: ' + JSON.stringify(d));
-        await page.waitForFunction(() => /Ativos 5/.test(document.querySelector('#aS [data-s="ativo"]').textContent));
+        // o Assinante Novo (manual) está com mensalidade vencida: conta em "Inadimplentes" e não em "Ativos" (033)
+        await page.waitForFunction(() => /Ativos 4/.test(document.querySelector('#aS [data-s="ativo"]').textContent) && /Inadimplentes 1/.test(document.querySelector('#aS [data-s="inadimplente"]').textContent));
+        await page.waitForFunction(k => { const e = document.querySelector(`#aL [data-a="${k}"]`); return e && /Inadimplente/.test(e.querySelector('.rt2').textContent); }, NOVO);
         await page.click(`#aL [data-a="${BELT}"]`); await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return h && h.textContent === 'Beltrano'; });
         if (!/não informada/.test(await page.textContent('#fichaBox'))) throw new Error('importado sem data deveria dizer "não informada"');
         await page.click('#fVolta'); await page.waitForSelector('#cbTabs .on[data-a="contratos"]');
@@ -1014,13 +1016,14 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.goto(HOST + '#config'); await page.waitForSelector('#gLk');
         await page.fill('#gLk', 'http://pagar.exemplo.com'); await page.click('#gOk');
         const e = await page.textContent('#gE'); if (!/https:\/\//.test(e)) throw new Error('não recusou o link http: ' + e);
-        await page.fill('#gLk', 'https://pagar.exemplo.com/demoi?x=1'); await page.uncheck('#gAs'); await page.fill('#gAd', '10');
+        await page.fill('#gLk', 'https://pagar.exemplo.com/demoi?x=1'); await page.uncheck('#gAs'); await page.fill('#gAd', '10'); await page.fill('#gAcar', '3');
         await page.click('#gOk'); await toast(/Configurações salvas/);
-        let c = (await q('select clube_link_pagamento l, atraso_site s, atraso_dias_max d from ag_config'))[0];
-        if (c.l !== 'https://pagar.exemplo.com/demoi?x=1' || c.s !== false || c.d !== 10) throw new Error('config=' + JSON.stringify(c));
-        await page.waitForSelector('#gLk'); if ((await page.inputValue('#gLk')) !== 'https://pagar.exemplo.com/demoi?x=1' || (await page.isChecked('#gAs'))) throw new Error('não mostrou o que foi salvo');
-        await page.check('#gAs'); await page.fill('#gAd', '0'); await page.click('#gOk'); await toast(/Configurações salvas/);
-        c = (await q('select atraso_site s, atraso_dias_max d from ag_config'))[0]; if (c.s !== true || c.d !== 0) throw new Error('volta=' + JSON.stringify(c));
+        // carência do atraso (033); "Meus horários" do cliente (#gCa) não pode desligar junto
+        let c = (await q('select clube_link_pagamento l, atraso_site s, atraso_dias_max d, atraso_carencia ca, cliente_area a from ag_config'))[0];
+        if (c.l !== 'https://pagar.exemplo.com/demoi?x=1' || c.s !== false || c.d !== 10 || c.ca !== 3 || c.a !== true) throw new Error('config=' + JSON.stringify(c));
+        await page.waitForSelector('#gLk'); if ((await page.inputValue('#gLk')) !== 'https://pagar.exemplo.com/demoi?x=1' || (await page.isChecked('#gAs')) || (await page.inputValue('#gAcar')) !== '3' || !(await page.isChecked('#gCa'))) throw new Error('não mostrou o que foi salvo');
+        await page.check('#gAs'); await page.fill('#gAd', '0'); await page.fill('#gAcar', '0'); await page.click('#gOk'); await toast(/Configurações salvas/);
+        c = (await q('select atraso_site s, atraso_dias_max d, atraso_carencia ca from ag_config'))[0]; if (c.s !== true || c.d !== 0 || c.ca !== 0) throw new Error('volta=' + JSON.stringify(c));
         await page.waitForSelector('#gLk'); await espera(300);
         const cfgCard = (await page.$('#gLk')).evaluateHandle(e => e.closest('.card'));
         const el = (await cfgCard).asElement(); await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: OUT + 'admin-config-atraso.png' });
