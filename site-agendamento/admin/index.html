@@ -5064,7 +5064,7 @@ async function cardPag(){
     '<label class="chk"><input type="checkbox" id="pgR"'+(r.atraso_online?' checked':'')+'> Assinante paga a mensalidade em aberto pelo site</label>'+
     '<div class="hint">Vale para os contratos com cobrança <b>manual</b> ('+(r.assinantes_manual||0)+' hoje). Os cobrados pelo Agenda Serviço continuam lá. O aviso de cobrança do WhatsApp passa a mandar o link do site.</div>'+
     '<label class="chk"><input type="checkbox" id="pgI"'+(r.importados_online?' checked':'')+'> Inclusive os assinantes que vieram do Agenda Serviço</label>'+
-    '<div class="hint">Deixe desligado enquanto o Agenda Serviço ainda cobra a mensalidade deles ('+(r.assinantes_importados||0)+' hoje), para ninguém pagar duas vezes. Desligado, o site não oferece o pagamento da mensalidade para eles.</div>'+
+    '<div class="hint">Deixe desligado enquanto o Agenda Serviço ainda cobra a mensalidade deles ('+(r.assinantes_importados||0)+' hoje), para ninguém pagar duas vezes. Desligado, eles não recebem link de pagamento da mensalidade: nem no site, nem nas mensagens.</div>'+
     '<label class="chk"><input type="checkbox" id="pgV"'+(r.venda_site?' checked':'')+'> Vender assinatura do clube no site</label>'+
     '<div class="hint">Mostra os planos ativos "Para todos" que custam pelo menos R$ 1,00 ('+(r.planos_site||0)+' hoje). O cliente paga o 1º mês e já entra no clube, com cobrança manual.</div>'+
     '<div class="cfgsub">Quem paga a taxa do cartão</div>'+

@@ -496,15 +496,25 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     "Cobrada pelo Agenda Serviço", o que venceu até ontem; pôr num contrato
     importado uma data de início anterior à importação cancela, como "Antes da
     importação", os meses antes dela (os dois dá para reabrir no painel).
+    Contrato da lista excluído e cadastrado de novo, ou encerrado que recomeça
+    com outra data de início (como na venda pelo site), vira contrato novo: perde
+    `imp_lote` e `imp_em`, paga pelo site e o desfazer não o apaga. Reativado com
+    a mesma data, ou com a data real de início, continua da lista.
   - Valor do clube (`ag_clube_pool`): recebimento lançado num dia que veio do
     Agenda Serviço (mês levado para a agenda) já está no valor do clube de lá e
     não soma de novo, nem no Relatório nem no valor-hora do Clube. Pagamento
-    online (InfinitePay) soma sempre: o Agenda Serviço não o viu. O valor-hora da
+    online (InfinitePay) lançado aqui soma sempre: o Agenda Serviço não o viu; o
+    que veio da planilha é de lá, qualquer que seja o nome da forma. O valor-hora da
     tela do Clube passa a ser a mesma conta do Relatório (com as horas das
     comandas importadas) e "Serviços do clube" conta as comandas importadas.
     Quem não vê Relatórios não vê, na tela do Clube, o valor que veio do Agenda
-    Serviço; o valor-hora dele usa só o lançado no painel. Valor digitado no
-    Relatório continua valendo.
+    Serviço; o recebido e o valor-hora dele usam só o lançado fora dos dias que
+    vieram do Agenda Serviço (÷ horas deste sistema), e o "previsto ÷ horas" só
+    aparece em período sem dias de lá. Valor digitado no Relatório continua
+    valendo.
+  - Panorama do Clube: com a lista importada, os meses antes da data da
+    planilha ficam sem total de ativos (o início do contrato pode ser mais
+    antigo, mas quem saiu antes da planilha não está na lista).
   - Contrato ativo com mensalidade em atraso aparece e é contado em
     "Inadimplentes" (`atrasado` na lista e na ficha); o "por mês" de Contratos
     soma só os Ativos.
@@ -520,9 +530,10 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   - Pagamento online dos importados (`ag_pag_config.importados_online`,
     desligado): enquanto o Agenda Serviço ainda cobra deles, quem veio da
     planilha não vê "Pagar" no site (aviso da mensalidade, botão do atraso e
-    link das mensagens do clube). Liga em Configurações › Pagamentos online ›
-    "Inclusive os assinantes que vieram do Agenda Serviço". Contratos criados no
-    painel ou vendidos no site não mudam.
+    link das mensagens do clube) nem recebe o link fixo de pagamento (do plano
+    ou do clube), no site ou nas mensagens. Liga em Configurações › Pagamentos
+    online › "Inclusive os assinantes que vieram do Agenda Serviço". Contratos
+    criados no painel ou vendidos no site não mudam.
   Motivos da carga: `posicao`, `lote_aberto`, `ja_importado`, `lote`, `pessoas`,
   `esperado`, `nao_bateu` e, com a posição na parte, `pessoa`, `telefone`,
   `plano`, `valor`, `dia`, `desde`, `importado`, `cobranca`, `forma_pagamento`,

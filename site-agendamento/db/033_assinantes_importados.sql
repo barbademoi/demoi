@@ -335,12 +335,13 @@ end; $$;
 -- ---------------------------------------------------------------- 2) valor do clube
 -- registrado = recebimentos lançados no período; coberto = os lançados em dias que vieram do Agenda Serviço
 -- (mês levado para a agenda), que já estão no valor do clube de lá; valor = o que entra no valor-hora.
--- Pagamento online (forma "InfinitePay ...") nunca passou pelo Agenda Serviço: nunca é coberto.
+-- Pagamento online (forma "InfinitePay ...") lançado aqui nunca passou pelo Agenda Serviço: nunca é coberto.
+-- O que veio da planilha (imp_lote) é de lá, qualquer que seja o nome da forma: é coberto.
 create or replace function ag_clube_pool(b uuid, p_de date, p_ate date) returns jsonb
 language sql stable set search_path = public as $$
   with r as (
     select coalesce(sum(x.valor), 0) reg,
-           coalesce(sum(x.valor) filter (where coalesce(x.forma_nome, '') not like 'InfinitePay%'
+           coalesce(sum(x.valor) filter (where (x.imp_lote is not null or coalesce(x.forma_nome, '') not like 'InfinitePay%')
                                            and exists(select 1 from ag_imp_meses m
                                                        where m.barbearia_id = b and m.na_agenda
                                                          and x.data between m.inicio and m.fim)), 0) cob
@@ -560,8 +561,13 @@ begin
   v_fim := least(ag_mes(v_ate), ag_mes(v_hoje));
   v_ini := (v_fim - interval '11 months')::date;
   -- antes da 1ª importação da lista, o sistema não sabia de todos os assinantes: esses meses ficam sem total
-  select coalesce(min(coalesce(s.desde, v_hoje)) filter (where s.importado), min(coalesce(s.desde, v_hoje))) into v_base
-    from ag_assinantes s where s.barbearia_id = b and not s.excluido;
+  -- 033: quem veio da planilha conta a partir da data da planilha: o início do contrato pode ser mais antigo
+  -- (mês da cobrança mais antiga), mas quem saiu antes da planilha não está na lista
+  select coalesce(min(case when s.imp_lote is not null then coalesce(l.posicao, s.desde, v_hoje) else coalesce(s.desde, v_hoje) end)
+                    filter (where s.importado or s.imp_lote is not null),
+                  min(coalesce(s.desde, v_hoje))) into v_base
+    from ag_assinantes s left join ag_imp_assin_lotes l on l.id = s.imp_lote and l.barbearia_id = b
+   where s.barbearia_id = b and not s.excluido;
   with m as (
     select gs::date ini, least((gs + interval '1 month' - interval '1 day')::date, v_hoje) fim
       from generate_series(v_ini::timestamp, v_fim::timestamp, interval '1 month') gs
@@ -601,7 +607,8 @@ begin
 end; $$;
 
 -- quem não vê Relatórios não recebe na tela do Clube o valor que veio do Agenda Serviço:
--- o valor-hora volta a ser o de antes (recebido ÷ horas dos horários deste sistema) (base: 025_vagas_credito.sql)
+-- o valor-hora volta a ser o de antes (recebido ÷ horas dos horários deste sistema), com o recebido lançado
+-- fora dos dias do Agenda Serviço (o lançado nesses dias é das horas de lá, que não entram nas horas daqui) (base: 025_vagas_credito.sql)
 create or replace function ag_adm_filtrar(b uuid, u jsonb, p_acao text, d jsonb, r jsonb) returns jsonb
 language plpgsql stable set search_path = public as $$
 declare v_barb uuid := nullif(u->>'barbeiro_id', '')::uuid;
@@ -707,12 +714,18 @@ begin
 
   elsif p_acao = 'clube_resumo' then
     if not ag_pode(u, 'relatorios') and jsonb_typeof(r->'uso') = 'object' then
-      r := jsonb_set(r, '{uso}', ((r->'uso') - 'agenda_servico' - 'coberto' - 'valor_clube' - 'minutos_total' - 'atendimentos_total')
-             || jsonb_build_object(
-                  'valor_hora', case when coalesce((r->'uso'->>'minutos')::numeric, 0) > 0
-                    then round(coalesce((r->'uso'->>'recebido')::numeric, 0) / ((r->'uso'->>'minutos')::numeric / 60.0), 2) else 0 end,
-                  'valor_hora_previsto', case when coalesce((r->'uso'->>'minutos')::numeric, 0) > 0
-                    then round(coalesce((r->'uso'->>'previsto')::numeric, 0) / ((r->'uso'->>'minutos')::numeric / 60.0), 2) else 0 end));
+      r := jsonb_set(r, '{uso}', (
+        select ((r->'uso') - 'agenda_servico' - 'coberto' - 'valor_clube' - 'minutos_total' - 'atendimentos_total')
+               || jsonb_build_object(
+                    'recebido', z.fora,
+                    'valor_hora', case when z.mn > 0 then round(z.fora / (z.mn / 60.0), 2) else 0 end,
+                    -- previsto de um período com dias do Agenda Serviço inclui as mensalidades das horas de lá
+                    'valor_hora_previsto', case when z.mn > 0 and not z.tem_as then round(z.prev / (z.mn / 60.0), 2) else 0 end)
+          from (select coalesce((r->'uso'->>'recebido')::numeric, 0) - coalesce((r->'uso'->>'coberto')::numeric, 0) fora,
+                       coalesce((r->'uso'->>'minutos')::numeric, 0) mn,
+                       coalesce((r->'uso'->>'previsto')::numeric, 0) prev,
+                       (coalesce((r->'uso'->>'agenda_servico')::numeric, 0) > 0
+                        or coalesce((r->'uso'->>'coberto')::numeric, 0) > 0) tem_as) z));
     end if;
 
   elsif p_acao = 'relatorio' then
@@ -726,7 +739,8 @@ begin
 end; $$;
 
 -- passar de "Pelo Agenda Serviço" para "Manual", ou pôr a data real de início num contrato importado,
--- não transforma os meses que já passaram em vencidos: ficam pulados (base: 025_vagas_credito.sql)
+-- não transforma os meses que já passaram em vencidos: ficam pulados. Contrato novo (excluído e cadastrado de novo,
+-- ou encerrado que recomeçou com outra data de início, como na venda pelo site) deixa de ser da lista importada (base: 025_vagas_credito.sql)
 create or replace function ag_x_assinante_salvar(b uuid, d jsonb) returns jsonb
 language plpgsql set search_path = public as $$
 declare v_old text := nullif(d->>'chave',''); v_new text := ag_chave(d->>'telefone');
@@ -785,6 +799,11 @@ begin
                  else coalesce(v_desde, ag_assinantes.desde, excluded.desde) end,
     importado = case when v_desde is not null and v_desde is distinct from ag_assinantes.desde then false
                      when ag_assinantes.excluido then false else ag_assinantes.importado end,
+    -- 033: contrato novo deixa de ser da lista importada: pode pagar pelo site e o Desfazer da importação não o apaga
+    imp_lote = case when ag_assinantes.excluido or (ag_assinantes.status = 'cancelado' and v_desde is not null
+                         and v_desde is distinct from ag_assinantes.desde) then null else ag_assinantes.imp_lote end,
+    imp_em = case when ag_assinantes.excluido or (ag_assinantes.status = 'cancelado' and v_desde is not null
+                       and v_desde is distinct from ag_assinantes.desde) then null else ag_assinantes.imp_em end,
     status = excluded.status, obs = excluded.obs, excluido = false,
     cancelado_em = case when excluded.status = 'cancelado' then coalesce(ag_assinantes.cancelado_em, ag_hoje()) end,
     pausado_desde = case when excluded.status = 'pausado' then coalesce(ag_assinantes.pausado_desde, ag_hoje()) end,
@@ -1102,6 +1121,27 @@ language sql stable set search_path = public as $$
                   and not s.excluido and s.cobranca = 'manual'
                   and (s.imp_lote is null   -- 033: o Agenda Serviço ainda cobra quem veio da lista
                        or coalesce((select c.importados_online from ag_pag_config c where c.barbearia_id = b), false))) $$;
+
+-- link fixo de pagamento (do plano ou do clube) também não vai para quem veio da lista importada
+-- enquanto "importados_online" estiver desligado: nem no aviso de atraso do site, nem nas mensagens (base: 025_vagas_credito.sql)
+create or replace function ag_link_estatico(b uuid, p_chave text) returns text
+language sql stable set search_path = public as $$
+  -- 033: o Agenda Serviço ainda cobra quem veio da lista importada: nenhum link de pagamento para eles até o dono
+  -- ligar Pagamentos online > Inclusive os assinantes que vieram do Agenda Serviço
+  select case when exists(select 1 from ag_assinantes s
+                           where s.barbearia_id = b and s.telefone_chave = ag_titular(b, p_chave)
+                             and not s.excluido and s.imp_lote is not null)
+               and not coalesce((select c.importados_online from ag_pag_config c where c.barbearia_id = b), false)
+         then null else coalesce(
+    (select ag_link_ok(p.link_pagamento)
+       from ag_assinantes a
+       join ag_planos p on p.barbearia_id = a.barbearia_id
+                       and (p.id = a.plano_id or (a.plano_id is null and lower(btrim(p.nome)) = lower(btrim(a.plano))))
+      where a.barbearia_id = b and a.telefone_chave = ag_titular(b, p_chave) and not a.excluido
+        and ag_link_ok(p.link_pagamento) is not null
+      order by (a.status = 'ativo') desc
+      limit 1),
+    (select ag_link_ok(c.clube_link_pagamento) from ag_config c where c.barbearia_id = b)) end $$;
 
 -- o site não cria pagamento da mensalidade de quem veio da lista importada (a não ser com "importados_online") (base: 025_vagas_credito.sql)
 create or replace function ag_pag_preparar(p_barbearia uuid, p_pin text, p_dados jsonb)

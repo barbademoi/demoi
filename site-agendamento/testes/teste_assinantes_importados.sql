@@ -440,16 +440,42 @@ select chk('valor do clube: pagamento online (InfinitePay) num dia do Agenda Ser
   and ain('pool2', 'fora') - ain('pool1', 'fora') = 20 and ain('pool2', 'valor') - ain('pool1', 'valor') = 20,
   jsonb_build_array(air('pool1'), air('pool2')));
 delete from ag_clube_receb where barbearia_id = imb() and assinante_chave = aich('0740');
+-- recebimento que veio da planilha é do Agenda Serviço, qualquer que seja o nome da forma: fica como já contado
+insert into ag_clube_receb(barbearia_id, data, valor, assinante_chave, forma_nome, descricao, imp_lote)
+values (imb(), '2026-11-28', 30, aich('0741'), 'InfinitePay Cartão', 'Teste 033 veio da planilha', :'ai_lote');
+insert into ai_r values ('pool3', ag_clube_pool(imb(), '2026-11-20', '2026-12-15'));
+select chk('valor do clube: recebimento que veio da planilha num dia do Agenda Serviço fica como já contado, mesmo com forma "InfinitePay"',
+  ain('pool3', 'registrado') - ain('pool1', 'registrado') = 30 and ain('pool3', 'coberto') - ain('pool1', 'coberto') = 30
+  and ain('pool3', 'fora') = ain('pool1', 'fora') and ain('pool3', 'valor') = ain('pool1', 'valor'),
+  jsonb_build_array(air('pool1'), air('pool3')));
+delete from ag_clube_receb where barbearia_id = imb() and assinante_chave = aich('0741');
+insert into ai_r values ('cr_dono', ag_x_clube_resumo(imb(), '{"de":"2026-11-20","ate":"2026-12-15"}')->'uso');
 insert into ai_r values ('cr_staff', ag_adm_filtrar(imb(), '{"papel":"barbeiro","perms":{"clube":true}}', 'clube_resumo', '{}',
   ag_x_clube_resumo(imb(), '{"de":"2026-11-20","ate":"2026-12-15"}'))->'uso');
 insert into ai_r values ('cr_rel', ag_adm_filtrar(imb(), '{"papel":"barbeiro","perms":{"clube":true,"relatorios":true}}', 'clube_resumo', '{}',
   ag_x_clube_resumo(imb(), '{"de":"2026-11-20","ate":"2026-12-15"}'))->'uso');
-select chk('Clube para quem não vê Relatórios: sem o valor do Agenda Serviço; o valor-hora usa só o lançado no painel',
+select chk('Clube para quem não vê Relatórios: sem o valor do Agenda Serviço; recebido e valor-hora só com o lançado fora dos dias de lá',
   not (air('cr_staff') ?| array['agenda_servico', 'coberto', 'valor_clube', 'minutos_total', 'atendimentos_total'])
+  and ain('cr_dono', 'coberto') > 0
+  and ain('cr_staff', 'recebido') = ain('cr_dono', 'recebido') - ain('cr_dono', 'coberto')
   and ain('cr_staff', 'valor_hora') = case when ain('cr_staff', 'minutos') > 0
         then round(ain('cr_staff', 'recebido') / (ain('cr_staff', 'minutos') / 60.0), 2) else 0 end
-  and air('cr_rel') ? 'valor_clube' and air('cr_rel') ? 'agenda_servico',
-  jsonb_build_array(air('cr_staff'), air('cr_rel')));
+  and ain('cr_staff', 'valor_hora_previsto') = 0
+  and air('cr_rel') ? 'valor_clube' and air('cr_rel') ? 'agenda_servico' and ain('cr_rel', 'recebido') = ain('cr_dono', 'recebido'),
+  jsonb_build_array(air('cr_dono'), air('cr_staff'), air('cr_rel')));
+-- a conta do filtro com números conhecidos (2 horas de clube neste sistema)
+insert into ai_r values ('cr_f1', ag_adm_filtrar(imb(), '{"papel":"barbeiro","perms":{"clube":true}}', 'clube_resumo', '{}',
+  '{"ok":true,"uso":{"recebido":315,"coberto":75,"agenda_servico":100,"valor_clube":340,"minutos":120,"minutos_total":600,"atendimentos_total":9,"previsto":500,"valor_hora":34,"valor_hora_previsto":50}}')->'uso');
+insert into ai_r values ('cr_f2', ag_adm_filtrar(imb(), '{"papel":"barbeiro","perms":{"clube":true}}', 'clube_resumo', '{}',
+  '{"ok":true,"uso":{"recebido":315,"coberto":0,"agenda_servico":0,"valor_clube":315,"minutos":120,"minutos_total":120,"atendimentos_total":3,"previsto":500,"valor_hora":157.5,"valor_hora_previsto":250}}')->'uso');
+insert into ai_r values ('cr_f3', ag_adm_filtrar(imb(), '{"papel":"barbeiro","perms":{"clube":true}}', 'clube_resumo', '{}',
+  '{"ok":true,"uso":{"recebido":200,"coberto":0,"agenda_servico":100,"valor_clube":300,"minutos":60,"minutos_total":180,"atendimentos_total":4,"previsto":300,"valor_hora":100,"valor_hora_previsto":100}}')->'uso');
+select chk('Clube para quem não vê Relatórios: R$ 75 lançados em dia do Agenda Serviço saem do recebido (R$ 240 ÷ 2 h = R$ 120); previsto ÷ horas só sem dias de lá',
+  ain('cr_f1', 'recebido') = 240 and ain('cr_f1', 'valor_hora') = 120 and ain('cr_f1', 'valor_hora_previsto') = 0
+  and ain('cr_f2', 'recebido') = 315 and ain('cr_f2', 'valor_hora') = 157.5 and ain('cr_f2', 'valor_hora_previsto') = 250
+  and ain('cr_f3', 'recebido') = 200 and ain('cr_f3', 'valor_hora') = 200 and ain('cr_f3', 'valor_hora_previsto') = 0
+  and not (air('cr_f1') ?| array['agenda_servico', 'coberto', 'valor_clube', 'minutos_total', 'atendimentos_total']),
+  jsonb_build_array(air('cr_f1'), air('cr_f2'), air('cr_f3')));
 
 -- ---------------------------------------------------------------- 7b) pagamento online de quem veio do Agenda Serviço (testado e desfeito)
 -- com o pagamento online ligado, devolve o que o site veria com "Inclusive os assinantes que vieram do Agenda Serviço"
@@ -529,6 +555,143 @@ select chk('Pagamentos online: o painel grava a opção; salvar outra coisa não
   air('pg_salvar'));
 select chk('pagamento online: os testes acima foram desfeitos (configuração como estava)', air('pg_depois') = air('pg_antes'),
   jsonb_build_array(air('pg_antes'), air('pg_depois')));
+
+-- ---------------------------------------------------------------- 7c) link fixo de pagamento (do plano ou do clube) também travado (testado e desfeito)
+create or replace function ai_link_ver(p_imp boolean) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  begin
+    update ag_config set clube_link_pagamento = 'https://exemplo.com.br/clube-033' where barbearia_id = imb();
+    update ag_planos set link_pagamento = 'https://exemplo.com.br/plano-033' where barbearia_id = imb() and nome = 'Plano Teste 033 Cabelo';
+    -- pagamento online desligado: é aqui que o link fixo vale
+    insert into ag_pag_config(barbearia_id, infinitetag, ativo, atraso_online, importados_online)
+    values (imb(), 'demoi_barbearia', false, false, p_imp)
+    on conflict (barbearia_id) do update set ativo = false, atraso_online = false, importados_online = excluded.importados_online;
+    v := jsonb_build_object(
+      'atraso_0731', ag_reconhecer(imb(), '(11) 90000-0731')::jsonb->'atraso',
+      'lp_0731', ag_link_pagamento(imb(), aich('0731')),
+      'lp_0733', ag_link_pagamento(imb(), aich('0733')),
+      'lp_0720', ag_link_pagamento(imb(), aich('0720')),
+      'pag_0731', ag_clube_aviso_vars(imb(), aich('0731'))->>'pagamento',
+      'pag_0720', ag_clube_aviso_vars(imb(), aich('0720'))->>'pagamento');
+    raise exception 'ai_r:%', v::text;
+  exception when raise_exception then
+    if sqlerrm like 'ai\_r:%' then return substr(sqlerrm, 6)::jsonb; end if;
+    raise;
+  end;
+end $$;
+insert into ai_r values ('lk_antes', jsonb_build_object(
+  'config', (select c.clube_link_pagamento from ag_config c where c.barbearia_id = imb()),
+  'planos', (select jsonb_agg(p.link_pagamento order by p.nome) from ag_planos p where p.barbearia_id = imb()),
+  'pag', coalesce((select to_jsonb(c) from ag_pag_config c where c.barbearia_id = imb()), 'null'::jsonb)));
+insert into ai_r values ('lk_off', ai_link_ver(false));
+insert into ai_r values ('lk_on', ai_link_ver(true));
+insert into ai_r values ('lk_depois', jsonb_build_object(
+  'config', (select c.clube_link_pagamento from ag_config c where c.barbearia_id = imb()),
+  'planos', (select jsonb_agg(p.link_pagamento order by p.nome) from ag_planos p where p.barbearia_id = imb()),
+  'pag', coalesce((select to_jsonb(c) from ag_pag_config c where c.barbearia_id = imb()), 'null'::jsonb)));
+select chk('link fixo: quem veio da lista não recebe o link do plano nem o do clube (aviso de atraso do site e mensagens) com a opção desligada',
+  jsonb_typeof(air('lk_off')->'atraso_0731') = 'object' and coalesce(air('lk_off')->'atraso_0731'->>'link', '') = ''
+  and jsonb_typeof(air('lk_off')->'lp_0731') = 'null' and jsonb_typeof(air('lk_off')->'lp_0733') = 'null'
+  and air('lk_off')->>'pag_0731' = 'Você pode pagar na barbearia.',
+  air('lk_off'));
+select chk('link fixo: contrato criado no painel continua recebendo o link com a opção desligada',
+  air('lk_off')->>'lp_0720' like 'https://exemplo.com.br/%' and air('lk_off')->>'pag_0720' like 'Para pagar: https://exemplo.com.br/%',
+  air('lk_off'));
+select chk('link fixo: com a opção ligada, quem veio da lista volta a receber o link (site e mensagens)',
+  air('lk_on')->'atraso_0731'->>'link' = 'https://exemplo.com.br/plano-033' and air('lk_on')->>'lp_0731' = 'https://exemplo.com.br/plano-033'
+  and air('lk_on')->>'lp_0733' = 'https://exemplo.com.br/plano-033' and air('lk_on')->>'pag_0731' = 'Para pagar: https://exemplo.com.br/plano-033',
+  air('lk_on'));
+select chk('link fixo: os testes acima foram desfeitos (links e configuração como estavam)', air('lk_depois') = air('lk_antes'),
+  jsonb_build_array(air('lk_antes'), air('lk_depois')));
+
+-- ---------------------------------------------------------------- 7d) contrato novo deixa de ser da lista importada (testado e desfeito)
+create or replace function ai_recriar_ver(p_lote uuid) returns jsonb language plpgsql as $$
+declare v jsonb := '{}'; v_pl uuid;
+begin
+  begin
+    insert into ag_pag_config(barbearia_id, infinitetag, ativo, atraso_online, importados_online)
+    values (imb(), 'demoi_barbearia', true, true, false)
+    on conflict (barbearia_id) do update set infinitetag = excluded.infinitetag, ativo = true, atraso_online = true,
+                                             importados_online = false;
+    -- a) painel: excluir o contrato que veio da lista e cadastrar o mesmo número de novo
+    select plano_id into v_pl from ag_assinantes where barbearia_id = imb() and telefone_chave = aich('0730');
+    v := v || jsonb_build_object('rem', tt('assinante_remover', jsonb_build_object('chave', aich('0730'))));
+    v := v || jsonb_build_object('novo', tt('assinante_salvar', jsonb_build_object('novo', true, 'telefone', '(11) 90000-0730',
+            'nome', 'Assinante Teste 033 Um', 'plano_id', v_pl, 'status', 'ativo', 'cobranca', 'manual', 'valor', '80.00',
+            'dia_vencimento', '10')));
+    -- b) site: contrato da lista encerrado e vendido de novo pelo site (como o ag_pag_confirmar faz) e pago pela InfinitePay
+    update ag_assinantes set status = 'cancelado', cancelado_em = '2026-12-14' where barbearia_id = imb() and telefone_chave = aich('0732');
+    select plano_id into v_pl from ag_assinantes where barbearia_id = imb() and telefone_chave = aich('0732');
+    v := v || jsonb_build_object('site', ag_x_assinante_salvar(imb(), jsonb_build_object(
+            'telefone', '(11) 90000-0732', 'nome', 'Assinante Teste 033 Tres', 'plano_id', v_pl, 'status', 'ativo',
+            'recorrencia', 'mensal', 'cobranca', 'manual', 'forma_pagamento', 'pix',
+            'desde', ag_hoje()::text, 'dia_vencimento', extract(day from ag_hoje())::int)));
+    v := v || jsonb_build_object('pagar', ag_x_cobranca_pagar(imb(), jsonb_build_object('chave', aich('0732'),
+            'competencia', ag_mes(ag_hoje())::text, 'data', ag_hoje(), 'forma_nome', 'InfinitePay Pix')));
+    -- c) painel: contrato da lista encerrado e reativado com a mesma data de início continua da lista
+    update ag_assinantes set status = 'cancelado', cancelado_em = '2026-12-14' where barbearia_id = imb() and telefone_chave = aich('0735');
+    select plano_id into v_pl from ag_assinantes where barbearia_id = imb() and telefone_chave = aich('0735');
+    v := v || jsonb_build_object('reativar', tt('assinante_salvar', jsonb_build_object('chave', aich('0735'), 'telefone', '(11) 90000-0735',
+            'nome', 'Assinante Teste 033 Sete', 'plano_id', v_pl, 'status', 'ativo', 'cobranca', 'manual', 'valor', '85.00',
+            'dia_vencimento', '15', 'desde', '2026-12-01')));
+    -- d) painel: data real de início num contrato da lista continua da lista (o Agenda Serviço ainda cobra)
+    select plano_id into v_pl from ag_assinantes where barbearia_id = imb() and telefone_chave = aich('0734');
+    v := v || jsonb_build_object('inicio', tt('assinante_salvar', jsonb_build_object('chave', aich('0734'), 'telefone', '(11) 90000-0734',
+            'nome', 'Assinante Teste 033 Seis', 'plano_id', v_pl, 'status', 'ativo', 'cobranca', 'manual', 'valor', '80.00',
+            'dia_vencimento', '10', 'desde', '2025-06-01')));
+    v := v || jsonb_build_object('marca', (select jsonb_object_agg(right(s.telefone_chave, 4), jsonb_build_object(
+              'lote', s.imp_lote is not null, 'em', s.imp_em is not null, 'imp', s.importado, 'exc', s.excluido, 'st', s.status))
+            from ag_assinantes s where s.barbearia_id = imb()
+             and s.telefone_chave in (aich('0730'), aich('0732'), aich('0734'), aich('0735'))));
+    v := v || jsonb_build_object('on_0730', ag_pag_clube_on(imb(), aich('0730')), 'on_0732', ag_pag_clube_on(imb(), aich('0732')),
+            'on_0735', ag_pag_clube_on(imb(), aich('0735')), 'qtd', ag_x_pag_config(imb(), '{}')->'assinantes_importados');
+    -- desfazer: o que o painel e o site mudaram faz recusar; forçado, não apaga os contratos novos nem o pago pelo site
+    v := v || jsonb_build_object('desf', ag_imp_assin_desfazer(imb(), p_lote, false));
+    v := v || jsonb_build_object('desf_f', ag_imp_assin_desfazer(imb(), p_lote, true));
+    v := v || jsonb_build_object('depois', (select jsonb_object_agg(right(s.telefone_chave, 4), s.status)
+            from ag_assinantes s where s.barbearia_id = imb() and not s.excluido
+             and s.telefone_chave in (aich('0730'), aich('0732'), aich('0734'), aich('0735'))),
+            'receb_0732', (select count(*) from ag_clube_receb r where r.barbearia_id = imb() and r.assinante_chave = aich('0732')
+                             and r.forma_nome = 'InfinitePay Pix'));
+    raise exception 'ai_r:%', v::text;
+  exception when raise_exception then
+    if sqlerrm like 'ai\_r:%' then return substr(sqlerrm, 6)::jsonb; end if;
+    raise;
+  end;
+end $$;
+insert into ai_r values ('rc_antes', (select jsonb_agg(to_jsonb(s) - 'atualizado_em' order by s.telefone_chave) from ag_assinantes s where s.barbearia_id = imb()));
+insert into ai_r values ('rc', ai_recriar_ver(:'ai_lote'));
+insert into ai_r values ('rc_depois', (select jsonb_agg(to_jsonb(s) - 'atualizado_em' order by s.telefone_chave) from ag_assinantes s where s.barbearia_id = imb()));
+select chk('contrato excluído e cadastrado de novo no painel, ou encerrado e vendido de novo pelo site, deixa de ser da lista importada',
+  (air('rc')->'rem'->>'ok')::boolean and (air('rc')->'novo'->>'ok')::boolean and (air('rc')->'site'->>'ok')::boolean
+  and (air('rc')->'pagar'->>'ok')::boolean
+  and air('rc')->'marca'->'0730' @> '{"lote": false, "em": false, "imp": false, "exc": false, "st": "ativo"}'::jsonb
+  and air('rc')->'marca'->'0732' @> '{"lote": false, "em": false, "imp": false, "exc": false, "st": "ativo"}'::jsonb,
+  air('rc'));
+select chk('contrato da lista reativado com a mesma data de início, ou com a data real de início, continua da lista',
+  (air('rc')->'reativar'->>'ok')::boolean and (air('rc')->'inicio'->>'ok')::boolean
+  and air('rc')->'marca'->'0735' @> '{"lote": true, "em": true, "st": "ativo"}'::jsonb
+  and air('rc')->'marca'->'0734' @> '{"lote": true, "em": true, "imp": false, "st": "ativo"}'::jsonb,
+  air('rc'));
+select chk('contrato novo paga pelo site com a opção desligada; o reativado da lista não; Pagamentos online conta 4 (eram 6)',
+  air('rc')->'on_0730' = 'true'::jsonb and air('rc')->'on_0732' = 'true'::jsonb and air('rc')->'on_0735' = 'false'::jsonb
+  and (air('rc')->>'qtd')::int = 4,
+  air('rc'));
+select chk('desfazer: recusa (o painel e o site mexeram); forçado, apaga só os contratos da lista e deixa os novos e o pago pelo site',
+  air('rc')->'desf'->>'motivo' = 'mexido' and (air('rc')->'desf_f'->>'ok')::boolean
+  and air('rc')->'depois' = '{"0730": "ativo", "0732": "ativo"}'::jsonb and (air('rc')->>'receb_0732')::int = 1,
+  air('rc'));
+select chk('contrato novo: os testes acima foram desfeitos (contratos como estavam)', air('rc_depois') = air('rc_antes'));
+
+-- ---------------------------------------------------------------- 7e) panorama: total de ativos só a partir da data da planilha
+insert into ai_r values ('pan', ag_x_clube_resumo(imb(), '{"de":"2026-12-01","ate":"2026-12-15"}')->'panorama');
+select chk('panorama: antes da data da planilha os meses ficam sem total de ativos, mesmo com contrato da lista começando em novembro',
+  exists(select 1 from ag_assinantes s where s.barbearia_id = imb() and s.imp_lote is not null and not s.excluido and s.desde < '2026-12-01')
+  and (select bool_and(case when (p->>'mes')::date < '2026-12-01' then jsonb_typeof(p->'ativos') = 'null'
+                            else (p->>'ativos')::int >= 7 end) from jsonb_array_elements(air('pan')) p)
+  and jsonb_array_length(air('pan')) = 12,
+  air('pan'));
 
 -- ---------------------------------------------------------------- 8) desfazer o lote (só quem cuida do banco)
 -- o painel mexeu: um recebimento lançado à mão, uma cobrança importada cancelada e uma ficha de cliente editada

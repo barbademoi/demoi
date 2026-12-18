@@ -138,9 +138,12 @@ Cuidados enquanto o Agenda Serviço ainda cobra o cartão:
 - ao dar baixa do que o Agenda Serviço cobrou, use a data em que ele cobrou (não
   a de hoje): o que cai nos dias que vieram do Agenda Serviço já está no valor do
   clube de lá e não soma de novo;
-- o pagamento online da mensalidade (Configurações › Pagamentos online) não vale
-  para quem veio da planilha enquanto "Inclusive os assinantes que vieram do
-  Agenda Serviço" estiver desligado. Ligue só quando o Agenda Serviço parar de
-  cobrar, para ninguém pagar duas vezes;
+- o pagamento online da mensalidade (Configurações › Pagamentos online) e o
+  link fixo de pagamento (do plano ou do clube) não valem para quem veio da
+  planilha enquanto "Inclusive os assinantes que vieram do Agenda Serviço"
+  estiver desligado: o site não mostra "Pagar" e as mensagens não levam link.
+  Ligue só quando o Agenda Serviço parar de cobrar, para ninguém pagar duas
+  vezes. Contrato da lista excluído e cadastrado de novo, ou encerrado e vendido
+  de novo pelo site, vira contrato novo e paga pelo site;
 - passar um contrato de "Pelo Agenda Serviço" para Manual deixa os meses que já
   venceram como cobrados pelo Agenda Serviço (dá para reabrir cada um no painel).
