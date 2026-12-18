@@ -1,0 +1,9 @@
+# Nada de dados de clientes no Git: PDFs, textos, JSON e cargas ficam fora.
+*.pdf
+*.json
+*.sql
+*.txt
+txt/
+json/
+carga*/
+__pycache__/

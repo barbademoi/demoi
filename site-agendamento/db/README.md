@@ -357,6 +357,28 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   próximos dias e ninguém mais tem no primeiro dia (por exemplo à noite, quando o
   dia de hoje já acabou), o aviso procura nos dias seguintes quem tem horário e
   oferece "Ver outro profissional".
+- `031_importado.sql` — **histórico importado do Agenda Serviço** (relatório de
+  faturamento em PDF, um mês por vez). Tabelas próprias e fechadas: `ag_imp_meses`
+  (o mês, o período e a coluna "Total" da página 1, guardada como o Agenda Serviço
+  mostra, porque ele soma antes de arredondar), `ag_imp_resumo` (por profissional:
+  serviços, produtos, assinaturas, bruto, comissões e líquido), `ag_imp_formas`
+  (formas de pagamento com a taxa), `ag_imp_servicos` e `ag_imp_produtos` (as
+  linhas do relatório). Nada disso vira agendamento, mensagem, cobrança, comissão,
+  Caixa ou Relatório do sistema novo. A carga é feita por fora do painel
+  (`ag_imp_mes_criar` e `ag_imp_linhas`, fechadas para o público; recusa mês
+  repetido com `ja_importado`, a não ser com `substituir`, e linha fora do mês).
+  O PDF é lido fora do banco e as somas são conferidas com a página 1 antes de
+  gravar; os PDFs e as linhas com nomes de clientes não vão para o Git. Profissional
+  do relatório é ligado ao do sistema pelo nome ou apelido, sem acento; quem não
+  existe no sistema fica sem ligação. Clube = linha de "assinatura" ou serviço do
+  clube a R$ 0,00. Painel › Relatório › "Histórico do Agenda Serviço"
+  (`imp_meses`, `imp_mes`, `imp_busca`: quem tem "Relatórios"; `imp_apagar`: só o
+  dono): o mês com bruto, serviços, produtos, clube, comissões, taxas, líquido e
+  "fica pra casa"; por profissional; formas de pagamento; atendimentos (clube e
+  avulso, dias trabalhados, média por dia); dias da semana; serviços e produtos
+  mais vendidos; busca por cliente, serviço ou produto (no mês ou em todos, até
+  300 linhas); copiar resumo, baixar planilha (CSV) e comparar os meses.
+  Motivos: `busca_curta`, `mes`, `nao_encontrado`, `permissao`.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026.
 

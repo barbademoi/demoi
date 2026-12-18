@@ -833,6 +833,63 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const t = await page.textContent('#rC'); if (!/Comissões por profissional/.test(t)) throw new Error('sem tabela');
         if (!/Clube/.test(t) || !/Avulsos/.test(t)) throw new Error('sem clube/avulsos no relatório');
       });
+      await passo('histórico do Agenda Serviço: meses no topo do relatório, o mês, a busca e comparar', async () => {
+        // dois meses de mentira (outubro e novembro de 2026), gravados como a carga faz (fora do painel)
+        const cab = (mes, fim, bruto, com) => ({ mes, inicio: mes + '-01', fim, arquivo: 'Relatório de teste',
+          resumo: [{ profissional: 'Caíque', servicos: '100.00', produtos: '30.00', assinaturas: '200.00', bruto: String(bruto - 20), comissoes: String(com - 4), liquido: String(bruto - 20 - com + 4) },
+                   { profissional: 'Casa Teste', servicos: '0.00', produtos: '20.00', assinaturas: '0.00', bruto: '20.00', comissoes: '4.00', liquido: '16.00' }],
+          total: { servicos: '100.00', produtos: '50.00', assinaturas: '200.00', bruto: String(bruto), comissoes: String(com), liquido: String(bruto - com) },
+          formas: [{ forma: 'Pix', bruto: '120.00', taxa_pct: '0.99', liquido: '118.81' }, { forma: 'Dinheiro', bruto: '30.00', taxa_pct: '0', liquido: '30.00' }] });
+        const sv = (data, hora, servico, valor, clube, cliente) => ({ data, hora, profissional: 'Caíque', servico, valor, clube, forma: clube ? '' : 'Pix', cliente });
+        for (const [mes, fim, bruto, com] of [['2026-10', '2026-10-31', 320, 154], ['2026-11', '2026-11-30', 352, 160]]){
+          const r = (await q('select ag_imp_mes_criar($1::uuid, $2::jsonb) r', [BARBEARIA, JSON.stringify(cab(mes, fim, bruto, com))]))[0].r;
+          if (!r.ok) throw new Error('carga do mês: ' + JSON.stringify(r));
+          const l = (await q('select ag_imp_linhas($1::uuid, $2::jsonb) r', [BARBEARIA, JSON.stringify({ mes_id: r.mes_id,
+            servicos: [sv(mes + '-03', '09:00', '-CORTE DE CABELO', '45.00', false, 'Cliente Teste Um'), sv(mes + '-03', '10:00', 'CABELO CLUBE', '0', true, 'Cliente Teste Dois'),
+                       sv(mes + '-05', '11:00', 'corte de cabelo', '55.00', false, 'Cliente Teste Um')],
+            produtos: [{ data: mes + '-05', profissional: 'Caíque', produto: 'POMADA MODELADORA', qtd: 1, valor: '35.00', cliente: 'Cliente Teste Um' }] })]))[0].r;
+          if (!l.ok) throw new Error('carga das linhas: ' + JSON.stringify(l));
+        }
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb, #agCols .empty');
+        await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rImp [data-im="2026-11-01"]');
+        const pills = await page.$$eval('#rImp [data-im]', els => els.map(e => e.textContent.trim()));
+        if (pills.join('|') !== 'Out/26|Nov/26|Comparar') throw new Error('meses no topo: ' + pills.join('|'));
+        await page.click('#rImp [data-im="2026-11-01"]'); await page.waitForSelector('#iC .kpis');
+        const nb = x => String(x).replace(/\u00a0/g, ' ');   // o R$ do painel vem com espaço que não quebra
+        const t = nb(await page.textContent('#iC'));
+        for (const x of ['novembro de 2026 · Agenda Serviço', 'R$ 352,00', 'R$ 160,00', 'Por profissional', 'Caíque', 'Casa Teste', 'Formas de pagamento', 'Dias da semana', 'Serviços mais feitos', 'POMADA MODELADORA'])
+          if (!t.includes(x)) throw new Error('faltou "' + x + '" na tela do mês');
+        // fica pra casa = líquido (352 − 160 = 192) − taxas (1,19) = 190,81
+        const casa = (await page.$$eval('#iC .kpi.dest', els => els.map(e => e.textContent))).map(nb);
+        if (!casa.some(x => /Fica pra casa/.test(x) && x.includes('R$ 190,81'))) throw new Error('fica pra casa: ' + casa.join(' | '));
+        if (/Produtos: os itens do relatório somam/.test(t)) throw new Error('aviso de produtos indevido (a tabela soma menos que a página 1)');
+        const top = await page.$$eval('#iC .card', cs => { const c = cs.find(x => /Serviços mais feitos/.test(x.textContent)); return c ? c.querySelector('.kv').textContent : ''; }).then(nb);
+        if (!/CORTE DE CABELO/i.test(top) || !/2x/.test(top) || !top.includes('R$ 100,00')) throw new Error('serviço mais feito: ' + top);
+        await page.screenshot({ path: OUT + 'admin-historico-mes.png', fullPage: true });
+        await page.fill('#iQ', 'x'); await page.click('#iQb'); await page.waitForSelector('#iQr .err');
+        await page.fill('#iQ', 'teste um'); await page.press('#iQ', 'Enter'); await page.waitForSelector('#iQr table');
+        let n = await page.$$eval('#iQr table tr', els => els.length - 1);
+        if (n !== 3) throw new Error('busca no mês: ' + n + ' linhas');
+        await page.selectOption('#iQm', 'todos'); await page.click('#iQb'); await page.waitForFunction(() => document.querySelectorAll('#iQr table tr').length === 7);
+        const t2 = await page.textContent('#iQr'); if (!/6 encontradas/.test(t2) || !/Produto/.test(t2)) throw new Error('busca em todos os meses: ' + t2.slice(0, 200));
+        await page.click('#rImp [data-im="cmp"]'); await page.waitForSelector('#iC .wt');
+        const t3 = nb(await page.textContent('#iC'));
+        for (const x of ['Mês a mês', 'Out/26', 'Nov/26', '+10,0%', 'Atendimentos por profissional', 'Faturamento bruto por profissional'])
+          if (!t3.includes(x)) throw new Error('faltou "' + x + '" em comparar');
+        await page.screenshot({ path: OUT + 'admin-historico-comparar.png', fullPage: true });
+        await page.click('#iVolta'); await page.waitForSelector('#rC .kpis');
+        if (!(await page.$('#rImp [data-im="2026-10-01"]'))) throw new Error('a barra dos meses sumiu ao voltar');
+      });
+      await passo('histórico do Agenda Serviço: dono apaga um mês e o relatório volta a mostrar só o outro', async () => {
+        await page.click('#rImp [data-im="2026-10-01"]'); await page.waitForSelector('#iDel');
+        await page.click('#iDel'); await page.waitForSelector('.ov [data-i="0"]'); await confirma(0); await toast(/apagado/);
+        await page.waitForSelector('#iC .wt'); await page.waitForFunction(() => /novembro de 2026/.test((document.querySelector('#iC .wt') || {}).textContent || ''));
+        const pills = await page.$$eval('#rImp [data-im]', els => els.map(e => e.textContent.trim()));
+        if (pills.join('|') !== 'Nov/26') throw new Error('meses depois de apagar: ' + pills.join('|'));
+        const n = await q("select count(*)::int n from ag_imp_meses"); if (n[0].n !== 1) throw new Error('meses no banco: ' + n[0].n);
+        const s = await q("select count(*)::int n from ag_imp_servicos"); if (s[0].n !== 3) throw new Error('linhas no banco: ' + s[0].n);
+        await page.click('#iVolta'); await page.waitForSelector('#rC .kpis');
+      });
       await passo('bloqueios: lista e apaga', async () => {
         await page.goto(HOST + '#bloqueios'); await page.waitForSelector('#kL [data-k]');
         const total = (await q('select count(*)::int n from ag_bloqueios'))[0].n; if (total !== 3) throw new Error('bloqueios antes=' + total);
@@ -1905,6 +1962,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rC .kpis, #rC .empty');
       if (await page.$('#rCl')) throw new Error('o campo do valor do clube apareceu');
       const t = await page.textContent('#rC'); if (/Fica pra casa|Faturamento bruto|Formas de pagamento/.test(t)) throw new Error('mostrou números da casa');
+      await espera(400); if (await page.$('#rImp [data-im]')) throw new Error('mostrou o histórico do Agenda Serviço');
     });
     await passo('equipe: Minha conta troca a senha', async () => {
       await page.goto(HOST + '#conta'); await page.waitForSelector('#cOk');
