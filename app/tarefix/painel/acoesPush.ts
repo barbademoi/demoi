@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { donoOuErro, falha, type Resultado } from '@/lib/tarefix/dono'
 import { chavesVapid, enviarDetalhado, inscricoesDosDonos, PUSH_PADRAO, type TipoPush } from '@/lib/tarefix/push'
 import { apagarInscricao, gravarInscricao, type InscricaoNavegador } from '@/lib/tarefix/pushInscricao'
+import { createTarefixAdmin } from '@/lib/tarefix/supabase/admin'
 
 export async function chavePushDono(): Promise<{ ok: true; chave: string } | { ok: false; erro: string }> {
   const s = await donoOuErro()
@@ -38,6 +39,27 @@ export async function salvarTiposPush(tipos: Partial<Record<TipoPush, boolean>>)
   if (error) return falha(error)
   revalidatePath('/tarefix/painel', 'layout')
   revalidatePath('/v2', 'layout')  // as mesmas telas dentro do BarberMeta 2.0
+  return { ok: true }
+}
+
+/**
+ * Depois de ligar de novo pela faixa do topo do painel: um aviso de teste só
+ * para este celular (a tag nova faz o app confirmar que mostrou, e a faixa some).
+ */
+export async function testarEsteAparelho(endpoint: string): Promise<Resultado> {
+  const s = await donoOuErro()
+  if ('ok' in s) return s
+  const { data: ins } = await createTarefixAdmin()
+    .from('push_inscricoes')
+    .select('id, endpoint, p256dh, auth, app')
+    .eq('endpoint', String(endpoint ?? ''))
+    .eq('dono_id', s.dono.id)
+    .maybeSingle()
+  if (!ins) return { ok: false, erro: 'Não achei este celular. Toque no botão de novo.' }
+  const xf = ins.app === 'extrafix'
+  const r = await enviarDetalhado([ins], { titulo: xf ? 'Extrafix ✅' : 'Tarefix ✅', corpo: 'Avisos ligados neste celular.', url: '/tarefix/painel', tag: `teste-${Date.now()}`, ...(xf ? { icone: ICONE_EXTRAFIX } : {}) })
+  if (!r.ok) return { ok: false, erro: 'O celular não aceitou o aviso de teste. Feche o app, abra pelo ícone da tela de início e tente de novo.' }
+  revalidatePath('/tarefix/painel', 'layout')
   return { ok: true }
 }
 

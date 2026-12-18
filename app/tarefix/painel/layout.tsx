@@ -19,6 +19,8 @@ import DepoimentoPopup from '@/components/depoimento/DepoimentoPopup'
 import MeusApps from '@/components/apps/MeusApps'
 import { appsDaConta } from '@/lib/apps/conta'
 import { metadataExtrafix } from '@/lib/tarefix/metadataExtrafix'
+import { situacaoAvisosDono } from '@/lib/tarefix/saudeAvisos'
+import { AvisoAvisosDono } from '@/components/tarefix/AvisoAvisosDono'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,12 +31,24 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: { default: 'Extrafix', template: '%s · Extrafix' }, ...metadataExtrafix('/extrafix/manifest.webmanifest') }
 }
 
+/** O que o dono deixa de saber sem os avisos, pelo que a conta tem. */
+function doQueAvisa(extrafix: boolean, tarefix: boolean): string {
+  if (extrafix && tarefix) return 'cada venda e cada tarefa da equipe'
+  return extrafix ? 'cada venda da equipe' : 'cada tarefa da equipe'
+}
+
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   const s = await exigirDono()
   const { empresa, userId, unidades } = s
   // Resumo do fechamento (sem cron): gravado na primeira abertura do painel depois do horário.
   await garantirResumoDiario(empresa)
-  const [naoLidos, admin, equipe, apps] = await Promise.all([contarAvisosNaoLidos(empresa.id), ehAdmin(userId), contarEquipe(empresa.id), appsDaConta(userId).catch(() => null)])
+  const [naoLidos, admin, equipe, apps, avisos] = await Promise.all([
+    contarAvisosNaoLidos(empresa.id),
+    ehAdmin(userId),
+    contarEquipe(empresa.id),
+    appsDaConta(userId).catch(() => null),
+    situacaoAvisosDono(s.principalId, s.dono.id),
+  ])
   const hoje = hojeSP()
   const onde = marcaDoPainel(empresa, hoje)
   const situacao = situacaoDoTarefix(empresa, hoje)
@@ -91,6 +105,8 @@ export default async function PainelLayout({ children }: { children: React.React
         <div className="mb-4 empty:hidden">
           <AvisoRenovarTarefix situacao={situacao} />
         </div>
+        {/* o dono não recebe os avisos no celular (nunca ligou ou o celular parou de mostrar) */}
+        {avisos.tipo !== 'ok' && <AvisoAvisosDono situacao={avisos} doQue={doQueAvisa(extrafixLiberado(empresa), tarefixLiberado(empresa))} />}
         {/* uma barbearia só: convite para adicionar outra (só na tela inicial; "Agora não" some por 30 dias) */}
         <CartaoNovaUnidade mostrar={unidades.length === 1} app={onde} />
         {children}
