@@ -453,6 +453,50 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   etiqueta e sem "desfazer venda"; no Relatório, "Do Agenda Serviço" na contagem
   e "inclui R$ … do Agenda Serviço" no clube. Motivos: `importado`,
   `nada_para_agenda`, `nao_encontrado`, `mes`, `permissao`.
+- `033_assinantes_importados.sql` — **assinantes do Agenda Serviço, valor do
+  clube sem contar em dobro e carência do atraso**.
+  - Importação da planilha "Relatório de Assinantes" por lote
+    (`ag_imp_assin_lote`, `ag_imp_assin_parte`, `ag_imp_assin_fim`), pela mesma
+    chave de uso único da 031 (`ag_imp_carga`, ações `assin_lote`, `assin_parte`
+    e `assin_fim`). O carregador é `ferramentas/importar-agenda-servico/assinantes.py`.
+    Cada contrato entra ativo, mensal, com o valor e o dia de cada assinante e
+    com cobrança manual (o dono dá baixa no painel). Junto entram as cobranças da
+    planilha: as pagas, com o recebimento do clube (data e forma), e as em
+    aberto (a de vencimento passado aparece como vencida). Quem está ativo sem
+    cobrança no Agenda Serviço entra como "Pelo Agenda Serviço", com a
+    observação "Conferir". Valor a 50% ou mais acima ou abaixo do preço do plano
+    ganha "Conferir valor". Ficha de cliente só é criada quando não existe.
+    Número que já está no painel (contrato de qualquer situação ou telefone
+    extra de outro plano) fica de fora e volta só com a posição e o motivo
+    (`ja_no_painel`, `ja_importado`, `outro_plano`). Erro em qualquer assinante
+    desfaz a parte inteira; mandar a mesma parte de novo não duplica nada. Cobrança
+    igual à que o contrato calcularia fica "não editada" (desfazer a baixa volta
+    para o cálculo); outro valor, outro dia ou mês antes do contrato fica gravada.
+    Nada é enviado: nenhuma mensagem, aviso ou push.
+  - Tudo o que a importação cria leva o id do lote (`imp_lote`).
+    `ag_imp_assin_desfazer(barbearia, lote)` apaga o lote (só por dentro do
+    banco). Se o painel já mexeu nesses contratos (baixa, recebimento, cobrança
+    cancelada, telefone extra, edição, horário do clube marcado depois), recusa
+    com `mexido` e a quantidade; com `p_forcar => true` apaga mesmo assim. Ficha
+    de cliente criada pelo lote só sai se o cliente não tem horário e a ficha não
+    mudou.
+  - Valor do clube (`ag_clube_pool`): recebimento lançado num dia que veio do
+    Agenda Serviço (mês levado para a agenda) já está no valor do clube de lá e
+    não soma de novo, nem no Relatório nem no valor-hora do Clube. O valor-hora da
+    tela do Clube passa a ser a mesma conta do Relatório (com as horas das
+    comandas importadas). Valor digitado no Relatório continua valendo.
+  - Contrato ativo com mensalidade em atraso aparece e é contado em
+    "Inadimplentes" (`atrasado` na lista e na ficha).
+  - Carência do atraso (`ag_config.atraso_carencia`, 0 a 30 dias, Configurações
+    › Clube): quantos dias depois do vencimento o sistema passa a tratar a
+    mensalidade como atraso (aviso no site com "Pagar agora", aviso ao marcar no
+    painel, desconto de membro em atraso e "Inadimplentes"). A cobrança continua
+    "vencida" desde o dia seguinte ao vencimento. 0 = como antes. Serve para dar
+    tempo de dar a baixa do que o Agenda Serviço cobrou no cartão.
+  Motivos da carga: `posicao`, `lote_aberto`, `lote`, `pessoas` e, com a posição
+  na parte, `pessoa`, `telefone`, `plano`, `valor`, `dia`, `desde`, `importado`,
+  `cobranca`, `forma_pagamento`, `cobrancas`, `cobranca_externa`, `vencimento`,
+  `status`, `competencia_repetida`, `pago_em`.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031 e 032 em 18/12/2026.
 
@@ -1028,8 +1072,10 @@ Quando o mês fechar, o relatório completo entra no lugar com `--substituir`.
 Antes de instalar, a pedido do dono, a confirmação e os lembretes do WhatsApp
 foram desligados no banco real (`ag_x_wa_salvar`: confirmação, lembrete antes do
 horário, lembrete extra e lembrete de vencimento do clube). Ele liga de novo pelo
-painel. Os avisos de horário mudado e desmarcado e a cobrança do clube (no dia e
-depois do vencimento) ficaram como estavam.
+painel. Logo depois, também a pedido dele, foram desligados os avisos de
+horário mudado e desmarcado, a cobrança do clube (antes, no dia e depois do
+vencimento), as respostas do cliente e o aviso do site. Nenhuma mensagem
+automática sai até ele ligar de novo em WhatsApp › Ajustes e Clube › Mensagens.
 
 `ag_032_comandas_importadas` numa chamada só. Antes: banco real = um banco
 montado do zero com os arquivos até a 031 (1241 objetos). Depois: banco real =

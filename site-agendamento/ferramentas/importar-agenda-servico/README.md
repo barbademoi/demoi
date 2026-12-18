@@ -66,3 +66,61 @@ trabalho separada:
 - `--substituir` e "Apagar este mês" também tiram da agenda as comandas daquele
   mês (o banco devolve `estava_na_agenda` e o `enviar.py` avisa). Depois de
   substituir, use "Levar de novo" no painel.
+
+## Assinantes (planilha do Agenda Serviço)
+
+`assinantes.py` lê a planilha "Relatório de Assinantes" (Assinatura › Relatórios,
+em Excel) e grava os contratos do clube no painel, pela migração
+`033_assinantes_importados.sql`. **A planilha tem nomes e telefones**: deixe-a
+numa pasta fora do Git (o `.gitignore` desta pasta também recusa `.xlsx` e
+`.csv`). O programa só mostra contagens e somas, nunca nomes ou telefones.
+
+O que vira cada aba (uma pessoa = DDD + 8 últimos números do telefone):
+
+| Aba | Vira |
+|---|---|
+| 1. Recebidos | cobrança paga, com o recebimento do clube (data e forma) |
+| 2. A Receber | cobrança em aberto |
+| 3. Inadimplentes | cobrança em aberto já vencida (aparece como vencida) |
+| 4. Novos | o contrato começa na data da venda |
+| 5. Ativos sem cobrança | contrato "Pelo Agenda Serviço", com a observação "Conferir" |
+
+Todo o resto entra com cobrança manual: daqui pra frente o dono dá baixa no
+painel (Clube › ficha do assinante, ou na comanda). Valor e dia do contrato vêm
+da cobrança mais nova de A Receber; senão de Inadimplentes; senão de Recebidos;
+senão da venda. Quem já está no painel fica de fora (o banco conta e diz o motivo).
+
+Passos (Python 3 com `openpyxl`, sempre `python3 -I`, numa pasta de trabalho
+separada):
+
+1. Conferir sem gravar nada:
+   `python3 -I assinantes.py planilha.xlsx --posicao AAAA-MM-DD --conferir`
+   (`--posicao` é a data "posição em ..." da planilha). Mostra quantas pessoas,
+   pagas, em aberto e vencidas, as somas de cada aba (têm que bater com a linha
+   "Total" de cada uma) e os problemas encontrados. O certo é nenhum problema.
+2. Chave de uso único, igual à dos relatórios: `openssl rand -hex 32 > chave.txt`
+   (só você lê o arquivo) e, por dentro do banco,
+   `select ag_imp_chave_nova('<barbearia>', '<sha256 da chave, sem a quebra de linha>', 30);`
+3. Gravar:
+   `python3 -I assinantes.py planilha.xlsx --posicao AAAA-MM-DD --enviar --url https://<projeto>.supabase.co --chave-publica <chave pública do site> --chave chave.txt --parte 50 --fim`
+   Abre um lote, manda as pessoas em partes de 50 e confere, em cada parte, as
+   contagens e as somas que o banco devolve. Se uma parte der erro, ela volta
+   atrás inteira: rode de novo com a mesma planilha e o lote continua de onde
+   parou (quem já entrou volta como `ja_importado`). No fim compara o resumo do
+   lote com a planilha e, com `--fim`, apaga a chave. Depois apague `chave.txt`.
+4. Conferir no painel: Clube › Contratos (Ativos e Inadimplentes) e Clube ›
+   Cobranças do mês.
+
+Para desfazer um lote inteiro (só por dentro do banco):
+`select ag_imp_assin_desfazer('<barbearia>', '<id do lote>');` Se o painel já
+mexeu nesses contratos, ele recusa (`mexido`) e diz quantas coisas;
+`ag_imp_assin_desfazer('<barbearia>', '<id do lote>', true)` apaga mesmo assim.
+O id do lote está em `ag_imp_assin_lotes`.
+
+Cuidados enquanto o Agenda Serviço ainda cobra o cartão:
+- toda mensalidade que ele cobrar precisa da baixa no painel, senão o assinante
+  aparece como vencido. Use Configurações › Clube › "Considerar em atraso
+  depois de (dias)" (por exemplo 3) para dar tempo de dar a baixa antes de o
+  assinante ver "Seu plano venceu" no site;
+- não ligue as mensagens de cobrança do clube (Clube › Mensagens): elas iriam
+  para todos os contratos de cobrança manual.

@@ -2543,6 +2543,8 @@ const hm=m=>{ m=Math.round(num(m)); return Math.floor(m/60)+'h'+String(m%60).pad
 const n1=v=>(Number(v)||0).toLocaleString('pt-BR',{maximumFractionDigits:1});
 const COB={paga:['Recebida','grn'],aberta:['A receber','blue'],vencida:['Vencida','red'],externa:['No Agenda Serviço','cin'],cancelada:['Cancelada','cin']};
 const STC={ativo:['Ativo','grn'],inadimplente:['Inadimplente','red'],pausado:['Pausado','amar'],cancelado:['Encerrado','cin']};
+/* contrato ativo com mensalidade em atraso (passada a carência das Configurações) aparece como Inadimplente; o formulário usa o status gravado */
+const stA=a=>a.status==='ativo'&&a.atrasado?STC.inadimplente:(STC[a.status]||[a.status,'cin']);
 const RECN={mensal:'Mensal',trimestral:'Trimestral',semestral:'Semestral',anual:'Anual'};
 const FPAG={cartao_pix:'Cartão ou Pix',pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro',boleto:'Boleto'};
 const ASPAY='Agenda Serviço / AS Pay';
@@ -2643,12 +2645,17 @@ function cardCobrancas(r){
     '<div class="hint">As do Agenda Serviço continuam sendo cobradas lá; aqui é para acompanhar. Toque numa linha para ver a lista.</div>';
 }
 function cardUso(u,geral){
-  const vh=num(u.recebido)>0?[brl(u.valor_hora),'recebido ÷ horas']:(num(u.valor_hora_previsto)>0?[brl(u.valor_hora_previsto),'previsto ÷ horas (nada recebido ainda)']:['—','sem horas no período']);
-  const T=[['Horas de atendimento',hm(u.minutos),'serviços do clube'],['Valor-hora',vh[0],vh[1]],['Atendimentos',u.atendimentos||0,'do clube, já feitos']];
+  /* tela geral: horas, atendimentos e valor-hora com as comandas do Agenda Serviço (igual ao Relatório); a ficha continua com o que é do assinante */
+  const tot=geral&&u.minutos_total!=null, base=tot?num(u.valor_clube):num(u.recebido);
+  const vh=base>0?[brl(u.valor_hora),tot?'valor do clube ÷ horas (igual ao Relatório)':'recebido ÷ horas']:(num(u.valor_hora_previsto)>0?[brl(u.valor_hora_previsto),'previsto ÷ horas (nada recebido ainda)']:['—','sem horas no período']);
+  const T=[['Horas de atendimento',hm(tot?u.minutos_total:u.minutos),'serviços do clube'],['Valor-hora',vh[0],vh[1]],['Atendimentos',(tot?u.atendimentos_total:u.atendimentos)||0,'do clube, já feitos']];
   if(geral) T.push(['Clientes atendidos',u.clientes||0,'assinantes diferentes'],['Frequência média',num(u.frequencia)?n1(u.frequencia)+'x':'—','visitas por cliente']);
   T.push(['Retorno médio',u.retorno_dias!=null?'a cada '+n1(u.retorno_dias)+' dias':'—','entre uma visita e outra'],['Recebido',brl(u.recebido),'lançado no período'],['Previsto',brl(u.previsto),'cobranças do período']);
   if(geral&&u.marcados) T.push(['Ainda marcados',u.marcados,'atendimentos do clube no período']);
-  return (geral?'<h3>Uso do clube</h3>':'')+'<div class="cbgrid">'+T.map(([k,v,s])=>'<div class="cbst"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>').join('')+'</div>';
+  const N=[];
+  if(tot&&num(u.agenda_servico)>0) N.push('O valor do clube inclui '+brl(u.agenda_servico)+' do Agenda Serviço'+(num(u.coberto)>0?'; o que foi lançado aqui nesses mesmos dias ('+brl(u.coberto)+') já está nesse valor e não soma de novo':'')+'.');
+  if(tot&&num(u.minutos_total)>num(u.minutos)) N.push('Clientes, frequência e retorno contam só os horários marcados neste sistema: as comandas do Agenda Serviço não trazem o telefone do cliente.');
+  return (geral?'<h3>Uso do clube</h3>':'')+'<div class="cbgrid">'+T.map(([k,v,s])=>'<div class="cbst"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>').join('')+'</div>'+(N.length?'<div class="hint">'+N.join(' ')+'</div>':'');
 }
 function cardServicos(S){
   if(!S.length) return '<h3>Serviços do clube</h3>'+vazio('Nenhum atendimento do clube feito no período.');
@@ -2811,8 +2818,8 @@ async function listarContratos(){
   if(!r.ok){ $('#aL').innerHTML=vazio(esc(msg(r))); return; }
   const z=r.resumo||{}, q={'':(z.ativos||0)+(z.inadimplentes||0)+(z.pausados||0)+(z.cancelados||0),ativo:z.ativos||0,inadimplente:z.inadimplentes||0,pausado:z.pausados||0,cancelado:z.cancelados||0};
   $$('#aS [data-s]').forEach(b=>{ b.innerHTML=esc(b.dataset.t)+' <b>'+q[b.dataset.s]+'</b>'; });
-  $('#aL').innerHTML=r.itens.length?'<div class="hint" style="margin:0 2px 8px">'+brl(z.mensal)+' por mês nos contratos ativos (estimado).</div><div class="list">'+r.itens.map(a=>{ const [st,cor]=STC[a.status]||[a.status,'cin'];
-      return '<div class="it'+(a.status==='cancelado'?' off':'')+'" data-a="'+esc(a.chave)+'"><span class="tic k-'+cor+'">'+ico(a.status==='ativo'?'shieldok':'shield')+'</span><div class="mn"><div class="t1">'+esc(a.nome||'(sem nome)')+'</div>'+
+  $('#aL').innerHTML=r.itens.length?'<div class="hint" style="margin:0 2px 8px">'+brl(z.mensal)+' por mês nos contratos ativos (estimado).</div><div class="list">'+r.itens.map(a=>{ const [st,cor]=stA(a);
+      return '<div class="it'+(a.status==='cancelado'?' off':'')+'" data-a="'+esc(a.chave)+'"><span class="tic k-'+cor+'">'+ico(a.status==='ativo'&&!a.atrasado?'shieldok':'shield')+'</span><div class="mn"><div class="t1">'+esc(a.nome||'(sem nome)')+'</div>'+
         '<div class="t2">'+esc((a.plano||'sem plano')+(a.valor_mensal!=null?' · '+valTxt(a.valor_mensal,a.recorrencia):''))+'<br>'+esc(cobTxt(a.cobranca,a.recorrencia,diaDe(a)))+(a.clube_7d?' · '+a.clube_7d+' marcado(s) em 7 dias':'')+(Number(a.fones)>0?' · +'+a.fones+' telefone'+(a.fones>1?'s':''):'')+'</div></div>'+
         '<div class="rt2"><span class="tag '+cor+'">'+st+'</span>'+(a.vencidas?'<span class="tag red">'+a.vencidas+' vencida'+(a.vencidas>1?'s':'')+'</span>':'')+'</div></div>'; }).join('')+'</div>'
     :vazio('Nenhum assinante'+(busca||status?' com esse filtro':'')+'.<br><span class="small">Use "Importar lista" para trazer os assinantes do Agenda Serviço, ou "+ Assinante" para cadastrar um.</span>');
@@ -2828,7 +2835,7 @@ async function fichaAssinante(){
   const r=await adm('assinante',{chave:ch,de:per.de,ate:per.ate});
   if(rotaAtual!=='clube'||CB.ver!==ch||s!==CB.fseq) return;
   if(!r.ok){ if(r.motivo==='assinante'){ CB.ver=null; toast(msg(r),'er'); VIEWS.clube(); } else $('#fichaBox').innerHTML=vazio(esc(msg(r))); return; }
-  const a=r.assinante, [st,cor]=STC[a.status]||[a.status,'cin'], hoje=r.hoje||hojeSP();
+  const a=r.assinante, [st,cor]=stA(a), hoje=r.hoje||hojeSP();
   const C=r.cobrancas||[];
   let px=-1; C.forEach((c,i)=>{ if((c.status==='aberta'||c.status==='externa')&&c.vencimento>=hoje&&(px<0||c.vencimento<C[px].vencimento)) px=i; });
   const vars={primeiro_nome:String(a.nome||'').trim().split(/\s+/)[0],nome:a.nome||'',plano:a.plano||'',valor:brl(px>=0?C[px].valor:a.valor_mensal),vencimento:px>=0?ddmm(C[px].vencimento):''};
@@ -3329,7 +3336,7 @@ VIEWS.relatorio=async function(){
     '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div></div></div>';
   x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(c.horas)+' h</span></div>'+
     '<div class="kv"><span>Valor da hora do clube</span><span>'+brl(c.valor_hora)+'</span></div><div class="hint">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar).'+
-    (cv==null&&Number(c.agenda_servico)>0?' Nos dias que vieram do Agenda Serviço, entra o valor do clube do relatório de lá (página 1), na proporção das horas de clube do período. Se você digitar o valor do clube, vale o digitado.':'')+'</div></div>';
+    (cv==null&&Number(c.agenda_servico)>0?' Nos dias que vieram do Agenda Serviço, entra o valor do clube do relatório de lá (página 1), na proporção das horas de clube do período'+(Number(c.coberto)>0?'; o que foi lançado em Clube › Recebimentos nesses mesmos dias ('+brl(c.coberto)+') já está nesse valor e não soma de novo':'')+'. Se você digitar o valor do clube, vale o digitado.':'')+'</div></div>';
   x+='<div class="card"><h3>Comissões por profissional</h3><div class="tbw"><table class="tb"><tr><th>Profissional</th><th class="n">Atend.</th><th class="n">Serviços</th><th class="n">Com. serv.</th><th class="n">Produtos</th><th class="n">Com. prod.</th><th class="n">Horas clube</th><th class="n">Fatia clube</th><th class="n">Com. clube</th><th class="n">Total a pagar</th></tr>'+
     r.barbeiros.map(b=>'<tr><td>'+esc(b.nome)+'</td><td class="n">'+b.atendimentos+'</td><td class="n">'+brl(b.servicos)+'</td><td class="n">'+brl(b.comissao_servicos)+'</td><td class="n">'+brl(b.produtos)+'</td><td class="n">'+brl(b.comissao_produtos)+'</td><td class="n">'+vbr(b.horas_clube)+'</td><td class="n">'+brl(b.fatia_clube)+'</td><td class="n">'+brl(b.comissao_clube)+' <small class="muted">('+vbr(b.pct_clube)+'%)</small></td><td class="n"><b>'+brl(b.total_comissao)+'</b></td></tr>').join('')+
     '<tr class="tot"><td>Total</td><td class="n">'+r.barbeiros.reduce((t,b)=>t+b.atendimentos,0)+'</td><td class="n">'+brl(r.servicos)+'</td><td></td><td class="n">'+brl(r.produtos)+'</td><td></td><td class="n">'+vbr(c.horas)+'</td><td class="n">'+brl(c.usado)+'</td><td></td><td class="n">'+brl(r.comissoes)+'</td></tr></table></div>'+
@@ -4876,8 +4883,8 @@ VIEWS.config=function(){
       '<div class="cfgsub">Mensalidade em atraso</div>'+
       f('gLk','Link de pagamento (Pix ou cartão)',c.clube_link_pagamento||'','type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://..."')+
       '<label class="chk"><input type="checkbox" id="gAs"'+(c.atraso_site!==false?' checked':'')+'> Deixar o assinante em atraso agendar pelo site</label>'+
-      '<div class="row2">'+f('gAd','Bloquear no site depois de (dias de atraso)',c.atraso_dias_max??0,'type="number" min="0" max="365"')+'</div>'+
-      '<div class="hint">No site, o assinante em atraso vê "Seu plano mensal venceu dia..." e escolhe <b>Pagar agora</b> (abre o link) ou <b>Pagar na barbearia</b>. 0 dias = não bloqueia. Cada plano pode ter o próprio link em Clube › Planos. Com os pagamentos online ligados (mais abaixo), os contratos com cobrança manual pagam direto no site, pela InfinitePay. No painel você sempre consegue marcar: ele pergunta "Cliente inadimplente, marcar mesmo assim?".</div></div>'+
+      '<div class="row2">'+f('gCa','Considerar em atraso depois de (dias)',c.atraso_carencia??0,'type="number" min="0" max="30"')+f('gAd','Bloquear no site depois de (dias de atraso)',c.atraso_dias_max??0,'type="number" min="0" max="365"')+'</div>'+
+      '<div class="hint"><b>Considerar em atraso depois de</b>: quantos dias depois do vencimento o site e o painel passam a tratar a mensalidade como atrasada (0 = já no dia seguinte). Enquanto o Agenda Serviço ainda cobra o cartão, 3 dias dão tempo de dar a baixa aqui antes de o assinante ver o aviso. No site, o assinante em atraso vê "Seu plano mensal venceu dia..." e escolhe <b>Pagar agora</b> (abre o link) ou <b>Pagar na barbearia</b>. 0 dias = não bloqueia. Cada plano pode ter o próprio link em Clube › Planos. Com os pagamentos online ligados (mais abaixo), os contratos com cobrança manual pagam direto no site, pela InfinitePay. No painel você sempre consegue marcar: ele pergunta "Cliente inadimplente, marcar mesmo assim?".</div></div>'+
     '<div class="card"><h3>Fila de espera</h3><label class="chk"><input type="checkbox" id="gFa"'+(c.fila_ativa?' checked':'')+'> Oferecer a fila de espera no site quando não houver horário</label>'+
       '<div class="row2">'+f('gFl','Máx. de pedidos por pessoa/dia',c.fila_limite_dia,'type="number" min="1" max="50"')+'</div></div>'+
     '<div class="card"><h3>Comissões</h3><label class="chk"><input type="checkbox" id="gCt"'+(c.comissao_desconta_taxa?' checked':'')+'> Descontar a taxa do cartão antes de calcular a comissão</label>'+
@@ -4920,7 +4927,7 @@ VIEWS.config=function(){
     const r=await adm('config_salvar',{barbearia_nome:v('gN'),fechamento:v('gF'),passo_min:v('gP'),dias_a_frente:v('gD'),antecedencia_min:v('gA'),clube_limite:v('gL'),clube_janela_dias:v('gJ'),
       clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,clube_um_servico:$('#gUm').checked,
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
-      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked});
+      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gCa'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked});
     if(!r.ok){ $('#gE').textContent=msg(r); return; }
     const r2=await adm('cli_config_salvar',{cliente_area:$('#gCa').checked,cliente_cancelar:$('#gCc').checked,cliente_remarcar:$('#gCr').checked,cliente_remarcar_max:v('gCm')});
     if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }
