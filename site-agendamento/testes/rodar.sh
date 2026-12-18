@@ -57,9 +57,9 @@ relogio_fixo; novo_banco "$PF"; cat teste_local.sql teste_publico.sql teste_noti
   ../db/028_mensagens_clube.sql teste_mensagens_clube.sql \
   ../db/029_promocoes.sql teste_promocoes.sql \
   ../db/030_fotos.sql teste_fotos.sql \
-  ../db/031_importado.sql teste_importado.sql \
+  ../db/031_importado.sql ../db/032_comandas_importadas.sql teste_importado.sql \
   ../db/032_comandas_importadas.sql teste_comandas_importadas.sql \
-  | $PF -d t -q 2>&1 | grep -E "FAIL|FALHA|ok / "
+  | $PF -d t -q 2>&1 | grep -E "FAIL|FALHA|ERROR|ok / "
 [ "$1" = banco ] && exit 0
 echo "== função ag-pagamento (InfinitePay de mentira) =="; novo_banco "$P"; node teste_ag_pagamento.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== função ag-push (serviço de push de mentira) =="; novo_banco "$P"; node teste_ag_push.mjs 2>&1 | grep -E 'FALHA|RESULTADO'

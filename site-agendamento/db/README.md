@@ -399,18 +399,26 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     ficou de fora, cadastre o profissional com o mesmo nome e use "Levar de novo";
   - uma comanda por cliente, profissional, dia e horário. O tempo na agenda é a
     duração do serviço no cadastro (a do profissional, quando houver), limitada
-    pela próxima comanda dele e de no mínimo 15 minutos; adicional sem tempo não
-    ocupa tempo. Serviço que não existe no cadastro fica com o nome do Agenda
-    Serviço (o do clube ocupa 30 minutos). Comanda finalizada pode encostar em
-    outra: a trava de horário só vale para agendamento confirmado;
+    pelo próximo horário diferente do mesmo profissional (duas comandas no mesmo
+    horário não se cortam), de no mínimo 15 minutos e sem passar das 23:59;
+    adicional sem tempo não ocupa tempo. Serviço que não existe no cadastro fica
+    com o nome do Agenda Serviço (o do clube ocupa 30 minutos). Comanda
+    finalizada pode encostar em outra: a trava de horário só vale para
+    agendamento confirmado;
   - produto vai para a comanda do mesmo cliente com o mesmo profissional no mesmo
     dia; sem comanda, vira venda avulsa. O valor do produto é o da página 1 (com
     o desconto), dividido entre as linhas na proporção, com ajuste de centavos.
     Produto de quem não tem cadastro de profissional vira venda da barbearia;
-  - um pagamento por comanda, com a forma do relatório e a taxa daquele mês;
-    venda sem forma fica como "Não informada";
+  - um pagamento para cada forma de pagamento da comanda, com a taxa daquela
+    forma no mês. O que veio sem forma e os produtos entram na forma que pagou
+    mais; comanda sem forma nenhuma (e venda avulsa sem forma) fica como "Não
+    informada". Na aba "Comandas", a forma mostra todas as formas da comanda;
   - comissão: a mesma conta do "Finalizar" (percentuais do profissional; só
-    desconta a taxa se "comissão desconta a taxa" estiver ligada);
+    desconta a taxa, a soma das taxas dos pagamentos da comanda, se "comissão
+    desconta a taxa" estiver ligada);
+  - "Levar de novo" sem nada para levar (`nada_para_agenda`, por exemplo quando
+    nenhum profissional do mês está no cadastro) não mexe em nada: o que já
+    estava na agenda continua lá;
   - clube: a comanda do clube entra com valor zero. No Relatório, o dinheiro do
     clube daquele período vem da coluna "assinaturas" da página 1 dos
     profissionais cadastrados, na proporção do tempo de clube atendido dentro do

@@ -133,22 +133,19 @@ create trigger ag_aa_imp_filho before insert or update of agendamento_id on ag_c
 -- ---------------------------------------------------------------------------- levar para a agenda
 -- Leva as comandas de um mês importado para a agenda (pode rodar de novo: o que o mês já tinha
 -- levado sai antes, e o resultado é o mesmo). Devolve o resumo, que também fica guardado no mês.
+-- Sem nada para levar, não mexe em nada (o que já estava na agenda continua lá).
+-- jit desligado: as tabelas de trabalho são temporárias e sem estatística, e o Postgres gastaria
+-- mais tempo compilando a consulta do que rodando.
 create or replace function ag_imp_agenda(b uuid, p_mes date) returns jsonb
-language plpgsql set search_path = public set client_min_messages = warning as $$
+language plpgsql set search_path = public set client_min_messages = warning set jit = off as $$
 declare m ag_imp_meses; v_cfg ag_config; v_hoje date := ag_hoje(); v_dt boolean;
-        v_nc int := 0; v_ns int := 0; v_np int := 0; v_npg int := 0; v_nv int := 0; v_res jsonb;
+        v_nc int := 0; v_ns int := 0; v_np int := 0; v_npg int := 0; v_nv int := 0; v_info jsonb; v_res jsonb;
 begin
   select * into m from ag_imp_meses
    where barbearia_id = b and origem = 'agenda_servico' and mes = p_mes for update;
   if m.id is null then return jsonb_build_object('ok', false, 'motivo', 'nao_encontrado'); end if;
   select * into v_cfg from ag_config where barbearia_id = b;
   v_dt := coalesce(v_cfg.comissao_desconta_taxa, false);
-  perform set_config('ag.imp', 'on', true);
-
-  -- o que esse mês já tinha levado sai antes (os serviços, pagamentos e produtos das comandas saem junto)
-  delete from ag_agendamentos where imp_mes_id = m.id;
-  delete from ag_vendas_produtos where imp_mes_id = m.id;
-  delete from ag_pagamentos where imp_mes_id = m.id;
 
   -- profissional do relatório -> profissional do cadastro de hoje (nome ou apelido, sem acento)
   drop table if exists _imp_b;
@@ -216,44 +213,49 @@ begin
       left join ag_barbeiro_servico bs on bs.barbeiro_id = bb.barbeiro_id and bs.servico_id = sm.servico_id
      where s.mes_id = m.id;
 
-  -- as comandas: mesmo dia, hora, profissional e cliente. O bloco na agenda vai até o próximo
-  -- atendimento do profissional, se ele começou antes de acabar o tempo do cadastro (mínimo 15 min).
+  -- as comandas: mesmo dia, hora, profissional e cliente. O bloco na agenda vai até o próximo horário
+  -- (diferente) do profissional, se ele começou antes de acabar o tempo do cadastro, com 15 min no mínimo;
+  -- duas comandas no mesmo horário vão as duas até o próximo. Começo depois de 23:44 fica em 23:44.
   drop table if exists _imp_c;
   create temp table _imp_c on commit drop as
     with g as (
       select l.data, l.hora, l.profissional, l.barbeiro_id, l.cn, min(l.cliente) cliente,
-             bool_or(l.clube) clube, sum(l.valor) servicos, max(l.forma) forma, sum(l.dur)::int dur
+             bool_or(l.clube) clube, sum(l.valor) servicos, sum(l.dur)::int dur
         from _imp_l l
        where l.barbeiro_id is not null and l.hora is not null and l.data < v_hoje
        group by l.data, l.hora, l.profissional, l.barbeiro_id, l.cn
+    ), h as (
+      select x.barbeiro_id, x.data, x.hora, lead(x.hora) over (partition by x.barbeiro_id, x.data order by x.hora) prox
+        from (select distinct g.barbeiro_id, g.data, g.hora from g) x
     ), w as (
-      select g.*, lead(g.hora) over (partition by g.barbeiro_id, g.data order by g.hora) prox,
-             case when g.dur > 0 then g.dur else 30 end bloco
-        from g
+      select g.*, h.prox, least(ag_t2m(g.hora), 1424) ini, case when g.dur > 0 then g.dur else 30 end bloco
+        from g join h on h.barbeiro_id = g.barbeiro_id and h.data = g.data and h.hora = g.hora
     )
-    select gen_random_uuid() id, w.data, w.hora, w.profissional, w.barbeiro_id, w.cn, w.cliente, w.clube,
-           w.servicos, w.forma,
-           ag_m2t(least(ag_t2m(w.hora) + case when w.prox > w.hora
-                                              then greatest(least(w.bloco, ag_t2m(w.prox) - ag_t2m(w.hora)), 15)
-                                              else w.bloco end, 1439)) fim
+    select gen_random_uuid() id, w.data, w.hora, ag_m2t(w.ini) ini, w.profissional, w.barbeiro_id, w.cn, w.cliente,
+           w.clube, w.servicos,
+           ag_m2t(least(w.ini + case when w.prox is not null
+                                     then greatest(least(w.bloco, ag_t2m(w.prox) - ag_t2m(w.hora)), 15)
+                                     else w.bloco end, 1439)) fim
       from w;
   update _imp_l l set cmd_id = c.id from _imp_c c
    where c.data = l.data and c.hora = l.hora and c.profissional = l.profissional and c.cn = l.cn;
 
   -- produtos: na primeira comanda do mesmo dia, profissional e cliente; se não tiver, venda avulsa
   -- (de quem vendeu, ou da barbearia quando o profissional não está no cadastro)
+  drop table if exists _imp_c1;
+  create temp table _imp_c1 on commit drop as
+    select distinct on (c.data, c.profissional, c.cn) c.data, c.profissional, c.cn, c.id
+      from _imp_c c where c.cn <> ''
+     order by c.data, c.profissional, c.cn, c.hora, c.id;
   drop table if exists _imp_p;
   create temp table _imp_p on commit drop as
-    select p.id lid, p.data, p.profissional, bb.barbeiro_id, ag_imp_norm(p.cliente) cn, p.produto, p.qtd, p.valor,
-           (select c2.id from _imp_c c2
-             where c2.data = p.data and c2.profissional = p.profissional and c2.cn = ag_imp_norm(p.cliente)
-               and ag_imp_norm(p.cliente) <> ''
-             order by c2.hora, c2.id limit 1) cmd_id,
-           pm.produto_id, pm.nome cat_nome, pm.comissao_pct, p.valor valor_final
-      from ag_imp_produtos p
+    select p.id lid, p.data, p.profissional, bb.barbeiro_id, p.cn, p.produto, p.qtd, p.valor,
+           c1.id cmd_id, pm.produto_id, pm.nome cat_nome, pm.comissao_pct, p.valor valor_final
+      from (select pp.id, pp.data, pp.profissional, ag_imp_norm(pp.cliente) cn, pp.produto, pp.qtd, pp.valor
+              from ag_imp_produtos pp where pp.mes_id = m.id and pp.data < v_hoje) p
       join _imp_b bb on bb.profissional = p.profissional
       left join _imp_pm pm on pm.produto = p.produto
-     where p.mes_id = m.id and p.data < v_hoje;
+      left join _imp_c1 c1 on c1.data = p.data and c1.profissional = p.profissional and c1.cn = p.cn;
   -- o relatório traz o preço de tabela; a página 1 de cada profissional já vem com os descontos
   update _imp_p x set valor_final = round(x.valor * f.fator, 2)
     from (select p.profissional,
@@ -263,7 +265,7 @@ begin
            where p.mes_id = m.id
            group by p.profissional, r.produtos) f
    where f.profissional = x.profissional;
-  -- os centavos do arredondamento vão no maior item de cada profissional
+  -- os centavos do arredondamento vão no maior item de cada profissional (sem passar do preço de tabela)
   with t as (
     select x.profissional, r.produtos alvo, sum(x.valor_final) soma, count(*) n,
            (select count(*) from ag_imp_produtos y where y.mes_id = m.id and y.profissional = x.profissional) n_mes
@@ -275,7 +277,8 @@ begin
      where t.n = t.n_mes and abs(t.alvo - t.soma) between 0.005 and 0.5
      order by x.profissional, x.valor_final desc, x.lid
   )
-  update _imp_p x set valor_final = x.valor_final + a.dif from a where x.lid = a.lid;
+  update _imp_p x set valor_final = x.valor_final + a.dif from a
+   where x.lid = a.lid and x.valor_final + a.dif between 0 and x.valor;
 
   -- vendas avulsas: uma por dia, profissional e cliente
   drop table if exists _imp_v;
@@ -284,83 +287,46 @@ begin
       from _imp_p x where x.cmd_id is null
      group by x.data, x.profissional, x.cn;
 
-  -- o valor de cada comanda: serviços + produtos dela (com o desconto), e a forma de pagamento
+  -- quanto cada forma de pagamento pagou em cada comanda (pelas linhas de serviço)
+  drop table if exists _imp_cf;
+  create temp table _imp_cf on commit drop as
+    select l.cmd_id, l.forma, sum(l.valor) valor
+      from _imp_l l where l.cmd_id is not null and l.forma is not null
+     group by l.cmd_id, l.forma;
+
+  -- o valor de cada comanda: serviços + produtos dela (com o desconto); a forma principal é a que pagou mais
   drop table if exists _imp_t;
   create temp table _imp_t on commit drop as
     select c.id, c.servicos + coalesce(p.vf, 0) total, coalesce(p.lista, 0) - coalesce(p.vf, 0) desconto,
-           coalesce(c.forma, 'Não informada') forma_nome, fm.forma_id, coalesce(fm.taxa_pct, 0) taxa_pct
+           coalesce(fp.forma, 'Não informada') forma_principal, 0::numeric taxa
       from _imp_c c
       left join (select x.cmd_id, sum(x.valor) lista, sum(x.valor_final) vf from _imp_p x
                   where x.cmd_id is not null group by x.cmd_id) p on p.cmd_id = c.id
-      left join _imp_fm fm on fm.forma = c.forma;
+      left join (select distinct on (cf.cmd_id) cf.cmd_id, cf.forma from _imp_cf cf
+                  order by cf.cmd_id, cf.valor desc, cf.forma) fp on fp.cmd_id = c.id;
 
-  insert into ag_agendamentos(id, barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave,
-         data, inicio, fim, duracao_min, is_clube, status, origem, criado_em, concluido_em, atualizado_em,
-         desconto, total, imp_mes_id)
-  select c.id, b, c.barbeiro_id, left(coalesce(nullif(btrim(c.cliente), ''), 'Cliente sem nome'), 120), '',
-         'as:' || coalesce(nullif(c.cn, ''), c.id::text),
-         c.data, c.hora, c.fim, ag_t2m(c.fim) - ag_t2m(c.hora), c.clube, 'concluido', 'agenda_servico',
-         (c.data + c.hora) at time zone 'America/Sao_Paulo', (c.data + c.fim) at time zone 'America/Sao_Paulo', now(),
-         t.desconto, t.total, m.id
-    from _imp_c c join _imp_t t on t.id = c.id;
-  get diagnostics v_nc = row_count;
+  -- os pagamentos: um por forma. O que veio sem forma e os produtos vão na forma principal
+  -- (comanda sem forma nenhuma: "Não informada"). A taxa é a de cada forma.
+  drop table if exists _imp_pg;
+  create temp table _imp_pg on commit drop as
+    select y.cmd_id, y.forma_nome, fm.forma_id, coalesce(fm.taxa_pct, 0) taxa_pct, y.valor,
+           round(y.valor * coalesce(fm.taxa_pct, 0) / 100, 2) taxa_valor
+      from (select t.id cmd_id, t.forma_principal forma_nome,
+                   t.total - coalesce((select sum(cf.valor) from _imp_cf cf
+                                        where cf.cmd_id = t.id and cf.forma <> t.forma_principal), 0) valor
+              from _imp_t t
+            union all
+            select cf.cmd_id, cf.forma, cf.valor
+              from _imp_cf cf join _imp_t t on t.id = cf.cmd_id
+             where cf.forma <> t.forma_principal) y
+      left join _imp_fm fm on fm.forma = y.forma_nome
+     where y.valor > 0;
+  update _imp_t t set taxa = s.taxa
+    from (select pg.cmd_id, sum(pg.taxa_valor) taxa from _imp_pg pg group by pg.cmd_id) s
+   where s.cmd_id = t.id;
 
-  -- serviços: preço e valor final = o do relatório; comissão pelas regras do sistema novo (clube: pelas horas, no relatório)
-  insert into ag_agendamento_servicos(agendamento_id, servico_id, nome, duracao_min, preco, tipo, is_clube,
-         valor_final, comissao_pct, comissao_valor)
-  select l.cmd_id, l.servico_id,
-         left(coalesce(l.cat_nome, nullif(btrim(l.servico, ' -'), ''),
-                       case when l.clube then 'Serviço do clube' else 'Serviço sem nome' end), 120),
-         l.dur, l.valor,
-         case when l.adicional then 'adicional'
-              when row_number() over (partition by l.cmd_id order by l.adicional, l.clube desc, l.valor desc, l.lid) = 1
-                then 'principal'
-              else 'adicional' end,
-         l.clube, l.valor, q.pct, round(l.valor * (1 - q.ratio) * q.pct / 100, 2)
-    from _imp_l l
-    join _imp_t t on t.id = l.cmd_id
-    join ag_barbeiros br on br.id = l.barbeiro_id
-    cross join lateral (select case when l.clube then 0 else coalesce(l.comissao_pct, br.comissao_servico, 0) end pct,
-                               case when v_dt and t.total > 0 then round(t.total * t.taxa_pct / 100, 2) / t.total else 0 end ratio) q;
-  get diagnostics v_ns = row_count;
-
-  insert into ag_pagamentos(barbearia_id, agendamento_id, data, forma_id, forma_nome, valor, taxa_pct, taxa_valor,
-         criado_em, imp_mes_id)
-  select b, c.id, c.data, t.forma_id, t.forma_nome, t.total, t.taxa_pct, round(t.total * t.taxa_pct / 100, 2),
-         (c.data + c.fim) at time zone 'America/Sao_Paulo', m.id
-    from _imp_c c join _imp_t t on t.id = c.id
-   where t.total > 0;
-  get diagnostics v_npg = row_count;
-
-  -- produtos (sem mexer no estoque): comissão de quem vendeu, pelas regras do sistema novo
-  insert into ag_vendas_produtos(barbearia_id, agendamento_id, venda_ref, barbeiro_id, data, produto_id, nome, qtd,
-         preco_unit, total, valor_final, comissao_pct, comissao_valor, criado_em, imp_mes_id)
-  select b, x.cmd_id, v.ref, x.barbeiro_id, x.data, x.produto_id,
-         left(coalesce(x.cat_nome, nullif(btrim(x.produto, ' -'), ''), 'Produto'), 120), x.qtd,
-         round(x.valor / x.qtd, 2), x.valor, x.valor_final, q.pct, round(x.valor_final * (1 - q.ratio) * q.pct / 100, 2),
-         coalesce((c.data + c.fim) at time zone 'America/Sao_Paulo', (x.data + time '12:00') at time zone 'America/Sao_Paulo'),
-         m.id
-    from _imp_p x
-    left join _imp_v v on x.cmd_id is null and v.data = x.data and v.profissional = x.profissional and v.cn = x.cn
-    left join _imp_c c on c.id = x.cmd_id
-    left join _imp_t t on t.id = x.cmd_id
-    left join ag_barbeiros br on br.id = x.barbeiro_id
-    cross join lateral (select case when x.barbeiro_id is null then 0 else coalesce(x.comissao_pct, br.comissao_produto, 0) end pct,
-                               case when v_dt and coalesce(t.total, 0) > 0 then round(t.total * t.taxa_pct / 100, 2) / t.total
-                                    else 0 end ratio) q;
-  get diagnostics v_np = row_count;
-
-  -- o pagamento das vendas avulsas (o relatório não diz a forma)
-  insert into ag_pagamentos(barbearia_id, venda_ref, data, forma_nome, valor, taxa_pct, taxa_valor, criado_em, imp_mes_id)
-  select b, v.ref, v.data, 'Não informada', v.total, 0, 0, (v.data + time '12:00') at time zone 'America/Sao_Paulo', m.id
-    from _imp_v v where v.total > 0;
-  get diagnostics v_nv = row_count;
-  v_npg := v_npg + v_nv;
-
-  v_res := jsonb_build_object(
-    'comandas', v_nc, 'clube', (select count(*) from _imp_c where clube), 'servicos', v_ns,
-    'produtos', v_np, 'vendas_avulsas', (select count(*) from _imp_v), 'pagamentos', v_npg,
-    'valor', (select coalesce(sum(total), 0) from _imp_t) + (select coalesce(sum(total), 0) from _imp_v),
+  -- o que ficou de fora e os avisos (vale também quando não há nada para levar)
+  v_info := jsonb_build_object(
     -- para o valor da hora do clube no relatório: as assinaturas da página 1 de quem veio para a agenda,
     -- e os minutos de clube que vieram
     'clube_pool', (select coalesce(sum(r.assinaturas), 0) from ag_imp_resumo r
@@ -380,11 +346,84 @@ begin
                        where a.barbearia_id = b and a.imp_mes_id is null and a.data between m.inicio and m.fim
                          and a.status in ('concluido', 'confirmado')));
 
-  if v_nc = 0 and v_np = 0 then
-    update ag_imp_meses set na_agenda = false, agenda_em = null, agenda_resumo = null where id = m.id;
-    perform set_config('ag.imp', '', true);
-    return jsonb_build_object('ok', false, 'motivo', 'nada_para_agenda', 'mes', m.mes) || v_res;
+  -- nada para levar: não mexe em nada (o que já estava na agenda continua lá)
+  if not exists(select 1 from _imp_c) and not exists(select 1 from _imp_p) then
+    return jsonb_build_object('ok', false, 'motivo', 'nada_para_agenda', 'mes', m.mes, 'na_agenda', m.na_agenda,
+             'comandas', 0, 'clube', 0, 'servicos', 0, 'produtos', 0, 'vendas_avulsas', 0, 'pagamentos', 0, 'valor', 0) || v_info;
   end if;
+
+  perform set_config('ag.imp', 'on', true);
+  -- o que esse mês já tinha levado sai antes (os serviços, pagamentos e produtos das comandas saem junto)
+  delete from ag_agendamentos where imp_mes_id = m.id;
+  delete from ag_vendas_produtos where imp_mes_id = m.id;
+  delete from ag_pagamentos where imp_mes_id = m.id;
+
+  insert into ag_agendamentos(id, barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave,
+         data, inicio, fim, duracao_min, is_clube, status, origem, criado_em, concluido_em, atualizado_em,
+         desconto, total, imp_mes_id)
+  select c.id, b, c.barbeiro_id, left(coalesce(nullif(btrim(c.cliente), ''), 'Cliente sem nome'), 120), '',
+         'as:' || coalesce(nullif(c.cn, ''), c.id::text),
+         c.data, c.ini, c.fim, ag_t2m(c.fim) - ag_t2m(c.ini), c.clube, 'concluido', 'agenda_servico',
+         (c.data + c.hora) at time zone 'America/Sao_Paulo', (c.data + c.fim) at time zone 'America/Sao_Paulo', now(),
+         t.desconto, t.total, m.id
+    from _imp_c c join _imp_t t on t.id = c.id;
+  get diagnostics v_nc = row_count;
+
+  -- serviços: preço e valor final = o do relatório; comissão pelas regras do sistema novo (clube: pelas
+  -- horas, no relatório). Com "a comissão desconta a taxa", sai o que as taxas da comanda levaram.
+  insert into ag_agendamento_servicos(agendamento_id, servico_id, nome, duracao_min, preco, tipo, is_clube,
+         valor_final, comissao_pct, comissao_valor)
+  select l.cmd_id, l.servico_id,
+         left(coalesce(l.cat_nome, nullif(btrim(l.servico, ' -'), ''),
+                       case when l.clube then 'Serviço do clube' else 'Serviço sem nome' end), 120),
+         l.dur, l.valor,
+         case when l.adicional then 'adicional'
+              when row_number() over (partition by l.cmd_id order by l.adicional, l.clube desc, l.valor desc, l.lid) = 1
+                then 'principal'
+              else 'adicional' end,
+         l.clube, l.valor, q.pct, round(l.valor * (1 - q.ratio) * q.pct / 100, 2)
+    from _imp_l l
+    join _imp_t t on t.id = l.cmd_id
+    join ag_barbeiros br on br.id = l.barbeiro_id
+    cross join lateral (select case when l.clube then 0 else coalesce(l.comissao_pct, br.comissao_servico, 0) end pct,
+                               case when v_dt and t.total > 0 then t.taxa / t.total else 0 end ratio) q;
+  get diagnostics v_ns = row_count;
+
+  insert into ag_pagamentos(barbearia_id, agendamento_id, data, forma_id, forma_nome, valor, taxa_pct, taxa_valor,
+         criado_em, imp_mes_id)
+  select b, pg.cmd_id, c.data, pg.forma_id, pg.forma_nome, pg.valor, pg.taxa_pct, pg.taxa_valor,
+         (c.data + c.fim) at time zone 'America/Sao_Paulo', m.id
+    from _imp_pg pg join _imp_c c on c.id = pg.cmd_id;
+  get diagnostics v_npg = row_count;
+
+  -- produtos (sem mexer no estoque): comissão de quem vendeu, pelas regras do sistema novo
+  insert into ag_vendas_produtos(barbearia_id, agendamento_id, venda_ref, barbeiro_id, data, produto_id, nome, qtd,
+         preco_unit, total, valor_final, comissao_pct, comissao_valor, criado_em, imp_mes_id)
+  select b, x.cmd_id, v.ref, x.barbeiro_id, x.data, x.produto_id,
+         left(coalesce(x.cat_nome, nullif(btrim(x.produto, ' -'), ''), 'Produto'), 120), x.qtd,
+         round(x.valor / x.qtd, 2), x.valor, x.valor_final, q.pct, round(x.valor_final * (1 - q.ratio) * q.pct / 100, 2),
+         coalesce((c.data + c.fim) at time zone 'America/Sao_Paulo', (x.data + time '12:00') at time zone 'America/Sao_Paulo'),
+         m.id
+    from _imp_p x
+    left join _imp_v v on x.cmd_id is null and v.data = x.data and v.profissional = x.profissional and v.cn = x.cn
+    left join _imp_c c on c.id = x.cmd_id
+    left join _imp_t t on t.id = x.cmd_id
+    left join ag_barbeiros br on br.id = x.barbeiro_id
+    cross join lateral (select case when x.barbeiro_id is null then 0 else coalesce(x.comissao_pct, br.comissao_produto, 0) end pct,
+                               case when v_dt and coalesce(t.total, 0) > 0 then t.taxa / t.total else 0 end ratio) q;
+  get diagnostics v_np = row_count;
+
+  -- o pagamento das vendas avulsas (o relatório não diz a forma)
+  insert into ag_pagamentos(barbearia_id, venda_ref, data, forma_nome, valor, taxa_pct, taxa_valor, criado_em, imp_mes_id)
+  select b, v.ref, v.data, 'Não informada', v.total, 0, 0, (v.data + time '12:00') at time zone 'America/Sao_Paulo', m.id
+    from _imp_v v where v.total > 0;
+  get diagnostics v_nv = row_count;
+  v_npg := v_npg + v_nv;
+
+  v_res := jsonb_build_object(
+    'comandas', v_nc, 'clube', (select count(*) from _imp_c where clube), 'servicos', v_ns,
+    'produtos', v_np, 'vendas_avulsas', (select count(*) from _imp_v), 'pagamentos', v_npg,
+    'valor', (select coalesce(sum(total), 0) from _imp_t) + (select coalesce(sum(total), 0) from _imp_v)) || v_info;
   update ag_imp_meses set na_agenda = true, agenda_em = now(), agenda_resumo = v_res where id = m.id;
   perform set_config('ag.imp', '', true);
   return jsonb_build_object('ok', true, 'mes', m.mes) || v_res;
@@ -458,7 +497,8 @@ begin
     select s.*, ag_imp_norm(s.cliente) cn from ag_imp_servicos s where s.mes_id = m.id and s.data = v_data
   ), c as (
     select l.profissional, l.hora, l.cn, min(l.cliente) cliente, bool_or(l.clube) clube,
-           max(nullif(nullif(btrim(l.forma), ''), '-')) forma, sum(l.valor) servicos,
+           string_agg(distinct nullif(nullif(btrim(l.forma), ''), '-'), ' + '
+                      order by nullif(nullif(btrim(l.forma), ''), '-')) forma, sum(l.valor) servicos,
            jsonb_agg(jsonb_build_object(
              'nome', coalesce(nullif(btrim(l.servico, ' -'), ''), case when l.clube then 'Serviço do clube' else 'Serviço sem nome' end),
              'valor', l.valor, 'clube', l.clube) order by l.valor desc, l.servico) itens

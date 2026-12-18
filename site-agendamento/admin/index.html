@@ -213,6 +213,7 @@ table.tb tr.tot td{font-weight:900;border-top:1px solid var(--linha2)}
 .icps .pill small{font-weight:850;opacity:.75}
 .icver{margin:0 0 12px}
 .card h3 .icnt{margin-left:auto;font-size:11.5px;font-weight:800;letter-spacing:.04em;color:var(--txt2);white-space:nowrap}
+.card.icpro h3{flex-wrap:wrap;row-gap:6px}
 .card h3 .tag{margin:0}
 .icm{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--linha)}
 .icm:last-child{border-bottom:0}
@@ -220,7 +221,7 @@ table.tb tr.tot td{font-weight:900;border-top:1px solid var(--linha2)}
 .ich svg.i{width:18px;height:18px;color:var(--txt3)}
 .icm .mn{flex:1;min-width:0}
 .icm .t1{font-weight:750;font-size:14.5px;overflow-wrap:anywhere}
-.icm .t2{font-size:12.5px;color:var(--txt2);margin-top:2px;line-height:1.45}
+.icm .t2{font-size:12.5px;color:var(--txt2);margin-top:2px;line-height:1.45;overflow-wrap:anywhere}
 .icm .rt{text-align:right;font-weight:850;font-size:14px;white-space:nowrap}
 .icm .rt small{display:block;font-size:11.5px;font-weight:700;color:var(--txt3);margin-top:2px}
 .icvs{margin:12px 0 2px}
@@ -3529,7 +3530,11 @@ function impAgLigar(r){
     const x=await adm('imp_agenda',{mes:r.mes});
     ocupado(lev,false);
     if(!x.ok){
-      if(x.motivo==='nada_para_agenda') modal('Nada para levar','<p style="margin:4px 0 6px;line-height:1.5">'+esc(MOT.nada_para_agenda)+'</p>'+impAgResumo(x));
+      if(x.motivo==='nada_para_agenda'){
+        // nada para levar não mexe em nada: o que já estava na agenda continua lá
+        modal('Nada para levar','<p style="margin:4px 0 6px;line-height:1.5">'+esc(MOT.nada_para_agenda)+'</p>'+
+          (x.na_agenda?'<p style="margin:0 0 6px;line-height:1.5"><b>Nada mudou:</b> as comandas que já estavam na agenda continuam lá.</p>':'')+impAgResumo(x));
+        refaz(); }
       else toast(msg(x),'er');
       return; }
     toast(impPl(x.comandas,'comanda levada','comandas levadas')+' para a agenda.','ok');

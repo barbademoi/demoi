@@ -892,6 +892,11 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       });
       await passo('histórico do Agenda Serviço: aba Comandas, levar o mês para a agenda, comanda só para consulta e tirar', async () => {
         const nb = x => String(x).replace(/\u00a0/g, ' ');
+        // uma venda sem atendimento em 05/11, de quem não está em Profissionais: vira venda da barbearia, só para consulta
+        const mid = (await q("select id from ag_imp_meses where mes = '2026-11-01'"))[0].id;
+        const lv = (await q('select ag_imp_linhas($1::uuid, $2::jsonb) r', [BARBEARIA, JSON.stringify({ mes_id: mid,
+          produtos: [{ data: '2026-11-05', profissional: 'Casa Teste', produto: 'OLEO DE BARBA', qtd: 1, valor: '20.00', cliente: 'Cliente Teste Tres' }] })]))[0].r;
+        if (!lv.ok) throw new Error('carga da venda sem atendimento: ' + JSON.stringify(lv));
         await page.click('#rImp [data-im="2026-11-01"]'); await page.waitForSelector('#iAba');
         const c0 = nb(await page.textContent('#iAg'));
         if (!/ainda não estão na agenda/.test(c0) || !(await page.$('#iLev'))) throw new Error('caixa "Comandas na agenda": ' + c0.slice(0, 200));
@@ -900,6 +905,14 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         // abre no último dia com lançamento: 05/11, o corte de R$ 55 e a pomada de R$ 35 do mesmo cliente
         for (const x of ['05/11/2026', 'Cliente Teste Um', 'corte de cabelo', 'POMADA MODELADORA', 'R$ 35,00', 'R$ 90,00', 'Pix'])
           if (!t.includes(x)) throw new Error('faltou "' + x + '" no dia 05/11: ' + t.slice(0, 300));
+        if (!t.includes('Fora de Profissionais') || !t.includes('OLEO DE BARBA')) throw new Error('venda da Casa Teste no dia 05/11: ' + t.slice(0, 300));
+        // no celular, o card de quem não está em Profissionais não passa da largura da tela
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.waitForTimeout(400); // o menu lateral leva 0,22 s para recolher quando a tela fica estreita
+        const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        await page.screenshot({ path: OUT + 'admin-historico-comandas-celular.png', fullPage: true });
+        await page.setViewportSize({ width: 1280, height: 900 });
+        if (sobra > 1) throw new Error('a aba Comandas passa da largura do celular em ' + sobra + ' px');
         const op = await page.$$eval('#icD option', els => els.map(e => e.value));
         if (op.join('|') !== '2026-11-03|2026-11-05') throw new Error('dias para escolher: ' + op.join('|'));
         await page.click('#icP'); await page.waitForFunction(() => /03\/11\/2026/.test((document.querySelector('#iX .dlab') || {}).textContent || ''));
@@ -939,7 +952,10 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.goto(HOST + '#caixa'); await page.waitForSelector('#xD'); await setData('#xD', '2026-11-05');
         await page.waitForFunction(() => /Agenda Serviço/.test((document.querySelector('#xC') || {}).textContent || ''), null, { timeout: 6000 });
         const cx = nb(await page.textContent('#xC'));
-        if (!cx.includes('R$ 85,00') || !/só para consulta/.test(cx)) throw new Error('caixa 05/11: ' + cx.slice(0, 300));
+        if (!cx.includes('R$ 85,00') || !cx.includes('R$ 20,00') || !/só para consulta/.test(cx)) throw new Error('caixa 05/11: ' + cx.slice(0, 300));
+        // a venda sem atendimento também é do Agenda Serviço: sem "desfazer venda"
+        const vr = (await q("select count(*)::int n from ag_pagamentos where imp_mes_id is not null and venda_ref is not null and data = '2026-11-05'"))[0].n;
+        if (vr !== 1) throw new Error('venda sem atendimento no caixa: ' + vr);
         if (await page.$('#xC [data-vr]')) throw new Error('"desfazer venda" num pagamento do Agenda Serviço');
         await setData('#xD', new Date().toISOString().slice(0, 10));
         // tirar da agenda: sai tudo e o mês continua no histórico

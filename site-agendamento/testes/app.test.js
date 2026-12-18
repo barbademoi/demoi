@@ -34,6 +34,9 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
   await q("insert into ag_bloqueios(barbearia_id,barbeiro_id,data,inicio,fim,motivo) select $1,$2,ag_hoje()+g,'00:00','23:59','Folga' from generate_series(0,1) g", [B, CAIQUE]);
   await q("insert into ag_bloqueios(barbearia_id,barbeiro_id,data,inicio,fim,motivo) select $1,$2,ag_hoje()+g,'00:00','23:59','Folga' from generate_series(0,20) g", [B, RANGEL]);
   const HOJE = (await q("select ag_hoje()::text d"))[0].d;
+  // D0 = hoje, ou o próximo dia em que o Caique trabalha (domingo é fechado e não aparece na lista); a folga cobre hoje e amanhã
+  const D0 = (await q(`select min(d)::date::text d from generate_series(ag_hoje(), ag_hoje() + 6, interval '1 day') d
+                        where exists (select 1 from ag_horarios h where h.barbeiro_id = $1 and h.dow = extract(dow from d)::int)`, [CAIQUE]))[0].d;
   // D2 = 1º dia depois da folga do Caique em que ele trabalha (domingo é fechado: numa sexta, D2 é a segunda)
   const D2 = (await q(`select min(d)::date::text d from generate_series(ag_hoje() + 2, ag_hoje() + 9, interval '1 day') d
                         where exists (select 1 from ag_horarios h where h.barbeiro_id = $1 and h.dow = extract(dow from d)::int)`, [CAIQUE]))[0].d;
@@ -100,13 +103,13 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     const sel = await page.$eval('#dias .dia.sel', e => e.dataset.d); if (sel !== D2) throw new Error('dia escolhido ' + sel + ' (esperado ' + D2 + ')');
     const dias = await page.$$eval('#dias .dia', e => e.map(x => x.dataset.d)); if (dias.some(d => new Date(d + 'T12:00').getDay() === 0)) throw new Error('domingo na lista');
   });
-  await passo('avulso: tocar em hoje mostra "sem horários" + fila, sem pular sozinho', async () => {
-    await page.click(`#dias .dia[data-d="${HOJE}"]`); await page.waitForSelector('#irFila');
+  await passo('avulso: tocar no dia de folga (hoje, ou o próximo dia de trabalho) mostra "sem horários" + fila, sem pular sozinho', async () => {
+    await page.click(`#dias .dia[data-d="${D0}"]`); await page.waitForSelector('#irFila');
     // aviso grande: sem horário nesse dia (com outro profissional ou ninguém), com a fila de espera
     await page.waitForSelector('#pop:not([hidden])', { timeout: 12000 });
     if (!/Sem horário/i.test(await page.textContent('#popT'))) throw new Error('aviso: ' + await page.textContent('#popT'));
     await page.click('#popB .btn:has-text("Escolher outro dia")'); await page.waitForSelector('#pop', { state: 'hidden' });
-    const sel = await page.$eval('#dias .dia.sel', e => e.dataset.d); if (sel !== HOJE) throw new Error('pulou para ' + sel);
+    const sel = await page.$eval('#dias .dia.sel', e => e.dataset.d); if (sel !== D0) throw new Error('pulou para ' + sel);
     await page.click(`#dias .dia[data-d="${D2}"]`); await page.waitForSelector('#horarios .hr');
   });
   await passo('avulso: confirma e agenda (R$ 55, 55 min)', async () => {
