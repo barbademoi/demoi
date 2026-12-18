@@ -757,20 +757,31 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if (await nAg() !== antes + 1) throw new Error('não marcou depois de confirmar');
         const ev = await page.waitForSelector('#agCols .ev.conf.venc:has-text("Assinante Novo")');
         const bg = await ev.evaluate(e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(200, 22, 30)') throw new Error('deveria ser vermelho sólido: ' + bg);
-        const tg = await ev.textContent(); if (!/Mensalidade vencida/i.test(tg)) throw new Error('etiqueta: ' + tg);
+        const tg = await ev.textContent(); if (!/Plano vencido/i.test(tg)) throw new Error('etiqueta: ' + tg);
+        if (!(await ev.$('.tag.red.forte'))) throw new Error('a etiqueta de plano vencido deveria ser a forte');
+        await ev.scrollIntoViewIfNeeded(); await espera(150); await ev.screenshot({ path: OUT + 'admin-card-vencido.png' });
         const rs = await page.textContent('#resumo .stt.r'); if (!/1\s*clube a cobrar/i.test(rs)) throw new Error('resumo: ' + rs);
         if (await page.$('#agCols .ev.conf:not(.venc):has-text("Assinante Novo")')) throw new Error('ficou azul');
         await ev.click(); await page.waitForSelector('.ov #agCob');
-        const av = await page.textContent('.ov #agCob'); if (!/Inadimplente no clube/.test(av) || !/em aberto/.test(av) || !/vencida desde/.test(av)) throw new Error('aviso: ' + av);
+        const av = await page.textContent('.ov #agCob'); if (!/Plano vencido/.test(av) || !/Inadimplente no clube/.test(av) || !/em aberto/.test(av) || !/vencida desde/.test(av)) throw new Error('aviso: ' + av);
+        // grande e no topo da comanda, antes do nome do cliente
+        const topo = await page.evaluate(() => { const c = document.querySelector('.ov #agCob'), n = document.querySelector('.ov .agcli');
+          return !!c && !!n && !!(c.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) && c.classList.contains('forte'); });
+        if (!topo) throw new Error('o aviso de plano vencido deveria ficar grande, no topo da comanda');
+        if (await page.$('.ov #agCob .cbesc')) throw new Error('mostrou uma escolha que o cliente não fez');
         await espera(250); await page.screenshot({ path: OUT + 'admin-comanda-clube.png' });
         await page.click('.ov #agCob [data-a="cob"]'); await semModal();
         await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return location.hash === '#clube' && h && h.textContent === 'Assinante Novo'; });
         await page.waitForSelector('#fT [data-c]');
       });
       await passo('comanda do clube: "Dar baixa" recebe a mensalidade pela própria comanda', async () => {
+        // marcado pelo site com "Pagar na barbearia": a escolha do cliente aparece no aviso
+        await q("update ag_agendamentos set obs='Mensalidade em atraso: vai pagar na barbearia' where cliente_chave=ag_chave('35999990050') and status='confirmado'");
         await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb'); await setData('#dPick', QUINTA);
         await (await page.waitForSelector('#agCols .ev.conf.venc:has-text("Assinante Novo")')).click();
         await page.waitForSelector('.ov #agCob [data-a="baixa"]');
+        const es = await page.textContent('.ov #agCob .cbesc').catch(() => ''); if (es !== 'Escolheu pagar na barbearia') throw new Error('escolha: ' + es);
+        await q("update ag_agendamentos set obs=null where cliente_chave=ag_chave('35999990050') and status='confirmado'");
         const av = await page.textContent('.ov #agCob'); const n = +((/(\d+) cobranças? em aberto/.exec(av) || [])[1] || 0); if (!n) throw new Error('aviso: ' + av);
         await espera(200); await page.screenshot({ path: OUT + 'admin-comanda-baixa.png' });
         await page.click('.ov #agCob [data-a="baixa"]');

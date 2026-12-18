@@ -315,14 +315,27 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .fatr{display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 11px;border-radius:11px;background:#C8161E;border:1px solid #F0464C;color:#fff;font-size:12.5px;line-height:1.4}
 .fatr>svg.i{width:17px;height:17px;flex:0 0 auto}
 .fatr b{font-weight:900}
-.cobav{display:flex;align-items:center;gap:11px;margin:12px 0 4px;padding:12px 13px;border-radius:14px;background:#C8161E;border:1px solid #F0464C;color:#fff}
-.cobav>svg.i{width:22px;height:22px;flex:0 0 auto}
+/* mensalidade do clube no topo da comanda; plano vencido (depois da carência) fica grande e bem marcado */
+.cobav{margin:2px 0 12px;padding:13px 14px;border-radius:16px;background:#C8161E;border:1px solid #F0464C;color:#fff;box-shadow:0 14px 30px -18px rgba(200,22,30,.9)}
+.cobav .cbt{display:flex;align-items:flex-start;gap:12px}
+.cobav .cbt>svg.i{width:22px;height:22px;flex:0 0 auto;margin-top:2px}
 .cobav .ct{flex:1;min-width:0}
-.cobav b{display:block;font-size:14.5px;font-weight:900}
-.cobav span{display:block;font-size:12.5px;margin-top:2px;color:#FFE1E3;line-height:1.35}
-.cobav .btn{flex:0 0 auto;background:#fff;color:#C8161E;border-color:#fff;box-shadow:none}
-.cobav .cobbt{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
-.cobav .btn.cbx{background:#0E7A3C;color:#fff;border:1px solid #7CF2B0}
+.cobav small{display:block;font-size:10.5px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#FFD0D3}
+.cobav b{display:block;font-size:15px;font-weight:900}
+.cobav span{display:block;font-size:12.5px;margin-top:3px;color:#FFE1E3;line-height:1.35}
+.cobav .cbesc{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:5px 11px;border-radius:999px;background:#fff;color:#8E0D13;font-size:12.5px;font-weight:850}
+.cobav .cbesc svg.i{width:14px;height:14px}
+.cobav .cobbt{display:flex;gap:8px;margin-top:12px}
+.cobav .cobbt .btn{flex:1;justify-content:center;background:#fff;color:#C8161E;border-color:#fff;box-shadow:none}
+.cobav .cobbt .btn.cbx{background:#0E7A3C;color:#fff;border:1px solid #7CF2B0}
+.cobav.forte{padding:16px;border:2px solid #FF6B71;background:linear-gradient(180deg,#D9141D,#AE0F16);box-shadow:0 0 0 4px rgba(237,28,36,.18),0 18px 36px -18px rgba(200,22,30,.95)}
+.cobav.forte .cbt{align-items:center}
+.cobav.forte .cbt>svg.i{width:48px;height:48px;padding:11px;margin-top:0;border-radius:50%;background:#fff;color:#C8161E;stroke-width:2.4}
+.cobav.forte b{margin-top:1px;font-size:22px;line-height:1.05;letter-spacing:.01em;text-transform:uppercase}
+.cobav.forte span{font-size:13.5px}
+.tag.red.forte{background:#C8161E;color:#fff;border-color:#F0464C;font-weight:900}
+.ev .tag.red.forte{background:#fff;color:#B00E15;border-color:#fff;font-size:10.5px;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.ev .tag.red.forte svg.i{stroke-width:2.8}
 /* observação da comanda: ícone amarelo no horário da agenda e caixa amarela no detalhe */
 .ev .obsi{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;background:#FFE347;color:#231F20;margin-right:6px;vertical-align:-5px;box-shadow:0 0 0 2px rgba(0,0,0,.28)}
 .ev .obsi svg.i{width:12px;height:12px;stroke-width:2.6}
@@ -792,6 +805,8 @@ html.claro .ev .tag.clube{background:#F4BC4C;color:#2B1D00;border-color:#F4BC4C}
 html.claro .ev .tag.site{background:#fff;color:#3438C9;border-color:#fff}
 html.claro .ev .tag.amar{background:#F5A524;color:#2A1A00;border-color:#F5A524}
 html.claro .ev .tag.red{background:#fff;color:#C8161E;border-color:#fff}
+html.claro .tag.red.forte{background:#C8161E;color:#fff;border-color:#C8161E}
+html.claro .ev .tag.red.forte{background:#fff;color:#B00E15;border-color:#fff}
 /* números do topo da agenda */
 html.claro .stt.o{border-color:#EDC97C}
 html.claro .stt.b{border-color:#B6B8F3}
@@ -975,6 +990,7 @@ const ICO={
  minus:'<line x1="5" y1="12" x2="19" y2="12"/>',
  card:'<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>',
  link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+ alerta:'<path d="M10.3 3.9 1.8 18.1A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.9L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5"/><path d="M12 17.3h.01"/>',
 };
 const ico=n=>'<svg class="i" viewBox="0 0 24 24">'+(ICO[n]||'')+'</svg>';
 const DISP=(()=>{ let v=localStorage.getItem('demoi_disp'); if(!v){ v='ap'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); try{ localStorage.setItem('demoi_disp',v); }catch(e){} } return v; })();
@@ -1476,18 +1492,30 @@ function precoAg(a){ if(a.status==='concluido'&&a.total!=null) return Number(a.t
 function naAgenda(a){ return a.status!=='cancelado'&&a.status!=='nao_compareceu'; } // cancelado e faltou ficam só na ficha do cliente
 function cobPend(a){ const c=a.clube_cob; return !!c&&(a.status==='confirmado'||a.status==='concluido')&&(c.contrato==='inadimplente'||c.qtd>0); }
 function agVenc(a){ return a.status==='confirmado'&&(cobPend(a)||(a.is_clube&&!a.assinante)); } // comanda vermelha
+// plano vencido = passou da carência (o mesmo critério do aviso grande do site); antes disso é só "mensalidade vencida"
+function cobAtras(a){ const c=a.clube_cob||{}, q=+c.qtd||0; return c.atrasado!=null? !!c.atrasado : (c.contrato==='inadimplente'||(q>0&&c.vencimento<hojeSP())); }
 function tagCob(a){
   if(cobPend(a)){ const c=a.clube_cob, h=hojeSP();
+    if(cobAtras(a)) return '<span class="tag red forte">'+ico('alerta')+'Plano vencido</span>';
     const t=c.contrato==='inadimplente'&&!c.qtd?'Inadimplente':c.vencimento<h?'Mensalidade vencida':c.vencimento===h?'Mensalidade vence hoje':'Mensalidade vence '+ddmm(c.vencimento);
     return '<span class="tag red">'+t+'</span>'; }
   return a.is_clube&&!a.assinante&&a.status==='confirmado'?'<span class="tag red">Plano inativo</span>':'';
 }
+// o que o cliente escolheu no site ao marcar com o plano vencido (o site grava na observação)
+function escolhaAtraso(a){
+  const o=String(a.obs||'');
+  if(/vai pagar na barbearia/i.test(o)) return {i:'cash',t:'Escolheu pagar na barbearia'};
+  if(/escolheu pagar pelo link/i.test(o)) return {i:'link',t:'Escolheu pagar pelo link: confira se o pagamento chegou'};
+  return null;
+}
 function avisoCob(a){
-  const c=a.clube_cob||{}, h=hojeSP(), q=+c.qtd||0;
-  const atras=c.atrasado!=null?!!c.atrasado:(c.contrato==='inadimplente'||(q>0&&c.vencimento<h));
+  const c=a.clube_cob||{}, h=hojeSP(), q=+c.qtd||0, atras=cobAtras(a), e=escolhaAtraso(a);
   const quando=!q?'':c.vencimento<h?'vencida desde '+ddmmyy(c.vencimento):c.vencimento===h?'vence hoje':'vence '+ddmmyy(c.vencimento);
   const txt=q?(q===1?'1 cobrança em aberto':q+' cobranças em aberto')+' · '+brl(c.valor)+' · '+quando:'Contrato marcado como inadimplente.';
-  return '<div class="cobav" id="agCob">'+ico('shield')+'<div class="ct"><b>'+(atras?'Inadimplente no clube':'Mensalidade do clube')+'</b><span>'+txt+'</span></div>'+
+  const tit=atras?'Plano vencido':q&&c.vencimento<h?'Mensalidade vencida':q&&c.vencimento===h?'Mensalidade vence hoje':'Mensalidade do clube';
+  return '<div class="cobav'+(atras?' forte':'')+'" id="agCob"><div class="cbt">'+ico(atras?'alerta':'shield')+
+    '<div class="ct"><small>'+(atras?'Inadimplente no clube':'Clube')+'</small><b>'+tit+'</b><span>'+txt+'</span>'+
+    (e?'<span class="cbesc">'+ico(e.i)+esc(e.t)+'</span>':'')+'</div></div>'+
     '<div class="cobbt">'+(q?'<button class="btn sm cbx" data-a="baixa">'+ico('check')+'Dar baixa</button>':'')+'<button class="btn sm" data-a="cob">Ver cobranças</button></div></div>';
 }
 function tagWa(a){   // resposta do cliente pelo WhatsApp automático
@@ -1853,6 +1881,8 @@ function abrirAg(a){
   if(!a) return;
   const svs=a.servicos||[], aberta=a.status==='confirmado', ob=String(a.obs||'').trim();
   let h='<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px">'+STL[a.status]+(a.is_clube?'<span class="tag clube">Clube</span>':'')+(a.imp?'<span class="tag cin">Agenda Serviço</span>':a.origem==='site'?'<span class="tag site">Pelo site</span>':'<span class="tag cin">Pelo painel</span>')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+'</div>'+
+    // mensalidade do clube em aberto (plano vencido fica grande) logo no topo da comanda
+    (cobPend(a)? avisoCob(a) : a.is_clube&&!a.assinante&&a.status==='confirmado'? '<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>' : '')+
     '<div class="agcli"><div class="mn"><div class="nmx">'+esc(a.cliente_nome)+'</div><div class="muted">'+(a.imp?'Sem telefone (veio do Agenda Serviço)':esc(mask(a.cliente_telefone)))+'</div></div>'+
       (aberta?'<button class="btn sm sec" data-a="cli" title="Alterar nome e WhatsApp">'+ico('pen')+'Editar</button>':'')+'</div>'+
     '<div class="ctags" id="agHist"></div>'+
@@ -1862,8 +1892,6 @@ function abrirAg(a){
   // 032: comanda que veio do relatório do Agenda Serviço: só para consulta
   if(a.imp) h+='<div class="impbx">'+ico('lock')+'<div class="ct"><b>Veio do Agenda Serviço</b><span>Só para consulta: não dá para editar, desfazer nem mandar mensagem por aqui.'+
     (souDono()?' Para tirar da agenda, use Relatório › Histórico do Agenda Serviço.':'')+'</span></div></div>';
-  if(cobPend(a)) h+=avisoCob(a);
-  else if(a.is_clube&&!a.assinante&&a.status==='confirmado') h+='<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>';
   if(a.status==='concluido'){
     h+='<h4>Serviço realizado</h4>'+svs.map((s,i)=>'<div class="kv"><span>'+(i+1)+' - '+esc(s.nome)+'</span><span>'+brl(s.valor_final!=null?s.valor_final:s.preco)+'</span></div>').join('')+
       (a.produtos||[]).map(p=>'<div class="kv"><span>'+p.qtd+'x '+esc(p.nome)+(p.barbearia?' <small class="muted">· venda da barbearia</small>':(p.barbeiro_id&&p.barbeiro_id!==a.barbeiro_id?' <small class="muted">· ofereceu: '+esc(bnome(barb(p.barbeiro_id)))+'</small>':''))+'</span><span>'+brl(p.total)+'</span></div>').join('')+

@@ -14,6 +14,9 @@ async function passo(nome, fn){
 }
 const tela = () => page.$eval('.screen.active', e => e.id);
 async function naTela(id, ms=8000){ await page.waitForFunction(i => document.querySelector('.screen.active') && document.querySelector('.screen.active').id === i, id, { timeout: ms }); }
+// plano vencido: o aviso grande (popup) abre por cima da tela do telefone ou de Meus horários
+async function naAtraso(ms=8000){ await page.waitForSelector('#popAtr:not([hidden])', { state: 'visible', timeout: ms }); }
+async function semAtraso(ms=8000){ await page.waitForSelector('#popAtr', { state: 'hidden', timeout: ms }); }
 async function continuar(){ await page.waitForFunction(() => !document.querySelector('#btn').disabled, null, { timeout: 8000 }); await page.click('#btn'); }
 // o carrossel de extras passa sem parar; com o mouse em cima ele espera (como uma pessoa no computador)
 const EXTRA = id => `#carTrack .caritem:not([aria-hidden])[data-id="${id}"]`;
@@ -358,19 +361,40 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
   }
 
   await abrir(ctx2);
-  await passo('atraso: assinante vê "Seu plano mensal venceu dia..." com Pagar agora e Pagar na barbearia', async () => {
+  await passo('atraso: assinante vê o aviso grande "Seu plano mensal venceu dia..." com Pagar agora e Pagar na barbearia', async () => {
     if (!r0 || !r0.ok) throw new Error('assinante de teste: ' + JSON.stringify(r0));
-    await page.fill('#tel', '(35) 99999-0301'); await continuar(); await naTela('scrAtraso');
+    await page.fill('#tel', '(35) 99999-0301'); await continuar(); await naAtraso();
+    if (await tela() !== 'scrTel') throw new Error('o aviso deveria abrir por cima da tela do telefone: ' + await tela());
     const t = await page.textContent('#atrTitulo'); if (t !== 'Seu plano mensal venceu dia ' + DIAV) throw new Error('título: ' + t + ' (esperado ' + DIAV + ')');
+    if ((await page.textContent('#atrK')) !== 'Plano vencido') throw new Error('selo: ' + await page.textContent('#atrK'));
     const href = await page.getAttribute('#atrPagar', 'href'); if (href !== LINK) throw new Error('link: ' + href);
     if (!(await page.isVisible('#atrPagar')) || !(await page.isVisible('#atrBarb'))) throw new Error('faltou um dos botões');
-    if (await page.isVisible('#btn')) throw new Error('o botão Continuar apareceu junto');
-    if (/R\$/.test(await page.textContent('#scrAtraso'))) throw new Error('mostrou valor no site');
+    if (!(await page.$eval('#atrBarb', e => e.classList.contains('sec')))) throw new Error('com o link, "Pagar na barbearia" deveria ser o botão de baixo');
+    if (/R\$/.test(await page.textContent('#popAtr'))) throw new Error('mostrou valor no site');
+    // é um aviso de verdade: o resto da página fica bloqueado e o foco já está num botão do aviso
+    await page.waitForFunction(() => !!document.activeElement.closest('#popAtr'), null, { timeout: 2000 }).catch(() => {});
+    const a11y = await page.evaluate(() => ({ inert: document.querySelector('.app').inert, foco: !!document.activeElement.closest('#popAtr'),
+      papel: document.querySelector('#popAtr').getAttribute('role'), modal: document.querySelector('#popAtr').getAttribute('aria-modal'), trava: document.body.classList.contains('com-pop') }));
+    if (!a11y.inert || !a11y.foco || a11y.papel !== 'dialog' || a11y.modal !== 'true' || !a11y.trava) throw new Error('aviso: ' + JSON.stringify(a11y));
+    const box = await page.$eval('#popAtr .atrc', e => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; });
+    if (box.w < 340 || box.h < 380) throw new Error('aviso pequeno: ' + JSON.stringify(box));
     await espera(450); await page.screenshot({ path: OUT + 'site-atraso.png' });
+    // o Tab não sai do aviso
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
+    if (!(await page.evaluate(() => !!document.activeElement.closest('#popAtr')))) throw new Error('o foco saiu do aviso com Tab');
+    // fechar (X, Esc ou tocar fora) volta para o telefone sem travar a página; "Continuar" abre o aviso de novo
+    await page.click('#atrX'); await semAtraso();
+    if (await tela() !== 'scrTel' || await page.evaluate(() => document.querySelector('.app').inert || document.body.classList.contains('com-pop'))) throw new Error('não voltou para o telefone');
+    await continuar(); await naAtraso();
+    await page.keyboard.press('Escape'); await semAtraso();
+    await continuar(); await naAtraso();
+    await page.mouse.click(6, 6); await semAtraso();
+    await continuar(); await naAtraso();
   });
   await passo('atraso: "Pagar na barbearia" segue, Voltar volta ao aviso e o pedido chega com a escolha', async () => {
-    await page.click('#atrBarb'); await naTela('scrServico');
-    await page.click('#back'); await naTela('scrAtraso');
+    await page.click('#atrBarb'); await naTela('scrServico'); await semAtraso();
+    if (await page.evaluate(() => document.querySelector('.app').inert || document.body.classList.contains('com-pop'))) throw new Error('a página ficou travada');
+    await page.click('#back'); await naTela('scrTel'); await naAtraso();
     await page.click('#atrBarb'); await marcarClube();
     const res = await page.textContent('#resumo'); if (!/Mensalidade\s*Pagar na barbearia/.test(res)) throw new Error('resumo: ' + res);
     await espera(450); await page.screenshot({ path: OUT + 'site-atraso-confirmar.png' });
@@ -381,11 +405,11 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
 
   await abrir(ctx2);
   await passo('atraso: "Pagar agora" abre o link em outra aba e o cliente segue para o horário', async () => {
-    await page.fill('#tel', '35999990301'); await continuar(); await naTela('scrAtraso');
+    await page.fill('#tel', '35999990301'); await continuar(); await naAtraso();
     const [pop] = await Promise.all([ctx2.waitForEvent('page'), page.click('#atrPagar')]);
     await pop.waitForLoadState(); const u = pop.url(); await pop.close();
     if (u !== LINK) throw new Error('abriu: ' + u);
-    await marcarClube();
+    await semAtraso(); await marcarClube();
     const res = await page.textContent('#resumo'); if (!/Mensalidade\s*Pagar pelo link/.test(res)) throw new Error('resumo: ' + res);
     await continuar(); await naTela('scrSucesso');
     const o = await obsRui(); if (o.length !== 2 || o[1] !== 'Mensalidade em atraso: escolheu pagar pelo link') throw new Error(JSON.stringify(o));
@@ -393,24 +417,49 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
   await page.close();
 
   await abrir(ctx2);
+  await passo('atraso: em Meus horários, "Agendar novo horário" também abre o aviso grande', async () => {
+    const tok = (await q("select ag_cli_link_token(a) t from ag_agendamentos a where cliente_chave=ag_chave('35999990301') and status='confirmado' order by criado_em limit 1"))[0].t;
+    await page.goto(HOST + '?h=' + tok); await naTela('scrCli');
+    await continuar(); await naAtraso();
+    if (await tela() !== 'scrCli') throw new Error('saiu de Meus horários: ' + await tela());
+    await page.keyboard.press('Escape'); await semAtraso();
+    if (await tela() !== 'scrCli') throw new Error('fechar deveria voltar para Meus horários');
+    // o Rui já tem os 2 horários do clube: "Pagar na barbearia" fecha este aviso e mostra o do limite (um aviso por vez)
+    await continuar(); await naAtraso();
+    await page.click('#atrBarb'); await page.waitForSelector('#pop:not([hidden])');
+    if (await page.isVisible('#popAtr')) throw new Error('os dois avisos ficaram abertos');
+    if (!/Você já tem 2 horários marcados/.test(await page.textContent('#popT'))) throw new Error('aviso: ' + await page.textContent('#popT'));
+    await page.click('#popB .btn:has-text("Entendi")'); await page.waitForSelector('#pop', { state: 'hidden' });
+    if (await tela() !== 'scrCli' || await page.evaluate(() => document.body.classList.contains('com-pop') || document.querySelector('.app').inert)) throw new Error('a tela ficou travada');
+  });
+  await page.close();
+
+  await abrir(ctx2);
   await passo('atraso: com o site travado só aparece "Pagar agora"; sem link, só o aviso', async () => {
     await q('update ag_config set atraso_site=false where barbearia_id=$1', [B]);
     try {
-      await page.fill('#tel', '35999990301'); await continuar(); await naTela('scrAtraso');
+      await page.fill('#tel', '35999990301'); await continuar(); await naAtraso();
       if (await page.isVisible('#atrBarb')) throw new Error('mostrou Pagar na barbearia com o site travado');
       if (!(await page.isVisible('#atrPagar'))) throw new Error('sem Pagar agora');
       if (!/em dia/.test(await page.textContent('#atrSub'))) throw new Error('texto: ' + await page.textContent('#atrSub'));
       await espera(450); await page.screenshot({ path: OUT + 'site-atraso-travado.png' });
       const [pop] = await Promise.all([ctx2.waitForEvent('page'), page.click('#atrPagar')]); await pop.close();
-      if (await tela() !== 'scrAtraso') throw new Error('saiu do aviso com o site travado');
+      if (!(await page.isVisible('#popAtr')) || await tela() !== 'scrTel') throw new Error('saiu do aviso com o site travado');
       await page.close();
       // link que não é https (gravado direto no banco) não vira botão
       await q("update ag_config set clube_link_pagamento='javascript:alert(1)' where barbearia_id=$1", [B]);
       await abrir(ctx2);
-      await page.fill('#tel', '35999990301'); await continuar(); await naTela('scrAtraso');
+      await page.fill('#tel', '35999990301'); await continuar(); await naAtraso();
       if (await page.isVisible('#atrPagar')) throw new Error('mostrou botão com link inválido');
       if (await page.getAttribute('#atrPagar', 'href')) throw new Error('href com link inválido');
       if (!/Fale com a barbearia/.test(await page.textContent('#atrNota'))) throw new Error('nota: ' + await page.textContent('#atrNota'));
+      // sem como pagar pelo site (como o assinante que veio do Agenda Serviço): "Pagar na barbearia" vira o botão principal
+      await q('update ag_config set atraso_site=true, clube_link_pagamento=null where barbearia_id=$1', [B]);
+      await page.close(); await abrir(ctx2);
+      await page.fill('#tel', '35999990301'); await continuar(); await naAtraso();
+      if (await page.isVisible('#atrPagar') || await page.isVisible('#atrOnline')) throw new Error('mostrou Pagar sem ter como pagar');
+      if (!(await page.isVisible('#atrBarb')) || await page.$eval('#atrBarb', e => e.classList.contains('sec'))) throw new Error('"Pagar na barbearia" deveria ser o botão principal');
+      await espera(450); await page.screenshot({ path: OUT + 'site-atraso-sem-pagar.png' });
     } finally { await q('update ag_config set atraso_site=true, clube_link_pagamento=null where barbearia_id=$1', [B]); }
   });
   await page.close();
@@ -483,7 +532,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
   await abrir(ctx3);
   await passo('pagamento: assinante em atraso paga a mensalidade no site e segue para o horário', async () => {
     const v = await devido('35999990301'); if (!(Number(v) > 0)) throw new Error('nada em aberto para o Rui: ' + v);
-    await page.fill('#tel', '35999990301'); await continuar(); await naTela('scrAtraso');
+    await page.fill('#tel', '35999990301'); await continuar(); await naAtraso();
     if (await page.isVisible('#atrPagar')) throw new Error('mostrou o link fixo com o pagamento online ligado');
     if (!(await page.isVisible('#atrOnline')) || !(await page.isVisible('#atrBarb'))) throw new Error('faltou Pagar agora ou Pagar na barbearia');
     const bt = await page.textContent('#atrOnline'); if (bt !== 'Pagar agora · ' + reais(v)) throw new Error('botão: ' + bt + ' (esperado ' + reais(v) + ')');
