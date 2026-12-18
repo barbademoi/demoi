@@ -952,6 +952,12 @@ site 50 (0 falhas). Painel `dpl_44TTogkUWBMA8UBFaUri3gRLnSPq` (9/9 iguais)
 publicado, já em painel.demoibarbearia.com.br. Os PDFs, o texto extraído e os
 arquivos de carga ficaram fora do Git.
 
+Dezembro de 2026, parcial (relatório tirado em 18/12, com atendimentos de 1 a
+17/12), gravado do mesmo jeito em 18/12: outra chave de uso único de 30 minutos,
+5 partes, conferido igual aos outros meses (quantidade e soma das linhas, totais
+da página 1 e a tela do mês com o mesmo md5 da carga de teste), chave apagada.
+Quando o mês fechar, o relatório completo entra no lugar com `--substituir`.
+
 ## Site publicado (teste)
 - Front: `../app/index.html` (mesma identidade escura premium do protótipo),
   chama as funções acima via REST com a **chave publicável** (anon) do Supabase.
