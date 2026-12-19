@@ -1440,6 +1440,28 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             const c = await appCfg(); if (c.modo !== 'teste' || JSON.stringify(c.t) !== '["35999990501","11900000301"]') throw new Error(JSON.stringify(c));
             await page.waitForSelector('#apcModo [data-m="teste"].on'); if (!/Ligado só para teste/.test(await page.textContent('#apcBody .wast'))) throw new Error('situação não mudou');
           });
+          await passo('app do cliente: números de teste digitados e não salvos continuam no campo quando outra opção é salva', async () => {
+            const antes = await page.inputValue('#apcNT');
+            if (!(await page.isHidden('#apcNTns'))) throw new Error('avisou "não salvos" sem ter mudado nada');
+            await page.fill('#apcNT', antes + '\n(35) 99999-0502');
+            await page.waitForSelector('#apcNTns', { state: 'visible' });
+            await page.click('#apcConv'); await toast(/Convite para instalar desligado/);
+            await page.waitForSelector('#apcConv:not(:checked)');
+            if (!/99999-0502/.test(await page.inputValue('#apcNT'))) throw new Error('o número digitado sumiu: ' + await page.inputValue('#apcNT'));
+            if (!(await page.isVisible('#apcNTns'))) throw new Error('não avisou que os números ainda não foram salvos');
+            if (JSON.stringify((await appCfg()).t) !== '["35999990501","11900000301"]') throw new Error('salvou os números sem pedir');
+            await page.screenshot({ path: OUT + 'admin-app-nao-salvos.png', fullPage: true });
+            await page.click('#apcTOk'); await toast(/Números de teste salvos/);
+            if (JSON.stringify((await appCfg()).t) !== '["35999990501","11900000301","35999990502"]') throw new Error(JSON.stringify((await appCfg()).t));
+            await page.waitForSelector('#apcNTns', { state: 'hidden' });
+            // volta para os dois números (com outro jeito de escrever, o aviso some sozinho quando fica igual ao salvo)
+            await page.fill('#apcNT', antes); await page.waitForSelector('#apcNTns', { state: 'visible' });
+            await page.click('#apcTOk'); await toast(/Números de teste salvos/);
+            if (JSON.stringify((await appCfg()).t) !== '["35999990501","11900000301"]') throw new Error(JSON.stringify((await appCfg()).t));
+            await page.fill('#apcNT', '35 99999-0501\n11 90000-0301'); await page.waitForSelector('#apcNTns', { state: 'hidden' });
+            await page.click('#apcConv'); await toast(/vai convidar/);
+            await page.waitForSelector('#apcConv:checked');
+          });
           await passo('app do cliente: convite para instalar liga e desliga; liberar para todos pede confirmação', async () => {
             await page.click('#apcConv'); await toast(/Convite para instalar desligado/);
             if ((await appCfg()).ci !== false) throw new Error('não desligou o convite');
@@ -1462,14 +1484,17 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             for (const e of ['Clientes com avisos=2', 'Do clube=1', 'Avulsos=1', 'Aceitam promoções=1']) if (!k.includes(e)) throw new Error(k.join(' | '));
             await page.screenshot({ path: OUT + 'admin-app-inicio.png', fullPage: true });
           });
-          await passo('app do cliente: avisos automáticos salvam e recusam horário fora das 8h às 21h', async () => {
+          await passo('app do cliente: avisos automáticos salvam e recusam horário fora das 8h às 20h30', async () => {
             await page.click('#apcTabs [data-k="avisos"]'); await page.waitForSelector('#apcLm');
             await page.selectOption('#apcLm', '60'); await page.check('#apcVp'); await page.fill('#apcVh', '07:30'); await page.click('#apcAOk');
-            if (!/entre 08:00 e 21:00/.test(await page.textContent('#apcAE'))) throw new Error('aceitou 07:30');
-            await page.fill('#apcVh', '20:00'); await page.uncheck('#apcFl'); await page.selectOption('#apcMa', '1'); await page.selectOption('#apcMd', '0');
+            if (!/entre 08:00 e 20:30/.test(await page.textContent('#apcAE'))) throw new Error('aceitou 07:30');
+            await page.fill('#apcVh', '20:45'); await page.click('#apcAOk');
+            if (!/entre 08:00 e 20:30/.test(await page.textContent('#apcAE'))) throw new Error('aceitou 20:45');
+            if ((await page.getAttribute('#apcVh', 'max')) !== '20:30' || (await page.getAttribute('#apcMh', 'max')) !== '20:30') throw new Error('campo de hora aceita depois das 20:30');
+            await page.fill('#apcVh', '20:30'); await page.uncheck('#apcFl'); await page.selectOption('#apcMa', '1'); await page.selectOption('#apcMd', '0');
             await page.fill('#apcMh', '09:30'); await page.click('#apcAOk'); await toast(/Avisos automáticos salvos/);
             const c = await appCfg();
-            if (c.lm !== 60 || c.vp !== true || c.vh !== '20:00' || c.af !== false || c.ma !== 1 || c.md !== 0 || c.mh !== '09:30') throw new Error(JSON.stringify(c));
+            if (c.lm !== 60 || c.vp !== true || c.vh !== '20:30' || c.af !== false || c.ma !== 1 || c.md !== 0 || c.mh !== '09:30') throw new Error(JSON.stringify(c));
             await page.waitForSelector('#apcFl:not(:checked)'); await page.check('#apcFl'); await page.click('#apcAOk'); await toast(/Avisos automáticos salvos/);
             if ((await appCfg()).af !== true) throw new Error('não religou a fila');
             await page.screenshot({ path: OUT + 'admin-app-avisos.png', fullPage: true });
@@ -1509,6 +1534,20 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             } else {
               await page.waitForFunction(() => /entre 8h e 21h/.test(document.querySelector('#apcEE').textContent));
             }
+          });
+          await passo('app do cliente: com "Só teste" no Início, o aviso só pode ir para os números de teste', async () => {
+            await q("update ag_app_config set modo = 'teste' where barbearia_id = $1", [BARBEARIA]);
+            await page.click('#topActs .icobtn'); await page.waitForSelector('#apcSt:checked:disabled');
+            await page.fill('#apcTit', 'Aviso no modo teste'); await page.fill('#apcTxt', 'Só para os números de teste.');
+            await page.waitForFunction(() => /Vai para 1 cliente \(1 celular\)/.test(document.querySelector('#apcAlc').textContent), null, { timeout: 5000 })
+              .catch(async () => { throw new Error('contagem: ' + await page.textContent('#apcAlc')); });
+            await page.click('#apcEOk'); await page.waitForSelector('.ov');
+            if (!/Só os números de teste/.test(await page.textContent('.ov:last-of-type'))) throw new Error('confirmação não disse que é teste: ' + await page.textContent('.ov:last-of-type'));
+            await page.screenshot({ path: OUT + 'admin-app-enviar-teste.png' });
+            await confirma(1); await semModal();
+            await q("update ag_app_config set modo = 'todos' where barbearia_id = $1", [BARBEARIA]);
+            await page.click('#topActs .icobtn'); await page.waitForSelector('#apcSt:not(:disabled)');
+            if (await page.isChecked('#apcSt')) throw new Error('a caixa continuou marcada depois de liberar para todos');
           });
         } finally {
           await q("update ag_app_config set modo = 'desligado', teste_telefones = '{}', aviso_limite_dia = 2, lembrete_min = 120, vespera = false, mens_antes = 3, mens_depois = 3");

@@ -1183,7 +1183,7 @@ const MOT={
   promo_muitas:'No máximo 20 promoções. Apague uma que não usa mais.',
   promo_ativo:'Escolha se a promoção fica ligada.',
   teste_vazio:'Cadastre pelo menos um número de teste antes de escolher "Só teste".',
-  app_hora:'Escolha um horário entre 08:00 e 21:00.',
+  app_hora:'Escolha um horário entre 08:00 e 20:30.',
   app_titulo:'Escreva o título do aviso.',
   app_titulo_longo:'O título pode ter no máximo 65 letras.',
   app_texto:'Escreva o texto do aviso.',
@@ -4727,7 +4727,7 @@ function waAjustes(){
 /* =====================================================================
    APP DO CLIENTE: atalho no celular e avisos pelo navegador (034)
    ===================================================================== */
-const APC={aba:'inicio',r:null,seq:0,prev:0,tmr:null,rasc:null};
+const APC={aba:'inicio',r:null,seq:0,prev:0,tmr:null,rasc:null,ntRasc:null};   // ntRasc: números de teste digitados e ainda não salvos
 const APC_MODO={
   desligado:['Desligado','cin','Ninguém recebe avisos no celular e o site não mostra o convite para instalar.',''],
   teste:['Ligado só para teste','amar','Só os números de teste veem o convite e recebem os avisos, depois de entrar em Meus horários. Os clientes não veem nada.',' tst'],
@@ -4747,6 +4747,7 @@ VIEWS.appcli=function(){
     abas.map(([k,t])=>'<button data-k="'+k+'"'+(APC.aba===k?' class="on"':'')+'>'+t+'</button>').join('')+
     '</div></div><div id="apcBody">'+spin+'</div>';
   $$('#apcTabs [data-k]').forEach(b=>b.onclick=()=>apcAba(b.dataset.k));
+  APC.ntRasc=null;
   apcCarregar();
 };
 function apcAba(k){ APC.aba=k; $$('#apcTabs button').forEach(x=>x.classList.toggle('on',x.dataset.k===k)); apcDesenhar(); window.scrollTo(0,0); }
@@ -4762,7 +4763,8 @@ async function apcSalvar(d,okTxt,btn){
   if(btn) ocupado(btn,true,'Salvando…');
   const r=await adm('app_salvar',d);
   if(btn) ocupado(btn,false);
-  if(r.ok){ APC.r=r; if(okTxt) toast(okTxt,'ok'); if(rotaAtual==='appcli') apcDesenhar(); } else toast(msg(r),'er');
+  if(r.ok){ APC.r=r; if(d&&('teste_telefones' in d)) APC.ntRasc=null;
+    if(okTxt) toast(okTxt,'ok'); if(rotaAtual==='appcli') apcDesenhar(); } else toast(msg(r),'er');
   return r;
 }
 
@@ -4770,6 +4772,9 @@ async function apcSalvar(d,okTxt,btn){
 function apcInicio(){
   const r=APC.r, c=r.config, k=r.contagem||{}, s=r.semana||{}, md=APC_MODO[c.modo]||APC_MODO.desligado, tels=c.teste_telefones||[];
   const wa=(r.wa_teste_telefones||[]).filter(t=>!tels.some(x=>apcChv(x)===apcChv(t)));
+  // o que foi digitado (ou trazido do WhatsApp) continua no campo até salvar, mesmo se outra opção da tela for salva antes
+  const ntSalvo=tels.map(mask).join('\n'), ntIgual=v=>apcTels(v).map(apcChv).join('|')===tels.map(apcChv).join('|');
+  const nt=APC.ntRasc!=null? APC.ntRasc : ntSalvo;
   let html='';
   if(D.config&&D.config.cliente_area===false) html+='<div class="alerta">'+ico('alerta')+'<div class="tx"><b>"Meus horários" está desligado</b>'+
     '<span>O cliente liga os avisos dentro de Meus horários. Ligue em Configurações › Mostrar "Meus horários" no site.</span></div>'+
@@ -4789,7 +4794,8 @@ function apcInicio(){
     '<div class="kpi"><div class="k">Avisos em 7 dias</div><div class="v">'+(s.enviados||0)+'</div><div class="s">'+waN(s.lembretes,'lembrete','lembretes')+' · '+waN(s.vagas,'vaga','vagas')+'</div></div>'+
     '<div class="kpi"><div class="k">Falhas em 7 dias</div><div class="v'+(s.falhas?' tred':'')+'">'+(s.falhas||0)+'</div></div></div>';
   html+='<div class="card"><h3>Números de teste</h3><label class="lbl" for="apcNT">Um por linha (até 10)</label>'+
-    '<textarea class="inp" id="apcNT" placeholder="(35) 99999-9999">'+esc(tels.map(mask).join('\n'))+'</textarea>'+
+    '<textarea class="inp" id="apcNT" placeholder="(35) 99999-9999">'+esc(nt)+'</textarea>'+
+    '<div class="hint warn" id="apcNTns"'+(ntIgual(nt)?' hidden':'')+'>Números ainda não salvos: toque em Salvar números.</div>'+
     '<div class="hint">Com "Só teste", só esses números veem o convite e recebem os avisos. Para testar: abra o site no celular, entre em Meus horários com um desses números e toque em Ativar avisos.</div>'+
     '<div class="err" id="apcTE"></div><div class="acts">'+(wa.length?'<button class="btn ghost sm" id="apcUsarWa">'+ico('wa')+'Usar os do WhatsApp</button>':'')+
     '<button class="btn" id="apcTOk">Salvar números</button></div></div>';
@@ -4801,6 +4807,8 @@ function apcInicio(){
   $('#apcBody').innerHTML=html;
   const E=x=>$(x,$('#apcBody'));
   if(E('#apcCfg')) E('#apcCfg').onclick=()=>{ location.hash='#config'; };
+  const ntMudou=()=>{ const v=E('#apcNT').value; APC.ntRasc=ntIgual(v)? null : v; E('#apcNTns').hidden=ntIgual(v); };
+  E('#apcNT').oninput=ntMudou;
   const lerTels=()=>{ const er=E('#apcTE'); er.textContent='';
     const t=apcTels(E('#apcNT').value);
     if(t.some(x=>x.length<10||x.length>11)){ er.textContent='Número de teste inválido: use DDD + número.'; return null; }
@@ -4822,7 +4830,7 @@ function apcInicio(){
   if(E('#apcUsarWa')) E('#apcUsarWa').onclick=()=>{
     const cur=apcTels(E('#apcNT').value), ks=new Set(cur.map(apcChv)), add=[];
     (r.wa_teste_telefones||[]).forEach(t=>{ const kk=apcChv(t); if(!ks.has(kk)){ ks.add(kk); add.push(t); } });
-    E('#apcNT').value=[...cur,...add].map(mask).join('\n');
+    E('#apcNT').value=[...cur,...add].map(mask).join('\n'); ntMudou();
   };
   E('#apcTOk').onclick=()=>{ const t=lerTels(); if(!t) return;
     if(!t.length&&c.modo==='teste'){ E('#apcTE').textContent=MOT.teste_vazio; return; }
@@ -4837,7 +4845,7 @@ function apcAvisos(){
       '<label class="lbl" for="apcLm">Lembrete</label><select class="inp" id="apcLm">'+waMinOpts(c.lembrete_min,'Não enviar')+'</select>'+
       '<div class="hint">Quanto tempo antes do horário o celular do cliente avisa.</div>'+
       '<div class="walem"><label class="chk"><input type="checkbox" id="apcVp"'+(c.vespera?' checked':'')+'> Lembrete na véspera</label>'+
-      '<div class="row2">'+f('apcVh','Véspera às',c.vespera_hora,'type="time" step="300" min="08:00" max="21:00"')+'</div></div>'+
+      '<div class="row2">'+f('apcVh','Véspera às',c.vespera_hora,'type="time" step="300" min="08:00" max="20:30"')+'</div></div>'+
       '<div class="walem"><label class="chk"><input type="checkbox" id="apcMc"'+(c.avisar_marcado?' checked':'')+'> Avisar quando a barbearia marcar um horário para ele</label>'+
       '<label class="chk"><input type="checkbox" id="apcRm"'+(c.avisar_remarcado?' checked':'')+'> Avisar quando o horário mudar</label>'+
       '<label class="chk"><input type="checkbox" id="apcCc"'+(c.avisar_cancelado?' checked':'')+'> Avisar quando a barbearia desmarcar</label>'+
@@ -4849,14 +4857,14 @@ function apcAvisos(){
       '<label class="chk"><input type="checkbox" id="apcMs"'+(c.avisar_mensalidade?' checked':'')+'> Avisar o assinante sobre a mensalidade</label>'+
       '<div class="row2"><div><label class="lbl" for="apcMa">Antes do vencimento</label><select class="inp" id="apcMa">'+apcDias([0,1,2,3,5,7,10],c.mens_antes,'Não avisar antes','antes')+'</select></div>'+
         '<div><label class="lbl" for="apcMd">Depois do vencimento</label><select class="inp" id="apcMd">'+apcDias([0,1,2,3,5,7,10,15,30],c.mens_depois,'Não avisar depois','depois')+'</select></div>'+
-        f('apcMh','Horário do aviso',c.mens_hora,'type="time" step="300" min="08:00" max="21:00"')+'</div>'+
+        f('apcMh','Horário do aviso',c.mens_hora,'type="time" step="300" min="08:00" max="20:30"')+'</div>'+
       '<label class="chk"><input type="checkbox" id="apcMn"'+(c.mens_no_dia?' checked':'')+'> Avisar no dia do vencimento</label>'+
       '<div class="hint">Só para mensalidade em aberto com cobrança manual. Quem veio da lista do Agenda Serviço não recebe enquanto ele ainda cobra, como no WhatsApp. Ao tocar, o site abre a mensalidade.</div>'+
       '<div class="err" id="apcAE"></div><div class="acts"><button class="btn w" id="apcAOk">Salvar avisos</button></div></div>';
   const E=x=>$(x,$('#apcBody')), v=id=>E('#'+id).value;
   E('#apcAOk').onclick=()=>{
     const er=E('#apcAE'); er.textContent='';
-    const fora=h=>!/^\d{2}:\d{2}$/.test(h||'')||h<'08:00'||h>'21:00';
+    const fora=h=>!/^\d{2}:\d{2}$/.test(h||'')||h<'08:00'||h>'20:30';
     if(fora(v('apcVh'))||fora(v('apcMh'))){ er.textContent=MOT.app_hora; return; }
     apcSalvar({lembrete_min:+v('apcLm'),vespera:E('#apcVp').checked,vespera_hora:v('apcVh'),
       avisar_marcado:E('#apcMc').checked,avisar_remarcado:E('#apcRm').checked,avisar_cancelado:E('#apcCc').checked,
@@ -4877,6 +4885,7 @@ function apcEnviar(){
   const r=APC.r, c=r.config, h=r.historico||[], desl=c.modo==='desligado';
   const rest=Math.max(0,(+c.aviso_limite_dia||0)-(+r.avisos_hoje||0)), casa=(D.config&&D.config.barbearia_nome)||'Demôi Barbearia';
   const R=APC.rasc||(APC.rasc={tipo:'aviso',pub:'todos',tit:'',txt:'',st:false});
+  const soT=c.modo==='teste', st=()=>soT||R.st;   // "Só teste" no Início: o aviso só pode ir para os números de teste
   $('#apcBody').innerHTML=(desl?'<div class="alerta">'+ico('alerta')+'<div class="tx"><b>App do cliente desligado</b><span>Ligue no Início para mandar avisos.</span></div></div>':'')+
     '<div class="card"><h3>Novo aviso</h3>'+
       '<div class="lbl">Tipo</div><div class="seg" id="apcTipo">'+[['aviso','Aviso'],['promo','Promoção']].map(([t,n])=>'<button type="button" data-t="'+t+'"'+(R.tipo===t?' class="on"':'')+'>'+n+'</button>').join('')+'</div>'+
@@ -4884,7 +4893,7 @@ function apcEnviar(){
       '<div class="lbl apclbl">Para quem</div><div class="seg" id="apcPub">'+Object.entries(APC_PUB).map(([p,n])=>'<button type="button" data-p="'+p+'"'+(R.pub===p?' class="on"':'')+'>'+n+'</button>').join('')+'</div>'+
       '<div class="apclbl"><label class="lbl" for="apcTit">Título</label><input class="inp" id="apcTit" maxlength="65" autocomplete="off" placeholder="Ex.: Horários livres hoje à tarde"><div class="apcont" id="apcTitN"></div></div>'+
       '<div><label class="lbl" for="apcTxt">Texto</label><textarea class="inp" id="apcTxt" maxlength="240" rows="3" placeholder="Ex.: Ainda temos horários hoje depois das 15h. Toque para agendar."></textarea><div class="apcont" id="apcTxtN"></div></div>'+
-      '<label class="chk"><input type="checkbox" id="apcSt"'+(R.st?' checked':'')+'> Só para os números de teste</label>'+
+      '<label class="chk"><input type="checkbox" id="apcSt"'+(st()?' checked':'')+(soT?' disabled':'')+'> Só para os números de teste</label>'+
       '<div class="lbl apclbl">Como chega no celular</div>'+
       '<div class="apcnot"><img src="app-cliente-96.png" alt=""><div class="mn"><div class="ap"><span>'+esc(casa)+'</span><span>agora</span></div><b id="apcPvT"></b><p id="apcPvX"></p></div></div>'+
       '<div class="apcalc" id="apcAlc"></div>'+
@@ -4896,7 +4905,7 @@ function apcEnviar(){
     '<div class="card"><h3>Enviados</h3>'+(h.length?'<div class="list">'+h.map(apcHist).join('')+'</div>':'<div class="hint" style="margin-top:0">Nenhum aviso enviado ainda.</div>')+'</div>';
   const E=x=>$(x,$('#apcBody'));
   E('#apcTit').value=R.tit; E('#apcTxt').value=R.txt;
-  const dados=()=>({tipo:R.tipo,publico:R.pub,so_teste:R.st,titulo:R.tit,texto:R.txt});
+  const dados=()=>({tipo:R.tipo,publico:R.pub,so_teste:st(),titulo:R.tit,texto:R.txt});
   const pinta=()=>{
     E('#apcTitN').textContent=R.tit.length+'/65'; E('#apcTitN').classList.toggle('mx',R.tit.length>=65);
     E('#apcTxtN').textContent=R.txt.length+'/240'; E('#apcTxtN').classList.toggle('mx',R.txt.length>=240);
@@ -4911,7 +4920,7 @@ function apcEnviar(){
     },250); };
   $$('#apcTipo [data-t]').forEach(b=>b.onclick=()=>{ R.tipo=b.dataset.t; $$('#apcTipo [data-t]').forEach(x=>x.classList.toggle('on',x===b)); pinta(); conta(); });
   $$('#apcPub [data-p]').forEach(b=>b.onclick=()=>{ R.pub=b.dataset.p; $$('#apcPub [data-p]').forEach(x=>x.classList.toggle('on',x===b)); conta(); });
-  E('#apcSt').onchange=e=>{ R.st=e.target.checked; conta(); };
+  E('#apcSt').onchange=e=>{ if(soT) return; R.st=e.target.checked; conta(); };
   E('#apcTit').oninput=e=>{ R.tit=e.target.value; pinta(); };
   E('#apcTxt').oninput=e=>{ R.txt=e.target.value; pinta(); };
   pinta(); conta();
@@ -4926,7 +4935,7 @@ function apcEnviar(){
     if(!pv.ok){ er.textContent=msg(pv); return; }
     if(!pv.aparelhos){ er.textContent=MOT.app_ninguem; return; }
     if(!(await confirmar('Enviar agora para '+waN(pv.clientes,'cliente','clientes')+' ('+waN(pv.aparelhos,'celular','celulares')+')?<br><span class="muted">'+
-        (R.st?'Só os números de teste.':(R.tipo==='promo'?'Promoção':'Aviso')+' · '+esc(APC_PUB[R.pub]))+'</span>',
+        (st()?'Só os números de teste.':(R.tipo==='promo'?'Promoção':'Aviso')+' · '+esc(APC_PUB[R.pub]))+'</span>',
         [{v:true,t:'Enviar'},{v:false,t:'Voltar',c:'sec'}]))) return;
     ocupado(btn,true,'Enviando…');
     const x=await adm('app_enviar',dados());
