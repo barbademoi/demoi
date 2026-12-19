@@ -160,7 +160,28 @@ export function criarHandler(dep: {
         await dep.rpc("ag_push_resultado", { p_chave: chave, p_res: res });
         if (itens.length < tamLote) break;
       }
-      return json({ ok: true, enviados, falhas });
+      // depois, os avisos dos clientes (app do cliente: ag_app_lote / ag_app_resultado), no tempo que sobrar.
+      // Fila separada: um erro aqui não atrapalha as notificações da equipe, que já saíram.
+      const clientes = { enviados: 0, falhas: 0 };
+      try {
+        let voltasCli = 0;
+        while (Date.now() - inicio < tempoMax && voltasCli < 20) {
+          voltasCli++;
+          const lote = await dep.rpc("ag_app_lote", { p_chave: chave, p_max: tamLote });
+          const itens: any[] = lote?.ok && Array.isArray(lote?.itens) ? lote.itens : [];
+          if (!itens.length) break;
+          const res: { id: number; http: number | null; erro: string | null }[] = [];
+          for (let i = 0; i < itens.length; i += paralelo) {
+            res.push(...await Promise.all(itens.slice(i, i + paralelo).map((it) => enviarUm(it, vapid, buscar, dep.timeoutMs))));
+          }
+          for (const r of res) (r.http && r.http >= 200 && r.http < 300) ? clientes.enviados++ : clientes.falhas++;
+          await dep.rpc("ag_app_resultado", { p_chave: chave, p_res: res });
+          if (itens.length < tamLote) break;
+        }
+      } catch (e) {
+        log({ evento: "erro_clientes", erro: String((e as Error)?.message || e).slice(0, 200) });
+      }
+      return json({ ok: true, enviados, falhas, clientes });
     } catch (e) {
       log({ evento: "erro", erro: String((e as Error)?.message || e).slice(0, 200) });
       return json({ ok: false }, 500);

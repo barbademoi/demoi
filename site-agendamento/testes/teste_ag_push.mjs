@@ -181,9 +181,95 @@ try {
   // o 503 de antes (aparelho c) + 2 avisos da fila para os aparelhos a e c = 5 envios, em lotes de 2
   passo('ponta a ponta: vários avisos saem em lotes até acabar', jr3.ok && jr3.enviados === 5 && pend === 0 && pedidos.length === 5, { jr3, pend, n: pedidos.length });
 
+  // ---------------------------------------------------------------- avisos do app do cliente (migração 034)
+  // A mesma chamada, depois da equipe, manda a fila dos clientes (ag_app_lote / ag_app_resultado), contada à parte.
+  const TEL = { a: '11900000950', b: '11900000951' };
+  await m.pool.query('update ag_config set cliente_area = true where barbearia_id = $1', [B]);
+  await m.pool.query(`update ag_app_config set modo = 'teste', teste_telefones = $2::text[] where barbearia_id = $1`, [B, [TEL.a, TEL.b]]);
+  const tok = {};
+  for (const k of ['a', 'b']) tok[k] = (await q1(`select ag_cli_sessao_nova($1, ag_chave($2), 'codigo') t`, [B, TEL[k]])).t;
+  const cli = { a: navegador(), b: navegador() };
+  const epCli = (k) => 'https://fcm.googleapis.com/fcm/send/cli-' + k + '-' + nodeCrypto.createHash('md5').update('cli-' + k).digest('hex');
+  const inscrever = (k) => m.rpc('ag_app_inscrever', { p_barbearia: B, p_token: tok[k], p_endpoint: epCli(k),
+    p_p256dh: cli[k].p256dh, p_auth: cli[k].auth, p_aparelho: 'Celular ' + k.toUpperCase() });
+  const filaCli = (k) => q1(`select f.status, i.ativo, i.ultimo_ok is not null entregou from ag_app_fila f
+     join ag_app_inscricoes i on i.id = f.inscricao_id where i.endpoint = $1 and f.tipo = 'boas_vindas'`, [epCli(k)]);
+  const ia = await inscrever('a');
+  passo('clientes: o cliente A liga as notificações no site (avisos sim, promoções não)', ia && ia.ok === true && ia.avisos === true && ia.promo === false, ia);
+  pedidos.length = 0;
+  resposta = () => new Response('', { status: 201 });
+  rr = await chamar({ 'x-ag-push': chave });
+  const jc1 = await rr.json();
+  passo('clientes: a mesma chamada manda o "Notificações ligadas" e conta à parte (equipe continua em zero)',
+    rr.status === 200 && jc1.ok && jc1.enviados === 0 && jc1.falhas === 0 && jc1.clientes?.enviados === 1 && jc1.clientes?.falhas === 0
+    && pedidos.length === 1, { jc1, n: pedidos.length });
+  const pc = pedidos.find((p) => p.url === epCli('a'));
+  const lc = pc && JSON.parse(abrir(cli.a, pc.init.body));
+  passo('clientes: o celular abre o aviso com o texto do banco, o link do site e sem número de aviso do painel',
+    lc && lc.t === 'Notificações ligadas ✓' && lc.b.startsWith('Pronto! Os avisos da ') && lc.u === '/' && lc.g === 'app' && lc.i === null, lc);
+  passo('clientes: assinado com a chave do servidor, urgência alta e validade de no máximo 1 hora',
+    pc && confereAssinatura(jwtPartes(pc.init.headers.Authorization), sis.vapid_publica) && pc.init.headers.Urgency === 'high'
+    && Number(pc.init.headers.TTL) >= 60 && Number(pc.init.headers.TTL) <= 3600, pc && pc.init.headers);
+  const fa = await filaCli('a');
+  passo('clientes: no banco, entregue', fa && fa.status === 'enviado' && fa.entregou === true && fa.ativo === true, fa);
+  // o celular B saiu do navegador: o serviço responde 410
+  const ib = await inscrever('b');
+  passo('clientes: o cliente B liga as notificações', ib && ib.ok === true, ib);
+  pedidos.length = 0;
+  resposta = (u) => u.includes('/cli-b-') ? new Response('', { status: 410 }) : new Response('', { status: 201 });
+  rr = await chamar({ 'x-ag-push': chave });
+  const jc2 = await rr.json();
+  const fb = await filaCli('b');
+  passo('clientes: celular que saiu (410) conta como não entregue e é desligado no banco',
+    jc2.ok && jc2.enviados === 0 && jc2.clientes?.enviados === 0 && jc2.clientes?.falhas === 1 && fb?.status === 'expirado' && fb?.ativo === false, { jc2, fb });
+  // aviso do dono (só números de teste) e um aviso da equipe na mesma chamada: a equipe sai primeiro
+  const av = await adm('app_enviar', { tipo: 'aviso', publico: 'todos', so_teste: true, titulo: 'Aviso de teste', texto: 'Tudo certo por aqui' });
+  passo('clientes: o dono manda um aviso para os números de teste (só o celular ativo recebe)', av && av.ok === true && av.aparelhos === 1 && av.clientes === 1, av);
+  await m.pool.query(`select ag_n_add($1, 'novo', 'Novo agendamento pelo site', null, 'Cliente E2E · Davi · 10:00', null,
+    (select id from ag_barbeiros where barbearia_id = $1 and nome = 'Davi'), current_date + 31, null)`, [B]);
+  pedidos.length = 0;
+  const ordem = [];
+  resposta = (u) => { ordem.push(u.includes('/cli-') ? 'cliente' : 'equipe'); return new Response('', { status: 201 }); };
+  rr = await chamar({ 'x-ag-push': chave });
+  const jc3 = await rr.json();
+  passo('clientes: equipe primeiro (os 2 aparelhos ativos), depois o aviso do dono para o cliente',
+    jc3.ok && jc3.enviados === 2 && jc3.falhas === 0 && jc3.clientes?.enviados === 1 && jc3.clientes?.falhas === 0
+    && ordem.join(',') === 'equipe,equipe,cliente', { jc3, ordem });
+  const pv = pedidos.find((p) => p.url === epCli('a'));
+  const lv = pv && JSON.parse(abrir(cli.a, pv.init.body));
+  passo('clientes: o cliente lê o aviso do dono, com prioridade normal',
+    lv && lv.t === 'Aviso de teste' && lv.b === 'Tudo certo por aqui' && lv.u === '/' && pv.init.headers.Urgency === 'normal', { lv, h: pv && pv.init.headers });
+  // chamada seguinte: nada repetido
+  pedidos.length = 0;
+  rr = await chamar({ 'x-ag-push': chave });
+  const jc4 = await rr.json();
+  passo('clientes: chamada seguinte não repete nada', jc4.ok && jc4.enviados === 0 && jc4.clientes?.enviados === 0 && jc4.clientes?.falhas === 0
+    && pedidos.length === 0, { jc4, n: pedidos.length });
+  // a fila dos clientes só entrega com a chave certa, e só para a função (não para o público)
+  const lerr = await m.rpcComo('service_role', 'ag_app_lote', { p_chave: 'f'.repeat(48), p_max: 5 });
+  passo('clientes: com a chave errada, a fila dos clientes não entrega nada', lerr && lerr.ok === false && !lerr.itens, lerr);
+  let anonLote = 'entregou';
+  try { await m.rpc('ag_app_lote', { p_chave: chave, p_max: 5 }); } catch { anonLote = 'bloqueado'; }
+  let anonRes = 'gravou';
+  try { await m.rpc('ag_app_resultado', { p_chave: chave, p_res: [] }); } catch { anonRes = 'bloqueado'; }
+  passo('clientes: o público (anon) não lê a fila nem grava resultados', anonLote === 'bloqueado' && anonRes === 'bloqueado', { anonLote, anonRes });
+  // se a fila dos clientes der erro (por exemplo, o banco ainda sem a 034), a equipe recebe do mesmo jeito
+  const logs2 = [];
+  const h2 = L.criarHandler({ rpc: (fn, args) => fn === 'ag_app_lote' ? Promise.reject(new Error('banco')) : m.rpcComo('service_role', fn, args),
+    buscar, timeoutMs: 300, lote: 2, paralelo: 2, log: (x) => logs2.push(x) });
+  await m.pool.query(`select ag_n_add($1, 'fila', 'Fila de espera', null, 'Cliente E2E fila', null, null, current_date + 31, null)`, [B]);
+  pedidos.length = 0;
+  resposta = () => new Response('', { status: 201 });
+  rr = await h2(new Request(URL_F, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-ag-push': chave }, body: '{}' }));
+  const jc5 = await rr.json();
+  passo('clientes: se a fila dos clientes der erro, a equipe recebe do mesmo jeito e o erro fica registrado sem dados',
+    rr.status === 200 && jc5.ok && jc5.enviados === 2 && jc5.clientes?.enviados === 0 && jc5.clientes?.falhas === 0
+    && logs2.some((x) => x.evento === 'erro_clientes' && x.erro === 'banco'), { jc5, logs2 });
+
   // ---------------------------------------------------------------- registros
-  const tudo = JSON.stringify(logs);
-  passo('registros: sem chaves nem textos dos avisos', !tudo.includes(chave) && !tudo.includes(sis.vapid_privada.d) && !tudo.includes('Cliente E2E'), logs);
+  const tudo = JSON.stringify(logs) + JSON.stringify(logs2);
+  passo('registros: sem chaves nem textos dos avisos', !tudo.includes(chave) && !tudo.includes(sis.vapid_privada.d) && !tudo.includes('Cliente E2E')
+    && !tudo.includes('Aviso de teste') && !tudo.includes('Notificações ligadas') && !tudo.includes(tok.a) && !tudo.includes('/cli-'), { logs, logs2 });
 } catch (e) {
   falhas++;
   console.log('FALHA erro no teste: ' + (e && e.stack || e));
