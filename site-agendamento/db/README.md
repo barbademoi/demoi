@@ -553,6 +553,41 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   `pag_off` (site) e `importado_externo` (painel) na venda do plano para um
   número da lista; `mexido` e `importados_online` no desfazer.
 
+- `034_app_cliente.sql` — **app do cliente: atalho no celular e avisos pelo
+  navegador** (notificações do site para os clientes).
+  - Tabelas `ag_app_config` (uma linha por barbearia: quem recebe — desligado,
+    só os números de teste ou todos —, números de teste, convite para
+    instalar, lembrete, véspera, avisos do que a barbearia faz pelo painel,
+    fila, mensalidade e limite de avisos do dono por dia), `ag_app_inscricoes`
+    (cada celular: chave do cliente, endereço e chaves do navegador, avisos e
+    promoções, com a data do aceite), `ag_app_avisos` (avisos do dono) e
+    `ag_app_fila` (cada notificação a sair, com validade). Nenhuma tem leitura
+    pública; o site só chama funções.
+  - Site: `ag_app_estado`, `ag_app_inscrever` (precisa da sessão de Meus
+    horários; o número vem da sessão, nunca é digitado), `ag_app_preferencias`
+    e `ag_app_remover`. No máximo 10 inscrições novas por hora e 5 celulares
+    ativos por número. Promoções só com o aceite marcado pelo cliente.
+    "Sair deste aparelho" também tira o celular dos avisos.
+  - O que sai: lembrete X minutos antes, véspera na hora escolhida, "Horário
+    marcado" quando a barbearia marca pelo painel, horário mudado ou desmarcado
+    pela barbearia, "Abriu um horário!" para quem está na fila (no máximo 3 por
+    pedido por dia; ao tocar, o site abre o dia e o profissional), mensalidade
+    (só cobrança manual em aberto; quem veio do Agenda Serviço fica de fora
+    enquanto ele cobra) e os avisos do dono (aviso ou promoção, para todos, só
+    clube ou só avulsos; só das 8h às 21h e até o limite do dia, os de teste não
+    contam). O cron `ag-app-tick` (a cada minuto) monta a fila e acorda a função
+    `ag-push`, a mesma das notificações da equipe. Aviso fora do horário espera;
+    o que passou da validade não sai.
+  - Painel: Cadastros › App do cliente, com Início (quem recebe, números de
+    teste, convite e quantos clientes têm os avisos ligados), Avisos
+    automáticos e Enviar aviso (só o dono, com a prévia e quantos recebem).
+    Ações `app` e `app_salvar` (permissão Configurações), `app_previa` e
+    `app_enviar` (só o dono).
+  Motivos: `desligado`, `sessao`, `push_endpoint`, `push_chaves`, `limite` e
+  `nao_encontrado` (site); `teste_vazio`, `telefone`, `app_hora`, `app_titulo`,
+  `app_titulo_longo`, `app_texto`, `app_texto_longo`, `app_desligado`,
+  `app_horario`, `app_limite`, `app_limite_teste` e `app_ninguem` (painel).
+
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031, 032 e 033 (em 4 partes) em 18/12/2026.
 
 ## Tabelas (`ag_`)
@@ -1178,6 +1213,22 @@ painel 138, site 50 (0 falhas).
   fotos 864x1080; imagem de compartilhamento 1200x630). Os originais do Carlos
   não vão para o Git. Quem aparece nas fotos e no vídeo precisa ter autorizado o
   uso da imagem.
+- Lembrar neste celular (19/12/2026): depois de marcar, entrar na fila,
+  assinar ou entrar em Meus horários, o site guarda no próprio aparelho o
+  número e o nome (180 dias). Na volta mostra "Olá, Nome!" com o número
+  escondido e "Agendar horário" direto; "Não é você? Usar outro número"
+  esquece tudo (e sai de Meus horários). Desmarcar "Lembrar neste celular"
+  não guarda nada. O banco nunca devolve o nome de quem não é do clube: o nome
+  lembrado é só o que o cliente digitou nesse aparelho.
+- App do cliente (034): `manifest.webmanifest`, ícones em `midia/app-*.png` e o
+  receptor `sw.js` (só mostra a notificação e abre o site no lugar certo; não
+  guarda páginas). Convite para instalar o atalho no começo do site, depois de
+  marcar, na fila e em Meus horários (Android: botão "Instalar"; iPhone: passo a
+  passo do Compartilhar; navegador do Instagram: "Abra no navegador" com
+  "Copiar link"). Em Meus horários, "Ativar avisos" pede a permissão no toque,
+  com "Promoções e novidades" desmarcado; depois dá para tirar as promoções ou
+  desligar neste celular. Link de horário livre (`?vaga=dia&prof=`) abre o
+  barbeiro e o dia.
 
 ## Revisão de segurança (advisors do Supabase, 14/12/2026)
 - Corrigido: `ag_chave` ganhou `search_path` fixo (igual às outras funções).

@@ -1408,6 +1408,116 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForFunction(() => !document.querySelector('#nBadge').hidden && document.querySelector('#nBadge').textContent === '1');
         await page.click('#ntTeste'); await toast(/Aviso de teste/);
       });
+      // ---------------- app do cliente (034): situação, números de teste, avisos automáticos e aviso do dono
+      {
+        const cr = require('crypto');
+        const chave = () => cr.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ format: 'der', type: 'spki' }).subarray(-65).toString('base64url');
+        const P = chave(), A = cr.randomBytes(16).toString('base64url');
+        const vapidAntes = (await q('select vapid_publica v from ag_push_sistema where id = 1'))[0].v;
+        const appCfg = async () => (await q("select modo, teste_telefones t, convite_instalar ci, lembrete_min lm, vespera vp, to_char(vespera_hora,'HH24:MI') vh, avisar_fila af, mens_antes ma, mens_depois md, to_char(mens_hora,'HH24:MI') mh, aviso_limite_dia lim from ag_app_config"))[0];
+        const SP = +new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'America/Sao_Paulo' }).format(new Date());
+        try {
+          await passo('app do cliente: tela abre desligada, no menu, e avisa enquanto as chaves não existem', async () => {
+            await q('update ag_push_sistema set vapid_publica = null where id = 1');
+            await page.goto(HOST + '#appcli'); await page.waitForSelector('#apcBody .wast');
+            const menu = await page.$$eval('#nav a[data-r]', els => els.map(e => e.dataset.r)); if (!menu.includes('appcli')) throw new Error('menu: ' + menu.join(','));
+            const t = await page.textContent('#apcBody'); if (!/Desligado/.test(t) || !/chaves das notificações/.test(t)) throw new Error(t.slice(0, 300));
+            if (!(await page.$('#apcModo [data-m="desligado"].on'))) throw new Error('"Desligado" deveria estar marcado');
+            if ((await page.$$('#apcTabs [data-k]')).length !== 3) throw new Error('o dono deveria ver as 3 abas');
+            await q('update ag_push_sistema set vapid_publica = $1 where id = 1', [chave()]);
+            await page.click('#topActs .icobtn'); await page.waitForFunction(() => !/chaves das notificações/.test(document.querySelector('#apcBody').textContent));
+          });
+          await passo('app do cliente: "Só teste" sem número pede o número; número errado é recusado; liga com os números', async () => {
+            await page.click('#apcModo [data-m="teste"]');
+            if (!/pelo menos um número de teste/.test(await page.textContent('#apcTE'))) throw new Error('não pediu o número');
+            if ((await appCfg()).modo !== 'desligado') throw new Error('ligou sem número');
+            await page.click('#apcUsarWa');
+            if (!/\(11\) 90000-0301/.test(await page.inputValue('#apcNT'))) throw new Error('não trouxe o número do WhatsApp: ' + await page.inputValue('#apcNT'));
+            await page.fill('#apcNT', '(11) 9000'); await page.click('#apcTOk');
+            if (!/inválido/.test(await page.textContent('#apcTE'))) throw new Error('aceitou número errado');
+            await page.fill('#apcNT', '(35) 99999-0501\n(11) 90000-0301\n35 99999-0501');
+            await page.click('#apcModo [data-m="teste"]'); await toast(/Ligado só para os números de teste/);
+            const c = await appCfg(); if (c.modo !== 'teste' || JSON.stringify(c.t) !== '["35999990501","11900000301"]') throw new Error(JSON.stringify(c));
+            await page.waitForSelector('#apcModo [data-m="teste"].on'); if (!/Ligado só para teste/.test(await page.textContent('#apcBody .wast'))) throw new Error('situação não mudou');
+          });
+          await passo('app do cliente: convite para instalar liga e desliga; liberar para todos pede confirmação', async () => {
+            await page.click('#apcConv'); await toast(/Convite para instalar desligado/);
+            if ((await appCfg()).ci !== false) throw new Error('não desligou o convite');
+            await page.waitForSelector('#apcConv:not(:checked)'); await page.click('#apcConv'); await toast(/vai convidar/);
+            if ((await appCfg()).ci !== true) throw new Error('não ligou o convite');
+            await page.click('#apcModo [data-m="todos"]'); await page.waitForSelector('.ov');
+            if (!/todos os clientes/.test(await page.textContent('.ov:last-of-type'))) throw new Error('confirmação sem o texto');
+            await confirma(1); await semModal(); if ((await appCfg()).modo !== 'teste') throw new Error('"Voltar" liberou');
+            await page.click('#apcModo [data-m="todos"]'); await confirma(0); await toast(/Liberado para todos os clientes/);
+            if ((await appCfg()).modo !== 'todos') throw new Error('não liberou');
+          });
+          await passo('app do cliente: contagem de clientes com avisos (clube, avulsos e promoções)', async () => {
+            const mb = (await q("select telefone_chave c from ag_assinantes where status in ('ativo','inadimplente') and not excluido order by id limit 1"))[0].c;
+            await q(`insert into ag_app_inscricoes(barbearia_id, chave, endpoint, p256dh, auth, aparelho, avisos, promo, promo_em) values
+              ($1, ag_chave('35999990501'), 'https://fcm.googleapis.com/fcm/send/teste-painel-app-1', $2, $3, 'Android · Chrome', true, true, now()),
+              ($1, $4, 'https://fcm.googleapis.com/fcm/send/teste-painel-app-2', $2, $3, 'iPhone · Safari', true, false, null),
+              ($1, $4, 'https://fcm.googleapis.com/fcm/send/teste-painel-app-3', $2, $3, 'Android · Chrome', true, false, null)`, [BARBEARIA, P, A, mb]);
+            await page.click('#topActs .icobtn'); await page.waitForFunction(() => /3 celulares/.test(document.querySelector('#apcBody .kpis').textContent));
+            const k = await page.$$eval('#apcBody .kpi', els => els.map(e => e.querySelector('.k').textContent + '=' + e.querySelector('.v').textContent));
+            for (const e of ['Clientes com avisos=2', 'Do clube=1', 'Avulsos=1', 'Aceitam promoções=1']) if (!k.includes(e)) throw new Error(k.join(' | '));
+            await page.screenshot({ path: OUT + 'admin-app-inicio.png', fullPage: true });
+          });
+          await passo('app do cliente: avisos automáticos salvam e recusam horário fora das 8h às 21h', async () => {
+            await page.click('#apcTabs [data-k="avisos"]'); await page.waitForSelector('#apcLm');
+            await page.selectOption('#apcLm', '60'); await page.check('#apcVp'); await page.fill('#apcVh', '07:30'); await page.click('#apcAOk');
+            if (!/entre 08:00 e 21:00/.test(await page.textContent('#apcAE'))) throw new Error('aceitou 07:30');
+            await page.fill('#apcVh', '20:00'); await page.uncheck('#apcFl'); await page.selectOption('#apcMa', '1'); await page.selectOption('#apcMd', '0');
+            await page.fill('#apcMh', '09:30'); await page.click('#apcAOk'); await toast(/Avisos automáticos salvos/);
+            const c = await appCfg();
+            if (c.lm !== 60 || c.vp !== true || c.vh !== '20:00' || c.af !== false || c.ma !== 1 || c.md !== 0 || c.mh !== '09:30') throw new Error(JSON.stringify(c));
+            await page.waitForSelector('#apcFl:not(:checked)'); await page.check('#apcFl'); await page.click('#apcAOk'); await toast(/Avisos automáticos salvos/);
+            if ((await appCfg()).af !== true) throw new Error('não religou a fila');
+            await page.screenshot({ path: OUT + 'admin-app-avisos.png', fullPage: true });
+          });
+          await passo('app do cliente: enviar aviso mostra a prévia, conta quem recebe e manda o teste', async () => {
+            await page.click('#apcTabs [data-k="enviar"]'); await page.waitForSelector('#apcTit');
+            await page.fill('#apcTit', 'Horários livres hoje'); await page.fill('#apcTxt', 'Ainda temos horários com o Davi depois das 15h.');
+            if ((await page.textContent('#apcPvT')) !== 'Horários livres hoje' || !/Davi depois das 15h/.test(await page.textContent('#apcPvX'))) throw new Error('prévia errada');
+            if ((await page.textContent('#apcTitN')) !== '20/65') throw new Error('contador: ' + await page.textContent('#apcTitN'));
+            const alc = async re => { await page.waitForFunction(src => new RegExp(src).test(document.querySelector('#apcAlc').textContent), re.source, { timeout: 5000 })
+              .catch(async () => { throw new Error('contagem: ' + await page.textContent('#apcAlc') + ' (esperava ' + re + ')'); }); };
+            await alc(/Vai para 2 clientes \(3 celulares\)/);
+            await page.click('#apcPub [data-p="clube"]'); await alc(/Vai para 1 cliente \(2 celulares\)/);
+            await page.click('#apcPub [data-p="todos"]'); await page.click('#apcTipo [data-t="promo"]'); await alc(/Vai para 1 cliente \(1 celular\)/);
+            if (!/aceitou receber promoções/.test(await page.textContent('#apcTipoH'))) throw new Error('explicação da promoção');
+            await page.click('#apcTipo [data-t="aviso"]'); await page.check('#apcSt'); await alc(/Vai para 1 cliente \(1 celular\)/);
+            await page.click('#apcEOk'); await page.waitForSelector('.ov');
+            if (!/Só os números de teste/.test(await page.textContent('.ov:last-of-type'))) throw new Error('confirmação não disse que é teste');
+            await confirma(0); await toast(/Aviso enviado/);
+            const av = await q("select id, so_teste, aparelhos, clientes, titulo, criado_por from ag_app_avisos order by id desc limit 1");
+            if (!av[0] || av[0].so_teste !== true || av[0].aparelhos !== 1 || av[0].titulo !== 'Horários livres hoje' || av[0].criado_por !== 'Dono') throw new Error(JSON.stringify(av));
+            const f = await q('select count(*)::int n from ag_app_fila where aviso_id = $1', [av[0].id]); if (f[0].n !== 1) throw new Error('fila: ' + f[0].n);
+            await page.waitForSelector('#apcBody .list .it:has-text("Horários livres hoje") .tag.amar');
+            if ((await page.inputValue('#apcTit')) !== '') throw new Error('o formulário não limpou');
+            await page.screenshot({ path: OUT + 'admin-app-enviar.png', fullPage: true });
+          });
+          await passo('app do cliente: aviso para todos respeita o horário e o limite por dia', async () => {
+            await page.selectOption('#apcLim', '1'); await toast(/Limite por dia salvo/);
+            if ((await appCfg()).lim !== 1) throw new Error('limite não salvou');
+            await page.waitForSelector('#apcTit'); await page.fill('#apcTit', 'Promo de terça'); await page.fill('#apcTxt', 'Corte com desconto hoje.');
+            await page.click('#apcEOk'); await page.waitForSelector('.ov'); await confirma(0); await semModal();
+            if (SP >= 8 && SP < 21){
+              await toast(/Aviso enviado/);
+              await page.waitForSelector('#apcTit'); await page.fill('#apcTit', 'Segundo aviso'); await page.fill('#apcTxt', 'Mais um hoje.');
+              await page.click('#apcEOk'); await page.waitForSelector('.ov'); await confirma(0);
+              await page.waitForFunction(() => /já mandou o aviso de hoje/.test(document.querySelector('#apcEE').textContent));
+            } else {
+              await page.waitForFunction(() => /entre 8h e 21h/.test(document.querySelector('#apcEE').textContent));
+            }
+          });
+        } finally {
+          await q("update ag_app_config set modo = 'desligado', teste_telefones = '{}', aviso_limite_dia = 2, lembrete_min = 120, vespera = false, mens_antes = 3, mens_depois = 3");
+          await q("delete from ag_app_fila where aviso_id is not null or inscricao_id in (select id from ag_app_inscricoes where endpoint like 'https://fcm.googleapis.com/fcm/send/teste-painel-app-%')");
+          await q('delete from ag_app_avisos');
+          await q("delete from ag_app_inscricoes where endpoint like 'https://fcm.googleapis.com/fcm/send/teste-painel-app-%'");
+          await q('update ag_push_sistema set vapid_publica = $1 where id = 1', [vapidAntes]);
+        }
+      }
       // ---------------- pagamentos online pela InfinitePay (019): a função ag-pagamento roda aqui, com uma InfinitePay de mentira
       const { criarHandler } = await import('../supabase/functions/ag-pagamento/logica.ts');
       const CHK = 'https://checkout.infinitepay.io/';
@@ -2115,7 +2225,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       await page.screenshot({ path: OUT + 'admin-agenda-equipe.png' });
     });
     await passo('equipe: Davi não abre Configurações nem Clube pelo endereço', async () => {
-      for (const r of ['config', 'clube', 'equipe', 'profissionais']){
+      for (const r of ['config', 'clube', 'equipe', 'profissionais', 'appcli']){
         await page.goto(HOST + '#' + r); await espera(250);
         if ((await page.evaluate(() => document.body.dataset.rota)) !== 'agenda') throw new Error('abriu ' + r);
       }
