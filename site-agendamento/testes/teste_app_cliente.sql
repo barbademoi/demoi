@@ -31,8 +31,18 @@ $$ select d::date from generate_series(ag_hoje() + 40, ag_hoje() + 70, interval 
 create or replace function appep(k text) returns text language sql as $$ select 'https://fcm.googleapis.com/fcm/send/teste-cli-' || k || '-' || md5(k) $$;
 create or replace function appkey(k text) returns text language sql as $$ select 'B' || left(repeat(md5('k' || k), 3), 86) $$;
 create or replace function appauth(k text) returns text language sql as $$ select left(md5('auth' || k), 22) $$;
-create or replace function appinsc(p_tok text, p_ep text, p_promo boolean default null) returns json language sql as
+-- tocou em Ativar (o site manda as promoções marcadas ou não); appinsc_s = o site refazendo sozinho (p_promo vazio)
+create or replace function appinsc(p_tok text, p_ep text, p_promo boolean default false) returns json language sql as
 $$ select ag_app_inscrever(appb(), apptok(p_tok), appep(p_ep), appkey(p_ep), appauth(p_ep), 'Chrome no Android', p_promo) $$;
+create or replace function appinsc_s(p_tok text, p_ep text) returns json language sql as
+$$ select ag_app_inscrever(appb(), apptok(p_tok), appep(p_ep), appkey(p_ep), appauth(p_ep), 'Chrome no Android', null) $$;
+-- um celular novo de um número: um login novo (cada navegador tem o seu) e liga as notificações nele
+create or replace function appinsc_novo(p_tel int, p_ep text) returns json language plpgsql as $$
+declare t text := ag_cli_sessao_nova(appb(), appch(p_tel), 'link');
+begin
+  insert into apptk values ('n:' || p_ep, t) on conflict (k) do update set t = excluded.t;
+  return appinsc('n:' || p_ep, p_ep);
+end; $$;
 create or replace function appi(p_ep text) returns ag_app_inscricoes language sql as
 $$ select * from ag_app_inscricoes where endpoint = appep(p_ep) $$;
 -- quantos avisos de um tipo para um celular (com status, se pedir)
@@ -103,7 +113,8 @@ update ag_app_config set lembrete_min = 120, vespera = false, vespera_hora = '19
 
 -- ---------------------------------------------------------------- 1. o cliente liga as notificações (precisa do login de Meus horários)
 insert into apptk values
-  ('c1', ag_cli_sessao_nova(appb(), appch(1), 'codigo')), ('c2', ag_cli_sessao_nova(appb(), appch(2), 'codigo')),
+  ('c1', ag_cli_sessao_nova(appb(), appch(1), 'codigo')), ('c1b', ag_cli_sessao_nova(appb(), appch(1), 'link')),
+  ('c2', ag_cli_sessao_nova(appb(), appch(2), 'codigo')),
   ('c3', ag_cli_sessao_nova(appb(), appch(3), 'codigo')), ('c4', ag_cli_sessao_nova(appb(), appch(4), 'link'));
 update ag_push_sistema set vapid_publica = 'B' || left(repeat(md5('vapid-app'), 3), 86) where id = 1;
 insert into appr values ('e0', to_jsonb(ag_app_estado(appb())));
@@ -153,25 +164,35 @@ insert into appr values ('e2b', to_jsonb(ag_app_estado(appb(), apptok('c2'), app
 select chk('site: o celular aparece ligado para o mesmo número; para outro número que entrou nele, ainda não',
   (appv('e1b')->>'inscrito')::boolean and (appv('e1b')->>'avisos')::boolean and not (appv('e2b')->>'inscrito')::boolean,
   jsonb_build_object('e1b', appv('e1b'), 'e2b', appv('e2b')));
-insert into appr values ('iz1', to_jsonb(appinsc('c1', 'z1')));
+insert into appr values ('iz1', to_jsonb(appinsc_novo(1, 'z1')));   -- o número 1 entra num celular emprestado (outro login)
 insert into appr values ('iz2', to_jsonb(appinsc('c2', 'z1')));
 select chk('site: outro número que entra no mesmo celular fica com as notificações para ele',
   appok('iz1') and appok('iz2') and (appi('z1')).chave = appch(2)
   and (select count(*) from ag_app_inscricoes where endpoint = appep('z1')) = 1);
 insert into appr values ('rz', to_jsonb(ag_app_remover(appb(), appep('z1'))));
-select chk('site: desligar e esquecer este celular', appok('rz') and (appi('z1')).id is null);
+select chk('site: desligar e esquecer este celular (fica desligado, sem as chaves e sem o login)',
+  appok('rz') and not (appi('z1')).ativo and (appi('z1')).p256dh = '' and (appi('z1')).auth = ''
+  and (appi('z1')).sessao_id is null and not (appi('z1')).promo);
 insert into appr values ('ib1', to_jsonb(appinsc('c2', 'b1')));
-insert into appr values ('ia2', to_jsonb(appinsc('c1', 'a2')));
+insert into appr values ('ia2', to_jsonb(appinsc('c1b', 'a2')));   -- o outro celular dele (outro login)
 select chk('site: cada número com o seu celular (e um cliente com dois)', appok('ib1') and appok('ia2')
   and (select count(*) from ag_app_inscricoes where chave = appch(1) and ativo) = 2);
-do $$ begin for k in 1..6 loop perform appinsc('c4', 'd' || k); end loop; end $$;
+do $$ begin for k in 1..6 loop perform appinsc_novo(4, 'd' || k); end loop; end $$;
 select chk('site: até 5 celulares por número (o mais antigo sai)',
   (select count(*) from ag_app_inscricoes where chave = appch(4) and ativo) = 5 and not (appi('d1')).ativo and (appi('d6')).ativo);
-do $$ begin for k in 7..10 loop perform appinsc('c4', 'd' || k); end loop; end $$;
-insert into appr values ('i11', to_jsonb(appinsc('c4', 'd11')));
+do $$ begin for k in 7..10 loop perform appinsc_novo(4, 'd' || k); end loop; end $$;
+insert into appr values ('i11', to_jsonb(appinsc_novo(4, 'd11')));
 select chk('site: no máximo 10 celulares novos por hora para o mesmo número',
   appmot('i11') = 'limite' and (appi('d11')).id is null
   and (select count(*) from ag_app_inscricoes where chave = appch(4) and ativo) = 5, appv('i11'));
+select chk('site: no máximo 3 "Notificações ligadas" por hora para o mesmo número (os outros celulares ligam sem a mensagem)',
+  (select count(*) from ag_app_fila f join ag_app_inscricoes i on i.id = f.inscricao_id
+    where i.chave = appch(4) and f.tipo = 'boas_vindas') = 3
+  and appn('d3', 'boas_vindas') = 1 and appn('d4', 'boas_vindas') = 0 and appn('d10', 'boas_vindas') = 0);
+insert into appr values ('i5s', to_jsonb(appinsc_s('n:d10', 'd10')));
+select chk('site: o site refazendo sozinho no mesmo celular não manda "Notificações ligadas" e guarda as escolhas',
+  appok('i5s') and (appi('d10')).ativo and (appi('d10')).avisos and not (appi('d10')).promo and appn('d10', 'boas_vindas') = 0,
+  appv('i5s'));
 
 -- ---------------------------------------------------------------- 2. horário marcado, desmarcado e remarcado pela barbearia
 insert into appr values ('m1', appmarca(1, appdia(0), '15:00'));
@@ -196,9 +217,10 @@ select chk('painel desfez: o aviso de desmarcado que ainda não saiu não sai ma
   appok('x2') and appn('a1', 'cancelado', 'anulado') = 1 and appn('a1', 'cancelado', 'pendente') = 0
   and appn('a1', 'reativado') = 0, appv('x2'));
 insert into appr values ('x3', tt('status', jsonb_build_object('id', appag('h1'), 'status', 'cancelado')));
-select chk('painel desmarcou de novo: o mesmo aviso volta para a fila',
-  appok('x3') and appn('a1', 'cancelado', 'pendente') = 1 and appn('a1', 'cancelado') = 1);
-update ag_app_fila set status = 'enviado', enviado_em = now() where tipo = 'cancelado' and ref_id = appag('h1');
+select chk('painel desmarcou de novo: sai um aviso novo (o que foi desfeito continua anulado)',
+  appok('x3') and appn('a1', 'cancelado', 'pendente') = 1 and appn('a1', 'cancelado', 'anulado') = 1
+  and appn('a1', 'cancelado') = 2);
+update ag_app_fila set status = 'enviado', enviado_em = now() where tipo = 'cancelado' and ref_id = appag('h1') and status = 'pendente';
 insert into appr values ('x4', tt('status', jsonb_build_object('id', appag('h1'), 'status', 'confirmado')));
 select chk('painel desfez depois que o aviso saiu: o cliente recebe "Horário confirmado de novo"',
   appok('x4') and appn('a1', 'reativado', 'pendente') = 1 and (appf('a1', 'reativado')).titulo = 'Horário confirmado de novo', appv('x4'));
@@ -211,7 +233,7 @@ select chk('painel remarcou: o cliente recebe "Seu horário mudou" com o novo e 
   jsonb_build_object('r', appv('r1'), 'f', to_jsonb(appf('a1', 'remarcado'))));
 insert into appr values ('cc', to_jsonb(ag_cli_cancelar(appb(), apptok('c1'), appag('h2'))));
 select chk('cliente desmarcou pelo site: não recebe aviso (foi ele que desmarcou)',
-  appok('cc') and appn('a1', 'cancelado') = 1 and appfr('a1', 'cancelado', appag('h2')) is null, appv('cc'));
+  appok('cc') and appn('a1', 'cancelado') = 2 and appfr('a1', 'cancelado', appag('h2')) is null, appv('cc'));
 insert into appr values ('ms', appmarca(1, appdia(2), '14:00', '{"repetir_semanas":1,"repetir_vezes":3}'));
 select chk('painel marcou toda semana: um aviso só ("Repete toda semana")',
   appok('ms') and jsonb_array_length(appv('ms')->'criados') = 3
@@ -225,6 +247,9 @@ select chk('painel desmarcou a série: um aviso só ("Seus 3 horários de ...")'
   appv('xs'));
 
 -- ---------------------------------------------------------------- 3. abriu uma vaga: avisa quem está na fila de espera
+-- o aviso só sai se o site oferece o horário; os dias de teste ficam a uns 40 dias, então o site mostra 90 dias à frente aqui
+create temp table appdias0 as select dias_a_frente from ag_config where barbearia_id = appb();
+update ag_config set dias_a_frente = 90 where barbearia_id = appb();
 insert into ag_fila_espera(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, servico_nome)
 values (appb(), appbarb('Ryan'), 'Cliente App 2', apptel(2), appch(2), appdia(3), 'Corte de cabelo');
 insert into appid select 'f2', id from ag_fila_espera where barbearia_id = appb() and cliente_chave = appch(2);
@@ -234,7 +259,9 @@ insert into appr values ('x5', tt('status', jsonb_build_object('id', appag('h5')
 select chk('vaga: desmarcou com o Ryan no dia que o cliente da fila quer: ele recebe "Abriu um horário!" (sai em 2 minutos)',
   appok('m5') and appok('x5') and appn('b1', 'fila', 'pendente') = 1 and (appf('b1', 'fila')).ref_id = appag('f2')
   and (appf('b1', 'fila')).titulo = 'Abriu um horário!'
-  and (appf('b1', 'fila')).url = '/?vaga=' || appdia(3) || '&prof=' || appbarb('Ryan')
+  and (appf('b1', 'fila')).texto = ag_app_quando(appdia(3), '17:00') || ' com Ryan. Toque para agendar antes que alguém pegue.'
+  and (appf('b1', 'fila')).url = '/?vaga=' || appdia(3) || '&prof=' || appbarb('Ryan') || '&hora=17:00'
+  and (appf('b1', 'fila')).ref_txt = appbarb('Ryan') || '|' || appdia(3) || '|17:00|45|true'
   and (appf('b1', 'fila')).enviar_em > now() + interval '90 seconds'
   and (appf('b1', 'fila')).validade = ((appdia(3) + time '17:00')
         - make_interval(mins => (select antecedencia_min from ag_config where barbearia_id = appb()))) at time zone 'America/Sao_Paulo',
@@ -249,7 +276,7 @@ insert into appid select 'bq', id from ag_bloqueios
 insert into appr values ('dq', tt('desbloquear', jsonb_build_object('id', appag('bq'))));
 select chk('vaga: apagar um bloqueio também avisa a fila',
   appok('bq') and appok('dq') and appn('b1', 'fila') = 2
-  and exists(select 1 from ag_app_fila where tipo = 'fila' and ref_txt like '%|18:00|18:30'),
+  and exists(select 1 from ag_app_fila where tipo = 'fila' and ref_txt like '%|18:00|30|true'),
   jsonb_build_object('bq', appv('bq'), 'dq', appv('dq')));
 insert into appr values ('v3', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), appdia(3), '10:00', '10:45')));
 insert into appr values ('v4', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), appdia(3), '11:00', '11:45')));
@@ -261,6 +288,78 @@ update ag_app_config set avisar_fila = false where barbearia_id = appb();
 insert into appr values ('v6', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), appdia(3), '15:00', '15:45')));
 update ag_app_config set avisar_fila = true where barbearia_id = appb();
 select chk('vaga: com "vaga que abriu" desligado nos Ajustes, não avisa', appnum('v6') = 0);
+-- o serviço que ele pediu precisa caber; o link já leva o horário e o serviço (o número 4 tem 5 celulares; confere no d10)
+insert into ag_fila_espera(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, servico_id, servico_nome)
+values (appb(), appbarb('Ryan'), 'Cliente App 4', apptel(4), appch(4), appdia(5), appserv('Cabelo + Barba'), 'Cabelo + Barba');
+insert into appid select 'fA', id from ag_fila_espera where barbearia_id = appb() and cliente_chave = appch(4) and data = appdia(5);
+insert into appr values ('mA', appmarca(5, appdia(5), '10:45'));
+insert into appr values ('vA1', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), appdia(5), '10:00', '10:45')));
+insert into appr values ('vA2', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), appdia(5), '14:00', '14:45')));
+select chk('vaga: o serviço pedido (1 h) não cabe nos 45 min que abriram: não avisa; à tarde cabe: avisa, com o horário e o serviço no link',
+  appok('mA') and appnum('vA1') = 0 and appnum('vA2') = 5
+  and (appfr('d10', 'fila', appag('fA'))).ref_txt = appbarb('Ryan') || '|' || appdia(5) || '|14:00|60|true'
+  and (appfr('d10', 'fila', appag('fA'))).url
+      = '/?vaga=' || appdia(5) || '&prof=' || appbarb('Ryan') || '&hora=14:00&serv=' || appserv('Cabelo + Barba')
+  and (appfr('d10', 'fila', appag('fA'))).texto
+      = ag_app_quando(appdia(5), '14:00') || ' com Ryan. Toque para agendar antes que alguém pegue.',
+  jsonb_build_object('a1', appv('vA1'), 'a2', appv('vA2'), 'f', to_jsonb(appfr('d10', 'fila', appag('fA')))));
+-- "qualquer dia": o pedido mais velho que os dias que o site mostra não conta mais
+insert into ag_fila_espera(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, servico_nome, criado_em)
+values (appb(), appbarb('Ryan'), 'Cliente App 4', apptel(4), appch(4), null, 'Corte de cabelo', now() - interval '100 days'),
+       (appb(), null, 'Cliente App 4', apptel(4), appch(4), null, 'Corte de cabelo', now());
+insert into appid select 'fB', id from ag_fila_espera
+ where barbearia_id = appb() and cliente_chave = appch(4) and data is null and criado_em < now() - interval '1 day';
+insert into appid select 'fC', id from ag_fila_espera
+ where barbearia_id = appb() and cliente_chave = appch(4) and data is null and criado_em > now() - interval '1 day';
+insert into appr values ('vB', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), appdia(6), '10:00', '10:45')));
+select chk('vaga: pedido "qualquer dia" mais velho que os dias que o site mostra não avisa; o recente avisa',
+  appnum('vB') = 5 and appfr('d10', 'fila', appag('fB')) is null
+  and (appfr('d10', 'fila', appag('fC'))).ref_txt = appbarb('Ryan') || '|' || appdia(6) || '|10:00|45|true', appv('vB'));
+update ag_fila_espera set status = 'resolvido' where id = appag('fC');
+-- profissional que não faz o serviço pedido
+insert into ag_fila_espera(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, servico_id, servico_nome)
+values (appb(), null, 'Cliente App 4', apptel(4), appch(4), appdia(7), appserv('Barba'), 'Barba');
+insert into appid select 'fE', id from ag_fila_espera where barbearia_id = appb() and cliente_chave = appch(4) and data = appdia(7);
+create temp table appbs0 as select * from ag_barbeiro_servico where barbeiro_id = appbarb('Ryan') and servico_id = appserv('Barba');
+delete from ag_barbeiro_servico where barbeiro_id = appbarb('Ryan') and servico_id = appserv('Barba');
+insert into ag_barbeiro_servico(barbeiro_id, servico_id, faz) values (appbarb('Ryan'), appserv('Barba'), false);
+insert into appr values ('vE', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), appdia(7), '10:00', '10:45')));
+delete from ag_barbeiro_servico where barbeiro_id = appbarb('Ryan') and servico_id = appserv('Barba');
+insert into ag_barbeiro_servico select * from appbs0;
+select chk('vaga: profissional que não faz o serviço pedido não avisa', appnum('vE') = 0 and appfr('d10', 'fila', appag('fE')) is null,
+  appv('vE'));
+-- vaga a mais só para avulsos: quem pediu serviço do clube não vê esse horário no site
+insert into ag_fila_espera(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, servico_id, servico_nome)
+values (appb(), appbarb('Ryan'), 'Cliente App 4', apptel(4), appch(4), appdia(9), appserv('Cabelo Clube'), 'Cabelo Clube'),
+       (appb(), appbarb('Ryan'), 'Cliente App 4', apptel(4), appch(4), appdia(9), appserv('Corte de cabelo'), 'Corte de cabelo');
+insert into appid select 'fF', id from ag_fila_espera
+ where barbearia_id = appb() and cliente_chave = appch(4) and data = appdia(9) and servico_id = appserv('Cabelo Clube');
+insert into appid select 'fG', id from ag_fila_espera
+ where barbearia_id = appb() and cliente_chave = appch(4) and data = appdia(9) and servico_id = appserv('Corte de cabelo');
+insert into ag_vagas(barbearia_id, barbeiro_id, data, inicio, fim, visivel, obs)
+values (appb(), appbarb('Ryan'), appdia(9), '19:00', '19:45', 'avulso', 'Teste app');
+insert into appr values ('vF', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), appdia(9), '19:00', '19:45')));
+select chk('vaga: vaga a mais só para avulsos avisa quem pediu serviço avulso, não quem pediu serviço do clube',
+  appfr('d10', 'fila', appag('fF')) is null
+  and (appfr('d10', 'fila', appag('fG'))).ref_txt = appbarb('Ryan') || '|' || appdia(9) || '|19:00|45|true', appv('vF'));
+-- o aviso mostra o horário que o site oferece (no passo da agenda)
+insert into ag_fila_espera(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, servico_nome)
+values (appb(), appbarb('Ryan'), 'Cliente App 4', apptel(4), appch(4), appdia(10), 'Corte de cabelo');
+insert into appid select 'fH', id from ag_fila_espera where barbearia_id = appb() and cliente_chave = appch(4) and data = appdia(10);
+insert into appr values ('vH', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), appdia(10), '10:05', '10:50')));
+select chk('vaga: abriu às 10:05, o site oferece 10:15: o aviso fala de 10:15',
+  (appfr('d10', 'fila', appag('fH'))).ref_txt = appbarb('Ryan') || '|' || appdia(10) || '|10:15|45|true'
+  and (appfr('d10', 'fila', appag('fH'))).texto like ag_app_quando(appdia(10), '10:15') || ' com Ryan.%', appv('vH'));
+-- com os dias à frente de antes (só para esta conferência): dia além do que o site mostra não avisa
+update ag_config c set dias_a_frente = o.dias_a_frente from appdias0 o where c.barbearia_id = appb();
+insert into ag_fila_espera(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, servico_nome)
+values (appb(), appbarb('Ryan'), 'Cliente App 4', apptel(4), appch(4), appdia(11), 'Corte de cabelo');
+insert into appid select 'fD', id from ag_fila_espera where barbearia_id = appb() and cliente_chave = appch(4) and data = appdia(11);
+insert into appr values ('vD', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), appdia(11), '10:00', '10:45')));
+select chk('vaga: dia além do que o site mostra (Dias à frente) não avisa', appnum('vD') = 0 and appfr('d10', 'fila', appag('fD')) is null,
+  appv('vD'));
+update ag_config set dias_a_frente = 90 where barbearia_id = appb();   -- até o lote (seção 5), que confere de novo no site
+update ag_fila_espera set status = 'resolvido' where barbearia_id = appb() and cliente_chave = appch(4);
 
 -- ---------------------------------------------------------------- 4. relógio: lembrete, véspera e mensalidade
 insert into appid values ('l1', appdireto(1, date_trunc('minute', ag_agora()) + interval '110 minutes', now() - interval '1 day'));
@@ -281,7 +380,8 @@ insert into appr values ('t3', ag_app_tick());
 select chk('relógio: lembrete na véspera, na hora escolhida',
   (appv('t3')->>'vespera')::int = 2 and (appf('a1', 'vespera')).titulo = 'Lembrete: amanhã às 15:00'
   and (appf('a1', 'vespera')).ref_id = appag('v1'), jsonb_build_object('t3', appv('t3'), 'f', to_jsonb(appf('a1', 'vespera'))));
-update ag_app_config set vespera = false, vespera_hora = '19:00' where barbearia_id = appb();
+-- a véspera continua ligada (o aviso sai no lote, mais abaixo); só a hora volta para a noite, para não rodar de novo hoje
+update ag_app_config set vespera_hora = '19:00' where barbearia_id = appb();
 -- assinante desde o mês passado (a primeira mensalidade, paga no dia em que entrou); a deste mês vence daqui a 3 dias
 insert into ag_assinantes(barbearia_id, nome, telefone, telefone_chave, plano, status, desde, dia_vencimento, valor, cobranca)
 values (appb(), 'Cliente App 1', apptel(1), appch(1), 'Cabelo', 'ativo', (ag_hoje() + 3 - interval '1 month')::date,
@@ -296,6 +396,7 @@ select chk('relógio: mensalidade do clube 3 dias antes de vencer, com o valor e
   and (appf('a1', 'mens_antes')).titulo = 'Sua mensalidade vence em 3 dias'
   and (appf('a1', 'mens_antes')).texto like 'Plano Cabelo · R$ 79,90 · vence dia ' || to_char(ag_hoje() + 3, 'DD/MM') || '.%'
   and (appf('a1', 'mens_antes')).url = '/?pagar=1' and ag_app_vale(appf('a1', 'mens_antes'))
+  and (appf('a1', 'mens_antes')).validade = (ag_hoje() + time '21:00') at time zone 'America/Sao_Paulo'
   and (select mens_rodou = ag_hoje() from ag_app_config where barbearia_id = appb()),
   jsonb_build_object('t4', appv('t4'), 'f', to_jsonb(appf('a1', 'mens_antes'))));
 insert into appr values ('t5', ag_app_tick());
@@ -324,11 +425,11 @@ select chk('lote: entrega o que ainda vale (endereço, chaves, título, validade
   appv('lt'));
 select chk('lote: o que não vale mais sai da fila (horário mudou, vaga já pega, mensalidade paga, celular desligado)',
   (appfr('a1', 'marcado', appag('h1'))).status = 'anulado' and (appfr('a1', 'reativado', appag('h1'))).status = 'anulado'
-  and (select status from ag_app_fila where tipo = 'fila' and ref_txt like '%|17:00|17:45') = 'anulado'
+  and (select status from ag_app_fila where tipo = 'fila' and ref_txt like '%|17:00|45|true') = 'anulado'
   and (appf('a1', 'mens_antes')).status = 'anulado' and (appf('d1', 'boas_vindas')).status = 'expirado'
   and (appf('a1', 'remarcado')).status = 'enviando' and (appf('a1', 'lembrete')).status = 'enviando'
   and (appf('a1', 'vespera')).status = 'enviando'
-  and (select status from ag_app_fila where tipo = 'fila' and ref_txt like '%|18:00|18:30') = 'enviando',
+  and (select status from ag_app_fila where tipo = 'fila' and ref_txt like '%|18:00|30|true') = 'enviando',
   (select jsonb_object_agg(f.tipo || ':' || f.id, f.status) from ag_app_fila f));
 insert into appr values ('rs', ag_app_resultado(appchave(), jsonb_build_array(
   jsonb_build_object('id', (appf('a1', 'lembrete')).id, 'http', 201),
@@ -352,11 +453,12 @@ select chk('lote: o que ficou preso (a função caiu no meio) volta e sai de nov
   appok('lt2') and jsonb_array_length(appv('lt2')->'itens') = 1
   and (appv('lt2')->'itens'->0->>'id')::bigint = (appf('a1', 'remarcado')).id
   and (appf('a1', 'remarcado')).tentativas = 2 and (appf('a1', 'remarcado')).status = 'enviando', appv('lt2'));
+update ag_config c set dias_a_frente = o.dias_a_frente from appdias0 o where c.barbearia_id = appb();
 
 -- ---------------------------------------------------------------- 6. aviso do dono para os clientes
 insert into appr values ('pv', tt('app_previa', '{"tipo":"aviso","publico":"todos"}'));
-select chk('aviso do dono: a prévia conta os celulares e os clientes que recebem',
-  appok('pv') and (appv('pv')->>'aparelhos')::int
+select chk('aviso do dono: a prévia conta os celulares e os clientes que recebem (no modo Só teste, só os números de teste)',
+  appok('pv') and (appv('pv')->>'so_teste')::boolean and (appv('pv')->>'aparelhos')::int
                   = (select count(*) from ag_app_inscricoes where barbearia_id = appb() and ativo and avisos)
   and (appv('pv')->>'clientes')::int = 3, appv('pv'));
 insert into appr values ('pvc', tt('app_previa', '{"tipo":"aviso","publico":"clube"}'));
@@ -374,6 +476,7 @@ select chk('aviso do dono: recusa título vazio ou longo, texto longo, tipo erra
   appmot('ev1') = 'app_titulo' and appmot('ev2') = 'app_titulo_longo' and appmot('ev3') = 'app_texto_longo'
   and appmot('ev4') = 'dados' and appmot('ev5') = 'app_ninguem' and not exists(select 1 from ag_app_avisos),
   jsonb_build_object('1', appv('ev1'), '2', appv('ev2'), '3', appv('ev3'), '4', appv('ev4'), '5', appv('ev5')));
+update ag_app_config set modo = 'todos' where barbearia_id = appb();
 insert into appr values ('ac1', to_jsonb(appacordou()));
 insert into appr values ('ev6', tt('app_enviar', '{"tipo":"aviso","publico":"todos","titulo":"Natal na Demôi","texto":"Dia 24 fechamos às 17h."}'));
 select chk('aviso do dono: vai para todos os celulares com avisos ligados (na hora, e acorda a função)',
@@ -392,12 +495,39 @@ select chk('aviso do dono: no máximo 2 por dia (o terceiro é recusado)',
 insert into appr values ('ev9', tt('app_enviar', '{"tipo":"aviso","titulo":"Teste","texto":"Só para os números de teste","so_teste":true}'));
 select chk('aviso do dono: "só para os números de teste" não conta no limite do dia',
   appok('ev9') and (select so_teste from ag_app_avisos where id = (appv('ev9')->>'id')::bigint), appv('ev9'));
+-- no modo "todos", o número 3 (que não é de teste) liga as notificações; depois o dono volta para "Só teste"
+insert into appr values ('i3', to_jsonb(appinsc('c3', 'x3')));
+insert into appr values ('st', tt('app_salvar', '{"modo":"teste"}'));
+select chk('Só teste de novo: o que estava na fila para quem não é número de teste não sai mais',
+  appok('i3') and appok('st') and (appi('x3')).ativo and appn('x3', 'boas_vindas', 'pendente') = 0
+  and (appf('x3', 'boas_vindas')).status = 'anulado' and (appf('x3', 'boas_vindas')).erro = 'desligado',
+  jsonb_build_object('i3', appv('i3'), 'st', appv('st'), 'f', to_jsonb(appf('x3', 'boas_vindas'))));
+insert into appr values ('ev10', tt('app_enviar', '{"tipo":"aviso","titulo":"Só teste","texto":"Sem marcar a caixa"}'));
+select chk('aviso do dono no modo Só teste: sai só para os números de teste (mesmo sem marcar a caixa) e não conta no limite',
+  appok('ev10') and (select so_teste from ag_app_avisos where id = (appv('ev10')->>'id')::bigint)
+  and (appv('ev10')->>'aparelhos')::int = (appv('ev6')->>'aparelhos')::int
+  and not exists(select 1 from ag_app_fila where aviso_id = (appv('ev10')->>'id')::bigint and inscricao_id = (appi('x3')).id),
+  appv('ev10'));
+-- a função entrega e devolve o resultado: o histórico conta os enviados e as falhas de cada aviso
+insert into appr values ('lt3', ag_app_lote(appchave(), 500));
+insert into appr values ('rs3', ag_app_resultado(appchave(), jsonb_build_array(
+  jsonb_build_object('id', (select id from ag_app_fila where aviso_id = (appv('ev6')->>'id')::bigint
+                              and inscricao_id = (appi('b1')).id), 'http', 201),
+  jsonb_build_object('id', (select id from ag_app_fila where aviso_id = (appv('ev6')->>'id')::bigint
+                              and inscricao_id = (appi('d7')).id), 'http', 410, 'erro', 'Gone'))));
+select chk('histórico: o aviso do dono conta 1 enviado e 1 falha (o celular que saiu do ar)',
+  appok('lt3') and appok('rs3')
+  and (select enviados = 1 and falhas = 1 from ag_app_avisos where id = (appv('ev6')->>'id')::bigint) and not (appi('d7')).ativo,
+  jsonb_build_object('rs3', appv('rs3'), 'v', (select to_jsonb(v) from ag_app_avisos v where id = (appv('ev6')->>'id')::bigint)));
 insert into appr values ('cfg1', tt('app'));
-select chk('painel: mostra clientes e celulares, os avisos de hoje e o histórico (com enviados e pendentes)',
-  appok('cfg1') and (appv('cfg1')#>>'{contagem,clientes}')::int = 3 and (appv('cfg1')#>>'{contagem,clube}')::int = 1
-  and (appv('cfg1')#>>'{contagem,avulsos}')::int = 2 and (appv('cfg1')->>'avisos_hoje')::int = 2
-  and jsonb_array_length(appv('cfg1')->'historico') = 3 and (appv('cfg1')->'historico'->0->>'pendentes')::int > 0
-  and (appv('cfg1')#>>'{semana,enviados}')::int >= 1 and (appv('cfg1')->>'pronto')::boolean, appv('cfg1'));
+select chk('painel: mostra clientes e celulares, os avisos de hoje e o histórico (com enviados, falhas e pendentes)',
+  appok('cfg1') and (appv('cfg1')#>>'{contagem,clientes}')::int = 4 and (appv('cfg1')#>>'{contagem,clube}')::int = 1
+  and (appv('cfg1')#>>'{contagem,avulsos}')::int = 3 and (appv('cfg1')->>'avisos_hoje')::int = 2
+  and jsonb_array_length(appv('cfg1')->'historico') = 4
+  and exists(select 1 from jsonb_array_elements(appv('cfg1')->'historico') h
+              where (h->>'id')::bigint = (appv('ev6')->>'id')::bigint and (h->>'enviados')::int = 1 and (h->>'falhas')::int = 1
+                and (h->>'pendentes')::int > 0)
+  and (appv('cfg1')#>>'{semana,enviados}')::int >= 2 and (appv('cfg1')->>'pronto')::boolean, appv('cfg1'));
 select chk('permissões: quem tem Configurações vê e muda o app do cliente; mandar aviso para os clientes é só do dono',
   ag_adm_permite_extra(appb(), '{"papel":"equipe","perms":{"config":true}}', 'app', '{}')
   and ag_adm_permite_extra(appb(), '{"papel":"equipe","perms":{"config":true}}', 'app_salvar', '{}')
@@ -422,8 +552,148 @@ update ag_app_config set modo = 'teste' where barbearia_id = appb();
 -- ---------------------------------------------------------------- 8. "Sair deste aparelho" desliga as notificações desse login
 insert into appr values ('sair', to_jsonb(ag_cli_sair(appb(), apptok('c1'))));
 select chk('sair: o login de Meus horários acaba e as notificações que ele ligou param (as de outro login ficam)',
-  appok('sair') and (appi('a1')).id is null and (appi('a2')).id is null and (appi('b1')).id is not null
+  appok('sair') and not (appi('a1')).ativo and (appi('a1')).sessao_id is null and (appi('a1')).p256dh = ''
+  and not exists(select 1 from ag_app_fila where inscricao_id = (appi('a1')).id and status = 'pendente')
+  and (appi('b1')).ativo
   and (select revogado_em is not null from ag_cli_sessoes where hash = ag_cli_hash(apptok('c1'))), appv('sair'));
+
+-- ---------------------------------------------------------------- 10. o que a revisão pediu (o número 2 tem só o celular b1 agora)
+create or replace function appqtd(p_ref uuid, p_tipo text, p_status text) returns int language sql as
+$$ select count(*)::int from ag_app_fila where ref_id = p_ref and tipo = p_tipo and (p_status is null or status = p_status) $$;
+create or replace function appmove(p_id uuid, p_dia date, p_ini text) returns jsonb language sql as
+$$ select tt('remarcar', jsonb_build_object('id', p_id, 'barbeiro_id', appbarb('Ryan'), 'data', p_dia, 'inicio', p_ini)) $$;
+-- o que foi desligado depois não sai mais (celular, chave de cada aviso, lista de teste, app inteiro)
+insert into appr values ('n1', appmarca(2, appdia(15), '09:00'));
+insert into appr values ('n1p', to_jsonb(ag_app_preferencias(appb(), appep('b1'), false)));
+select chk('o cliente desligou os avisos neste celular: o que estava na fila para ele não sai mais',
+  appok('n1') and appok('n1p') and (appfr('b1', 'marcado', appcriado('n1'))).status = 'anulado'
+  and (appfr('b1', 'marcado', appcriado('n1'))).erro = 'desligado', to_jsonb(appfr('b1', 'marcado', appcriado('n1'))));
+insert into appr values ('n1q', to_jsonb(ag_app_preferencias(appb(), appep('b1'), true)));
+insert into appr values ('n2', appmarca(2, appdia(15), '10:00'));
+insert into appr values ('n2s', tt('app_salvar', '{"avisar_marcado":false}'));
+select chk('o dono desligou "Horário marcado" nos Ajustes: o que estava na fila não sai mais',
+  appok('n1q') and appok('n2') and appok('n2s') and (appfr('b1', 'marcado', appcriado('n2'))).status = 'anulado',
+  to_jsonb(appfr('b1', 'marcado', appcriado('n2'))));
+insert into appr values ('n2t', tt('app_salvar', '{"avisar_marcado":true}'));
+insert into appr values ('n3', appmarca(2, appdia(15), '11:00'));
+insert into appr values ('n3s', tt('app_salvar', jsonb_build_object('teste_telefones', jsonb_build_array(apptel(1), apptel(4)))));
+select chk('o dono tirou o número da lista de teste: o que estava na fila para ele não sai mais',
+  appok('n2t') and appok('n3') and appok('n3s') and (appfr('b1', 'marcado', appcriado('n3'))).status = 'anulado',
+  to_jsonb(appfr('b1', 'marcado', appcriado('n3'))));
+insert into appr values ('n3t', tt('app_salvar', jsonb_build_object('teste_telefones', jsonb_build_array(apptel(1), apptel(2), apptel(4)))));
+insert into appr values ('n4', appmarca(2, appdia(15), '14:00'));
+insert into appr values ('n4s', tt('app_salvar', '{"modo":"desligado"}'));
+select chk('o dono desligou o app do cliente: o que estava na fila não sai mais',
+  appok('n3t') and appok('n4') and appok('n4s') and (appfr('b1', 'marcado', appcriado('n4'))).status = 'anulado',
+  to_jsonb(appfr('b1', 'marcado', appcriado('n4'))));
+insert into appr values ('n4t', tt('app_salvar', '{"modo":"teste"}'));
+insert into appr values ('n5', appmarca(2, appdia(15), '15:00'));
+update ag_app_config set avisar_marcado = false where barbearia_id = appb();   -- mudou sem passar pelos Ajustes do painel
+update ag_app_fila set enviar_em = now() where status = 'pendente';
+insert into appr values ('n5l', ag_app_lote(appchave(), 500));
+update ag_app_config set avisar_marcado = true where barbearia_id = appb();
+select chk('na hora de sair, confere os Ajustes de novo: o aviso que foi desligado não é entregue',
+  appok('n4t') and appok('n5') and appok('n5l') and (appfr('b1', 'marcado', appcriado('n5'))).status = 'anulado'
+  and not exists(select 1 from jsonb_array_elements(appv('n5l')->'itens') x
+                  where (x->>'id')::bigint = (appfr('b1', 'marcado', appcriado('n5'))).id), appv('n5l'));
+-- desmarcar e desfazer várias vezes
+insert into appr values ('k1', appmarca(2, appdia(11), '09:00'));
+insert into appid values ('k1', appcriado('k1'));
+insert into appr values ('k1x', tt('status', jsonb_build_object('id', appag('k1'), 'status', 'cancelado')));
+update ag_app_fila set status = 'enviado', enviado_em = now() where ref_id = appag('k1') and tipo = 'cancelado' and status = 'pendente';
+insert into appr values ('k1d', tt('status', jsonb_build_object('id', appag('k1'), 'status', 'confirmado')));
+update ag_app_fila set status = 'enviado', enviado_em = now() where ref_id = appag('k1') and tipo = 'reativado' and status = 'pendente';
+insert into appr values ('k1x2', tt('status', jsonb_build_object('id', appag('k1'), 'status', 'cancelado')));
+select chk('desmarcou, desfez e desmarcou de novo (os avisos já tinham saído): sai um "desmarcado" novo',
+  appok('k1x') and appok('k1d') and appok('k1x2')
+  and appqtd(appag('k1'), 'cancelado', 'enviado') = 1 and appqtd(appag('k1'), 'cancelado', 'pendente') = 1
+  and appqtd(appag('k1'), 'reativado', 'enviado') = 1,
+  (select jsonb_agg(jsonb_build_object('t', tipo, 's', status) order by id) from ag_app_fila where ref_id = appag('k1')));
+insert into appr values ('k1d2', tt('status', jsonb_build_object('id', appag('k1'), 'status', 'confirmado')));
+select chk('desfez de novo antes do aviso sair: o "desmarcado" não sai e não manda outro "confirmado de novo" (o último que chegou já dizia isso)',
+  appok('k1d2') and appqtd(appag('k1'), 'cancelado', 'pendente') = 0 and appqtd(appag('k1'), 'cancelado', 'anulado') = 1
+  and appqtd(appag('k1'), 'reativado', null) = 1,
+  (select jsonb_agg(jsonb_build_object('t', tipo, 's', status) order by id) from ag_app_fila where ref_id = appag('k1')));
+-- remarcar várias vezes: o "Antes era" é o horário que o cliente conhece
+insert into appr values ('k2', appmarca(2, appdia(12), '09:00'));
+insert into appid values ('k2', appcriado('k2'));
+insert into appr values ('k2a', appmove(appag('k2'), appdia(12), '10:00'));
+insert into appr values ('k2b', appmove(appag('k2'), appdia(12), '11:00'));
+select chk('remarcou duas vezes antes do aviso sair: um aviso só, com o horário que o cliente conhecia ("Antes era 09:00")',
+  appok('k2a') and appok('k2b') and appqtd(appag('k2'), 'remarcado', 'pendente') = 1
+  and appqtd(appag('k2'), 'remarcado', 'anulado') = 1
+  and (appfr('b1', 'remarcado', appag('k2'))).texto
+      = 'Agora é ' || ag_app_quando(appdia(12), '11:00') || ' com Ryan. Antes era 09:00.',
+  to_jsonb(appfr('b1', 'remarcado', appag('k2'))));
+insert into appr values ('k2c', appmove(appag('k2'), appdia(12), '09:00'));
+select chk('voltou para o horário que o cliente conhece antes do aviso sair: não manda nada',
+  appok('k2c') and appqtd(appag('k2'), 'remarcado', 'pendente') = 0);
+insert into appr values ('k2d', appmove(appag('k2'), appdia(12), '10:00'));
+update ag_app_fila set status = 'enviado', enviado_em = now() where ref_id = appag('k2') and tipo = 'remarcado' and status = 'pendente';
+insert into appr values ('k2e', appmove(appag('k2'), appdia(12), '09:00'));
+update ag_app_fila set status = 'enviado', enviado_em = now() where ref_id = appag('k2') and tipo = 'remarcado' and status = 'pendente';
+insert into appr values ('k2f', appmove(appag('k2'), appdia(12), '10:00'));
+select chk('remarcou de A para B, de volta para A e para B de novo (cada aviso já tinha saído): cada mudança sai',
+  appok('k2d') and appok('k2e') and appok('k2f') and appqtd(appag('k2'), 'remarcado', 'enviado') = 2
+  and (appfr('b1', 'remarcado', appag('k2'))).status = 'pendente'
+  and (appfr('b1', 'remarcado', appag('k2'))).texto
+      = 'Agora é ' || ag_app_quando(appdia(12), '10:00') || ' com Ryan. Antes era 09:00.',
+  to_jsonb(appfr('b1', 'remarcado', appag('k2'))));
+insert into appr values ('k3', appmarca(2, appdia(13), '09:00'));
+insert into appid values ('k3', appcriado('k3'));
+insert into appr values ('k3a', appmove(appag('k3'), appdia(13), '10:00'));
+insert into appr values ('k3x', tt('status', jsonb_build_object('id', appag('k3'), 'status', 'cancelado')));
+select chk('remarcou e desmarcou antes do aviso de mudança sair: a mudança não sai e o "desmarcado" fala do horário que o cliente conhecia',
+  appok('k3a') and appok('k3x') and (appfr('b1', 'remarcado', appag('k3'))).status = 'anulado'
+  and (appfr('b1', 'cancelado', appag('k3'))).texto
+      = 'Seu horário de ' || ag_app_quando(appdia(13), '09:00') || ' com Ryan foi desmarcado. Toque para marcar outro.',
+  to_jsonb(appfr('b1', 'cancelado', appag('k3'))));
+insert into appr values ('k4', appmarca(2, appdia(14), '09:00', '{"repetir_semanas":2,"repetir_vezes":3}'));
+select chk('painel marcou a cada 2 semanas: um aviso só ("Repete a cada 2 semanas")',
+  appok('k4') and jsonb_array_length(appv('k4')->'criados') = 3
+  and (select count(*) from ag_app_fila f join ag_app_inscricoes i on i.id = f.inscricao_id
+        where i.endpoint = appep('b1') and f.tipo = 'marcado' and f.texto like '%Repete a cada 2 semanas.') = 1, appv('k4'));
+-- o site refazendo a inscrição sozinho guarda as escolhas
+insert into appr values ('f1', to_jsonb(ag_app_preferencias(appb(), appep('b1'), true, true)));
+create temp table appb1 as select promo_em from ag_app_inscricoes where endpoint = appep('b1');
+insert into appr values ('bvb1', to_jsonb(appn('b1', 'boas_vindas')));
+insert into appr values ('f2s', to_jsonb(appinsc_s('c2', 'b1')));
+select chk('o site refazendo sozinho no mesmo celular: guarda avisos, promoções e a data do aceite, sem "Notificações ligadas"',
+  appok('f1') and appok('f2s') and (appi('b1')).avisos and (appi('b1')).promo
+  and (appi('b1')).promo_em = (select promo_em from appb1) and appn('b1', 'boas_vindas') = appnum('bvb1'), appv('f2s'));
+insert into appr values ('f3s', to_jsonb(appinsc_s('c2', 'b1r')));   -- o navegador trocou o endereço de push
+select chk('o site refazendo sozinho num endereço novo do mesmo login: leva as escolhas, desliga o endereço antigo e não manda "ligadas"',
+  appok('f3s') and (appi('b1r')).ativo and (appi('b1r')).avisos and (appi('b1r')).promo
+  and (appi('b1r')).promo_em = (select promo_em from appb1)
+  and not (appi('b1')).ativo and appn('b1r', 'boas_vindas') = 0, appv('f3s'));
+insert into appr values ('f4', to_jsonb(appinsc('c2', 'b1r', true)));
+select chk('tocou em Ativar de novo com as promoções marcadas: a data do aceite não muda e não manda outro "ligadas"',
+  appok('f4') and (appi('b1r')).promo and (appi('b1r')).promo_em = (select promo_em from appb1)
+  and appn('b1r', 'boas_vindas') = 0, appv('f4'));
+-- desligar não abre vaga no limite; ligar de novo no mesmo celular funciona
+insert into appr values ('g1', to_jsonb(ag_app_remover(appb(), appep('d9'))));
+insert into appr values ('g2', to_jsonb(appinsc_novo(4, 'd12')));
+select chk('desligar um celular não abre vaga no limite de 10 celulares novos por hora',
+  appok('g1') and not (appi('d9')).ativo and appmot('g2') = 'limite' and (appi('d12')).id is null, appv('g2'));
+insert into appr values ('g3', to_jsonb(appinsc('n:d9', 'd9')));
+select chk('ligar de novo no celular que foi desligado funciona (mesmo com o limite cheio)',
+  appok('g3') and (appi('d9')).ativo and (appi('d9')).p256dh = appkey('d9'), appv('g3'));
+-- outro número entra no mesmo celular
+insert into appr values ('h5', appmarca(4, appdia(16), '09:00'));
+insert into appr values ('h6', to_jsonb(appinsc_novo(2, 'd10')));   -- o número 2 entra no celular d10 (era do número 4)
+select chk('outro número entrou no celular: o que ia sair para o número de antes não sai mais (nos outros celulares dele sai)',
+  appok('h5') and appok('h6') and (appi('d10')).chave = appch(2)
+  and (appfr('d10', 'marcado', appcriado('h5'))).status = 'anulado'
+  and (appfr('d10', 'marcado', appcriado('h5'))).erro = 'outro número'
+  and (appfr('d8', 'marcado', appcriado('h5'))).status = 'pendente', appv('h6'));
+-- lembrete fora da madrugada
+select chk('lembrete que cairia de madrugada vai para as 08:00, ou para as 20:00 da véspera quando 08:00 fica perto demais',
+  ag_app_hora_lembrete('2027-01-11 15:00', 120) = '2027-01-11 13:00'
+  and ag_app_hora_lembrete('2027-01-11 10:00', 120) = '2027-01-11 08:00'
+  and ag_app_hora_lembrete('2027-01-11 09:00', 120) = '2027-01-11 08:00'
+  and ag_app_hora_lembrete('2027-01-11 08:20', 120) = '2027-01-10 20:00'
+  and ag_app_hora_lembrete('2027-01-11 22:30', 60) = '2027-01-11 20:00'
+  and ag_app_hora_lembrete('2027-01-11 15:00', 0) is null);
 
 -- ---------------------------------------------------------------- 9. segurança
 set role anon;
@@ -487,6 +757,7 @@ delete from ag_agendamento_servicos where agendamento_id in
 delete from ag_agendamentos where barbearia_id = appb() and cliente_chave in (select ch from app_ch);
 delete from ag_clientes where barbearia_id = appb() and chave in (select ch from app_ch);
 delete from ag_bloqueios where barbearia_id = appb() and motivo = 'Teste app';
+delete from ag_vagas where barbearia_id = appb() and obs = 'Teste app';
 delete from ag_app_config;
 insert into ag_app_config select * from appcfg0;
 update ag_push_sistema set vapid_publica = (select vapid_publica from appsis0) where id = 1;
@@ -496,6 +767,9 @@ select chk('limpeza: nada dos clientes de mentira ficou e o app do cliente volto
   and not exists(select 1 from ag_agendamentos where barbearia_id = appb() and cliente_chave in (select ch from app_ch))
   and not exists(select 1 from ag_assinantes where barbearia_id = appb() and telefone_chave in (select ch from app_ch))
   and not exists(select 1 from ag_cli_sessoes where barbearia_id = appb() and chave in (select ch from app_ch))
+  and not exists(select 1 from ag_vagas where barbearia_id = appb() and obs = 'Teste app')
+  and not exists(select 1 from ag_barbeiro_servico where barbeiro_id = appbarb('Ryan') and servico_id = appserv('Barba') and not faz)
+  and (select c.dias_a_frente = o.dias_a_frente from ag_config c, appdias0 o where c.barbearia_id = appb())
   and (select modo = 'desligado' from ag_app_config where barbearia_id = appb()));
 
 select case when ok then 'PASS' else 'FAIL' end || ' ' || label || coalesce(case when not ok then '  => '||info end,'') from res order by n;
