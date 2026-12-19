@@ -524,6 +524,7 @@
     font-size:18px;font-weight:700;letter-spacing:.03em;font-variant-numeric:tabular-nums;box-shadow:inset 0 2px 6px rgba(0,0,0,.35)}
   .eu-num svg{width:21px;height:21px;flex:0 0 auto;color:#25D366}
   .cartao .eu-troca{margin:2px 0 0;padding:12px 0 2px;text-align:left}
+  .cartao .eu-sair{padding:10px 0 4px;font-size:12.5px;color:var(--txt3)}
 
   /* ---------- app do cliente: convite para instalar e avisos no celular ---------- */
   .app-inst{margin:14px 0 0}
@@ -633,13 +634,15 @@
           <label class="lbl" for="tel">Seu WhatsApp</label>
           <div class="campo-tel"><svg aria-hidden="true"><use href="#i-wa"/></svg><input id="tel" type="tel" inputmode="numeric" placeholder="(35) 99999-9999" autocomplete="tel" /></div>
           <label class="lembrar"><input type="checkbox" id="lembrar" checked /><span>Lembrar neste celular</span></label>
+          <button type="button" class="link eu-troca" id="euVolta" hidden></button>
         </div>
         <!-- número lembrado neste celular: no lugar do campo -->
         <div id="euBox" hidden>
           <h2 id="euTitulo">Olá!</h2>
           <p class="eu-sub" id="euSub">Que bom te ver de novo.</p>
           <div class="eu-num"><svg aria-hidden="true"><use href="#i-wa"/></svg><span id="euNum"></span></div>
-          <button type="button" class="link eu-troca" id="euTroca">Não é você? Usar outro número</button>
+          <button type="button" class="link eu-troca" id="euTroca">Marcar com outro número</button>
+          <button type="button" class="link eu-troca eu-sair" id="euSair">Não é você? Sair deste celular</button>
         </div>
         <div class="err" id="telErr"></div>
         <button type="button" class="cli-entrada" id="cliEntrada" hidden><svg aria-hidden="true"><use href="#i-cal"/></svg><span>Já tem horário marcado?<b>Ver, remarcar ou desmarcar</b></span><svg class="seta" aria-hidden="true"><use href="#i-seta"/></svg></button>
@@ -936,7 +939,7 @@ function precoDe(b,s){ const p=precoCheio(b,s); return (S.desconto&&s&&!s.is_clu
 function trabalha(b,dow){ const t=b&&HOR[b.id]; return (t&&t.size)? t.has(dow) : dow!==0; }
 function barbeirosDoServico(){ return BARBEIROS.filter(b=>faz(b,S.servico)&&faz(b,S.adicional)); }
 let tela='scrTel', carregou=false, enviando=false;
-let VAGA=null;   // aviso de horário livre da fila (?vaga=AAAA-MM-DD&prof=…): abre esse dia com esse profissional
+let VAGA=null;   // aviso de horário livre da fila (?vaga=AAAA-MM-DD&prof=…&hora=HH:MM&serv=…): abre esse dia com esse profissional, o serviço pedido e o horário
 // carrossel dos extras: laco = dá a volta (lista repetida); set = largura de uma lista; pos = posição (com fração);
 // meu = onde o próprio carrossel deixou a rolagem; toque = último toque ou arrasto do cliente
 const CAR={visivel:false,laco:false,set:0,pos:0,meu:-1,raf:0,ult:0,toque:0,dentro:false,dedo:false,foco:false,chave:null,semClique:0,arr:null};
@@ -1062,6 +1065,9 @@ $('#tel').addEventListener('keydown',e=>{ if(e.key==='Enter' && tela==='scrTel' 
    O banco confere o número de novo a cada agendamento, igual a quando o cliente digita. */
 const EU_KEY='demoi_eu', EU_OFF='demoi_lembrar', EU_DIAS=180;
 const EU={on:false,tel:'',nome:''};
+// "Marcar com outro número" (o filho, um amigo): vale só nesta visita. O número lembrado, Meus horários e os
+// avisos deste celular continuam como estão. Para trocar de vez: "Não é você? Sair deste celular".
+let OUTRO=false;
 function lembrarLigado(){ try{ return localStorage.getItem(EU_OFF)!=='0'; }catch(e){ return false; } }
 function nomeLimpo(s){ return String(s||'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,80); }
 function euLer(){
@@ -1077,21 +1083,25 @@ function euCarregar(){ const x=lembrarLigado()? euLer() : null; EU.on=!!x; EU.te
 function lembrarEu(tel,nome){
   if(!lembrarLigado()) return;
   tel=soDigitos(tel); if(tel.length<10||tel.length>11) return;
+  if(OUTRO&&EU.on&&tel!==EU.tel) return;   // marcando com outro número: esse não fica lembrado (o do celular continua)
   nome=nomeLimpo(nome);
   const ant=euLer();
   // o banco devolve só o primeiro nome do assinante: o nome completo que já estava guardado continua
   if(ant&&ant.tel===tel&&ant.nome&&(!nome||(nome.indexOf(' ')<0&&ant.nome.split(' ')[0].toLowerCase()===nome.toLowerCase()))) nome=ant.nome;
   try{ localStorage.setItem(EU_KEY,JSON.stringify({v:1,tel,nome,t:Date.now()})); }catch(e){ return; }
-  EU.on=true; EU.tel=tel; EU.nome=nome;
+  EU.on=true; EU.tel=tel; EU.nome=nome; OUTRO=false;
 }
 function esquecerEu(){ try{ localStorage.removeItem(EU_KEY); }catch(e){} EU.on=false; EU.tel=''; EU.nome=''; }
 // o número lembrado é o da tela: no lugar do campo, aparece "Olá, Fulano!"
-function modoEu(){ return EU.on&&EU.tel===soDigitos(S.tel); }
+function modoEu(){ return !OUTRO&&EU.on&&EU.tel===soDigitos(S.tel); }
 function nomeLembrado(){ return modoEu()? EU.nome : ''; }
 function telOculto(d){ d=soDigitos(d); return d.length<10? '' : '('+d.slice(0,2)+') '+(d.length===11?'•••••':'••••')+'-'+d.slice(-4); }
 function montarEu(){
   const on=modoEu();
   $('#euBox').hidden=!on; $('#telBox').hidden=on;
+  const outro=OUTRO&&EU.on, v=$('#euVolta');
+  $('#lembrar').closest('.lembrar').hidden=outro;   // o outro número não fica lembrado
+  v.hidden=!outro; if(outro) v.textContent='Voltar para o número lembrado: '+telOculto(EU.tel);
   if(!on) return;
   const p=EU.nome.split(' ')[0];
   $('#euTitulo').textContent=p? 'Olá, '+p+'!' : 'Olá!';
@@ -1104,19 +1114,38 @@ $('#lembrar').addEventListener('change',e=>{
   if(!e.target.checked) esquecerEu();
 });
 $('#euTroca').addEventListener('click',()=>{
-  esquecerTudo(); render();
+  OUTRO=true; S.tel=''; S.nome='';
+  ['#tel','#nome','#filaNome','#asNome','#asTel'].forEach(s=>{ const el=$(s); if(el) el.value=''; });
+  $('#telErr').textContent='';
+  render();
   setTimeout(()=>{ try{ $('#tel').focus(); }catch(e){} },40);
 });
-// "Não é você?" e "Sair deste aparelho": tira deste celular o número, o nome, Meus horários e os avisos
+$('#euVolta').addEventListener('click',()=>{
+  OUTRO=false; S.tel=mascara(EU.tel); S.nome=''; $('#tel').value=S.tel; $('#telErr').textContent='';
+  render();
+  setTimeout(()=>{ try{ $('#btn').focus(); }catch(e){} },40);
+});
+// "Não é você?": quem está com o celular não é o dono do número lembrado. Sai de tudo neste celular,
+// com uma pergunta antes quando também tira o acesso a Meus horários ou os avisos
+$('#euSair').addEventListener('click',()=>{
+  const sair=()=>{ esquecerTudo(); render(); setTimeout(()=>{ try{ $('#tel').focus(); }catch(e){} },40); };
+  const area=!!CLI.token, av=avisosLigadosAqui();
+  if(!area&&!av) return sair();
+  const oq=[area&&'sai de Meus horários', av&&'para de receber os avisos da barbearia'].filter(Boolean).join(' e ');
+  popup({icone:'info',titulo:'Sair deste celular?',
+    html:'Este celular esquece o número <b style="white-space:nowrap">'+esc(telOculto(EU.tel))+'</b>, '+oq+'.',
+    botoes:[{t:'Sair deste celular',fn:sair},{t:'Cancelar',sec:true}]});
+});
+// "Sair deste celular" e "Sair deste aparelho": tira deste celular o número, o nome, Meus horários e os avisos
 function esquecerTudo(){
-  esquecerEu();
+  esquecerEu(); OUTRO=false;
   S.tel=''; S.nome=''; VAGA=null;
   ['#tel','#nome','#filaNome','#asNome','#asTel','#ceTel'].forEach(s=>{ const el=$(s); if(el) el.value=''; });
   $('#telErr').textContent='';
   const t=CLI.token;
   cliTokenSalvar(null); CLI.d=null; CLI.aviso=null; CLI.destaque=null; CLI.confirmar=null; montarEntrada();
   if(t) rpc('ag_cli_sair',{p_barbearia:BARBEARIA,p_token:t}).catch(()=>{});
-  APP.msg=null;
+  APP.msg=null; APP.promoQuer=false;
   appDesligarAqui().then(()=>appEstado());
 }
 
@@ -1309,7 +1338,11 @@ function montarServicos(){
     $('#servPagar').onclick=()=>{ montarMensal(); go('scrMensal'); };
   }
   if(S.credito) $('#saud').insertAdjacentHTML('beforeend','<div class="pagnota cred"><div class="tx"><b>Você tem '+money(S.credito.saldo)+' de crédito</b><br>Vale até '+diaVenc(S.credito.expira_em)+'. Ele entra sozinho no valor do seu próximo horário.</div></div>');
-  if(VAGA) $('#saud').insertAdjacentHTML('beforeend','<div class="pmnota"><svg><use href="#i-clock"/></svg><div>Você veio pelo aviso de <b>horário livre '+esc(diaTxt(VAGA.data))+'</b>. Escolha o serviço e a gente já abre esse dia.</div></div>');
+  // aviso de horário livre: já vem com o serviço que o cliente pediu na fila (se ele pode marcar esse serviço por aqui)
+  if(VAGA&&VAGA.serv){ const v=!S.servico&&SERVICOS.find(x=>x.id===VAGA.serv&&!x.is_adicional&&servicoVisivel(x)); if(v){ S.servico=v; VAGA.pedido=v.id; } VAGA.serv=null; }
+  if(VAGA){ const ped=!!(VAGA.pedido&&S.servico&&S.servico.id===VAGA.pedido);
+    $('#saud').insertAdjacentHTML('beforeend','<div class="pmnota"><svg><use href="#i-clock"/></svg><div>Você veio pelo aviso de <b>horário livre '+esc(diaTxt(VAGA.data))+(VAGA.hora?' às '+esc(VAGA.hora):'')+'</b>. '
+      +(ped? 'O serviço que você pediu já está escolhido.' : 'Escolha o serviço e a gente já abre esse dia.')+'</div></div>'); }
   $('#servTitulo').textContent = S.assinante? primeiro : 'Escolha o serviço';
   $('#servSub').textContent = S.assinante
     ? 'Escolha seu serviço do Clube. Se quiser, adicione um extra abaixo.'
@@ -1549,6 +1582,7 @@ let horReq=0;
 async function carregarHorarios(auto,ini){
   const wrap=$('#horWrap');          // container fixo (nunca some do DOM)
   const my=++horReq;                 // ignora respostas de cliques antigos
+  const hp=S.horaPref; S.horaPref=null;
   wrap.innerHTML='<div class="spin"></div>';
   try{
     const slots=await rpc('ag_horarios_site',{p_barbearia:BARBEARIA,p_barbeiro:S.barbeiro.id,p_data:S.data,p_duracao:dur(),p_avulso:!(S.servico&&S.servico.is_clube)});
@@ -1577,6 +1611,7 @@ async function carregarHorarios(auto,ini){
     wrap.innerHTML=nota+'<div class="horarios" id="horarios"></div>'
       + (CFG.fila_ativa!==false? '<button class="link" id="irFila2" style="margin-top:14px">Não achou o horário que queria? Entre na fila de espera</button>':'');
     const f2=$('#irFila2'); if(f2) f2.onclick=()=>{ prepararFila(); go('scrFila'); };
+    if(hp&&hp.data===S.data&&!S.hora&&arr.includes(hp.hora)) S.hora=hp.hora;
     const grid=$('#horarios');
     grid.innerHTML=arr.map(hh=>'<button class="hr'+(S.hora===hh?' sel':'')+(parte&&pms.includes(hh)?' pm':'')+'" data-h="'+hh+'"'+(parte&&pms.includes(hh)?' aria-label="'+hh+', com promoção"':'')+'>'+hh+'</button>').join('');
     grid.addEventListener('click',e=>{
@@ -1585,6 +1620,7 @@ async function carregarHorarios(auto,ini){
       grid.querySelectorAll('.hr').forEach(x=>x.classList.toggle('sel', x.dataset.h===S.hora));
       render();
     });
+    if(S.hora&&tela==='scrHorario') render();   // horário do aviso já marcado: libera o Continuar
   }catch(e){
     if(my!==horReq) return;
     wrap.innerHTML='<div class="empty">Não consegui carregar os horários agora. Toque no dia de novo.</div>';
@@ -2245,7 +2281,7 @@ async function remarcar(){
 
 /* ---------- navegação ---------- */
 function reiniciar(){
-  S.servico=null;S.adicional=null;S.barbeiro=null;S.data=null;S.hora=null;S.carFechado=false;VAGA=null;
+  S.servico=null;S.adicional=null;S.barbeiro=null;S.data=null;S.hora=null;S.horaPref=null;S.carFechado=false;VAGA=null;
   if(!S.assinante) S.nome='';
   go('scrServico');
 }
@@ -2259,6 +2295,7 @@ $('#btn').addEventListener('click',()=>{
       const quer=S.diaPref||vg;
       const pref=quer&&document.querySelector('#dias .dia[data-d="'+quer+'"]');
       const first=pref||document.querySelector('#dias .dia');
+      S.horaPref=(vg&&!S.diaPref&&pref&&VAGA.hora)? {data:vg,hora:VAGA.hora} : null;   // e o horário do aviso já marcado, se ainda estiver livre
       S.diaPref=null; VAGA=null;
       if(first){ S.data=first.dataset.d; S.hora=null; montarDias(); }
       $('#horWrap').innerHTML='<div class="horarios" id="horarios"></div>';
@@ -2517,10 +2554,13 @@ function tirarParam(...ks){
     if(m) history.replaceState(null,'',u.pathname+u.search+u.hash); }catch(e){}
 }
 function lerVaga(){
-  const d=QS.get('vaga'), p=QS.get('prof');
-  tirarParam('vaga','prof');
+  const d=QS.get('vaga'), p=QS.get('prof'), h=QS.get('hora'), sv=QS.get('serv');
+  tirarParam('vaga','prof','hora','serv');
   if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<hojeBR()) return;
-  VAGA={data:d,prof:(p&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p))? p.toLowerCase() : null};
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  VAGA={data:d, prof:(p&&uuid.test(p))? p.toLowerCase() : null,
+        hora:(h&&/^([01]\d|2[0-3]):[0-5]\d$/.test(h))? h : null,
+        serv:(sv&&uuid.test(sv))? sv.toLowerCase() : null, pedido:null};
 }
 let appReq=0;
 async function appEstado(){
@@ -2529,7 +2569,11 @@ async function appEstado(){
   try{
     const r=await rpc('ag_app_estado',{p_barbearia:BARBEARIA,p_token:tok,p_endpoint:sub? sub.endpoint : null});
     if(my!==appReq) return;
+    if(tok!==APP.tok) APP.promoQuer=false;   // outro login neste celular: as promoções voltam desmarcadas
     APP.estado=(r&&r.ok)? r : null; APP.tok=tok;
+    // o banco confirmou que os avisos deste celular são deste número: a marca acompanha o login de agora
+    // (cada link do WhatsApp abre um login novo; sem isso, a inscrição não seria refeita sozinha)
+    if(r&&r.ok&&r.inscrito&&r.pode&&tok){ try{ localStorage.setItem(AVISOS_KEY,tok.slice(-12)); }catch(x){} }
   }catch(e){ if(my!==appReq) return; APP.estado=null; APP.tok=undefined; }
   montarInstalar(); montarAvisos();
 }
@@ -2714,7 +2758,7 @@ async function appAtivar(){
     const r=await appEnviar(sub,!!APP.promoQuer);
     if(r&&r.ok){
       try{ localStorage.setItem(AVISOS_KEY,avisosMarca()); }catch(x){}
-      e.inscrito=true; e.avisos=r.avisos!==false; e.promo=!!r.promo;
+      e.inscrito=true; e.avisos=r.avisos!==false; e.promo=!!r.promo; APP.promoQuer=false;
       return appFim({ok:true,t:'Pronto! Os avisos vão chegar neste celular.'});
     }
     return appFim(r);
@@ -2749,6 +2793,7 @@ async function appDesligarBotao(){
   APP.ocupado=true; APP.msg=null; montarAvisos();
   await appDesligarAqui();
   if(APP.estado) APP.estado.inscrito=false;
+  APP.promoQuer=false;
   appFim({ok:true,t:'Avisos desligados neste celular.'});
 }
 // tocou num aviso com o site aberto: vai para a tela do aviso (horário, vaga na fila ou mensalidade)
