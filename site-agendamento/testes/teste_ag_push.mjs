@@ -191,7 +191,8 @@ try {
   const cli = { a: navegador(), b: navegador() };
   const epCli = (k) => 'https://fcm.googleapis.com/fcm/send/cli-' + k + '-' + nodeCrypto.createHash('md5').update('cli-' + k).digest('hex');
   const inscrever = (k) => m.rpc('ag_app_inscrever', { p_barbearia: B, p_token: tok[k], p_endpoint: epCli(k),
-    p_p256dh: cli[k].p256dh, p_auth: cli[k].auth, p_aparelho: 'Celular ' + k.toUpperCase() });
+    p_p256dh: cli[k].p256dh, p_auth: cli[k].auth, p_aparelho: 'Celular ' + k.toUpperCase(), p_promo: false });
+  // (o cliente tocou em Ativar: o site manda as promoções marcadas ou não; sem p_promo é o site refazendo sozinho, sem aviso)
   const filaCli = (k) => q1(`select f.status, i.ativo, i.ultimo_ok is not null entregou from ag_app_fila f
      join ag_app_inscricoes i on i.id = f.inscricao_id where i.endpoint = $1 and f.tipo = 'boas_vindas'`, [epCli(k)]);
   const ia = await inscrever('a');

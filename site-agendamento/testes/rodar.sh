@@ -65,8 +65,9 @@ relogio_fixo; novo_banco "$PF"; cat teste_local.sql teste_publico.sql teste_noti
 [ "$1" = banco ] && exit 0
 echo "== função ag-pagamento (InfinitePay de mentira) =="; novo_banco "$P"; node teste_ag_pagamento.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== função ag-push (serviço de push de mentira) =="; novo_banco "$P"; node teste_ag_push.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
+echo "== sair e desligar os avisos ao mesmo tempo (app do cliente) =="; novo_banco "$P"; node teste_concorrencia_app.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== função ag-foto (fotos dos serviços) =="; novo_banco "$P"; node teste_ag_foto.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== receptor de notificações do painel (sw.js) =="; node teste_sw.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== receptor de notificações do site (app do cliente) =="; node teste_sw_cliente.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
-echo "== painel no navegador =="; novo_banco "$P"; node admin.test.js | grep -E 'FALHA|RESULTADO|erros'
-echo "== site do cliente no navegador =="; novo_banco "$P"; node app.test.js | grep -E 'FALHA|RESULTADO|erros'
+echo "== painel no navegador =="; novo_banco "$P"; node admin.test.js | grep -E 'FALHA|RESULTADO|erros|^  '
+echo "== site do cliente no navegador =="; novo_banco "$P"; node app.test.js | grep -E 'FALHA|RESULTADO|erros|^  '

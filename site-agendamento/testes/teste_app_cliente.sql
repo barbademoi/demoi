@@ -350,8 +350,8 @@ insert into appr values ('vH', to_jsonb(ag_app_vaga(appb(), appbarb('Ryan'), app
 select chk('vaga: abriu às 10:05, o site oferece 10:15: o aviso fala de 10:15',
   (appfr('d10', 'fila', appag('fH'))).ref_txt = appbarb('Ryan') || '|' || appdia(10) || '|10:15|45|true'
   and (appfr('d10', 'fila', appag('fH'))).texto like ag_app_quando(appdia(10), '10:15') || ' com Ryan.%', appv('vH'));
--- com os dias à frente de antes (só para esta conferência): dia além do que o site mostra não avisa
-update ag_config c set dias_a_frente = o.dias_a_frente from appdias0 o where c.barbearia_id = appb();
+-- com 30 dias à frente (só para esta conferência; um teste anterior pode ter deixado mais): dia além do que o site mostra não avisa
+update ag_config set dias_a_frente = 30 where barbearia_id = appb();
 insert into ag_fila_espera(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, servico_nome)
 values (appb(), appbarb('Ryan'), 'Cliente App 4', apptel(4), appch(4), appdia(11), 'Corte de cabelo');
 insert into appid select 'fD', id from ag_fila_espera where barbearia_id = appb() and cliente_chave = appch(4) and data = appdia(11);

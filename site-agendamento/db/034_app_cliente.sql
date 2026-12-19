@@ -876,7 +876,8 @@ begin
 end; $$;
 
 -- desliga e esquece este celular. A linha fica desligada, sem as chaves (o limite de celulares por hora continua
--- valendo) e sai sozinha depois de 60 dias; nada mais sai para ela.
+-- valendo) e sai sozinha depois de 60 dias; nada mais sai para ela. Primeiro a linha do celular, depois a fila
+-- (a mesma ordem de ag_cli_sair, que o site chama junto em "Sair deste celular").
 create or replace function ag_app_remover(p_barbearia uuid, p_endpoint text) returns json
 language plpgsql security definer set search_path = public as $$
 declare v_id bigint;
@@ -894,19 +895,24 @@ end; $$;
 -- Meus horários › Sair deste aparelho (o mesmo da 020): as notificações que esse login ligou param também
 create or replace function ag_cli_sair(p_barbearia uuid, p_token text) returns json
 language plpgsql security definer set search_path = public as $$
-declare v_id bigint;
+declare v_id bigint; v_ids bigint[];
 begin
   if p_token ~ '^C1\.[0-9a-f]{48}$' then
     update ag_cli_sessoes set revogado_em = now()
      where hash = ag_cli_hash(p_token) and barbearia_id = p_barbearia and revogado_em is null
     returning id into v_id;
     if v_id is not null then
-      update ag_app_fila set status = 'anulado', erro = 'desligado'
-       where status = 'pendente'
-         and inscricao_id in (select id from ag_app_inscricoes where sessao_id = v_id and barbearia_id = p_barbearia);
-      update ag_app_inscricoes set ativo = false, promo = false, promo_em = null, sessao_id = null, p256dh = '', auth = '',
-             atualizado_em = now()
-       where sessao_id = v_id and barbearia_id = p_barbearia;
+      -- primeiro os celulares, depois a fila: a mesma ordem de ag_app_remover. "Sair deste celular" chama as duas ao
+      -- mesmo tempo; em ordem trocada uma travava a outra (deadlock) e o Postgres cancelava uma delas.
+      with x as (update ag_app_inscricoes set ativo = false, promo = false, promo_em = null, sessao_id = null,
+                        p256dh = '', auth = '', atualizado_em = now()
+                  where sessao_id = v_id and barbearia_id = p_barbearia
+                 returning id)
+      select array_agg(id) into v_ids from x;
+      if v_ids is not null then
+        update ag_app_fila set status = 'anulado', erro = 'desligado'
+         where status = 'pendente' and inscricao_id = any(v_ids);
+      end if;
     end if;
   end if;
   return json_build_object('ok', true);
