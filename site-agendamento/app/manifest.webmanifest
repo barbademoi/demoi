@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Demôi Barbearia",
+  "short_name": "Demôi",
+  "description": "Agende seu horário na Demôi Barbearia e receba os avisos dos seus horários no celular.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "/?origem=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#121011",
+  "theme_color": "#121011",
+  "categories": ["lifestyle", "shopping"],
+  "icons": [
+    { "src": "/midia/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/midia/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/midia/app-512-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

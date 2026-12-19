@@ -46,7 +46,10 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
 
   const browser = await chromium.launch();
   const DPR = +(process.env.DPR || 1);
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
+  // nos testes antigos o número é digitado toda vez: o site não lembra o celular (o bloco do app testa o lembrar)
+  const novoCtx = async (o) => { const c = await browser.newContext(o);
+    await c.addInitScript(() => { try { localStorage.setItem('demoi_lembrar', '0'); } catch (e) {} }); return c; };
+  const ctx = await novoCtx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
   async function abrir(c = ctx){
     page = await c.newPage(); page.setDefaultTimeout(8000);
     page.on('pageerror', e => erros.push('pageerror: ' + e.message));
@@ -340,7 +343,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
   });
   await page.close();
   // ---- mensalidade do clube em atraso (011): aviso, pagar agora ou pagar na barbearia ----
-  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const ctx2 = await novoCtx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const LINK = 'https://pagar.test/demoi-clube';
   await ctx2.route('https://pagar.test/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Pagamento</title><h1>Pagamento</h1>' }));
   const adm = async (acao, d) => (await q("select ag_adm($1,'TROQUE-ESTA-SENHA',$2,$3::jsonb) r", [B, acao, JSON.stringify(d)]))[0].r;
@@ -490,7 +493,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         return Response.json({ success: true, paid: true, amount: v, paid_amount: v, installments: 1, capture_method: 'pix' }); }
       return new Response('?', { status: 404 });
     } }));
-  const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
+  const ctx3 = await novoCtx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
   await ctx3.route(CHK + '**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>InfinitePay</title><h1>Checkout</h1>' }));
   let nTx = 0;
   // o site abre a página da InfinitePay na mesma aba; aqui o "cliente paga" e a InfinitePay o traz de volta
@@ -541,7 +544,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
   await page.close();
 
   // contexto próprio: entrar pelo link de Meus horários não pode mudar os passos seguintes
-  const ctxM = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
+  const ctxM = await novoCtx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
   await abrir(ctxM);
   await passo('atraso: na tela da mensalidade (Pagar em Meus horários), "Agendar horário" abre o aviso grande antes dos serviços', async () => {
     const tok = (await q("select ag_cli_link_token(a) t from ag_agendamentos a where cliente_chave=ag_chave('35999990301') and status='confirmado' order by criado_em limit 1"))[0].t;
@@ -728,7 +731,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     }
   });
   await passo('site no computador: vídeo à esquerda e agendamento à direita', async () => {
-    const pc = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: DPR });
+    const pc = await novoCtx({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: DPR });
     try {
       await abrir(pc);
       await page.waitForFunction(() => { const v = document.querySelector('#heroVid'); return v && v.readyState >= 2; }, null, { timeout: 10000 });
@@ -838,7 +841,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     await passo('meus horários: link da mensagem abre conectado, com o horário em destaque, e "Sair" desconecta', async () => {
       const r = await marcar(TEL2, 'Outro Cliente', SL[3]); if (!r || !r.ok) throw new Error('agendar: ' + JSON.stringify(r)); AG2 = r.id;
       const tok = (await q('select ag_cli_link_token(a) t from ag_agendamentos a where id=$1', [AG2]))[0].t;
-      const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
+      const c2 = await novoCtx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
       try {
         await abrir(c2); await page.goto(HOST + '?h=' + tok); await naTela('scrCli');
         await page.waitForSelector(`#cliLista .ag.dest[data-id="${AG2}"]`);
@@ -917,7 +920,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         values ($1, ag_chave($2), 'Cliente Crédito', $2, 15, 15, ag_hoje() + 7)`, [B, TEL]);
       const antes = (await q('select ativo from ag_pag_config where barbearia_id=$1', [B]))[0];
       await q('update ag_pag_config set ativo=true where barbearia_id=$1', [B]);
-      const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
+      const c2 = await novoCtx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
       try {
         if (!(await q('select ag_pag_on($1) v', [B]))[0].v) throw new Error('pagamento online não ligou no banco de teste');
         const tok = (await q('select ag_cli_link_token(a) t from ag_agendamentos a where id=$1', [AGC]))[0].t;
@@ -1102,6 +1105,348 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     await page.close();
   } finally {
     await q('delete from ag_promocoes where barbearia_id = $1', [B]);
+  }
+
+  // ---------------------------------------------------------------- 034: lembrar este celular e app do cliente
+  {
+    const cr = require('crypto');
+    const chavePub = () => cr.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ format: 'der', type: 'spki' }).subarray(-65).toString('base64url');
+    const VAPID = chavePub(), P256 = chavePub(), AUTH = cr.randomBytes(16).toString('base64url');
+    const T1 = '35999990701', T2 = '35999990702', T3 = '35999990703', T4 = '35999990704', T5 = '35999990705', T6 = '35999990706';
+    const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+    const INSTA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Instagram 360.0.0.38.109 Android';
+    const CEL = { viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR, isMobile: true, hasTouch: true };
+    const lsEu = () => page.evaluate(() => JSON.parse(localStorage.getItem('demoi_eu') || 'null'));
+    const btnTxt = async () => (await page.textContent('#btn')).trim();
+    const sessao = async (tel) => (await q("select ag_cli_sessao_nova($1, ag_chave($2), 'codigo') t", [B, tel]))[0].t;
+    const CONV = '.app-inst[data-lugar="tel"]';
+    const temTexto = (sel, re) => page.waitForFunction(([s, r]) => { const e = document.querySelector(s); return !!e && new RegExp(r, 'i').test(e.textContent); }, [sel, re.source]);
+    const estadoPronto = () => page.waitForFunction(() => typeof APP !== 'undefined' && !!APP.estado);
+    // navegador de mentira com avisos (o serviço de push de verdade não existe aqui)
+    const pushFalso = ({ P256, AUTH }) => {
+      const st = { sub: null, reg: null, n: 0, unsubs: 0, msg: null };
+      window.__push = st;
+      const b64 = u8 => btoa(String.fromCharCode(...new Uint8Array(u8))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const buf = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)).buffer;
+      const N = function(){ throw new Error('sem aviso do sistema neste teste'); };
+      N.permission = 'default';
+      function Sub(chave, endpoint){ this.endpoint = endpoint || 'https://fcm.googleapis.com/fcm/send/teste-site-' + (++st.n); this.options = { applicationServerKey: chave }; }
+      const salvar = () => localStorage.setItem('__push', JSON.stringify({ n: st.n, perm: N.permission, reg: !!st.reg,
+        sub: st.sub && { endpoint: st.sub.endpoint, chave: b64(st.sub.options.applicationServerKey) } }));
+      Sub.prototype.toJSON = function(){ return { endpoint: this.endpoint, keys: { p256dh: P256, auth: AUTH } }; };
+      Sub.prototype.getKey = function(){ return null; };
+      Sub.prototype.unsubscribe = async function(){ st.unsubs++; if (st.sub === this) st.sub = null; salvar(); return true; };
+      const pm = { getSubscription: async () => st.sub,
+        subscribe: async o => { if (!o || o.userVisibleOnly !== true) throw new Error('userVisibleOnly'); st.chave = b64(o.applicationServerKey);
+          st.sub = new Sub(new Uint8Array(o.applicationServerKey).buffer); salvar(); return st.sub; } };
+      const novoReg = () => ({ scope: '/', pushManager: pm });
+      const sw = { register: async (u, o) => { st.url = u; st.scope = o && o.scope; st.reg = st.reg || novoReg(); salvar(); return st.reg; },
+        getRegistration: async () => st.reg || undefined, addEventListener: (t, f) => { if (t === 'message') st.msg = f; } };
+      Object.defineProperty(sw, 'ready', { get: () => Promise.resolve(st.reg) });
+      Object.defineProperty(navigator, 'serviceWorker', { value: sw, configurable: true });
+      window.PushManager = function(){};
+      N.requestPermission = async () => { N.permission = 'granted'; salvar(); return 'granted'; };
+      window.Notification = N;
+      try { const g = JSON.parse(localStorage.getItem('__push') || 'null');
+        if (g){ st.n = g.n || 0; N.permission = g.perm || 'default'; if (g.reg) st.reg = novoReg(); if (g.sub) st.sub = new Sub(buf(g.sub.chave), g.sub.endpoint); }
+      } catch (e) { /* começa do zero */ }
+    };
+    const ctxs = [];
+    const contexto = async (o, push) => { const c = await browser.newContext(o); ctxs.push(c); if (push) await c.addInitScript(pushFalso, { P256, AUTH }); return c; };
+    // um dia em que o Davi tem horário livre (para o cliente dos avisos e para o aviso de vaga)
+    const DURc = (await q('select ag_dur($1,$2) d', [DAVI, CORTE]))[0].d;
+    let DV = null, HV = [];
+    for (let k = 1; k <= 12 && !DV; k++) {
+      const d = (await q('select (ag_hoje()+$1::int)::text d', [k]))[0].d;
+      const l = (await m.rpc('ag_horarios_livres', { p_barbearia: B, p_barbeiro: DAVI, p_data: d, p_duracao: DURc })).map(h => String(h).slice(0, 5));
+      if (l.length >= 3) { DV = d; HV = l; }
+    }
+    const VAP0 = (await q('select vapid_publica v from ag_push_sistema where id = 1'))[0];
+    await q('update ag_push_sistema set vapid_publica = $1 where id = 1', [VAPID]);
+    await q("update ag_app_config set modo = 'todos', convite_instalar = true, teste_telefones = '{}' where barbearia_id = $1", [B]);
+    try {
+      // ---- lembrar este celular (computador: sem convite do app no caminho)
+      const ctxL = await contexto({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
+      await abrir(ctxL);
+      await passo('lembrar: no início pede o número, com "Lembrar neste celular" já marcado', async () => {
+        await page.waitForSelector('#tel', { state: 'visible' });
+        if (await page.isVisible('#euBox')) throw new Error('mostrou "Olá" sem número lembrado');
+        if (!(await page.isChecked('#lembrar'))) throw new Error('"Lembrar neste celular" veio desmarcado');
+        if (await btnTxt() !== 'Continuar') throw new Error('botão: ' + await btnTxt());
+      });
+      await passo('lembrar: agendou como avulso, o celular guarda o número e o nome', async () => {
+        await page.fill('#tel', T1); await continuar(); await naTela('scrServico');
+        let eu = await lsEu(); if (!eu || eu.tel !== T1 || eu.nome !== '') throw new Error('depois do número: ' + JSON.stringify(eu));
+        await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+        await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+        await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
+        await page.fill('#nome', 'Lia Lembrada'); await continuar(); await naTela('scrSucesso');
+        eu = await lsEu(); if (!eu || eu.v !== 1 || eu.tel !== T1 || eu.nome !== 'Lia Lembrada' || !(Date.now() - eu.t < 120000)) throw new Error(JSON.stringify(eu));
+      });
+      await passo('lembrar: ao voltar aparece "Olá, Lia!", o número escondido e o botão "Agendar horário"', async () => {
+        await page.goto(HOST); await page.waitForSelector('#euBox', { state: 'visible' });
+        const t = await page.textContent('#euTitulo'); if (t !== 'Olá, Lia!') throw new Error('título: ' + t);
+        const n = await page.textContent('#euNum'); if (n !== '(35) •••••-0701') throw new Error('número: ' + n);
+        if (await page.isVisible('#telBox')) throw new Error('o campo do número continua aparecendo');
+        if (await btnTxt() !== 'Agendar horário') throw new Error('botão: ' + await btnTxt());
+        await espera(300); await page.screenshot({ path: OUT + 'site-lembrado.png' });
+      });
+      await passo('lembrar: agenda sem digitar o número e o nome já vem preenchido na confirmação', async () => {
+        await continuar(); await naTela('scrServico');
+        await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+        await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+        await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
+        if (await page.inputValue('#nome') !== 'Lia Lembrada') throw new Error('nome: ' + await page.inputValue('#nome'));
+        const res = await page.textContent('#resumo'); if (!/WhatsApp/.test(res) || !/0701/.test(res)) throw new Error('o resumo não mostra o número: ' + res);
+        await page.screenshot({ path: OUT + 'site-lembrado-confirmar.png' });
+      });
+      await passo('lembrar: "Não é você?" esquece o número e pede outro', async () => {
+        await page.goto(HOST); await page.waitForSelector('#euTroca', { state: 'visible' });
+        await page.click('#euTroca'); await page.waitForSelector('#tel', { state: 'visible' });
+        if (await lsEu()) throw new Error('o número continuou guardado');
+        if (await page.inputValue('#tel') !== '') throw new Error('campo: ' + await page.inputValue('#tel'));
+        await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'tel');
+        if (!(await page.isChecked('#lembrar'))) throw new Error('desmarcou "Lembrar neste celular"');
+        if (await btnTxt() !== 'Continuar') throw new Error('botão: ' + await btnTxt());
+      });
+      await passo('lembrar: desmarcado, o celular não guarda nada', async () => {
+        await page.fill('#tel', T2); await page.uncheck('#lembrar');
+        if (await page.evaluate(() => localStorage.getItem('demoi_lembrar')) !== '0') throw new Error('não guardou a escolha');
+        await continuar(); await naTela('scrServico');
+        if (await lsEu()) throw new Error('guardou o número mesmo desmarcado');
+        await page.goto(HOST); await page.waitForSelector('#tel', { state: 'visible' });
+        if (await page.inputValue('#tel') !== '' || await page.isVisible('#euBox')) throw new Error('lembrou o número');
+        if (await page.isChecked('#lembrar')) throw new Error('voltou marcado');
+        await page.check('#lembrar');
+        if (await page.evaluate(() => localStorage.getItem('demoi_lembrar')) !== null) throw new Error('não voltou a lembrar');
+      });
+      await passo('lembrar: número guardado há mais de 180 dias, ou com lixo, é esquecido', async () => {
+        await page.evaluate(t => localStorage.setItem('demoi_eu', JSON.stringify({ v: 1, tel: t, nome: 'Velho', t: Date.now() - 181 * 864e5 })), T2);
+        await page.goto(HOST); await page.waitForSelector('#tel', { state: 'visible' });
+        if (await page.isVisible('#euBox')) throw new Error('mostrou o número vencido');
+        if (await page.evaluate(() => localStorage.getItem('demoi_eu'))) throw new Error('não apagou o número vencido');
+        await page.evaluate(() => localStorage.setItem('demoi_eu', '{"v":1,"tel":"<b>1</b>","nome":"<img src=x>"}'));
+        await page.goto(HOST); await page.waitForSelector('#tel', { state: 'visible' });
+        if (await page.isVisible('#euBox')) throw new Error('aceitou um número inválido');
+        await page.evaluate(() => localStorage.setItem('demoi_eu', '{quebrado'));
+        await page.goto(HOST); await page.waitForSelector('#tel', { state: 'visible' });
+        if (await page.isVisible('#euBox')) throw new Error('aceitou um registro quebrado');
+      });
+      await passo('lembrar: assinante continua com o nome completo (o banco devolve só o primeiro nome)', async () => {
+        const r = await adm('assinante_salvar', { novo: true, nome: 'Bruno Assinante Silva', telefone: T4, plano_id: PLANO2,
+          cobranca: 'manual', forma_pagamento: 'pix', dia_vencimento: +D3.slice(8, 10), desde: D3 });
+        if (!r || !r.ok) throw new Error('assinante de teste: ' + JSON.stringify(r));
+        await page.evaluate(t => localStorage.setItem('demoi_eu', JSON.stringify({ v: 1, tel: t, nome: 'Bruno Assinante Silva', t: Date.now() })), T4);
+        await page.goto(HOST); await page.waitForSelector('#euBox', { state: 'visible' });
+        if (await page.textContent('#euTitulo') !== 'Olá, Bruno!') throw new Error('título: ' + await page.textContent('#euTitulo'));
+        await continuar(); await naTela('scrServico');
+        if (!/Clube/.test(await page.textContent('#saud'))) throw new Error('não reconheceu o assinante');
+        const eu = await lsEu(); if (!eu || eu.tel !== T4 || eu.nome !== 'Bruno Assinante Silva') throw new Error(JSON.stringify(eu));
+      });
+      await passo('aviso de vaga: o link do aviso já abre o profissional e o dia da vaga', async () => {
+        if (!DV) throw new Error('sem dia livre para o Davi');
+        await page.evaluate(() => localStorage.removeItem('demoi_eu'));
+        await page.goto(HOST + '?vaga=' + DV + '&prof=' + DAVI); await page.waitForSelector('#tel', { state: 'visible' });
+        if (/[?&](vaga|prof)=/.test(page.url())) throw new Error('o endereço ficou com o aviso: ' + page.url());
+        await page.fill('#tel', T3); await continuar(); await naTela('scrServico');
+        const nota = await page.textContent('#saud'); if (!/horário livre/.test(nota)) throw new Error('sem o aviso da vaga: ' + nota);
+        await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+        const sel = await page.$$eval('#barbLista .barber.sel', e => e.map(x => x.dataset.id)); if (sel.length !== 1 || sel[0] !== DAVI) throw new Error('profissional: ' + JSON.stringify(sel));
+        await continuar(); await naTela('scrHorario');
+        const d = await page.$eval('#dias .dia.sel', e => e.dataset.d); if (d !== DV) throw new Error('dia ' + d + ' (esperado ' + DV + ')');
+        await page.waitForSelector('#horarios .hr', { timeout: 12000 });
+        // de volta ao início (número já lembrado), a vaga não fica grudada no próximo agendamento
+        await page.goto(HOST); await page.waitForSelector('#euBox', { state: 'visible' }); await continuar(); await naTela('scrServico');
+        if (/horário livre/.test(await page.textContent('#saud'))) throw new Error('o aviso da vaga continuou');
+        // endereço inventado é ignorado
+        await page.goto(HOST + '?vaga=2020-01-01&prof=x'); await page.waitForSelector('#euBox', { state: 'visible' }); await continuar(); await naTela('scrServico');
+        if (/horário livre/.test(await page.textContent('#saud'))) throw new Error('aceitou vaga no passado');
+      });
+      await page.close();
+
+      // ---- app do cliente no Android (Chrome)
+      const TOK = await (async () => {
+        const r = await m.rpc('ag_agendar', { p_barbearia: B, p_barbeiro: DAVI, p_data: DV, p_inicio: HV[HV.length - 1], p_cliente_nome: 'Gabi Avisos',
+          p_cliente_telefone: T5, p_servico_id: CORTE, p_adicional_id: null, p_pagamento: null });
+        if (!r || !r.ok) throw new Error('agendar: ' + JSON.stringify(r));
+        return sessao(T5);
+      })();
+      const ctxA = await contexto({ ...CEL, userAgent: ANDROID }, true);
+      await abrir(ctxA);
+      await passo('app: no celular, o início convida a instalar o app e mostra o passo a passo', async () => {
+        await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+        const tx = await page.textContent(CONV); if (!/Instale o app da Demôi/i.test(tx) || !/Como instalar/.test(tx)) throw new Error(tx);
+        await espera(300); await page.screenshot({ path: OUT + 'site-app-convite.png' });
+        await page.click(CONV + ' [data-inst="ok"]'); await page.waitForSelector('#pop:not([hidden])');
+        if (await page.textContent('#popT') !== 'Instalar no celular') throw new Error('título: ' + await page.textContent('#popT'));
+        if (!/Instalar app/.test(await page.textContent('#popX'))) throw new Error(await page.textContent('#popX'));
+        await page.screenshot({ path: OUT + 'site-app-passos-android.png' });
+        await page.click('#popB .btn'); await page.waitForSelector('#pop', { state: 'hidden' });
+      });
+      await passo('app: com o pedido de instalar do Chrome, o botão vira "Instalar" e abre a instalação', async () => {
+        await page.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true });
+          e.prompt = async () => { window.__instalou = (window.__instalou || 0) + 1; }; e.userChoice = Promise.resolve({ outcome: 'accepted', platform: 'web' });
+          window.dispatchEvent(e); });
+        await page.waitForFunction(s => { const b = document.querySelector(s + ' [data-inst="ok"]'); return !!b && b.textContent === 'Instalar'; }, CONV);
+        await page.click(CONV + ' [data-inst="ok"]');
+        await page.waitForSelector(CONV, { state: 'hidden' });
+        if (await page.evaluate(() => window.__instalou) !== 1) throw new Error('não abriu a instalação');
+      });
+      await passo('app: "Agora não" esconde o convite por 14 dias', async () => {
+        await page.reload(); await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+        await page.click(CONV + ' [data-inst="nao"]'); await page.waitForSelector(CONV, { state: 'hidden' });
+        await page.reload(); await estadoPronto(); await espera(300);
+        if (await page.isVisible(CONV)) throw new Error('o convite voltou');
+        const t = await page.evaluate(() => +localStorage.getItem('demoi_inst_nao')); if (!(Date.now() - t < 120000)) throw new Error('marca: ' + t);
+        await page.evaluate(() => localStorage.setItem('demoi_inst_nao', String(Date.now() - 15 * 864e5)));
+        await page.reload(); await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+      });
+      await passo('app: em Meus horários, liga os avisos neste celular (com promoções) e o celular entra na lista', async () => {
+        await page.evaluate(t => localStorage.setItem('demoi_cli', t), TOK);
+        await page.reload(); await page.waitForSelector('#cliEntrada', { state: 'visible' }); await page.click('#cliEntrada'); await naTela('scrCli');
+        await temTexto('#cardAvisos', /Receba os avisos no celular/);
+        const eu = await lsEu(); if (!eu || eu.tel !== T5 || eu.nome !== 'Gabi Avisos') throw new Error('Meus horários não lembrou o número: ' + JSON.stringify(eu));
+        if (await page.isChecked('#cardAvisos [data-av="querpromo"]')) throw new Error('promoções já vieram marcadas');
+        await page.check('#cardAvisos [data-av="querpromo"]');
+        await espera(300); await page.screenshot({ path: OUT + 'site-app-avisos.png', fullPage: true });
+        await page.click('#cardAvisos [data-av="ativar"]');
+        await temTexto('#cardAvisos', /Avisos ligados/);
+        const ins = await q('select id, promo, promo_em is not null pe, avisos, aparelho, endpoint, ativo from ag_app_inscricoes where chave = ag_chave($1)', [T5]);
+        if (ins.length !== 1 || !ins[0].promo || !ins[0].pe || !ins[0].avisos || !ins[0].ativo || !/^https:\/\/fcm\.googleapis\.com\/fcm\/send\/teste-site-\d+$/.test(ins[0].endpoint)) throw new Error(JSON.stringify(ins));
+        if (ins[0].aparelho !== 'Android · Chrome') throw new Error('aparelho: ' + ins[0].aparelho);
+        const bv = (await q("select count(*)::int n from ag_app_fila where inscricao_id = $1 and tipo = 'boas_vindas'", [ins[0].id]))[0].n;
+        if (bv !== 1) throw new Error(bv + ' aviso(s) de boas-vindas');
+        const st = await page.evaluate(() => ({ url: window.__push.url, scope: window.__push.scope, marca: localStorage.getItem('demoi_avisos'), chave: window.__push.chave }));
+        if (st.url !== '/sw.js' || st.scope !== '/' || st.marca !== TOK.slice(-12) || st.chave !== VAPID) throw new Error(JSON.stringify(st));
+        await espera(300); await page.screenshot({ path: OUT + 'site-app-avisos-ligados.png', fullPage: true });
+      });
+      await passo('app: tirar "Promoções" salva no banco e continua ligado depois de recarregar', async () => {
+        await page.click('#cardAvisos [data-av="promo"]');
+        await temTexto('#cardAvisos .av-ok', /Salvo/);
+        const r = await q('select promo, promo_em from ag_app_inscricoes where chave = ag_chave($1)', [T5]);
+        if (r.length !== 1 || r[0].promo !== false || r[0].promo_em !== null) throw new Error(JSON.stringify(r));
+        await page.reload(); await page.click('#cliEntrada'); await naTela('scrCli');
+        await temTexto('#cardAvisos', /Avisos ligados/);
+        if (await page.isChecked('#cardAvisos [data-av="promo"]')) throw new Error('promoções voltou marcado');
+        if (!(await page.isChecked('#cardAvisos [data-av="avisos"]'))) throw new Error('avisos dos horários desmarcado');
+      });
+      await passo('app: se o navegador trocar a inscrição, o site refaz sozinho sem perguntar', async () => {
+        await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('__push')); g.sub.endpoint = 'https://fcm.googleapis.com/fcm/send/teste-site-trocado'; localStorage.setItem('__push', JSON.stringify(g)); });
+        await page.reload();
+        let n = 0; for (let i = 0; i < 50 && n !== 1; i++) { n = (await q("select count(*)::int n from ag_app_inscricoes where endpoint like '%/teste-site-trocado' and chave = ag_chave($1) and ativo", [T5]))[0].n; if (n !== 1) await espera(150); }
+        if (n !== 1) throw new Error('não refez a inscrição');
+      });
+      await passo('app: "Desligar neste celular" tira o celular da lista', async () => {
+        await page.click('#cliEntrada'); await naTela('scrCli'); await temTexto('#cardAvisos', /Avisos ligados/);
+        const u0 = await page.evaluate(() => window.__push.unsubs);
+        await page.click('#cardAvisos [data-av="desligar"]');
+        await temTexto('#cardAvisos .av-ok', /Avisos desligados neste celular/);
+        const n = (await q("select count(*)::int n from ag_app_inscricoes where endpoint like '%/teste-site-trocado'"))[0].n; if (n !== 0) throw new Error('continuou na lista');
+        if (await page.evaluate(() => window.__push.unsubs) !== u0 + 1) throw new Error('não cancelou no navegador');
+        if (await page.evaluate(() => localStorage.getItem('demoi_avisos'))) throw new Error('a marca dos avisos ficou');
+        await temTexto('#cardAvisos', /Receba os avisos no celular/);
+      });
+      await passo('app: "Sair deste aparelho" desliga os avisos e esquece o número', async () => {
+        await page.click('#cardAvisos [data-av="ativar"]'); await temTexto('#cardAvisos', /Avisos ligados/);
+        const ep = await page.evaluate(() => window.__push.sub && window.__push.sub.endpoint); if (!ep) throw new Error('sem inscrição');
+        await page.click('#cliSair'); await naTela('scrTel');
+        let n = 1; for (let i = 0; i < 50 && n; i++) { n = (await q('select count(*)::int n from ag_app_inscricoes where endpoint = $1', [ep]))[0].n; if (n) await espera(150); }
+        if (n) throw new Error('o celular continuou na lista');
+        const ls = await page.evaluate(() => [localStorage.getItem('demoi_cli'), localStorage.getItem('demoi_eu'), localStorage.getItem('demoi_avisos')]);
+        if (ls.some(Boolean)) throw new Error('ficou guardado: ' + JSON.stringify(ls.map(Boolean)));
+        if (await page.inputValue('#tel') !== '' || await page.isVisible('#euBox')) throw new Error('o número continuou na tela');
+      });
+      await passo('app: tocar num aviso com o site aberto leva à tela do aviso (só do próprio site)', async () => {
+        await page.evaluate(t => localStorage.setItem('demoi_cli', t), await sessao(T5));
+        await page.reload(); await page.waitForSelector('#cliEntrada', { state: 'visible' }); await estadoPronto();
+        await page.evaluate(() => { window.__push.msg({ data: { tipo: 'aviso', url: 'https://outro.example/' } });
+          window.__push.msg({ data: { tipo: 'aviso', url: '//outro.example/x' } }); window.__push.msg({ data: { tipo: 'aviso', url: '/' } }); });
+        await espera(600);
+        if (await tela() !== 'scrTel' || page.url() !== HOST) throw new Error('foi para ' + page.url());
+        await page.evaluate(() => window.__push.msg({ data: { tipo: 'aviso', url: '/?horarios=1' } }));
+        await naTela('scrCli', 12000);
+        await page.waitForFunction(() => !/horarios=/.test(location.search));
+      });
+      await passo('app: desligado no painel, ou sem convite, o site não convida', async () => {
+        try {
+          for (const [modo, conv] of [['desligado', true], ['todos', false], ['teste', true]]) {
+            await q('update ag_app_config set modo = $2, convite_instalar = $3 where barbearia_id = $1', [B, modo, conv]);
+            await page.evaluate(() => localStorage.removeItem('demoi_cli'));
+            await page.goto(HOST); await page.waitForSelector('#btn', { state: 'visible' }); await estadoPronto(); await espera(300);
+            if (await page.isVisible(CONV)) throw new Error('convidou com modo=' + modo + ' convite=' + conv);
+          }
+        } finally { await q("update ag_app_config set modo = 'todos', convite_instalar = true where barbearia_id = $1", [B]); }
+      });
+      await page.close();
+
+      // ---- iPhone (Safari): avisos só com o app na Tela de Início
+      const ctxI = await contexto({ ...CEL, userAgent: IPHONE });
+      await abrir(ctxI);
+      await passo('app: no iPhone, ensina a instalar pelo Compartilhar do Safari', async () => {
+        await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+        await page.click(CONV + ' [data-inst="ok"]'); await page.waitForSelector('#pop:not([hidden])');
+        if (await page.textContent('#popT') !== 'Instalar no iPhone') throw new Error('título: ' + await page.textContent('#popT'));
+        const px = await page.textContent('#popX'); if (!/Compartilhar/.test(px) || !/Adicionar à Tela de Início/.test(px)) throw new Error(px);
+        await page.screenshot({ path: OUT + 'site-app-passos-iphone.png' });
+        await page.click('#popB .btn'); await page.waitForSelector('#pop', { state: 'hidden' });
+      });
+      await passo('app: no iPhone, Meus horários explica que os avisos chegam pelo app (um convite só)', async () => {
+        await page.evaluate(t => localStorage.setItem('demoi_cli', t), await sessao(T6));
+        await page.reload(); await page.click('#cliEntrada'); await naTela('scrCli');
+        await page.waitForSelector('#cardAvisos [data-av="instalar"]');
+        if (await page.isVisible('.app-inst[data-lugar="cli"]')) throw new Error('dois convites na mesma tela');
+        await page.click('#cardAvisos [data-av="instalar"]'); await page.waitForSelector('#pop:not([hidden])');
+        if (!/Ativar avisos/.test(await page.textContent('#popX'))) throw new Error(await page.textContent('#popX'));
+        await page.click('#popB .btn'); await page.waitForSelector('#pop', { state: 'hidden' });
+      });
+      await page.close();
+
+      // ---- aberto pelo ícone (app instalado)
+      const ctxS = await contexto({ ...CEL, userAgent: ANDROID }, true);
+      await ctxS.addInitScript(() => { const mm = window.matchMedia.bind(window);
+        window.matchMedia = q => /display-mode:\s*standalone/.test(q) ? { matches: true, media: q, onchange: null, addListener() {}, removeListener() {},
+          addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } } : mm(q); });
+      await abrir(ctxS);
+      await passo('app: aberto pelo ícone, o convite vira "Ative os avisos" e leva a Meus horários', async () => {
+        await page.goto(HOST + '?origem=app');
+        await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+        if (/origem=/.test(page.url())) throw new Error('o endereço ficou com ?origem: ' + page.url());
+        if (!/Ative os avisos/i.test(await page.textContent(CONV))) throw new Error(await page.textContent(CONV));
+        await page.click(CONV + ' [data-inst="avisos"]'); await naTela('scrCliEntrar');
+      });
+      await page.close();
+
+      // ---- dentro do Instagram: não instala nem recebe avisos
+      const ctxG = await contexto({ ...CEL, userAgent: INSTA, permissions: ['clipboard-read', 'clipboard-write'] });
+      await abrir(ctxG);
+      await passo('app: dentro do Instagram, ensina a abrir no navegador e copia o link', async () => {
+        await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+        const tx = await page.textContent(CONV); if (!/Abra no navegador/.test(tx) || !/Como abrir/.test(tx)) throw new Error(tx);
+        await page.click(CONV + ' [data-inst="ok"]'); await page.waitForSelector('#pop:not([hidden])');
+        if (await page.textContent('#popT') !== 'Abra no navegador') throw new Error('título: ' + await page.textContent('#popT'));
+        await page.click('#popB .btn:has-text("Copiar link")');
+        await temTexto(CONV, /Link copiado/);
+        const cl = await page.evaluate(() => navigator.clipboard.readText().catch(() => null));
+        if (cl !== null && cl !== HOST) throw new Error('copiou ' + cl);
+      });
+      await passo('app: manifesto e ícones do app estão no site', async () => {
+        const mf = await page.evaluate(async () => { const r = await fetch('/manifest.webmanifest'); return { tipo: r.headers.get('content-type'), j: await r.json() }; });
+        const j = mf.j;
+        if (!/manifest\+json/.test(mf.tipo) || j.start_url !== '/?origem=app' || j.display !== 'standalone' || j.scope !== '/' || j.short_name !== 'Demôi') throw new Error(JSON.stringify(mf));
+        const tam = j.icons.map(i => i.sizes + ':' + i.purpose).sort().join(','); if (tam !== '192x192:any,512x512:any,512x512:maskable') throw new Error(tam);
+        for (const ic of [...j.icons.map(i => i.src), '/midia/badge-72.png']) {
+          const t = await page.evaluate(async u => { const r = await fetch(u); return r.ok ? r.headers.get('content-type') : 'erro ' + r.status; }, ic);
+          if (t !== 'image/png') throw new Error(ic + ': ' + t);
+        }
+        if (await page.$eval('link[rel="manifest"]', e => e.getAttribute('href')) !== '/manifest.webmanifest') throw new Error('sem o link do manifesto');
+      });
+      await page.close();
+    } finally {
+      for (const c of ctxs) { try { await c.close(); } catch (_) {} }
+      await q("update ag_app_config set modo = 'desligado', convite_instalar = true, teste_telefones = '{}' where barbearia_id = $1", [B]);
+      await q('update ag_push_sistema set vapid_publica = $1 where id = 1', [VAP0 ? VAP0.v : null]);
+    }
   }
 
   await browser.close();
