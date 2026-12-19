@@ -759,15 +759,26 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     const codigo = async (tel) => ((await q(`select substring(body->>'message' from ': ([0-9]{6})') c from net.pedidos
       where body->>'phone' = '55' || $1 and body->>'message' like 'Seu código da %' order by id desc limit 1`, [tel]))[0] || {}).c;
     let AG1 = null, AG2 = null;
+    // o ícone do WhatsApp fica dentro do campo: o número tem de começar depois dele
+    const iconeLivre = (sel) => page.$eval(sel, i => {
+      const s = i.parentElement.querySelector('svg'); if (!s) return 'sem o ícone do WhatsApp';
+      const a = s.getBoundingClientRect(), b = i.getBoundingClientRect(), c = getComputedStyle(i);
+      const texto = b.left + parseFloat(c.borderLeftWidth) + parseFloat(c.paddingLeft);
+      return a.width > 0 && a.right + 4 <= texto ? '' : `o ícone vai até ${a.right.toFixed(1)}px e o número começa em ${texto.toFixed(1)}px`;
+    });
     await passo('meus horários: entrar com o código que chega no WhatsApp', async () => {
       if (!DIA) throw new Error('sem dia livre para o Davi nos próximos 7 dias');
       const r = await marcar(TEL, 'Cliente Área', SL[0]); if (!r || !r.ok) throw new Error('agendar: ' + JSON.stringify(r)); AG1 = r.id;
       await abrir();
       await page.waitForSelector('#cliEntrada', { state: 'visible' });
       await page.screenshot({ path: OUT + 'site-inicio-meus-horarios.png' });
+      let e = await iconeLivre('#tel'); if (e) throw new Error('início: ' + e);
       await page.click('#cliEntrada'); await naTela('scrCliEntrar');
       if (!/Receber código/.test(await page.textContent('#btn'))) throw new Error('botão: ' + await page.textContent('#btn'));
-      await page.fill('#ceTel', TEL); await continuar();
+      await page.fill('#ceTel', TEL);
+      e = await iconeLivre('#ceTel'); if (e) throw new Error('meus horários: ' + e);
+      await page.screenshot({ path: OUT + 'site-meus-horarios-numero.png' });
+      await continuar();
       await page.waitForSelector('#ceCodWrap', { state: 'visible' });
       if (!/0601/.test(await page.textContent('#ceEnviado'))) throw new Error('sem o número: ' + await page.textContent('#ceEnviado'));
       if (!(await page.isDisabled('#ceReenviar'))) throw new Error('reenviar deveria esperar');
