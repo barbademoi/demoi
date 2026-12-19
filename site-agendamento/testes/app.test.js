@@ -1306,6 +1306,8 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         await page.evaluate(t => localStorage.setItem('demoi_cli', t), TOK);
         await page.reload(); await page.waitForSelector('#cliEntrada', { state: 'visible' }); await page.click('#cliEntrada'); await naTela('scrCli');
         await temTexto('#cardAvisos', /Receba os avisos no celular/);
+        // o cartão de avisos pode aparecer antes de os horários chegarem (e o número ser guardado): espera o número
+        await page.waitForFunction(t => { try { const x = JSON.parse(localStorage.getItem('demoi_eu') || 'null'); return !!x && x.tel === t; } catch (e) { return false; } }, T5, { timeout: 10000 }).catch(() => {});
         const eu = await lsEu(); if (!eu || eu.tel !== T5 || eu.nome !== 'Gabi Avisos') throw new Error('Meus horários não lembrou o número: ' + JSON.stringify(eu));
         if (await page.isChecked('#cardAvisos [data-av="querpromo"]')) throw new Error('promoções já vieram marcadas');
         await page.check('#cardAvisos [data-av="querpromo"]');
