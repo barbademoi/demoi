@@ -1510,7 +1510,10 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             await page.click('#apcPub [data-p="clube"]'); await alc(/Vai para 1 cliente \(2 celulares\)/);
             await page.click('#apcPub [data-p="todos"]'); await page.click('#apcTipo [data-t="promo"]'); await alc(/Vai para 1 cliente \(1 celular\)/);
             if (!/aceitou receber promoções/.test(await page.textContent('#apcTipoH'))) throw new Error('explicação da promoção');
+            if (!/Sai entre 8h e 21h/.test(await page.textContent('#apcEH'))) throw new Error('regras do aviso: ' + await page.textContent('#apcEH'));
             await page.click('#apcTipo [data-t="aviso"]'); await page.check('#apcSt'); await alc(/Vai para 1 cliente \(1 celular\)/);
+            const dica = await page.textContent('#apcEH');
+            if (!/Teste sai na hora, em qualquer horário/.test(dica) || /8h e 21h/.test(dica)) throw new Error('regras do teste: ' + dica);
             await page.click('#apcEOk'); await page.waitForSelector('.ov');
             if (!/Só os números de teste/.test(await page.textContent('.ov:last-of-type'))) throw new Error('confirmação não disse que é teste');
             await confirma(0); await toast(/Aviso enviado/);
@@ -1518,7 +1521,14 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             if (!av[0] || av[0].so_teste !== true || av[0].aparelhos !== 1 || av[0].titulo !== 'Horários livres hoje' || av[0].criado_por !== 'Dono') throw new Error(JSON.stringify(av));
             const f = await q('select count(*)::int n from ag_app_fila where aviso_id = $1', [av[0].id]); if (f[0].n !== 1) throw new Error('fila: ' + f[0].n);
             await page.waitForSelector('#apcBody .list .it:has-text("Horários livres hoje") .tag.amar');
+            await page.waitForSelector('#apcBody .list .it:has-text("Horários livres hoje") .tag.blue:has-text("Enviando")');
             if ((await page.inputValue('#apcTit')) !== '') throw new Error('o formulário não limpou');
+            // anulado antes de sair (como quando o app é desligado): o histórico mostra "Não saiu", não "Enviado"
+            await q("update ag_app_fila set status = 'anulado', erro = 'desligado' where aviso_id = $1", [av[0].id]);
+            await page.click('#topActs .icobtn');
+            await page.waitForSelector('#apcBody .list .it:has-text("Horários livres hoje") .tag.cin:has-text("Não saiu")');
+            const linha = await page.textContent('#apcBody .list .it:has-text("Horários livres hoje")');
+            if (/Enviado/.test(linha) || !/0\/1 celulares/.test(linha)) throw new Error('histórico: ' + linha);
             await page.screenshot({ path: OUT + 'admin-app-enviar.png', fullPage: true });
           });
           await passo('app do cliente: aviso para todos respeita o horário e o limite por dia', async () => {
@@ -1538,6 +1548,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           await passo('app do cliente: com "Só teste" no Início, o aviso só pode ir para os números de teste', async () => {
             await q("update ag_app_config set modo = 'teste' where barbearia_id = $1", [BARBEARIA]);
             await page.click('#topActs .icobtn'); await page.waitForSelector('#apcSt:checked:disabled');
+            const dicaT = await page.textContent('#apcEH');
+            if (!/Com "Só teste" no Início/.test(dicaT) || !/Teste sai na hora/.test(dicaT) || /8h e 21h/.test(dicaT)) throw new Error('regras no modo teste: ' + dicaT);
             await page.fill('#apcTit', 'Aviso no modo teste'); await page.fill('#apcTxt', 'Só para os números de teste.');
             await page.waitForFunction(() => /Vai para 1 cliente \(1 celular\)/.test(document.querySelector('#apcAlc').textContent), null, { timeout: 5000 })
               .catch(async () => { throw new Error('contagem: ' + await page.textContent('#apcAlc')); });

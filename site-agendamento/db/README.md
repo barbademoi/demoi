@@ -560,32 +560,46 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     instalar, lembrete, véspera, avisos do que a barbearia faz pelo painel,
     fila, mensalidade e limite de avisos do dono por dia), `ag_app_inscricoes`
     (cada celular: chave do cliente, endereço e chaves do navegador, avisos e
-    promoções, com a data do aceite), `ag_app_avisos` (avisos do dono) e
-    `ag_app_fila` (cada notificação a sair, com validade). Nenhuma tem leitura
+    promoções, com a data do aceite), `ag_app_avisos` (avisos do dono),
+    `ag_app_fila` (cada notificação a sair, com validade e o número a que
+    pertence) e `ag_app_novos` (celulares novos de cada número na última hora,
+    para o limite; o relógio apaga depois de um dia). Nenhuma tem leitura
     pública; o site só chama funções.
   - Site: `ag_app_estado`, `ag_app_inscrever` (precisa da sessão de Meus
     horários; o número vem da sessão, nunca é digitado), `ag_app_preferencias`
     e `ag_app_remover`. No máximo 10 celulares novos por hora e 5 ativos por
-    número. Promoções só com o aceite marcado pelo cliente (a caixa volta
+    número (trocar de número no mesmo celular não fura esses limites).
+    Promoções só com o aceite marcado pelo cliente (a caixa volta
     desmarcada depois de ativar, ao desligar, ao sair e quando outro login entra
     no celular). "Notificações ligadas" só quando o cliente toca em Ativar, no
     máximo 3 por número por hora; a reinscrição que o site refaz sozinho guarda
     as escolhas e não manda aviso. Desligar ou sair desativa a linha do celular,
     sem as chaves (não apaga: o limite por hora continua valendo); trocar de
-    número no mesmo celular anula o que ia para o número anterior.
+    número no mesmo celular anula o que ia para o número anterior, até o que já
+    estava saindo e voltou para a fila porque o serviço de push falhou. Um link
+    novo do WhatsApp (outro login do mesmo número) leva junto as escolhas do
+    celular. Se o celular recebe os avisos de outro número, o site diz isso no
+    cartão de avisos e na pergunta de "Sair deste celular", e a reinscrição que
+    ele refaz sozinho não toma o celular do outro número.
     "Marcar com outro número" troca só desta vez (o número lembrado, Meus
-    horários e os avisos continuam); "Não é você? Sair deste celular" esquece o
-    número, sai de Meus horários e desliga os avisos, com uma pergunta antes.
+    horários e os avisos continuam, também depois de abrir Meus horários e na
+    volta do pagamento; voltar ao número lembrado limpa o nome digitado para o
+    outro); "Não é você? Sair deste celular" esquece o número, sai de Meus
+    horários e desliga os avisos, com uma pergunta antes sempre que houver
+    login ou avisos neste celular.
     `ag_cli_sair` e `ag_app_remover`, que o site chama juntas, mexem primeiro no
     celular e depois na fila (na ordem trocada uma travava a outra).
   - O que sai: lembrete X minutos antes (se cair entre 21h e 8h, sai às 8h, se
     ainda faltar pelo menos 30 minutos, ou às 20h da véspera), véspera na hora
     escolhida, "Horário marcado" quando a barbearia marca pelo painel, horário
     mudado ou desmarcado pela barbearia (cada mudança tem o seu aviso; "Antes
-    era" mostra o horário que o cliente conhecia), "Abriu um horário!" para quem
-    está na fila (só quando o site oferece aquele horário para o serviço pedido,
-    dentro dos dias à frente; no máximo 3 por pedido por dia; o link abre o dia,
-    o profissional, o serviço e o horário), mensalidade (só cobrança manual em
+    era" mostra o horário que o cliente conhecia; mudar, desmarcar e desfazer
+    avisa o horário novo), "Abriu um horário!" para quem está na fila (só
+    quando o site oferece aquele horário para o serviço pedido, com
+    profissional e serviço que aparecem no site, dentro dos dias à frente; sem
+    serviço, conta o serviço mais curto do profissional no site; no máximo 3
+    por pedido por dia; o link abre o dia, o profissional, o serviço e o
+    horário), mensalidade (só cobrança manual em
     aberto e só até as 21h; quem veio do Agenda Serviço fica de fora enquanto
     ele cobra) e os avisos do dono (aviso ou promoção, para todos, só clube ou
     só avulsos; só das 8h às 21h e até o limite do dia, os de teste não contam;
@@ -598,7 +612,10 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     teste, convite e quantos clientes têm os avisos ligados), Avisos
     automáticos (véspera e mensalidade num horário entre 08:00 e 20:30) e
     Enviar aviso (só o dono, com a prévia e quantos recebem; no modo Só teste a
-    caixa "Só para os números de teste" fica marcada e travada).
+    caixa "Só para os números de teste" fica marcada e travada e o texto de
+    ajuda fala do teste). No histórico, cada aviso mostra Enviando, Enviado,
+    Não chegou ou Não saiu (anulado antes de sair: o app foi desligado, o
+    número saiu da lista de teste ou o cliente desligou os avisos).
     Ações `app` e `app_salvar` (permissão Configurações), `app_previa` e
     `app_enviar` (só o dono).
   Motivos: `desligado`, `sessao`, `push_endpoint`, `push_chaves`, `limite` e
@@ -766,7 +783,7 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
 
 ## Testes
 `../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 034 e roda:
-1774 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+1793 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
@@ -782,8 +799,9 @@ conferida, para a equipe e para os clientes, `teste_ag_push.mjs`), 5 de "Sair de
 avisos" ao mesmo tempo, 30 vezes seguidas, sem travar o banco (`teste_concorrencia_app.mjs`),
 22 da função `ag-foto` (`teste_ag_foto.mjs`), 24 do receptor `sw.js` do painel (`teste_sw.mjs`),
 32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 149
-passos do painel no navegador (o navegador de mentira simula a inscrição) e 83
-do site, sem erro de página nem do servidor (19/12/2026, com a 034: tudo ok).
+passos do painel no navegador (o navegador de mentira simula a inscrição) e 86
+do site, sem erro de página nem do servidor (19/12/2026, com a 034 e as correções
+da segunda revisão: banco em 28 grupos, tudo ok).
 `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora

@@ -1089,7 +1089,8 @@ function lembrarEu(tel,nome){
   // o banco devolve só o primeiro nome do assinante: o nome completo que já estava guardado continua
   if(ant&&ant.tel===tel&&ant.nome&&(!nome||(nome.indexOf(' ')<0&&ant.nome.split(' ')[0].toLowerCase()===nome.toLowerCase()))) nome=ant.nome;
   try{ localStorage.setItem(EU_KEY,JSON.stringify({v:1,tel,nome,t:Date.now()})); }catch(e){ return; }
-  EU.on=true; EU.tel=tel; EU.nome=nome; OUTRO=false;
+  EU.on=true; EU.tel=tel; EU.nome=nome;
+  if(soDigitos(S.tel)===tel) OUTRO=false;   // digitou o próprio número de novo: volta ao "Olá"
 }
 function esquecerEu(){ try{ localStorage.removeItem(EU_KEY); }catch(e){} EU.on=false; EU.tel=''; EU.nome=''; }
 // o número lembrado é o da tela: no lugar do campo, aparece "Olá, Fulano!"
@@ -1122,18 +1123,22 @@ $('#euTroca').addEventListener('click',()=>{
 });
 $('#euVolta').addEventListener('click',()=>{
   OUTRO=false; S.tel=mascara(EU.tel); S.nome=''; $('#tel').value=S.tel; $('#telErr').textContent='';
+  ['#nome','#filaNome','#asNome','#asTel'].forEach(s=>{ const el=$(s); if(el) el.value=''; });   // o nome do outro número não fica
   render();
   setTimeout(()=>{ try{ $('#btn').focus(); }catch(e){} },40);
 });
 // "Não é você?": quem está com o celular não é o dono do número lembrado. Sai de tudo neste celular,
-// com uma pergunta antes quando também tira o acesso a Meus horários ou os avisos
+// com uma pergunta antes quando também tira o acesso a Meus horários ou os avisos (os avisos deste celular param,
+// sejam de qual número forem: por isso a pergunta vale para qualquer aviso ligado aqui, até de um login que venceu)
 $('#euSair').addEventListener('click',()=>{
   const sair=()=>{ esquecerTudo(); render(); setTimeout(()=>{ try{ $('#tel').focus(); }catch(e){} },40); };
-  const area=!!CLI.token, av=avisosLigadosAqui();
+  const area=!!CLI.token, e=APP.estado;
+  let av=!!(e&&(e.inscrito||e.outro)); try{ av=av||!!localStorage.getItem(AVISOS_KEY); }catch(x){}
   if(!area&&!av) return sair();
   const oq=[area&&'sai de Meus horários', av&&'para de receber os avisos da barbearia'].filter(Boolean).join(' e ');
   popup({icone:'info',titulo:'Sair deste celular?',
-    html:'Este celular esquece o número <b style="white-space:nowrap">'+esc(telOculto(EU.tel))+'</b>, '+oq+'.',
+    html:'Este celular esquece o número <b style="white-space:nowrap">'+esc(telOculto(EU.tel))+'</b>, '+oq+'.'
+      +(av&&e&&e.outro? ' Os avisos deste celular estão com outro número e também param.' : ''),
     botoes:[{t:'Sair deste celular',fn:sair},{t:'Cancelar',sec:true}]});
 });
 // "Sair deste celular" e "Sair deste aparelho": tira deste celular o número, o nome, Meus horários e os avisos
@@ -2374,7 +2379,7 @@ const MOT_PAG={
   valor:'Não há valor para pagar online.'
 };
 // o que precisa para continuar quando o cliente voltar da InfinitePay (mesma aba)
-function guardarVolta(x){ try{ sessionStorage.setItem('demoi_pag',JSON.stringify(Object.assign({tel:S.tel,em:Date.now()},x||{}))); }catch(e){} }
+function guardarVolta(x){ try{ sessionStorage.setItem('demoi_pag',JSON.stringify(Object.assign({tel:S.tel,outro:!!(OUTRO&&EU.on),em:Date.now()},x||{}))); }catch(e){} }
 function lerVolta(){ try{ const x=JSON.parse(sessionStorage.getItem('demoi_pag')||'null'); return (x&&Date.now()-(+x.em||0)<6*3600e3)? x : null; }catch(e){ return null; } }
 async function irPagar(dados, errEl, btn){
   if(enviando) return;
@@ -2583,7 +2588,7 @@ async function appIniciar(){
   await appEstado();
   try{
     const e=APP.estado;
-    if(!e||e.inscrito||!e.pode||!e.publica||!CLI.token||!avisosLigadosAqui()) return;
+    if(!e||e.inscrito||e.outro||!e.pode||!e.publica||!CLI.token||!avisosLigadosAqui()) return;
     if(!pushSuporta()||Notification.permission!=='granted') return;
     const reg=await appReg(); if(!reg) return;
     let sub=await reg.pushManager.getSubscription();
@@ -2714,7 +2719,8 @@ function montarAvisos(){
       +'<button type="button" class="btn sec" data-av="ativar"'+oc+'>Tentar de novo</button>';
   }else{
     h=topo(false,'Receba os avisos no celular','Mesmo com o site fechado')
-      +'<p>Lembrete do seu horário, aviso quando abrir vaga na fila e da mensalidade. Você desliga quando quiser.</p>'
+      +'<p>'+(e.outro? 'Este celular recebe hoje os avisos de outro número. Ao ativar, passa a receber os seus. ' : '')
+      +'Lembrete do seu horário, aviso quando abrir vaga na fila e da mensalidade. Você desliga quando quiser.</p>'
       +'<label class="lembrar"><input type="checkbox" data-av="querpromo"'+(APP.promoQuer?' checked':'')+oc+' /><span>Quero receber também promoções e novidades</span></label>'
       +'<button type="button" class="btn" data-av="ativar"'+oc+'>'+(APP.ocupado? 'Ativando…' : 'Ativar avisos')+'</button>';
   }
@@ -2851,7 +2857,9 @@ const LINK_H=QS.get('h'), ABRIR_HORARIOS=QS.get('horarios')==='1';
 tirarParam('origem');                                                 // aberto pelo ícone do app
 euCarregar();
 if(EU.on&&!VOLTA){ S.tel=mascara(EU.tel); $('#tel').value=S.tel; }   // número lembrado neste celular
-if(VOLTA){ const v=lerVolta()||{}; PG.tipo=v.tipo||null; PG.tel=v.tel||''; tela='scrPago'; render(); conferirPagamento(); }
+if(VOLTA){ const v=lerVolta()||{}; PG.tipo=v.tipo||null; PG.tel=v.tel||'';
+  if(v.outro&&EU.on&&soDigitos(PG.tel)!==EU.tel) OUTRO=true;   // pagou com outro número: ele não vira o lembrado
+  tela='scrPago'; render(); conferirPagamento(); }
 else if(LINK_H&&/^[A-Za-z0-9_-]{20,80}$/.test(LINK_H)) entrarPorLink(LINK_H);
 else if(ABRIR_HORARIOS){ try{ history.replaceState(null,'',location.pathname); }catch(e){} abrirMeusHorarios(); }
 else { lerVaga(); render(); }

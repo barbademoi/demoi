@@ -105,6 +105,7 @@ create table if not exists ag_app_fila(
   id            bigint generated always as identity primary key,
   barbearia_id  uuid not null,
   inscricao_id  bigint not null references ag_app_inscricoes(id) on delete cascade,
+  chave         text not null,   -- o cliente para quem o aviso foi feito (o celular pode passar para outro número)
   tipo          text not null,   -- lembrete | vespera | marcado | remarcado | cancelado | reativado | fila
                                  -- | mens_antes | mens_dia | mens_atraso | aviso | promo | boas_vindas
   ref_id        uuid,            -- agendamento ou pedido da fila
@@ -127,17 +128,29 @@ create table if not exists ag_app_fila(
   enviado_em    timestamptz
 );
 alter table ag_app_fila add column if not exists antes text;
+alter table ag_app_fila add column if not exists chave text;
 create unique index if not exists ag_app_fila_unico on ag_app_fila(inscricao_id, unico) where unico is not null;
 create index if not exists ag_app_fila_pend  on ag_app_fila(enviar_em) where status = 'pendente';
 create index if not exists ag_app_fila_ref   on ag_app_fila(ref_id) where ref_id is not null;
 create index if not exists ag_app_fila_aviso on ag_app_fila(aviso_id) where aviso_id is not null;
 create index if not exists ag_app_fila_criado on ag_app_fila(criado_em);
 
+-- celular novo para um número (um endereço novo, ou um celular que era de outro número): o limite de celulares
+-- novos por número e por hora conta aqui. A troca de número no mesmo celular não muda nem leva junto o que já contou.
+create table if not exists ag_app_novos(
+  id           bigint generated always as identity primary key,
+  barbearia_id uuid not null,
+  chave        text not null,
+  em           timestamptz not null default now()
+);
+create index if not exists ag_app_novos_chave on ag_app_novos(barbearia_id, chave, em);
+
 alter table ag_app_config enable row level security;
 alter table ag_app_inscricoes enable row level security;
+alter table ag_app_novos enable row level security;
 alter table ag_app_avisos enable row level security;
 alter table ag_app_fila enable row level security;
-revoke all on ag_app_config, ag_app_inscricoes, ag_app_avisos, ag_app_fila from public, anon, authenticated;
+revoke all on ag_app_config, ag_app_inscricoes, ag_app_avisos, ag_app_fila, ag_app_novos from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- ajudantes
 create or replace function ag_app_casa(p_b uuid) returns text
@@ -212,17 +225,19 @@ language sql stable security definer set search_path = public as $$
           when 'mens_atraso' then c.avisar_mensalidade and c.mens_depois > 0
           else true end, false) $$;
 
--- o que está na fila e não deve mais sair: anula na hora (o painel e o celular mudaram). Devolve quantos.
+-- o que está na fila e não deve mais sair: anula na hora (o painel e o celular mudaram, ou o celular passou para
+-- outro número: o aviso do número de antes não sai para o novo, nem numa nova tentativa). Devolve quantos.
 create or replace function ag_app_anular_desligados(p_b uuid default null, p_insc bigint default null) returns int
 language plpgsql security definer set search_path = public as $$
 declare k int;
 begin
   -- celular que saiu do ar (ou foi trocado por um mais novo) fica para o lote: lá vira "expirado" e conta como falha
-  update ag_app_fila f set status = 'anulado', erro = 'desligado'
+  update ag_app_fila f set status = 'anulado',
+         erro = case when f.chave is distinct from i.chave then 'outro número' else 'desligado' end
     from ag_app_inscricoes i left join ag_app_config c on c.barbearia_id = i.barbearia_id
    where i.id = f.inscricao_id and f.status = 'pendente' and i.ativo
      and (p_b is null or f.barbearia_id = p_b) and (p_insc is null or f.inscricao_id = p_insc)
-     and (i.barbearia_id <> f.barbearia_id or not ag_app_quer(c, i, f.tipo));
+     and (i.barbearia_id <> f.barbearia_id or f.chave is distinct from i.chave or not ag_app_quer(c, i, f.tipo));
   get diagnostics k = row_count;
   return k;
 end; $$;
@@ -258,15 +273,16 @@ declare k int;
 begin
   if p_chave is null or not ag_app_libera(p_b, p_chave) then return 0; end if;
   if p_validade is not null and p_validade <= now() then return 0; end if;
-  insert into ag_app_fila(barbearia_id, inscricao_id, tipo, ref_id, ref_txt, antes, unico, aviso_id, titulo, texto, url, tag,
-                          enviar_em, validade)
-  select p_b, i.id, p_tipo, p_ref, p_ref_txt, p_antes, p_unico, p_aviso, left(p_titulo, 120), left(p_texto, 600),
+  insert into ag_app_fila(barbearia_id, inscricao_id, chave, tipo, ref_id, ref_txt, antes, unico, aviso_id, titulo, texto,
+                          url, tag, enviar_em, validade)
+  select p_b, i.id, i.chave, p_tipo, p_ref, p_ref_txt, p_antes, p_unico, p_aviso, left(p_titulo, 120), left(p_texto, 600),
          left(coalesce(nullif(p_url, ''), '/'), 300), left(p_tag, 64), coalesce(p_enviar_em, now()), p_validade
     from ag_app_inscricoes i
    where i.barbearia_id = p_b and i.chave = p_chave and i.ativo
      and case when p_promo then i.promo else i.avisos end
   on conflict (inscricao_id, unico) where unico is not null
-  do update set status = 'pendente', ref_txt = excluded.ref_txt, antes = excluded.antes, titulo = excluded.titulo,
+  do update set status = 'pendente', chave = excluded.chave, ref_txt = excluded.ref_txt, antes = excluded.antes,
+                titulo = excluded.titulo,
                 texto = excluded.texto, url = excluded.url, tag = excluded.tag, enviar_em = excluded.enviar_em,
                 validade = excluded.validade,
                 tentativas = 0, http = null, erro = null, pego_em = null, enviado_em = null, criado_em = now()
@@ -284,24 +300,33 @@ language sql stable security definer set search_path = public as $$
 
 -- ---------------------------------------------------------------- vaga que abriu: avisa quem está na fila
 -- (vale para horário desmarcado, remarcado para outro horário e bloqueio apagado). Só avisa se o horário dá
--- mesmo para marcar pelo site: o primeiro horário que o site oferece dentro da vaga, com o serviço que o
--- cliente pediu (a duração desse profissional; sem serviço, o tempo da vaga) e a agenda que ele vê (avulso ou
+-- mesmo para marcar pelo site: profissional que aparece no site, o primeiro horário que o site oferece dentro da
+-- vaga, com o serviço que o cliente pediu (a duração desse profissional; sem serviço, ou com um serviço que o site
+-- não mostra mais, a do menor serviço que dá para marcar com ele pelo site) e a agenda que ele vê (avulso ou
 -- clube). Sai 2 minutos depois (dá para desfazer), só das 8h às 21h e só até a hora em que ainda dá para marcar
 -- pelo site; na hora de sair, confere se o site ainda oferece esse horário. No máximo 3 avisos de vaga por pedido
 -- da fila por dia. Pedido para "qualquer dia" vale só pelo tempo em que dá para marcar pelo site.
 create or replace function ag_app_vaga(p_b uuid, p_barb uuid, p_data date, p_ini time, p_fim time) returns int
 language plpgsql security definer set search_path = public as $$
 declare c ag_app_config; g ag_config; e record; v_val timestamptz; v_quando timestamptz; n int := 0; v_barb text;
-        v_dur int; v_av boolean; v_hora text; v_vaga int;
+        v_dur int; v_av boolean; v_hora text; v_menor int; v_serv uuid;
 begin
   select * into c from ag_app_config where barbearia_id = p_b;
   if c.barbearia_id is null or c.modo = 'desligado' or not c.avisar_fila then return 0; end if;
   if p_barb is null or p_data is null or p_ini is null or p_fim is null or p_data < ag_hoje() then return 0; end if;
+  -- profissional que o site não mostra: o cliente não acharia ele para marcar
+  if not exists(select 1 from ag_barbeiros where id = p_barb and barbearia_id = p_b and ativo and site) then return 0; end if;
+  -- o menor serviço que dá para marcar com ele pelo site (sem os adicionais): a duração para quem não pediu serviço
+  select min(x.d) into v_menor from (select ag_dur(p_barb, s.id) as d from ag_servicos s
+                                      where s.barbearia_id = p_b and s.ativo and s.site and not s.is_adicional
+                                        and coalesce(ag_faz(p_barb, s.id), true)) x
+   where x.d > 0;
+  if v_menor is null then return 0; end if;
   select * into g from ag_config where barbearia_id = p_b;
   v_quando := ag_app_janela(now() + interval '2 minutes');
   v_barb := ag_n_barb(p_barb);
-  v_vaga := greatest((extract(epoch from (p_fim - p_ini)) / 60)::int, 5);
-  for e in select f.id, f.cliente_chave, f.servico_id, f.hora_de, f.hora_ate, s.is_clube, s.ativo as serv_ativo
+  for e in select f.id, f.cliente_chave, f.servico_id, f.hora_de, f.hora_ate, s.is_clube,
+                  coalesce(s.ativo and s.site and not s.is_adicional, false) as serv_ativo
              from ag_fila_espera f left join ag_servicos s on s.id = f.servico_id and s.barbearia_id = f.barbearia_id
             where f.barbearia_id = p_b and f.status = 'aguardando' and f.cliente_chave is not null
               and (f.data = p_data
@@ -314,13 +339,15 @@ begin
                     where q.tipo = 'fila' and q.ref_id = f.id and q.status <> 'anulado'
                       and q.criado_em > now() - interval '1 day') < 3
   loop
-    -- o serviço que ele pediu (se ainda existe e este profissional faz); a agenda do site que ele vê
-    if e.servico_id is not null and coalesce(e.serv_ativo, false) then
+    -- o serviço que ele pediu (se o site ainda mostra e este profissional faz); a agenda do site que ele vê
+    if e.servico_id is not null and e.serv_ativo then
       continue when not coalesce(ag_faz(p_barb, e.servico_id), true);
-      v_dur := greatest(coalesce(ag_dur(p_barb, e.servico_id), v_vaga), 5);
+      v_serv := e.servico_id;
+      v_dur := greatest(coalesce(nullif(ag_dur(p_barb, e.servico_id), 0), v_menor), 5);
       v_av := not coalesce(e.is_clube, false);
     else
-      v_dur := v_vaga;
+      v_serv := null;
+      v_dur := greatest(v_menor, 5);
       v_av := not ag_app_membro(p_b, e.cliente_chave);
     end if;
     select min(h) into v_hora from ag_horarios_site(p_b, p_barb, p_data, v_dur, v_av) h
@@ -329,19 +356,40 @@ begin
     continue when v_hora is null;
     v_val := ((p_data + v_hora::time) - make_interval(mins => coalesce(g.antecedencia_min, 0))) at time zone 'America/Sao_Paulo';
     continue when v_val <= v_quando + interval '5 minutes';
+    -- ref_txt: profissional|data|hora|duração|agenda avulsa|serviço (conferido de novo na hora de sair)
     n := n + ag_app_por(p_b, e.cliente_chave, 'fila', e.id,
-      p_barb::text || '|' || p_data || '|' || v_hora || '|' || v_dur || '|' || v_av,
+      p_barb::text || '|' || p_data || '|' || v_hora || '|' || v_dur || '|' || v_av || '|' || coalesce(v_serv::text, ''),
       'fila:' || e.id || ':' || p_data || ':' || p_barb || ':' || v_hora,
       'Abriu um horário!',
       ag_app_quando(p_data, v_hora::time) || coalesce(' com ' || v_barb, '') || '. Toque para agendar antes que alguém pegue.',
-      '/?vaga=' || p_data || '&prof=' || p_barb || '&hora=' || v_hora
-        || case when e.servico_id is not null and coalesce(e.serv_ativo, false) then '&serv=' || e.servico_id else '' end,
+      '/?vaga=' || p_data || '&prof=' || p_barb || '&hora=' || v_hora || coalesce('&serv=' || v_serv, ''),
       'fila', v_quando, v_val);
   end loop;
   return n;
 end; $$;
 
 -- ---------------------------------------------------------------- gatilhos do horário
+-- "Seu horário mudou": Agora é <horário atual>. Antes era <o horário que o cliente conhece> (p_conh, como ag_app_ref).
+-- Sai 1 minuto depois (dá para mudar de novo) e o unico leva a transação (cada mudança é um aviso).
+create or replace function ag_app_por_mudanca(a ag_agendamentos, p_conh text) returns int
+language plpgsql security definer set search_path = public as $$
+declare v_kd date := split_part(p_conh, ' ', 1)::date; v_kh time := split_part(p_conh, ' ', 2)::time;
+        v_kb uuid := nullif(split_part(p_conh, ' ', 3), '')::uuid; v_antes text;
+begin
+  v_antes := case
+    when v_kd = a.data and v_kb is not distinct from a.barbeiro_id then to_char(v_kh, 'HH24:MI')
+    when v_kd = a.data then to_char(v_kh, 'HH24:MI') || coalesce(' com ' || ag_n_barb(v_kb), '')
+    else ag_app_quando(v_kd, v_kh)
+         || case when v_kb is distinct from a.barbeiro_id then coalesce(' com ' || ag_n_barb(v_kb), '') else '' end end;
+  return ag_app_por(a.barbearia_id, a.cliente_chave, 'remarcado', a.id, ag_app_ref(a),
+    'remarcado:' || a.id || ':' || txid_current(),
+    'Seu horário mudou',
+    'Agora é ' || ag_app_quando(a.data, a.inicio) || coalesce(' com ' || ag_n_barb(a.barbeiro_id), '')
+      || '. Antes era ' || v_antes || '.',
+    '/?horarios=1', 'ag-' || a.id, now() + interval '1 minute',
+    (a.data + a.inicio) at time zone 'America/Sao_Paulo', false, null, p_conh);
+end; $$;
+
 -- marcado pela barbearia (pelo painel): avisa o cliente. Roda no fim da operação.
 create or replace function ag_app_tg_novo() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -382,7 +430,7 @@ end; $$;
 create or replace function ag_app_tg_upd() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare a ag_agendamentos; c ag_app_config; v_painel boolean := ag_n_origem() = 'painel'; v_n int := 1;
-        v_barb text; v_antes text; v_val timestamptz; v_conh text; v_kd date; v_kh time; v_kb uuid; v_ult text;
+        v_barb text; v_val timestamptz; v_conh text; v_kd date; v_kh time; v_kb uuid; v_ult text;
 begin
   begin
     select * into c from ag_app_config where barbearia_id = new.barbearia_id;
@@ -447,6 +495,21 @@ begin
           'Horário confirmado de novo',
           'Seu horário de ' || ag_app_quando(a.data, a.inicio) || coalesce(' com ' || v_barb, '') || ' está marcado de novo.',
           '/?horarios=1', 'ag-' || a.id, now(), v_val);
+      elsif v_ult is distinct from 'cancelado' then
+        -- o horário mudou e foi desmarcado antes do "Seu horário mudou" sair (ele foi anulado): o cliente ainda
+        -- conhece o horário de antes da mudança. Se não é o de agora, avisa a mudança de novo.
+        select q.antes into v_conh from ag_app_fila q
+         where q.ref_id = a.id and q.tipo = 'remarcado' and q.status = 'anulado' and q.erro = 'desmarcado'
+           and q.antes is not null and q.criado_em > now() - interval '2 days'
+           and q.id > coalesce((select max(z.id) from ag_app_fila z
+                                 where z.ref_id = a.id and z.status in ('enviado', 'enviando')
+                                   and z.tipo in ('marcado', 'remarcado', 'reativado', 'cancelado')), 0)
+         order by q.id desc limit 1;
+        if v_conh is not null and v_conh is distinct from ag_app_ref(a)
+           and v_painel and c.avisar_remarcado and (a.data + a.inicio) > ag_agora() + interval '10 minutes'
+           and ag_app_tem(a.barbearia_id, a.cliente_chave) then
+          perform ag_app_por_mudanca(a, v_conh);
+        end if;
       end if;
 
     elsif old.status = 'confirmado' and new.status = 'confirmado' and a.status = 'confirmado'
@@ -461,19 +524,7 @@ begin
         if v_painel and c.avisar_remarcado and (a.data + a.inicio) > ag_agora() + interval '10 minutes'
            and v_conh is distinct from ag_app_ref(a)
            and ag_app_tem(a.barbearia_id, a.cliente_chave) then
-          v_kd := split_part(v_conh, ' ', 1)::date;
-          v_kh := split_part(v_conh, ' ', 2)::time;
-          v_kb := nullif(split_part(v_conh, ' ', 3), '')::uuid;
-          v_antes := case
-            when v_kd = a.data and v_kb is not distinct from a.barbeiro_id then to_char(v_kh, 'HH24:MI')
-            when v_kd = a.data then to_char(v_kh, 'HH24:MI') || coalesce(' com ' || ag_n_barb(v_kb), '')
-            else ag_app_quando(v_kd, v_kh)
-                 || case when v_kb is distinct from a.barbeiro_id then coalesce(' com ' || ag_n_barb(v_kb), '') else '' end end;
-          perform ag_app_por(a.barbearia_id, a.cliente_chave, 'remarcado', a.id, ag_app_ref(a),
-            'remarcado:' || a.id || ':' || txid_current(),
-            'Seu horário mudou',
-            'Agora é ' || ag_app_quando(a.data, a.inicio) || coalesce(' com ' || v_barb, '') || '. Antes era ' || v_antes || '.',
-            '/?horarios=1', 'ag-' || a.id, now() + interval '1 minute', v_val, false, null, v_conh);
+          perform ag_app_por_mudanca(a, v_conh);
         end if;
       end if;
     end if;
@@ -508,7 +559,7 @@ create constraint trigger ag_app_bloq after delete on ag_bloqueios
 -- ---------------------------------------------------------------- na hora de sair: ainda vale?
 create or replace function ag_app_vale(f ag_app_fila) returns boolean
 language plpgsql stable security definer set search_path = public as $$
-declare a ag_agendamentos; v_ch text; v_venc date; v_comp date;
+declare a ag_agendamentos; v_ch text; v_venc date; v_comp date; v_barb uuid; v_serv uuid;
 begin
   if f.tipo in ('lembrete', 'vespera', 'marcado', 'remarcado', 'reativado') then
     select * into a from ag_agendamentos where id = f.ref_id;
@@ -516,9 +567,16 @@ begin
   elsif f.tipo = 'cancelado' then
     return exists(select 1 from ag_agendamentos where id = f.ref_id and status = 'cancelado');
   elsif f.tipo = 'fila' then
-    -- o pedido ainda espera e o site ainda oferece o horário do aviso (barbeiro|data|hora|duração|avulso)
+    -- o pedido ainda espera, o profissional (e o serviço do aviso, se tinha) ainda aparece no site e o site ainda
+    -- oferece o horário do aviso (profissional|data|hora|duração|avulso|serviço)
+    v_barb := split_part(f.ref_txt, '|', 1)::uuid;
+    v_serv := nullif(split_part(f.ref_txt, '|', 6), '')::uuid;
     return exists(select 1 from ag_fila_espera e where e.id = f.ref_id and e.status = 'aguardando')
-       and exists(select 1 from ag_horarios_site(f.barbearia_id, split_part(f.ref_txt, '|', 1)::uuid,
+       and exists(select 1 from ag_barbeiros b where b.id = v_barb and b.barbearia_id = f.barbearia_id and b.ativo and b.site)
+       and (v_serv is null
+            or exists(select 1 from ag_servicos s where s.id = v_serv and s.barbearia_id = f.barbearia_id
+                         and s.ativo and s.site and not s.is_adicional and coalesce(ag_faz(v_barb, v_serv), true)))
+       and exists(select 1 from ag_horarios_site(f.barbearia_id, v_barb,
                                                  split_part(f.ref_txt, '|', 2)::date, split_part(f.ref_txt, '|', 4)::int,
                                                  split_part(f.ref_txt, '|', 5)::boolean) h
                    where h = split_part(f.ref_txt, '|', 3));
@@ -543,6 +601,7 @@ declare c ag_app_config; a ag_agendamentos; r record; v_agora timestamp := ag_ag
 begin
   delete from ag_app_fila where criado_em < now() - interval '15 days';
   delete from ag_app_inscricoes where not ativo and atualizado_em < now() - interval '60 days';
+  delete from ag_app_novos where em < now() - interval '1 day';
   for c in select * from ag_app_config where modo <> 'desligado' loop
     v_casa := ag_app_casa(c.barbearia_id);
     -- cada parte por conta própria: um erro numa não para as outras (nem os próximos minutos)
@@ -686,6 +745,7 @@ begin
   with x as (
     select f.id from ag_app_fila f
      where f.status = 'pendente' and f.enviar_em <= now()
+       and exists(select 1 from ag_app_inscricoes i where i.id = f.inscricao_id and i.ativo and i.chave = f.chave)
      order by f.id limit least(greatest(coalesce(p_max, 50), 1), 200)
      for update of f skip locked),
   y as (update ag_app_fila f set status = 'enviando', tentativas = f.tentativas + 1, pego_em = now()
@@ -743,7 +803,7 @@ end; $$;
 create or replace function ag_app_estado(p_barbearia uuid, p_token text default null, p_endpoint text default null)
 returns json language plpgsql security definer set search_path = public as $$
 declare c ag_app_config; g ag_config; s ag_cli_sessoes; i ag_app_inscricoes; v_pub text; v_pode boolean := false;
-        v_ep text := btrim(coalesce(p_endpoint, ''));
+        v_ep text := btrim(coalesce(p_endpoint, '')); v_outro boolean := false;
 begin
   select * into g from ag_config where barbearia_id = p_barbearia;
   if g.barbearia_id is null then return json_build_object('ok', false, 'motivo', 'barbearia'); end if;
@@ -755,8 +815,16 @@ begin
     if i.id is not null and i.visto_em < now() - interval '1 hour' then
       update ag_app_inscricoes set visto_em = now() where id = i.id;
     end if;
-    -- outro número entrou neste celular: para esta pessoa, ainda não está ligado
-    if i.id is not null and s.id is not null and i.chave <> s.chave then i := null; end if;
+    if i.id is not null and s.id is not null then
+      if i.chave <> s.chave then
+        -- outro número entrou neste celular: para esta pessoa, ainda não está ligado (os avisos são do outro número)
+        v_outro := true; i := null;
+      elsif i.sessao_id is distinct from s.id then
+        -- o mesmo número com um login novo (o link do WhatsApp abre um): a linha passa para este login. Assim a
+        -- reinscrição que o site refaz sozinho guarda as escolhas, e "Sair deste aparelho" desliga este celular.
+        update ag_app_inscricoes set sessao_id = s.id where id = i.id;
+      end if;
+    end if;
   end if;
   if v_pode then select vapid_publica into v_pub from ag_push_sistema where id = 1; end if;
   return json_build_object('ok', true,
@@ -765,6 +833,7 @@ begin
     'pode', v_pode and v_pub is not null,
     'publica', v_pub,
     'inscrito', i.id is not null,
+    'outro', v_outro,
     'avisos', coalesce(i.avisos, true),
     'promo', coalesce(i.promo, false));
 end; $$;
@@ -797,11 +866,15 @@ begin
     return json_build_object('ok', false, 'motivo', 'push_endpoint'); end if;
   perform pg_advisory_xact_lock(hashtext('ag_app|' || p_barbearia || '|' || s.chave));
   select * into v_ant from ag_app_inscricoes where endpoint = v_ep for update;
-  -- celular novo: no máximo 10 por número por hora (desligar não apaga, então conta também)
-  if v_ant.id is null and (select count(*) from ag_app_inscricoes
-                            where barbearia_id = p_barbearia and chave = s.chave and criado_em > now() - interval '1 hour') >= 10 then
-    return json_build_object('ok', false, 'motivo', 'limite'); end if;
   v_mesmo := v_ant.id is not null and v_ant.chave = s.chave and v_ant.barbearia_id = p_barbearia;
+  -- celular novo para este número (um endereço novo, ou um celular que era de outro número): no máximo 10 por número
+  -- por hora. Conta em ag_app_novos: desligar, apagar ou passar o celular para outro número não desconta.
+  if not v_mesmo then
+    if (select count(*) from ag_app_novos
+         where barbearia_id = p_barbearia and chave = s.chave and em > now() - interval '1 hour') >= 10 then
+      return json_build_object('ok', false, 'motivo', 'limite'); end if;
+    insert into ag_app_novos(barbearia_id, chave) values (p_barbearia, s.chave);
+  end if;
   -- outro número (ou outra barbearia) neste celular: o que ia sair para o número de antes não sai mais
   if v_ant.id is not null and not v_mesmo then
     update ag_app_fila set status = 'anulado', erro = 'outro número' where inscricao_id = v_ant.id and status = 'pendente';
@@ -839,15 +912,16 @@ begin
    where id in (select id from ag_app_inscricoes
                  where barbearia_id = p_barbearia and chave = s.chave and ativo
                  order by visto_em desc, id desc offset 5);
-  -- confirma que chega (só quando o cliente tocou em Ativar; no máximo 3 por número por hora)
+  -- confirma que chega (só quando o cliente tocou em Ativar; no máximo 3 por número por hora, contados pelo número
+  -- que pediu: o celular passar para outro número não desconta)
   if v_novo and not v_silencioso
      and not exists(select 1 from ag_app_fila where inscricao_id = v_id and tipo = 'boas_vindas'
                                                 and criado_em > now() - interval '10 minutes')
-     and (select count(*) from ag_app_fila q join ag_app_inscricoes j on j.id = q.inscricao_id
-           where j.barbearia_id = p_barbearia and j.chave = s.chave and q.tipo = 'boas_vindas'
+     and (select count(*) from ag_app_fila q
+           where q.barbearia_id = p_barbearia and q.chave = s.chave and q.tipo = 'boas_vindas'
              and q.criado_em > now() - interval '1 hour') < 3 then
-    insert into ag_app_fila(barbearia_id, inscricao_id, tipo, titulo, texto, url, tag, validade)
-    values (p_barbearia, v_id, 'boas_vindas', 'Notificações ligadas ✓',
+    insert into ag_app_fila(barbearia_id, inscricao_id, chave, tipo, titulo, texto, url, tag, validade)
+    values (p_barbearia, v_id, s.chave, 'boas_vindas', 'Notificações ligadas ✓',
             'Pronto! Os avisos da ' || ag_app_casa(p_barbearia) || ' vão chegar neste celular.', '/', 'app',
             now() + interval '1 hour');
     perform ag_push_acordar();
@@ -972,10 +1046,14 @@ begin
     'historico', coalesce((select jsonb_agg(jsonb_build_object(
         'id', v.id, 'criado_em', v.criado_em, 'tipo', v.tipo, 'publico', v.publico, 'so_teste', v.so_teste,
         'titulo', v.titulo, 'texto', v.texto, 'aparelhos', v.aparelhos, 'clientes', v.clientes, 'criado_por', v.criado_por,
-        'enviados', v.enviados, 'falhas', v.falhas,
-        'pendentes', (select count(*) from ag_app_fila f where f.aviso_id = v.id and f.status in ('pendente', 'enviando')))
+        'enviados', v.enviados, 'falhas', v.falhas, 'pendentes', p.n,
+        -- não saiu: anulado antes de sair (o app foi desligado, o número saiu da lista de teste, o cliente desligou
+        -- os avisos ou saiu do celular). Pela conta, continua certo depois que a fila é limpa.
+        'nao_saiu', greatest(v.aparelhos - v.enviados - v.falhas - p.n, 0))
         order by v.id desc)
-      from (select * from ag_app_avisos where barbearia_id = b order by id desc limit 20) v), '[]'::jsonb));
+      from (select * from ag_app_avisos where barbearia_id = b order by id desc limit 20) v
+      cross join lateral (select count(*)::int as n from ag_app_fila f
+                           where f.aviso_id = v.id and f.status in ('pendente', 'enviando')) p), '[]'::jsonb));
 end; $$;
 
 create or replace function ag_x_app_salvar(b uuid, d jsonb) returns jsonb
@@ -1103,8 +1181,8 @@ begin
   values (b, x->>'tipo', x->>'publico', v_teste, x->>'titulo', x->>'texto', v_ap, v_cl,
           case when u->>'papel' = 'dono' then 'Dono' else left(coalesce(u->>'nome', 'Equipe'), 60) end)
   returning id into v_id;
-  insert into ag_app_fila(barbearia_id, inscricao_id, tipo, unico, aviso_id, titulo, texto, url, tag, validade)
-  select b, t.inscricao_id, x->>'tipo', 'aviso:' || v_id, v_id, x->>'titulo', x->>'texto', '/', 'aviso-' || v_id,
+  insert into ag_app_fila(barbearia_id, inscricao_id, chave, tipo, unico, aviso_id, titulo, texto, url, tag, validade)
+  select b, t.inscricao_id, t.chave, x->>'tipo', 'aviso:' || v_id, v_id, x->>'titulo', x->>'texto', '/', 'aviso-' || v_id,
          now() + interval '12 hours'
     from ag_app_destinos(b, x->>'tipo', x->>'publico', v_teste) t
   on conflict do nothing;
@@ -1258,7 +1336,8 @@ revoke all on function
   ag_app_quer(ag_app_config, ag_app_inscricoes, text), ag_app_anular_desligados(uuid, bigint),
   ag_app_hora_lembrete(timestamp, int),
   ag_app_por(uuid, text, text, uuid, text, text, text, text, text, text, timestamptz, timestamptz, boolean, bigint, text),
-  ag_app_tem(uuid, text), ag_app_vaga(uuid, uuid, date, time, time), ag_app_tg_novo(), ag_app_tg_upd(), ag_app_tg_bloq(),
+  ag_app_tem(uuid, text), ag_app_vaga(uuid, uuid, date, time, time), ag_app_por_mudanca(ag_agendamentos, text),
+  ag_app_tg_novo(), ag_app_tg_upd(), ag_app_tg_bloq(),
   ag_app_vale(ag_app_fila), ag_app_tick(), ag_app_lote(text, int), ag_app_resultado(text, jsonb),
   ag_app_estado(uuid, text, text), ag_app_inscrever(uuid, text, text, text, text, text, boolean),
   ag_app_preferencias(uuid, text, boolean, boolean), ag_app_remover(uuid, text), ag_cli_sair(uuid, text),

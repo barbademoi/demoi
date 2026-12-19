@@ -37,8 +37,9 @@ try {
       p_p256dh: b64u(ecdh.getPublicKey()), p_auth: b64u(nodeCrypto.randomBytes(16)), p_aparelho: 'Celular ' + i, p_promo: false });
     const id = (await q1('select id from ag_app_inscricoes where endpoint = $1', [ep]))?.id;
     if (!ins?.ok || !id) { semInscricao++; erros.push({ i, ins }); continue; }
-    await q(`insert into ag_app_fila(barbearia_id, inscricao_id, tipo, titulo, texto, url, enviar_em)
-             select $1, $2, 'aviso', 'Teste', 'Teste ' || g, '/', now() + interval '1 day' from generate_series(1, $3::int) g`,
+    await q(`insert into ag_app_fila(barbearia_id, inscricao_id, chave, tipo, titulo, texto, url, enviar_em)
+             select $1, $2, i.chave, 'aviso', 'Teste', 'Teste ' || g, '/', now() + interval '1 day'
+               from generate_series(1, $3::int) g, ag_app_inscricoes i where i.id = $2`,
             [B, id, FILA]);
     // metade das vezes o site manda primeiro o "sair", na outra metade primeiro o "desligar"
     const sair = () => m.rpc('ag_cli_sair', { p_barbearia: B, p_token: tok });

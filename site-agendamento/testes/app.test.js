@@ -1214,8 +1214,10 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         const v = (await page.textContent('#euVolta')).trim(); if (v !== 'Voltar para o número lembrado: (35) •••••-0701') throw new Error('voltar: ' + v);
         if (await btnTxt() !== 'Continuar') throw new Error('botão: ' + await btnTxt());
         await espera(300); await page.screenshot({ path: OUT + 'site-outro-numero.png' });
-        // voltar: "Olá, Lia!" de novo
+        // voltar: "Olá, Lia!" de novo (o nome que foi digitado para o outro número não fica)
+        await page.evaluate(() => { document.querySelector('#nome').value = 'Ryan Outro'; document.querySelector('#filaNome').value = 'Ryan Outro'; });
         await page.click('#euVolta'); await page.waitForSelector('#euBox', { state: 'visible' });
+        if (await page.inputValue('#nome') !== '' || await page.inputValue('#filaNome') !== '') throw new Error('o nome do outro número ficou: ' + await page.inputValue('#nome'));
         if (await page.textContent('#euTitulo') !== 'Olá, Lia!') throw new Error('título: ' + await page.textContent('#euTitulo'));
         if (await btnTxt() !== 'Agendar horário') throw new Error('botão: ' + await btnTxt());
         // marca com outro número: esse número não fica lembrado
@@ -1394,6 +1396,8 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         if (n !== 1) throw new Error('não refez a inscrição');
       });
       await passo('app: link novo do WhatsApp (outro login do mesmo número): a marca dos avisos acompanha e a inscrição segue sendo refeita sozinha', async () => {
+        // as escolhas deste celular (aqui, promoções ligadas) continuam depois do login novo
+        await q("update ag_app_inscricoes set promo = true, promo_em = now() where endpoint like '%/teste-site-trocado' and ativo");
         const novo = await sessao(T5);
         await page.evaluate(t => localStorage.setItem('demoi_cli', t), novo);
         await page.reload(); await estadoPronto();
@@ -1402,6 +1406,10 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         await page.reload();
         let n = 0; for (let i = 0; i < 50 && n !== 1; i++) { n = (await q("select count(*)::int n from ag_app_inscricoes where endpoint like '%/teste-site-trocado-2' and chave = ag_chave($1) and ativo", [T5]))[0].n; if (n !== 1) await espera(150); }
         if (n !== 1) throw new Error('não refez a inscrição com o login novo');
+        const esc = (await q("select promo, avisos from ag_app_inscricoes where endpoint like '%/teste-site-trocado-2' and ativo"))[0];
+        if (!esc || esc.promo !== true || esc.avisos !== true) throw new Error('perdeu as escolhas do celular: ' + JSON.stringify(esc));
+        if ((await q("select count(*)::int n from ag_app_inscricoes where endpoint like '%/teste-site-trocado' and ativo"))[0].n !== 0) throw new Error('o endereço antigo continuou ligado');
+        await q("update ag_app_inscricoes set promo = false, promo_em = null where endpoint like '%/teste-site-trocado-2'");
       });
       await passo('app: "Marcar com outro número" não sai de Meus horários nem desliga os avisos', async () => {
         const tok = await page.evaluate(() => localStorage.getItem('demoi_cli'));
@@ -1421,6 +1429,40 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         // de volta ao início: o número do celular e Meus horários continuam
         await page.goto(HOST); await page.waitForSelector('#cliEntrada', { state: 'visible' });
         if (!(await page.isVisible('#euBox'))) throw new Error('não voltou ao número lembrado');
+      });
+      await passo('app: "Marcar com outro número" continua depois de abrir Meus horários (o outro número não fica lembrado)', async () => {
+        await page.goto(HOST); await page.waitForSelector('#euTroca', { state: 'visible' });
+        await page.click('#euTroca'); await page.fill('#tel', T8);
+        await page.click('#cliEntrada'); await naTela('scrCli');
+        await page.waitForFunction(() => CLI.d && CLI.d.ok, null, { timeout: 10000 });   // Meus horários carregou (do número lembrado)
+        if (!(await page.evaluate(() => OUTRO))) throw new Error('abrir Meus horários desfez o "outro número"');
+        await page.evaluate(() => go('scrTel')); await page.waitForSelector('#euVolta', { state: 'visible' });
+        if (await page.isVisible('#lembrar')) throw new Error('"Lembrar neste celular" apareceu para o outro número');
+        if ((await page.inputValue('#tel')).replace(/\D/g, '') !== T8) throw new Error('campo: ' + await page.inputValue('#tel'));
+        await continuar(); await naTela('scrServico');
+        const eu = await lsEu(); if (!eu || eu.tel !== T5) throw new Error('trocou o número lembrado: ' + JSON.stringify(eu));
+        await page.goto(HOST); await page.waitForSelector('#cliEntrada', { state: 'visible' });
+      });
+      await passo('app: voltar do pagamento feito com outro número não troca o número lembrado', async () => {
+        await page.goto(HOST); await page.waitForSelector('#euTroca', { state: 'visible' });
+        await page.click('#euTroca'); await page.fill('#tel', T8);
+        const v = await page.evaluate(() => { guardarVolta({ tipo: 'cobranca' }); return JSON.parse(sessionStorage.getItem('demoi_pag')); });
+        if (!v || v.outro !== true || String(v.tel).replace(/\D/g, '') !== T8) throw new Error('não guardou o outro número: ' + JSON.stringify(v));
+        const URLPAG = 'https://pibuakgjfphxlhvcilwv.supabase.co/functions/v1/ag-pagamento';
+        const CORSX = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' };
+        const rotaPag = r => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: CORSX })
+          : r.fulfill({ status: 200, headers: CORSX, contentType: 'application/json', body: JSON.stringify({ ok: true, pago: true, resumo: { tipo: 'cobranca', status: 'pago' } }) });
+        await page.route(URLPAG, rotaPag);
+        try {
+          await page.goto(HOST + '?order_nsu=' + require('crypto').randomUUID() + '&transaction_nsu=TXO');
+          await naTela('scrPago');
+          if (!(await page.evaluate(() => OUTRO))) throw new Error('na volta do pagamento, esqueceu que era outro número');
+          await page.waitForFunction(() => PG.estado === 'pago', null, { timeout: 12000 });
+          await page.evaluate(() => depoisDoPagamento());
+          await naTela('scrServico', 10000);
+          const eu = await lsEu(); if (!eu || eu.tel !== T5) throw new Error('trocou o número lembrado: ' + JSON.stringify(eu));
+        } finally { await page.unroute(URLPAG, rotaPag); }
+        await page.goto(HOST); await page.waitForSelector('#cliEntrada', { state: 'visible' });
       });
       await passo('app: "Desligar neste celular" tira o celular da lista', async () => {
         await page.click('#cliEntrada'); await naTela('scrCli'); await temTexto('#cardAvisos', /Avisos ligados/);
@@ -1482,6 +1524,43 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'tel');
         const e = await m.rpc('ag_app_estado', { p_barbearia: B, p_token: tok, p_endpoint: null });
         if (!e || !e.ok || e.pode) throw new Error('o login continuou valendo depois de sair');
+      });
+      await passo('app: "Não é você?" com o login vencido e os avisos ligados neste celular pergunta antes e fala dos avisos', async () => {
+        await page.evaluate(t => localStorage.setItem('demoi_cli', t), await sessao(T5));
+        await page.reload(); await page.waitForSelector('#cliEntrada', { state: 'visible' }); await page.click('#cliEntrada'); await naTela('scrCli');
+        await temTexto('#cardAvisos', /Receba os avisos no celular/);
+        await page.waitForFunction(t => { try { const x = JSON.parse(localStorage.getItem('demoi_eu') || 'null'); return !!x && x.tel === t; } catch (e) { return false; } }, T5, { timeout: 10000 });
+        await page.click('#cardAvisos [data-av="ativar"]'); await temTexto('#cardAvisos', /Avisos ligados/);
+        const ep = await page.evaluate(() => window.__push.sub && window.__push.sub.endpoint); if (!ep) throw new Error('sem inscrição');
+        await page.evaluate(() => localStorage.removeItem('demoi_cli'));   // o login venceu (o site apaga quando o banco diz "sessão")
+        await page.goto(HOST); await page.waitForSelector('#euSair', { state: 'visible' }); await estadoPronto();
+        await page.click('#euSair'); await page.waitForSelector('#pop:not([hidden])', { timeout: 5000 })
+          .catch(() => { throw new Error('saiu sem perguntar, com os avisos ligados neste celular'); });
+        const px = await page.textContent('#popX');
+        if (!/avisos/.test(px) || /Meus horários/.test(px)) throw new Error('texto: ' + px);
+        await page.click('#popB .btn:has-text("Cancelar")'); await page.waitForSelector('#pop', { state: 'hidden' });
+        if ((await q('select count(*)::int n from ag_app_inscricoes where endpoint = $1 and ativo', [ep]))[0].n !== 1) throw new Error('"Cancelar" desligou os avisos');
+        // outro número entra em Meus horários neste celular: o site sabe que os avisos daqui são de outro número
+        await page.evaluate(t => localStorage.setItem('demoi_cli', t), await sessao(T9));
+        await page.goto(HOST); await page.waitForSelector('#euSair', { state: 'visible' });
+        await page.waitForFunction(() => APP.estado && APP.estado.outro === true, null, { timeout: 10000 });
+        await page.click('#euSair'); await page.waitForSelector('#pop:not([hidden])');
+        const px2 = await page.textContent('#popX');
+        if (!/Meus horários/.test(px2) || !/outro número/.test(px2)) throw new Error('texto: ' + px2);
+        await page.click('#popB .btn:has-text("Cancelar")'); await page.waitForSelector('#pop', { state: 'hidden' });
+        await page.click('#cliEntrada'); await naTela('scrCli');
+        await temTexto('#cardAvisos', /recebe hoje os avisos de outro número/);
+        await espera(500);
+        const dono = (await q('select chave = ag_chave($2) ok from ag_app_inscricoes where endpoint = $1 and ativo', [ep, T5]))[0];
+        if (!dono || dono.ok !== true) throw new Error('mexeu nos avisos do outro número');
+        // confirmando, este celular sai de tudo (os avisos daqui param, como a pergunta disse)
+        await page.goto(HOST); await page.waitForSelector('#euSair', { state: 'visible' }); await estadoPronto();
+        await page.click('#euSair'); await page.waitForSelector('#pop:not([hidden])');
+        await page.click('#popB .btn:has-text("Sair deste celular")'); await page.waitForSelector('#pop', { state: 'hidden' });
+        let n = 1; for (let i = 0; i < 50 && n; i++) { n = (await q('select count(*)::int n from ag_app_inscricoes where endpoint = $1 and ativo', [ep]))[0].n; if (n) await espera(150); }
+        if (n) throw new Error('o celular continuou na lista');
+        const ls = await page.evaluate(() => [localStorage.getItem('demoi_cli'), localStorage.getItem('demoi_eu'), localStorage.getItem('demoi_avisos')]);
+        if (ls.some(Boolean)) throw new Error('ficou guardado: ' + JSON.stringify(ls.map(Boolean)));
       });
       await passo('app: tocar num aviso com o site aberto leva à tela do aviso (só do próprio site)', async () => {
         await page.evaluate(t => localStorage.setItem('demoi_cli', t), await sessao(T5));

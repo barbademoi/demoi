@@ -4876,16 +4876,23 @@ function apcAvisos(){
 
 /* ---------- enviar aviso (só o dono) ---------- */
 function apcHist(a){
-  const st=a.pendentes?'<span class="tag blue">Enviando</span>':(a.falhas&&!a.enviados)?'<span class="tag red">Não chegou</span>':'<span class="tag grn">Enviado</span>';
+  // Não saiu: anulado antes de sair (o app foi desligado, o número saiu da lista de teste, o cliente desligou os avisos)
+  const env=+a.enviados||0, fal=+a.falhas||0, ns=a.pendentes?0:(+a.nao_saiu||0);
+  const st=a.pendentes?'<span class="tag blue">Enviando</span>':env?'<span class="tag grn">Enviado</span>':
+    fal?'<span class="tag red">Não chegou</span>':'<span class="tag cin" title="O app foi desligado, o número saiu da lista de teste ou o cliente desligou os avisos antes de o aviso sair.">Não saiu</span>';
   return '<div class="it" style="cursor:default"><div class="mn"><div class="t1">'+esc(a.titulo)+'</div><div class="t2">'+esc(a.texto)+'<br><span class="muted">'+
     esc(quandoTS(a.criado_em))+' · '+(a.tipo==='promo'?'Promoção':'Aviso')+' · '+esc(APC_PUB[a.publico]||a.publico)+(a.criado_por?' · '+esc(a.criado_por):'')+'</span></div></div>'+
-    '<div class="rt2">'+(a.so_teste?'<span class="tag amar">Teste</span>':'')+st+'<span class="muted small">'+waN(a.clientes,'cliente','clientes')+' · '+(a.enviados||0)+'/'+(a.aparelhos||0)+' celulares</span></div></div>';
+    '<div class="rt2">'+(a.so_teste?'<span class="tag amar">Teste</span>':'')+st+'<span class="muted small">'+waN(a.clientes,'cliente','clientes')+' · '+env+'/'+(a.aparelhos||0)+' celulares'+
+    (ns&&(env||fal)?' · '+ns+(ns===1?' não saiu':' não saíram'):'')+'</span></div></div>';
 }
 function apcEnviar(){
   const r=APC.r, c=r.config, h=r.historico||[], desl=c.modo==='desligado';
   const rest=Math.max(0,(+c.aviso_limite_dia||0)-(+r.avisos_hoje||0)), casa=(D.config&&D.config.barbearia_nome)||'Demôi Barbearia';
   const R=APC.rasc||(APC.rasc={tipo:'aviso',pub:'todos',tit:'',txt:'',st:false});
   const soT=c.modo==='teste', st=()=>soT||R.st;   // "Só teste" no Início: o aviso só pode ir para os números de teste
+  const dica=()=>(soT?'Com "Só teste" no Início, o aviso só chega nos números de teste. ':'')+'Ao tocar, abre o site. '+
+    (st()?'Teste sai na hora, em qualquer horário, e não conta no limite do dia (até 5 testes a cada 10 minutos).'
+         :'Sai entre 8h e 21h. Hoje ainda dá para mandar '+waN(rest,'aviso','avisos')+' (os de teste não contam).');
   $('#apcBody').innerHTML=(desl?'<div class="alerta">'+ico('alerta')+'<div class="tx"><b>App do cliente desligado</b><span>Ligue no Início para mandar avisos.</span></div></div>':'')+
     '<div class="card"><h3>Novo aviso</h3>'+
       '<div class="lbl">Tipo</div><div class="seg" id="apcTipo">'+[['aviso','Aviso'],['promo','Promoção']].map(([t,n])=>'<button type="button" data-t="'+t+'"'+(R.tipo===t?' class="on"':'')+'>'+n+'</button>').join('')+'</div>'+
@@ -4897,7 +4904,7 @@ function apcEnviar(){
       '<div class="lbl apclbl">Como chega no celular</div>'+
       '<div class="apcnot"><img src="app-cliente-96.png" alt=""><div class="mn"><div class="ap"><span>'+esc(casa)+'</span><span>agora</span></div><b id="apcPvT"></b><p id="apcPvX"></p></div></div>'+
       '<div class="apcalc" id="apcAlc"></div>'+
-      '<div class="hint">'+(c.modo==='teste'?'Com "Só teste" no Início, o aviso só chega nos números de teste. ':'')+'Ao tocar, abre o site. Sai entre 8h e 21h. Hoje ainda dá para mandar '+waN(rest,'aviso','avisos')+' (os de teste não contam).</div>'+
+      '<div class="hint" id="apcEH">'+esc(dica())+'</div>'+
       '<div class="err" id="apcEE"></div><div class="acts"><button class="btn w" id="apcEOk"'+(desl?' disabled':'')+'>'+ico('bell')+'Enviar aviso</button></div></div>'+
     '<div class="card"><h3>Limite por dia</h3><div class="row2"><div><label class="lbl" for="apcLim">Avisos para os clientes por dia</label><select class="inp" id="apcLim">'+
       [1,2,3,4,5,6,7,8,9,10].map(n=>'<option value="'+n+'"'+(n===+c.aviso_limite_dia?' selected':'')+'>'+n+'</option>').join('')+'</select></div></div>'+
@@ -4920,7 +4927,7 @@ function apcEnviar(){
     },250); };
   $$('#apcTipo [data-t]').forEach(b=>b.onclick=()=>{ R.tipo=b.dataset.t; $$('#apcTipo [data-t]').forEach(x=>x.classList.toggle('on',x===b)); pinta(); conta(); });
   $$('#apcPub [data-p]').forEach(b=>b.onclick=()=>{ R.pub=b.dataset.p; $$('#apcPub [data-p]').forEach(x=>x.classList.toggle('on',x===b)); conta(); });
-  E('#apcSt').onchange=e=>{ if(soT) return; R.st=e.target.checked; conta(); };
+  E('#apcSt').onchange=e=>{ if(soT) return; R.st=e.target.checked; E('#apcEH').textContent=dica(); conta(); };
   E('#apcTit').oninput=e=>{ R.tit=e.target.value; pinta(); };
   E('#apcTxt').oninput=e=>{ R.txt=e.target.value; pinta(); };
   pinta(); conta();
