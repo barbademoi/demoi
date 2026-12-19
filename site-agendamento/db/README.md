@@ -565,22 +565,40 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     pública; o site só chama funções.
   - Site: `ag_app_estado`, `ag_app_inscrever` (precisa da sessão de Meus
     horários; o número vem da sessão, nunca é digitado), `ag_app_preferencias`
-    e `ag_app_remover`. No máximo 10 inscrições novas por hora e 5 celulares
-    ativos por número. Promoções só com o aceite marcado pelo cliente.
-    "Sair deste aparelho" também tira o celular dos avisos.
-  - O que sai: lembrete X minutos antes, véspera na hora escolhida, "Horário
-    marcado" quando a barbearia marca pelo painel, horário mudado ou desmarcado
-    pela barbearia, "Abriu um horário!" para quem está na fila (no máximo 3 por
-    pedido por dia; ao tocar, o site abre o dia e o profissional), mensalidade
-    (só cobrança manual em aberto; quem veio do Agenda Serviço fica de fora
-    enquanto ele cobra) e os avisos do dono (aviso ou promoção, para todos, só
-    clube ou só avulsos; só das 8h às 21h e até o limite do dia, os de teste não
-    contam). O cron `ag-app-tick` (a cada minuto) monta a fila e acorda a função
-    `ag-push`, a mesma das notificações da equipe. Aviso fora do horário espera;
-    o que passou da validade não sai.
+    e `ag_app_remover`. No máximo 10 celulares novos por hora e 5 ativos por
+    número. Promoções só com o aceite marcado pelo cliente (a caixa volta
+    desmarcada depois de ativar, ao desligar, ao sair e quando outro login entra
+    no celular). "Notificações ligadas" só quando o cliente toca em Ativar, no
+    máximo 3 por número por hora; a reinscrição que o site refaz sozinho guarda
+    as escolhas e não manda aviso. Desligar ou sair desativa a linha do celular,
+    sem as chaves (não apaga: o limite por hora continua valendo); trocar de
+    número no mesmo celular anula o que ia para o número anterior.
+    "Marcar com outro número" troca só desta vez (o número lembrado, Meus
+    horários e os avisos continuam); "Não é você? Sair deste celular" esquece o
+    número, sai de Meus horários e desliga os avisos, com uma pergunta antes.
+    `ag_cli_sair` e `ag_app_remover`, que o site chama juntas, mexem primeiro no
+    celular e depois na fila (na ordem trocada uma travava a outra).
+  - O que sai: lembrete X minutos antes (se cair entre 21h e 8h, sai às 8h, se
+    ainda faltar pelo menos 30 minutos, ou às 20h da véspera), véspera na hora
+    escolhida, "Horário marcado" quando a barbearia marca pelo painel, horário
+    mudado ou desmarcado pela barbearia (cada mudança tem o seu aviso; "Antes
+    era" mostra o horário que o cliente conhecia), "Abriu um horário!" para quem
+    está na fila (só quando o site oferece aquele horário para o serviço pedido,
+    dentro dos dias à frente; no máximo 3 por pedido por dia; o link abre o dia,
+    o profissional, o serviço e o horário), mensalidade (só cobrança manual em
+    aberto e só até as 21h; quem veio do Agenda Serviço fica de fora enquanto
+    ele cobra) e os avisos do dono (aviso ou promoção, para todos, só clube ou
+    só avulsos; só das 8h às 21h e até o limite do dia, os de teste não contam;
+    no modo Só teste vão só para os números de teste). Na hora de sair, tudo é
+    conferido de novo (modo, lista de teste, escolhas do celular, se o horário
+    ou a vaga ainda valem). O cron `ag-app-tick` (a cada minuto) monta a fila e
+    acorda a função `ag-push`, a mesma das notificações da equipe. Aviso fora do
+    horário espera; o que passou da validade não sai.
   - Painel: Cadastros › App do cliente, com Início (quem recebe, números de
     teste, convite e quantos clientes têm os avisos ligados), Avisos
-    automáticos e Enviar aviso (só o dono, com a prévia e quantos recebem).
+    automáticos (véspera e mensalidade num horário entre 08:00 e 20:30) e
+    Enviar aviso (só o dono, com a prévia e quantos recebem; no modo Só teste a
+    caixa "Só para os números de teste" fica marcada e travada).
     Ações `app` e `app_salvar` (permissão Configurações), `app_previa` e
     `app_enviar` (só o dono).
   Motivos: `desligado`, `sessao`, `push_endpoint`, `push_chaves`, `limite` e
@@ -747,8 +765,8 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 031 e roda:
-1536 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 034 e roda:
+1774 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
@@ -756,13 +774,17 @@ pagamentos online, quem paga a taxa do cartão, "Meus horários" do cliente,
 notificações no celular, profissionais, vagas a mais, crédito, a receber, um
 serviço do clube por horário, ordem dos serviços, várias vagas de uma vez,
 mensagens do clube, cartão recusado, promoções, fotos dos serviços, histórico importado do Agenda
-Serviço com a carga por chave de uso único e segurança), 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
-`teste_ag_pagamento.mjs`), 38 da função `ag-push` (com um serviço de push de
+Serviço com a carga por chave de uso único, comandas e assinantes importados, app do cliente e segurança),
+63 da função `ag-pagamento` (com uma InfinitePay de mentira,
+`teste_ag_pagamento.mjs`), 52 da função `ag-push` (com um serviço de push de
 mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
-conferida, `teste_ag_push.mjs`), 22 da função `ag-foto` (`teste_ag_foto.mjs`),
-24 do receptor `sw.js` (`teste_sw.mjs`), 137
-passos do painel no navegador (o navegador de mentira simula a inscrição) e 50
-do site (17/12/2026, depois da 031: tudo ok). `./rodar.sh banco` roda só as verificações do banco.
+conferida, para a equipe e para os clientes, `teste_ag_push.mjs`), 5 de "Sair deste celular" e "Desligar os
+avisos" ao mesmo tempo, 30 vezes seguidas, sem travar o banco (`teste_concorrencia_app.mjs`),
+22 da função `ag-foto` (`teste_ag_foto.mjs`), 24 do receptor `sw.js` do painel (`teste_sw.mjs`),
+32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 149
+passos do painel no navegador (o navegador de mentira simula a inscrição) e 83
+do site, sem erro de página nem do servidor (19/12/2026, com a 034: tudo ok).
+`./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
 (libfaketime: `apt-get install -y faketime`); o resultado não depende do dia em
