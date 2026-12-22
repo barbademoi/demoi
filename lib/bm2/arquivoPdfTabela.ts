@@ -86,8 +86,10 @@ function eixoDaPagina(paginas: ItemPdf[][]): { meio: number; folga: number } | n
 
 /**
  * Linhas que são título da página: um texto curto, sem número, centralizado
- * na página, no topo dela ou logo antes de um título de seção ("Serviços",
- * "Produtos") ou do cabeçalho de uma tabela.
+ * na página, no topo dela, no pé dela ou logo antes de um título de seção
+ * ("Serviços", "Produtos") ou do cabeçalho de uma tabela. No pé da página fica
+ * o nome do profissional cujo bloco começa na página seguinte (a Agenda
+ * Serviço às vezes quebra a página logo depois do nome).
  */
 function tituloCentralizado(linhas: Linha[], cab: boolean[], eixo: { meio: number; folga: number } | null): boolean[] {
   if (!eixo) return linhas.map(() => false)
@@ -98,7 +100,7 @@ function tituloCentralizado(linhas: Linha[], cab: boolean[], eixo: { meio: numbe
     if (!t || t.length > 40 || /\d/.test(t) || TITULO.test(t)) return false
     if (Math.abs(it.x + largura(it) / 2 - eixo.meio) > eixo.folga) return false
     const prox = linhas[i + 1]
-    return i <= 1 || (!!prox && (cab[i + 1] || TITULO.test(textoDaLinha(prox))))
+    return i <= 1 || !prox || cab[i + 1] || TITULO.test(textoDaLinha(prox))
   })
 }
 
