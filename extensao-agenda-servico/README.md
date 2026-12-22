@@ -225,14 +225,25 @@ O que a exportação faz (arquivo `agenda/exportar.js`, rodando na aba do painel
 - Nos horários que mostram "2 serviços", abre o agendamento **só para ler** os serviços e fecha
   (dá para desligar na caixinha). Se não conseguir ler, o horário vai sem os serviços e o painel novo
   avisa para conferir.
+- Para ler os serviços, só abre o agendamento se a linha ainda for do mesmo agendamento (pelo número
+  dele). Se o horário mudou de cliente no meio da exportação, não abre o de outro.
+- Profissional com uma ou duas linhas no dia também é lido. Se sobrar na tela alguma linha da agenda
+  fora da leitura, o dia entra como "não lido".
+- Dia que aparece como "Sem horários para esta data" só vale como fechado quando a tela prova (as
+  linhas do dia anterior sumiram). Se a tela já estava assim, a exportação confere depois: abre um
+  dia com agenda e volta. Sem conseguir a prova, o dia entra como "não lido" e o arquivo sai marcado
+  como incompleto.
+- Linha da agenda que não foi reconhecida NÃO entra no arquivo: a exportação termina com "ATENÇÃO",
+  mostra a lista, e o painel novo repete o aviso ao abrir o arquivo.
 - Se aparecer "Existem conexões diferentes abertas", para tudo na hora e não clica em nada.
-- No fim volta a agenda para o dia em que estava.
+- No fim volta a agenda para o dia em que estava (se não conseguir, avisa).
 - O arquivo tem nome e telefone dos clientes. Ele vai do seu computador direto para o painel novo:
   não mande por WhatsApp nem e-mail. A cópia guardada na extensão pode ser apagada no botão
   "Apagar o arquivo guardado na extensão".
 
 No painel novo, trazer os agendamentos não manda confirmação nem aviso para ninguém, e dá para
-desfazer (sai o que ninguém mexeu).
+desfazer (sai o que ninguém mexeu). Quem não entra (mesmo minuto de outro cliente já marcado com o
+mesmo profissional, ou dia/hora ilegível) aparece numa lista à parte, inteira, antes e depois de trazer.
 
 Teste: `site-agendamento/testes/extensao_exportar.test.js` (página de mentira com a mesma estrutura
 da agenda; confere que só agendamentos são abertos).

@@ -10,8 +10,9 @@
 --    'agenda_servico'. Nunca manda confirmação, nem aviso no painel, nem no app do cliente. Horário
 --    com mais de um serviço que a extensão não conseguiu ler entra com o serviço que o dono escolher
 --    e uma observação na comanda ("confira os serviços"). Horário
---    que fica em cima de outro, ou fora do horário de trabalho, entra marcado como encaixe: nenhum
---    cliente fica de fora por causa de regra do sistema novo.
+--    que fica em cima de outro, ou fora do horário de trabalho, entra marcado como encaixe. Só fica
+--    de fora quem cai no mesmo minuto de outro cliente já marcado aqui com o mesmo profissional, ou
+--    veio com dia ou hora que não deu para ler: esses voltam numa lista à parte ("fora"), inteira.
 -- 2) A prévia (ag_x_fut_previa) roda o mesmo código e desfaz tudo no final: o que ela mostra é o que
 --    a importação faz.
 -- 3) Cada importação é um lote (ag_fut_lotes). "Desfazer" tira os horários do lote em que ninguém
@@ -102,7 +103,8 @@ language sql immutable as $$
 --       agendamentos: [ {id, dia, hora, ate, profissional, cliente, telefone, servicos: [nomes], servico_texto} ],
 --       bloqueios:    [ {id, dia, hora, fim, profissional, nome} ] }
 -- Devolve os contadores, os nomes de profissional e de serviço com o que cada um casou, os horários
--- por dia e uma lista do que merece ser olhado. Sempre grava: a prévia chama e desfaz.
+-- por dia, uma lista do que entrou e merece ser olhado ("problemas") e a lista inteira de quem NÃO
+-- entrou ("fora"). Sempre grava: a prévia chama e desfaz.
 create or replace function ag_fut_processar(b uuid, d jsonb) returns jsonb
 language plpgsql set search_path = public as $$
 declare
@@ -115,12 +117,14 @@ declare
   v_dia date; v_ini time; v_ate time; v_fim time; v_prof text; v_barb uuid; v_tel text; v_chave text; v_nome text;
   v_asid text; v_sid uuid; v_sids uuid[]; v_sn text; v_dur int; v_durf int; v_clube boolean; v_mot text;
   v_ag uuid; v_membro boolean; v_falta text; v_outro text; i int; v_m int; v_nl boolean;
+  v_dsis int; v_semtel boolean;
   na jsonb := '{}'::jsonb;      -- contadores dos agendamentos
   nb jsonb := '{}'::jsonb;      -- contadores dos bloqueios
   v_profs jsonb := '{}'::jsonb; -- nome no arquivo -> {id, n, pular}
   v_servs jsonb := '{}'::jsonb; -- nome no arquivo -> {id, n}
   v_dias jsonb := '{}'::jsonb;  -- dia -> quantos entram
-  v_prob jsonb := '[]'::jsonb;  -- o que merece ser olhado (até 80 por chamada)
+  v_prob jsonb := '[]'::jsonb;  -- entrou, mas merece ser olhado (até 80 por chamada)
+  v_fora jsonb := '[]'::jsonb;  -- NÃO entrou: lista inteira (o pedaço tem no máximo 400 itens)
   v_vistos text[] := '{}';
 begin
   select * into c from ag_config where barbearia_id = b;
@@ -150,9 +154,7 @@ begin
     v_asid := nullif(left(btrim(coalesce(e->>'id', '')), 40), '');
     if v_dia is null or v_ini is null or v_prof = '' or v_dia > ag_hoje() + 400 then
       na := ag_fut_mais(na, 'invalidos');
-      if jsonb_array_length(v_prob) < 80 then
-        v_prob := v_prob || jsonb_build_object('t', 'invalido', 'dia', e->>'dia', 'hora', e->>'hora', 'prof', v_prof, 'cliente', v_nome);
-      end if;
+      v_fora := v_fora || jsonb_build_object('t', 'invalido', 'dia', left(e->>'dia', 12), 'hora', left(e->>'hora', 8), 'prof', v_prof, 'cliente', v_nome);
       continue;
     end if;
     if (v_dia + v_ini) <= ag_agora() then na := ag_fut_mais(na, 'passados'); continue; end if;
@@ -163,7 +165,10 @@ begin
       v_barb := null;
       if x is distinct from 'pular' then
         select br.id into v_barb from ag_barbeiros br where br.barbearia_id = b and br.id = ag_uuid(x);
-        if v_barb is null then v_barb := ag_imp_barbeiro(b, v_prof); end if;
+        if v_barb is null then
+          v_barb := ag_imp_barbeiro(b, v_prof);
+          if v_barb is not null and not exists(select 1 from ag_barbeiros br where br.id = v_barb and br.ativo) then v_barb := null; end if;
+        end if;
       end if;
       v_profs := v_profs || jsonb_build_object(v_prof, jsonb_build_object('id', v_barb, 'n', 0, 'pular', x is not distinct from 'pular'));
     end if;
@@ -184,8 +189,8 @@ begin
     -- cliente
     v_chave := ag_chave(v_tel);
     if length(v_nome) < 2 then v_nome := 'Cliente sem nome'; end if;
-    if length(v_chave) < 10 then
-      na := ag_fut_mais(na, 'sem_telefone');
+    v_semtel := length(v_chave) < 10;
+    if v_semtel then
       v_tel := ''; v_chave := 'as:' || coalesce(nullif(ag_imp_norm(v_nome), ''), 'sem nome');
     end if;
 
@@ -218,16 +223,25 @@ begin
       continue;
     end if;
 
-    -- fim: a próxima linha da agenda de lá (quando faz sentido) ou a duração do sistema novo
+    -- fim: "ate" é a próxima linha da agenda de lá. Ela só vale quando fica perto da duração do
+    -- sistema novo (até 15 min a menos, até 30 a mais): mais curta que isso costuma ser um encaixe
+    -- no meio do horário; mais longa, um intervalo sem linha. Fora dessa faixa vale a duração daqui.
     v_m := case when v_ate is not null then ag_t2m(v_ate) - ag_t2m(v_ini) end;
-    if v_m is not null and v_m >= 10 and v_m <= greatest(v_dur, 15) + 45 then
+    v_dsis := case when v_dur > 0 then v_dur else greatest(coalesce(c.passo_min, 15), 30) end;
+    if v_nl then
+      -- serviços não lidos: a próxima linha é a única pista do tamanho. Nunca menor que o serviço
+      -- que o dono escolheu, e até 3 horas.
+      v_durf := case when v_m is not null and v_m >= 10 then greatest(least(v_m, 180), v_dsis) else v_dsis end;
+    elsif v_m is not null and v_m >= greatest(v_dsis - 15, 10) and v_m <= v_dsis + 30 then
       v_durf := v_m;
     else
-      v_durf := case when v_dur > 0 then v_dur else greatest(coalesce(c.passo_min, 15), 30) end;
+      v_durf := v_dsis;
     end if;
     v_durf := least(v_durf, 1439 - ag_t2m(v_ini));
     if v_durf < 5 then
-      na := ag_fut_mais(na, 'invalidos'); continue;
+      na := ag_fut_mais(na, 'invalidos');
+      v_fora := v_fora || jsonb_build_object('t', 'invalido', 'dia', v_dia, 'hora', to_char(v_ini, 'HH24:MI'), 'prof', v_prof, 'cliente', v_nome);
+      continue;
     end if;
     v_fim := ag_m2t(ag_t2m(v_ini) + v_durf);
 
@@ -239,9 +253,7 @@ begin
         na := ag_fut_mais(na, 'ja_existe');
       else
         na := ag_fut_mais(na, 'ocupado');
-        if jsonb_array_length(v_prob) < 80 then
-          v_prob := v_prob || jsonb_build_object('t', 'ocupado', 'dia', v_dia, 'hora', to_char(v_ini, 'HH24:MI'), 'prof', v_prof, 'cliente', v_nome);
-        end if;
+        v_fora := v_fora || jsonb_build_object('t', 'ocupado', 'dia', v_dia, 'hora', to_char(v_ini, 'HH24:MI'), 'prof', v_prof, 'cliente', v_nome);
       end if;
       continue;
     end if;
@@ -285,13 +297,12 @@ begin
        order by u.ord;
       if v_tel <> '' then perform ag_cliente_upsert(b, v_nome, v_tel); end if;
       na := ag_fut_mais(na, 'entram');
+      if v_semtel then na := ag_fut_mais(na, 'sem_telefone'); end if;
       if v_nl then na := ag_fut_mais(na, 'nao_lidos'); end if;
       v_dias := ag_fut_mais(v_dias, v_dia::text);
     exception when unique_violation then
       na := ag_fut_mais(na, 'ocupado');
-      if jsonb_array_length(v_prob) < 80 then
-        v_prob := v_prob || jsonb_build_object('t', 'ocupado', 'dia', v_dia, 'hora', to_char(v_ini, 'HH24:MI'), 'prof', v_prof, 'cliente', v_nome);
-      end if;
+      v_fora := v_fora || jsonb_build_object('t', 'ocupado', 'dia', v_dia, 'hora', to_char(v_ini, 'HH24:MI'), 'prof', v_prof, 'cliente', v_nome);
     end;
   end loop;
 
@@ -311,20 +322,23 @@ begin
       v_barb := null;
       if x is distinct from 'pular' then
         select br.id into v_barb from ag_barbeiros br where br.barbearia_id = b and br.id = ag_uuid(x);
-        if v_barb is null then v_barb := ag_imp_barbeiro(b, v_prof); end if;
+        if v_barb is null then
+          v_barb := ag_imp_barbeiro(b, v_prof);
+          if v_barb is not null and not exists(select 1 from ag_barbeiros br where br.id = v_barb and br.ativo) then v_barb := null; end if;
+        end if;
       end if;
       v_profs := v_profs || jsonb_build_object(v_prof, jsonb_build_object('id', v_barb, 'n', 0, 'pular', x is not distinct from 'pular'));
     end if;
     v_barb := ag_uuid(v_profs->v_prof->>'id');
     if (v_profs->v_prof->>'pular')::boolean then nb := ag_fut_mais(nb, 'pulados'); continue; end if;
     if v_barb is null then nb := ag_fut_mais(nb, 'sem_profissional'); continue; end if;
-    if (v_asid is not null and (('b:' || v_asid) = any(v_vistos)
+    if (v_asid is not null and (('b:' || v_asid || ':' || v_dia) = any(v_vistos)
           or exists(select 1 from ag_bloqueios q where q.barbearia_id = b and q.as_id = v_asid and q.data = v_dia)))
        or exists(select 1 from ag_bloqueios q where q.barbearia_id = b and q.barbeiro_id = v_barb and q.data = v_dia
                     and q.inicio <= v_ini and q.fim >= v_fim) then
       nb := ag_fut_mais(nb, 'ja'); continue;
     end if;
-    if v_asid is not null then v_vistos := v_vistos || ('b:' || v_asid); end if;
+    if v_asid is not null then v_vistos := v_vistos || ('b:' || v_asid || ':' || v_dia); end if;
     -- fora do horário de trabalho o sistema novo já não oferece horário
     if not exists(select 1 from ag_janelas(b, v_barb, v_dia, 'painel') j where j.ini < ag_t2m(v_fim) and j.fim > ag_t2m(v_ini)) then
       nb := ag_fut_mais(nb, 'fechado'); continue;
@@ -339,7 +353,7 @@ begin
                   || jsonb_build_object('ag', ag_fut_soma(resumo->'ag', na), 'bl', ag_fut_soma(resumo->'bl', nb))
    where id = v_lote;
   return jsonb_build_object('ok', true, 'lote', v_lote, 'ag', na, 'bl', nb, 'profissionais', v_profs, 'servicos', v_servs,
-                            'por_dia', v_dias, 'problemas', v_prob);
+                            'por_dia', v_dias, 'problemas', v_prob, 'fora', v_fora);
 end; $$;
 
 -- ---------------------------------------------------------------- painel
@@ -387,21 +401,28 @@ $$;
 -- desfaz uma importação: saem os horários do lote em que ninguém mexeu (ainda marcados, sem pagamento,
 -- sem remarcação e sem edição na comanda) e os bloqueios do lote. O que já foi atendido, desmarcado,
 -- pago, remarcado ou editado fica. Os horários saem de vez: não contam como cancelamento do cliente.
+-- Sai em partes (d.limite horários por chamada, 150 se não vier): enquanto a resposta trouxer
+-- "resta", o painel chama de novo. Os bloqueios saem e o lote fecha na última chamada.
 create or replace function ag_x_fut_desfazer(b uuid, d jsonb) returns jsonb
 language plpgsql set search_path = public as $$
-declare l ag_fut_lotes; v_ids uuid[]; n_ag int := 0; n_fica int := 0; n_bl int := 0;
+declare l ag_fut_lotes; v_ids uuid[]; n_ag int := 0; n_fica int := 0; n_bl int := 0; v_resta boolean := false;
+  v_lim int := least(greatest(coalesce(ag_int(d->>'limite'), 150), 10), 500);
 begin
   select * into l from ag_fut_lotes where barbearia_id = b and id = ag_uuid(d->>'lote') for update;
   if l.id is null then return jsonb_build_object('ok', false, 'motivo', 'lote'); end if;
   perform set_config('ag.fut', 'on', true);
-  select array_agg(a.id) into v_ids from ag_agendamentos a
-   where a.barbearia_id = b and a.fut_lote = l.id and a.status = 'confirmado'
-     and a.remarcacoes = 0 and a.remarcacoes_site = 0
-     and a.atualizado_em = a.criado_em           -- ninguém editou a comanda
-     and coalesce(a.credito_usado, 0) = 0 and coalesce(a.a_receber, 0) = 0
-     and not exists(select 1 from ag_pagamentos p where p.agendamento_id = a.id)
-     and not exists(select 1 from ag_vendas_produtos v where v.agendamento_id = a.id)
-     and not exists(select 1 from ag_checkouts k where k.agendamento_id = a.id);
+  select array_agg(t.id) into v_ids from (
+    select a.id from ag_agendamentos a
+     where a.barbearia_id = b and a.fut_lote = l.id and a.status = 'confirmado'
+       and a.remarcacoes = 0 and a.remarcacoes_site = 0
+       and a.atualizado_em = a.criado_em           -- ninguém editou a comanda
+       and coalesce(a.credito_usado, 0) = 0 and coalesce(a.a_receber, 0) = 0
+       and not exists(select 1 from ag_pagamentos p where p.agendamento_id = a.id)
+       and not exists(select 1 from ag_vendas_produtos v where v.agendamento_id = a.id)
+       and not exists(select 1 from ag_checkouts k where k.agendamento_id = a.id)
+     order by a.data, a.inicio, a.id limit v_lim + 1) t;
+  v_resta := coalesce(cardinality(v_ids), 0) > v_lim;   -- ainda tem mais para tirar na próxima chamada
+  if v_resta then v_ids := v_ids[1:v_lim]; end if;
   if v_ids is not null then
     -- o que estava esperando para sair para esses horários não sai mais
     update ag_wa_saida set status = 'cancelado', motivo = 'importação desfeita', atualizado_em = now()
@@ -410,6 +431,11 @@ begin
      where barbearia_id = b and ref_id = any(v_ids) and status = 'pendente';
     delete from ag_agendamentos where id = any(v_ids);
     get diagnostics n_ag = row_count;
+  end if;
+  n_ag := n_ag + coalesce((l.resumo->>'tirados')::int, 0);   -- soma com o que saiu nas chamadas anteriores
+  if v_resta then
+    update ag_fut_lotes set resumo = coalesce(resumo, '{}'::jsonb) || jsonb_build_object('tirados', n_ag) where id = l.id;
+    return jsonb_build_object('ok', true, 'resta', true, 'tirados', n_ag);
   end if;
   select count(*) into n_fica from ag_agendamentos a where a.fut_lote = l.id;
   delete from ag_bloqueios where barbearia_id = b and fut_lote = l.id;

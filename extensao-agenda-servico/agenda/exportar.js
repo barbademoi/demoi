@@ -121,6 +121,7 @@
         dias: dias.length, dias_com_agenda: dias.filter((d) => !d.fechado && !d.erro).length,
         dias_fechados: dias.filter((d) => d.fechado).length, dias_nao_lidos: dias.filter((d) => d.erro).map((d) => d.dia),
         agendamentos: agendamentos.length, bloqueios: bloqueios.length, servicos_nao_lidos: naoLidos,
+        linhas_nao_reconhecidas: avisos.length,
         profissionais: [...new Set(agendamentos.map((a) => a.profissional))].sort(),
       },
       dias, avisos, agendamentos, bloqueios,
@@ -130,6 +131,9 @@
   // ── Página ───────────────────────────────────────────────────────────────
   const telaFechada = () => Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6, p, div'))
     .some((el) => el.children.length === 0 && el.offsetParent !== null && /sem hor[aá]rios para esta data/i.test(el.textContent || ''))
+  // há linhas da agenda na tela agora? (fora de janelas)
+  const temLinhasNaTela = () => Array.from(document.querySelectorAll('tr[onclick*="toggleModal"]'))
+    .some((tr) => tr.offsetParent !== null && !tr.closest('.modal, [role=dialog]'))
   const diaNaTela = () => { const c = document.getElementById('selectDate') || document.querySelector('input[type=date]'); return c && /^\d{4}-\d{2}-\d{2}$/.test(c.value || '') ? c.value : null }
 
   function baixar(arquivo) {
@@ -189,13 +193,18 @@
       const { agTesteServicos = [] } = await store.get('agTesteServicos')
       const catalogo = new Set(agTesteServicos.map(limpo).filter(Boolean))
 
-      // 1ª passada: a agenda de cada dia
-      for (let i = 0; i < dias.length; i++) {
-        const dia = dias[i]
-        checar()
-        await status(`Lendo ${dm(dia)} (dia ${i + 1} de ${dias.length})…`, 'muted', { rodando: true, feito: i, total: dias.length })
+      // um dia com agenda → as linhas do arquivo e o resumo do dia
+      const guardar = (dia, leitura) => {
+        const x = extrairDoDia(leitura, agora)
+        for (const a of x.agendamentos) { agendamentos.push(a); if (a.servicos.length) catalogo.add(a.servicos[0]) }
+        bloqueios.push(...x.bloqueios)
+        avisos.push(...x.avisos)
+        return { dia, agendamentos: x.agendamentos.length, bloqueios: x.bloqueios.length, fechado: false }
+      }
+      const naoLido = (dia, erro) => ({ dia, agendamentos: 0, bloqueios: 0, fechado: false, erro })
+      // lê um dia → { leitura } ou { erro }
+      const lerUmDia = async (dia) => {
         let leitura = null
-        let erro = null
         try {
           leitura = await F.lerAgenda(dia)
           if (!temTabela(leitura)) {                       // vazio: fechado de verdade ou a tela ainda carregando?
@@ -204,20 +213,53 @@
           }
         } catch (e) {
           if (e && e.codigo === 'conexao_duplicada') throw e
-          erro = (e && e.message) || String(e)
+          return { erro: (e && e.message) || String(e) }
         }
-        if (erro || !leitura) { resumoDias.push({ dia, agendamentos: 0, bloqueios: 0, fechado: false, erro: erro || 'não consegui ler' }); continue }
-        if (!temTabela(leitura)) {
-          if (telaFechada()) resumoDias.push({ dia, agendamentos: 0, bloqueios: 0, fechado: true })
-          else resumoDias.push({ dia, agendamentos: 0, bloqueios: 0, fechado: false, erro: 'a agenda não apareceu' })
+        if (!leitura) return { erro: 'não consegui ler' }
+        if (temTabela(leitura) && leitura.linhasFora > 0) return { erro: `${leitura.linhasFora} linha(s) da agenda ficaram fora da leitura` }
+        return { leitura }
+      }
+
+      // 1ª passada: a agenda de cada dia
+      let diaAberto = null          // um dia desta exportação que mostrou agenda
+      const aConferir = []          // posições em resumoDias: "fechado" que a tela não provou
+      for (let i = 0; i < dias.length; i++) {
+        const dia = dias[i]
+        checar()
+        await status(`Lendo ${dm(dia)} (dia ${i + 1} de ${dias.length})…`, 'muted', { rodando: true, feito: i, total: dias.length })
+        const antesTinha = temLinhasNaTela()
+        const r = await lerUmDia(dia)
+        if (r.erro) { resumoDias.push(naoLido(dia, r.erro)); continue }
+        if (!temTabela(r.leitura)) {
+          if (!telaFechada()) { resumoDias.push(naoLido(dia, 'a agenda não apareceu')); continue }
+          // "Sem horários para esta data": só prova que o dia está fechado quando as linhas do dia
+          // anterior sumiram. Se a tela já estava assim, o aviso pode ser o do dia anterior com a
+          // agenda nova ainda chegando: esses são conferidos depois, vindo de um dia com agenda.
+          resumoDias.push({ dia, agendamentos: 0, bloqueios: 0, fechado: true })
+          if (!antesTinha) aConferir.push(resumoDias.length - 1)
           continue
         }
-        const x = extrairDoDia(leitura, agora)
-        for (const a of x.agendamentos) { agendamentos.push(a); if (a.servicos.length) catalogo.add(a.servicos[0]) }
-        bloqueios.push(...x.bloqueios)
-        avisos.push(...x.avisos)
-        resumoDias.push({ dia, agendamentos: x.agendamentos.length, bloqueios: x.bloqueios.length, fechado: false })
+        diaAberto = dia
+        resumoDias.push(guardar(dia, r.leitura))
         await esperar(250)
+      }
+
+      // confere os "fechados" sem prova: abre um dia com agenda e volta para o dia
+      for (let k = 0; k < aConferir.length; k++) {
+        const i = aConferir[k]
+        const dia = resumoDias[i].dia
+        checar()
+        await status(`Conferindo ${dm(dia)}, que apareceu como fechado (${k + 1} de ${aConferir.length})…`, 'muted',
+          { rodando: true, feito: dias.length, total: dias.length })
+        const semProva = 'não consegui confirmar se o dia está fechado'
+        if (!diaAberto) { resumoDias[i] = naoLido(dia, semProva); continue }
+        let aberto = false
+        try { aberto = temTabela(await F.lerAgenda(diaAberto)) } catch (e) { if (e && e.codigo === 'conexao_duplicada') throw e }
+        if (!aberto) { resumoDias[i] = naoLido(dia, semProva); continue }
+        const r = await lerUmDia(dia)
+        if (r.erro) resumoDias[i] = naoLido(dia, r.erro)
+        else if (temTabela(r.leitura)) resumoDias[i] = guardar(dia, r.leitura)   // tinha agenda: o aviso era do dia anterior
+        else if (!telaFechada()) resumoDias[i] = naoLido(dia, 'a agenda não apareceu')
       }
 
       // 2ª passada: os serviços de quem tem mais de um
@@ -232,10 +274,11 @@
             { rodando: true, feito: feitos, total: pendentes.length })
           try {
             if (diaLido !== a.dia) { await F.lerAgenda(a.dia); diaLido = a.dia }
-            let r = await F.lerAgendamento(a.dia, a.profissional, a.hora, nomes)
+            // com o número do agendamento: se o horário mudou de dono no meio, não abre o de outro cliente
+            let r = await F.lerAgendamento(a.dia, a.profissional, a.hora, nomes, a.id)
             if (r && !r.ok) {                               // a tela foi redesenhada: relê o dia e tenta mais uma vez
               await F.recarregarDia(a.dia)
-              r = await F.lerAgendamento(a.dia, a.profissional, a.hora, nomes)
+              r = await F.lerAgendamento(a.dia, a.profissional, a.hora, nomes, a.id)
             }
             if (r && r.ok) {
               let s = (r.servicos || []).map(limpo).filter(Boolean)
@@ -257,9 +300,10 @@
     }
 
     // volta a agenda para o dia em que estava (se der)
+    let naoVoltou = false
     try {
       if (diaOriginal && !janelaAberta && !(erroFinal && erroFinal.codigo) && !F.conexaoDuplicada()) await F.lerAgenda(diaOriginal)
-    } catch { /* fica no dia em que parou */ }
+    } catch { naoVoltou = true /* fica no dia em que parou */ }
     chrome.storage.onChanged.removeListener(pararListener)
     globalThis.__bmExpRodando = false
 
@@ -290,10 +334,11 @@
     ]
     if (r.dias_nao_lidos.length) linhas.push(`ATENÇÃO: não consegui ler ${r.dias_nao_lidos.length} dia(s): ${r.dias_nao_lidos.map(dm).join(', ')}. Exporte de novo.`)
     if (r.servicos_nao_lidos) linhas.push(`${r.servicos_nao_lidos} horário(s) com mais de um serviço ficaram sem os serviços lidos (o painel novo avisa para conferir).`)
-    if (avisos.length) linhas.push(`${avisos.length} linha(s) da agenda que não reconheci (veja a lista abaixo).`)
+    if (avisos.length) linhas.push(`ATENÇÃO: ${avisos.length} linha(s) da agenda NÃO entraram no arquivo porque não reconheci (veja a lista abaixo). Confira esses horários à mão.`)
     if (janelaAberta) linhas.push('ATENÇÃO: um agendamento ficou aberto na tela do painel. Feche a janela à mão, sem mudar nada. Parei de abrir os outros.')
+    if (naoVoltou) linhas.push('A agenda do painel ficou em outro dia: escolha de novo o dia que você quer ver.')
     linhas.push(nome ? `Arquivo baixado: ${nome}` : 'Toque em "Baixar o arquivo".')
-    await status(linhas.join('\n'), r.dias_nao_lidos.length || janelaAberta ? 'err' : 'ok',
+    await status(linhas.join('\n'), r.dias_nao_lidos.length || janelaAberta || avisos.length ? 'err' : 'ok',
       { rodando: false, fim: Date.now(), pronto: true, guardou, resumo: r, dias: resumoDias, avisos: avisos.slice(0, 40), segundos: Math.round((Date.now() - inicio) / 1000) })
     return { ok: true, resumo: r, nome, guardou }
   }

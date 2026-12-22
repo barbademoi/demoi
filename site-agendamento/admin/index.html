@@ -5538,19 +5538,21 @@ const trzQuando=x=>{ try{ const d=new Date(x); if(isNaN(d)) return ''; return d.
   d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}); }catch(e){ return ''; } };
 const trzVelho=x=>{ const t=Date.parse(x); return !isNaN(t)&&Date.now()-t>26*3600*1000; };
 const trzDiaOk=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''));
-const trzZero=()=>({ag:{},bl:{},por_dia:{},profissionais:{},servicos:{},problemas:[]});
+const trzZero=()=>({ag:{},bl:{},por_dia:{},profissionais:{},servicos:{},problemas:[],fora:[]});
+const TRZ_DIA=150;   // um dia inteiro vai numa chamada só até este tamanho (150 itens levam bem menos de 1 segundo no banco)
 // divide o arquivo em partes de dias inteiros (o banco confere um dia de uma vez só)
 function trzPartes(a){
-  const dias={}, g=d=>(dias[d]=dias[d]||{ag:[],bl:[]});
-  a.agendamentos.forEach(x=>g(String(x.dia)).ag.push(x)); a.bloqueios.forEach(x=>g(String(x.dia)).bl.push(x));
+  // dia que não deu para ler vai junto num grupo à parte: o banco conta como "não deu para ler"
+  const dias=Object.create(null), g=d=>{ const k=trzDiaOk(d)?String(d):'0000-00-00'; return dias[k]||(dias[k]={ag:[],bl:[]}); };
+  a.agendamentos.forEach(x=>g(x.dia).ag.push(x)); a.bloqueios.forEach(x=>g(x.dia).bl.push(x));
   const out=[]; let cur={ag:[],bl:[]};
   const fecha=()=>{ if(cur.ag.length||cur.bl.length){ out.push(cur); cur={ag:[],bl:[]}; } };
   Object.keys(dias).sort().forEach(d=>{
     const x=dias[d], n=x.ag.length+x.bl.length;
-    if(n>300){   // um dia gigante (não acontece numa barbearia) vai sozinho, em fatias
+    if(n>TRZ_DIA){   // um dia gigante (não acontece numa barbearia) vai sozinho, em fatias
       fecha();
-      for(let i=0;i<x.ag.length;i+=300) out.push({ag:x.ag.slice(i,i+300),bl:[]});
-      for(let i=0;i<x.bl.length;i+=300) out.push({ag:[],bl:x.bl.slice(i,i+300)});
+      for(let i=0;i<x.ag.length;i+=TRZ_DIA) out.push({ag:x.ag.slice(i,i+TRZ_DIA),bl:[]});
+      for(let i=0;i<x.bl.length;i+=TRZ_DIA) out.push({ag:[],bl:x.bl.slice(i,i+TRZ_DIA)});
       return;
     }
     if(cur.ag.length+cur.bl.length+n>TRZ_MAX) fecha();
@@ -5564,6 +5566,7 @@ function trzJunta(t,r){
   ['profissionais','servicos'].forEach(k=>Object.keys(r[k]||{}).forEach(n=>{ const a=t[k][n], b=r[k][n];
     t[k][n]=a?Object.assign({},a,{n:(+a.n||0)+(+b.n||0)}):Object.assign({},b); }));
   t.problemas=t.problemas.concat(r.problemas||[]).slice(0,200);
+  t.fora=t.fora.concat(r.fora||[]).slice(0,3000);   // quem NÃO entrou: a lista inteira
   if(r.wa_ligado!=null) t.wa_ligado=!!r.wa_ligado;
   return t;
 }
@@ -5582,9 +5585,14 @@ async function trzAbrir(f){
   if(!j||j.formato!=='demoi-agendamentos-futuros'||!Array.isArray(j.agendamentos)||!Array.isArray(j.bloqueios))
     return falha('Esse não é o arquivo da extensão. Escolha o arquivo "agendamentos-futuros-….json" que ela baixou.');
   if(+j.versao!==1) return falha('Esse arquivo é de uma versão mais nova da extensão. Feche e abra o painel de novo e tente outra vez.');
-  if(!j.agendamentos.length&&!j.bloqueios.length) return falha('O arquivo não tem nenhum horário marcado nem bloqueio.');
+  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x), ags=j.agendamentos.filter(obj), bls=j.bloqueios.filter(obj);
+  if(!ags.length&&!bls.length) return falha('O arquivo não tem nenhum horário marcado nem bloqueio.');
+  const tx=(v,n)=>String(v==null?'':v).slice(0,n);
   TRZ.arq={nome:String(f.name||'arquivo').slice(0,120),de:trzDiaOk(j.de)?j.de:null,ate:trzDiaOk(j.ate)?j.ate:null,gerado:j.gerado_em||null,completo:j.completo!==false,
-    resumo:(j.resumo&&typeof j.resumo==='object')?j.resumo:{},agendamentos:j.agendamentos.map(trzAg),bloqueios:j.bloqueios.map(trzBl)};
+    resumo:(j.resumo&&typeof j.resumo==='object')?j.resumo:{},agendamentos:ags.map(trzAg),bloqueios:bls.map(trzBl),
+    // linhas da agenda de lá que a extensão não reconheceu: NÃO estão no arquivo
+    avisos:(Array.isArray(j.avisos)?j.avisos:[]).filter(obj).slice(0,300).map(x=>({dia:tx(x.dia,10),hora:tx(x.hora,5),prof:tx(x.profissional,60),texto:tx(x.texto,120)})),
+    estragados:(j.agendamentos.length-ags.length)+(j.bloqueios.length-bls.length)};
   trzPrevia();
 }
 function trzBarra(){ const r=TRZ.rod, b=$('#trzPg i'), t=$('#trzPt'); if(!r) return; if(b) b.style.width=Math.round(100*r.i/Math.max(1,r.n))+'%'; if(t) t.textContent='Parte '+Math.min(r.i+1,r.n)+' de '+r.n; }
@@ -5616,10 +5624,18 @@ async function trzTrazer(continuar){
   while(P.i<P.ps.length){
     const d=trzDados(P.ps[P.i]); if(P.lote) d.lote=P.lote;
     const r=await adm('fut_importar',d);
-    if(!r.ok){ TRZ.rod=null; TRZ.erro='Parou no meio: '+msg(r)+' Toque em Continuar: o que já entrou não repete.'; trzDesenhar(); trzLotes(); return; }
+    if(!r.ok){
+      TRZ.rod=null;
+      if(r.motivo==='lote'){   // a importação parada foi desfeita (ou não existe mais): continuar não adianta
+        TRZ.pend=null; TRZ.prev=null; TRZ.sujo=false;
+        TRZ.erro='Essa importação foi desfeita antes de terminar. Confira o arquivo de novo e traga outra vez.';
+        trzDesenhar(); trzLotes(); return;
+      }
+      TRZ.erro='Parou no meio: '+msg(r)+' Toque em Continuar: o que já entrou não repete.'; trzDesenhar(); trzLotes(); return;
+    }
     P.lote=r.lote; trzJunta(P.tot,r); P.i++; TRZ.rod.i=P.i; trzBarra();
   }
-  TRZ.rod=null; TRZ.fim={ag:P.tot.ag,bl:P.tot.bl,por_dia:P.tot.por_dia}; TRZ.pend=null; TRZ.arq=null; TRZ.prev=null; TRZ.mp={}; TRZ.ms={};
+  TRZ.rod=null; TRZ.fim={ag:P.tot.ag,bl:P.tot.bl,por_dia:P.tot.por_dia,fora:P.tot.fora}; TRZ.pend=null; TRZ.arq=null; TRZ.prev=null; TRZ.mp={}; TRZ.ms={};
   toast('Pronto: os horários estão na agenda.','ok'); trzDesenhar(); trzLotes();
 }
 async function trzLotes(){
@@ -5630,11 +5646,23 @@ async function trzDesfazer(l,btn){
   if(!(await confirmar('Tirar da agenda os horários desta importação?<br><br>Saem só os que ninguém mexeu. Os que já foram atendidos, desmarcados, remarcados ou alterados aqui no painel ficam. Nenhum cliente é avisado.',
     [{v:true,t:'Desfazer a importação'},{v:false,t:'Voltar',c:'sec'}],'Desfazer'))) return;
   ocupado(btn,true,'Desfazendo…');
-  const r=await adm('fut_desfazer',{lote:l.id});
+  // sai em partes: enquanto o banco disser que resta, chama de novo (cada chamada é curta)
+  let r=null;
+  for(let v=0;v<80;v++){ r=await adm('fut_desfazer',{lote:l.id}); if(!r.ok||!r.resta) break; }
   ocupado(btn,false);
   if(!r.ok){ toast(msg(r),'er'); trzLotes(); return; }
+  if(r.resta){ toast('Tirei '+trzN(+r.tirados||0,'horário','horários')+', mas ainda resta. Toque em Desfazer de novo.','er'); trzLotes(); return; }
   toast('Tirei '+trzN(+r.tirados||0,'horário','horários')+(r.bloqueios?' e '+trzN(+r.bloqueios,'bloqueio','bloqueios'):'')+'.'+(r.ficaram?' Ficaram '+r.ficaram+' que já tinham sido mexidos.':''),'ok');
   trzLotes();
+}
+// quem NÃO entrou na agenda: a lista inteira, com o motivo
+const TRZ_FT={ocupado:'aqui já tem outro cliente marcado nessa mesma hora',invalido:'veio com dia ou hora que não deu para ler'};
+function trzForaHTML(fs,depois){
+  if(!fs||!fs.length) return '';
+  return '<div class="card" id="trzFora"><h3>'+(depois?'Ficaram de fora':'Não entram')+' <span class="tag red">'+fs.length+'</span></h3>'+
+    '<div class="hint warn">'+(depois?'Estes horários NÃO entraram na agenda.':'Estes horários NÃO entram na agenda.')+' Marque à mão em outro horário (ou como encaixe), ou avise o cliente.</div>'+
+    '<div class="list">'+fs.map(x=>'<div class="it"><div class="mn"><div class="t1">'+esc(x.cliente||'Sem nome')+'</div>'+
+      '<div class="t2">'+(trzDiaOk(x.dia)?ddmm(x.dia):esc(x.dia||''))+' '+esc(x.hora||'')+' · '+esc(x.prof||'')+' · '+esc(TRZ_FT[x.t]||x.t||'')+'</div></div></div>').join('')+'</div></div>';
 }
 function trzSujar(){ TRZ.sujo=true; const a=$('#trzSujo'), b=$('#trzAt'), c=$('#trzOk'); if(a) a.hidden=false; if(b) b.hidden=false; if(c) c.disabled=true; }
 function trzDesenhar(){
@@ -5648,15 +5676,17 @@ function trzDesenhar(){
       '<input type="file" id="trzF" accept=".json,application/json" hidden></div>')+
     '<div class="err" id="trzE"'+(TRZ.erro?'':' hidden')+'>'+esc(TRZ.erro)+'</div></div>';
   if(TRZ.fim){
-    const f=TRZ.fim, na=+f.ag.entram||0, nb=+f.bl.entram||0, d0=Object.keys(f.por_dia||{}).sort()[0];
+    const f=TRZ.fim, na=+f.ag.entram||0, nb=+f.bl.entram||0, d0=Object.keys(f.por_dia||{}).filter(trzDiaOk).sort()[0];
     h+='<div class="card" id="trzFim"><h3>Pronto <span class="tag grn">Na agenda</span></h3><div class="hint" style="font-size:14px;color:var(--txt)">'+
       trzN(na,'horário entrou','horários entraram')+(nb?' e '+trzN(nb,'bloqueio','bloqueios'):'')+' na agenda. Nenhum cliente foi avisado.</div>'+
-      (d0?'<div class="acts"><button class="btn" id="trzVer" data-d="'+d0+'">'+ico('cal')+'Ver na agenda ('+ddmm(d0)+')</button></div>':'')+'</div>';
+      (d0?'<div class="acts"><button class="btn" id="trzVer" data-d="'+esc(d0)+'">'+ico('cal')+'Ver na agenda ('+ddmm(d0)+')</button></div>':'')+'</div>'+
+      trzForaHTML(f.fora,true);
   }
   if(TRZ.rod) h+='<div class="card" id="trzRod"><h3>'+esc(TRZ.rod.t)+'</h3><div class="prog" id="trzPg"><i style="width:'+Math.round(100*TRZ.rod.i/Math.max(1,TRZ.rod.n))+'%"></i></div>'+
     '<div class="hint" id="trzPt">Parte '+Math.min(TRZ.rod.i+1,TRZ.rod.n)+' de '+TRZ.rod.n+'</div></div>';
   if(TRZ.pend&&!TRZ.rod) h+='<div class="card" id="trzPend"><h3>Importação parada no meio</h3><div class="hint warn">'+TRZ.pend.i+' de '+TRZ.pend.ps.length+' partes entraram na agenda.</div>'+
-    '<div class="acts"><button class="btn" id="trzCont">Continuar</button></div></div>';
+    '<div class="acts"><button class="btn" id="trzCont">Continuar</button><button class="btn sec" id="trzNovo">Começar de novo</button></div>'+
+    '<div class="hint">Começar de novo não apaga o que já entrou: fica em "Importações feitas", onde dá para desfazer.</div></div>';
   if(A&&!TRZ.rod){
     const rs=A.resumo||{}, nl=Array.isArray(rs.dias_nao_lidos)?rs.dias_nao_lidos.filter(trzDiaOk):[];
     h+='<div class="card" id="trzArq"><h3>Arquivo</h3><div class="trzarq">'+esc(A.nome)+'</div>'+
@@ -5665,8 +5695,15 @@ function trzDesenhar(){
       (!A.completo?'<div class="hint warn">A exportação parou antes do fim: este arquivo está incompleto. O melhor é exportar de novo.</div>':'')+
       (nl.length?'<div class="hint warn">'+trzN(nl.length,'dia não foi lido','dias não foram lidos')+' na exportação: '+nl.slice(0,12).map(ddmm).join(', ')+(nl.length>12?'…':'')+'. Os horários desses dias não estão no arquivo.</div>':'')+
       (trzVelho(A.gerado)?'<div class="hint warn">Este arquivo foi exportado há mais de um dia. Quem marcou ou desmarcou depois disso não aparece: o melhor é exportar de novo antes de trazer.</div>':'')+
+      (A.avisos.length?'<div class="hint warn" id="trzAvArq"><b>'+trzN(A.avisos.length,'linha da agenda de lá não foi reconhecida','linhas da agenda de lá não foram reconhecidas')+
+        '</b> pela extensão e NÃO '+(A.avisos.length===1?'está':'estão')+' no arquivo. Confira lá e marque à mão:<br>'+
+        A.avisos.slice(0,30).map(x=>esc((trzDiaOk(x.dia)?ddmm(x.dia)+' ':'')+x.hora+' · '+x.prof+' · '+x.texto)).join('<br>')+
+        (A.avisos.length>30?'<br>E mais '+(A.avisos.length-30)+'.':'')+'</div>':'')+
+      (A.estragados?'<div class="hint warn">'+trzN(A.estragados,'item do arquivo veio estragado e foi ignorado','itens do arquivo vieram estragados e foram ignorados')+'. O melhor é exportar de novo.</div>':'')+
       '</div>';
   }
+  if(A&&!P&&!TRZ.rod&&!TRZ.pend) h+='<div class="card" id="trzFalhou"><div class="hint warn">Não deu para conferir o arquivo agora. Suas escolhas de profissionais e serviços continuam guardadas.</div>'+
+    '<div class="acts"><button class="btn" id="trzDeNovo">'+ico('ref')+'Tentar de novo</button></div></div>';
   if(A&&P&&!TRZ.rod&&!TRZ.pend){
     const ag=P.ag||{}, bl=P.bl||{}, n=k=>+ag[k]||0, nb=k=>+bl[k]||0;
     const fora=n('sem_profissional')+n('sem_servico')+n('ocupado')+n('ja_existe')+n('ja_importados')+n('passados')+n('invalidos')+n('pulados');
@@ -5697,6 +5734,7 @@ function trzDesenhar(){
       ln(nb('fechado'),'cin','bloqueio fora do horário de trabalho do profissional: não precisa entrar.','bloqueios fora do horário de trabalho do profissional: não precisam entrar.');
     }
     if(L.length) h+='<div class="card" id="trzAv"><h3>O que conferir</h3>'+L.join('')+'</div>';
+    h+=trzForaHTML(P.fora,false);
     const profs=Object.keys(P.profissionais||{}).sort((a,b)=>a.localeCompare(b)), NL='(não lido)';
     const servs=Object.keys(P.servicos||{}).sort((a,b)=>(a===NL)-(b===NL)||a.localeCompare(b));
     TRZ._p=profs; TRZ._s=servs;
@@ -5735,6 +5773,12 @@ function trzDesenhar(){
   if(E('#trzBt')){ E('#trzBt').onclick=()=>E('#trzF').click(); E('#trzF').onchange=e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; trzAbrir(f); }; }
   if(E('#trzVer')) E('#trzVer').onclick=()=>{ AG.data=E('#trzVer').dataset.d; location.hash='#agenda'; };
   if(E('#trzCont')) E('#trzCont').onclick=()=>trzTrazer(true);
+  if(E('#trzNovo')) E('#trzNovo').onclick=async()=>{
+    if(!(await confirmar('Parar esta importação e começar de novo?<br><br>O que já entrou continua na agenda. Para tirar, use "Desfazer" em Importações feitas.',
+      [{v:true,t:'Começar de novo'},{v:false,t:'Voltar',c:'sec'}],'Começar de novo'))) return;
+    TRZ.seq++; TRZ.pend=null; TRZ.arq=null; TRZ.prev=null; TRZ.erro=''; TRZ.mp={}; TRZ.ms={}; TRZ.sujo=false; trzDesenhar(); trzLotes();
+  };
+  if(E('#trzDeNovo')) E('#trzDeNovo').onclick=()=>trzPrevia();
   $$('[data-mp]',body).forEach(s=>s.onchange=()=>{ const nm=TRZ._p[+s.dataset.mp]; if(s.value) TRZ.mp[nm]=s.value; else delete TRZ.mp[nm]; s.closest('.trzm').classList.toggle('falta',!s.value); trzSujar(); });
   $$('[data-ms]',body).forEach(s=>s.onchange=()=>{ const nm=TRZ._s[+s.dataset.ms]; if(s.value) TRZ.ms[nm]=s.value; else delete TRZ.ms[nm]; s.closest('.trzm').classList.toggle('falta',!s.value); trzSujar(); });
   if(E('#trzBl')) E('#trzBl').onchange=()=>{ TRZ.bl=E('#trzBl').checked; trzSujar(); };

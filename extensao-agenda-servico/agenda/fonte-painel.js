@@ -410,7 +410,9 @@
     return Array.from(document.querySelectorAll('table')).filter((t) => {
       if (!visivel(t) || t.closest('.modal, [role=dialog]')) return false
       const linhas = Array.from(t.querySelectorAll(':scope > tbody > tr, :scope > tr'))
-      return linhas.filter((tr) => tr.querySelector(':scope > th, :scope > td') && horaDoTh(tr.querySelector(':scope > th, :scope > td'))).length >= 3
+      const comHora = linhas.filter((tr) => tr.querySelector(':scope > th, :scope > td') && horaDoTh(tr.querySelector(':scope > th, :scope > td')))
+      // 3 linhas com hora, ou menos quando a linha é mesmo da agenda (profissional com 1 ou 2 horários no dia)
+      return comHora.length >= 3 || comHora.some((tr) => tr.matches('tr[onclick]') && lerOnclick(tr))
     })
   }
   function nomeDaTabela(tabela, todas) {
@@ -430,6 +432,7 @@
     const tabelas = tabelasDaAgenda()
     if (!tabelas.length) return null
     const mapa = new Map()
+    const lidas = new Set()
     const barbeiros = tabelas.map((tabela, i) => {
       const nome = nomeDaTabela(tabela, tabelas) || `Coluna ${i + 1}`
       let idBarbeiro = null
@@ -438,6 +441,7 @@
         const th = tr.querySelector(':scope > th, :scope > td')
         const hora = th && horaDoTh(th)
         if (!hora) continue
+        lidas.add(tr)
         const oc = lerOnclick(tr)
         if (oc?.dia && diaEsperado && oc.dia !== diaEsperado) throw new ErroFonte(`A agenda na tela é de ${oc.dia}, não de ${diaEsperado}.`)
         if (oc?.idBarbeiro) idBarbeiro = idBarbeiro || oc.idBarbeiro
@@ -449,14 +453,23 @@
       horarios.sort((a, b) => R.paraMin(a.hora) - R.paraMin(b.hora))
       return { nome, idBarbeiro, horarios }
     })
-    return { barbeiros, mapa }
+    // Linhas da agenda que estão na tela e ficaram fora de todas as tabelas lidas.
+    // Quem exporta precisa saber: um horário marcado pode estar numa delas.
+    let linhasFora = 0
+    for (const tr of document.querySelectorAll('tr[onclick*="toggleModal"]')) {
+      if (lidas.has(tr) || tr.closest('.modal, [role=dialog]') || !visivel(tr) || !lerOnclick(tr)) continue
+      linhasFora++
+    }
+    return { barbeiros, mapa, linhasFora }
   }
 
   let ultimoMapa = new Map() // "barbeiro|hora" → elemento do horário
   let ultimaLeitura = null
+  let ultimasLinhasFora = 0
 
   function lerAgendaAtual(diaEsperado) {
     const porTabela = lerPorTabelas(diaEsperado)
+    ultimasLinhasFora = porTabela ? porTabela.linhasFora : 0
     if (porTabela) {
       ultimoMapa = porTabela.mapa
       return porTabela.barbeiros
@@ -491,7 +504,7 @@
         const d = diasNasLinhas()
         if (d.size > 1 || (d.size === 1 && !d.has(dia))) throw new ErroFonte(`A agenda mudou de dia enquanto eu lia (${[...d].join(', ')}).`)
         ultimaLeitura = { dia, barbeiros }
-        return { dia, barbeiros }
+        return { dia, barbeiros, linhasFora: ultimasLinhasFora }
       } catch (e) {
         if (!(e instanceof ErroFonte) || e.codigo !== 'fonte') throw e
         ultimoErro = e
@@ -929,7 +942,7 @@
    * Abre o agendamento do horário pedido só pra ler os serviços.
    * → { ok, servicos:[nomes], texto, fechou, motivo? }
    */
-  async function lerAgendamento(dia, barbeiro, hora, catalogo) {
+  async function lerAgendamento(dia, barbeiro, hora, catalogo, idEsperado) {
     checarConexao()
     const leitura = ultimaLeitura
     if (!leitura || leitura.dia !== dia) return { ok: false, motivo: 'agenda do dia não lida', servicos: [] }
@@ -941,6 +954,11 @@
     if (!['agendado', 'realizado'].includes(oc.acao)) return { ok: false, motivo: `a linha abre "${oc.acao}", não um agendamento`, servicos: [] }
     if (oc.dia !== dia || oc.hora !== hora) return { ok: false, motivo: `a linha é de ${oc.dia} ${oc.hora}`, servicos: [] }
     if (barb.idBarbeiro && oc.idBarbeiro !== barb.idBarbeiro) return { ok: false, motivo: 'a linha é de outro barbeiro', servicos: [] }
+    // Quem pede com o número do agendamento só abre se a linha ainda for dele
+    // (alguém pode ter desmarcado e outro cliente entrado no mesmo horário).
+    if (idEsperado != null && String(oc.idRegistro || linha.getAttribute('idagendamento') || '') !== String(idEsperado)) {
+      return { ok: false, motivo: 'o horário agora é de outro agendamento', servicos: [] }
+    }
     if (janelasVisiveis().length) return { ok: false, motivo: 'já havia uma janela aberta no painel', servicos: [] }
 
     clicar(linha, `o agendamento das ${hora} (só pra ler)`)

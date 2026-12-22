@@ -12,6 +12,8 @@ const chk = (nome, cond, info) => R.push([cond ? 'ok' : 'FALHA', nome, cond ? ''
 
 // Dias do teste: bem no futuro, para não depender do dia em que roda.
 const D1 = '2030-03-04', D2 = '2030-03-05', D3 = '2030-03-06', D4 = '2030-03-07';
+// Dias da conferência de "fechado": D5 com agenda, D6 e D7 fechados em seguida, D8 lento (a agenda demora e a tela não avisa).
+const D5 = '2030-03-08', D6 = '2030-03-09', D7 = '2030-03-10', D8 = '2030-03-11';
 const DADOS = {
   [D1]: [
     { id: '20', nome: 'Saulo', linhas: [
@@ -51,6 +53,24 @@ const DADOS = {
       { hora: '10:00', acao: 'agendar' },
     ] },
   ],
+  [D5]: [
+    { id: '20', nome: 'Saulo', linhas: [
+      { hora: '08:30', acao: 'agendar' }, { hora: '08:45', acao: 'agendar' }, { hora: '09:00', acao: 'agendar' },
+    ] },
+    // profissional com uma linha só no dia: a tabela pequena também é lida
+    { id: '19', nome: 'Rangel', linhas: [
+      { hora: '17:00', acao: 'agendado', reg: '9008', cliente: 'Solo Teste', tel: '(11)90000-0937', serv: 'BARBA', valor: 'R$ 38,00' },
+    ] },
+  ],
+  [D6]: 'fechado',
+  [D7]: 'fechado',
+  [D8]: { lento: 8000, barbeiros: [
+    { id: '20', nome: 'Saulo', linhas: [
+      { hora: '08:30', acao: 'agendar' },
+      { hora: '09:00', acao: 'agendado', reg: '9009', cliente: 'Lento Teste', tel: '(11)90000-0936', serv: 'BARBA', valor: 'R$ 38,00' },
+      { hora: '09:45', acao: 'agendar' },
+    ] },
+  ] },
 };
 
 const PAGINA = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>AGENDA SERVIÇO</title>
@@ -70,7 +90,8 @@ const PAGINA = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><t
 <div class="modal" id="modalAgendar"><div class="modal-content"><h5>Bloquear horário</h5><button type="button" id="btAgendar">Agendar</button></div></div>
 <script>
 const DADOS = ${JSON.stringify(DADOS)};
-window.__cliques = []; window.__perigo = []; window.__trocas = 0;
+window.__cliques = []; window.__perigo = []; window.__trocas = 0; window.__seq = 0;
+const doDia = (dia) => { const d = DADOS[dia]; return d && d.lento ? d.barbeiros : d; };
 function linha(b, l, dia) {
   const base = "toggleModalAgendar(this, '" + b.id + "', '" + l.hora + ":10', '" + dia + "', '" + l.acao + "'";
   if (l.acao === 'agendar') return '<tr class="transition-all! duration-200!" propcheckbox="" onclick="' + base + ')"><th scope="row">' + l.hora +
@@ -82,7 +103,7 @@ function linha(b, l, dia) {
     '\\')"><th scope="row">' + l.hora + '</th><td>' + l.cliente + '</td><td>' + l.tel + '</td><td>' + l.serv + '</td><td>' + l.valor + '</td><td>' + l.valor + '</td></tr>';
 }
 function html(dia) {
-  const d = DADOS[dia];
+  const d = doDia(dia);
   if (!d || d === 'fechado') return '<h4>Sem horários para esta data!</h4>';
   return d.map((b) => '<div class="col"><h5>' + b.nome + '</h5><div><h6>Bloquear</h6><h6>Horários selecionados</h6>' +
     '<button type="button" class="perigo">Agenda inteira</button><button type="button" class="perigo">Bloquear</button>' +
@@ -91,12 +112,15 @@ function html(dia) {
 }
 function carregar(dia) {
   window.__trocas++;
-  document.getElementById('carregando').style.display = 'block';
-  setTimeout(() => { document.getElementById('agenda').innerHTML = html(dia); document.getElementById('carregando').style.display = 'none'; }, 120);
+  // dia "lento": a resposta demora, a tela não mostra o "carregando" e o que estava na tela fica (o caso perigoso)
+  const n = ++window.__seq, lento = DADOS[dia] && DADOS[dia].lento;
+  if (!lento) document.getElementById('carregando').style.display = 'block';
+  setTimeout(() => { if (n !== window.__seq) return;
+    document.getElementById('agenda').innerHTML = html(dia); document.getElementById('carregando').style.display = 'none'; }, lento || 120);
 }
 document.getElementById('selectDate').addEventListener('change', (e) => carregar(e.target.value));
 function achar(dia, idBarb, hora) {
-  const b = (Array.isArray(DADOS[dia]) ? DADOS[dia] : []).find((x) => x.id === idBarb);
+  const b = (Array.isArray(doDia(dia)) ? doDia(dia) : []).find((x) => x.id === idBarb);
   return b && b.linhas.find((l) => l.hora === hora.slice(0, 5));
 }
 function toggleModalAgendar(tr, idBarb, hora, dia, acao, reg) {
@@ -191,7 +215,9 @@ async function novaPagina(browser, guardado) {
       && g.cliques.map((c) => c.reg).sort().join(',') === '9002,9004,9005', { perigo: g.perigo, cliques: g.cliques });
     chk('no fim: agenda de volta no dia em que estava, nenhuma janela aberta, nada rodando', g.dia === D1 && !g.modal && !g.rodando, g);
     chk('guardou o arquivo e o resumo para o popup (com dia por dia)', g.res && g.res.agendamentos.length === 6 && g.st && g.st.pronto && !g.st.rodando
-      && g.st.classe === 'ok' && g.st.dias.length === 4 && /6 horário\(s\) marcado\(s\) e 2 bloqueio\(s\)/.test(g.st.texto), g.st);
+      && g.st.dias.length === 4 && /6 horário\(s\) marcado\(s\) e 2 bloqueio\(s\)/.test(g.st.texto), g.st);
+    chk('linha não reconhecida: o resultado chama a atenção (vermelho, "ATENÇÃO") e o arquivo leva a contagem',
+      g.st.classe === 'err' && /ATENÇÃO: 1 linha\(s\) da agenda NÃO entraram/.test(g.st.texto) && arq.resumo.linhas_nao_reconhecidas === 1, g.st);
     chk('sem erro de página', erros.length === 0, erros);
     await ctx.close();
 
@@ -235,6 +261,35 @@ async function novaPagina(browser, guardado) {
     chk('enquanto roda, uma segunda exportação é recusada', r4.rodandoNoMeio === true && !r4.segunda.ok && /já está rodando/.test(r4.segunda.motivo), r4);
     chk('"Parar": termina, avisa que o arquivo está incompleto e libera a aba', !g4.rodando && g4.st && !g4.st.rodando
       && (g4.res ? g4.res.completo === false && /Parado antes do fim/.test(g4.st.texto) : /Parado/.test(g4.st.texto)), { st: g4.st, completo: g4.res && g4.res.completo });
+    await ctx.close();
+
+    // ---------------------------------------------------------------- 4b. tabela pequena, "fechado" conferido e dia lento
+    ({ ctx, page, erros } = await novaPagina(browser, { agTesteServicos: catalogo }));
+    const r7 = await page.evaluate((o) => globalThis.BMExportaAgenda.exportar(o), { de: D5, ate: D8, lerServicos: false, baixar: false });
+    const g7 = await page.evaluate(() => ({ res: window.__guardado.agExpResultado, st: window.__guardado.agExpStatus, cliques: window.__cliques, perigo: window.__perigo }));
+    const a7 = (id) => g7.res && g7.res.agendamentos.find((a) => a.id === id);
+    const d7 = (dia) => (g7.res ? g7.res.dias : []).find((d) => d.dia === dia) || {};
+    chk('profissional com uma linha só no dia: a tabela pequena é lida e o horário entra no arquivo',
+      r7.ok && a7('9008') && a7('9008').profissional === 'Rangel' && a7('9008').hora === '17:00' && d7(D5).agendamentos === 1 && !d7(D5).erro, { r7, dias: g7.res && g7.res.dias });
+    chk('dois dias fechados em seguida: o segundo é conferido (vai a um dia com agenda e volta) e fica como fechado',
+      d7(D6).fechado === true && d7(D7).fechado === true && !d7(D6).erro && !d7(D7).erro, g7.res && g7.res.dias);
+    chk('dia lento depois de um fechado: o aviso "Sem horários" que ficou na tela não engana; o horário entra no arquivo',
+      d7(D8).fechado === false && !d7(D8).erro && d7(D8).agendamentos === 1 && a7('9009') && a7('9009').cliente === 'Lento Teste'
+      && g7.res.completo === true && g7.res.resumo.dias_fechados === 2 && g7.res.resumo.agendamentos === 2
+      && g7.cliques.length === 0 && g7.perigo.length === 0 && erros.length === 0, { dias: g7.res && g7.res.dias, st: g7.st && g7.st.texto, erros });
+    // o horário mudou de dono: com o número do agendamento, a janela de outro cliente não é aberta
+    const r8 = await page.evaluate(async (d1) => {
+      const F = globalThis.FonteAgenda || globalThis.BMFonteAgenda;
+      await F.lerAgenda(d1);
+      const antes = window.__cliques.length;
+      const outro = await F.lerAgendamento(d1, 'Saulo', '09:45', [], '1234');
+      const meio = window.__cliques.length;
+      const certo = await F.lerAgendamento(d1, 'Saulo', '09:45', ['-CORTE DE CABELO', 'SOBRANCELHA'], '9002');
+      return { outro, clicouOutro: meio - antes, certo, clicouCerto: window.__cliques.length - meio, perigo: window.__perigo };
+    }, D1);
+    chk('ler os serviços pelo número do agendamento: se o horário agora é de outro, não abre; se é o mesmo, abre e lê',
+      r8.outro && r8.outro.ok === false && /outro agendamento/.test(r8.outro.motivo) && r8.clicouOutro === 0
+      && r8.certo && r8.certo.ok === true && r8.certo.servicos.length === 2 && r8.clicouCerto === 1 && r8.perigo.length === 0, r8);
     await ctx.close();
 
     // ---------------------------------------------------------------- 5. pedaços que não dependem da página

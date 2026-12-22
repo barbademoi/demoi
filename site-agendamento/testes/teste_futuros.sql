@@ -1,7 +1,8 @@
 \set QUIET on
 -- ===== Agendamentos futuros do Agenda Serviço (036): prévia, importar em silêncio, lote e desfazer =====
 -- Roda depois de teste_incentivo_app.sql, com a 036 aplicada logo antes. Hoje = terça 15/12/2026 ~10h.
--- Clientes de mentira (11) 90000-0932 a 0949. Dias usados: domingo 07/02, segunda 08/02 e terça 09/02/2027.
+-- Clientes de mentira (11) 90000-0932 a 0949. Dias usados: domingo 07/02, segunda 08/02 e terça 09/02/2027;
+-- nos ajustes da revisão (parte 5), quarta 17/02 e quinta 18/02/2027.
 -- O que muda o banco fica numa instrução e a conferência na seguinte.
 truncate res;
 create temp table fur(k text primary key, v jsonb);
@@ -109,8 +110,12 @@ select chk('prévia: a lista do que olhar traz o horário em cima de outro, o fo
   (select count(*) from jsonb_array_elements(fuv('p1')->'problemas') x where x->>'t' = 'em_cima' and x->>'hora' = '09:15') = 1
   and (select count(*) from jsonb_array_elements(fuv('p1')->'problemas') x where x->>'t' = 'fora_horario' and x->>'dia' = '2027-02-07') = 1
   and (select count(*) from jsonb_array_elements(fuv('p1')->'problemas') x where x->>'t' = 'clube_sem_plano') = 1
-  and (select count(*) from jsonb_array_elements(fuv('p1')->'problemas') x where x->>'t' = 'ocupado') = 1
-  and (select count(*) from jsonb_array_elements(fuv('p1')->'problemas') x where x->>'t' = 'invalido') = 1, fuv('p1')->'problemas');
+  and (select count(*) from jsonb_array_elements(fuv('p1')->'problemas') x where x->>'t' in ('ocupado', 'invalido')) = 0, fuv('p1')->'problemas');
+select chk('prévia: quem NÃO entra vem numa lista à parte, inteira (o do mesmo minuto de outro cliente e o de hora ilegível)',
+  jsonb_array_length(fuv('p1')->'fora') = 2
+  and (select count(*) from jsonb_array_elements(fuv('p1')->'fora') x where x->>'t' = 'ocupado' and x->>'hora' = '09:00'
+         and x->>'prof' = 'Saulo' and x->>'cliente' = 'Cliente Futuro 38') = 1
+  and (select count(*) from jsonb_array_elements(fuv('p1')->'fora') x where x->>'t' = 'invalido' and x->>'cliente' = 'Cliente Futuro 40') = 1, fuv('p1')->'fora');
 select chk('prévia: nada foi gravado (nem horário, nem bloqueio, nem lote, nem cliente, nem aviso)',
   not exists(select 1 from ag_agendamentos where barbearia_id = fub() and data between '2027-02-07' and '2027-02-09')
   and not exists(select 1 from ag_bloqueios where barbearia_id = fub() and data between '2027-02-07' and '2027-02-09')
@@ -264,6 +269,80 @@ select chk('o segundo pedaço do arquivo entra no mesmo lote e soma no resumo',
   and (select (l.resumo->'ag'->>'entram')::int = 8 and (l.resumo->'ag'->>'total')::int = 15 from ag_fut_lotes l where l.id = (fuv('i3')->>'lote')::uuid),
   (select l.resumo from ag_fut_lotes l where l.id = (fuv('i3')->>'lote')::uuid));
 
+-- ---------------------------------------------------------------- 5. ajustes da revisão
+-- quarta 17/02 e quinta 18/02/2027 (dias que nenhum outro teste usa). Barba = 45 min; "(não lido)" ligado à mão a Corte de cabelo (45 min).
+create or replace function fuarq2() returns jsonb language sql as $$
+  select jsonb_build_object('arquivo', 'teste-futuros-2.json', 'de', '2027-02-17', 'ate', '2027-02-18',
+    'mapa_serv', jsonb_build_object('(não lido)', fuserv('Corte de cabelo')),
+    'agendamentos', jsonb_build_array(
+      fua('R1',  '2027-02-17', '09:00', '09:15', 'Davi', 43, array['Barba']),       -- a linha seguinte de lá vem 15 min depois (encaixe no meio)
+      fua('R2',  '2027-02-17', '10:00', '10:30', 'Davi', 44, array['Barba']),       -- 15 min a menos que aqui: vale o de lá
+      fua('R3',  '2027-02-17', '11:00', '12:15', 'Davi', 45, array['Barba']),       -- 30 min a mais que aqui: vale o de lá
+      fua('R4',  '2027-02-17', '13:00', '14:30', 'Davi', 46, array['Barba']),       -- 45 min a mais: vale a duração daqui
+      fua('R5',  '2027-02-17', '15:00', '15:30', 'Davi', 47, array[]::text[]),      -- não lido, 30 min: nunca menor que o serviço escolhido
+      fua('R6',  '2027-02-17', '16:00', '18:00', 'Davi', 48, array[]::text[]),      -- não lido, 2 h: vale o de lá
+      fua('R7',  '2027-02-17', '09:00', '14:00', 'Gustavo', 49, array[]::text[]),   -- não lido, 5 h: no máximo 3 h
+      fua('R8',  '2027-02-17', '09:00', '09:45', 'Davi', 49, array['Barba']),       -- mesmo minuto do R1, outro cliente: fica de fora
+      fua('R9',  '2027-02-17', '10:00', '10:45', 'Ryan', 49, array['Barba']),       -- profissional desativado aqui
+      fua('R10', '2027-02-17', '11:00', '11:45', 'Rael', null, array['Corte Desconhecido'])),  -- sem telefone e sem serviço: não entra
+    'bloqueios', jsonb_build_array(
+      fubl('BX', '2027-02-17', '14:00', '15:00', 'Rael', 'Curso'),                  -- o mesmo número de bloqueio em dois dias
+      fubl('BX', '2027-02-18', '14:00', '15:00', 'Rael', 'Curso'))) $$;
+select chk('os dias dos ajustes começam vazios (17 e 18/02)',
+  not exists(select 1 from ag_agendamentos where barbearia_id = fub() and data between '2027-02-17' and '2027-02-18')
+  and not exists(select 1 from ag_bloqueios where barbearia_id = fub() and data between '2027-02-17' and '2027-02-18'));
+update ag_barbeiros set ativo = false where id = fubarb('Ryan');
+insert into fur values ('r1', tt('fut_previa', fuarq2()));
+insert into fur values ('r2', tt('fut_previa', fuarq2() || jsonb_build_object('mapa_prof', jsonb_build_object('Ryan', fubarb('Ryan')))));
+update ag_barbeiros set ativo = true where id = fubarb('Ryan');
+select chk('profissional desativado não casa sozinho pelo nome; se o dono escolher, entra',
+  fuok('r1') and fuc('r1','ag','sem_profissional') = 1 and fuv('r1')->'profissionais'->'Ryan'->>'id' is null and fuc('r1','ag','entram') = 7
+  and fuok('r2') and fuc('r2','ag','sem_profissional') = 0 and fuc('r2','ag','entram') = 8,
+  jsonb_build_object('r1', fuv('r1')->'ag', 'r2', fuv('r2')->'ag', 'p', fuv('r1')->'profissionais'));
+select chk('"sem telefone" só conta quem entra; o que ficou de fora (mesmo minuto de outro cliente) vem na lista à parte',
+  fuc('r1','ag','sem_servico') = 1 and fuc('r1','ag','sem_telefone') = 0 and fuc('r1','ag','ocupado') = 1
+  and jsonb_array_length(fuv('r1')->'fora') = 1
+  and (select count(*) from jsonb_array_elements(fuv('r1')->'fora') x where x->>'t' = 'ocupado' and x->>'prof' = 'Davi'
+         and x->>'hora' = '09:00' and x->>'cliente' = 'Cliente Futuro 49') = 1,
+  jsonb_build_object('ag', fuv('r1')->'ag', 'fora', fuv('r1')->'fora'));
+select chk('o mesmo número de bloqueio em dois dias: a prévia conta os dois',
+  fuc('r1','bl','total') = 2 and fuc('r1','bl','entram') = 2, fuv('r1')->'bl');
+insert into fur values ('i5', tt('fut_importar', fuarq2()));
+select chk('o mesmo número de bloqueio em dois dias vira um bloqueio em cada dia',
+  fuok('i5') and fuc('i5','bl','entram') = 2
+  and (select count(*) = 2 and count(distinct q.data) = 2 from ag_bloqueios q
+        where q.barbearia_id = fub() and q.as_id = 'BX' and q.barbeiro_id = fubarb('Rael') and q.inicio = '14:00' and q.fim = '15:00'),
+  fuv('i5')->'bl');
+select chk('fim do horário: a linha seguinte de lá só vale perto da duração daqui (15 min a menos, 30 a mais)',
+  (select a.fim = '09:45' from fuag('R1') a) and (select a.fim = '10:30' from fuag('R2') a)
+  and (select a.fim = '12:15' from fuag('R3') a) and (select a.fim = '13:45' from fuag('R4') a),
+  (select jsonb_object_agg(a.as_id, a.fim) from ag_agendamentos a where a.barbearia_id = fub() and a.as_id in ('R1','R2','R3','R4')));
+select chk('serviços não lidos: nunca menor que o serviço escolhido, vale a linha seguinte de lá, no máximo 3 horas',
+  (select a.fim = '15:45' from fuag('R5') a) and (select a.fim = '18:00' from fuag('R6') a)
+  and (select a.inicio = '09:00' and a.fim = '12:00' and a.barbeiro_id = fubarb('Gustavo') from fuag('R7') a)
+  and fuc('i5','ag','nao_lidos') = 3 and (fuag('R8')).id is null and (fuag('R9')).barbeiro_id = fubarb('Ryan'),
+  (select jsonb_object_agg(a.as_id, a.fim) from ag_agendamentos a where a.barbearia_id = fub() and a.as_id in ('R5','R6','R7')));
+-- desfazer em partes: 12 horários no lote, 10 por chamada
+insert into fur values ('i6', tt('fut_importar', jsonb_build_object('lote', fuv('i5')->>'lote', 'agendamentos',
+  (select jsonb_agg(fua('U' || g, '2027-02-18', to_char(time '09:00' + g * interval '45 minutes', 'HH24:MI'), null, 'Gustavo', null, array['Barba']))
+     from generate_series(0, 3) g))));
+insert into fur values ('d4', tt('fut_desfazer', jsonb_build_object('lote', fuv('i5')->>'lote', 'limite', 10)));
+select chk('desfazer em partes: a primeira chamada tira 10, avisa que resta e deixa o lote aberto, com os bloqueios',
+  fuok('i6') and fuc('i6','ag','entram') = 4 and fuc('i6','ag','sem_telefone') = 4
+  and fuok('d4') and (fuv('d4')->>'resta')::boolean and (fuv('d4')->>'tirados')::int = 10
+  and (select count(*) = 2 from ag_agendamentos a where a.fut_lote = (fuv('i5')->>'lote')::uuid)
+  and (select count(*) = 2 from ag_bloqueios q where q.fut_lote = (fuv('i5')->>'lote')::uuid)
+  and (select l.desfeito_em is null from ag_fut_lotes l where l.id = (fuv('i5')->>'lote')::uuid),
+  jsonb_build_object('i6', fuv('i6')->'ag', 'd4', fuv('d4')));
+insert into fur values ('d5', tt('fut_desfazer', jsonb_build_object('lote', fuv('i5')->>'lote', 'limite', 10)));
+select chk('desfazer em partes: a segunda chamada termina, soma os 12 e tira os 2 bloqueios',
+  fuok('d5') and not (fuv('d5') ? 'resta') and (fuv('d5')->>'tirados')::int = 12 and (fuv('d5')->>'ficaram')::int = 0
+  and (fuv('d5')->>'bloqueios')::int = 2
+  and not exists(select 1 from ag_agendamentos a where a.fut_lote = (fuv('i5')->>'lote')::uuid)
+  and not exists(select 1 from ag_bloqueios q where q.as_id = 'BX')
+  and (select l.desfeito_em is not null and (l.resumo->>'tirados')::int = 12 from ag_fut_lotes l where l.id = (fuv('i5')->>'lote')::uuid),
+  fuv('d5'));
+
 -- ---------------------------------------------------------------- limpeza
 create temp table fu_ch as select fuch(n) ch from generate_series(32, 49) n;
 create temp table fu_ag as select id from ag_agendamentos where barbearia_id = fub()
@@ -275,7 +354,7 @@ delete from ag_cli_sessoes where barbearia_id = fub() and chave in (select ch fr
 delete from ag_notificacoes where barbearia_id = fub() and (ref_id in (select id from fu_ag) or data between '2027-02-07' and '2027-02-09');
 delete from ag_agendamento_servicos where agendamento_id in (select id from fu_ag);
 delete from ag_agendamentos where id in (select id from fu_ag);
-delete from ag_bloqueios where barbearia_id = fub() and data between '2027-02-07' and '2027-02-09';
+delete from ag_bloqueios where barbearia_id = fub() and (data between '2027-02-07' and '2027-02-09' or as_id is not null);
 delete from ag_notificacoes where barbearia_id = fub() and data between '2027-02-07' and '2027-02-09';
 delete from ag_clientes where barbearia_id = fub() and chave in (select ch from fu_ch);
 delete from ag_fut_lotes;

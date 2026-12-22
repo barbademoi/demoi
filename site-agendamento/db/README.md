@@ -683,20 +683,33 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     do serviço daqui. Profissional e serviço casam pelo nome; o que não casar
     o dono escolhe na tela (ou escolhe "Não trazer"). Horário com mais de um
     serviço que a extensão não leu entra com o serviço escolhido e uma
-    observação para conferir.
+    observação para conferir. Profissional desativado aqui não casa sozinho
+    pelo nome: só entra se o dono escolher.
+  - Fim do horário: a linha seguinte da agenda de lá só vale quando fica perto
+    da duração daqui (até 15 min a menos, até 30 a mais); fora disso vale a
+    duração daqui. Com os serviços não lidos, vale a linha seguinte de lá,
+    nunca menos que o serviço escolhido e no máximo 3 horas.
   - O que não entra: horário que já passou, o que já veio numa importação
     anterior, o mesmo cliente no mesmo horário que já existe aqui e horário
-    que aqui já está ocupado por outro cliente. Horário que fica por cima de
-    outro, cai num bloqueio ou fora do horário de trabalho entra como encaixe.
-    Serviço do clube de quem não tem plano ativo entra, e a comanda avisa.
+    que aqui já está ocupado por outro cliente no mesmo minuto, com o mesmo
+    profissional. Estes últimos (e os de dia ou hora ilegível) voltam na lista
+    `fora`, inteira, e o painel mostra todos, antes e depois de trazer.
+    Horário que fica por cima de outro, cai num bloqueio ou fora do horário de
+    trabalho entra como encaixe. Serviço do clube de quem não tem plano ativo
+    entra, e a comanda avisa. O mesmo número de bloqueio em dias diferentes
+    vira um bloqueio em cada dia.
   - **Não avisa ninguém**: sem confirmação por WhatsApp, sem aviso no painel e
     sem notificação do app, nem ao trazer nem ao desfazer (as funções dos
     gatilhos `ag_wa_tg_novo`, `ag_n_tg_novo`, `ag_app_tg_novo`, `ag_n_tg_bloq`
     e `ag_app_tg_bloq` ganharam só essa trava). Os lembretes seguem as chaves
     do WhatsApp automático, como em qualquer agendamento.
   - Desfazer tira só o que ninguém mexeu: fica o que foi atendido,
-    desmarcado, remarcado, editado ou pago. Para atualizar perto do dia da
-    troca: desfazer a importação anterior e trazer um arquivo novo.
+    desmarcado, remarcado, editado ou pago. Sai em partes (150 horários por
+    chamada; enquanto a resposta traz `resta`, o painel chama de novo). Para
+    atualizar perto do dia da troca: desfazer a importação anterior e trazer
+    um arquivo novo.
+  - Tempo medido aqui: 150 horários entram em 0,3 s e saem em 0,01 s. O painel
+    manda dias inteiros, em partes de até 100 itens (um dia sozinho, até 150).
   Motivos: `arquivo`, `lote` e `pedaco_grande`.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031, 032 e 033 (em 4 partes) em 18/12/2026; 034 (em 4 partes) em 19/12/2026. Função `ag-push` versão 2 (avisos do app do cliente) publicada em 19/12/2026, junto com o site e o painel que têm o app do cliente. O app do cliente começa desligado: ninguém recebe aviso até o dono ligar no painel. 035 (em 2 partes) em 22/12/2026, com o site e o painel dos incentivos do app publicados no mesmo dia (site `dpl_Cr4JsbUGihHpQikizrskiE7vkyda`, 22/22 arquivos iguais; painel `dpl_FM3GNVSmnb337PAgRBR3thVT8V8f`, 10/10 iguais). O brinde do app começa desligado: o dono liga em Cadastros › App do cliente › Brinde. Depois de instalar, o banco real ficou igual ao do ensaio (impressão digital conferida nas duas partes), o teste com número falso passou e foi desfeito, e nada saiu para clientes.
@@ -859,7 +872,7 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
 
 ## Testes
 `../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 036 e roda:
-1881 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+1891 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
@@ -875,8 +888,8 @@ mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
 conferida, para a equipe e para os clientes, `teste_ag_push.mjs`), 5 de "Sair deste celular" e "Desligar os
 avisos" ao mesmo tempo, 30 vezes seguidas, sem travar o banco (`teste_concorrencia_app.mjs`),
 22 da função `ag-foto` (`teste_ag_foto.mjs`), 24 do receptor `sw.js` do painel (`teste_sw.mjs`),
-32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 25 da exportação da extensão
-(numa página de mentira do Agenda Serviço, `extensao_exportar.test.js`), 166
+32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 30 da exportação da extensão
+(numa página de mentira do Agenda Serviço, `extensao_exportar.test.js`), 173
 passos do painel no navegador (o navegador de mentira simula a inscrição; o QR code
 do cartaz é conferido quadrado por quadrado) e 99
 do site, sem erro de página nem do servidor (22/12/2026, com a 036: banco em 30 grupos, tudo ok).
