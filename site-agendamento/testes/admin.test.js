@@ -1608,6 +1608,17 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           wa: (await q("select count(*)::int n from ag_wa_saida where chave = any($1)", [TZFONES.map(f => f.slice(0, 2) + f.slice(-8))]))[0].n,
           painel: (await q("select count(*)::int n from ag_notificacoes where criado_em > now() - interval '5 minutes' and (titulo ilike '%Trazido%' or texto ilike '%Trazido%')"))[0].n });
         try {
+          await passo('trazer do Agenda Serviço: a tela só entra no menu quando o banco já tem essa parte', async () => {
+            const r = await page.evaluate(async () => {
+              const real = window.admQuieto, tem = () => !!document.querySelector('#nav a[data-r="trazer"]'), out = { antes: tem() };
+              FUT = false; montarMenu(); out.semSaber = tem();
+              window.admQuieto = async (a, d) => a === 'fut_lotes' ? { ok: false, motivo: 'acao' } : real(a, d);   // banco ainda sem a 036
+              await futConferir(); out.bancoVelho = tem(); out.rotaVelha = rotaOk('trazer');
+              window.admQuieto = real; await futConferir(); out.bancoNovo = tem();
+              return out;
+            });
+            if (!r.antes || r.semSaber || r.bancoVelho || r.rotaVelha || !r.bancoNovo) throw new Error(JSON.stringify(r));
+          });
           await passo('trazer do Agenda Serviço: tela só do dono, recusa arquivo errado e mostra a prévia do arquivo certo', async () => {
             await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb');
             const menu = await page.$$eval('#nav a[data-r]', els => els.map(e => e.dataset.r)); if (!menu.includes('trazer')) throw new Error('menu: ' + menu.join(','));
@@ -1880,7 +1891,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       const recarregarDia = async () => { await page.evaluate(() => carregarDia()); await espera(400); };
       await passo('vagas a mais: "+ Vaga" na coluna do Davi cria a faixa e os horários extras (só no painel)', async () => {
         await irDia(DIA2);
-        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.waitForSelector('.ov #vOk');
+        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.click('#vgDig'); await page.waitForSelector('.ov #vOk');
         if (await page.inputValue('.ov #vB') !== DAVI) throw new Error('profissional não veio marcado');
         if (await page.inputValue('.ov #vD') !== DIA2) throw new Error('dia: ' + await page.inputValue('.ov #vD'));
         if (await page.inputValue('.ov #vI') !== '19:00' || await page.inputValue('.ov #vF') !== '20:00') throw new Error('horário padrão');
@@ -1920,7 +1931,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if ((await q("select status from ag_agendamentos where cliente_chave=ag_chave('35999990801')"))[0].status !== 'confirmado') throw new Error('apagar a vaga mexeu no horário marcado');
       });
       await passo('vagas a mais: vários horários na mesma janela (07:30, 12:00 e 19:00)', async () => {
-        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.waitForSelector('.ov #vMais');
+        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.click('#vgDig'); await page.waitForSelector('.ov #vMais');
         const linhas = async () => page.$$eval('.ov #vHs .vgrow', rs => rs.map(r => [...r.querySelectorAll('input')].map(i => i.value).join('-')));
         const botao = async () => (await page.textContent('.ov #vOk')).trim();
         if (!/Criar vaga/.test(await botao())) throw new Error('botão: ' + await botao());
@@ -1944,6 +1955,96 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.waitForSelector(`.slot.vaga[data-b="${DAVI}"][data-livre="07:30"]`);
         await q('delete from ag_vagas where barbeiro_id=$1 and data=$2', [DAVI, DIA2]); await recarregarDia();
         await page.waitForFunction(() => !document.querySelector('#agCols .vgh'));
+      });
+      let VGT = null;   // os 3 horários seguidos que viraram vaga no passo de baixo
+      const minH = h => +h.slice(0, 2) * 60 + +h.slice(3);
+      const caixas = async () => page.$$eval(`#agCols .slot[data-vs][data-b="${DAVI}"]`, es => es.map(e => ({ h: e.dataset.livre, fora: e.classList.contains('fora') })));
+      const toque = async h => page.click(`#agCols .slot[data-vs][data-b="${DAVI}"][data-livre="${h}"]`);
+      await passo('vagas a mais: "+ Vaga" liga a escolha na agenda e os horários seguidos viram uma vaga só', async () => {
+        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.waitForSelector('#vgTopo'); await page.waitForSelector('.vgbar');
+        if (await page.$('#fabAg')) throw new Error('os botões Agendar e Encaixe continuaram na tela');
+        if (!(await page.isDisabled('#vgOk'))) throw new Error('"Continuar" liberado sem nada escolhido');
+        if (!/Nenhum horário escolhido/.test(await page.textContent('#vgN'))) throw new Error('barra: ' + await page.textContent('#vgN'));
+        const cx = await caixas(), dentro = cx.filter(x => !x.fora).map(x => x.h);
+        // o Cliente Vaga está às 19:00 (45 min): esses horários não viram caixa; os de depois, sim
+        if (cx.some(x => ['19:00', '19:15', '19:30'].includes(x.h))) throw new Error('horário ocupado virou caixa de marcar');
+        if (!cx.some(x => x.fora && x.h === '19:45') || !cx.some(x => x.fora && x.h === '20:00')) throw new Error('faltaram os horários de depois de fechar: ' + cx.filter(x => x.fora).map(x => x.h).join(' '));
+        if (!cx.some(x => x.fora && minH(x.h) < minH(dentro[0]))) throw new Error('faltaram os horários de antes de abrir');
+        const i3 = dentro.findIndex((h, i) => i + 2 < dentro.length && minH(dentro[i + 2]) - minH(h) === 30);
+        if (i3 < 0) throw new Error('sem 3 horários livres seguidos: ' + dentro.join(' '));
+        VGT = dentro.slice(i3, i3 + 3);
+        const solta = dentro.find(h => minH(h) > minH(VGT[2]) + 30); if (!solta) throw new Error('sem horário solto depois de ' + VGT[2]);
+        // a comanda fica parada enquanto escolhe (não abre nem arrasta)
+        if (await page.$eval('#agCols .ev.conf', e => getComputedStyle(e).pointerEvents) !== 'none') throw new Error('a comanda continuou clicável');
+        for (const h of [...VGT, solta, '19:45', '20:00']) await toque(h);
+        if (!/6 horários escolhidos/.test(await page.textContent('#vgN'))) throw new Error('barra: ' + await page.textContent('#vgN'));
+        await toque(solta);
+        if (!/5 horários escolhidos/.test(await page.textContent('#vgN'))) throw new Error('tirar um: ' + await page.textContent('#vgN'));
+        if (await page.$(`#agCols .slot.vsel[data-b="${DAVI}"][data-livre="${solta}"]`)) throw new Error('o horário tirado continuou marcado');
+        await page.focus(`#agCols .slot[data-vs][data-b="${DAVI}"][data-livre="${solta}"]`); await page.keyboard.press('Enter');   // pelo teclado também marca
+        const fimT = (h, n) => { const t = minH(h) + n; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+        const esperado = [VGT[0] + ' – ' + fimT(VGT[0], 45), solta + ' – ' + fimT(solta, 15), '19:45 – 20:15'];
+        const barra = await page.textContent('#vgR'); if (barra !== 'Davi: ' + esperado.join(', ')) throw new Error('resumo da barra: ' + barra);
+        if (await page.getAttribute(`#agCols .slot.vsel[data-b="${DAVI}"][data-livre="${VGT[0]}"]`, 'aria-checked') !== 'true') throw new Error('aria-checked');
+        await espera(200); await page.screenshot({ path: OUT + 'admin-vaga-escolher.png' });
+        await page.click('#vgOk'); await page.waitForSelector('.ov #vsRes');
+        const res = (await page.textContent('.ov #vsRes')).replace(/\s+/g, ' '); if (!esperado.every(x => res.includes(x)) || !/Davi/.test(res)) throw new Error('resumo da janela: ' + res);
+        if (!/Criar 3 vagas/.test(await page.textContent('.ov #vOk'))) throw new Error('botão: ' + await page.textContent('.ov #vOk'));
+        if (!(await page.$('.ov #vVis [data-v="painel"].on')) || !(await page.$eval('.ov #vsRepW', e => e.hidden))) throw new Error('padrão: só no painel e sem repetir');
+        await page.click('.ov #vOk'); await toast(/3 vagas criadas/); await semModal();
+        const v = await q("select to_char(inicio,'HH24:MI')||' – '||to_char(fim,'HH24:MI') h, visivel, recorrencia_id r from ag_vagas where barbeiro_id=$1 and data=$2 order by inicio", [DAVI, DIA2]);
+        if (v.map(x => x.h).join(', ') !== esperado.join(', ') || v.some(x => x.r || x.visivel !== 'painel')) throw new Error(JSON.stringify(v));
+        await page.waitForSelector('#fabAg'); await page.waitForSelector(`.slot.vaga[data-b="${DAVI}"][data-livre="${VGT[1]}"]`);
+        if (await page.$('.vgbar') || await page.$('#vgTopo') || await page.$('#agCols [data-vs]')) throw new Error('não saiu do modo de escolher');
+      });
+      await passo('vagas a mais: escolher e repetir em dois dias da semana, no site só para avulsos', async () => {
+        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.waitForSelector('.vgbar');
+        if (await page.$(`#agCols .slot[data-vs][data-b="${DAVI}"][data-livre="${VGT[0]}"]`)) throw new Error('quem já é vaga virou caixa de marcar');
+        if (!/Já é vaga a mais/.test(await page.textContent(`#agCols .slot.vaga[data-b="${DAVI}"][data-livre="${VGT[0]}"]`))) throw new Error('a vaga não avisa que já é vaga');
+        const dentro = (await caixas()).filter(x => !x.fora).map(x => x.h), h = dentro[dentro.length - 1];
+        await toque(h); await page.click('#vgOk'); await page.waitForSelector('.ov #vsRep');
+        await page.check('.ov #vsRep');
+        if (await page.$eval('.ov #vsRepW', e => e.hidden)) throw new Error('a repetição não abriu');
+        const dw = new Date(DIA2 + 'T12:00:00').getDay(), outro = (dw + 1) % 7;
+        if (!(await page.$(`.ov #vsDw [data-k="${dw}"].on[data-fixo]`))) throw new Error('o dia escolhido não veio marcado');
+        await page.click(`.ov #vsDw [data-k="${dw}"]`);
+        if (!(await page.$(`.ov #vsDw [data-k="${dw}"].on`))) throw new Error('deu para tirar o dia escolhido');
+        await page.click(`.ov #vsDw [data-k="${outro}"]`);
+        await setData('.ov #vsAte', maisDias(DIA2, 14));
+        const dica = await page.textContent('.ov #vsRepH'); if (!/em 5 dias/.test(dica)) throw new Error('conta dos dias: ' + dica);
+        await page.click('.ov #vVis [data-v="avulso"]');
+        await page.screenshot({ path: OUT + 'admin-vaga-escolher-repetir.png' });
+        await page.click('.ov #vOk'); await toast(/5 vagas criadas/); await semModal();
+        const v = await q("select to_char(data,'YYYY-MM-DD') d, visivel, recorrencia_id r from ag_vagas where barbeiro_id=$1 and to_char(inicio,'HH24:MI')=$2 order by data", [DAVI, h]);
+        const dias = [0, 1, 7, 8, 14].map(n => maisDias(DIA2, n));
+        if (v.map(x => x.d).join(' ') !== dias.join(' ') || v.some(x => x.visivel !== 'avulso' || !x.r) || new Set(v.map(x => x.r)).size !== 1) throw new Error(JSON.stringify(v));
+        const tem = (l, x) => (l || []).some(y => String(y).slice(0, 5) === x);
+        const av = await m.rpc('ag_horarios_site', { p_barbearia: BARBEARIA, p_barbeiro: DAVI, p_data: DIA2, p_duracao: 15, p_avulso: true });
+        const cl = await m.rpc('ag_horarios_site', { p_barbearia: BARBEARIA, p_barbeiro: DAVI, p_data: DIA2, p_duracao: 15, p_avulso: false });
+        if (!tem(av, h) || tem(cl, h)) throw new Error('site: avulso ' + tem(av, h) + ', clube ' + tem(cl, h));
+        if (tem(av, VGT[0]) || tem(cl, VGT[0])) throw new Error('a vaga "só no painel" dentro do horário apareceu no site');
+      });
+      await passo('vagas a mais: trocar de dia zera a escolha, "Cancelar" volta a agenda e dia que já passou não entra', async () => {
+        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.waitForSelector('.vgbar');
+        await toque((await caixas()).filter(x => !x.fora)[0].h);
+        if (!/1 horário escolhido/.test(await page.textContent('#vgN'))) throw new Error('barra: ' + await page.textContent('#vgN'));
+        await irDia(maisDias(DIA2, 2));
+        if (!(await page.$('.vgbar')) || !/Nenhum horário escolhido/.test(await page.textContent('#vgN'))) throw new Error('trocar de dia: ' + (await page.$('.vgbar') ? await page.textContent('#vgN') : 'sem barra'));
+        if (await page.$('#agCols .slot.vsel')) throw new Error('a escolha do outro dia continuou marcada');
+        await page.click('#vgX');
+        await page.waitForSelector('#fabAg');
+        if (await page.$('.vgbar') || await page.$('#agCols [data-vs]') || await page.$('#agCols.vgmode')) throw new Error('"Cancelar" não voltou a agenda');
+        // sair pela troca de tela também desliga o modo
+        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.waitForSelector('.vgbar');
+        await page.goto(HOST + '#clientes'); await page.waitForFunction(() => rotaAtual === 'clientes');
+        if (await page.$('.vgbar')) throw new Error('a barra ficou em outra tela');
+        await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb');
+        if (await page.$('.vgbar') || await page.evaluate(() => VG.on)) throw new Error('voltou para a agenda ainda escolhendo');
+        await page.evaluate(() => { AG.data = addD(hojeSP(), -1); return carregarDia(); }); await page.waitForSelector('#agCols .vgadd');
+        await page.click('#agCols .vgadd'); await toast(/já passou/);
+        if (await page.$('.vgbar')) throw new Error('entrou no modo num dia que já passou');
+        await q('delete from ag_vagas where barbeiro_id=$1', [DAVI]);
+        await irDia(DIA2); await page.waitForFunction(() => !document.querySelector('#agCols .vgh'));
       });
       await passo('bloqueio que se repete: toda quarta por 3 semanas; apagar "só este dia" e depois "este e os próximos"', async () => {
         await page.click(`.slot[data-b="${DAVI}"][data-livre="11:00"]`); await page.click('.ov #fBloq'); await page.waitForSelector('.ov #aRep');
@@ -2509,7 +2610,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.screenshot({ path: OUT + 'admin-livre-bloquear-celular.png' });
         await page.keyboard.press('Escape'); await semModal();
         const v0 = (await q('select count(*)::int n from ag_vagas'))[0].n;
-        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.waitForSelector('.ov #vMais');
+        await page.click(`#agCols .vgadd[data-vgb="${DAVI}"]`); await page.click('#vgDig'); await page.waitForSelector('.ov #vMais');
         await page.click('.ov #vMais'); await page.click('.ov #vMais'); await espera(250);
         if ((await page.$$('.ov #vHs .vgrow')).length !== 3 || !(await dentro('.ov #vHs .vgrow'))) throw new Error('linhas de horário fora da tela');
         await page.screenshot({ path: OUT + 'admin-vaga-varios-celular.png' });
