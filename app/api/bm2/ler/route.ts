@@ -14,7 +14,8 @@ import { guardarVisitas } from '@/lib/bm2/clientesServidor'
 import { partesDoRelatorio } from '@/lib/bm2/partesFaturamento'
 import { guardarPartesPendentes } from '@/lib/bm2/partesServidor'
 import { ehExtraDaBarbearia } from '@/lib/bm2/turboServidor'
-import { prepararExtrasDoRelatorio, type ResumoExtras } from '@/lib/bm2/turboServidor'
+import { prepararExtrasDoRelatorio, descartarExtrasPendentes, type ResumoExtras } from '@/lib/bm2/turboServidor'
+import { foraDoQuadro, type ForaDoQuadro } from '@/lib/bm2/turbo'
 
 /**
  * BarberMeta 2.0 · lê o que o dono falou ou digitou, o print do sistema ou o
@@ -113,7 +114,18 @@ export async function POST(request: Request) {
       console.error('[bm2] partes do faturamento:', e)
     }
   }
+  // Trava: os serviços de cada barbeiro lidos nas linhas têm de bater com o
+  // quadro de resumo do próprio relatório. Se não batem, a leitura trocou
+  // barbeiros e nada que sai das linhas muda (vendas, pontos, visitas, partes).
+  let trava: ForaDoQuadro[] = []
   const aoLer = async (linhas: LinhaLida[], tipos: Map<string, TipoItem>) => {
+    const entidadesQuadro = (arquivo && arquivo.tipo !== 'pdf' ? arquivo.resumos ?? [] : []).flatMap((r) => r.entidades)
+    trava = foraDoQuadro(linhas, tipos, equipe, entidadesQuadro)
+    if (trava.length) {
+      console.error('[bm2] leitura não bate com o quadro de resumo:', trava.map((t) => `${t.nome} ${t.linhas}/${t.quadro}`).join('; '))
+      await descartarExtrasPendentes(b.id).catch((e: unknown) => console.error('[turbo] descartar pendentes:', e))
+      return
+    }
     try {
       await guardarVisitas(createAdminClient(), b.id, linhas, tipos, equipe, hojeIso)
     } catch (e) {
@@ -122,8 +134,7 @@ export async function POST(request: Request) {
     const quadro = arquivo && arquivo.tipo !== 'pdf' && arquivo.resumos?.length ? parteDoResumo(arquivo.resumos, equipe)?.totais ?? null : null
     await guardarPartes(linhas, tipos, quadro)
     try {
-      const entidades = (arquivo && arquivo.tipo !== 'pdf' ? arquivo.resumos ?? [] : []).flatMap((r) => r.entidades)
-      vendas = await prepararExtrasDoRelatorio(b.id, linhas, tipos, equipe, hojeIso, entidades)
+      vendas = await prepararExtrasDoRelatorio(b.id, linhas, tipos, equipe, hojeIso, entidadesQuadro)
     } catch (e) {
       console.error('[turbo] extras do arquivo:', e)
     }
@@ -146,6 +157,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         arquivoLido: { parte: pelaReceita, resumo, paginas: arquivo.paginas, linhas: arquivo.linhas.length },
         vendas,
+        trava: trava.length ? trava : undefined,
       })
     }
 
@@ -174,6 +186,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         arquivoLido: { parte: pelaReceita, resumo, paginas: arquivo.paginas, linhas: linhas.length },
         vendas,
+        trava: trava.length ? trava : undefined,
       })
     }
     // Só o resumo por profissional (sem linhas de atendimento): os números

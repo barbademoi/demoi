@@ -640,6 +640,14 @@ export async function prepararExtrasDoRelatorio(
   }
 }
 
+/**
+ * A leitura não bateu com o quadro de resumo (trava): nada de vendas a
+ * aplicar, nem as de uma leitura anterior que ainda estivesse guardada.
+ */
+export async function descartarExtrasPendentes(barbeariaId: string): Promise<void> {
+  await createAdminClient().from('bm2_vendas_pendentes').delete().eq('barbearia_id', barbeariaId)
+}
+
 /** Validade da leitura guardada: o dono salva logo depois de ler. */
 const VALIDADE_MS = 3 * 60 * 60 * 1000
 
