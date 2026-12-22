@@ -1589,6 +1589,100 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           await q('update ag_push_sistema set vapid_publica = $1 where id = 1', [vapidAntes]);
         }
       }
+      // ---------------- trazer do Agenda Serviço (036): os horários já marcados lá entram na agenda daqui
+      {
+        // quarta e quinta daqui a 4 semanas: dias livres, com o Davi e o Caique trabalhando
+        const mais = n => { const d = new Date(DIA + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+        const TZ1 = mais(28), TZ2 = mais(29), TZFONES = ['35999990509', '35999990510', '35999990511', '35999990512'];
+        const arquivo = (extra = {}) => Buffer.from(JSON.stringify(Object.assign({
+          formato: 'demoi-agendamentos-futuros', versao: 1, gerado_em: new Date().toISOString(), de: TZ1, ate: TZ2, completo: true,
+          resumo: { dias: 2, dias_com_agenda: 2, dias_fechados: 0, dias_nao_lidos: [], agendamentos: 4, bloqueios: 1, servicos_nao_lidos: 0, profissionais: ['Davi', 'Caique', 'Barbeiro De Lá'] },
+          agendamentos: [
+            { id: 'TZ-1', dia: TZ1, hora: '09:00', ate: '09:45', profissional: 'Davi', cliente: 'Trazido Um', telefone: '(35) 99999-0509', servicos: ['-CORTE DE CABELO'], servico_texto: '-CORTE DE CABELO' },
+            { id: 'TZ-2', dia: TZ1, hora: '10:00', ate: '10:45', profissional: 'Caique', cliente: 'Trazido Dois', telefone: '(35) 99999-0510', servicos: ['Barba'], servico_texto: 'BARBA' },
+            { id: 'TZ-3', dia: TZ2, hora: '14:00', ate: '14:45', profissional: 'Barbeiro De Lá', cliente: 'Trazido Três', telefone: '(35) 99999-0511', servicos: ['Corte de cabelo'], servico_texto: 'CORTE DE CABELO' },
+            { id: 'TZ-4', dia: TZ2, hora: '15:00', ate: '15:45', profissional: 'Davi', cliente: 'Trazido Quatro', telefone: '(35) 99999-0512', servicos: ['Serviço Que Não Existe'], servico_texto: 'SERVIÇO QUE NÃO EXISTE' }],
+          bloqueios: [{ id: 'TZ-B1', dia: TZ1, hora: '16:00', fim: '17:00', profissional: 'Davi', nome: 'Reunião trazida' }] }, extra)));
+        const trazidos = () => q("select count(*)::int n from ag_agendamentos where origem = 'agenda_servico' and fut_lote is not null and status = 'confirmado'");
+        const avisos = async () => ({
+          wa: (await q("select count(*)::int n from ag_wa_saida where chave = any($1)", [TZFONES.map(f => f.slice(0, 2) + f.slice(-8))]))[0].n,
+          painel: (await q("select count(*)::int n from ag_notificacoes where criado_em > now() - interval '5 minutes' and (titulo ilike '%Trazido%' or texto ilike '%Trazido%')"))[0].n });
+        try {
+          await passo('trazer do Agenda Serviço: tela só do dono, recusa arquivo errado e mostra a prévia do arquivo certo', async () => {
+            await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb');
+            const menu = await page.$$eval('#nav a[data-r]', els => els.map(e => e.dataset.r)); if (!menu.includes('trazer')) throw new Error('menu: ' + menu.join(','));
+            await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt'); await page.waitForSelector('#trzTot');
+            if (!/Nenhuma ainda/.test(await page.textContent('#trzLotes'))) throw new Error('lista: ' + await page.textContent('#trzLotes'));
+            await page.setInputFiles('#trzF', { name: 'qualquer.json', mimeType: 'application/json', buffer: Buffer.from('{"oi":1}') });
+            await page.waitForFunction(() => /não é o arquivo da extensão/.test(document.querySelector('#trzE').textContent), null, { timeout: 5000 });
+            if (await page.$('#trzK')) throw new Error('mostrou prévia de um arquivo errado');
+            await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
+            await page.waitForSelector('#trzK');
+            const p = await page.evaluate(() => ({ ag: TRZ.prev.ag, bl: TRZ.prev.bl }));
+            if (p.ag.total !== 4 || p.ag.entram !== 2 || p.ag.sem_profissional !== 1 || p.ag.sem_servico !== 1 || p.bl.entram !== 1) throw new Error('prévia: ' + JSON.stringify(p));
+            const k = await page.$$eval('#trzK .kpi .v', e => e.map(x => x.textContent).join(',')); if (k !== '2,2,1') throw new Error('números: ' + k);
+            const av = await page.textContent('#trzAv'); if (!/1horário de profissional que não achei/.test(av) || !/1horário com serviço que não achei/.test(av)) throw new Error('o que conferir: ' + av);
+            if ((await page.$$('#trzProf .trzm.falta')).length !== 1 || (await page.$$('#trzServ .trzm.falta')).length !== 1) throw new Error('não marcou o que falta escolher');
+            if (!/WhatsApp automático está (ligado|desligado)/.test(await page.textContent('#trzAcao'))) throw new Error('sem a nota do WhatsApp');
+            if ((await trazidos())[0].n) throw new Error('a prévia gravou horários');
+            await page.screenshot({ path: OUT + 'painel-trazer-previa.png', fullPage: true });
+          });
+          await passo('trazer do Agenda Serviço: escolher o profissional e o serviço pede prévia nova, e aí entram os 4', async () => {
+            await page.selectOption('select[aria-label="Profissional daqui para Barbeiro De Lá"]', DAVI);
+            if (!(await page.isDisabled('#trzOk')) || !(await page.isVisible('#trzSujo')) || !(await page.isVisible('#trzAt'))) throw new Error('deixou trazer sem atualizar a prévia');
+            await page.selectOption('select[aria-label="Serviço daqui para Serviço Que Não Existe"]', BARBA);
+            await page.click('#trzAt');
+            await page.waitForFunction(() => TRZ.prev && !TRZ.rod && TRZ.prev.ag.entram === 4, null, { timeout: 8000 })
+              .catch(async () => { throw new Error('prévia nova: ' + JSON.stringify(await page.evaluate(() => TRZ.prev && TRZ.prev.ag))); });
+            if (await page.isDisabled('#trzOk')) throw new Error('botão de trazer continuou travado');
+            if (await page.$('#trzAv')) throw new Error('ainda tem o que conferir: ' + await page.textContent('#trzAv'));
+            const dias = await page.textContent('#trzDias'); if ((dias.match(/· 2/g) || []).length !== 2) throw new Error('por dia: ' + dias);
+          });
+          await passo('trazer do Agenda Serviço: traz para a agenda sem avisar ninguém e a comanda leva a marca "Agenda Serviço"', async () => {
+            await page.click('#trzOk'); await page.waitForSelector('.ov');
+            const c = await page.textContent('.ov:last-of-type'); if (!/4 horários/.test(c) || !/1 bloqueio/.test(c) || !/Nenhum cliente é avisado/.test(c)) throw new Error('confirmação: ' + c);
+            await confirma(0); await toast(/os horários estão na agenda/);
+            await page.waitForSelector('#trzFim');
+            if (!/4 horários entraram e 1 bloqueio na agenda/.test(await page.textContent('#trzFim'))) throw new Error('resultado: ' + await page.textContent('#trzFim'));
+            const b = await q("select a.cliente_nome nome, a.status, a.origem, (select string_agg(s.nome, '+') from ag_agendamento_servicos i join ag_servicos s on s.id = i.servico_id where i.agendamento_id = a.id) sv from ag_agendamentos a where a.fut_lote is not null order by a.data, a.inicio");
+            if (b.length !== 4 || b.some(x => x.status !== 'confirmado' || x.origem !== 'agenda_servico') || b.map(x => x.sv).join('|') !== 'Corte de cabelo|Barba|Corte de cabelo|Barba') throw new Error('banco: ' + JSON.stringify(b));
+            if ((await q("select count(*)::int n from ag_bloqueios where fut_lote is not null"))[0].n !== 1) throw new Error('o bloqueio não entrou');
+            const a = await avisos(); if (a.wa || a.painel) throw new Error('trazer avisou alguém: ' + JSON.stringify(a));
+            await page.waitForFunction(() => /Trazido em/.test(document.querySelector('#trzLotes').textContent), null, { timeout: 5000 });
+            const l = await page.textContent('#trzLotes'); if (!/4 horários: 4 na agenda, 0 atendidos, 0 desmarcados · 1 bloqueio/.test(l)) throw new Error('lista: ' + l);
+            await page.screenshot({ path: OUT + 'painel-trazer-pronto.png', fullPage: true });
+            await page.click('#trzVer'); await page.waitForSelector('#agCols .colb'); await page.click('#chips .chipb[data-b="todos"]');
+            await page.waitForFunction(() => [...document.querySelectorAll('#agCols .ev')].some(e => /Trazido Um/.test(e.textContent) && /Agenda Serviço/.test(e.textContent)), null, { timeout: 6000 })
+              .catch(() => { throw new Error('a comanda trazida não apareceu na agenda com a marca'); });
+          });
+          await passo('trazer do Agenda Serviço: o mesmo arquivo de novo não repete nada; desfazer tira os 4 e o bloqueio', async () => {
+            await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
+            await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
+            await page.waitForSelector('#trzK');
+            const p = await page.evaluate(() => TRZ.prev.ag); if (p.entram || p.ja_importados !== 3 || p.sem_profissional !== 1) throw new Error('prévia repetida: ' + JSON.stringify(p));
+            if (!(await page.isDisabled('#trzOk'))) throw new Error('deixou trazer de novo');
+            await page.waitForSelector('#trzLotes [data-lz]'); await page.click('#trzLotes [data-lz]'); await page.waitForSelector('.ov'); await confirma(0);
+            await toast(/Tirei 4 horários e 1 bloqueio/);
+            await page.waitForFunction(() => /Desfeita/.test(document.querySelector('#trzLotes').textContent), null, { timeout: 5000 });
+            if ((await trazidos())[0].n || (await q("select count(*)::int n from ag_bloqueios where fut_lote is not null"))[0].n) throw new Error('sobrou coisa na agenda');
+            if (await page.$('#trzLotes [data-lz]')) throw new Error('ainda oferece desfazer');
+            const a = await avisos(); if (a.wa || a.painel) throw new Error('desfazer avisou alguém: ' + JSON.stringify(a));
+          });
+          await passo('trazer do Agenda Serviço: avisa quando o arquivo está incompleto, tem dia não lido ou é antigo', async () => {
+            const velho = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
+            await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-velho.json', mimeType: 'application/json',
+              buffer: arquivo({ completo: false, gerado_em: velho, resumo: { dias_nao_lidos: [TZ2] } }) });
+            await page.waitForSelector('#trzK');
+            const t = await page.textContent('#trzArq');
+            if (!/está incompleto/.test(t) || !/1 dia não foi lido/.test(t) || !/há mais de um dia/.test(t)) throw new Error('avisos do arquivo: ' + t);
+            if ((await trazidos())[0].n) throw new Error('gravou sem pedir');
+          });
+        } finally {
+          await q("delete from ag_agendamento_servicos where agendamento_id in (select id from ag_agendamentos where fut_lote is not null)");
+          await q("delete from ag_agendamentos where fut_lote is not null"); await q("delete from ag_bloqueios where fut_lote is not null");
+          await q("delete from ag_fut_lotes");
+        }
+      }
       // ---------------- pagamentos online pela InfinitePay (019): a função ag-pagamento roda aqui, com uma InfinitePay de mentira
       const { criarHandler } = await import('../supabase/functions/ag-pagamento/logica.ts');
       const CHK = 'https://checkout.infinitepay.io/';

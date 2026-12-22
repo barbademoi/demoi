@@ -664,6 +664,40 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     só aparece para números liberados pelo modo do app (com o app desligado,
     nada aparece).
   Motivos: `brinde_indisponivel`, `brinde_servico` e `brinde_valor`.
+- `036_agendamentos_futuros.sql` — **trazer para a agenda os horários que os
+  clientes já marcaram no Agenda Serviço** (para o dia da troca de sistema).
+  - De onde vem: a extensão do Chrome (1.9.0, "Levar os agendamentos para o
+    painel novo") lê a agenda do Agenda Serviço dia a dia, só olhando, e baixa
+    um arquivo `agendamentos-futuros-….json` com os horários marcados e os
+    bloqueios. O dono escolhe esse arquivo no painel, em Cadastros › Trazer do
+    Agenda Serviço. O arquivo tem nome e telefone de cliente: não vai para o
+    Git nem para conversa nenhuma.
+  - Tabela `ag_fut_lotes` (uma linha por importação) e colunas `fut_lote` e
+    `as_id` em `ag_agendamentos` e `ag_bloqueios` (de qual importação veio e o
+    número do registro no Agenda Serviço, para não trazer duas vezes).
+  - Painel, só o dono: `fut_previa` (roda a importação inteira e desfaz no
+    banco: o que a prévia mostra é o que entra), `fut_importar` (em partes de
+    dias inteiros, até 400 itens por parte; a primeira cria o lote e as outras
+    mandam o `lote`), `fut_lotes` (lista) e `fut_desfazer`.
+  - O que entra: origem `agenda_servico`, status confirmado, preço e duração
+    do serviço daqui. Profissional e serviço casam pelo nome; o que não casar
+    o dono escolhe na tela (ou escolhe "Não trazer"). Horário com mais de um
+    serviço que a extensão não leu entra com o serviço escolhido e uma
+    observação para conferir.
+  - O que não entra: horário que já passou, o que já veio numa importação
+    anterior, o mesmo cliente no mesmo horário que já existe aqui e horário
+    que aqui já está ocupado por outro cliente. Horário que fica por cima de
+    outro, cai num bloqueio ou fora do horário de trabalho entra como encaixe.
+    Serviço do clube de quem não tem plano ativo entra, e a comanda avisa.
+  - **Não avisa ninguém**: sem confirmação por WhatsApp, sem aviso no painel e
+    sem notificação do app, nem ao trazer nem ao desfazer (as funções dos
+    gatilhos `ag_wa_tg_novo`, `ag_n_tg_novo`, `ag_app_tg_novo`, `ag_n_tg_bloq`
+    e `ag_app_tg_bloq` ganharam só essa trava). Os lembretes seguem as chaves
+    do WhatsApp automático, como em qualquer agendamento.
+  - Desfazer tira só o que ninguém mexeu: fica o que foi atendido,
+    desmarcado, remarcado, editado ou pago. Para atualizar perto do dia da
+    troca: desfazer a importação anterior e trazer um arquivo novo.
+  Motivos: `arquivo`, `lote` e `pedaco_grande`.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031, 032 e 033 (em 4 partes) em 18/12/2026; 034 (em 4 partes) em 19/12/2026. Função `ag-push` versão 2 (avisos do app do cliente) publicada em 19/12/2026, junto com o site e o painel que têm o app do cliente. O app do cliente começa desligado: ninguém recebe aviso até o dono ligar no painel. 035 (em 2 partes) em 22/12/2026, com o site e o painel dos incentivos do app publicados no mesmo dia (site `dpl_Cr4JsbUGihHpQikizrskiE7vkyda`, 22/22 arquivos iguais; painel `dpl_FM3GNVSmnb337PAgRBR3thVT8V8f`, 10/10 iguais). O brinde do app começa desligado: o dono liga em Cadastros › App do cliente › Brinde. Depois de instalar, o banco real ficou igual ao do ensaio (impressão digital conferida nas duas partes), o teste com número falso passou e foi desfeito, e nada saiu para clientes.
 
@@ -824,8 +858,8 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 035 e roda:
-1844 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 036 e roda:
+1881 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
@@ -834,17 +868,18 @@ notificações no celular, profissionais, vagas a mais, crédito, a receber, um
 serviço do clube por horário, ordem dos serviços, várias vagas de uma vez,
 mensagens do clube, cartão recusado, promoções, fotos dos serviços, histórico importado do Agenda
 Serviço com a carga por chave de uso único, comandas e assinantes importados, app do cliente,
-brinde do app e segurança),
+brinde do app, agendamentos trazidos do Agenda Serviço e segurança),
 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
 `teste_ag_pagamento.mjs`), 52 da função `ag-push` (com um serviço de push de
 mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
 conferida, para a equipe e para os clientes, `teste_ag_push.mjs`), 5 de "Sair deste celular" e "Desligar os
 avisos" ao mesmo tempo, 30 vezes seguidas, sem travar o banco (`teste_concorrencia_app.mjs`),
 22 da função `ag-foto` (`teste_ag_foto.mjs`), 24 do receptor `sw.js` do painel (`teste_sw.mjs`),
-32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 160
+32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 25 da exportação da extensão
+(numa página de mentira do Agenda Serviço, `extensao_exportar.test.js`), 166
 passos do painel no navegador (o navegador de mentira simula a inscrição; o QR code
-do cartaz é conferido quadrado por quadrado) e 98
-do site, sem erro de página nem do servidor (22/12/2026, com a 035: banco em 29 grupos, tudo ok).
+do cartaz é conferido quadrado por quadrado) e 99
+do site, sem erro de página nem do servidor (22/12/2026, com a 036: banco em 30 grupos, tudo ok).
 `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora

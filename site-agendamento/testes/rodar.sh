@@ -71,5 +71,6 @@ echo "== sair e desligar os avisos ao mesmo tempo (app do cliente) =="; novo_ban
 echo "== função ag-foto (fotos dos serviços) =="; novo_banco "$P"; node teste_ag_foto.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== receptor de notificações do painel (sw.js) =="; node teste_sw.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== receptor de notificações do site (app do cliente) =="; node teste_sw_cliente.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
+echo "== extensão: exportar os agendamentos do Agenda Serviço (página de mentira) =="; node extensao_exportar.test.js 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== painel no navegador =="; novo_banco "$P"; node admin.test.js | grep -E 'FALHA|RESULTADO|erros|^  '
 echo "== site do cliente no navegador =="; novo_banco "$P"; node app.test.js | grep -E 'FALHA|RESULTADO|erros|^  '
