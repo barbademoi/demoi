@@ -10,6 +10,7 @@ import { juntarPartes, type DiarioBarbeiro, type ParteLida } from '@/lib/bm2/arq
 import NavegadorSistema, { type LidoDoNavegador } from '@/components/bm2/NavegadorSistema'
 import { NOME_TURBO } from '@/lib/bm2/nomesApps'
 import type { ResumoExtras } from '@/lib/bm2/turboServidor'
+import type { ForaDoQuadro } from '@/lib/bm2/turbo'
 
 export type ComoSomar = 'dia' | 'mes'
 
@@ -131,6 +132,8 @@ export default function PainelIa({
   const [somarProdutos, setSomarProdutos] = useState(true)
   /** Turbo de Vendas: extras do relatório que entram nas vendas e nos pontos ao salvar. */
   const [vendasTurbo, setVendasTurbo] = useState<ResumoExtras | null>(null)
+  // Barbeiros cuja leitura não bateu com o quadro de resumo do relatório (trava).
+  const [trava, setTrava] = useState<ForaDoQuadro[]>([])
   const reconhecedor = useRef<Reconhecedor | null>(null)
   const finalRef = useRef('')
 
@@ -311,6 +314,7 @@ export default function PainelIa({
     setLeitura(null)
     setPartesLidas(null)
     setVendasTurbo(null)
+    setTrava([])
     reconhecedor.current?.stop()
     setLendo(true)
     try {
@@ -331,6 +335,7 @@ export default function PainelIa({
         const partes = [j.arquivoLido.parte as ParteLida, ...(j.arquivoLido.resumo ? [j.arquivoLido.resumo as ParteLida] : [])]
         setPartesLidas({ partes, falhas: 0, total: 1, paginas: j.arquivoLido.paginas ?? null })
         setVendasTurbo(j.vendas && (j.vendas.vendas > 0 || (j.vendas.saem ?? 0) > 0) ? j.vendas : null)
+        setTrava(Array.isArray(j.trava) ? (j.trava as ForaDoQuadro[]) : [])
         return
       }
       if (j.longo) {
@@ -362,8 +367,16 @@ export default function PainelIa({
     if (partesLidas.falhas > 0) {
       j.leitura.aviso = `${partesLidas.falhas} de ${partesLidas.total} partes do arquivo não foram lidas: os números podem estar menores. Leia de novo se puder. ${j.leitura.aviso}`.trim()
     }
+    // Trava: de quem não bateu com o quadro, os atendimentos e a curva do mês
+    // (que saem das linhas) ficam como estavam. Faturamento e comissão vêm do quadro.
+    if (trava.length) {
+      const travados = new Set(trava.map((t) => t.barbeiro_id))
+      for (const it of j.leitura.itens) if (travados.has(it.barbeiro_id)) it.atendimentos = null
+      for (const x of j.resumo.barbeiros) if (travados.has(x.barbeiro_id)) x.atendimentos = null
+      j.diario = j.diario.filter((d) => !travados.has(d.barbeiro_id))
+    }
     return j
-  }, [partesLidas, somarProdutos, equipe, exibeFat, exibeCom, base, ciclo.inicioIso, ciclo.fimIso, ciclo.anoRef, ciclo.hojeIso])
+  }, [partesLidas, trava, somarProdutos, equipe, exibeFat, exibeCom, base, ciclo.inicioIso, ciclo.fimIso, ciclo.anoRef, ciclo.hojeIso])
   const leituraMostrada = juntado?.leitura ?? leitura
   const resumo = juntado?.resumo ?? null
   const temProdutos = !!resumo?.barbeiros.some((x) => x.produtos > 0)
@@ -560,6 +573,24 @@ export default function PainelIa({
               </ul>
               {resumo.soComissao && (
                 <p className="text-[12px] text-b2-suave">Este relatório só traz o que cada um recebe (a comissão), sem o preço dos serviços. O faturamento fica em branco: digite, ou suba o relatório de vendas do sistema. Gorjetas, vales e consumo do profissional não entram.</p>
+              )}
+              {trava.length > 0 && (
+                <div role="alert" className="flex gap-2.5 rounded-xl bg-b2-alerta/15 px-3 py-2.5">
+                  <Icone nome="alerta" tamanho={18} className="mt-0.5 shrink-0 text-b2-alerta-texto" />
+                  <div className="space-y-1 text-[12.5px] leading-snug">
+                    <p className="font-semibold text-b2-alerta-texto">Conferi a leitura com o quadro de resumo do relatório e não bateu:</p>
+                    <ul className="b2-num list-disc space-y-0.5 pl-4">
+                      {trava.map((t) => (
+                        <li key={t.barbeiro_id}>{t.nome}: serviços nas linhas <span className="whitespace-nowrap">{reais(t.linhas)}</span>, no quadro <span className="whitespace-nowrap">{reais(t.quadro)}</span></li>
+                      ))}
+                    </ul>
+                    <p>
+                      Para não pôr número no barbeiro errado, neste envio <b>as vendas, os pontos e o histórico de clientes ficam como estavam</b>,
+                      e os atendimentos {trava.length === 1 ? 'dele' : 'deles'} também. Faturamento e comissão vêm do quadro e estão certos.
+                    </p>
+                    <p className="text-b2-suave">Mande este arquivo para o suporte do BarberMeta conferir.</p>
+                  </div>
+                </div>
               )}
               {vendasTurbo && (
                 <div className="flex gap-2.5 rounded-xl bg-b2-sup2 px-3 py-2.5">

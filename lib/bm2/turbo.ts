@@ -207,6 +207,61 @@ export function produtosNovosDoRelatorio(linhas: LinhaLida[], tipos: Map<string,
 /** Uma linha do quadro de resumo do relatório (por profissional). */
 export type EntidadeResumo = { nome: string; valores: Partial<Record<'servicos' | 'produtos' | 'assinaturas' | 'bruto' | 'comissao', number | null>> }
 
+/** Barbeiro cujos serviços lidos linha a linha não batem com o quadro de resumo. */
+export type ForaDoQuadro = { barbeiro_id: string; nome: string; linhas: number; quadro: number }
+
+/** Diferença que a trava aceita entre as linhas e o quadro: R$ 5 ou 3%, o que for maior. */
+const FOLGA_QUADRO = { reais: 5, pct: 0.03 }
+
+/**
+ * Trava da leitura: os serviços de cada barbeiro, somados linha a linha, têm
+ * de bater com o quadro de resumo do próprio relatório (no PDF da Agenda
+ * Serviço batem ao centavo). Se não batem, a leitura juntou ou trocou
+ * barbeiros (ex.: o nome de um, sozinho no pé da página, grudado no último
+ * produto do anterior), e nada que sai das linhas pode mudar: vendas, pontos
+ * e visitas dos clientes. Sem quadro, ou sem serviços nele, não trava.
+ * Devolve quem não bateu, com os dois valores.
+ */
+export function foraDoQuadro(
+  linhas: LinhaLida[],
+  tipos: Map<string, TipoItem>,
+  equipe: { id: string; nome: string }[],
+  entidades: EntidadeResumo[],
+): ForaDoQuadro[] {
+  const quadro = new Map<string, number>()
+  for (const e of entidades) {
+    const v = e.valores.servicos
+    if (v === null || v === undefined || !Number.isFinite(Number(v))) continue
+    const id = idDaEquipe(e.nome, equipe)
+    if (id) quadro.set(id, centavos((quadro.get(id) ?? 0) + Number(v)))
+  }
+  if (!Array.from(quadro.values()).some((v) => v > 0)) return []
+  // Serviço com certeza e linha sem tipo (pode ser serviço ou produto): o
+  // quadro tem de cair entre os dois, para não travar à toa.
+  const certas = new Map<string, number>()
+  const talvez = new Map<string, number>()
+  for (const l of linhas) {
+    if (!l.prof || !(l.valor > 0)) continue
+    const tipo = l.tipo ?? tipos.get(normalizar(l.item)) ?? null
+    if (tipo !== 'servico' && tipo !== null) continue
+    const id = idDaEquipe(l.prof, equipe)
+    if (!id) continue
+    const m = tipo === 'servico' ? certas : talvez
+    m.set(id, centavos((m.get(id) ?? 0) + l.valor))
+  }
+  const out: ForaDoQuadro[] = []
+  for (const p of equipe) {
+    const q = quadro.get(p.id)
+    if (q === undefined) continue
+    const min = certas.get(p.id) ?? 0
+    const max = centavos(min + (talvez.get(p.id) ?? 0))
+    const folga = Math.max(FOLGA_QUADRO.reais, q * FOLGA_QUADRO.pct)
+    if (q < min - folga) out.push({ barbeiro_id: p.id, nome: p.nome, linhas: min, quadro: q })
+    else if (q > max + folga) out.push({ barbeiro_id: p.id, nome: p.nome, linhas: max, quadro: q })
+  }
+  return out
+}
+
 /**
  * A comissão dos produtos em %: a que o catálogo já usa nos produtos; sem
  * isso, a do quadro do relatório, numa linha só de produtos (ex.: "Demôi":

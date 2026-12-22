@@ -10,6 +10,7 @@ import {
 import { tipoPeloNome } from '@/lib/bm2/raioX'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { guardarVisitas, visitasDasLinhas } from '@/lib/bm2/clientesServidor'
+import { foraDoQuadro } from '@/lib/bm2/turbo'
 
 /**
  * BarberMeta 2.0 · Clientes: lê um relatório do sistema SÓ para o histórico
@@ -120,6 +121,18 @@ export async function POST(request: Request) {
     await registrar(false)
     return NextResponse.json({
       error: 'Este relatório não traz o nome dos clientes. Exporte o relatório de atendimentos ou de faturamento que mostra o cliente em cada linha.',
+    }, { status: 422 })
+  }
+  // Trava: os serviços de cada barbeiro nas linhas têm de bater com o quadro
+  // de resumo do relatório. Se não batem, a leitura trocou barbeiros e as
+  // visitas iriam para o barbeiro errado: não guarda nada.
+  const trava = foraDoQuadro(res.linhas, tipos, equipe, (lido.resumos ?? []).flatMap((r) => r.entidades))
+  if (trava.length) {
+    console.error('[bm2] clientes, leitura não bate com o quadro de resumo:', trava.map((t) => `${t.nome} ${t.linhas}/${t.quadro}`).join('; '))
+    await registrar(false)
+    const nomes = trava.map((t) => t.nome.split(' ')[0])
+    return NextResponse.json({
+      error: `Não guardei este arquivo: os atendimentos de ${nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0]} não bateram com o quadro de resumo do próprio relatório. Mande o arquivo para o suporte do BarberMeta conferir.`,
     }, { status: 422 })
   }
   try {
