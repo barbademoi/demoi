@@ -625,13 +625,15 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
 - `035_incentivo_app.sql` — **incentivos para instalar o app: brinde de
   boas-vindas, convite grande depois de marcar e cartaz com QR code**.
   - Colunas novas em `ag_app_config`: `brinde_ativo` (começa desligado),
-    `brinde_tipo` (`servico` = um adicional grátis, `valor` = desconto em
-    reais), `brinde_servico_id`, `brinde_valor`, `brinde_validade_dias` (7 a
+    `brinde_tipo` (`servico` = um serviço grátis, quase sempre um adicional;
+    `valor` = desconto em reais), `brinde_servico_id`, `brinde_valor`, `brinde_validade_dias` (7 a
     365, padrão 30), `convite_grande` e `etiqueta_comanda` (as duas começam
     ligadas). Tabelas `ag_app_instalacoes` (uma linha por número que instalou,
     com o profissional que tinha horário com o cliente naquele dia) e
     `ag_app_brindes` (um brinde por número: disponível ou usado, validade, em
-    qual comanda entrou e quanto valeu). Sem leitura pública.
+    qual comanda entrou, quanto valeu e se a linha já estava na comanda). Sem
+    leitura pública: RLS ligada, sem política e sem nenhum direito de tabela
+    para o site.
   - Site: `ag_app_brinde` (o cliente ganha o brinde uma vez só, quando abre o
     site como app instalado, com os avisos ligados neste celular para o número
     do login, enquanto a oferta vale e o número está liberado pelo modo do
@@ -642,11 +644,22 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     `app_marcas` (quem tem o app e quem tem brinde guardado entre os clientes
     do dia ou da fila; cada pessoa só recebe o que já vê na agenda) e
     `finalizar_brinde` (permissão Finalizar): desconto em reais soma com o
-    desconto digitado; adicional que já está na comanda sai de graça; adicional
-    que não está entra como "Nome (brinde do app)", sem cobrança, sem tempo e
-    sem comissão. Comanda de R$ 0 não gasta o brinde em reais. Desfazer ou
-    apagar a comanda devolve o brinde. As funções `ag_x_finalizar` e
+    desconto digitado e é usado inteiro, de uma vez. Serviço do brinde que já
+    está na comanda: só essa linha sai de graça (preço 0, sem comissão, nome
+    com "(brinde do app)"); as outras linhas e os produtos ficam com valor e
+    comissão cheios. Serviço que não está na comanda entra como "Nome (brinde
+    do app)", sem cobrança, sem tempo e sem comissão. Comanda de R$ 0 não
+    gasta o brinde em reais. Comanda já paga online por mais do que o total
+    com o brinde: o banco recusa (`pago_online_maior`) e o painel abre com o
+    brinde desmarcado (ele continua guardado). Desfazer ou apagar a comanda
+    devolve o brinde: o item de graça sai, e a linha que já estava na comanda
+    volta ao preço e ao nome de antes. As funções `ag_x_finalizar` e
     `ag_x_desfazer` não mudaram.
+  - A validade do brinde é conferida contra a data da comanda (ou hoje, o que
+    for menor): comanda de um dia dentro da validade ainda usa o brinde se for
+    finalizada depois.
+  - Se o serviço do brinde for desativado (ou virar do clube), a oferta some
+    sozinha; o painel mostra "Parado" e as outras chaves continuam salvando.
   - "Tem o app" = instalou e tem um celular com os avisos ligados. A etiqueta
     só aparece para números liberados pelo modo do app (com o app desligado,
     nada aparece).
@@ -811,8 +824,8 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 034 e roda:
-1793 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 035 e roda:
+1844 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
@@ -820,17 +833,18 @@ pagamentos online, quem paga a taxa do cartão, "Meus horários" do cliente,
 notificações no celular, profissionais, vagas a mais, crédito, a receber, um
 serviço do clube por horário, ordem dos serviços, várias vagas de uma vez,
 mensagens do clube, cartão recusado, promoções, fotos dos serviços, histórico importado do Agenda
-Serviço com a carga por chave de uso único, comandas e assinantes importados, app do cliente e segurança),
+Serviço com a carga por chave de uso único, comandas e assinantes importados, app do cliente,
+brinde do app e segurança),
 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
 `teste_ag_pagamento.mjs`), 52 da função `ag-push` (com um serviço de push de
 mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
 conferida, para a equipe e para os clientes, `teste_ag_push.mjs`), 5 de "Sair deste celular" e "Desligar os
 avisos" ao mesmo tempo, 30 vezes seguidas, sem travar o banco (`teste_concorrencia_app.mjs`),
 22 da função `ag-foto` (`teste_ag_foto.mjs`), 24 do receptor `sw.js` do painel (`teste_sw.mjs`),
-32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 149
-passos do painel no navegador (o navegador de mentira simula a inscrição) e 86
-do site, sem erro de página nem do servidor (19/12/2026, com a 034 e as correções
-da segunda revisão: banco em 28 grupos, tudo ok).
+32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 160
+passos do painel no navegador (o navegador de mentira simula a inscrição; o QR code
+do cartaz é conferido quadrado por quadrado) e 98
+do site, sem erro de página nem do servidor (22/12/2026, com a 035: banco em 29 grupos, tudo ok).
 `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora

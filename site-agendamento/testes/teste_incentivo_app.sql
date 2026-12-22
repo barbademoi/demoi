@@ -58,7 +58,9 @@ select chk('site: sem brinde ligado não há oferta; o convite grande vem ligado
   inok('e0') and inv('e0')->>'oferta' is null and (inv('e0')->>'grande')::boolean and inv('e0') ? 'instalar', inv('e0'));
 select chk('tabelas novas fechadas (RLS ligado, sem política)',
   (select bool_and(c.relrowsecurity) and count(*) = 2 from pg_class c where c.relname in ('ag_app_brindes', 'ag_app_instalacoes'))
-  and not exists(select 1 from pg_policies where tablename in ('ag_app_brindes', 'ag_app_instalacoes')));
+  and not exists(select 1 from pg_policies where tablename in ('ag_app_brindes', 'ag_app_instalacoes'))
+  and not exists(select 1 from unnest(array['ag_app_brindes', 'ag_app_instalacoes']) tb, unnest(array['anon', 'authenticated']) rl,
+                 unnest(array['select', 'insert', 'update', 'delete']) pv where has_table_privilege(rl, tb, pv)));
 select chk('só o site chama ag_app_brinde; as funções de dentro não ficam abertas',
   has_function_privilege('anon', 'ag_app_brinde(uuid, text, text, boolean)', 'execute')
   and has_function_privilege('anon', 'ag_app_estado(uuid, text, text)', 'execute')
@@ -106,6 +108,21 @@ select chk('equipe: brinde e cartaz com Configurações; marcas para todos; fina
   and ag_adm_permite_extra(inb(), '{"papel":"equipe","perms":{}}', 'app_marcas', '{}')
   and not ag_adm_permite_extra(inb(), '{"papel":"equipe","perms":{"agendar":true}}', 'finalizar_brinde', '{}')
   and ag_adm_permite_extra(inb(), '{"papel":"equipe","perms":{"finalizar":true}}', 'finalizar_brinde', '{}'));
+
+-- o adicional do brinde foi desativado depois: a oferta some, e as outras chaves continuam salvando
+update ag_servicos set ativo = false where id = inserv('Sobrancelha');
+insert into inr values ('sd1', tt('app_brinde_salvar', '{"convite_grande":false}'));
+insert into inr values ('sd2', tt('app_brinde_salvar', '{"brinde_ativo":true}'));
+insert into inr values ('sd3', to_jsonb(ag_app_estado(inb())));
+select chk('adicional do brinde desativado: a oferta some, o convite grande ainda salva e religar o brinde avisa',
+  inok('sd1') and inv('sd1')->>'oferta' is null and (inv('sd1')#>>'{config,brinde_ativo}')::boolean
+  and not (inv('sd1')#>>'{config,convite_grande}')::boolean
+  and inmot('sd2') = 'brinde_servico' and inv('sd3')->>'oferta' is null and not (inv('sd3')->>'grande')::boolean,
+  jsonb_build_array(inv('sd1'), inv('sd2'), inv('sd3')));
+update ag_servicos set ativo = true where id = inserv('Sobrancelha');
+insert into inr values ('sd4', tt('app_brinde_salvar', '{"convite_grande":true}'));
+select chk('adicional reativado: a oferta volta sozinha', inok('sd4') and inv('sd4')->>'oferta' = 'Sobrancelha grátis'
+  and (inv('sd4')#>>'{config,convite_grande}')::boolean, inv('sd4'));
 
 -- ---------------------------------------------------------------- 2. só quem pode usar o app vê a oferta
 insert into inr values ('m0', to_jsonb(ag_app_estado(inb(), intok(10))));
@@ -238,6 +255,13 @@ select chk('agenda: quem desligou os avisos volta a aparecer como sem app', inok
   and exists(select 1 from ag_app_instalacoes where chave = inch(17)), inv('k9'));
 
 -- ---------------------------------------------------------------- 6. usar o brinde ao finalizar
+select chk('permissão: quem só vê a própria agenda não finaliza com brinde a comanda de um colega',
+  ag_adm_permite_extra(inb(), jsonb_build_object('papel', 'equipe', 'barbeiro_id', inbarb('Ryan'), 'perms', '{"finalizar":true}'::jsonb),
+                       'finalizar_brinde', jsonb_build_object('id', inag('a14')))
+  and not ag_adm_permite_extra(inb(), jsonb_build_object('papel', 'equipe', 'barbeiro_id', inbarb('Ryan'), 'perms', '{"finalizar":true}'::jsonb),
+                       'finalizar_brinde', jsonb_build_object('id', inag('a17')))
+  and ag_adm_permite_extra(inb(), jsonb_build_object('papel', 'equipe', 'barbeiro_id', inbarb('Ryan'),
+                       'perms', '{"finalizar":true,"agenda_todos":true}'::jsonb), 'finalizar_brinde', jsonb_build_object('id', inag('a17'))));
 -- 6a. serviço que não está na comanda: entra como item de graça, sem comissão
 -- (o valor do brinde é o preço da Sobrancelha com o profissional da comanda, que outro teste pode ter mudado)
 insert into inr values ('u1x', tt('finalizar_brinde', jsonb_build_object('id', inag('a14')) || indin(30)));
@@ -274,15 +298,50 @@ select chk('desfazer: o brinde volta para o cliente e o item de graça sai da co
   and (select count(*) = 1 and bool_and(nome = 'Corte de cabelo') from ag_agendamento_servicos where agendamento_id = inag('a14'))
   and (select status = 'disponivel' and agendamento_id is null and item_id is null and usado_em is null and usado_valor is null
          from inbd(14)), inv('u2'));
--- 6c. o serviço do brinde já está na comanda: o valor dele sai como desconto (sem item novo)
+-- 6c. o serviço do brinde já está na comanda: essa linha sai de graça (preço 0, sem comissão); o corte não muda
 insert into inr values ('u3', tt('finalizar_brinde', jsonb_build_object('id', inag('a14'),
   'servicos', jsonb_build_array(jsonb_build_object('servico_id', inserv('Corte de cabelo'), 'nome', 'Corte de cabelo', 'preco', 40),
                                 jsonb_build_object('servico_id', inserv('Sobrancelha'), 'nome', 'Sobrancelha', 'preco', 10))) || indin(40)));
-select chk('finalizar com brinde: a Sobrancelha que já estava na comanda sai de graça como desconto',
+select chk('finalizar com brinde: a Sobrancelha que já estava na comanda sai de graça e o corte não muda',
   inok('u3') and (inv('u3')->>'brinde')::boolean and (inv('u3')->>'total')::numeric = 40 and (inv('u3')->>'brinde_valor')::numeric = 10
-  and (select total = 40 and desconto = 10 from ag_agendamentos where id = inag('a14'))
+  and (select total = 40 and desconto = 0 from ag_agendamentos where id = inag('a14'))
   and (select count(*) = 2 and sum(valor_final) = 40 from ag_agendamento_servicos where agendamento_id = inag('a14'))
-  and (select status = 'usado' and item_id is null and usado_valor = 10 from inbd(14)), inv('u3'));
+  and (select i.preco = 40 and i.valor_final = 40 and i.comissao_valor = round(40 * i.comissao_pct / 100, 2)
+         from ag_agendamento_servicos i where i.agendamento_id = inag('a14') and i.nome = 'Corte de cabelo')
+  and (select i.nome = 'Sobrancelha (brinde do app)' and i.preco = 0 and i.valor_final = 0 and coalesce(i.comissao_valor, 0) = 0
+              and i.servico_id = inserv('Sobrancelha')
+         from ag_agendamento_servicos i where i.id = (select item_id from inbd(14)))
+  and (select status = 'usado' and item_id is not null and item_da_comanda and usado_valor = 10 from inbd(14)), inv('u3'));
+insert into inr values ('u3d', tt('desfazer', jsonb_build_object('id', inag('a14'))));
+select chk('desfazer: a linha da comanda volta ao preço e ao nome de antes, e o brinde volta',
+  inok('u3d')
+  and (select count(*) = 2 and sum(preco) = 50 and bool_or(nome = 'Sobrancelha' and preco = 10)
+              and not bool_or(nome like '%(brinde do app)')
+         from ag_agendamento_servicos where agendamento_id = inag('a14'))
+  and (select status = 'disponivel' and agendamento_id is null and item_id is null and not item_da_comanda and usado_valor is null
+         from inbd(14)), inv('u3d'));
+-- sem mandar a lista de serviços (vale o que está na comanda): pagamento que não fecha não deixa a linha zerada
+insert into inr values ('u3x', tt('finalizar_brinde', jsonb_build_object('id', inag('a14')) || indin(30)));
+select chk('finalizar com brinde: pagamento que não fecha não mexe na linha da comanda',
+  inmot('u3x') = 'pagamento_diferente'
+  and (select status = 'confirmado' from ag_agendamentos where id = inag('a14'))
+  and (select count(*) = 2 and sum(preco) = 50 and bool_or(nome = 'Sobrancelha' and preco = 10)
+         from ag_agendamento_servicos where agendamento_id = inag('a14'))
+  and (select status = 'disponivel' and item_id is null from inbd(14)), inv('u3x'));
+-- com um produto na comanda: a comissão do produto e a do corte não mudam por causa do brinde
+insert into ag_produtos(barbearia_id, nome, preco, comissao_pct) values (inb(), 'Pomada Teste Brinde', 50, 10);
+insert into inr values ('u3e', tt('finalizar_brinde', jsonb_build_object('id', inag('a14'),
+  'produtos', jsonb_build_array(jsonb_build_object('produto_id', (select id from ag_produtos where nome = 'Pomada Teste Brinde'),
+                                                    'qtd', 1, 'preco_unit', 50))) || indin(90)));
+select chk('finalizar com brinde e produto: só a linha do brinde sai de graça; corte e produto com valor e comissão cheios',
+  inok('u3e') and (inv('u3e')->>'brinde')::boolean and (inv('u3e')->>'total')::numeric = 90 and (inv('u3e')->>'brinde_valor')::numeric = 10
+  and (select total = 90 and desconto = 0 from ag_agendamentos where id = inag('a14'))
+  and (select i.valor_final = 40 and i.comissao_valor = round(40 * i.comissao_pct / 100, 2)
+         from ag_agendamento_servicos i where i.agendamento_id = inag('a14') and i.nome = 'Corte de cabelo')
+  and (select i.nome = 'Sobrancelha (brinde do app)' and i.preco = 0 and i.valor_final = 0 and coalesce(i.comissao_valor, 0) = 0
+         from ag_agendamento_servicos i where i.id = (select item_id from inbd(14)))
+  and (select v.valor_final = 50 and v.comissao_pct = 10 and v.comissao_valor = 5 from ag_vendas_produtos v where v.agendamento_id = inag('a14'))
+  and (select status = 'usado' and item_da_comanda and usado_valor = 10 from inbd(14)), inv('u3e'));
 -- 6d. só vale uma vez
 insert into inr values ('a14b', inmarca('Ryan', ag_hoje() + 1, inlivre('Ryan', ag_hoje() + 1), 14));
 insert into inr values ('u4', tt('finalizar_brinde', jsonb_build_object('id', inag('a14b')) || indin(40)));
@@ -322,6 +381,15 @@ select chk('site: brinde em reais ganho (vale 60 dias)', inok('a19') and inok('a
   and (inv('b19')->>'novo')::boolean and inv('b19')#>>'{brinde,texto}' = 'R$ 15,00 de desconto'
   and (inv('b19')#>>'{brinde,expira_em}')::date = ag_hoje() + 60
   and (select tipo = 'valor' and valor = 15 and servico_id is null from inbd(19)), inv('b19'));
+-- comanda já paga online (R$ 40): com o brinde o total ficaria menor que o pago; o banco recusa e nada muda
+insert into ag_pagamentos(barbearia_id, agendamento_id, data, forma_nome, valor, checkout_id)
+values (inb(), inag('a19'), ag_hoje(), 'Pix online', 40, gen_random_uuid());
+insert into inr values ('v1o', tt('finalizar_brinde', jsonb_build_object('id', inag('a19'))));
+select chk('comanda paga online: usar o brinde em reais é recusado e o brinde continua guardado',
+  inmot('v1o') = 'pago_online_maior'
+  and (select status = 'confirmado' from ag_agendamentos where id = inag('a19'))
+  and (select status = 'disponivel' and agendamento_id is null from inbd(19)), inv('v1o'));
+delete from ag_pagamentos where agendamento_id = inag('a19') and checkout_id is not null;
 insert into inr values ('v1', tt('finalizar_brinde', jsonb_build_object('id', inag('a19'), 'desconto', 5) || indin(20)));
 select chk('finalizar com brinde em reais: soma ao desconto dado na mão (40 − 5 − 15 = 20)',
   inok('v1') and (inv('v1')->>'brinde')::boolean and (inv('v1')->>'total')::numeric = 20 and (inv('v1')->>'brinde_valor')::numeric = 15
@@ -390,6 +458,9 @@ delete from ag_pagamentos where agendamento_id in
 delete from ag_notificacoes where barbearia_id = inb() and ref_id in
   (select id from ag_agendamentos where barbearia_id = inb() and cliente_chave in (select ch from in_ch));
 delete from ag_notificacoes where barbearia_id = inb() and tipo = 'fila' and criado_em > now() - interval '1 hour';
+delete from ag_vendas_produtos where agendamento_id in
+  (select id from ag_agendamentos where barbearia_id = inb() and cliente_chave in (select ch from in_ch));
+delete from ag_produtos where barbearia_id = inb() and nome = 'Pomada Teste Brinde';
 delete from ag_agendamento_servicos where agendamento_id in
   (select id from ag_agendamentos where barbearia_id = inb() and cliente_chave in (select ch from in_ch));
 delete from ag_agendamentos where barbearia_id = inb() and cliente_chave in (select ch from in_ch);
@@ -400,6 +471,7 @@ update ag_config c set cliente_area = o.cliente_area from incli0 o where c.barbe
 select chk('limpeza: nada dos clientes de mentira ficou e os ajustes voltaram como estavam',
   not exists(select 1 from ag_app_brindes) and not exists(select 1 from ag_app_instalacoes)
   and not exists(select 1 from ag_app_inscricoes) and not exists(select 1 from ag_app_fila)
+  and not exists(select 1 from ag_produtos where nome = 'Pomada Teste Brinde')
   and not exists(select 1 from ag_agendamentos where barbearia_id = inb() and cliente_chave in (select ch from in_ch))
   and not exists(select 1 from ag_cli_sessoes where barbearia_id = inb() and chave in (select ch from in_ch))
   and not exists(select 1 from ag_fila_espera where barbearia_id = inb() and cliente_chave in (select ch from in_ch))

@@ -1213,7 +1213,8 @@ const MOT={
   promo_ativo:'Escolha se a promoção fica ligada.',
   teste_vazio:'Cadastre pelo menos um número de teste antes de escolher "Só teste".',
   brinde_indisponivel:'O brinde do app deste cliente não está mais disponível. Desmarque "Usar o brinde do app" e confirme de novo.',
-  brinde_servico:'Escolha o adicional do brinde (um serviço ativo, que não seja do clube).',
+  brinde_pago_online:'O cliente já pagou online mais do que o total com o brinde. Desmarque "Usar o brinde do app" para fechar: o brinde continua guardado.',
+  brinde_servico:'Escolha o serviço do brinde (um serviço ativo, que não seja do clube).',
   brinde_valor:'O brinde em reais precisa ser de pelo menos R$ 1,00.',
   app_hora:'Escolha um horário entre 08:00 e 20:30.',
   app_titulo:'Escreva o título do aviso.',
@@ -2249,7 +2250,9 @@ function checkout(a){
   const brdHint=()=>{ if(!bd) return; const {bon}=total();
     E('#cBrdH').textContent=!st.brd?'O brinde fica guardado (vale até '+ddmm(bd.expira_em)+').':
       bd.tipo==='servico'&&!brdSv()?'Entra na comanda como "'+bd.nome+' (brinde do app)", sem cobrança.':
-      bon>0?'Desconto de '+brl(bon)+' nesta comanda.':'Não há o que descontar nesta comanda: o brinde continua guardado.'; };
+      bd.tipo==='servico'?'"'+bd.nome+'" sai de graça nesta comanda (− '+brl(bon)+'), sem comissão.':
+      bon<=0?'Não há o que descontar nesta comanda: o brinde continua guardado.':
+      'Desconto de '+brl(bon)+' nesta comanda.'+(bon<num(bd.valor)-0.009?' O brinde de '+brl(bd.valor)+' é usado inteiro: o que sobrar não fica guardado.':''); };
   function desenhar(){
     E('#cSv').innerHTML=st.sv.length?st.sv.map((s,i)=>'<div class="svl"><div class="nm">'+esc(s.nome)+(s.clube?'<small>Clube · sem cobrança</small>':'')+(s.dm?'<small>Membro −'+vbr(s.dm)+'%</small>':'')+'</div>'+
       (s.clube?'<b>R$ 0,00</b>':'<input class="inp sm" data-sp="'+i+'" inputmode="decimal" value="'+vbr(r2(s.preco).toFixed(2))+'">')+
@@ -2277,7 +2280,7 @@ function checkout(a){
   const credApl=()=>{ const {tot}=total(); return r2(Math.min(crU+(st.cred?crD:0),Math.max(0,tot-vOn))); };
   function falta(){ const {tot}=total(); const pago=r2(st.pg.reduce((t,p)=>t+num(p.valor),0)); const cr=credApl(); const d=r2(tot-vOn-cr-pago);
     if(E('#cCrV')){ E('#cCrV').textContent=brl(cr); E('#cCrS').textContent=cr>0?'entra no pagamento':'não precisa usar'; }
-    E('#cFalta').innerHTML=tot===0&&vOn===0?(total().bon>0?'Sem cobrança (brinde do app).':'Sem cobrança (clube).'):vOn>tot+0.009?'<span style="color:var(--vermelho-hi)">O cliente pagou online '+brl(vOn-tot)+' a mais que o total.</span>':
+    E('#cFalta').innerHTML=tot===0&&vOn===0?(total().bon>0?'Sem cobrança (brinde do app).':'Sem cobrança (clube).'):vOn>tot+0.009?'<span style="color:var(--vermelho-hi)">O cliente pagou online '+brl(vOn-tot)+' a mais que o total.'+(total().bon>0?' Desmarque o brinde do app: ele continua guardado.':'')+'</span>':
       (Math.abs(d)<0.01?'<span style="color:var(--ok-hi)">Pagamento confere.</span>':(d>0?(st.rec?'<b class="recv">Fica a receber: '+brl(d)+'</b>':'Falta '+brl(d)):'Sobrando '+brl(-d))); }
   function calc(){
     const {sub,tot}=total(); E('#cSub').textContent=brl(sub); E('#cTot').textContent=brl(tot); brdHint();
@@ -2298,11 +2301,13 @@ function checkout(a){
   E('#cAddPg').onclick=()=>{ const {tot}=total(); const pago=st.pg.reduce((t,p)=>t+num(p.valor),0); const outra=formas.find(f=>!st.pg.some(p=>p.forma_id===f.id))||formas[0];
     if(outra){ st.pg.push({forma_id:outra.id,valor:st.rec?0:Math.max(0,r2(tot-vOn-credApl()-pago))}); pgHTML(); falta(); } };
   desenhar();
+  // 035: já pago online por mais do que o total com o brinde: o brinde entra desmarcado (continua guardado)
+  if(bd&&st.brd&&vOn>total().tot+0.009){ st.brd=false; E('#cBrd').checked=false; calc(); }
   E('#cOk').onclick=async()=>{
     E('#cErr').textContent='';
     const {tot}=total(); const pago=r2(st.pg.reduce((t,p)=>t+num(p.valor),0));
     if(!st.sv.length&&!st.pr.length){ E('#cErr').textContent='Adicione pelo menos um serviço ou produto.'; return; }
-    if(vOn>tot+0.009){ E('#cErr').textContent=MOT.pago_online_maior; return; }
+    if(vOn>tot+0.009){ E('#cErr').textContent=total().bon>0?MOT.brinde_pago_online:MOT.pago_online_maior; return; }
     const cr=credApl(), pend=r2(tot-vOn-cr-pago);
     if(pend<-0.009||(pend>0.009&&!st.rec)){ E('#cErr').textContent=MOT.pagamento_diferente+' Total '+brl(tot)+', pagamentos '+brl(r2(pago+vOn+cr))+'.'+(pend>0.009?' Se ele vai pagar depois, marque "Cliente vai pagar depois".':''); return; }
     if(st.pg.some(p=>num(p.valor)<=0)){ E('#cErr').textContent='Tire a forma de pagamento com valor zero (ou coloque o valor).'; return; }
@@ -4910,21 +4915,25 @@ function apcBrinde(){
   if(!B){ body.innerHTML=vazio('O brinde do app ainda não foi instalado no banco.'); return; }
   const c=B.config||{}, k=B.brindes||{}, PZ=[7,15,30,60,90];
   const f=APC.bRasc||{on:!!c.brinde_ativo,tipo:c.brinde_tipo==='valor'?'valor':'servico',sv:c.brinde_servico_id||'',val:Number(c.brinde_valor)||0,dias:+c.brinde_validade_dias||30};
-  const svs=D.servicos.filter(s=>(s.ativo&&!s.is_clube)||s.id===f.sv), ord=svs.filter(s=>s.is_adicional).concat(svs.filter(s=>!s.is_adicional));
+  const svs=D.servicos.filter(s=>(s.ativo&&!s.is_clube)||s.id===f.sv);
+  const svOpt=s=>'<option value="'+s.id+'"'+(s.id===f.sv?' selected':'')+'>'+esc(s.nome)+' · '+brl(s.preco)+(s.ativo&&!s.is_clube?'':' (não pode ser brinde)')+'</option>';
+  const svGrp=(t,l)=>l.length?'<optgroup label="'+t+'">'+l.map(svOpt).join('')+'</optgroup>':'';
+  const semOf=!!c.brinde_ativo&&!B.oferta;   // ligado, mas o serviço escolhido foi desativado ou virou do clube
   const ST={disponivel:'<span class="tag pres">Guardado</span>',usado:'<span class="tag grn">Usado</span>',vencido:'<span class="tag cin">Venceu</span>'};
   body.innerHTML=apcOff()+
-    '<div class="card"><h3>Brinde de boas-vindas <span class="tag '+(c.brinde_ativo?'grn">Ligado':'cin">Desligado')+'</span></h3>'+
+    '<div class="card"><h3>Brinde de boas-vindas <span class="tag '+(semOf?'red">Parado':c.brinde_ativo?'grn">Ligado':'cin">Desligado')+'</span></h3>'+
+      (semOf?'<div class="hint warn" id="abSem">O brinde está ligado, mas não aparece para os clientes: o serviço escolhido foi desativado ou virou serviço do clube. Escolha outro e toque em Salvar brinde.</div>':'')+
       '<label class="chk"><input type="checkbox" id="abOn"'+(f.on?' checked':'')+'> Dar um brinde para quem instalar o app e ativar os avisos</label>'+
       '<div class="waqr"><div class="lbl">O brinde é</div><div class="seg" id="abTipo">'+
-        [['servico','Um adicional grátis'],['valor','Desconto em reais']].map(([t,l])=>'<button type="button" data-t="'+t+'"'+(f.tipo===t?' class="on"':'')+'>'+l+'</button>').join('')+'</div></div>'+
+        [['servico','Um serviço grátis'],['valor','Desconto em reais']].map(([t,l])=>'<button type="button" data-t="'+t+'"'+(f.tipo===t?' class="on"':'')+'>'+l+'</button>').join('')+'</div></div>'+
       (f.tipo==='servico'?
-        '<label class="lbl" for="abSv">Qual adicional</label><select class="inp" id="abSv"><option value="">Escolha…</option>'+
-          ord.map(s=>'<option value="'+s.id+'"'+(s.id===f.sv?' selected':'')+'>'+esc(s.nome)+' · '+brl(s.preco)+(s.ativo&&!s.is_clube?'':' (não pode ser brinde)')+'</option>').join('')+'</select>':
+        '<label class="lbl" for="abSv">Qual serviço (o mais comum é um adicional)</label><select class="inp" id="abSv"><option value="">Escolha…</option>'+
+          svGrp('Adicionais',svs.filter(s=>s.is_adicional))+svGrp('Outros serviços',svs.filter(s=>!s.is_adicional))+'</select>':
         '<label class="lbl" for="abVal">Valor do desconto (R$)</label><input class="inp" id="abVal" inputmode="decimal" placeholder="10,00" value="'+(f.val?vbr(r2(f.val).toFixed(2)):'')+'">')+
       '<label class="lbl" for="abDias">Prazo para o cliente usar</label><select class="inp" id="abDias">'+
         (PZ.includes(f.dias)?PZ:PZ.concat([f.dias]).sort((a,b)=>a-b)).map(n=>'<option value="'+n+'"'+(n===f.dias?' selected':'')+'>'+n+' dias</option>').join('')+'</select>'+
       (B.oferta?'<div class="hint" id="abOf">No site aparece: <b>Instale o app e ganhe '+esc(B.oferta)+'</b>.</div>':'')+
-      '<div class="hint">Cada cliente ganha uma vez só, quando abre o app instalado com os avisos ligados. O brinde aparece na comanda dele e entra ao finalizar o atendimento. Não gera comissão.</div>'+
+      '<div class="hint">Cada cliente ganha uma vez só, quando abre o app instalado com os avisos ligados. O brinde aparece na comanda dele e entra ao finalizar o atendimento. Não gera comissão. O desconto em reais é usado inteiro, de uma vez.</div>'+
       '<div class="hint warn" id="abNs"'+(APC.bRasc?'':' hidden')+'>Alterações ainda não salvas: toque em Salvar brinde.</div>'+
       '<div class="err" id="abE"></div><div class="acts"><button class="btn" id="abOk">Salvar brinde</button></div></div>'+
     '<div class="kpis">'+apcKpi('Ganharam',k.ganhos)+apcKpi('Já usaram',k.usados)+apcKpi('Guardados',k.disponiveis)+apcKpi('Venceram',k.vencidos)+apcKpi('Valor dado',brl(k.valor_usado||0))+'</div>'+

@@ -1721,7 +1721,10 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
       // ---- o caminho inteiro do brinde no Android: liga os avisos no navegador, instala e abre pelo ícone
       await brindeServ();
       const TOKB = await (async () => {
-        const r = await m.rpc('ag_agendar', { p_barbearia: B, p_barbeiro: DAVI, p_data: DV, p_inicio: HV[0], p_cliente_nome: 'Caio Brinde',
+        // o primeiro horário ainda livre do Davi nesse dia (os passos de cima podem ter marcado o primeiro da lista antiga)
+        const hl = (await m.rpc('ag_horarios_livres', { p_barbearia: B, p_barbeiro: DAVI, p_data: DV, p_duracao: DURc })).map(h => String(h).slice(0, 5));
+        if (!hl.length) throw new Error('sem horário livre do Davi em ' + DV);
+        const r = await m.rpc('ag_agendar', { p_barbearia: B, p_barbeiro: DAVI, p_data: DV, p_inicio: hl[0], p_cliente_nome: 'Caio Brinde',
           p_cliente_telefone: B2, p_servico_id: CORTE, p_adicional_id: null, p_pagamento: null });
         if (!r || !r.ok) throw new Error('agendar: ' + JSON.stringify(r));
         return sessao(B2);
@@ -1746,6 +1749,12 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         if (!/Ativar avisos para ganhar Sobrancelha grátis/.test(await page.textContent('#popX'))) throw new Error(await page.textContent('#popX'));
         await espera(300); await page.screenshot({ path: OUT + 'site-brinde-passos-android.png' });
         await page.click('#popB .btn'); await popFechado();
+      });
+      await passo('brinde: instalou pelo navegador (ainda na aba): o cartão manda abrir pelo ícone do app, sem pedir para instalar de novo', async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+        await temTexto('#cardAvisos .mimo', /App instalado\. Abra a Demôi pelo ícone do app para ganhar Sobrancelha grátis/);
+        if (await page.$('#cardAvisos [data-av="instalar"]')) throw new Error('continuou pedindo para instalar');
+        if ((await brindes()).length) throw new Error('ganhou sem abrir pelo app: ' + JSON.stringify(await brindes()));
       });
       await passo('brinde: abriu pelo ícone do app com os avisos ligados: ganha o brinde na hora e ele fica em Meus horários', async () => {
         await page.addInitScript(comoApp);

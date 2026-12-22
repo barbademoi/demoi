@@ -1974,7 +1974,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       {
         const cr = require('crypto');
         const chaveP = () => cr.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ format: 'der', type: 'spki' }).subarray(-65).toString('base64url');
-        const DIA4 = maisDias(DIA, 21), T1 = '35999990503', T2 = '35999990504', T3 = '35999990505', T4 = '35999990506';
+        const DIA4 = maisDias(DIA, 21), T1 = '35999990503', T2 = '35999990504', T3 = '35999990505', T4 = '35999990506', T5 = '35999990507', T6 = '35999990508';
         const bcfg = async () => (await q('select modo, brinde_ativo a, brinde_tipo t, brinde_servico_id s, brinde_valor::text v, brinde_validade_dias d, convite_grande g, etiqueta_comanda e from ag_app_config where barbearia_id = $1', [BARBEARIA]))[0];
         // "tem o app": instalou e tem um celular com os avisos ligados
         const comApp = async (tel, barb) => {
@@ -1986,8 +1986,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const brinde = (tel, tipo) => q(`insert into ag_app_brindes(barbearia_id, chave, tipo, servico_id, nome, valor, texto, expira_em)
           values ($1, ag_chave($2), $3, $4, $5, $6, $7, ag_hoje() + 30)`,
           tipo === 'valor' ? [BARBEARIA, tel, 'valor', null, 'Desconto', 15, 'R$ 15,00 de desconto'] : [BARBEARIA, tel, 'servico', SOBR, 'Sobrancelha', 0, 'Sobrancelha grátis']);
-        const marca = async (nome, tel, hora) => {
-          const r = await page.evaluate(d => adm('agendar', d), { barbeiro_id: DAVI, data: DIA4, inicio: hora, servicos: [CORTE], cliente_nome: nome, cliente_telefone: tel, obs: '' });
+        const marca = async (nome, tel, hora, svs) => {
+          const r = await page.evaluate(d => adm('agendar', d), { barbeiro_id: DAVI, data: DIA4, inicio: hora, servicos: svs || [CORTE], cliente_nome: nome, cliente_telefone: tel, obs: '' });
           if (!r || !r.ok) throw new Error('agendar ' + nome + ': ' + JSON.stringify(r)); };
         try {
           await passo('brinde do app: abas Brinde e Divulgar; liga com um adicional e recusa brinde incompleto', async () => {
@@ -1999,10 +1999,12 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             if (await page.isChecked('#abOn') || !/Desligado/.test(await page.textContent('#apcBody .card h3'))) throw new Error('o brinde deveria começar desligado');
             if (await page.$('#abOf')) throw new Error('mostrou a oferta com o brinde desligado');
             await page.check('#abOn'); await page.waitForSelector('#abNs', { state: 'visible' });
-            await page.click('#abOk'); if (!/Escolha o adicional/.test(await page.textContent('#abE'))) throw new Error('ligou sem adicional: ' + await page.textContent('#abE'));
+            await page.click('#abOk'); if (!/Escolha o serviço do brinde/.test(await page.textContent('#abE'))) throw new Error('ligou sem adicional: ' + await page.textContent('#abE'));
             if ((await bcfg()).a) throw new Error('salvou brinde incompleto');
             const ops = await page.$$eval('#abSv option', els => els.map(e => e.textContent).join(' | '));
             if (/Clube/.test(ops) || !/^Escolha… \| (Sobrancelha|Pezinho|Depilação)/.test(ops)) throw new Error('opções do brinde: ' + ops);
+            const grupos = await page.$$eval('#abSv optgroup', els => els.map(e => e.label + ':' + e.children.length).join(' | '));
+            if (!/^Adicionais:[1-9]\d* \| Outros serviços:[1-9]\d*$/.test(grupos)) throw new Error('grupos do brinde: ' + grupos);
             await page.selectOption('#abSv', SOBR); await page.selectOption('#abDias', '60'); await page.click('#abOk'); await toast(/Brinde ligado/);
             let c = await bcfg(); if (!c.a || c.t !== 'servico' || c.s !== SOBR || c.d !== 60) throw new Error(JSON.stringify(c));
             await page.waitForSelector('#abOf'); if (!/Instale o app e ganhe Sobrancelha grátis/.test(await page.textContent('#abOf'))) throw new Error('oferta: ' + await page.textContent('#abOf'));
@@ -2053,10 +2055,25 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             await page.waitForSelector('#adEt:not(:checked)'); await page.click('#adEt'); await toast(/Etiqueta na comanda ligada/); if ((await bcfg()).e !== true) throw new Error('não religou a etiqueta');
             if (!(await bcfg()).a) throw new Error('as chaves desligaram o brinde');
           });
+          await passo('brinde parado: o serviço do brinde foi desativado; a aba avisa e as chaves de Divulgar continuam salvando', async () => {
+            await q('update ag_servicos set ativo = false where id = $1', [SOBR]);
+            try {
+              await page.reload(); await page.waitForSelector('#apcTabs [data-k="brinde"]'); await page.click('#apcTabs [data-k="brinde"]'); await page.waitForSelector('#abSem');
+              if (!/Parado/.test(await page.textContent('#apcBody .card h3')) || await page.$('#abOf')) throw new Error('não avisou que o brinde parou: ' + await page.textContent('#apcBody .card h3'));
+              if (!/não pode ser brinde/.test(await page.$eval('#abSv option:checked', e => e.textContent))) throw new Error('não marcou o serviço desativado na lista');
+              await page.click('#apcTabs [data-k="divulgar"]'); await page.waitForSelector('#adGr:checked');
+              await page.click('#adGr'); await toast(/Convite grande desligado/); if ((await bcfg()).g !== false) throw new Error('não salvou com o brinde parado');
+              await page.waitForSelector('#adGr:not(:checked)'); await page.click('#adGr'); await toast(/Convite grande ligado/);
+              const c = await bcfg(); if (c.g !== true || !c.a || c.s !== SOBR) throw new Error(JSON.stringify(c));
+            } finally { await q('update ag_servicos set ativo = true where id = $1', [SOBR]); }
+            await page.reload(); await page.waitForSelector('#apcTabs [data-k="brinde"]'); await page.click('#apcTabs [data-k="brinde"]'); await page.waitForSelector('#abOf');
+            if (await page.$('#abSem') || !/Ligado/.test(await page.textContent('#apcBody .card h3'))) throw new Error('o aviso não saiu depois de reativar');
+          });
           await passo('agenda: etiqueta "Brinde" no horário; a comanda mostra o brinde e quem tem o app', async () => {
-            await brinde(T1, 'servico'); await brinde(T3, 'valor'); await comApp(T4, null); await brinde(T4, 'servico');
+            await brinde(T1, 'servico'); await brinde(T3, 'valor'); await comApp(T4, null); await brinde(T4, 'servico'); await brinde(T5, 'servico'); await brinde(T6, 'valor');
             await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols .colb');
             await marca('Cliente Brinde', T1, '10:00'); await marca('Cliente Sem App', T2, '11:00'); await marca('Cliente Desconto', T3, '15:00'); await marca('Cliente Corrida', T4, '16:00');
+            await marca('Cliente Na Comanda', T5, '17:00', [CORTE, SOBR]); await marca('Cliente Pago Online', T6, '09:00');
             await irDia(DIA4); await recarregarDia();
             await page.waitForSelector('#agCols .ev.conf:has-text("Cliente Brinde") .tag.pres');
             if (await page.$('#agCols .ev.conf:has-text("Cliente Sem App") .tag.pres')) throw new Error('etiqueta de brinde em quem não tem');
@@ -2097,6 +2114,43 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             const a = (await q("select total::text t, desconto::text d from ag_agendamentos where cliente_nome = 'Cliente Desconto'"))[0];
             const b = (await q('select status, usado_valor::text v from ag_app_brindes where chave = ag_chave($1)', [T3]))[0];
             if (a.t !== '20.00' || a.d !== '20.00' || b.status !== 'usado' || b.v !== '15.00') throw new Error(JSON.stringify({ a, b }));
+          });
+          await passo('finalizar com o brinde que já está na comanda: essa linha sai de graça, sem comissão, e desfazer devolve o preço', async () => {
+            const linhas = () => q("select i.nome, i.preco::text p, i.valor_final::text vf, coalesce(i.comissao_valor, 0)::text c, i.comissao_pct::text pct from ag_agendamento_servicos i join ag_agendamentos a on a.id = i.agendamento_id where a.cliente_nome = 'Cliente Na Comanda' order by i.preco desc, i.nome");
+            const pSob = Number((await linhas()).find(x => x.nome === 'Sobrancelha').p);
+            if (!(pSob > 0)) throw new Error('a Sobrancelha deveria ter preço: ' + JSON.stringify(await linhas()));
+            await page.click('#agCols .ev.conf:has-text("Cliente Na Comanda")'); await page.click('.ov [data-a="fin"]'); await page.waitForSelector('.ov #cBrd:checked');
+            const dica = await page.textContent('.ov #cBrdH');
+            if (!/"Sobrancelha" sai de graça nesta comanda/.test(dica) || !/sem comissão/.test(dica) || !/40,00/.test(await page.textContent('.ov #cTot'))) throw new Error(dica + ' | ' + await page.textContent('.ov #cTot'));
+            await page.click('.ov #cOk'); await toast(/finalizado: R\$\s?40,00.*brinde do app usado/); await semModal();
+            let it = await linhas(); const a = (await q("select id, total::text t, desconto::text d from ag_agendamentos where cliente_nome = 'Cliente Na Comanda'"))[0];
+            const g = it.find(x => x.nome === 'Sobrancelha (brinde do app)'), co = it.find(x => x.nome === 'Corte de cabelo');
+            if (it.length !== 2 || !g || g.p !== '0.00' || g.vf !== '0.00' || Number(g.c) !== 0 || !co || co.vf !== '40.00' || Math.abs(Number(co.c) - 40 * Number(co.pct) / 100) > 0.011 || a.t !== '40.00' || a.d !== '0.00')
+              throw new Error(JSON.stringify({ it, a }));
+            let b = (await q('select status, usado_valor::text v, item_da_comanda dc from ag_app_brindes where chave = ag_chave($1)', [T5]))[0];
+            if (b.status !== 'usado' || Number(b.v) !== pSob || !b.dc) throw new Error(JSON.stringify(b));
+            // desfazer pela comanda: a linha volta ao preço e o brinde volta para o cliente
+            await page.click('#agCols .ev.concl:has-text("Cliente Na Comanda")'); await page.click('.ov [data-a="desf"]'); await confirma(0); await toast(/desfeito/); await semModal();
+            await page.waitForSelector('#agCols .ev.conf:has-text("Cliente Na Comanda")');
+            it = await linhas(); b = (await q('select status, item_id is null sem, item_da_comanda dc from ag_app_brindes where chave = ag_chave($1)', [T5]))[0];
+            if (it.length !== 2 || !it.find(x => x.nome === 'Sobrancelha' && Number(x.p) === pSob) || b.status !== 'disponivel' || !b.sem || b.dc) throw new Error(JSON.stringify({ it, b }));
+            await page.waitForSelector('#agCols .ev.conf:has-text("Cliente Na Comanda") .tag.pres');
+          });
+          await passo('finalizar comanda já paga online: o brinde entra desmarcado; marcado, avisa para desmarcar e não fecha', async () => {
+            const ag = (await q("select id from ag_agendamentos where cliente_nome = 'Cliente Pago Online'"))[0].id;
+            await q("insert into ag_pagamentos(barbearia_id, agendamento_id, data, forma_nome, valor, checkout_id) values ($1, $2, ag_hoje(), 'Pix online', 40, gen_random_uuid())", [BARBEARIA, ag]);
+            await recarregarDia();
+            await page.click('#agCols .ev.conf:has-text("Cliente Pago Online")'); await page.click('.ov [data-a="fin"]'); await page.waitForSelector('.ov #cBrd');
+            if (await page.isChecked('.ov #cBrd') || !/fica guardado/.test(await page.textContent('.ov #cBrdH')) || !/40,00/.test(await page.textContent('.ov #cTot')))
+              throw new Error('o brinde deveria entrar desmarcado: ' + (await page.textContent('.ov #cBrdH')) + ' | ' + await page.textContent('.ov #cTot'));
+            await page.check('.ov #cBrd');
+            if (!/a mais que o total\. Desmarque o brinde do app/.test(await page.textContent('.ov #cFalta'))) throw new Error('aviso: ' + await page.textContent('.ov #cFalta'));
+            await page.click('.ov #cOk'); await page.waitForFunction(() => /Desmarque "Usar o brinde do app" para fechar/.test(document.querySelector('.ov #cErr').textContent));
+            if ((await q('select status from ag_agendamentos where id = $1', [ag]))[0].status !== 'confirmado') throw new Error('fechou a comanda');
+            await espera(300); await page.screenshot({ path: OUT + 'admin-finalizar-brinde-pago-online.png' });
+            await page.uncheck('.ov #cBrd'); await page.click('.ov #cOk'); await toast(/finalizado: R\$\s?40,00/); await semModal();
+            const b = (await q('select status from ag_app_brindes where chave = ag_chave($1)', [T6]))[0];
+            if (b.status !== 'disponivel' || (await q('select status from ag_agendamentos where id = $1', [ag]))[0].status !== 'concluido') throw new Error('brinde: ' + JSON.stringify(b));
           });
           await passo('finalizar: brinde que já foi usado em outro lugar avisa e não fecha a comanda', async () => {
             await page.click('#agCols .ev.conf:has-text("Cliente Corrida")'); await page.click('.ov [data-a="fin"]'); await page.waitForSelector('.ov #cBrd:checked');

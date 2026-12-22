@@ -5,8 +5,8 @@
 --    O dono escolhe no painel: um serviço adicional de graça ou um desconto em reais, e por quantos
 --    dias vale. Começa DESLIGADO. O brinde fica guardado no número do cliente (ag_app_brindes) e entra
 --    na comanda na hora de finalizar (ag_x_finalizar_brinde): se o serviço do brinde já está na comanda,
---    o valor dele sai como desconto; se não está, entra como um item de graça. Desfazer ou cancelar a
---    comanda devolve o brinde. O brinde não gera comissão.
+--    essa linha sai de graça; se não está, entra como um item de graça. Desfazer ou cancelar a comanda
+--    devolve o brinde (e o preço da linha). O brinde não gera comissão.
 -- 2) Instalações (ag_app_instalacoes): uma por número, na primeira vez que o cliente abre o app
 --    instalado com os avisos ligados. Conta para o profissional que tem horário com o cliente no dia
 --    (é quem costuma oferecer); sem horário no dia, fica sem profissional (site, Instagram, cartaz).
@@ -59,7 +59,8 @@ create table if not exists ag_app_brindes(
   ganho_em       timestamptz not null default now(),
   expira_em      date not null,
   agendamento_id uuid references ag_agendamentos(id) on delete set null,
-  item_id        uuid,                                         -- o item de graça que entrou na comanda
+  item_id        uuid,                                         -- o item de graça (ou a linha da comanda que saiu de graça)
+  item_da_comanda boolean not null default false,              -- true: a linha já estava na comanda (desfazer devolve o preço)
   usado_em       timestamptz,
   usado_valor    numeric(10,2),
   unique (barbearia_id, chave)
@@ -73,8 +74,11 @@ begin
 end $$;
 create index if not exists ag_app_brindes_ag on ag_app_brindes(agendamento_id) where agendamento_id is not null;
 
+alter table ag_app_brindes add column if not exists item_da_comanda boolean not null default false;
+
 alter table ag_app_instalacoes enable row level security;
 alter table ag_app_brindes enable row level security;
+revoke all on ag_app_instalacoes, ag_app_brindes from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- oferta e marca
 -- a oferta que está valendo (nada se o brinde está desligado ou mal preenchido)
@@ -222,10 +226,13 @@ begin
   v_dias := coalesce((d->>'brinde_validade_dias')::int, c.brinde_validade_dias);
   v_ativo := coalesce((d->>'brinde_ativo')::boolean, c.brinde_ativo);
   if v_val > 500 or v_dias not between 7 and 365 then return jsonb_build_object('ok', false, 'motivo', 'dados'); end if;
-  -- serviço de outra barbearia não entra; ligado, o brinde precisa estar completo
-  if v_sv is not null and not exists(select 1 from ag_servicos s where s.id = v_sv and s.barbearia_id = b) then
+  -- serviço de outra barbearia não entra; ligado, o brinde precisa estar completo. Só confere quando o
+  -- pedido mexe no brinde: as outras chaves (convite grande, etiqueta) salvam mesmo se o serviço do brinde
+  -- foi desativado depois (aí a oferta some sozinha, ver ag_app_oferta).
+  if d ? 'brinde_servico_id' and v_sv is not null
+     and not exists(select 1 from ag_servicos s where s.id = v_sv and s.barbearia_id = b) then
     return jsonb_build_object('ok', false, 'motivo', 'brinde_servico'); end if;
-  if v_ativo then
+  if v_ativo and (d ? 'brinde_ativo' or d ? 'brinde_tipo' or d ? 'brinde_servico_id' or d ? 'brinde_valor') then
     if v_tipo = 'servico' and not exists(select 1 from ag_servicos s
                                           where s.id = v_sv and s.barbearia_id = b and s.ativo and not s.is_clube) then
       return jsonb_build_object('ok', false, 'motivo', 'brinde_servico'); end if;
@@ -294,13 +301,15 @@ begin
   return jsonb_build_object('ok', true, 'chaves', v_ch, 'usados', v_us);
 end; $$;
 
--- Finalizar usando o brinde do cliente. Trava o horário e o brinde, e deixa o resto com ag_x_finalizar:
--- desconto em reais (ou o serviço do brinde que já está na comanda) entra somado ao desconto; serviço que
--- não está na comanda entra depois como item de graça. Se finalizar falhar, nada do brinde é gravado.
+-- Finalizar usando o brinde do cliente. Trava o horário e o brinde, e deixa o resto com ag_x_finalizar.
+-- Desconto em reais: entra somado ao desconto digitado. Serviço que já está na comanda: essa linha sai de
+-- graça (preço 0, sem comissão), e as outras linhas e os produtos não mudam. Serviço que não está na
+-- comanda: entra depois como item de graça. Se finalizar falhar, nada do brinde fica gravado.
 create or replace function ag_x_finalizar_brinde(b uuid, d jsonb) returns jsonb
 language plpgsql set search_path = public as $$
-declare ag ag_agendamentos; bd ag_app_brindes; r jsonb; v_d jsonb := d; e jsonb;
+declare ag ag_agendamentos; bd ag_app_brindes; r jsonb; v_d jsonb := d; e jsonb; v_arr jsonb := '[]'::jsonb;
         v_manual numeric; v_bonus numeric := 0; v_desc numeric; v_usado numeric := 0; v_item uuid; v_p numeric;
+        v_na_comanda boolean := false; v_mexeu boolean := false; v_clube boolean := false;
 begin
   select * into ag from ag_agendamentos where id = ag_uuid(d->>'id') and barbearia_id = b for update;
   if ag.id is null then return jsonb_build_object('ok', false, 'motivo', 'nao_encontrado'); end if;
@@ -312,29 +321,54 @@ begin
   v_manual := greatest(coalesce(nullif(d->>'desconto', '')::numeric, 0), 0);
   if bd.tipo = 'valor' then
     v_bonus := bd.valor;
-  elsif jsonb_typeof(d->'servicos') = 'array' then
-    for e in select value from jsonb_array_elements(d->'servicos') loop
-      if ag_uuid(e->>'servico_id') = bd.servico_id then
-        v_p := greatest(coalesce(nullif(e->>'preco', '')::numeric, ag_preco(ag.barbeiro_id, bd.servico_id), 0), 0);
-        if v_p > 0 then v_bonus := round(v_p, 2); exit; end if;
-      end if;
-    end loop;
+    if v_bonus > 0 then v_d := d || jsonb_build_object('desconto', v_manual + v_bonus); end if;
   else
-    select i.preco into v_p from ag_agendamento_servicos i
-     where i.agendamento_id = ag.id and i.servico_id = bd.servico_id and i.preco > 0 and not i.is_clube
-     order by i.preco desc limit 1;
-    v_bonus := coalesce(v_p, 0);
+    select coalesce(s.is_clube, false) into v_clube from ag_servicos s where s.id = bd.servico_id;
+    if coalesce(v_clube, false) then
+      null;   -- virou serviço do clube depois: já sai sem cobrança, entra como item de graça
+    elsif jsonb_typeof(d->'servicos') = 'array' then
+      for e in select value from jsonb_array_elements(d->'servicos') loop
+        if not v_na_comanda and ag_uuid(e->>'servico_id') = bd.servico_id then
+          v_p := greatest(coalesce(nullif(e->>'preco', '')::numeric, ag_preco(ag.barbeiro_id, bd.servico_id), 0), 0);
+          if v_p > 0 then
+            v_bonus := round(v_p, 2); v_na_comanda := true;
+            e := e || jsonb_build_object('preco', 0);
+          end if;
+        end if;
+        v_arr := v_arr || jsonb_build_array(e);
+      end loop;
+      if v_na_comanda then v_d := d || jsonb_build_object('servicos', v_arr); end if;
+    else
+      select i.id, i.preco into v_item, v_p from ag_agendamento_servicos i
+       where i.agendamento_id = ag.id and i.servico_id = bd.servico_id and i.preco > 0 and not i.is_clube
+       order by i.preco desc, i.id limit 1;
+      if v_item is not null then
+        v_bonus := v_p; v_na_comanda := true; v_mexeu := true;
+        update ag_agendamento_servicos set preco = 0 where id = v_item;
+      end if;
+    end if;
   end if;
-  if v_bonus > 0 then v_d := d || jsonb_build_object('desconto', v_manual + v_bonus); end if;
 
   r := ag_x_finalizar(b, v_d);
-  if r->'ok' is distinct from 'true'::jsonb then return r; end if;
+  if r->'ok' is distinct from 'true'::jsonb then
+    -- a linha da comanda já foi mexida: desfaz tudo (o painel recebe o mesmo motivo)
+    if v_mexeu then raise exception 'motivo:%', coalesce(r->>'motivo', 'erro'); end if;
+    return r;
+  end if;
 
-  if v_bonus > 0 then
+  if bd.tipo = 'valor' then
     select a.desconto into v_desc from ag_agendamentos a where a.id = ag.id;
     v_usado := round(greatest(coalesce(v_desc, 0) - least(v_manual, coalesce(v_desc, 0)), 0), 2);
     -- não tinha o que descontar (comanda de R$ 0): o brinde continua guardado
     if v_usado < 0.01 then return r || jsonb_build_object('brinde', false); end if;
+  elsif v_na_comanda then
+    if v_item is null then
+      select i.id into v_item from ag_agendamento_servicos i
+       where i.agendamento_id = ag.id and i.servico_id = bd.servico_id and i.preco = 0 and not i.is_clube
+       order by i.id limit 1;
+    end if;
+    update ag_agendamento_servicos set nome = left(nome, 80) || ' (brinde do app)' where id = v_item;
+    v_usado := v_bonus;
   else
     insert into ag_agendamento_servicos(agendamento_id, servico_id, nome, duracao_min, preco, tipo, is_clube,
                                         valor_final, comissao_pct, comissao_valor)
@@ -342,8 +376,8 @@ begin
     returning id into v_item;
     v_usado := round(coalesce(ag_preco(ag.barbeiro_id, bd.servico_id), 0), 2);
   end if;
-  update ag_app_brindes set status = 'usado', agendamento_id = ag.id, item_id = v_item, usado_em = now(),
-         usado_valor = v_usado
+  update ag_app_brindes set status = 'usado', agendamento_id = ag.id, item_id = v_item,
+         item_da_comanda = v_na_comanda and v_item is not null, usado_em = now(), usado_valor = v_usado
    where id = bd.id;
   return r || jsonb_build_object('brinde', true, 'brinde_valor', v_usado, 'brinde_texto', bd.texto);
 end; $$;
@@ -353,12 +387,20 @@ create or replace function ag_app_brinde_tg() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare x record;
 begin
-  for x in select id, item_id from ag_app_brindes where agendamento_id = old.id and status = 'usado' for update loop
+  for x in select id, item_id, item_da_comanda, usado_valor from ag_app_brindes
+            where agendamento_id = old.id and status = 'usado' for update loop
     if tg_op = 'UPDATE' and x.item_id is not null then
-      delete from ag_agendamento_servicos where id = x.item_id and agendamento_id = old.id;
+      if x.item_da_comanda then
+        -- a linha já estava na comanda: volta ao preço e ao nome de antes
+        update ag_agendamento_servicos
+           set preco = coalesce(x.usado_valor, preco), nome = regexp_replace(nome, ' \(brinde do app\)$', '')
+         where id = x.item_id and agendamento_id = old.id;
+      else
+        delete from ag_agendamento_servicos where id = x.item_id and agendamento_id = old.id;
+      end if;
     end if;
-    update ag_app_brindes set status = 'disponivel', agendamento_id = null, item_id = null, usado_em = null,
-           usado_valor = null
+    update ag_app_brindes set status = 'disponivel', agendamento_id = null, item_id = null, item_da_comanda = false,
+           usado_em = null, usado_valor = null
      where id = x.id;
   end loop;
   if tg_op = 'DELETE' then return old; end if;

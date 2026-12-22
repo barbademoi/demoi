@@ -2653,6 +2653,7 @@ function ofertaHtml(){
   const r=APP.brinde, e=APP.estado||{}; if(!r||r.brinde||!r.oferta) return '';
   const o='<b>'+esc(r.oferta)+'</b>';
   const tx=r.falta==='avisos'? (e.inscrito? 'Deixe os avisos de <b>Meus horários</b> ligados para ganhar '+o+'.' : 'Ative os avisos e ganhe '+o+' no seu próximo atendimento.')
+    : (APP.instalado&&!ehApp())? 'App instalado. Abra a Demôi pelo ícone do app'+(e.inscrito?'':' e ative os avisos')+' para ganhar '+o+'.'
     : e.inscrito? 'Falta só instalar o app para ganhar '+o+'.'
     : 'Instale o app e ative os avisos para ganhar '+o+' no seu próximo atendimento.';
   return '<span class="mimo"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>'+tx+'</span></span>';
@@ -2829,7 +2830,7 @@ async function copiarLink(){
   if(!ok) popup({icone:'info',titulo:'Copie o link',html:'Copie este endereço e cole no navegador:<br><b>'+esc(u)+'</b>',botoes:[{t:'Entendi'}]});
 }
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); APP.prompt=e; montarInstalar(); });
-window.addEventListener('appinstalled',()=>{ APP.prompt=null; APP.instalado=true; montarInstalar(); });
+window.addEventListener('appinstalled',()=>{ APP.prompt=null; APP.instalado=true; montarInstalar(); montarAvisos(); });
 
 /* cartão dos avisos em Meus horários: ativar, escolher o que receber e desligar */
 const MOT_APP={
