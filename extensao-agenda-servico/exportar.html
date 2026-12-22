@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    :root { color-scheme: dark; }
+    body { width: 380px; margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0F1117; color: #EEF0F6; }
+    .wrap { padding: 14px 16px 18px; }
+    h1 { font-size: 15px; margin: 0 0 2px; }
+    h2 { font-size: 13px; margin: 0 0 8px; }
+    p.sub { font-size: 12px; color: #8B8FA8; margin: 0 0 10px; line-height: 1.45; }
+    a.voltar { color: #8B8FA8; font-size: 12px; text-decoration: none; display: inline-block; margin-bottom: 8px; }
+    section { border: 1px solid #1E2028; border-radius: 12px; padding: 12px; margin-top: 12px; }
+    label { display: block; font-size: 11px; color: #8B8FA8; margin: 8px 0 3px; }
+    label.caixa { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: #C9CCDA; margin-top: 10px; line-height: 1.4; }
+    label.caixa input { width: auto; margin-top: 2px; }
+    input { width: 100%; box-sizing: border-box; padding: 8px; border-radius: 8px; border: 1px solid #1E2028; background: #161820; color: #EEF0F6; font-size: 12px; font-family: inherit; }
+    .linha { display: flex; gap: 8px; } .linha > div { flex: 1; }
+    button { width: 100%; border: 0; border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+    button:disabled { opacity: .5; cursor: default; }
+    .prim { background: #D4A85A; color: #0F1117; }
+    .sec { background: #1E2028; color: #EEF0F6; }
+    .msg { margin-top: 10px; font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
+    .ok { color: #22C55E; } .err { color: #F87171; } .muted { color: #8B8FA8; }
+    .barra { height: 6px; background: #1E2028; border-radius: 4px; margin-top: 10px; overflow: hidden; }
+    .barra > div { height: 100%; width: 0; background: #D4A85A; transition: width .3s; }
+    ol { font-size: 12px; color: #C9CCDA; line-height: 1.5; padding-left: 18px; margin: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; }
+    td, th { text-align: left; padding: 3px 4px; border-top: 1px solid #1E2028; }
+    th { color: #8B8FA8; font-weight: 600; }
+    td.n { text-align: right; }
+    details summary { font-size: 12px; color: #8B8FA8; cursor: pointer; }
+    .aviso { font-size: 11px; color: #C9CCDA; line-height: 1.45; border-top: 1px solid #1E2028; padding-top: 4px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="voltar" href="popup.html">← Voltar</a>
+    <h1>Levar os agendamentos para o painel novo</h1>
+    <p class="sub">Lê a agenda do Agenda Serviço, dia por dia, e baixa um arquivo com os horários já marcados.
+      <b>Só lê:</b> não marca, não bloqueia, não edita e não exclui nada.</p>
+    <div id="aba" class="msg muted">Procurando a aba do painel…</div>
+
+    <section>
+      <h2>1. Exportar</h2>
+      <div class="linha">
+        <div><label>Do dia</label><input id="de" type="date" /></div>
+        <div><label>Até o dia</label><input id="ate" type="date" /></div>
+      </div>
+      <label class="caixa"><input id="lerServicos" type="checkbox" checked />
+        <span>Ler os serviços de quem marcou mais de um (abre o agendamento só para ler e fecha)</span></label>
+      <button class="prim" id="exportar" type="button">Exportar agendamentos</button>
+      <button class="sec" id="parar" type="button" hidden>Parar</button>
+      <div class="barra" id="barra" hidden><div id="barraFill"></div></div>
+      <div id="msg" class="msg muted">Deixe a aba da Agenda aberta e não mexa nela enquanto a leitura roda. Leva alguns minutos.</div>
+      <button class="sec" id="baixar" type="button" hidden>Baixar o arquivo</button>
+      <button class="sec" id="apagar" type="button" hidden>Apagar o arquivo guardado na extensão</button>
+      <details id="detDias" hidden>
+        <summary>Ver dia por dia</summary>
+        <table><thead><tr><th>Dia</th><th>Horários</th><th>Bloqueios</th><th></th></tr></thead><tbody id="dias"></tbody></table>
+      </details>
+      <details id="detAvisos" hidden>
+        <summary>Linhas que não reconheci</summary>
+        <div id="avisos"></div>
+      </details>
+    </section>
+
+    <section>
+      <h2>2. Abrir no painel novo</h2>
+      <ol>
+        <li>Entre no painel novo como dono.</li>
+        <li>Abra <b>Cadastros › Trazer do Agenda Serviço</b>.</li>
+        <li>Escolha o arquivo baixado, confira a prévia e toque em <b>Trazer para a agenda</b>.</li>
+      </ol>
+      <p class="sub" style="margin-top:8px">O arquivo tem nome e telefone dos clientes: não mande por WhatsApp nem e-mail.
+        Depois de trazer para o painel, pode apagar.</p>
+    </section>
+  </div>
+  <script src="agenda/regras.js"></script>
+  <script src="exportar.js"></script>
+</body>
+</html>

@@ -205,3 +205,34 @@ página". Não cancela testes: isso é feito à mão.
 **Se a leitura der errado:** "Diagnóstico da agenda" copia a estrutura da tela
 (telefones mascarados). Com o formulário ou a lista de serviços aberta, descreve
 eles também.
+
+## Levar os agendamentos futuros para o painel novo (1.9.0)
+
+Serve para o dia da troca de sistema: os horários que os clientes já marcaram no Agenda Serviço
+passam a aparecer na agenda do painel novo.
+
+1. Abra a **Agenda** do Agenda Serviço, logado, numa aba só.
+2. Clique no ícone da extensão › **Levar os agendamentos para o painel novo**.
+3. Escolha o primeiro e o último dia (já vem de hoje até 60 dias) e clique em **Exportar agendamentos**.
+   Não mexa na aba enquanto roda (alguns minutos). No fim o arquivo é baixado sozinho.
+4. No painel novo, como dono: **Cadastros › Trazer do Agenda Serviço** › escolha o arquivo ›
+   confira a prévia › **Trazer para a agenda**.
+
+O que a exportação faz (arquivo `agenda/exportar.js`, rodando na aba do painel):
+
+- **Só lê.** Troca o dia no campo de data e lê as linhas de cada profissional. Nunca clica em horário
+  livre, bloqueio, Bloquear horário, Encaixe, Editar ou Excluir.
+- Nos horários que mostram "2 serviços", abre o agendamento **só para ler** os serviços e fecha
+  (dá para desligar na caixinha). Se não conseguir ler, o horário vai sem os serviços e o painel novo
+  avisa para conferir.
+- Se aparecer "Existem conexões diferentes abertas", para tudo na hora e não clica em nada.
+- No fim volta a agenda para o dia em que estava.
+- O arquivo tem nome e telefone dos clientes. Ele vai do seu computador direto para o painel novo:
+  não mande por WhatsApp nem e-mail. A cópia guardada na extensão pode ser apagada no botão
+  "Apagar o arquivo guardado na extensão".
+
+No painel novo, trazer os agendamentos não manda confirmação nem aviso para ninguém, e dá para
+desfazer (sai o que ninguém mexeu).
+
+Teste: `site-agendamento/testes/extensao_exportar.test.js` (página de mentira com a mesma estrutura
+da agenda; confere que só agendamentos são abertos).
