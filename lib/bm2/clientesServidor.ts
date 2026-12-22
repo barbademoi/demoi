@@ -12,7 +12,7 @@ import type { PainelDono } from './dono'
 import { nomeDoMes } from './formato'
 import {
   chaveCliente, nomeValido, montarClientes, melhoresClientes, candidatosAoClube, atrasado,
-  agendaDoBarbeiro, blocosAgenda, horarioFraco, semanaClientesDono, mesClientesDono, coberturaDe, diasEntre,
+  agendaDoBarbeiro, blocosAgenda, horarioFraco, semanaClientesDono, mesClientesDono, coberturaDe, diasEntre, visitasTrocadasDeBarbeiro,
   type Visita, type ItemVisita,
 } from './clientes'
 
@@ -98,6 +98,7 @@ export async function guardarVisitas(
 ): Promise<number> {
   const vs = visitasDasLinhas(linhas, tipos, equipe, hojeIso)
   if (vs.length === 0) return 0
+  await tirarVisitasTrocadas(admin, barbeariaId, vs)
   let n = 0
   for (let i = 0; i < vs.length; i += 500) {
     const lote = vs.slice(i, i + 500).map((v) => ({
@@ -119,6 +120,32 @@ export async function guardarVisitas(
     n += lote.length
   }
   return n
+}
+
+/**
+ * Tira as visitas gravadas que o relatório novo mostra com outro barbeiro
+ * (relatório lido errado antes), no período que o relatório cobre.
+ */
+async function tirarVisitasTrocadas(admin: Admin, barbeariaId: string, vs: Visita[]): Promise<number> {
+  const datas = vs.map((v) => v.data).sort()
+  const gravadas: { id: string; data: string; hora: string | null; cliente_chave: string; barbeiro_nome: string | null }[] = []
+  for (let de = 0; de < 50_000; de += 1000) {
+    const { data, error } = await admin.from('bm2_visitas')
+      .select('id, data, hora, cliente_chave, barbeiro_nome')
+      .eq('barbearia_id', barbeariaId).gte('data', datas[0]).lte('data', datas[datas.length - 1])
+      .order('id', { ascending: true })
+      .range(de, de + 999)
+    if (error) throw new Error(error.message)
+    const pagina = (data ?? []) as typeof gravadas
+    gravadas.push(...pagina)
+    if (pagina.length < 1000) break
+  }
+  const sair = visitasTrocadasDeBarbeiro(vs, gravadas)
+  for (let i = 0; i < sair.length; i += 200) {
+    const { error } = await admin.from('bm2_visitas').delete().eq('barbearia_id', barbeariaId).in('id', sair.slice(i, i + 200))
+    if (error) throw new Error(error.message)
+  }
+  return sair.length
 }
 
 /** Visitas desde uma data (paginado; até 20 mil). */

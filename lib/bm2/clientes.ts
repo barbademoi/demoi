@@ -74,6 +74,33 @@ export function diasEntre(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000)
 }
 
+/**
+ * Visitas já gravadas que o relatório novo mostra com outro barbeiro (mesmo
+ * dia, hora e cliente): sobra de um relatório lido errado antes. Saem antes de
+ * gravar as novas, senão a visita conta duas vezes. Se o relatório mostra a
+ * mesma visita com os dois barbeiros (pai e filho de mesmo nome, por
+ * exemplo), as duas ficam.
+ */
+export function visitasTrocadasDeBarbeiro(
+  novas: { data: string; hora: string; chave: string; barbeiro_nome: string }[],
+  gravadas: { id: string; data: string; hora: string | null; cliente_chave: string; barbeiro_nome: string | null }[],
+): string[] {
+  const visita = (data: string, hora: string, chave: string) => `${data}|${hora}|${chave.slice(0, 120)}`
+  const doRelatorio = new Set<string>()
+  const comBarbeiro = new Set<string>()
+  for (const v of novas) {
+    const k = visita(v.data, v.hora, v.chave)
+    doRelatorio.add(k)
+    comBarbeiro.add(`${k}|${v.barbeiro_nome.slice(0, 80)}`)
+  }
+  return gravadas
+    .filter((g) => {
+      const k = visita(g.data, g.hora ?? '', g.cliente_chave)
+      return doRelatorio.has(k) && !comBarbeiro.has(`${k}|${g.barbeiro_nome ?? ''}`)
+    })
+    .map((g) => g.id)
+}
+
 const mediana = (xs: number[]) => {
   if (xs.length === 0) return null
   const s = [...xs].sort((a, b) => a - b)
