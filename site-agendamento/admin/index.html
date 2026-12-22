@@ -4812,12 +4812,24 @@ VIEWS.appcli=function(){
 function apcAba(k){ APC.aba=k; $$('#apcTabs button').forEach(x=>x.classList.toggle('on',x.dataset.k===k)); apcDesenhar(); window.scrollTo(0,0); }
 async function apcCarregar(){
   const seq=++APC.seq;
-  const [r,b]=await Promise.all([adm('app',{}),adm('app_brinde',{})]);   // app_brinde: brinde, cartaz e instalações (035)
+  const [r,b,ci]=await Promise.all([adm('app',{}),adm('app_brinde',{}),rpc('ag_cli_info',{p_barbearia:BARBEARIA})]);   // app_brinde: brinde, cartaz e instalações (035)
   if(seq!==APC.seq||rotaAtual!=='appcli'||!$('#apcBody')) return;
+  APC.cli=(ci&&typeof ci==='object'&&'entrar' in ci)?ci:null;   // o que o site enxerga: dá para entrar em Meus horários?
   if(!r.ok){ $('#apcBody').innerHTML=vazio(r.motivo==='acao'?'O app do cliente ainda não foi instalado no banco.':esc(msg(r))); return; }
   APC.r=r; APC.b=(b&&b.ok)?b:null; apcDesenhar();
 }
-function apcDesenhar(){ if(!APC.r||!$('#apcBody')) return; ({inicio:apcInicio,avisos:apcAvisos,brinde:apcBrinde,divulgar:apcDivulgar,enviar:apcEnviar}[APC.aba]||apcInicio)(); }
+function apcDesenhar(){ if(!APC.r||!$('#apcBody')) return; ({inicio:apcInicio,avisos:apcAvisos,brinde:apcBrinde,divulgar:apcDivulgar,enviar:apcEnviar}[APC.aba]||apcInicio)();
+  $$('#apcBody [data-apcwa]').forEach(b=>b.onclick=()=>{ location.hash='#whatsapp'; }); }
+// O cliente só liga os avisos (e ganha o brinde) dentro de Meus horários, e a entrada é pelo código que chega no WhatsApp.
+// Com o WhatsApp automático desligado, em teste ou com erro na conexão, o site convida só a instalar. O dono precisa saber.
+function apcSemEntrada(){
+  const c=APC.cli, m=((APC.r&&APC.r.config)||{}).modo;
+  if(!c||!c.area||c.entrar||m==='desligado') return '';
+  return '<div class="alerta" id="apcSemEnt">'+ico('alerta')+'<div class="tx"><b>Os clientes não conseguem ligar os avisos agora</b>'+
+    '<span>O código para entrar em "Meus horários" chega pelo WhatsApp automático, e ele está desligado, em modo de teste ou com erro na conexão. '+
+    'O convite para instalar o app continua aparecendo no site, mas ninguém liga os avisos nem ganha o brinde até o WhatsApp voltar.</span></div>'+
+    (pode('config')?'<button class="btn sec sm" data-apcwa>Ver o WhatsApp</button>':'')+'</div>';
+}
 async function apcSalvar(d,okTxt,btn){
   if(btn) ocupado(btn,true,'Salvando…');
   const r=await adm('app_salvar',d);
@@ -4838,6 +4850,7 @@ function apcInicio(){
   if(D.config&&D.config.cliente_area===false) html+='<div class="alerta">'+ico('alerta')+'<div class="tx"><b>"Meus horários" está desligado</b>'+
     '<span>O cliente liga os avisos dentro de Meus horários. Ligue em Configurações › Mostrar "Meus horários" no site.</span></div>'+
     (pode('config')?'<button class="btn sec sm" id="apcCfg">Abrir</button>':'')+'</div>';
+  html+=apcSemEntrada();
   html+='<div class="card"><h3>Situação</h3><div class="wast'+md[3]+'"><div class="tic k-'+md[1]+'">'+ico('cel')+'</div><div><b>'+md[0]+'</b><span>'+md[2]+'</span></div></div>'+
     '<div class="waqr"><div class="lbl">Quem recebe</div><div class="seg" id="apcModo">'+
       [['desligado','Desligado'],['teste','Só teste'],['todos','Todos os clientes']].map(([m,t])=>'<button type="button" data-m="'+m+'"'+(c.modo===m?' class="on"':'')+'>'+t+'</button>').join('')+
@@ -4900,8 +4913,8 @@ function apcInicio(){
 const apcKpi=(t,v,s)=>'<div class="kpi"><div class="k">'+t+'</div><div class="v">'+(v==null?0:v)+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';
 const apcDia=x=>{ try{ return new Date(x).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'}); }catch(e){ return ''; } };
 function apcOff(){ const m=(APC.r.config||{}).modo;
-  return m==='desligado'?'<div class="alerta">'+ico('alerta')+'<div class="tx"><b>App do cliente desligado</b><span>Os clientes só veem isso depois que você ligar o app no Início.</span></div></div>':
-    m==='teste'?'<div class="hint warn" style="margin:0 2px 10px">App ligado só para teste: só os números de teste veem o convite e ganham o brinde.</div>':''; }
+  return apcSemEntrada()+(m==='desligado'?'<div class="alerta">'+ico('alerta')+'<div class="tx"><b>App do cliente desligado</b><span>Os clientes só veem isso depois que você ligar o app no Início.</span></div></div>':
+    m==='teste'?'<div class="hint warn" style="margin:0 2px 10px">App ligado só para teste: só os números de teste veem o convite e ganham o brinde.</div>':''); }
 async function apcBrSalvar(d,okTxt,btn){
   if(btn) ocupado(btn,true,'Salvando…');
   const r=await adm('app_brinde_salvar',d);

@@ -1473,6 +1473,26 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             await page.click('#apcModo [data-m="todos"]'); await confirma(0); await toast(/Liberado para todos os clientes/);
             if ((await appCfg()).modo !== 'todos') throw new Error('não liberou');
           });
+          await passo('app do cliente: com o WhatsApp automático fora do ar, avisa que os clientes não conseguem ligar os avisos; com ele no ar, o aviso some', async () => {
+            const wa0 = (await q('select ligado, modo_teste, status_conexao from ag_wa_config where barbearia_id = $1', [BARBEARIA]))[0];
+            try {
+              await q("update ag_wa_config set ligado = true, modo_teste = false, status_conexao = 'erro' where barbearia_id = $1", [BARBEARIA]);
+              await page.click('#topActs .icobtn'); await page.waitForSelector('#apcSemEnt', { state: 'visible' });
+              if (!/não conseguem ligar os avisos/.test(await page.textContent('#apcSemEnt'))) throw new Error(await page.textContent('#apcSemEnt'));
+              await page.click('#apcTabs [data-k="brinde"]'); await page.waitForSelector('#apcSemEnt', { state: 'visible' });
+              await espera(200); await page.screenshot({ path: OUT + 'painel-app-sem-entrada.png' });
+              await page.click('#apcSemEnt [data-apcwa]'); await page.waitForFunction(() => location.hash === '#whatsapp');
+              await page.evaluate(() => { location.hash = '#appcli'; }); await page.waitForSelector('#apcTabs');
+              await q("update ag_wa_config set status_conexao = 'conectado' where barbearia_id = $1", [BARBEARIA]);
+              await page.click('#topActs .icobtn'); await page.waitForFunction(() => typeof APC !== 'undefined' && !!APC.cli && APC.cli.entrar === true);
+              if (await page.$('#apcSemEnt')) throw new Error('o aviso não sumiu');
+            } finally {
+              await q('update ag_wa_config set ligado = $2, modo_teste = $3, status_conexao = $4 where barbearia_id = $1', [BARBEARIA, wa0.ligado, wa0.modo_teste, wa0.status_conexao]);
+              await page.evaluate(() => { location.hash = '#appcli'; }); await page.waitForSelector('#apcTabs');
+              await page.click('#apcTabs [data-k="inicio"]'); await page.click('#topActs .icobtn');
+              await page.waitForFunction(() => !!document.querySelector('#apcModo'));
+            }
+          });
           await passo('app do cliente: contagem de clientes com avisos (clube, avulsos e promoções)', async () => {
             const mb = (await q("select telefone_chave c from ag_assinantes where status in ('ativo','inadimplente') and not excluido order by id limit 1"))[0].c;
             await q(`insert into ag_app_inscricoes(barbearia_id, chave, endpoint, p256dh, auth, aparelho, avisos, promo, promo_em) values

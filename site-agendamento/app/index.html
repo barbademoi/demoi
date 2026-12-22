@@ -2675,21 +2675,25 @@ async function appIniciar(){
   }catch(x){}
 }
 
-/* convites: instalar o app (no navegador do celular) ou ligar os avisos (já dentro do app) */
+/* convites: instalar o app (no navegador do celular) ou ligar os avisos (já dentro do app).
+   Os avisos e o brinde precisam de Meus horários (o código chega pelo WhatsApp). Quando a entrada não está
+   disponível (WhatsApp da barbearia fora do ar), o convite continua aparecendo, só para instalar, sem prometer
+   aviso nem brinde. */
+const appOferta=()=>(areaDisponivel()&&APP.estado&&APP.estado.oferta)||'';
 function instDispensado(){ try{ return Date.now()-(+localStorage.getItem(INST_NAO)||0)<14*864e5; }catch(e){ return false; } }
 function conviteTipo(lugar){
   const e=APP.estado;
-  if(!(e&&e.ligado&&e.instalar)||!areaDisponivel()||!ehCelular()||instDispensado()) return '';
+  if(!(e&&e.ligado&&e.instalar)||!ehCelular()||instDispensado()) return '';
   if(!ehApp()){
     if(APP.instalado) return '';
     if(lugar==='cli'&&ehIOS()&&e.pode) return '';   // no iPhone, o cartão dos avisos já explica como instalar
     return 'instalar';
   }
-  return (lugar!=='cli'&&pushSuporta()&&!e.inscrito)? 'avisos' : '';
+  return (lugar!=='cli'&&areaDisponivel()&&pushSuporta()&&!e.inscrito)? 'avisos' : '';
 }
 function conviteHtml(tipo){
   const nao='<button type="button" class="link" data-inst="nao">Agora não</button>';
-  const of=(APP.estado&&APP.estado.oferta)||'', mimo=of? '<em class="mimo-t">'+esc(of)+'</em> no próximo atendimento. ' : '';
+  const of=appOferta(), av=areaDisponivel(), mimo=of? '<em class="mimo-t">'+esc(of)+'</em> no próximo atendimento. ' : '';
   if(tipo==='avisos') return '<div class="inst"><span class="inst-ic sino"><svg><use href="#i-sino"/></svg></span>'
     +'<div class="inst-tx"><b>'+(of? 'Ative os avisos e ganhe' : 'Ative os avisos')+'</b><span>'+mimo+'Receba o lembrete do seu horário e quando abrir vaga na fila.</span></div>'
     +'<div class="inst-bts"><button type="button" class="inst-ok" data-inst="avisos">Ativar</button>'+nao+'</div></div>';
@@ -2697,7 +2701,7 @@ function conviteHtml(tipo){
   const bt=APP.copiado? '<span class="inst-ok-txt">Link copiado ✓</span>'
     : '<button type="button" class="inst-ok" data-inst="ok">'+(emb? 'Como abrir' : APP.prompt? 'Instalar' : 'Como instalar')+'</button>';
   return '<div class="inst"><img class="inst-ic" src="/midia/app-192.png" alt="" width="52" height="52" />'
-    +'<div class="inst-tx"><b>'+(of? 'Instale o app e ganhe' : 'Instale o app da Demôi')+'</b><span>'+mimo+(emb? 'Abra no navegador para instalar e receber os avisos dos seus horários.' : of? 'E receba os avisos dos seus horários no celular.' : 'Agende em dois toques e receba os avisos dos seus horários no celular.')+'</span></div>'
+    +'<div class="inst-tx"><b>'+(of? 'Instale o app e ganhe' : 'Instale o app da Demôi')+'</b><span>'+mimo+(emb? (av? 'Abra no navegador para instalar e receber os avisos dos seus horários.' : 'Abra no navegador para instalar o app.') : of? 'E receba os avisos dos seus horários no celular.' : av? 'Agende em dois toques e receba os avisos dos seus horários no celular.' : 'Agende em dois toques, direto da tela de início do celular.')+'</span></div>'
     +'<div class="inst-bts">'+bt+nao+'</div></div>';
 }
 function montarInstalar(){
@@ -2721,7 +2725,7 @@ async function instalar(paraAvisos){
     try{ await p.prompt(); const c=await p.userChoice; if(c&&c.outcome==='accepted') APP.instalado=true; }catch(x){}
     montarInstalar(); montarAvisos();
     // com brinde valendo: diz o que falta depois de instalar
-    const of=APP.instalado&&APP.estado&&APP.estado.oferta;
+    const of=APP.instalado&&appOferta();
     if(of) popup({icone:'check',titulo:'App instalado',
       html:'Abra a Demôi pelo ícone novo, entre em <b>Meus horários</b> e toque em <b>Ativar avisos</b> para ganhar <b>'+esc(of)+'</b>.',botoes:[{t:'Entendi'}]});
     return;
@@ -2732,29 +2736,32 @@ async function instalar(paraAvisos){
    o cliente chega pelo QR code do cartaz ('qr'). Respeita o "Agora não" e a chave do painel (menos pelo QR code). */
 function conviteGrande(lugar){
   const e=APP.estado; if(!e) return false;
+  const of=appOferta(), av=areaDisponivel();
   let tipo='';
   if(lugar==='qr'){
-    if(!(e.ligado&&e.instalar)||!areaDisponivel()||!ehCelular()) return false;
-    tipo=!ehApp()? 'instalar' : (pushSuporta()&&!e.inscrito)? 'avisos' : '';
+    if(!(e.ligado&&e.instalar)||!ehCelular()) return false;
+    tipo=!ehApp()? 'instalar' : (areaDisponivel()&&pushSuporta()&&!e.inscrito)? 'avisos' : '';
   }else{
     if(e.grande===false) return false;
     if(lugar==='ok'&&!$('#okPagar').hidden) return false;   // tem pagamento para fazer: não cobre o botão de pagar
     tipo=conviteTipo(lugar);
     let v=null; try{ v=localStorage.getItem(CONV_G); }catch(x){ return false; }
-    if(v!==null&&!(e.oferta&&v!==e.oferta)) return false;    // já viu neste celular (aparece de novo se o brinde mudou)
+    if(v!==null&&!(of&&v!==of)) return false;    // já viu neste celular (aparece de novo se o brinde mudou)
   }
   if(!tipo||!$('#pop').hidden||!$('#popAtr').hidden) return false;
-  if(lugar!=='qr'){ try{ localStorage.setItem(CONV_G,e.oferta||'-'); }catch(x){} }
+  if(lugar!=='qr'){ try{ localStorage.setItem(CONV_G,of||'-'); }catch(x){} }
   const ck='<svg aria-hidden="true"><use href="#i-check"/></svg>', emb=ehEmbutido();
   const quando=(lugar==='ok'&&S.data&&S.hora)? '<span class="cv-quando">Seu horário: <b>'+esc(dataBonita(S.data))+' às '+esc(S.hora)+'</b></span>'
-    : lugar==='fila'? '<span class="cv-quando">Quem tem o app é avisado <b>na hora</b>, direto no celular.</span>' : '';
-  const mimo=e.oferta? '<span class="mimo"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>'+(tipo==='avisos'? 'Ative os avisos' : 'Instale o app, ative os avisos')
-    +' e ganhe <b>'+esc(e.oferta)+'</b> no seu próximo atendimento.</span></span>' : '';
-  const lista='<span class="cv-lista"><span>'+ck+'<span>Lembrete do seu horário, mesmo com o site fechado</span></span>'
+    : (lugar==='fila'&&av)? '<span class="cv-quando">Quem tem o app é avisado <b>na hora</b>, direto no celular.</span>' : '';
+  const mimo=of? '<span class="mimo"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>'+(tipo==='avisos'? 'Ative os avisos' : 'Instale o app, ative os avisos')
+    +' e ganhe <b>'+esc(of)+'</b> no seu próximo atendimento.</span></span>' : '';
+  const lista='<span class="cv-lista">'+(av? '<span>'+ck+'<span>Lembrete do seu horário, mesmo com o site fechado</span></span>'
     +'<span>'+ck+'<span>Aviso na hora quando abrir vaga na fila de espera</span></span>'
+    : '<span>'+ck+'<span>A Demôi na tela de início, como um aplicativo</span></span>'
+    +'<span>'+ck+'<span>Não ocupa espaço e não precisa de loja de aplicativos</span></span>')
     +'<span>'+ck+'<span>Agende em dois toques, sem digitar o número</span></span></span>';
   popup({app:true,
-    titulo:lugar==='fila'? 'Saiba primeiro quando abrir vaga' : lugar==='qr'? 'Instale o app da Demôi' : 'Quer o lembrete no celular?',
+    titulo:!av? 'Instale o app da Demôi' : lugar==='fila'? 'Saiba primeiro quando abrir vaga' : lugar==='qr'? 'Instale o app da Demôi' : 'Quer o lembrete no celular?',
     html:quando+mimo+lista,
     botoes:[{t:tipo==='avisos'? 'Ativar avisos' : emb? 'Abrir no navegador' : APP.prompt? 'Instalar o app' : 'Ver como instalar',
              fn:()=>{ if(tipo==='avisos'){ APP.irAvisos=true; abrirMeusHorarios(); } else instalar(true); }},
@@ -2801,8 +2808,8 @@ const PD=(()=>{
 function passosInstalar(paraAvisos){
   const L=(n,t,img)=>'<span><i>'+n+'</i><span>'+t+(img||'')+'</span></span>';
   const sh='<svg aria-hidden="true"><use href="#i-share"/></svg>';
-  const of=(APP.estado&&APP.estado.oferta)||'';
-  const fim=(paraAvisos||of)? 'Abra a Demôi pelo ícone novo, entre em <b>Meus horários</b> e toque em <b>Ativar avisos</b>'+(of? ' para ganhar <b>'+esc(of)+'</b>.' : '.') : 'Pronto! Abra a Demôi pelo ícone novo na tela de início.';
+  const of=appOferta();
+  const fim=((paraAvisos&&areaDisponivel())||of)? 'Abra a Demôi pelo ícone novo, entre em <b>Meus horários</b> e toque em <b>Ativar avisos</b>'+(of? ' para ganhar <b>'+esc(of)+'</b>.' : '.') : 'Pronto! Abra a Demôi pelo ícone novo na tela de início.';
   if(ehEmbutido()){
     popup({icone:'baixar',titulo:'Abra no navegador',
       html:'<span class="inst-passos">'+L(1,'Toque nos três pontinhos <b>⋯</b> no canto da tela.')+L(2,'Escolha <b>Abrir no navegador</b> (ou no Chrome, ou no Safari).')+L(3,'Lá, toque em <b>Como instalar</b> no convite da Demôi.')+'</span>',

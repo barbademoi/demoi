@@ -1076,7 +1076,9 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
       const marcas = await page.$$eval('#dias .dia', e => e.map(x => [x.dataset.d, x.querySelector('.pmd') ? x.querySelector('.pmd').textContent : '']));
       const errado = marcas.filter(([d, m]) => (m === '−25%') !== [1, 2, 3].includes(new Date(d + 'T12:00').getDay()));
       if (errado.length || !marcas.some(([, m]) => m)) throw new Error('marcas: ' + JSON.stringify(errado.length ? errado : marcas.slice(0, 6)));
-      const dia = marcas.find(([, m]) => m)[0];
+      // de preferência um dia depois de hoje: no fim da tarde de uma seg, ter ou qua, hoje já não tem horário
+      const hojeSP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+      const dia = (marcas.find(([d, m]) => m && d > hojeSP) || marcas.find(([, m]) => m))[0];
       await page.click(`#dias .dia[data-d="${dia}"]`); await page.waitForSelector('#horarios .hr');
       const nota = await page.textContent('#pmNota'); if (!/Promoção neste dia: R\$ 30,00 em vez de R\$ 40,00 \(−25%\)/.test(nota)) throw new Error('nota: ' + nota);
       if (await page.$('#horarios .hr.pm')) throw new Error('marcou horários com ponto numa promoção do dia todo');
@@ -1832,6 +1834,42 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         if (await page.$('#popX .mimo')) throw new Error('mostrou brinde desligado');
         if ((await page.evaluate(() => localStorage.getItem('demoi_conv_g'))) !== '-') throw new Error('não guardou que já viu');
         await page.keyboard.press('Escape'); await popFechado();
+      });
+      await passo('app: com o WhatsApp da barbearia fora do ar (o código de entrada não chega), o convite de instalar continua, sem prometer aviso nem brinde', async () => {
+        const limpar = () => page.evaluate(() => { for (const k of ['demoi_inst_nao', 'demoi_conv_g', 'demoi_cli']) localStorage.removeItem(k); });
+        await brindeServ();
+        await q("update ag_wa_config set status_conexao = 'erro' where barbearia_id = $1", [B]);
+        try {
+          await limpar();
+          await page.goto(HOST); await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+          const info = await page.evaluate(() => ({ area: areaDisponivel(), of: APP.estado.oferta, entrar: !!(CLI.info && CLI.info.entrar) }));
+          if (info.area || info.entrar || !info.of) throw new Error('cenário: ' + JSON.stringify(info));
+          const tx = await page.textContent(CONV);
+          if (!/Instale o app da Demôi/i.test(tx) || /ganhe|avisos/i.test(tx) || !/tela de início/.test(tx)) throw new Error(tx);
+          // o passo a passo termina sem mandar entrar em Meus horários
+          await page.click(CONV + ' [data-inst="ok"]'); await popAberto();
+          const px = await page.textContent('#popX'); if (/Meus horários|Ativar avisos|ganhar/.test(px) || !/Pronto! Abra a Demôi/.test(px)) throw new Error(px);
+          await page.click('#popB .btn'); await popFechado();
+          // o convite grande de depois de marcar: só instalar
+          if (await page.evaluate(() => conviteGrande('ok')) !== true) throw new Error('não abriu o convite grande');
+          await popAberto();
+          if (await page.textContent('#popT') !== 'Instale o app da Demôi') throw new Error('título: ' + await page.textContent('#popT'));
+          const gx = await page.textContent('#popX'); if (/Lembrete|fila de espera|ganhe/.test(gx) || !/tela de início/.test(gx)) throw new Error(gx);
+          if (await page.$('#popX .mimo')) throw new Error('prometeu o brinde');
+          await espera(300); await page.screenshot({ path: OUT + 'site-app-convite-sem-entrada.png' });
+          await page.keyboard.press('Escape'); await popFechado();
+          // o WhatsApp voltou: o brinde volta ao convite e o convite grande aparece de novo, agora com o brinde
+          await q("update ag_wa_config set status_conexao = 'conectado' where barbearia_id = $1", [B]);
+          await page.evaluate(() => localStorage.removeItem('demoi_inst_nao'));
+          await page.goto(HOST); await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+          const t2 = await page.textContent(CONV); if (!/Instale o app e ganhe/i.test(t2)) throw new Error(t2);
+          if (await page.evaluate(() => conviteGrande('ok')) !== true) throw new Error('o convite grande com o brinde não voltou');
+          await popAberto(); if (!(await page.$('#popX .mimo'))) throw new Error('sem o brinde no convite grande');
+          await page.keyboard.press('Escape'); await popFechado();
+        } finally {
+          await q("update ag_wa_config set status_conexao = 'conectado' where barbearia_id = $1", [B]);
+          await q('update ag_app_config set brinde_ativo = false where barbearia_id = $1', [B]);
+        }
       });
       await page.close();
     } finally {
