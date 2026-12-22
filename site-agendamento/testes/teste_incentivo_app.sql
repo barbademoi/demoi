@@ -239,6 +239,7 @@ select chk('agenda: quem desligou os avisos volta a aparecer como sem app', inok
 
 -- ---------------------------------------------------------------- 6. usar o brinde ao finalizar
 -- 6a. serviço que não está na comanda: entra como item de graça, sem comissão
+-- (o valor do brinde é o preço da Sobrancelha com o profissional da comanda, que outro teste pode ter mudado)
 insert into inr values ('u1x', tt('finalizar_brinde', jsonb_build_object('id', inag('a14')) || indin(30)));
 select chk('finalizar com brinde: pagamento que não fecha não grava nada (nem o brinde)',
   inmot('u1x') = 'pagamento_diferente'
@@ -248,13 +249,15 @@ select chk('finalizar com brinde: pagamento que não fecha não grava nada (nem 
 insert into inr values ('u1', tt('finalizar_brinde', jsonb_build_object('id', inag('a14')) || indin(40)));
 select chk('finalizar com brinde: a Sobrancelha entra de graça, o total não muda e o brinde fica usado',
   inok('u1') and (inv('u1')->>'brinde')::boolean and (inv('u1')->>'total')::numeric = 40
-  and (inv('u1')->>'brinde_valor')::numeric = 10 and inv('u1')->>'brinde_texto' = 'Sobrancelha grátis'
+  and (inv('u1')->>'brinde_valor')::numeric = ag_preco(inbarb('Ryan'), inserv('Sobrancelha'))
+  and inv('u1')->>'brinde_texto' = 'Sobrancelha grátis'
   and (select status = 'concluido' and total = 40 and desconto = 0 from ag_agendamentos where id = inag('a14'))
   and (select count(*) = 2 from ag_agendamento_servicos where agendamento_id = inag('a14'))
   and (select i.nome = 'Sobrancelha (brinde do app)' and i.preco = 0 and i.valor_final = 0 and i.comissao_valor = 0
               and i.tipo = 'adicional' and i.servico_id = inserv('Sobrancelha') and i.duracao_min = 0
          from ag_agendamento_servicos i where i.id = (select item_id from inbd(14)))
-  and (select status = 'usado' and agendamento_id = inag('a14') and usado_valor = 10 and usado_em is not null from inbd(14)),
+  and (select status = 'usado' and agendamento_id = inag('a14') and usado_em is not null
+              and usado_valor = ag_preco(inbarb('Ryan'), inserv('Sobrancelha')) from inbd(14)),
   inv('u1'));
 insert into inr values ('u1k', tt('app_marcas', jsonb_build_object('data', ag_hoje())));
 insert into inr values ('u1b', inbr(14, 'c14', true));
