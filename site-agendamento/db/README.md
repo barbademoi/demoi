@@ -1426,6 +1426,26 @@ painel 138, site 50 (0 falhas).
   cliente). As outras 6 funções novas são só do painel e das funções que agendam,
   fechadas para a chave pública.
 
+## Testado no banco real (22/12/2026, depois da 036)
+Instalada em duas partes (`ag_036a_agendamentos_futuros` e `ag_036b_agendamentos_futuros`).
+Antes: banco real = um banco montado do zero com os arquivos até a 035 (1512 objetos).
+Depois da parte a (1541) e da parte b (1545): igual ao ensaio local e a um banco montado
+do zero com a 036, no código e nas permissões (o site continua podendo chamar as mesmas
+43 funções; nenhuma das novas).
+
+Testes no banco real dentro de transações desfeitas no fim (`raise exception`), com número
+de mentira, devolvendo só contagens:
+- Prévia de 1 horário e 1 bloqueio: mostra o que entraria e não grava nada.
+- Trazer: entra 1 horário (origem `agenda_servico`) e 1 bloqueio; nenhum WhatsApp, aviso do
+  painel, aviso do app ou notificação a mais. O mesmo arquivo de novo não repete.
+- Desfazer: tira os dois; não sobra horário nem bloqueio.
+- Marcação normal pelo painel (para conferir que os gatilhos trocados continuam valendo):
+  entra 1 horário e 1 aviso no painel; nenhum WhatsApp (as mensagens automáticas seguem
+  desligadas, como o dono pediu).
+
+Conferido depois: nenhum lote, horário, bloqueio ou cliente de teste ficou gravado; os 8
+relógios do banco continuam ativos; a tabela `ag_fut_lotes` tem RLS e nenhuma política.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está
