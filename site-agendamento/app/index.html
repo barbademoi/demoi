@@ -549,6 +549,34 @@
     background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2))}
   .inst-passos b{color:var(--txt)}
   .inst-passos svg{display:inline-block;width:17px;height:17px;vertical-align:-3px;color:#4C9BFF}
+  .inst-passos>span>span{flex:1;min-width:0}
+  /* desenho de cada passo de instalar */
+  .inst-passos .pimg{display:block;margin:9px 0 2px}
+  .inst-passos .pimg svg{display:block;width:100%;max-width:236px;height:auto;vertical-align:0}
+  .pd-f{fill:#171314;stroke:#3a3436;stroke-width:1.5}
+  .pd-b{fill:#2c2728}
+  .pd-l{stroke:#8f888a;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .pd-h{stroke:#4C9BFF;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .pd-r{fill:rgba(76,155,255,.17);stroke:#4C9BFF;stroke-width:1.5}
+  .pd-t{fill:#b9b3b5;font-size:9.5px;font-weight:600}
+  .pd-th{fill:#fff;font-size:10px;font-weight:800}
+  /* brinde de quem instala o app */
+  .mimo{display:flex;gap:11px;align-items:center;margin:0 0 14px;padding:12px 14px;border-radius:15px;text-align:left;
+    background:linear-gradient(150deg,#3a2a0c,#2a1f0b);border:1px solid #8a6a1f;color:#ffe9b0;font-size:14px;line-height:1.4}
+  .mimo>svg{flex:0 0 auto;width:26px;height:26px;color:#F5C451}
+  .mimo b{color:#fff}
+  .mimo.ganho{background:linear-gradient(150deg,#12301f,#10241a);border-color:#1f6a3e;color:#c4f2d6}
+  .mimo.ganho>svg{color:#3ddc84}
+  .inst-tx .mimo-t{display:inline;margin:0;font-style:normal;font-weight:800;color:#F5C451}
+  #cliBrinde .mimo{margin:0 0 16px}
+  .avisos .mimo{margin:12px 0 0}
+  /* convite grande para instalar o app: depois de marcar, depois de entrar na fila e pelo QR code do cartaz */
+  .popi.icapp{width:74px;height:74px;border-radius:18px;background:none;overflow:hidden;box-shadow:0 16px 34px -14px rgba(0,0,0,.95)}
+  .popi.icapp img{display:block;width:74px;height:74px;object-fit:cover}
+  .popc p .cv-quando{display:block;margin:0 0 14px;font-size:15.5px;color:var(--txt2)}
+  .popc p .cv-lista{display:block;text-align:left;margin:0}
+  .popc p .cv-lista>span{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:14.5px;line-height:1.4;color:var(--txt2)}
+  .popc p .cv-lista svg{flex:0 0 auto;width:18px;height:18px;margin-top:1px;color:#5BD38B}
   .avisos{margin:22px 0 0;padding:16px 16px 14px;border-radius:19px;background:linear-gradient(180deg,#221d1e,#191516);border:1px solid var(--linha2);box-shadow:var(--shadow)}
   .avisos .av-top{display:flex;align-items:center;gap:12px}
   .avisos .av-ic{flex:0 0 auto;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;
@@ -589,6 +617,7 @@
   <symbol id="i-sino" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 17.5 10H16"/><polyline points="8.5 6 12 2.5 15.5 6"/><line x1="12" y1="2.5" x2="12" y2="14.5"/></symbol>
   <symbol id="i-baixar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><polyline points="9 10 12 13 15 10"/><line x1="12" y1="6" x2="12" y2="13"/><line x1="10.5" y1="18.5" x2="13.5" y2="18.5"/></symbol>
+  <symbol id="i-presente" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4.5" rx="1.2"/><path d="M5 12.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5"/><line x1="12" y1="8" x2="12" y2="21"/><path d="M12 8H8.6a2.6 2.6 0 1 1 2.5-3.3L12 8z"/><path d="M12 8h3.4a2.6 2.6 0 1 0-2.5-3.3L12 8z"/></symbol>
 </defs></svg>
 
 <div class="fundo" aria-hidden="true"></div>
@@ -827,6 +856,7 @@
       <h1 id="cliTitulo">Meus horários</h1>
       <p class="sub" id="cliSub"></p>
       <div class="cli-aviso" id="cliAviso" role="status" hidden></div>
+      <div id="cliBrinde"></div>
       <div id="cliClube"></div>
       <div id="cliLista"><div class="spin"></div></div>
       <p class="muted" id="cliRegras"></p>
@@ -1635,7 +1665,9 @@ async function carregarHorarios(auto,ini){
 /* ---------- aviso grande (popup) ---------- */
 let popAoFechar=null;
 function popup(o){
-  $('#popI').innerHTML='<svg><use href="#i-'+(o.icone||'info')+'"/></svg>';
+  const pi=$('#popI');
+  pi.className='popi'+(o.app?' icapp':'');
+  pi.innerHTML=o.app? '<img src="/midia/app-192.png" alt="" width="74" height="74" />' : '<svg><use href="#i-'+(o.icone||'info')+'"/></svg>';
   $('#popT').textContent=o.titulo||'';
   $('#popX').innerHTML=o.html||'';
   const bs=o.botoes||[{t:'Entendi'}];
@@ -1802,6 +1834,7 @@ async function agendar(){
       if(S.credito&&S.credUsado>0){ const sobra=Math.round((Number(S.credito.saldo)-S.credUsado)*100)/100; S.credito=sobra>=0.01? Object.assign({},S.credito,{saldo:sobra}) : null; }
       montarSucesso();
       go('scrSucesso');
+      setTimeout(()=>{ if(tela==='scrSucesso') conviteGrande('ok'); },650);
     }else{
       const m=(r&&(r.mensagem||MOTIVO[r.motivo]))||('Não foi possível agendar'+(r&&r.motivo?' ('+r.motivo+')':'')+'.');
       $('#confErr').textContent=m;
@@ -1920,6 +1953,7 @@ async function entrarFila(){
     lembrarEu(S.tel, S.assinante? S.nome : nome);
     montarFilaOk(!!(r&&r.repetido));
     go('scrFilaOk');
+    setTimeout(()=>{ if(tela==='scrFilaOk') conviteGrande('fila'); },650);
   }catch(e){
     enviando=false;
     $('#filaErr').textContent='Não consegui te colocar na fila agora. Tente de novo.';
@@ -2529,8 +2563,8 @@ function depoisDoPagamento(){
    O site funciona como um app: o cliente instala pelo navegador e liga os avisos dos horários.
    Os avisos só ligam com Meus horários aberto (número confirmado pelo código do WhatsApp).
    O dono escolhe no painel quem recebe: ninguém, só os números de teste ou todos. */
-const APP={estado:null,tok:undefined,prompt:null,instalado:false,copiado:false,msg:null,ocupado:false,promoQuer:false,irAvisos:false};
-const INST_NAO='demoi_inst_nao', AVISOS_KEY='demoi_avisos';
+const APP={estado:null,tok:undefined,prompt:null,instalado:false,copiado:false,msg:null,ocupado:false,promoQuer:false,irAvisos:false,brinde:null};
+const INST_NAO='demoi_inst_nao', AVISOS_KEY='demoi_avisos', CONV_G='demoi_conv_g';
 const UA=navigator.userAgent||'';
 const ehIOS=()=>/iP(hone|ad|od)/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const ehCelular=()=>ehIOS()||/Android|Mobi/i.test(UA);
@@ -2581,6 +2615,47 @@ async function appEstado(){
     if(r&&r.ok&&r.inscrito&&r.pode&&tok){ try{ localStorage.setItem(AVISOS_KEY,tok.slice(-12)); }catch(x){} }
   }catch(e){ if(my!==appReq) return; APP.estado=null; APP.tok=undefined; }
   montarInstalar(); montarAvisos();
+  appBrinde();
+}
+/* brinde de quem instala o app e liga os avisos (o dono escolhe no painel). O banco confere tudo pelo login de
+   Meus horários: conta a instalação, entrega o brinde uma vez por número e diz o que ainda falta. */
+let brReq=0;
+function brData(k){ const p=String(k||'').split('-'); return p.length===3? p[2]+'/'+p[1] : ''; }
+async function appBrinde(){
+  const e=APP.estado, tok=CLI.token;
+  if(!e||!tok||!(e.pode||e.brinde)){ APP.brinde=null; montarBrinde(); return; }
+  const my=++brReq;
+  try{
+    const sub=await appSub();
+    const r=await rpc('ag_app_brinde',{p_barbearia:BARBEARIA,p_token:tok,p_endpoint:sub? sub.endpoint : null,p_instalado:ehApp()});
+    if(r&&r.ok&&r.novo&&r.brinde) brindeGanho(r.brinde);   // acabou de ganhar: avisa mesmo que outro pedido tenha saído depois
+    if(my!==brReq||tok!==CLI.token) return;
+    APP.brinde=(r&&r.ok)? r : null;
+    if(r&&r.ok&&r.brinde&&APP.estado) APP.estado.oferta=null;
+  }catch(x){ if(my!==brReq) return; APP.brinde=null; }
+  montarBrinde(); montarAvisos(); montarInstalar();
+}
+function brindeGanho(b){
+  popup({icone:'presente',titulo:'Você ganhou um brinde!',
+    html:'<span class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span><b>'+esc(b.texto)+'</b> no seu próximo atendimento.</span></span>'
+      +'É só avisar na barbearia. Vale até <b>'+brData(b.expira_em)+'</b> e fica guardado em <b>Meus horários</b>.',
+    botoes:[{t:'Entendi'}]});
+}
+// o brinde guardado aparece em Meus horários (mesmo se o dono desligar o app depois)
+function montarBrinde(){
+  const box=$('#cliBrinde'); if(!box) return;
+  const b=CLI.token&&APP.brinde&&APP.brinde.brinde;
+  const h=(b&&b.status==='disponivel')? '<div class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>Seu brinde do app: <b>'+esc(b.texto)+'</b>. Vale até '+brData(b.expira_em)+'. É só avisar na barbearia.</span></div>' : '';
+  if(box.innerHTML!==h) box.innerHTML=h;
+}
+// o que falta para ganhar o brinde (no cartão dos avisos)
+function ofertaHtml(){
+  const r=APP.brinde, e=APP.estado||{}; if(!r||r.brinde||!r.oferta) return '';
+  const o='<b>'+esc(r.oferta)+'</b>';
+  const tx=r.falta==='avisos'? (e.inscrito? 'Deixe os avisos de <b>Meus horários</b> ligados para ganhar '+o+'.' : 'Ative os avisos e ganhe '+o+' no seu próximo atendimento.')
+    : e.inscrito? 'Falta só instalar o app para ganhar '+o+'.'
+    : 'Instale o app e ative os avisos para ganhar '+o+' no seu próximo atendimento.';
+  return '<span class="mimo"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>'+tx+'</span></span>';
 }
 // abriu o site: confere o app e, se este celular já tinha os avisos ligados e o navegador trocou a inscrição, refaz sem perguntar
 async function appIniciar(){
@@ -2595,7 +2670,7 @@ async function appIniciar(){
     if(sub&&!mesmaChave(sub,e.publica)){ try{ await sub.unsubscribe(); }catch(x){} sub=null; }
     if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(e.publica)});
     const r=await appEnviar(sub,null);
-    if(r&&r.ok){ e.inscrito=true; e.avisos=r.avisos!==false; e.promo=!!r.promo; montarAvisos(); montarInstalar(); }
+    if(r&&r.ok){ e.inscrito=true; e.avisos=r.avisos!==false; e.promo=!!r.promo; montarAvisos(); montarInstalar(); appBrinde(); }
   }catch(x){}
 }
 
@@ -2613,14 +2688,15 @@ function conviteTipo(lugar){
 }
 function conviteHtml(tipo){
   const nao='<button type="button" class="link" data-inst="nao">Agora não</button>';
+  const of=(APP.estado&&APP.estado.oferta)||'', mimo=of? '<em class="mimo-t">'+esc(of)+'</em> no próximo atendimento. ' : '';
   if(tipo==='avisos') return '<div class="inst"><span class="inst-ic sino"><svg><use href="#i-sino"/></svg></span>'
-    +'<div class="inst-tx"><b>Ative os avisos</b><span>Receba o lembrete do seu horário e quando abrir vaga na fila.</span></div>'
+    +'<div class="inst-tx"><b>'+(of? 'Ative os avisos e ganhe' : 'Ative os avisos')+'</b><span>'+mimo+'Receba o lembrete do seu horário e quando abrir vaga na fila.</span></div>'
     +'<div class="inst-bts"><button type="button" class="inst-ok" data-inst="avisos">Ativar</button>'+nao+'</div></div>';
   const emb=ehEmbutido();
   const bt=APP.copiado? '<span class="inst-ok-txt">Link copiado ✓</span>'
     : '<button type="button" class="inst-ok" data-inst="ok">'+(emb? 'Como abrir' : APP.prompt? 'Instalar' : 'Como instalar')+'</button>';
   return '<div class="inst"><img class="inst-ic" src="/midia/app-192.png" alt="" width="52" height="52" />'
-    +'<div class="inst-tx"><b>Instale o app da Demôi</b><span>'+(emb? 'Abra no navegador para instalar e receber os avisos dos seus horários.' : 'Agende em dois toques e receba os avisos dos seus horários no celular.')+'</span></div>'
+    +'<div class="inst-tx"><b>'+(of? 'Instale o app e ganhe' : 'Instale o app da Demôi')+'</b><span>'+mimo+(emb? 'Abra no navegador para instalar e receber os avisos dos seus horários.' : of? 'E receba os avisos dos seus horários no celular.' : 'Agende em dois toques e receba os avisos dos seus horários no celular.')+'</span></div>'
     +'<div class="inst-bts">'+bt+nao+'</div></div>';
 }
 function montarInstalar(){
@@ -2635,22 +2711,97 @@ document.addEventListener('click',e=>{
   const a=b.dataset.inst;
   if(a==='nao'){ try{ localStorage.setItem(INST_NAO,String(Date.now())); }catch(x){} montarInstalar(); return; }
   if(a==='avisos'){ APP.irAvisos=true; abrirMeusHorarios(); return; }
-  instalar();
+  instalar(false);
 });
-async function instalar(){
+async function instalar(paraAvisos){
   const p=APP.prompt;
   if(p&&!ehEmbutido()){
     APP.prompt=null;
     try{ await p.prompt(); const c=await p.userChoice; if(c&&c.outcome==='accepted') APP.instalado=true; }catch(x){}
-    montarInstalar(); return;
+    montarInstalar(); montarAvisos();
+    // com brinde valendo: diz o que falta depois de instalar
+    const of=APP.instalado&&APP.estado&&APP.estado.oferta;
+    if(of) popup({icone:'check',titulo:'App instalado',
+      html:'Abra a Demôi pelo ícone novo, entre em <b>Meus horários</b> e toque em <b>Ativar avisos</b> para ganhar <b>'+esc(of)+'</b>.',botoes:[{t:'Entendi'}]});
+    return;
   }
-  passosInstalar(false);
+  passosInstalar(paraAvisos);
+}
+/* convite grande: aparece uma vez neste celular depois de marcar ('ok') ou de entrar na fila ('fila'), e sempre que
+   o cliente chega pelo QR code do cartaz ('qr'). Respeita o "Agora não" e a chave do painel (menos pelo QR code). */
+function conviteGrande(lugar){
+  const e=APP.estado; if(!e) return false;
+  let tipo='';
+  if(lugar==='qr'){
+    if(!(e.ligado&&e.instalar)||!areaDisponivel()||!ehCelular()) return false;
+    tipo=!ehApp()? 'instalar' : (pushSuporta()&&!e.inscrito)? 'avisos' : '';
+  }else{
+    if(e.grande===false) return false;
+    if(lugar==='ok'&&!$('#okPagar').hidden) return false;   // tem pagamento para fazer: não cobre o botão de pagar
+    tipo=conviteTipo(lugar);
+    let v=null; try{ v=localStorage.getItem(CONV_G); }catch(x){ return false; }
+    if(v!==null&&!(e.oferta&&v!==e.oferta)) return false;    // já viu neste celular (aparece de novo se o brinde mudou)
+  }
+  if(!tipo||!$('#pop').hidden||!$('#popAtr').hidden) return false;
+  if(lugar!=='qr'){ try{ localStorage.setItem(CONV_G,e.oferta||'-'); }catch(x){} }
+  const ck='<svg aria-hidden="true"><use href="#i-check"/></svg>', emb=ehEmbutido();
+  const quando=(lugar==='ok'&&S.data&&S.hora)? '<span class="cv-quando">Seu horário: <b>'+esc(dataBonita(S.data))+' às '+esc(S.hora)+'</b></span>'
+    : lugar==='fila'? '<span class="cv-quando">Quem tem o app é avisado <b>na hora</b>, direto no celular.</span>' : '';
+  const mimo=e.oferta? '<span class="mimo"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>'+(tipo==='avisos'? 'Ative os avisos' : 'Instale o app, ative os avisos')
+    +' e ganhe <b>'+esc(e.oferta)+'</b> no seu próximo atendimento.</span></span>' : '';
+  const lista='<span class="cv-lista"><span>'+ck+'<span>Lembrete do seu horário, mesmo com o site fechado</span></span>'
+    +'<span>'+ck+'<span>Aviso na hora quando abrir vaga na fila de espera</span></span>'
+    +'<span>'+ck+'<span>Agende em dois toques, sem digitar o número</span></span></span>';
+  popup({app:true,
+    titulo:lugar==='fila'? 'Saiba primeiro quando abrir vaga' : lugar==='qr'? 'Instale o app da Demôi' : 'Quer o lembrete no celular?',
+    html:quando+mimo+lista,
+    botoes:[{t:tipo==='avisos'? 'Ativar avisos' : emb? 'Abrir no navegador' : APP.prompt? 'Instalar o app' : 'Ver como instalar',
+             fn:()=>{ if(tipo==='avisos'){ APP.irAvisos=true; abrirMeusHorarios(); } else instalar(true); }},
+            {t:'Agora não',sec:true,fn:()=>{ if(lugar!=='qr'){ try{ localStorage.setItem(INST_NAO,String(Date.now())); }catch(x){} montarInstalar(); } }}]});
+  return true;
 }
 // passo a passo para instalar (no iPhone não tem botão: é pelo Compartilhar do Safari)
+// desenhos dos passos (esquemas simples do que aparece na tela do celular)
+const PD=(()=>{
+  const D=c=>'<span class="pimg"><svg viewBox="0 0 236 76" aria-hidden="true"><rect class="pd-f" x="1" y="1" width="234" height="74" rx="12"/>'+c+'</svg></span>';
+  const ic=(x,y,s,r)=>'<image href="/midia/app-192.png" x="'+x+'" y="'+y+'" width="'+s+'" height="'+s+'" style="clip-path:inset(0 round '+r+'px)"/>';
+  const end='<rect class="pd-b" x="14" y="10" width="208" height="22" rx="11"/><text class="pd-t" x="118" y="25" text-anchor="middle">agendar.demoibarbearia.com.br</text>';
+  return {
+    // Safari: a barra de baixo, com o Compartilhar em destaque
+    iosBarra:D(end+'<polyline class="pd-l" points="34,47 27,54 34,61"/><polyline class="pd-l" points="72,47 79,54 72,61"/>'
+      +'<circle class="pd-r" cx="118" cy="54" r="15"/><path class="pd-h" d="M113 52h-3v11h16V52h-3M118 44v13M114 48l4-4 4 4"/>'
+      +'<path class="pd-l" d="M165 50v11M165 50a4 4 0 0 0-4-3h-6v11h6a4 4 0 0 1 4 3M165 50a4 4 0 0 1 4-3h6v11h-6a4 4 0 0 0-4 3"/>'
+      +'<rect class="pd-l" x="197" y="50" width="11" height="11" rx="2.5"/><path class="pd-l" d="M201 46.5h8a3 3 0 0 1 3 3v8"/>'),
+    // a lista do Compartilhar, com "Adicionar à Tela de Início" em destaque
+    iosLista:D('<text class="pd-t" x="16" y="19">Copiar</text><rect class="pd-r" x="8" y="27" width="220" height="23" rx="8"/>'
+      +'<text class="pd-th" x="16" y="42">Adicionar à Tela de Início</text><rect class="pd-h" x="203" y="31.5" width="14" height="14" rx="3.5"/><path class="pd-h" d="M210 35.5v6M207 38.5h6"/>'
+      +'<text class="pd-t" x="16" y="66">Adicionar aos Favoritos</text>'),
+    // a tela de confirmar, com "Adicionar" em destaque e "Abrir como App Web" ligado
+    iosAdd:D('<text class="pd-t" x="16" y="22">Cancelar</text><rect class="pd-r" x="158" y="8" width="68" height="21" rx="10.5"/><text class="pd-th" x="192" y="22.5" text-anchor="middle">Adicionar</text>'
+      +ic(16,38,28,7)+'<text class="pd-th" x="54" y="50">Demôi</text><text class="pd-t" x="54" y="63">Abrir como App Web</text>'
+      +'<rect x="194" y="46" width="28" height="16" rx="8" fill="#34C759"/><circle cx="214" cy="54" r="6" fill="#fff"/>'),
+    // Chrome: os três pontinhos em destaque
+    andMenu:D('<rect class="pd-b" x="14" y="12" width="176" height="24" rx="12"/><text class="pd-t" x="26" y="28">agendar.demoibarbearia.com.br</text>'
+      +'<circle class="pd-r" cx="212" cy="24" r="14"/><circle cx="212" cy="17" r="2.1" fill="#4C9BFF"/><circle cx="212" cy="24" r="2.1" fill="#4C9BFF"/><circle cx="212" cy="31" r="2.1" fill="#4C9BFF"/>'
+      +'<rect class="pd-b" x="14" y="48" width="124" height="7" rx="3.5"/><rect class="pd-b" x="14" y="60" width="82" height="7" rx="3.5"/>'),
+    // o menu do Chrome, com "Instalar app" em destaque
+    andLista:D('<text class="pd-t" x="16" y="19">Nova guia</text><rect class="pd-r" x="8" y="27" width="220" height="23" rx="8"/>'
+      +'<rect class="pd-h" x="18" y="31" width="11" height="15" rx="2.5"/><path class="pd-h" d="M23.5 34.5v5M21.3 37.5l2.2 2.2 2.2-2.2"/>'
+      +'<text class="pd-th" x="38" y="42">Instalar app</text><text class="pd-t" x="16" y="66">Adicionar à tela inicial</text>'),
+    // a caixa de confirmar, com "Instalar" em destaque
+    andOk:D(ic(16,11,28,7)+'<text class="pd-th" x="54" y="23">Instalar app</text><text class="pd-t" x="54" y="36">Demôi</text>'
+      +'<text class="pd-t" x="118" y="61.5" text-anchor="middle">Cancelar</text><rect class="pd-r" x="158" y="47" width="64" height="21" rx="10.5"/><text class="pd-th" x="190" y="61.5" text-anchor="middle">Instalar</text>'),
+    // a tela de início com o ícone novo
+    inicio:D('<rect class="pd-b" x="20" y="12" width="34" height="34" rx="9"/><rect class="pd-b" x="74" y="12" width="34" height="34" rx="9"/>'+ic(128,12,34,9)
+      +'<rect class="pd-h" x="124" y="8" width="42" height="42" rx="12"/><rect class="pd-b" x="182" y="12" width="34" height="34" rx="9"/>'
+      +'<rect class="pd-b" x="26" y="57" width="22" height="5" rx="2.5"/><rect class="pd-b" x="80" y="57" width="22" height="5" rx="2.5"/><text class="pd-th" x="145" y="65" text-anchor="middle">Demôi</text><rect class="pd-b" x="188" y="57" width="22" height="5" rx="2.5"/>')
+  };
+})();
 function passosInstalar(paraAvisos){
-  const L=(n,t)=>'<span><i>'+n+'</i><span>'+t+'</span></span>';
+  const L=(n,t,img)=>'<span><i>'+n+'</i><span>'+t+(img||'')+'</span></span>';
   const sh='<svg aria-hidden="true"><use href="#i-share"/></svg>';
-  const fim=paraAvisos? 'Abra a Demôi pelo ícone novo, entre em <b>Meus horários</b> e toque em <b>Ativar avisos</b>.' : 'Pronto! Abra a Demôi pelo ícone novo na tela de início.';
+  const of=(APP.estado&&APP.estado.oferta)||'';
+  const fim=(paraAvisos||of)? 'Abra a Demôi pelo ícone novo, entre em <b>Meus horários</b> e toque em <b>Ativar avisos</b>'+(of? ' para ganhar <b>'+esc(of)+'</b>.' : '.') : 'Pronto! Abra a Demôi pelo ícone novo na tela de início.';
   if(ehEmbutido()){
     popup({icone:'baixar',titulo:'Abra no navegador',
       html:'<span class="inst-passos">'+L(1,'Toque nos três pontinhos <b>⋯</b> no canto da tela.')+L(2,'Escolha <b>Abrir no navegador</b> (ou no Chrome, ou no Safari).')+L(3,'Lá, toque em <b>Como instalar</b> no convite da Demôi.')+'</span>',
@@ -2659,13 +2810,13 @@ function passosInstalar(paraAvisos){
   }
   if(ehIOS()){
     popup({icone:'baixar',titulo:'Instalar no iPhone',
-      html:'<span class="inst-passos">'+L(1,iosOutroNav()? 'Toque em <b>Compartilhar</b> '+sh+' na barra do endereço.' : 'Toque em <b>Compartilhar</b> '+sh+' na barra do Safari. Se não aparecer, toque em <b>⋯</b> e depois em <b>Compartilhar</b>.')
-        +L(2,'Desça a lista e toque em <b>Adicionar à Tela de Início</b>.')+L(3,'Se aparecer <b>Abrir como App Web</b>, deixe ligado. Toque em <b>Adicionar</b>.')+L(4,fim)+'</span>',
+      html:'<span class="inst-passos">'+L(1,iosOutroNav()? 'Toque em <b>Compartilhar</b> '+sh+' na barra do endereço.' : 'Toque em <b>Compartilhar</b> '+sh+' na barra do Safari. Se não aparecer, toque em <b>⋯</b> e depois em <b>Compartilhar</b>.',iosOutroNav()? '' : PD.iosBarra)
+        +L(2,'Desça a lista e toque em <b>Adicionar à Tela de Início</b>.',PD.iosLista)+L(3,'Se aparecer <b>Abrir como App Web</b>, deixe ligado. Toque em <b>Adicionar</b>.',PD.iosAdd)+L(4,fim,PD.inicio)+'</span>',
       botoes:[{t:'Entendi'}]});
     return;
   }
   popup({icone:'baixar',titulo:'Instalar no celular',
-    html:'<span class="inst-passos">'+L(1,'Toque no menu <b>⋮</b> do navegador, no canto de cima.')+L(2,'Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.')+L(3,'Confirme em <b>Instalar</b>.')+L(4,fim)+'</span>',
+    html:'<span class="inst-passos">'+L(1,'Toque no menu <b>⋮</b> do navegador, no canto de cima.',PD.andMenu)+L(2,'Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.',PD.andLista)+L(3,'Confirme em <b>Instalar</b>.',PD.andOk)+L(4,fim,PD.inicio)+'</span>',
     botoes:[{t:'Entendi'}]});
 }
 async function copiarLink(){
@@ -2697,7 +2848,8 @@ function montarAvisos(){
   const e=APP.estado;
   if(!(e&&e.pode&&CLI.token)){ if(box.innerHTML) box.innerHTML=''; return; }
   const oc=APP.ocupado? ' disabled' : '', m=APP.msg, txt='Lembrete do horário, vaga na fila e mensalidade';
-  const topo=(ok,t,s)=>'<div class="av-top"><span class="av-ic"><svg><use href="#i-'+(ok?'check':'sino')+'"/></svg></span><div><b>'+t+'</b><span>'+s+'</span></div></div>';
+  const of=ofertaHtml();
+  const topo=(ok,t,s)=>'<div class="av-top"><span class="av-ic"><svg><use href="#i-'+(ok?'check':'sino')+'"/></svg></span><div><b>'+t+'</b><span>'+s+'</span></div></div>'+of;
   let h, on=false;
   if(ehIOS()&&!ehApp()){
     h=topo(false,'Avisos no celular',txt)
@@ -2712,6 +2864,7 @@ function montarAvisos(){
     h=topo(true,'Avisos ligados','Neste celular, mesmo com o site fechado')
       +'<label class="lembrar"><input type="checkbox" data-av="avisos"'+(e.avisos!==false?' checked':'')+oc+' /><span>Meus horários: confirmação, lembrete, vaga na fila e mensalidade</span></label>'
       +'<label class="lembrar"><input type="checkbox" data-av="promo"'+(e.promo?' checked':'')+oc+' /><span>Promoções e novidades da Demôi</span></label>'
+      +((of&&!ehApp()&&APP.brinde&&APP.brinde.falta==='instalar'&&!APP.instalado)? '<button type="button" class="btn sec" data-av="instalar"'+oc+'>'+(APP.prompt? 'Instalar o app' : 'Como instalar')+'</button>' : '')
       +'<button type="button" class="link" data-av="desligar"'+oc+'>Desligar neste celular</button>';
   }else if(Notification.permission==='denied'){
     h=topo(false,'Avisos bloqueados','O navegador está bloqueando os avisos')
@@ -2733,7 +2886,7 @@ $('#cliApp').addEventListener('click',e=>{
   const a=b.dataset.av;
   if(a==='ativar') appAtivar();
   else if(a==='desligar') appDesligarBotao();
-  else if(a==='instalar') passosInstalar(true);
+  else if(a==='instalar') instalar(true);
   else if(a==='copiar') copiarLink();
 });
 $('#cliApp').addEventListener('change',e=>{
@@ -2774,6 +2927,7 @@ function appFim(r){
   APP.ocupado=false;
   APP.msg=(r&&r.ok)? {ok:true,t:r.t||''} : {ok:false,t:MOT_APP[r&&r.motivo]||'Não consegui concluir agora. Tente de novo em instantes.'};
   montarAvisos(); montarInstalar();
+  if(r&&r.ok) appBrinde();
   if(r&&r.motivo==='sessao') carregarMeus();
 }
 async function appPref(campo,valor){
@@ -2851,10 +3005,11 @@ carregarRedes();
 iniciarVideo();
 carregar();
 carregarPag();
-carregarCli().then(appIniciar);
+const QR_APP=QS.get('app')==='1';                                      // veio pelo QR code do cartaz
+carregarCli().then(appIniciar).then(()=>{ if(QR_APP) setTimeout(()=>{ if(tela==='scrTel') conviteGrande('qr'); },450); });
 if(MODO_PAGAR) $('#telTitulo').textContent='Pague sua mensalidade';
 const LINK_H=QS.get('h'), ABRIR_HORARIOS=QS.get('horarios')==='1';
-tirarParam('origem');                                                 // aberto pelo ícone do app
+tirarParam('origem','app');                                           // aberto pelo ícone do app ou pelo QR code
 euCarregar();
 if(EU.on&&!VOLTA){ S.tel=mascara(EU.tel); $('#tel').value=S.tel; }   // número lembrado neste celular
 if(VOLTA){ const v=lerVolta()||{}; PG.tipo=v.tipo||null; PG.tel=v.tel||'';

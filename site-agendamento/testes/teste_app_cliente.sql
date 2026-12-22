@@ -942,8 +942,10 @@ exception when others then
   perform chk('segurança: a função ag-push (chave de serviço) chama o lote, mas precisa da chave que acorda', false, to_jsonb(sqlerrm)); end $$;
 reset role;
 select chk('segurança: o site só chama as 4 funções do app do cliente (e o "Sair" continua aberto)',
+  -- (a do brinde, ag_app_brinde, é da 035 e é conferida no teste dela)
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname like 'ag\_app\_%' and has_function_privilege('anon', p.oid, 'execute')) = 4
+    where n.nspname = 'public' and p.proname like 'ag\_app\_%' and p.proname <> 'ag_app_brinde'
+      and has_function_privilege('anon', p.oid, 'execute')) = 4
   and (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname like 'ag\_x\_app%' and has_function_privilege('anon', p.oid, 'execute')) = 0
   and has_function_privilege('anon', 'ag_cli_sair(uuid,text)', 'execute'));

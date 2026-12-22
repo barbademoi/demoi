@@ -622,6 +622,35 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   `nao_encontrado` (site); `teste_vazio`, `telefone`, `app_hora`, `app_titulo`,
   `app_titulo_longo`, `app_texto`, `app_texto_longo`, `app_desligado`,
   `app_horario`, `app_limite`, `app_limite_teste` e `app_ninguem` (painel).
+- `035_incentivo_app.sql` — **incentivos para instalar o app: brinde de
+  boas-vindas, convite grande depois de marcar e cartaz com QR code**.
+  - Colunas novas em `ag_app_config`: `brinde_ativo` (começa desligado),
+    `brinde_tipo` (`servico` = um adicional grátis, `valor` = desconto em
+    reais), `brinde_servico_id`, `brinde_valor`, `brinde_validade_dias` (7 a
+    365, padrão 30), `convite_grande` e `etiqueta_comanda` (as duas começam
+    ligadas). Tabelas `ag_app_instalacoes` (uma linha por número que instalou,
+    com o profissional que tinha horário com o cliente naquele dia) e
+    `ag_app_brindes` (um brinde por número: disponível ou usado, validade, em
+    qual comanda entrou e quanto valeu). Sem leitura pública.
+  - Site: `ag_app_brinde` (o cliente ganha o brinde uma vez só, quando abre o
+    site como app instalado, com os avisos ligados neste celular para o número
+    do login, enquanto a oferta vale e o número está liberado pelo modo do
+    app). `ag_app_estado` passa a dizer a oferta, se o número tem brinde
+    guardado e se o convite grande está ligado. O brinde ganho vale até a data
+    de validade, mesmo se a oferta ou o app forem desligados depois.
+  - Painel: ações `app_brinde` e `app_brinde_salvar` (permissão Configurações),
+    `app_marcas` (quem tem o app e quem tem brinde guardado entre os clientes
+    do dia ou da fila; cada pessoa só recebe o que já vê na agenda) e
+    `finalizar_brinde` (permissão Finalizar): desconto em reais soma com o
+    desconto digitado; adicional que já está na comanda sai de graça; adicional
+    que não está entra como "Nome (brinde do app)", sem cobrança, sem tempo e
+    sem comissão. Comanda de R$ 0 não gasta o brinde em reais. Desfazer ou
+    apagar a comanda devolve o brinde. As funções `ag_x_finalizar` e
+    `ag_x_desfazer` não mudaram.
+  - "Tem o app" = instalou e tem um celular com os avisos ligados. A etiqueta
+    só aparece para números liberados pelo modo do app (com o app desligado,
+    nada aparece).
+  Motivos: `brinde_indisponivel`, `brinde_servico` e `brinde_valor`.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031, 032 e 033 (em 4 partes) em 18/12/2026; 034 (em 4 partes) em 19/12/2026. Função `ag-push` versão 2 (avisos do app do cliente) publicada em 19/12/2026, junto com o site e o painel que têm o app do cliente. O app do cliente começa desligado: ninguém recebe aviso até o dono ligar no painel.
 

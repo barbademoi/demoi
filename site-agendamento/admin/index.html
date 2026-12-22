@@ -147,6 +147,7 @@ main{flex:1;padding:16px 14px 112px;width:100%;max-width:1320px;margin:0 auto}
 .tag.grn{background:#0D3720;color:#76EDA8;border-color:#1E6E41}
 .tag.cin{background:#262122;color:#D1CACC;border-color:#3B3435}
 .tag.amar{background:#3E2D07;color:#FFCC67;border-color:#7A581A}
+.tag.pres{background:#3B1A2B;color:#FFB3D6;border-color:#6E3152}
 .empty{text-align:center;color:var(--txt2);font-size:14px;padding:34px 10px;line-height:1.5}
 .spin{width:32px;height:32px;border-radius:50%;border:3px solid var(--linha2);border-top-color:var(--vermelho);border-right-color:var(--azul);animation:rot .8s linear infinite;margin:40px auto}
 @keyframes rot{to{transform:rotate(360deg)}}
@@ -311,6 +312,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .ev .tag.clube{background:#F4BC4C;color:#2B1D00;border-color:#F4BC4C}
 .ev .tag.site{background:#fff;color:#3438C9;border-color:#fff}
 .ev .tag.amar{background:#F5A524;color:#2A1A00;border-color:#F5A524}
+.ev .tag.pres{background:#fff;color:#A3245F;border-color:#fff}
 .ev .tag.red{background:#fff;color:#C8161E;border-color:#fff}
 .fatr{display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 11px;border-radius:11px;background:#C8161E;border:1px solid #F0464C;color:#fff;font-size:12.5px;line-height:1.4}
 .fatr>svg.i{width:17px;height:17px;flex:0 0 auto}
@@ -722,6 +724,18 @@ ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;l
 .credbx .ct{flex:1;min-width:0}
 .credbx b{display:block;font-size:14.5px;font-weight:900;color:#fff}
 .credbx span{display:block;font-size:12.5px;margin-top:2px;line-height:1.4}
+/* 035: brinde do app na comanda e cartaz com QR code */
+.brdbx{display:flex;align-items:center;gap:11px;margin:12px 0 4px;padding:12px 13px;border-radius:14px;background:#3B1A2B;border:1px solid #C9478F;color:#FFD3E8}
+.brdbx>svg.i{width:22px;height:22px;flex:0 0 auto;color:#FF8CC6}
+.brdbx .ct{flex:1;min-width:0}
+.brdbx b{display:block;font-size:14.5px;font-weight:900;color:#fff}
+.brdbx span{display:block;font-size:12.5px;margin-top:2px;line-height:1.4}
+.chk.brd{margin-top:12px;color:var(--txt);font-weight:700}
+.cartaz{display:block;width:100%;max-width:320px;height:auto;margin:12px auto;border-radius:12px;border:1px solid var(--linha2);box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.aplk{display:flex;align-items:center;gap:8px;margin:10px 0 2px;padding:10px 12px;border-radius:12px;background:var(--surf2);border:1px solid var(--linha2);color:var(--txt2);font-size:13px;word-break:break-all}
+.aplk>svg.i{width:16px;height:16px;flex:0 0 auto}
+.list.brdl .it{cursor:default}
+.list.brdl .it:hover{background:var(--surf);border-color:var(--linha)}
 .chk.rec{color:#FFE1A3;font-weight:700}
 .chk.rec input{accent-color:var(--amar)}
 .recv{color:var(--amar);font-weight:900}
@@ -809,6 +823,7 @@ html.claro .tag.red,html.claro .k-red{background:#FFE4E6;color:#B3121A;border-co
 html.claro .tag.grn,html.claro .k-grn{background:#DDF6E7;color:#0B6B34;border-color:#9BDBB6}
 html.claro .tag.cin,html.claro .k-cin{background:#EFEAEB;color:#4E4547;border-color:#D6CDCF}
 html.claro .tag.amar,html.claro .k-amar{background:#FFF0CF;color:#7A4D00;border-color:#EDC97C}
+html.claro .tag.pres{background:#FFE4F1;color:#A3245F;border-color:#F1A9CC}
 html.claro .k-pink{background:#FFE4F1;color:#A3245F;border-color:#F1A9CC}
 html.claro .k-teal{background:#DDF6F2;color:#0B6B5E;border-color:#8EDCCF}
 /* dentro das comandas coloridas as etiquetas ficam iguais ao tema escuro */
@@ -816,6 +831,7 @@ html.claro .ev .tag,html.claro .ev .tag.cin{background:#F3EEEF;color:#1F1A1B;bor
 html.claro .ev .tag.clube{background:#F4BC4C;color:#2B1D00;border-color:#F4BC4C}
 html.claro .ev .tag.site{background:#fff;color:#3438C9;border-color:#fff}
 html.claro .ev .tag.amar{background:#F5A524;color:#2A1A00;border-color:#F5A524}
+html.claro .ev .tag.pres{background:#fff;color:#A3245F;border-color:#fff}
 html.claro .ev .tag.red{background:#fff;color:#C8161E;border-color:#fff}
 html.claro .tag.red.forte{background:#C8161E;color:#fff;border-color:#C8161E}
 html.claro .ev .tag.red.forte{background:#fff;color:#B00E15;border-color:#fff}
@@ -874,6 +890,9 @@ html.claro .arec,html.claro .rcsum{background:#FFF3D6;border-color:#E7A93A;color
 html.claro .arec b,html.claro .rcsum b{color:#3D2700}
 html.claro .credbx,html.claro .rcsum.cred{background:#E3F7EB;border-color:#5CC98B;color:#0B5A2E}
 html.claro .credbx b,html.claro .rcsum.cred b{color:#063D1F}
+html.claro .brdbx{background:#FFE4F1;border-color:#E58BBB;color:#7A1B48}
+html.claro .brdbx b{color:#5A1034}
+html.claro .brdbx>svg.i{color:#A3245F}
 html.claro .impbx{background:#ECEDFF;border-color:#A8ABF5;color:#262A8C}
 html.claro .impbx b{color:#151862}
 html.claro .chk.rec{color:#7A4D00}
@@ -923,6 +942,15 @@ html.claro .rcobs{color:#7A6000}
 <div id="toasts"></div>
 
 <script>
+/*! QR Code Generator for JavaScript (qrcode-generator 1.4.4)
+    Copyright (c) 2009 Kazuhiko Arase
+    URL: http://www.d-project.com/
+    Licensed under the MIT license: http://www.opensource.org/licenses/mit-license.php
+    The word 'QR Code' is registered trademark of DENSO WAVE INCORPORATED
+    http://www.denso-wave.com/qrcode/faqpatent-e.html */
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
+</script>
+<script>
 'use strict';
 const SB='https://pibuakgjfphxlhvcilwv.supabase.co';
 const KEY='sb_publishable_6SYgpx-XNvLlausdgI_oow_L5y2of-E';
@@ -959,6 +987,7 @@ const dowOf=s=>pd(s).getDay();
 function hojeSP(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date()); }catch(e){ return iso(new Date()); } }
 function agoraSPmin(){ try{ const p=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':'); return (+p[0])*60+(+p[1]); }catch(e){ const d=new Date(); return d.getHours()*60+d.getMinutes(); } }
 const ICO={
+ gift:'<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
  up:'<polyline points="18 15 12 9 6 15"/>',
  foto:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
  dn:'<polyline points="6 9 12 15 18 9"/>',
@@ -1183,6 +1212,9 @@ const MOT={
   promo_muitas:'No máximo 20 promoções. Apague uma que não usa mais.',
   promo_ativo:'Escolha se a promoção fica ligada.',
   teste_vazio:'Cadastre pelo menos um número de teste antes de escolher "Só teste".',
+  brinde_indisponivel:'O brinde do app deste cliente não está mais disponível. Desmarque "Usar o brinde do app" e confirme de novo.',
+  brinde_servico:'Escolha o adicional do brinde (um serviço ativo, que não seja do clube).',
+  brinde_valor:'O brinde em reais precisa ser de pelo menos R$ 1,00.',
   app_hora:'Escolha um horário entre 08:00 e 20:30.',
   app_titulo:'Escreva o título do aviso.',
   app_titulo_longo:'O título pode ter no máximo 65 letras.',
@@ -1447,10 +1479,12 @@ async function carregarDia(){
   $('#dPick').onchange=e=>{ if(e.target.value){ AG.data=e.target.value; carregarDia(); } };
   desenharChips();
   $('#agCols').innerHTML=spin;
-  const [r,w]=await Promise.all([adm('dia',{data}),adm('wa_dia',{data})]);   // wa_dia: quem confirmou ou pediu algo pelo WhatsApp
+  // wa_dia: quem confirmou ou pediu algo pelo WhatsApp; app_marcas: quem tem o app e quem tem brinde guardado
+  const [r,w,ap]=await Promise.all([adm('dia',{data}),adm('wa_dia',{data}),adm('app_marcas',{data})]);
   if(data!==AG.data||rotaAtual!=='agenda') return;
   if(!r.ok){ $('#agCols').innerHTML=vazio(esc(msg(r))); return; }
   AG.wa=(w&&w.ok&&w.itens)||{};
+  AG.app={chaves:(ap&&ap.ok&&ap.chaves)||{},usados:(ap&&ap.ok&&ap.usados)||{}};
   (r.agendamentos||[]).forEach(a=>{ if(!a.data) a.data=r.data||data; });
   AG.dia=r; desenharAgenda();
 }
@@ -1552,11 +1586,17 @@ function tagWa(a){   // resposta do cliente pelo WhatsApp automático
   if(w.pedido==='cancelar') return '<span class="tag red">'+ico('wa')+'Pediu p/ desmarcar</span>';
   return w.confirmou?'<span class="tag grn">'+ico('check')+'Confirmou</span>':'';
 }
+// 035: app do cliente na agenda (quem tem o app com os avisos ligados e quem tem brinde guardado)
+const appDe=a=>(a&&!a.imp&&a.cliente_chave&&AG.app&&AG.app.chaves[a.cliente_chave])||null;
+const brindeDe=a=>{ const m=appDe(a); return m&&m.brinde&&a.status==='confirmado'?m.brinde:null; };
+const brindeUsado=a=>(a&&AG.app&&AG.app.usados[a.id])||null;
+function tagApp(a){ const m=appDe(a); return m&&('app' in m)?(m.app?'<span class="tag grn">'+ico('cel')+'Tem o app</span>':'<span class="tag cin">Sem app</span>'):''; }
 function evHTML(a){
   const cls={confirmado:'conf',concluido:'concl',nao_compareceu:'falta',cancelado:'canc'}[a.status]||'conf';
   const tags=(a.is_clube?'<span class="tag clube">'+ico('star')+'Clube</span>':'')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+
     (a.imp?'<span class="tag cin">Agenda Serviço</span>':'')+(a.origem==='site'?'<span class="tag site">Site</span>':'')+(a.status==='nao_compareceu'?'<span class="tag amar">Faltou</span>':'')+(a.status==='cancelado'?'<span class="tag red">Cancelado</span>':'')+
-    tagCob(a)+tagWa(a)+(a.status==='confirmado'&&pagOnline(a)>0?'<span class="tag grn">'+ico('card')+'Pago online</span>':'');
+    tagCob(a)+tagWa(a)+(a.status==='confirmado'&&pagOnline(a)>0?'<span class="tag grn">'+ico('card')+'Pago online</span>':'')+
+    (brindeDe(a)?'<span class="tag pres">'+ico('gift')+'Brinde</span>':'');
   const p=precoAg(a), ob=String(a.obs||'').trim();   // observação: ícone amarelo antes do nome e o começo do texto
   return '<div class="ev '+cls+(a.is_clube?' clb':'')+(agVenc(a)?' venc':'')+(a.origem==='site'?' site':'')+'" data-ag="'+a.id+'"><div class="hr">'+a.inicio+'<small>'+a.fim+'</small></div><div class="mn"><div class="nm">'+
     (ob?'<span class="obsi" role="img" aria-label="Tem observação" title="Tem observação">'+ico('nota')+'</span>':'')+esc(a.cliente_nome)+'</div>'+
@@ -1908,9 +1948,10 @@ async function desfazerCancel(ids){
 function abrirAg(a){
   if(!a) return;
   const svs=a.servicos||[], aberta=a.status==='confirmado', ob=String(a.obs||'').trim();
-  let h='<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px">'+STL[a.status]+(a.is_clube?'<span class="tag clube">Clube</span>':'')+(a.imp?'<span class="tag cin">Agenda Serviço</span>':a.origem==='site'?'<span class="tag site">Pelo site</span>':'<span class="tag cin">Pelo painel</span>')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+'</div>'+
+  let h='<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px">'+STL[a.status]+(a.is_clube?'<span class="tag clube">Clube</span>':'')+(a.imp?'<span class="tag cin">Agenda Serviço</span>':a.origem==='site'?'<span class="tag site">Pelo site</span>':'<span class="tag cin">Pelo painel</span>')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+tagApp(a)+'</div>'+
     // mensalidade do clube em aberto (plano vencido fica grande) logo no topo da comanda
     (cobPend(a)? avisoCob(a) : a.is_clube&&!a.assinante&&a.status==='confirmado'? '<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>' : '')+
+    (brindeDe(a)?'<div class="brdbx" id="agBrd">'+ico('gift')+'<div class="ct"><b>Brinde do app: '+esc(brindeDe(a).texto)+'</b><span>Vale até '+ddmm(brindeDe(a).expira_em)+'. Entra na comanda ao finalizar o atendimento.</span></div></div>':'')+
     '<div class="agcli"><div class="mn"><div class="nmx">'+esc(a.cliente_nome)+'</div><div class="muted">'+(a.imp?'Sem telefone (veio do Agenda Serviço)':esc(mask(a.cliente_telefone)))+'</div></div>'+
       (aberta?'<button class="btn sm sec" data-a="cli" title="Alterar nome e WhatsApp">'+ico('pen')+'Editar</button>':'')+'</div>'+
     '<div class="ctags" id="agHist"></div>'+
@@ -1924,6 +1965,7 @@ function abrirAg(a){
     h+='<h4>Serviço realizado</h4>'+svs.map((s,i)=>'<div class="kv"><span>'+(i+1)+' - '+esc(s.nome)+'</span><span>'+brl(s.valor_final!=null?s.valor_final:s.preco)+'</span></div>').join('')+
       (a.produtos||[]).map(p=>'<div class="kv"><span>'+p.qtd+'x '+esc(p.nome)+(p.barbearia?' <small class="muted">· venda da barbearia</small>':(p.barbeiro_id&&p.barbeiro_id!==a.barbeiro_id?' <small class="muted">· ofereceu: '+esc(bnome(barb(p.barbeiro_id)))+'</small>':''))+'</span><span>'+brl(p.total)+'</span></div>').join('')+
       (Number(a.desconto)>0?'<div class="kv"><span>Desconto</span><span>− '+brl(a.desconto)+'</span></div>':'')+
+      (brindeUsado(a)?'<div class="kv" id="agBrdU"><span>Brinde do app</span><span>'+esc(brindeUsado(a).texto)+'</span></div>':'')+
       '<h4>Pagamento</h4>'+((a.pagamentos||[]).map(p=>'<div class="kv"><span>'+esc(p.forma_nome)+(p.online?' <span class="tag grn">online</span>':'')+'</span><span>'+brl(p.valor)+'</span></div>').join('')+
         (Number(a.credito_usado)>0?'<div class="kv"><span>Crédito do cliente</span><span>'+brl(a.credito_usado)+'</span></div>':'')||
         (Number(a.a_receber)>0?'':'<div class="hint">Sem cobrança.</div>'))+
@@ -2179,7 +2221,8 @@ function checkout(a){
   const st={sv:(a.servicos||[]).map(s=>({servico_id:s.servico_id,nome:s.nome,preco:Number(s.preco||0),clube:!!s.is_clube})),pr:[],desc:0,pg:[]};
   const onl=(a.pagamentos||[]).filter(p=>p.online), vOn=pagOnline(a);   // pago online: já entrou, fica travado
   const crU=Number(a.credito_usado)||0, crD=Number(a.credito_disp)||0;   // crédito do cliente: já separado no horário + o que ainda tem aberto
-  st.cred=true; st.rec=false;
+  const bd=brindeDe(a);   // 035: brinde do app guardado para este cliente (entra marcado; o servidor confere de novo)
+  st.cred=true; st.rec=false; st.brd=!!bd;
   const vendOpts=v=>barbAtivos().concat(D.barbeiros.filter(x=>x.id===a.barbeiro_id&&!x.ativo)).map(x=>'<option value="b:'+x.id+'"'+(v==='b:'+x.id?' selected':'')+'>'+esc(bnome(x))+(x.id===a.barbeiro_id?' (atendeu)':'')+'</option>').join('')+
     '<option value="casa"'+(v==='casa'?' selected':'')+'>Barbearia (sem comissão)</option>';
   const m=modal('Finalizar atendimento',
@@ -2189,6 +2232,7 @@ function checkout(a){
     '<label class="lbl">Produtos</label><div id="cPr"></div><select class="inp sm" id="cAddPr" style="margin-top:8px"><option value="">'+(D.produtos.some(p=>p.ativo)?'+ adicionar produto':'(nenhum produto cadastrado)')+'</option>'+
       D.produtos.filter(p=>p.ativo).map(p=>'<option value="'+p.id+'">'+esc(p.nome)+' · '+brl(pPrecoM(p,membro))+(p.estoque!=null?' · estoque '+p.estoque:'')+'</option>').join('')+'</select>'+
     '<div class="row2"><div><label class="lbl">Desconto (R$)</label><input class="inp" id="cDesc" inputmode="decimal" placeholder="0,00"></div><div><label class="lbl">Subtotal</label><div class="inp" id="cSub" style="color:var(--txt2)">—</div></div></div>'+
+    (bd?'<label class="chk brd"><input type="checkbox" id="cBrd" checked> Usar o brinde do app: '+esc(bd.texto)+'</label><div class="hint" id="cBrdH"></div>':'')+
     '<div class="tot"><span>Total</span><span id="cTot"></span></div>'+
     '<label class="lbl">Pagamento</label>'+(vOn>0?onl.map(p=>'<div class="svl"><div class="nm">'+esc(p.forma_nome)+'<small>Pago online · já recebido</small></div><b>'+brl(p.valor)+'</b></div>').join(''):'')+
       (crU>0||crD>0?'<div class="svl"><div class="nm">Crédito do cliente<small id="cCrS"></small></div><b id="cCrV"></b></div>'+(crD>0?'<label class="chk" style="margin-top:4px"><input type="checkbox" id="cCr" checked> Usar o crédito que ele tem ('+brl(crD)+')</label>':''):'')+
@@ -2197,7 +2241,15 @@ function checkout(a){
     '<label class="lbl">Observação</label><input class="inp" id="cObs" placeholder="opcional" value="'+esc(a.obs||'')+'">'+
     '<div class="err" id="cErr"></div><div class="acts"><button class="btn grn w" id="cOk">'+ico('check')+'Confirmar</button></div>');
   const E=s=>$(s,m.el);
-  const total=()=>{ const sub=st.sv.reduce((t,s)=>t+(s.clube?0:num(s.preco)),0)+st.pr.reduce((t,p)=>t+num(p.qtd)*num(p.preco),0); return {sub:r2(sub),tot:r2(Math.max(0,sub-Math.min(st.desc,sub)))}; };
+  // brinde: desconto em reais, ou o preço do adicional se ele já está na comanda (se não está, entra de graça ao salvar)
+  const brdSv=()=>bd&&bd.tipo==='servico'?st.sv.find(x=>x.servico_id===bd.servico_id&&!x.clube&&num(x.preco)>0):null;
+  const bonus=()=>{ if(!bd||!st.brd) return 0; if(bd.tipo==='valor') return num(bd.valor); const s=brdSv(); return s?r2(s.preco):0; };
+  const total=()=>{ const sub=st.sv.reduce((t,s)=>t+(s.clube?0:num(s.preco)),0)+st.pr.reduce((t,p)=>t+num(p.qtd)*num(p.preco),0), dm=Math.min(st.desc,sub), dt=Math.min(st.desc+bonus(),sub);
+    return {sub:r2(sub),tot:r2(Math.max(0,sub-dt)),bon:r2(dt-dm)}; };
+  const brdHint=()=>{ if(!bd) return; const {bon}=total();
+    E('#cBrdH').textContent=!st.brd?'O brinde fica guardado (vale até '+ddmm(bd.expira_em)+').':
+      bd.tipo==='servico'&&!brdSv()?'Entra na comanda como "'+bd.nome+' (brinde do app)", sem cobrança.':
+      bon>0?'Desconto de '+brl(bon)+' nesta comanda.':'Não há o que descontar nesta comanda: o brinde continua guardado.'; };
   function desenhar(){
     E('#cSv').innerHTML=st.sv.length?st.sv.map((s,i)=>'<div class="svl"><div class="nm">'+esc(s.nome)+(s.clube?'<small>Clube · sem cobrança</small>':'')+(s.dm?'<small>Membro −'+vbr(s.dm)+'%</small>':'')+'</div>'+
       (s.clube?'<b>R$ 0,00</b>':'<input class="inp sm" data-sp="'+i+'" inputmode="decimal" value="'+vbr(r2(s.preco).toFixed(2))+'">')+
@@ -2225,10 +2277,10 @@ function checkout(a){
   const credApl=()=>{ const {tot}=total(); return r2(Math.min(crU+(st.cred?crD:0),Math.max(0,tot-vOn))); };
   function falta(){ const {tot}=total(); const pago=r2(st.pg.reduce((t,p)=>t+num(p.valor),0)); const cr=credApl(); const d=r2(tot-vOn-cr-pago);
     if(E('#cCrV')){ E('#cCrV').textContent=brl(cr); E('#cCrS').textContent=cr>0?'entra no pagamento':'não precisa usar'; }
-    E('#cFalta').innerHTML=tot===0&&vOn===0?'Sem cobrança (clube).':vOn>tot+0.009?'<span style="color:var(--vermelho-hi)">O cliente pagou online '+brl(vOn-tot)+' a mais que o total.</span>':
+    E('#cFalta').innerHTML=tot===0&&vOn===0?(total().bon>0?'Sem cobrança (brinde do app).':'Sem cobrança (clube).'):vOn>tot+0.009?'<span style="color:var(--vermelho-hi)">O cliente pagou online '+brl(vOn-tot)+' a mais que o total.</span>':
       (Math.abs(d)<0.01?'<span style="color:var(--ok-hi)">Pagamento confere.</span>':(d>0?(st.rec?'<b class="recv">Fica a receber: '+brl(d)+'</b>':'Falta '+brl(d)):'Sobrando '+brl(-d))); }
   function calc(){
-    const {sub,tot}=total(); E('#cSub').textContent=brl(sub); E('#cTot').textContent=brl(tot);
+    const {sub,tot}=total(); E('#cSub').textContent=brl(sub); E('#cTot').textContent=brl(tot); brdHint();
     const resto=r2(Math.max(0,tot-vOn-credApl()));
     if(!st.rec){
       if(resto>0&&!st.pg.length) st.pg=[{forma_id:(formas.find(f=>/pix/i.test(f.nome)&&!/infinitepay/i.test(f.nome))||formas[0]||{}).id,valor:resto}];
@@ -2240,6 +2292,7 @@ function checkout(a){
   E('#cAddSv').onchange=e=>{ const s=serv(e.target.value); if(s){ st.sv.push({servico_id:s.id,nome:s.nome,preco:sPrecoP(b,s,membro,a.data,a.inicio),clube:!!s.is_clube,dm:membro&&!s.is_clube?pctM(s):0}); desenhar(); } e.target.value=''; };
   E('#cAddPr').onchange=e=>{ const p=D.produtos.find(x=>x.id===e.target.value); if(p){ const ex=st.pr.find(x=>x.produto_id===p.id); if(ex) ex.qtd++; else st.pr.push({produto_id:p.id,nome:p.nome,preco:pPrecoM(p,membro),qtd:1,dm:membro?pctM(p):0,vend:'b:'+a.barbeiro_id}); desenhar(); } e.target.value=''; };
   if(E('#cCr')) E('#cCr').onchange=e=>{ st.cred=e.target.checked; calc(); };
+  if(E('#cBrd')) E('#cBrd').onchange=e=>{ st.brd=e.target.checked; calc(); };
   E('#cRec').onchange=e=>{ st.rec=e.target.checked; if(st.rec) st.pg=[]; calc(); };
   E('#cDesc').oninput=e=>{ st.desc=Math.max(0,num(e.target.value)); calc(); };
   E('#cAddPg').onclick=()=>{ const {tot}=total(); const pago=st.pg.reduce((t,p)=>t+num(p.valor),0); const outra=formas.find(f=>!st.pg.some(p=>p.forma_id===f.id))||formas[0];
@@ -2254,11 +2307,11 @@ function checkout(a){
     if(pend<-0.009||(pend>0.009&&!st.rec)){ E('#cErr').textContent=MOT.pagamento_diferente+' Total '+brl(tot)+', pagamentos '+brl(r2(pago+vOn+cr))+'.'+(pend>0.009?' Se ele vai pagar depois, marque "Cliente vai pagar depois".':''); return; }
     if(st.pg.some(p=>num(p.valor)<=0)){ E('#cErr').textContent='Tire a forma de pagamento com valor zero (ou coloque o valor).'; return; }
     const btn=E('#cOk'); ocupado(btn,true,'Salvando…');
-    const r=await adm('finalizar',{id:a.id,servicos:st.sv.map(s=>({servico_id:s.servico_id,nome:s.nome,preco:s.clube?0:r2(s.preco)})),
+    const r=await adm(bd&&st.brd?'finalizar_brinde':'finalizar',{id:a.id,servicos:st.sv.map(s=>({servico_id:s.servico_id,nome:s.nome,preco:s.clube?0:r2(s.preco)})),
       produtos:st.pr.map(p=>({produto_id:p.produto_id,qtd:p.qtd,preco_unit:p.preco,vendedor:p.vend==='casa'?'barbearia':'profissional',vendedor_id:p.vend&&p.vend!=='casa'?p.vend.slice(2):null})),
       desconto:r2(st.desc),pagamentos:st.pg.map(p=>({forma_id:p.forma_id,valor:r2(p.valor)})),obs:E('#cObs').value.trim(),usar_credito:st.cred,a_receber:st.rec});
     ocupado(btn,false);
-    if(r.ok){ toast('Atendimento finalizado: '+brl(r.total)+(Number(r.credito)>0?' · crédito usado '+brl(r.credito):'')+(Number(r.a_receber)>0?' · a receber '+brl(r.a_receber):'')+'.','ok'); m.fechar(); if(st.pr.length) carregarDados(); if(rotaAtual==='agenda') carregarDia(); }
+    if(r.ok){ toast('Atendimento finalizado: '+brl(r.total)+(Number(r.credito)>0?' · crédito usado '+brl(r.credito):'')+(Number(r.a_receber)>0?' · a receber '+brl(r.a_receber):'')+(r.brinde?' · brinde do app usado':'')+'.','ok'); m.fechar(); if(st.pr.length) carregarDados(); if(rotaAtual==='agenda') carregarDia(); }
     else E('#cErr').textContent=msg(r);
   };
 }
@@ -2472,12 +2525,13 @@ VIEWS.fila=async function(){
   $('#main').innerHTML='<div class="bar"><div class="seg"><button data-v="0" class="'+(FI.todos?'':'on')+'">Em aberto</button><button data-v="1" class="'+(FI.todos?'on':'')+'">Últimos 30 dias</button></div>'+
     '<span class="muted small grow">'+(D.config.fila_ativa?'Fila ligada no site.':'Fila DESLIGADA no site (ligue em Configurações).')+'</span></div><div id="fL">'+spin+'</div>';
   $$('.seg button',$('#main')).forEach(b=>b.onclick=()=>{ FI.todos=b.dataset.v==='1'; VIEWS.fila(); });
-  const r=await adm('fila',{todos:FI.todos});
+  const [r,ap]=await Promise.all([adm('fila',{todos:FI.todos}),adm('app_marcas',{fila:true})]);   // app_marcas: quem da fila tem o app
+  const temApp=(ap&&ap.ok&&ap.chaves)||{};
   if(rotaAtual!=='fila'||!$('#fL')) return;
   if(!r.ok){ $('#fL').innerHTML=vazio(esc(msg(r))); return; }
   if(!r.itens.length){ $('#fL').innerHTML=vazio('Ninguém na fila de espera agora.'); return; }
   const ST={aguardando:'<span class="tag amar">Aguardando</span>',chamado:'<span class="tag site">Chamado</span>',resolvido:'<span class="tag grn">Resolvido</span>',removido:'<span class="tag cin">Removido</span>'};
-  $('#fL').innerHTML='<div class="list">'+r.itens.map(f=>'<div class="it" data-f="'+f.id+'"><div class="mn"><div class="t1">'+esc(f.cliente_nome||'—')+' '+(f.assinante?'<span class="tag clube">Clube</span>':'')+'</div>'+
+  $('#fL').innerHTML='<div class="list">'+r.itens.map(f=>'<div class="it" data-f="'+f.id+'"><div class="mn"><div class="t1">'+esc(f.cliente_nome||'—')+' '+(f.assinante?'<span class="tag clube">Clube</span>':'')+(f.cliente_chave&&temApp[f.cliente_chave]&&temApp[f.cliente_chave].app?'<span class="tag grn">'+ico('cel')+'Tem o app</span>':'')+'</div>'+
     '<div class="t2">'+(f.data?'Quer: '+DOWS[dowOf(f.data)]+' '+ddmm(f.data):'Qualquer dia')+(f.horario?' · '+esc(f.horario):'')+' · '+esc(f.barbeiro||'sem preferência de profissional')+' · '+esc(f.servico_nome||'—')+'<br>'+esc(mask(f.cliente_telefone))+' · entrou '+new Date(f.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</div></div>'+(ST[f.status]||'')+'</div>').join('')+'</div>';
   $$('#fL [data-f]').forEach(el=>el.onclick=()=>abrirFila(r.itens.find(f=>f.id===el.dataset.f)));
 };
@@ -4727,7 +4781,7 @@ function waAjustes(){
 /* =====================================================================
    APP DO CLIENTE: atalho no celular e avisos pelo navegador (034)
    ===================================================================== */
-const APC={aba:'inicio',r:null,seq:0,prev:0,tmr:null,rasc:null,ntRasc:null};   // ntRasc: números de teste digitados e ainda não salvos
+const APC={aba:'inicio',r:null,b:null,seq:0,prev:0,tmr:null,rasc:null,ntRasc:null,bRasc:null,cartaz:'escuro'};   // ntRasc: números de teste digitados e ainda não salvos
 const APC_MODO={
   desligado:['Desligado','cin','Ninguém recebe avisos no celular e o site não mostra o convite para instalar.',''],
   teste:['Ligado só para teste','amar','Só os números de teste veem o convite e recebem os avisos, depois de entrar em Meus horários. Os clientes não veem nada.',' tst'],
@@ -4740,25 +4794,25 @@ const apcDias=(lista,atual,zero,suf)=>{ atual=+atual||0; const l=lista.includes(
 
 VIEWS.appcli=function(){
   topBtn(ico('ref'),()=>apcCarregar());
-  const abas=[['inicio','Início'],['avisos','Avisos automáticos']];
+  const abas=[['inicio','Início'],['avisos','Avisos automáticos'],['brinde','Brinde'],['divulgar','Divulgar']];
   if(souDono()) abas.push(['enviar','Enviar aviso']);
   if(!abas.some(a=>a[0]===APC.aba)) APC.aba='inicio';
   $('#main').innerHTML='<div class="bar cbtabs"><div class="seg" id="apcTabs">'+
     abas.map(([k,t])=>'<button data-k="'+k+'"'+(APC.aba===k?' class="on"':'')+'>'+t+'</button>').join('')+
     '</div></div><div id="apcBody">'+spin+'</div>';
   $$('#apcTabs [data-k]').forEach(b=>b.onclick=()=>apcAba(b.dataset.k));
-  APC.ntRasc=null;
+  APC.ntRasc=null; APC.bRasc=null;
   apcCarregar();
 };
 function apcAba(k){ APC.aba=k; $$('#apcTabs button').forEach(x=>x.classList.toggle('on',x.dataset.k===k)); apcDesenhar(); window.scrollTo(0,0); }
 async function apcCarregar(){
   const seq=++APC.seq;
-  const r=await adm('app',{});
+  const [r,b]=await Promise.all([adm('app',{}),adm('app_brinde',{})]);   // app_brinde: brinde, cartaz e instalações (035)
   if(seq!==APC.seq||rotaAtual!=='appcli'||!$('#apcBody')) return;
   if(!r.ok){ $('#apcBody').innerHTML=vazio(r.motivo==='acao'?'O app do cliente ainda não foi instalado no banco.':esc(msg(r))); return; }
-  APC.r=r; apcDesenhar();
+  APC.r=r; APC.b=(b&&b.ok)?b:null; apcDesenhar();
 }
-function apcDesenhar(){ if(!APC.r||!$('#apcBody')) return; ({inicio:apcInicio,avisos:apcAvisos,enviar:apcEnviar}[APC.aba]||apcInicio)(); }
+function apcDesenhar(){ if(!APC.r||!$('#apcBody')) return; ({inicio:apcInicio,avisos:apcAvisos,brinde:apcBrinde,divulgar:apcDivulgar,enviar:apcEnviar}[APC.aba]||apcInicio)(); }
 async function apcSalvar(d,okTxt,btn){
   if(btn) ocupado(btn,true,'Salvando…');
   const r=await adm('app_salvar',d);
@@ -4836,6 +4890,142 @@ function apcInicio(){
     if(!t.length&&c.modo==='teste'){ E('#apcTE').textContent=MOT.teste_vazio; return; }
     apcSalvar({teste_telefones:t},'Números de teste salvos.',E('#apcTOk')); };
 }
+
+/* ---------- brinde de boas-vindas (035) ---------- */
+const apcKpi=(t,v,s)=>'<div class="kpi"><div class="k">'+t+'</div><div class="v">'+(v==null?0:v)+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';
+const apcDia=x=>{ try{ return new Date(x).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'}); }catch(e){ return ''; } };
+function apcOff(){ const m=(APC.r.config||{}).modo;
+  return m==='desligado'?'<div class="alerta">'+ico('alerta')+'<div class="tx"><b>App do cliente desligado</b><span>Os clientes só veem isso depois que você ligar o app no Início.</span></div></div>':
+    m==='teste'?'<div class="hint warn" style="margin:0 2px 10px">App ligado só para teste: só os números de teste veem o convite e ganham o brinde.</div>':''; }
+async function apcBrSalvar(d,okTxt,btn){
+  if(btn) ocupado(btn,true,'Salvando…');
+  const r=await adm('app_brinde_salvar',d);
+  if(btn) ocupado(btn,false);
+  if(r.ok){ APC.b=r; if(d&&('brinde_ativo' in d)) APC.bRasc=null; if(okTxt) toast(okTxt,'ok'); } else toast(msg(r),'er');
+  if(rotaAtual==='appcli') apcDesenhar();
+  return r;
+}
+function apcBrinde(){
+  const body=$('#apcBody'), B=APC.b;
+  if(!B){ body.innerHTML=vazio('O brinde do app ainda não foi instalado no banco.'); return; }
+  const c=B.config||{}, k=B.brindes||{}, PZ=[7,15,30,60,90];
+  const f=APC.bRasc||{on:!!c.brinde_ativo,tipo:c.brinde_tipo==='valor'?'valor':'servico',sv:c.brinde_servico_id||'',val:Number(c.brinde_valor)||0,dias:+c.brinde_validade_dias||30};
+  const svs=D.servicos.filter(s=>(s.ativo&&!s.is_clube)||s.id===f.sv), ord=svs.filter(s=>s.is_adicional).concat(svs.filter(s=>!s.is_adicional));
+  const ST={disponivel:'<span class="tag pres">Guardado</span>',usado:'<span class="tag grn">Usado</span>',vencido:'<span class="tag cin">Venceu</span>'};
+  body.innerHTML=apcOff()+
+    '<div class="card"><h3>Brinde de boas-vindas <span class="tag '+(c.brinde_ativo?'grn">Ligado':'cin">Desligado')+'</span></h3>'+
+      '<label class="chk"><input type="checkbox" id="abOn"'+(f.on?' checked':'')+'> Dar um brinde para quem instalar o app e ativar os avisos</label>'+
+      '<div class="waqr"><div class="lbl">O brinde é</div><div class="seg" id="abTipo">'+
+        [['servico','Um adicional grátis'],['valor','Desconto em reais']].map(([t,l])=>'<button type="button" data-t="'+t+'"'+(f.tipo===t?' class="on"':'')+'>'+l+'</button>').join('')+'</div></div>'+
+      (f.tipo==='servico'?
+        '<label class="lbl" for="abSv">Qual adicional</label><select class="inp" id="abSv"><option value="">Escolha…</option>'+
+          ord.map(s=>'<option value="'+s.id+'"'+(s.id===f.sv?' selected':'')+'>'+esc(s.nome)+' · '+brl(s.preco)+(s.ativo&&!s.is_clube?'':' (não pode ser brinde)')+'</option>').join('')+'</select>':
+        '<label class="lbl" for="abVal">Valor do desconto (R$)</label><input class="inp" id="abVal" inputmode="decimal" placeholder="10,00" value="'+(f.val?vbr(r2(f.val).toFixed(2)):'')+'">')+
+      '<label class="lbl" for="abDias">Prazo para o cliente usar</label><select class="inp" id="abDias">'+
+        (PZ.includes(f.dias)?PZ:PZ.concat([f.dias]).sort((a,b)=>a-b)).map(n=>'<option value="'+n+'"'+(n===f.dias?' selected':'')+'>'+n+' dias</option>').join('')+'</select>'+
+      (B.oferta?'<div class="hint" id="abOf">No site aparece: <b>Instale o app e ganhe '+esc(B.oferta)+'</b>.</div>':'')+
+      '<div class="hint">Cada cliente ganha uma vez só, quando abre o app instalado com os avisos ligados. O brinde aparece na comanda dele e entra ao finalizar o atendimento. Não gera comissão.</div>'+
+      '<div class="hint warn" id="abNs"'+(APC.bRasc?'':' hidden')+'>Alterações ainda não salvas: toque em Salvar brinde.</div>'+
+      '<div class="err" id="abE"></div><div class="acts"><button class="btn" id="abOk">Salvar brinde</button></div></div>'+
+    '<div class="kpis">'+apcKpi('Ganharam',k.ganhos)+apcKpi('Já usaram',k.usados)+apcKpi('Guardados',k.disponiveis)+apcKpi('Venceram',k.vencidos)+apcKpi('Valor dado',brl(k.valor_usado||0))+'</div>'+
+    '<div class="card"><h3>Últimos brindes</h3>'+((B.ultimos||[]).length?'<div class="list brdl">'+B.ultimos.map(u=>'<div class="it"><div class="mn"><div class="t1">'+esc(u.cliente)+'</div>'+
+      '<div class="t2">'+esc(u.texto)+' · ganhou em '+apcDia(u.ganho_em)+(u.status==='usado'?' · usou em '+apcDia(u.usado_em)+(Number(u.usado_valor)>0?' ('+brl(u.usado_valor)+')':''):' · vale até '+ddmm(u.expira_em))+'</div></div>'+(ST[u.status]||'')+'</div>').join('')+'</div>':
+      '<div class="hint">Ninguém ganhou o brinde ainda.</div>')+'</div>';
+  const E=x=>$(x,body);
+  const ler=()=>({on:E('#abOn').checked,tipo:f.tipo,sv:E('#abSv')?E('#abSv').value:f.sv,val:E('#abVal')?num(E('#abVal').value):f.val,dias:+E('#abDias').value||30});
+  const mudou=()=>{ APC.bRasc=ler(); E('#abNs').hidden=false; };
+  E('#abOn').onchange=mudou; E('#abDias').onchange=mudou;
+  if(E('#abSv')) E('#abSv').onchange=mudou;
+  if(E('#abVal')) E('#abVal').oninput=mudou;
+  $$('#abTipo [data-t]',body).forEach(b=>b.onclick=()=>{ if(b.dataset.t===f.tipo) return; const g=ler(); g.tipo=b.dataset.t; APC.bRasc=g; apcBrinde(); });
+  E('#abOk').onclick=()=>{ const g=ler(), er=E('#abE'); er.textContent='';
+    if(g.on&&g.tipo==='servico'&&!g.sv){ er.textContent=MOT.brinde_servico; return; }
+    if(g.on&&g.tipo==='valor'&&!(g.val>=1)){ er.textContent=MOT.brinde_valor; return; }
+    if(g.val>500){ er.textContent='O brinde em reais pode ser de no máximo R$ 500,00.'; return; }
+    apcBrSalvar({brinde_ativo:g.on,brinde_tipo:g.tipo,brinde_servico_id:g.sv||null,brinde_valor:r2(g.val||0).toFixed(2),brinde_validade_dias:String(g.dias)},
+      g.on?'Brinde ligado.':'Brinde salvo (desligado).',E('#abOk')); };
+}
+
+/* ---------- divulgar: cartaz com QR code e instalações (035) ---------- */
+function apcDivulgar(){
+  const body=$('#apcBody'), B=APC.b;
+  if(!B){ body.innerHTML=vazio('Essa parte do app ainda não foi instalada no banco.'); return; }
+  const c=B.config||{}, n=B.instalacoes||{}, pp=B.por_profissional||[], url=SITE_URL+'/?app=1';
+  body.innerHTML=apcOff()+
+    '<div class="card"><h3>Cartaz com QR code</h3>'+
+      '<div class="hint">Para o espelho e o balcão. O cliente aponta a câmera do celular e o site já abre no convite para instalar o app'+(B.oferta?', com o brinde':'')+'.</div>'+
+      '<div class="waqr"><div class="seg" id="adTema">'+[['escuro','Escuro'],['claro','Claro']].map(([t,l])=>'<button type="button" data-t="'+t+'"'+(APC.cartaz===t?' class="on"':'')+'>'+l+'</button>').join('')+'</div></div>'+
+      '<canvas class="cartaz" id="adCv" width="1240" height="1754" role="img" aria-label="Cartaz com o QR code do app"></canvas>'+
+      '<div class="acts"><button class="btn" id="adPrint">'+ico('print')+'Imprimir</button><button class="btn sec" id="adDown">'+ico('down')+'Baixar imagem</button><button class="btn sec" id="adCopy">'+ico('copy')+'Copiar link</button></div>'+
+      '<div class="aplk">'+ico('link')+'<span id="adUrl">'+esc(url)+'</span></div></div>'+
+    '<div class="kpis">'+apcKpi('Instalaram este mês',n.mes)+apcKpi('Mês passado',n.mes_passado)+apcKpi('Total',n.total)+'</div>'+
+    '<div class="card"><h3>Instalações por profissional</h3><div id="adPP">'+
+      (pp.length?pp.map(p=>'<div class="kv"><span>'+esc(p.barbeiro_id?(p.nome||'Profissional'):'Sem horário no dia')+'</span><span>'+(p.mes||0)+' no mês · '+(p.total||0)+' no total</span></div>').join(''):'<div class="hint">Ninguém instalou o app ainda.</div>')+
+      '</div><div class="hint">A instalação conta para o profissional que tem horário com o cliente no dia em que ele instalou o app.</div></div>'+
+    '<div class="card"><h3>No site e na agenda</h3>'+
+      '<label class="chk"><input type="checkbox" id="adGr"'+(c.convite_grande?' checked':'')+'> Convite grande depois de marcar</label>'+
+      '<div class="hint">Logo depois de marcar (ou de entrar na fila), o site mostra uma tela maior convidando para instalar o app. Aparece uma vez só em cada celular.</div>'+
+      '<label class="chk"><input type="checkbox" id="adEt"'+(c.etiqueta_comanda?' checked':'')+'> Etiqueta "Tem o app" / "Sem app" na comanda</label>'+
+      '<div class="hint">Mostra na comanda e na fila de espera quem já tem o app, para a equipe saber a quem oferecer. Quem tem o app é avisado na hora quando abre um horário.</div></div>';
+  const E=x=>$(x,body), cv=E('#adCv');
+  cartazDesenhar(cv,APC.cartaz,B.oferta);
+  $$('#adTema [data-t]',body).forEach(b=>b.onclick=()=>{ APC.cartaz=b.dataset.t; $$('#adTema button',body).forEach(z=>z.classList.toggle('on',z===b)); cartazDesenhar(cv,APC.cartaz,B.oferta); });
+  E('#adPrint').onclick=()=>cartazImprimir(cv);
+  E('#adDown').onclick=()=>cartazBaixar(cv);
+  E('#adCopy').onclick=()=>copiar(url);
+  E('#adGr').onchange=e=>{ const on=e.target.checked; apcBrSalvar({convite_grande:on},on?'Convite grande ligado.':'Convite grande desligado.'); };
+  E('#adEt').onchange=e=>{ const on=e.target.checked; apcBrSalvar({etiqueta_comanda:on},on?'Etiqueta na comanda ligada.':'Etiqueta na comanda desligada.'); };
+}
+// cartaz desenhado num canvas de 1240 x 1754 (proporção de A4), para imprimir ou baixar
+const CZ={seq:0,logo:null};
+function cartazLogo(){   // a logo branca do painel (está no CSS)
+  if(!CZ.logo) CZ.logo=new Promise(ok=>{
+    const el=document.querySelector('.logo'), m=/url\((["']?)(data:image\/[^"')]+)\1\)/.exec(el?getComputedStyle(el).backgroundImage:'');
+    if(!m){ ok(null); return; }
+    const im=new Image(); im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=m[2]; });
+  return CZ.logo;
+}
+function cartazQr(x,texto,X,Y,lado){   // QR code preto numa área branca, com a margem de 4 módulos
+  const q=qrcode(0,'M'); q.addData(texto); q.make();
+  const n=q.getModuleCount(), cel=Math.floor(lado/(n+8)), tam=cel*n, ox=Math.round(X+(lado-tam)/2), oy=Math.round(Y+(lado-tam)/2);
+  x.fillStyle='#000';
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(q.isDark(r,c)) x.fillRect(ox+c*cel,oy+r*cel,cel,cel);
+}
+async function cartazDesenhar(cv,tema,oferta){
+  const seq=++CZ.seq, logo=await cartazLogo();
+  if(seq!==CZ.seq||!cv||!cv.isConnected) return;
+  const W=1240, H=1754, x=cv.getContext('2d'), claro=tema==='claro', VM='#ED1C24';
+  const C=claro?{bg:'#FFFFFF',tx:'#151213',tx2:'#4E4547'}:{bg:'#191516',tx:'#FFFFFF',tx2:'#D1CACC'};
+  const F='Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+  const txt=(s,y,px,peso,cor)=>{ let p=px; do{ x.font=peso+' '+p+'px '+F; p-=2; }while(x.measureText(s).width>1080&&p>20); x.fillStyle=cor; x.fillText(s,W/2,y); };
+  x.setTransform(1,0,0,1,0,0); x.textAlign='center'; x.textBaseline='alphabetic';
+  x.fillStyle=C.bg; x.fillRect(0,0,W,H);
+  // topo sempre escuro (a logo é branca) e faixa vermelha
+  x.fillStyle='#0F0C0D'; x.fillRect(0,0,W,290); x.fillStyle=VM; x.fillRect(0,290,W,12);
+  if(logo){ const lw=560, lh=lw*logo.height/logo.width; x.drawImage(logo,(W-lw)/2,(290-lh)/2,lw,lh); }
+  else txt('DEMÔI BARBEARIA',175,84,'800','#FFFFFF');
+  txt('BAIXE O NOSSO APP',452,112,'800',C.tx);
+  if(oferta){ txt('Instale, ative os avisos e ganhe',540,50,'500',C.tx2); txt(String(oferta).toUpperCase(),662,104,'800',VM); }
+  else { txt('Lembrete do seu horário no celular',548,52,'500',C.tx2); txt('e aviso quando abrir uma vaga',618,52,'500',C.tx2); }
+  // QR code numa caixa branca de cantos arredondados
+  const L=640, QX=(W-L)/2, QY=740, R=44;
+  x.beginPath(); x.moveTo(QX+R,QY); x.arcTo(QX+L,QY,QX+L,QY+L,R); x.arcTo(QX+L,QY+L,QX,QY+L,R); x.arcTo(QX,QY+L,QX,QY,R); x.arcTo(QX,QY,QX+L,QY,R); x.closePath();
+  x.fillStyle='#FFFFFF'; x.fill();
+  if(claro){ x.lineWidth=8; x.strokeStyle='#151213'; x.stroke(); }
+  cartazQr(x,SITE_URL+'/?app=1',QX,QY,L);
+  txt('APONTE A CÂMERA DO CELULAR',1476,58,'800',C.tx);
+  txt('1. Aponte a câmera   2. Instale o app   3. Ative os avisos',1548,40,'500',C.tx2);
+  x.fillStyle=VM; x.fillRect(0,H-126,W,126);
+  txt(SITE_URL.replace(/^https?:\/\//,''),H-46,46,'700','#FFFFFF');
+  cv.dataset.pronto=tema+'|'+(oferta||'');
+}
+function cartazImprimir(cv){
+  const w=window.open('','_blank'); if(!w){ toast('Libere pop-ups para imprimir.','er'); return; }
+  w.document.write('<html><head><title>Cartaz do app</title><style>@page{margin:0}html,body{margin:0;background:#fff}img{display:block;width:100vw;height:100vh;object-fit:contain}</style></head><body>'+
+    '<img alt="Cartaz do app" src="'+cv.toDataURL('image/png')+'" onload="window.print()"></body></html>');
+  w.document.close();
+}
+function cartazBaixar(cv){ const a=document.createElement('a'); a.href=cv.toDataURL('image/png'); a.download='cartaz-app-demoi.png'; document.body.appendChild(a); a.click(); a.remove(); }
 
 /* ---------- avisos automáticos ---------- */
 function apcAvisos(){

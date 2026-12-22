@@ -1647,8 +1647,187 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         if (await page.$eval('link[rel="manifest"]', e => e.getAttribute('href')) !== '/manifest.webmanifest') throw new Error('sem o link do manifesto');
       });
       await page.close();
+
+      // ---------------------------------------------------------------- 035: brinde do app, convite grande e QR code do cartaz
+      const B1 = '35999990711', B2 = '35999990712';
+      const brindeServ = () => q("update ag_app_config set brinde_ativo = true, brinde_tipo = 'servico', brinde_servico_id = $2, brinde_valor = 0, brinde_validade_dias = 30, convite_grande = true where barbearia_id = $1", [B, SOBR]);
+      const popAberto = () => page.waitForSelector('#pop:not([hidden])', { state: 'visible' });
+      const popFechado = () => page.waitForSelector('#pop', { state: 'hidden' });
+      const comoApp = () => { const mm = window.matchMedia.bind(window);
+        window.matchMedia = q => /display-mode:\s*standalone/.test(q) ? { matches: true, media: q, onchange: null, addListener() {}, removeListener() {},
+          addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } } : mm(q); };
+      await brindeServ();
+      const ctxB = await contexto({ ...CEL, userAgent: ANDROID }, true);
+      await abrir(ctxB);
+      await passo('brinde: o convite do início oferece o brinde de quem instala', async () => {
+        await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+        const tx = await page.textContent(CONV); if (!/Instale o app e ganhe/i.test(tx) || !/Sobrancelha grátis/.test(tx)) throw new Error(tx);
+        await espera(300); await page.screenshot({ path: OUT + 'site-brinde-convite.png' });
+      });
+      await passo('brinde: depois de marcar, abre o convite grande com o horário e o brinde; "Agora não" fecha e guarda', async () => {
+        await page.fill('#tel', B1); await continuar(); await naTela('scrServico');
+        await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+        await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+        await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
+        await page.fill('#nome', 'Bia Brinde'); await continuar(); await naTela('scrSucesso');
+        await popAberto();
+        if (await page.textContent('#popT') !== 'Quer o lembrete no celular?') throw new Error('título: ' + await page.textContent('#popT'));
+        const tx = await page.textContent('#popX');
+        if (!/Seu horário: .+ às \d\d:\d\d/.test(tx) || !/Instale o app, ative os avisos e ganhe Sobrancelha grátis/.test(tx) || !/Aviso na hora quando abrir vaga/.test(tx)) throw new Error(tx);
+        if (!(await page.$('#popI.icapp img'))) throw new Error('sem o ícone do app');
+        const alt = await page.$eval('#popI', e => Math.round(e.getBoundingClientRect().height)); if (alt !== 74) throw new Error('ícone do convite com ' + alt + 'px de altura');
+        if (!(await page.isVisible('#popB .btn'))) throw new Error('os botões do convite ficaram fora da tela');
+        const bts = await page.$$eval('#popB .btn', e => e.map(x => x.textContent)); if (bts.join('|') !== 'Ver como instalar|Agora não') throw new Error(bts.join('|'));
+        await espera(700); await page.screenshot({ path: OUT + 'site-brinde-convite-grande.png' });
+        await page.click('#popB .btn:has-text("Agora não")'); await popFechado();
+        const ls = await page.evaluate(() => ({ nao: +localStorage.getItem('demoi_inst_nao'), g: localStorage.getItem('demoi_conv_g') }));
+        if (!(Date.now() - ls.nao < 120000) || ls.g !== 'Sobrancelha grátis') throw new Error(JSON.stringify(ls));
+        if (await page.isVisible('.app-inst[data-lugar="ok"]')) throw new Error('o convite pequeno continuou depois do "Agora não"');
+      });
+      await passo('brinde: o convite grande não repete neste celular; com outro brinde aparece de novo e instala pelo botão', async () => {
+        const de = await page.evaluate(() => { localStorage.removeItem('demoi_inst_nao'); return conviteGrande('ok'); });
+        if (de !== false) throw new Error('abriu de novo');
+        await q("update ag_app_config set brinde_tipo = 'valor', brinde_valor = 15 where barbearia_id = $1", [B]);
+        await page.reload(); await estadoPronto();
+        await page.waitForFunction(() => APP.estado && APP.estado.oferta === 'R$ 15,00 de desconto');
+        await page.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true });
+          e.prompt = async () => { window.__instalou = (window.__instalou || 0) + 1; }; e.userChoice = Promise.resolve({ outcome: 'accepted', platform: 'web' });
+          window.dispatchEvent(e); });
+        if (await page.evaluate(() => conviteGrande('ok')) !== true) throw new Error('não abriu com o brinde novo');
+        await popAberto();
+        if (!/ganhe R\$ 15,00 de desconto/.test(await page.textContent('#popX'))) throw new Error(await page.textContent('#popX'));
+        await page.click('#popB .btn:has-text("Instalar o app")');
+        await page.waitForFunction(() => document.querySelector('#popT').textContent === 'App instalado' && !document.querySelector('#pop').hidden);
+        if (await page.evaluate(() => window.__instalou) !== 1) throw new Error('não abriu a instalação');
+        if (!/Meus horários.+Ativar avisos.+para ganhar R\$ 15,00 de desconto/.test(await page.textContent('#popX'))) throw new Error(await page.textContent('#popX'));
+        await page.click('#popB .btn'); await popFechado();
+      });
+      await passo('brinde: convite grande desligado no painel não abre depois de marcar (o do cartaz continua)', async () => {
+        await q('update ag_app_config set convite_grande = false where barbearia_id = $1', [B]);
+        await page.evaluate(() => { localStorage.removeItem('demoi_conv_g'); localStorage.removeItem('demoi_inst_nao'); });
+        await page.reload(); await estadoPronto();
+        if (await page.evaluate(() => conviteGrande('ok') || conviteGrande('fila')) !== false) throw new Error('abriu com a chave desligada');
+        await q('update ag_app_config set convite_grande = true where barbearia_id = $1', [B]);
+        await page.reload(); await estadoPronto();
+        if (await page.evaluate(() => conviteGrande('fila')) !== true) throw new Error('não abriu o convite da fila');
+        await popAberto();
+        if (await page.textContent('#popT') !== 'Saiba primeiro quando abrir vaga') throw new Error('título: ' + await page.textContent('#popT'));
+        if (!/avisado na hora/.test(await page.textContent('#popX'))) throw new Error(await page.textContent('#popX'));
+        await page.keyboard.press('Escape'); await popFechado();
+        if (await page.evaluate(() => localStorage.getItem('demoi_inst_nao'))) throw new Error('fechar sem responder não é "Agora não"');
+      });
+      await page.close();
+
+      // ---- o caminho inteiro do brinde no Android: liga os avisos no navegador, instala e abre pelo ícone
+      await brindeServ();
+      const TOKB = await (async () => {
+        const r = await m.rpc('ag_agendar', { p_barbearia: B, p_barbeiro: DAVI, p_data: DV, p_inicio: HV[0], p_cliente_nome: 'Caio Brinde',
+          p_cliente_telefone: B2, p_servico_id: CORTE, p_adicional_id: null, p_pagamento: null });
+        if (!r || !r.ok) throw new Error('agendar: ' + JSON.stringify(r));
+        return sessao(B2);
+      })();
+      const brindes = () => q("select b.status, b.texto, b.tipo, (b.expira_em - ag_hoje())::int dias, (select count(*)::int from ag_app_instalacoes i where i.chave = b.chave) inst from ag_app_brindes b where b.chave = ag_chave($1)", [B2]);
+      const ctxC = await contexto({ ...CEL, userAgent: ANDROID }, true);
+      await abrir(ctxC);
+      await passo('brinde: em Meus horários, o cartão dos avisos diz o que falta para ganhar', async () => {
+        await page.evaluate(t => localStorage.setItem('demoi_cli', t), TOKB);
+        await page.reload(); await page.waitForSelector('#cliEntrada', { state: 'visible' }); await page.click('#cliEntrada'); await naTela('scrCli');
+        await temTexto('#cardAvisos .mimo', /Instale o app e ative os avisos para ganhar Sobrancelha grátis/);
+        await page.click('#cardAvisos [data-av="ativar"]');
+        await temTexto('#cardAvisos', /Avisos ligados/);
+        await temTexto('#cardAvisos .mimo', /Falta só instalar o app para ganhar Sobrancelha grátis/);
+        if ((await page.textContent('#cardAvisos [data-av="instalar"]')).trim() !== 'Como instalar') throw new Error('sem o botão de instalar');
+        await espera(300); await page.screenshot({ path: OUT + 'site-brinde-falta-instalar.png', fullPage: true });
+        if ((await brindes()).length) throw new Error('ganhou sem instalar: ' + JSON.stringify(await brindes()));
+        if (await page.isVisible('#cliBrinde .mimo')) throw new Error('mostrou brinde que ainda não tem');
+        await page.click('#cardAvisos [data-av="instalar"]'); await popAberto();
+        if (await page.textContent('#popT') !== 'Instalar no celular') throw new Error('título: ' + await page.textContent('#popT'));
+        if ((await page.$$('#popX .pimg svg')).length !== 4) throw new Error('faltou desenho nos passos: ' + (await page.$$('#popX .pimg svg')).length);
+        if (!/Ativar avisos para ganhar Sobrancelha grátis/.test(await page.textContent('#popX'))) throw new Error(await page.textContent('#popX'));
+        await espera(300); await page.screenshot({ path: OUT + 'site-brinde-passos-android.png' });
+        await page.click('#popB .btn'); await popFechado();
+      });
+      await passo('brinde: abriu pelo ícone do app com os avisos ligados: ganha o brinde na hora e ele fica em Meus horários', async () => {
+        await page.addInitScript(comoApp);
+        await page.goto(HOST + '?origem=app');
+        await page.waitForFunction(() => document.querySelector('#popT').textContent === 'Você ganhou um brinde!' && !document.querySelector('#pop').hidden);
+        const tx = await page.textContent('#popX');
+        if (!/Sobrancelha grátis no seu próximo atendimento/.test(tx) || !/Vale até \d\d\/\d\d/.test(tx)) throw new Error(tx);
+        await espera(350); await page.screenshot({ path: OUT + 'site-brinde-ganhou.png' });
+        await page.click('#popB .btn'); await popFechado();
+        const r = await brindes();
+        if (r.length !== 1 || r[0].status !== 'disponivel' || r[0].texto !== 'Sobrancelha grátis' || r[0].dias !== 30 || r[0].inst !== 1) throw new Error(JSON.stringify(r));
+        await page.waitForSelector('#euBox', { state: 'visible' });
+        if (await page.isVisible(CONV)) throw new Error('continuou convidando quem já instalou e ligou os avisos');
+        await page.click('#cliEntrada'); await naTela('scrCli');
+        await temTexto('#cliBrinde .mimo', /Seu brinde do app: Sobrancelha grátis\. Vale até \d\d\/\d\d/);
+        if (await page.$('#cardAvisos .mimo')) throw new Error('o cartão dos avisos ainda oferece o brinde');
+        await espera(300); await page.screenshot({ path: OUT + 'site-brinde-meus-horarios.png', fullPage: true });
+      });
+      await passo('brinde: abrir de novo não ganha outro nem repete o aviso; desligar o app não esconde o brinde guardado', async () => {
+        await page.goto(HOST + '?origem=app'); await estadoPronto();
+        await page.waitForFunction(() => APP.brinde && APP.brinde.brinde && APP.brinde.novo === false);
+        await espera(400);
+        if (!(await page.isHidden('#pop'))) throw new Error('repetiu o aviso: ' + await page.textContent('#popT'));
+        const r = await brindes(); if (r.length !== 1 || r[0].inst !== 1) throw new Error(JSON.stringify(r));
+        await q("update ag_app_config set modo = 'desligado' where barbearia_id = $1", [B]);
+        await page.goto(HOST + '?origem=app'); await page.waitForSelector('#cliEntrada', { state: 'visible' }); await page.click('#cliEntrada'); await naTela('scrCli');
+        await temTexto('#cliBrinde .mimo', /Seu brinde do app: Sobrancelha grátis/);
+        if ((await page.textContent('#cliApp')).trim()) throw new Error('mostrou o cartão dos avisos com o app desligado');
+        await q("update ag_app_config set modo = 'todos' where barbearia_id = $1", [B]);
+      });
+      await passo('brinde: sair deste aparelho tira o brinde da tela', async () => {
+        await page.reload(); await page.click('#cliEntrada'); await naTela('scrCli'); await page.waitForSelector('#cliBrinde .mimo', { state: 'visible' });
+        await page.click('#cliSair'); await naTela('scrTel');
+        await page.waitForFunction(() => !document.querySelector('#cliBrinde').innerHTML && APP.brinde === null);
+      });
+      await page.close();
+
+      // ---- QR code do cartaz (/?app=1) no iPhone
+      const ctxQ = await contexto({ ...CEL, userAgent: IPHONE });
+      await abrir(ctxQ);
+      await passo('cartaz: o QR code (/?app=1) abre o convite grande, mesmo depois de "Agora não", e ensina com desenhos', async () => {
+        await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+        await page.evaluate(() => { localStorage.setItem('demoi_inst_nao', String(Date.now())); localStorage.setItem('demoi_conv_g', 'Sobrancelha grátis'); });
+        await page.goto(HOST + '?app=1'); await popAberto();
+        if (/[?&]app=/.test(page.url())) throw new Error('o endereço ficou com ?app: ' + page.url());
+        if (await page.textContent('#popT') !== 'Instale o app da Demôi') throw new Error('título: ' + await page.textContent('#popT'));
+        if (!/ganhe Sobrancelha grátis/.test(await page.textContent('#popX'))) throw new Error(await page.textContent('#popX'));
+        await espera(350); await page.screenshot({ path: OUT + 'site-cartaz-convite.png' });
+        await page.click('#popB .btn:has-text("Ver como instalar")');
+        await page.waitForFunction(() => document.querySelector('#popT').textContent === 'Instalar no iPhone' && !document.querySelector('#pop').hidden);
+        if ((await page.$$('#popX .pimg svg')).length !== 4) throw new Error('faltou desenho nos passos: ' + (await page.$$('#popX .pimg svg')).length);
+        const tx = await page.textContent('#popX');
+        if (!/Adicionar à Tela de Início/.test(tx) || !/Ativar avisos para ganhar Sobrancelha grátis/.test(tx)) throw new Error(tx);
+        const larg = await page.$$eval('#popX .pimg svg', e => e.map(x => Math.round(x.getBoundingClientRect().width)));
+        if (larg.some(w => w < 180 || w > 240)) throw new Error('desenhos fora do tamanho: ' + larg.join(','));
+        await espera(350); await page.screenshot({ path: OUT + 'site-brinde-passos-iphone.png' });
+        await page.click('#popB .btn'); await popFechado();
+        if (await page.isVisible(CONV)) throw new Error('o "Agora não" deixou de valer para o convite pequeno');
+      });
+      await passo('cartaz: com o app desligado, o QR code abre o site normal, sem convite', async () => {
+        await q("update ag_app_config set modo = 'desligado' where barbearia_id = $1", [B]);
+        await page.goto(HOST + '?app=1'); await estadoPronto(); await espera(900);
+        if (!(await page.isHidden('#pop'))) throw new Error('abriu convite com o app desligado');
+        if (/[?&]app=/.test(page.url())) throw new Error('o endereço ficou com ?app: ' + page.url());
+        await page.waitForSelector('#tel', { state: 'visible' });
+        await q("update ag_app_config set modo = 'todos' where barbearia_id = $1", [B]);
+      });
+      await passo('brinde: sem brinde ligado, os convites voltam ao texto de antes', async () => {
+        await q('update ag_app_config set brinde_ativo = false where barbearia_id = $1', [B]);
+        await page.evaluate(() => { localStorage.removeItem('demoi_inst_nao'); localStorage.removeItem('demoi_conv_g'); });
+        await page.goto(HOST); await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+        const tx = await page.textContent(CONV); if (!/Instale o app da Demôi/i.test(tx) || /ganhe/i.test(tx)) throw new Error(tx);
+        if (await page.evaluate(() => conviteGrande('ok')) !== true) throw new Error('não abriu o convite grande sem brinde');
+        await popAberto();
+        if (await page.$('#popX .mimo')) throw new Error('mostrou brinde desligado');
+        if ((await page.evaluate(() => localStorage.getItem('demoi_conv_g'))) !== '-') throw new Error('não guardou que já viu');
+        await page.keyboard.press('Escape'); await popFechado();
+      });
+      await page.close();
     } finally {
       for (const c of ctxs) { try { await c.close(); } catch (_) {} }
+      await q("update ag_app_config set brinde_ativo = false, brinde_tipo = 'servico', brinde_servico_id = null, brinde_valor = 0, convite_grande = true where barbearia_id = $1", [B]);
       await q("update ag_app_config set modo = 'desligado', convite_instalar = true, teste_telefones = '{}' where barbearia_id = $1", [B]);
       await q('update ag_push_sistema set vapid_publica = $1 where id = 1', [VAP0 ? VAP0.v : null]);
     }
