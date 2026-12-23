@@ -1913,7 +1913,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
           await temTexto(CARD + ' .av-ok', /Pronto! Os avisos vão chegar neste celular/);
           const r = await insc(SC1);
           if (r.length !== 1 || !r[0].ativo || !r[0].sem_codigo || r[0].sessao_id !== null || !r[0].avisos || r[0].promo) throw new Error(JSON.stringify(r));
-          if (await page.evaluate(() => localStorage.getItem('demoi_avisos')) !== 'direto') throw new Error('marca dos avisos');
+          if (await page.evaluate(() => localStorage.getItem('demoi_avisos')) !== 'direto:0713') throw new Error('marca dos avisos');
           if (!(await page.isVisible(CARD + ' [data-av="abrir"]')) || await page.$(CARD + ' [data-av="promo"]')) throw new Error('o cartão ligado não ficou numa linha só');
           await espera(300); await page.screenshot({ path: OUT + 'site-avisos-tela-inicial-ligado.png' });
         });
@@ -2005,14 +2005,17 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         await ctxI.addInitScript(() => { try { if (!localStorage.getItem('demoi_cli')) localStorage.setItem('demoi_cli', 'C1.' + 'ab'.repeat(24)); } catch (e) {} });
         await abrir(ctxI);
         await passo('sem código: um login antigo guardado no celular (que não vale mais) não esconde o botão; ativa só com o número', async () => {
+          const diag = async onde => { const d = await page.evaluate(() => { const e = Object.assign({}, APP.estado || {}); delete e.publica;
+            return { e, tok: !!CLI.token, sem: APP.semSessao, tela, msg: APP.msg, card: (document.querySelector('#telApp') || {}).textContent || '' }; });
+            return new Error(onde + ': ' + JSON.stringify(d).slice(0, 700)); };
           await estadoPronto();
-          await temTexto(CARD, /Receba os avisos/);
+          try { await temTexto(CARD, /Receba os avisos/); } catch (x) { throw await diag('cartão'); }
           const e = await page.evaluate(() => ({ t: !!CLI.token, s: APP.semSessao, d: appDireto(), p: APP.estado.pode }));
           if (!e.t || !e.s || !e.d || !e.p) throw new Error(JSON.stringify(e));
           await page.fill('#tel', SC5);
           await page.evaluate(() => { window.__push.n = 3710; });
           await page.click(CARD + ' [data-av="ativar"]');
-          await temTexto(CARD, /Avisos ligados, para o número final 0717/);
+          try { await temTexto(CARD, /Avisos ligados/); await temTexto(CARD, /para o número final 0717/); } catch (x) { throw await diag('depois de ativar'); }
           const r = await insc(SC5); if (r.length !== 1 || !r[0].ativo || !r[0].sem_codigo || r[0].sessao_id) throw new Error(JSON.stringify(r));
           // a marca deste celular guarda de que número são os avisos (só refaz sozinho para o número lembrado)
           const m = await page.evaluate(() => localStorage.getItem('demoi_avisos')); if (m !== 'direto:0717') throw new Error('marca: ' + m);
