@@ -169,6 +169,25 @@ insert into scr values ('w8', scliga(18, 'w6'));
 select chk('um deles desligou os avisos: agora o sem código entra',
   scok('w7') and scok('w8') and scativos(18) = 'w2,w3,w4,w5,w6' and (scin('w6')).sem_codigo,
   scv('w8') || jsonb_build_object('ativos', scativos(18)));
+-- religar sem código o celular que tinha desligado: conta nos limites e entra como "sem código" (o outro sem código sai)
+insert into scr values ('w9', scliga(18, 'w1'));
+select chk('religar um celular que tinha saído conta nos limites e entra como sem código',
+  scok('w9') and (scin('w1')).ativo and (scin('w1')).sem_codigo and (scin('w1')).sessao_id is null
+  and (select count(*) from ag_app_novos where chave = scch(18) and direto) = 2
+  and scativos(18) = 'w1,w2,w3,w4,w5', scv('w9') || jsonb_build_object('ativos', scativos(18),
+    'novos', (select count(*) from ag_app_novos where chave = scch(18) and direto)));
+-- o login de Meus horários também respeita: com 2 celulares com código (mais antigos) e 3 sem código (mais novos),
+-- o 6º que entra com o código tira um sem código, nunca um com código
+insert into sctk select 'vp' || k, ag_cli_sessao_nova(scb(), scch(19), 'codigo') from generate_series(1, 3) k;
+insert into scr select 'vp' || k, ag_app_inscrever(scb(), (select t from sctk where k = 'vp' || g.k), scep('vp' || k), scp('vp' || k), sca('vp' || k),
+  'iPhone · Safari (app)', false)::jsonb from generate_series(1, 2) g(k);
+insert into scr select 'vq' || k, scliga(19, 'vq' || k) from generate_series(1, 3) k;
+update ag_app_inscricoes set visto_em = now() - interval '3 days' where endpoint in (scep('vp1'), scep('vp2'));
+insert into scr values ('vp3', ag_app_inscrever(scb(), (select t from sctk where k = 'vp3'), scep('vp3'), scp('vp3'), sca('vp3'),
+  'iPhone · Safari (app)', false)::jsonb);
+select chk('login de Meus horários: o 6º celular tira um sem código (o mais antigo), não quem entrou com o código',
+  scok('vp1') and scok('vp2') and scok('vp3') and (select bool_and(scok('vq' || k)) from generate_series(1, 3) k)
+  and scativos(19) = 'vp1,vp2,vq2,vq3,vp3', jsonb_build_object('ativos', scativos(19)));
 
 -- ---------------------------------------------------------------- 5. o brinde sem login
 insert into scr values ('g0', tt('app_brinde_salvar', jsonb_build_object('brinde_ativo', true, 'brinde_tipo', 'servico',

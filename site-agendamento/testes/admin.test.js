@@ -1507,6 +1507,22 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
               await page.waitForSelector('#apcSC:checked');
               if (!/toca em Ativar avisos, na tela inicial/.test(await passos()) || /código que chega no WhatsApp/.test(await passos())) throw new Error(await passos());
               if (/sem código\./.test(await page.textContent('#apcSCh'))) throw new Error('contou celular sem código sem ter nenhum');
+              // o texto da Situação acompanha a chave: com ela ligada, fala da tela inicial do app
+              const mt = await page.evaluate(() => [apcModoTxt(APC_MODO.todos, { sem_codigo: true }), apcModoTxt(APC_MODO.todos, { sem_codigo: false }),
+                apcModoTxt(APC_MODO.teste, { sem_codigo: true }), apcModoTxt(APC_MODO.desligado, { sem_codigo: true })]);
+              if (!/na tela inicial do app, só com o número/.test(mt[0]) || /Meus horários/.test(mt[0]) || !/em Meus horários/.test(mt[1])
+                || !/ativando na tela inicial do app/.test(mt[2]) || !/Ninguém recebe/.test(mt[3])) throw new Error(JSON.stringify(mt));
+              // salvar falhou: a chave volta para o que está gravado (não fica mostrando o que não foi salvo)
+              const falha = async route => { const pd = route.request().postData() || '';
+                if (/app_salvar/.test(pd)) await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, motivo: 'acao' }) });
+                else await route.fallback(); };
+              await page.route('**/rest/v1/rpc/ag_adm', falha);
+              try {
+                await page.click('#apcSC');
+                await page.waitForSelector('#apcSC:checked', { timeout: 8000 });
+                if (await sc() !== true) throw new Error('gravou mesmo com o erro');
+              } finally { await page.unroute('**/rest/v1/rpc/ag_adm', falha); }
+              await espera(300);
               // sem nenhum celular sem código: desliga direto
               await page.click('#apcSC'); await toast(/voltam a pedir o código/);
               await page.waitForSelector('#apcSC:not(:checked)');

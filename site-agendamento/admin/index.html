@@ -5006,8 +5006,12 @@ function waAjustes(){
 const APC={aba:'inicio',r:null,b:null,seq:0,prev:0,tmr:null,rasc:null,ntRasc:null,bRasc:null,cartaz:'escuro'};   // ntRasc: números de teste digitados e ainda não salvos
 const APC_MODO={
   desligado:['Desligado','cin','Ninguém recebe avisos no celular e o site não mostra o convite para instalar.',''],
-  teste:['Ligado só para teste','amar','Só os números de teste veem o convite e recebem os avisos, depois de entrar em Meus horários. Os clientes não veem nada.',' tst'],
-  todos:['Ligado','grn','O site convida para instalar o atalho e os clientes ligam os avisos em Meus horários.',' on']};
+  teste:['Ligado só para teste','amar','Só os números de teste veem o convite e recebem os avisos, depois de entrar em Meus horários. Os clientes não veem nada.',' tst',
+    'Só os números de teste veem o convite e recebem os avisos, ativando na tela inicial do app. Os clientes não veem nada.'],
+  todos:['Ligado','grn','O site convida para instalar o atalho e os clientes ligam os avisos em Meus horários.',' on',
+    'O site convida para instalar o atalho e os clientes ligam os avisos na tela inicial do app, só com o número.']};
+// com "sem código" ligado, o texto do modo fala da tela inicial do app (o 5º texto de cada modo)
+const apcModoTxt=(md,c)=>(c&&c.sem_codigo&&md[4])||md[2];
 const APC_PUB={todos:'Todos',clube:'Só do clube',avulsos:'Só avulsos'};
 const apcTels=t=>String(t||'').split(/[\n,;]+/).map(x=>dig(x).replace(/^55(?=\d{10,11}$)/,'')).filter(Boolean);
 const apcChv=t=>{ t=dig(t).replace(/^55(?=\d{10,11}$)/,''); return t.slice(0,2)+t.slice(-8); };
@@ -5070,7 +5074,7 @@ function apcInicio(){
     '<span>O cliente liga os avisos dentro de Meus horários. Ligue em Configurações › Mostrar "Meus horários" no site.</span></div>'+
     (pode('config')?'<button class="btn sec sm" id="apcCfg">Abrir</button>':'')+'</div>';
   html+=apcSemEntrada();
-  html+='<div class="card"><h3>Situação</h3><div class="wast'+md[3]+'"><div class="tic k-'+md[1]+'">'+ico('cel')+'</div><div><b>'+md[0]+'</b><span>'+md[2]+'</span></div></div>'+
+  html+='<div class="card"><h3>Situação</h3><div class="wast'+md[3]+'"><div class="tic k-'+md[1]+'">'+ico('cel')+'</div><div><b>'+md[0]+'</b><span>'+apcModoTxt(md,c)+'</span></div></div>'+
     '<div class="waqr"><div class="lbl">Quem recebe</div><div class="seg" id="apcModo">'+
       [['desligado','Desligado'],['teste','Só teste'],['todos','Todos os clientes']].map(([m,t])=>'<button type="button" data-m="'+m+'"'+(c.modo===m?' class="on"':'')+'>'+t+'</button>').join('')+
     '</div></div>'+
@@ -5127,7 +5131,9 @@ function apcInicio(){
     const on=e.target.checked, n=r.sem_codigo_aparelhos||0;
     if(!on&&n&&!(await confirmar('Pedir o código de novo? '+(n===1?'O celular que ativou sem código para':'Os '+n+' celulares que ativaram sem código param')+
       ' de receber os avisos até o cliente entrar em Meus horários e ativar de novo.',[{v:true,t:'Pedir o código'},{v:false,t:'Voltar',c:'sec'}]))){ e.target.checked=true; return; }
-    apcSalvar({sem_codigo:on},on?'O cliente ativa os avisos só com o número.':'Os avisos voltam a pedir o código de Meus horários.');
+    const sv=await apcSalvar({sem_codigo:on},on?'O cliente ativa os avisos só com o número.':'Os avisos voltam a pedir o código de Meus horários.');
+    // não salvou: a chave volta para o que está gravado (a tela não foi redesenhada)
+    if(!sv||!sv.ok){ const el=E('#apcSC'); if(el) el.checked=!on; }
   };
   if(E('#apcUsarWa')) E('#apcUsarWa').onclick=()=>{
     const cur=apcTels(E('#apcNT').value), ks=new Set(cur.map(apcChv)), add=[];

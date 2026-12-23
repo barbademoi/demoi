@@ -1878,6 +1878,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
       // O WhatsApp da barbearia fora do ar: ninguém entra em Meus horários. Com "sem código" ligado, o botão fica na
       // tela inicial do app e liga só com o número.
       const SC1 = '35999990713', SC2 = '35999990714', SC3 = '35999990715', SC4 = '35999990716';
+      const SC5 = '35999990717', SC6 = '35999990529', SC7 = '35999990718';
       const CARD = '#telApp #cardAvisosTel';
       const insc = tel => q("select i.ativo, i.sem_codigo, i.sessao_id, i.avisos, i.promo, right(i.endpoint, 14) ep from ag_app_inscricoes i where i.barbearia_id = $1 and i.chave = ag_chave($2) order by i.id", [B, tel]);
       await q("update ag_app_config set sem_codigo = true, brinde_ativo = false where barbearia_id = $1", [B]);
@@ -1997,6 +1998,51 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
           await temTexto('#telBrinde .mimo', /Seu brinde do app: Sobrancelha grátis/);
           await espera(400); if (await page.isVisible('#pop')) throw new Error('repetiu o aviso do brinde');
         });
+        // um login de Meus horários guardado neste celular que o banco não aceita mais não esconde o botão
+        await q("update ag_app_config set brinde_ativo = false where barbearia_id = $1", [B]);
+        const ctxI = await contexto({ ...CEL, userAgent: ANDROID }, true);
+        await ctxI.addInitScript(comoApp);
+        await ctxI.addInitScript(() => { try { if (!localStorage.getItem('demoi_cli')) localStorage.setItem('demoi_cli', 'C1.' + 'ab'.repeat(24)); } catch (e) {} });
+        await abrir(ctxI);
+        await passo('sem código: um login antigo guardado no celular (que não vale mais) não esconde o botão; ativa só com o número', async () => {
+          await estadoPronto();
+          await temTexto(CARD, /Receba os avisos/);
+          const e = await page.evaluate(() => ({ t: !!CLI.token, s: APP.semSessao, d: appDireto(), p: APP.estado.pode }));
+          if (!e.t || !e.s || !e.d || !e.p) throw new Error(JSON.stringify(e));
+          await page.fill('#tel', SC5);
+          await page.evaluate(() => { window.__push.n = 3710; });
+          await page.click(CARD + ' [data-av="ativar"]');
+          await temTexto(CARD, /Avisos ligados, para o número final 0717/);
+          const r = await insc(SC5); if (r.length !== 1 || !r[0].ativo || !r[0].sem_codigo || r[0].sessao_id) throw new Error(JSON.stringify(r));
+          // a marca deste celular guarda de que número são os avisos (só refaz sozinho para o número lembrado)
+          const m = await page.evaluate(() => localStorage.getItem('demoi_avisos')); if (m !== 'direto:0717') throw new Error('marca: ' + m);
+        });
+        // "Marcar com outro número": o convite depois de marcar liga os avisos do número que marcou, não do lembrado
+        const ctxJ = await contexto({ ...CEL, userAgent: ANDROID }, true);
+        await ctxJ.addInitScript(comoApp);
+        await ctxJ.addInitScript(tel => { try { if (!localStorage.getItem('demoi_eu')) localStorage.setItem('demoi_eu', JSON.stringify({ v: 1, tel, nome: 'Lena Lembrada', t: Date.now() })); } catch (e) {} }, SC6);
+        await abrir(ctxJ);
+        await passo('sem código: marcando com outro número, o convite depois de marcar liga os avisos do número que marcou', async () => {
+          await estadoPronto();
+          await page.evaluate(() => { window.__push.n = 3720; });
+          await page.waitForSelector('#euTroca', { state: 'visible' });
+          await page.click('#euTroca'); await page.fill('#tel', SC7); await continuar(); await naTela('scrServico');
+          await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+          await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+          await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
+          await page.fill('#nome', 'Otto Outro'); await continuar(); await naTela('scrSucesso');
+          await popAberto();
+          await page.click('#popB .btn:has-text("Ativar avisos")');
+          await page.waitForFunction(() => document.querySelector('#popT').textContent === 'Avisos ligados' && !document.querySelector('#pop').hidden);
+          await page.click('#popB .btn'); await popFechado();
+          const a = await insc(SC7), b = await insc(SC6);
+          if (a.length !== 1 || !a[0].ativo || !a[0].sem_codigo) throw new Error('quem marcou: ' + JSON.stringify(a));
+          if (b.length) throw new Error('ligou para o número lembrado: ' + JSON.stringify(b));
+          const m = await page.evaluate(() => localStorage.getItem('demoi_avisos')); if (m !== 'direto:0718') throw new Error('marca: ' + m);
+          // o número lembrado neste celular continua o mesmo
+          const eu = await page.evaluate(() => EU.tel); if (eu !== '35999990529') throw new Error('lembrado: ' + eu);
+        });
+        await brindeServ();
         await passo('sem código: no navegador (fora do app), a tela inicial só convida para instalar; o cartão não aparece', async () => {
           const ctxG = await contexto({ ...CEL, userAgent: ANDROID }, true);
           await abrir(ctxG); await estadoPronto();

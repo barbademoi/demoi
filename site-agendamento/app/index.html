@@ -1132,7 +1132,7 @@ function lembrarEu(tel,nome){
   try{ localStorage.setItem(EU_KEY,JSON.stringify({v:1,tel,nome,t:Date.now()})); }catch(e){ return; }
   EU.on=true; EU.tel=tel; EU.nome=nome;
   if(soDigitos(S.tel)===tel) OUTRO=false;   // digitou o próprio número de novo: volta ao "Olá"
-  try{ if(!CLI.token&&APP.estado&&APP.estado.direto&&APP.tel!==tel) appEstado(); }catch(x){}   // avisos sem login: são deste número
+  try{ if(!appTok()&&APP.estado&&APP.estado.direto&&APP.tel!==tel) appEstado(); }catch(x){}   // avisos sem login: são deste número
 }
 function esquecerEu(){ try{ localStorage.removeItem(EU_KEY); }catch(e){} EU.on=false; EU.tel=''; EU.nome=''; }
 // o número lembrado é o da tela: no lugar do campo, aparece "Olá, Fulano!"
@@ -2016,7 +2016,7 @@ function cliMotAg(m){
 }
 function waHref(){ const a=document.querySelector('a[data-rede="wa"][href]'); return a? a.getAttribute('href') : ''; }
 function cliTokenLer(){ try{ const t=localStorage.getItem(CLI_KEY)||''; return /^C1\.[0-9a-f]{48}$/.test(t)? t : null; }catch(e){ return null; } }
-function cliTokenSalvar(t){ CLI.token=t||null; try{ if(t) localStorage.setItem(CLI_KEY,t); else localStorage.removeItem(CLI_KEY); }catch(e){} }
+function cliTokenSalvar(t){ CLI.token=t||null; try{ APP.semSessao=false; }catch(e){} try{ if(t) localStorage.setItem(CLI_KEY,t); else localStorage.removeItem(CLI_KEY); }catch(e){} }
 function carregarCli(){
   CLI.token=cliTokenLer();
   return rpc('ag_cli_info',{p_barbearia:BARBEARIA})
@@ -2126,7 +2126,7 @@ async function carregarMeus(){
     if(my!==cliReq) return;
     if(!r||!r.ok){
       if(r&&(r.motivo==='sessao'||r.motivo==='desligado')){
-        cliTokenSalvar(null); montarEntrada(); CLI.d=null;
+        cliTokenSalvar(null); montarEntrada(); CLI.d=null; appEstado();
         if(r.motivo==='desligado'){ go('scrTel'); $('#telErr').textContent=MOT_CLI.desligado; return; }
         prepararEntrar(MOT_CLI.sessao); go('scrCliEntrar'); return;
       }
@@ -2575,7 +2575,7 @@ function depoisDoPagamento(){
    O site funciona como um app: o cliente instala pelo navegador e liga os avisos dos horários.
    Os avisos só ligam com Meus horários aberto (número confirmado pelo código do WhatsApp).
    O dono escolhe no painel quem recebe: ninguém, só os números de teste ou todos. */
-const APP={estado:null,tok:undefined,tel:'',prompt:null,instalado:false,copiado:false,msg:null,ocupado:false,promoQuer:false,irAvisos:false,brinde:null,abrir:false};
+const APP={estado:null,tok:undefined,tel:'',prompt:null,instalado:false,copiado:false,msg:null,ocupado:false,promoQuer:false,irAvisos:false,brinde:null,abrir:false,semSessao:false};
 const INST_NAO='demoi_inst_nao', AVISOS_KEY='demoi_avisos', CONV_G='demoi_conv_g';
 const UA=navigator.userAgent||'';
 const ehIOS=()=>/iP(hone|ad|od)/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -2597,9 +2597,17 @@ async function appReg(){ if(!pushSuporta()) return null; try{ return (await navi
 async function appSub(){ const r=await appRegExistente(); if(!r) return null; try{ return await r.pushManager.getSubscription(); }catch(e){ return null; } }
 function mesmaChave(sub,pub){ try{ const k=sub&&sub.options&&sub.options.applicationServerKey; return !k||bytesB64u(k)===pub; }catch(e){ return true; } }
 // quem ligou os avisos neste celular (a sessão de Meus horários): só para ela a inscrição é refeita sozinha
-// (sem login, quando o dono deixa ativar só com o número, a marca é 'direto')
-function avisosMarca(){ return CLI.token? CLI.token.slice(-12) : 'direto'; }
-function avisosLigadosAqui(){ try{ const v=localStorage.getItem(AVISOS_KEY); return !!v&&v===avisosMarca(); }catch(e){ return false; } }
+// (sem login, quando o dono deixa ativar só com o número, a marca é 'direto:' + os 4 últimos números de quem ativou)
+// o login de Meus horários que vale para os avisos: um login guardado que o banco não aceita mais não conta
+function appTok(){ return APP.semSessao? '' : (CLI.token||''); }
+function avisosMarca(tel){ const t=appTok(); return t? t.slice(-12) : 'direto:'+String(tel||appTel()).slice(-4); }
+function avisosLigadosAqui(){
+  try{
+    const v=localStorage.getItem(AVISOS_KEY); if(!v) return false;
+    const t=appTok(); if(t) return v===t.slice(-12);
+    const n=appTel(); return !!n&&v==='direto:'+n.slice(-4);   // só refaz sozinho para o número lembrado neste celular
+  }catch(e){ return false; }
+}
 /* avisos sem código: o dono pode deixar o cliente ligar os avisos só com o número, sem entrar em Meus horários
    (o código chega pelo WhatsApp). Ver, remarcar e desmarcar continuam pedindo o código. */
 // o número dos avisos sem login: o lembrado neste celular ou, sem ele, o que está na tela
@@ -2610,7 +2618,7 @@ function appTel(){
   return (d.length===10||d.length===11)? d : '';
 }
 // este celular não está em Meus horários e o dono deixou ativar só com o número
-function appDireto(){ const e=APP.estado; return !!(e&&e.direto&&!CLI.token); }
+function appDireto(){ const e=APP.estado; return !!(e&&e.direto&&!appTok()); }
 // dá para ligar os avisos: por Meus horários (com o código) ou direto, só com o número
 function avisosPorAqui(){ const e=APP.estado; return areaDisponivel()||!!(appDireto()&&e.pode); }
 function tirarParam(...ks){
@@ -2632,20 +2640,28 @@ async function appEstado(){
   const my=++appReq, tok=CLI.token||null;
   const sub=await appSub();
   try{
-    const ep=sub? sub.endpoint : null, tel=tok? '' : appTel();
-    let r=null;
+    const ep=sub? sub.endpoint : null, num=appTel();
+    let r=null, sem=false;
     // sem login: a situação pelo número lembrado e pelo endereço de avisos deste celular
-    if(!tok){ try{ r=await rpc('ag_app_situacao',{p_barbearia:BARBEARIA,p_telefone:tel||null,p_endpoint:ep}); }catch(x){ r=null; } }
-    if(!r||!r.ok) r=await rpc('ag_app_estado',{p_barbearia:BARBEARIA,p_token:tok,p_endpoint:ep});
+    const sit=async()=>{ try{ return await rpc('ag_app_situacao',{p_barbearia:BARBEARIA,p_telefone:num||null,p_endpoint:ep}); }catch(x){ return null; } };
+    if(!tok) r=await sit();
+    if(!r||!r.ok){
+      r=await rpc('ag_app_estado',{p_barbearia:BARBEARIA,p_token:tok,p_endpoint:ep});
+      // o login guardado neste celular não libera os avisos (venceu, por exemplo) e o dono deixa ativar só com o
+      // número: vale o caminho sem código, como se não houvesse login
+      if(tok&&r&&r.ok&&!r.pode){ const d=await sit(); if(d&&d.ok&&d.direto&&d.pode){ r=d; sem=true; } }
+    }
     if(my!==appReq) return;
-    APP.tel=tel;
-    if(tok!==APP.tok) APP.promoQuer=false;   // outro login neste celular: as promoções voltam desmarcadas
-    APP.estado=(r&&r.ok)? r : null; APP.tok=tok;
+    APP.semSessao=sem;
+    const t=sem? null : tok;
+    APP.tel=t? '' : num;
+    if(t!==APP.tok) APP.promoQuer=false;   // outro login neste celular: as promoções voltam desmarcadas
+    APP.estado=(r&&r.ok)? r : null; APP.tok=t;
     // o banco confirmou que os avisos deste celular são deste número: a marca acompanha o login de agora
     // (cada link do WhatsApp abre um login novo; sem isso, a inscrição não seria refeita sozinha)
-    if(r&&r.ok&&r.inscrito&&r.pode&&tok){ try{ localStorage.setItem(AVISOS_KEY,tok.slice(-12)); }catch(x){} }
-    if(r&&r.ok&&r.inscrito&&r.pode&&!tok&&r.direto){ try{ localStorage.setItem(AVISOS_KEY,'direto'); }catch(x){} }
-  }catch(e){ if(my!==appReq) return; APP.estado=null; APP.tok=undefined; }
+    if(r&&r.ok&&r.inscrito&&r.pode&&t){ try{ localStorage.setItem(AVISOS_KEY,t.slice(-12)); }catch(x){} }
+    if(r&&r.ok&&r.inscrito&&r.pode&&!t&&r.direto&&r.final){ try{ localStorage.setItem(AVISOS_KEY,'direto:'+r.final); }catch(x){} }
+  }catch(e){ if(my!==appReq) return; APP.estado=null; APP.tok=undefined; APP.semSessao=false; }
   montarInstalar(); montarAvisos();
   appBrinde();
 }
@@ -2654,7 +2670,7 @@ async function appEstado(){
 let brReq=0;
 function brData(k){ const p=String(k||'').split('-'); return p.length===3? p[2]+'/'+p[1] : ''; }
 async function appBrinde(){
-  const e=APP.estado, tok=CLI.token, dir=appDireto();
+  const e=APP.estado, tok=appTok(), dir=appDireto();
   if(!e||!(tok||dir)||!(e.pode||e.brinde)){ APP.brinde=null; montarBrinde(); return; }
   const my=++brReq;
   try{
@@ -2664,7 +2680,7 @@ async function appBrinde(){
       : (sub&&e.inscrito)? await rpc('ag_app_brinde_direto',{p_barbearia:BARBEARIA,p_endpoint:sub.endpoint,p_instalado:ehApp()})
       : {ok:true,oferta:e.oferta||null,falta:e.oferta? (ehApp()? 'avisos' : 'instalar') : null,novo:false,brinde:null};
     if(r&&r.ok&&r.novo&&r.brinde) brindeGanho(r.brinde);   // acabou de ganhar: avisa mesmo que outro pedido tenha saído depois
-    if(my!==brReq||tok!==CLI.token) return;
+    if(my!==brReq||tok!==appTok()) return;
     APP.brinde=(r&&r.ok)? r : null;
     if(r&&r.ok&&r.brinde&&APP.estado) APP.estado.oferta=null;
   }catch(x){ if(my!==brReq) return; APP.brinde=null; }
@@ -2673,15 +2689,15 @@ async function appBrinde(){
 function brindeGanho(b){
   popup({icone:'presente',titulo:'Você ganhou um brinde!',
     html:'<span class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span><b>'+esc(b.texto)+'</b> no seu próximo atendimento.</span></span>'
-      +'É só avisar na barbearia. Vale até <b>'+brData(b.expira_em)+'</b> e fica guardado '+(CLI.token? 'em <b>Meus horários</b>.' : 'aqui no app, na tela inicial.'),
+      +'É só avisar na barbearia. Vale até <b>'+brData(b.expira_em)+'</b> e fica guardado '+(appTok()? 'em <b>Meus horários</b>.' : 'aqui no app, na tela inicial.'),
     botoes:[{t:'Entendi'}]});
 }
 // o brinde guardado aparece em Meus horários (mesmo se o dono desligar o app depois)
 function montarBrinde(){
   const box=$('#cliBrinde'); if(!box) return;
-  const bb=APP.brinde&&APP.brinde.brinde, b=CLI.token&&bb, bt=$('#telBrinde');
+  const bb=APP.brinde&&APP.brinde.brinde, b=appTok()&&bb, bt=$('#telBrinde');
   if(bt){
-    const ht=(bb&&bb.status==='disponivel'&&(CLI.token||appDireto()))? '<div class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>Seu brinde do app: <b>'+esc(bb.texto)+'</b>. Vale até '+brData(bb.expira_em)+'. É só avisar na barbearia.</span></div>' : '';
+    const ht=(bb&&bb.status==='disponivel'&&(appTok()||appDireto()))? '<div class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>Seu brinde do app: <b>'+esc(bb.texto)+'</b>. Vale até '+brData(bb.expira_em)+'. É só avisar na barbearia.</span></div>' : '';
     if(bt.innerHTML!==ht) bt.innerHTML=ht;
   }
   const h=(b&&b.status==='disponivel')? '<div class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>Seu brinde do app: <b>'+esc(b.texto)+'</b>. Vale até '+brData(b.expira_em)+'. É só avisar na barbearia.</span></div>' : '';
@@ -2703,7 +2719,7 @@ async function appIniciar(){
   await appEstado();
   try{
     const e=APP.estado;
-    if(!e||e.inscrito||e.outro||!e.pode||!e.publica||!(CLI.token||(e.direto&&appTel()))||!avisosLigadosAqui()) return;
+    if(!e||e.inscrito||e.outro||!e.pode||!e.publica||!(appTok()||(e.direto&&appTel()))||!avisosLigadosAqui()) return;
     if(!pushSuporta()||Notification.permission!=='granted') return;
     const reg=await appReg(); if(!reg) return;
     let sub=await reg.pushManager.getSubscription();
@@ -2764,7 +2780,9 @@ function irAtivar(){
   APP.irAvisos=true; abrirMeusHorarios();
 }
 async function ativarDaqui(){
-  await appAtivar();
+  // depois de marcar, os avisos são do número que acabou de marcar (pode não ser o lembrado neste celular)
+  const d=(tela==='scrSucesso')? soDigitos(S.tel||'') : '';
+  await appAtivar((d.length===10||d.length===11)? d : '');
   const m=APP.msg; if(!m||!m.t) return;
   if(tela==='scrTel'&&avisosNaEntrada()) return;   // na tela inicial o cartão já mostra o resultado
   popup({icone:m.ok? 'check' : 'info',titulo:m.ok? 'Avisos ligados' : 'Não deu para ativar',html:esc(m.t),botoes:[{t:'Entendi'}]});
@@ -2910,11 +2928,11 @@ const MOT_APP={
 // Vale com o login de Meus horários ou, sem ele, quando o dono deixou ativar só com o número.
 function avisosNaEntrada(){
   const e=APP.estado;
-  return !!(e&&e.pode&&(CLI.token||e.direto)&&pushSuporta()&&!ehEmbutido()&&(ehApp()||e.inscrito));
+  return !!(e&&e.pode&&(appTok()||e.direto)&&pushSuporta()&&!ehEmbutido()&&(ehApp()||e.inscrito));
 }
 function montarAvisos(){
   const e=APP.estado, cli=$('#cliApp'), tel=$('#telApp');
-  const hc=(e&&e.pode&&CLI.token)? avisosCartao('cli') : '', ht=avisosNaEntrada()? avisosCartao('tel') : '';
+  const hc=(e&&e.pode&&appTok())? avisosCartao('cli') : '', ht=avisosNaEntrada()? avisosCartao('tel') : '';
   if(cli&&(hc||cli.innerHTML)) cli.innerHTML=hc;
   if(tel&&(ht||tel.innerHTML)) tel.innerHTML=ht;
   if(hc&&APP.irAvisos&&tela==='scrCli'){ APP.irAvisos=false; const c=$('#cardAvisos'); if(c&&c.scrollIntoView) setTimeout(()=>{ try{ c.scrollIntoView({block:'center',behavior:'smooth'}); }catch(x){} },80); }
@@ -2924,7 +2942,7 @@ function avisosCartao(lugar){
   const oc=APP.ocupado? ' disabled' : '', m=APP.msg, txt='Lembrete do horário, vaga na fila e mensalidade';
   const of=ofertaHtml();
   // sem login: de qual número são os avisos deste celular (só o final)
-  const de=(!CLI.token&&e.final)? ', para o número final '+esc(e.final) : '';
+  const de=(!appTok()&&e.final)? ', para o número final '+esc(e.final) : '';
   const topo=(ok,t,s)=>'<div class="av-top"><span class="av-ic"><svg><use href="#i-'+(ok?'check':'sino')+'"/></svg></span><div><b>'+t+'</b><span>'+s+'</span></div></div>'+of;
   let h, on=false;
   if(ehIOS()&&!ehApp()){
@@ -2955,10 +2973,10 @@ function avisosCartao(lugar){
     // tela inicial: uma linha só, com o botão ao lado (as promoções ficam em "Ajustar", depois de ligar)
     h='<div class="av-top"><span class="av-ic"><svg><use href="#i-sino"/></svg></span><div><b>Receba os avisos</b><span>Lembrete do horário e vaga na fila</span></div>'
       +'<button type="button" class="av-bt" data-av="ativar"'+oc+'>'+(APP.ocupado? '…' : 'Ativar')+'</button></div>'+of
-      +(e.outro? '<p>Este celular recebe hoje os avisos de outro número'+((!CLI.token&&e.final)? ' (final '+esc(e.final)+')' : '')+'. Ao ativar, passa a receber os seus.</p>' : '');
+      +(e.outro? '<p>Este celular recebe hoje os avisos de outro número'+((!appTok()&&e.final)? ' (final '+esc(e.final)+')' : '')+'. Ao ativar, passa a receber os seus.</p>' : '');
   }else{
     h=topo(false,'Receba os avisos no celular','Mesmo com o site fechado')
-      +'<p>'+(e.outro? 'Este celular recebe hoje os avisos de outro número'+((!CLI.token&&e.final)? ' (final '+esc(e.final)+')' : '')+'. Ao ativar, passa a receber os seus. ' : '')
+      +'<p>'+(e.outro? 'Este celular recebe hoje os avisos de outro número'+((!appTok()&&e.final)? ' (final '+esc(e.final)+')' : '')+'. Ao ativar, passa a receber os seus. ' : '')
       +'Lembrete do seu horário, aviso quando abrir vaga na fila e da mensalidade. Você desliga quando quiser.</p>'
       +'<label class="lembrar"><input type="checkbox" data-av="querpromo"'+(APP.promoQuer?' checked':'')+oc+' /><span>Quero receber também promoções e novidades</span></label>'
       +'<button type="button" class="btn" data-av="ativar"'+oc+'>'+(APP.ocupado? 'Ativando…' : 'Ativar avisos')+'</button>';
@@ -2983,20 +3001,22 @@ function avisosCartao(lugar){
     if(a==='avisos'||a==='promo') appPref(a,c.checked);
   });
 });
-function appEnviar(sub,promo){
+function appEnviar(sub,promo,tel){
   const j=(sub.toJSON&&sub.toJSON())||{}, k=j.keys||{};
   const a={p_barbearia:BARBEARIA,p_endpoint:sub.endpoint,
     p_p256dh:k.p256dh||bytesB64u(sub.getKey&&sub.getKey('p256dh')),p_auth:k.auth||bytesB64u(sub.getKey&&sub.getKey('auth')),
     p_aparelho:nomeAparelho(),p_promo:promo};
   // sem login (o dono liberou): os avisos ficam com o número lembrado neste celular
-  return CLI.token? rpc('ag_app_inscrever',Object.assign({p_token:CLI.token},a))
-                  : rpc('ag_app_inscrever_direto',Object.assign({p_telefone:appTel()},a));
+  const t=appTok();
+  return t? rpc('ag_app_inscrever',Object.assign({p_token:t},a))
+          : rpc('ag_app_inscrever_direto',Object.assign({p_telefone:tel||appTel()},a));
 }
 // liga neste celular. O pedido de permissão vem primeiro, ainda dentro do toque (o iPhone só pergunta assim)
-async function appAtivar(){
-  const e=APP.estado; if(APP.ocupado||!e||!e.pode||!e.publica||!(CLI.token||e.direto)) return;
-  // sem login: precisa do número (o lembrado neste celular ou o que está no campo)
-  if(!CLI.token&&!appTel()){
+async function appAtivar(telDe){
+  const e=APP.estado; if(APP.ocupado||!e||!e.pode||!e.publica||!(appTok()||e.direto)) return;
+  // sem login: precisa do número (o que acabou de marcar, o lembrado neste celular ou o que está no campo)
+  const num=appTok()? '' : ((typeof telDe==='string'&&telDe)||appTel());
+  if(!appTok()&&!num){
     APP.msg={ok:false,t:MOT_APP.numero}; montarAvisos();
     try{ if(tela==='scrTel') $('#tel').focus(); }catch(x){}
     return;
@@ -3012,11 +3032,11 @@ async function appAtivar(){
     let sub=null; try{ sub=await reg.pushManager.getSubscription(); }catch(x){}
     if(sub&&!mesmaChave(sub,e.publica)){ try{ await sub.unsubscribe(); }catch(x){} sub=null; }
     if(!sub){ try{ sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(e.publica)}); }catch(x){ return appFim({ok:false,motivo:'assinar'}); } }
-    const r=await appEnviar(sub,!!APP.promoQuer);
+    const r=await appEnviar(sub,!!APP.promoQuer,num);
     if(r&&r.ok){
-      try{ localStorage.setItem(AVISOS_KEY,avisosMarca()); }catch(x){}
+      try{ localStorage.setItem(AVISOS_KEY,avisosMarca(num)); }catch(x){}
       e.inscrito=true; e.outro=false; e.avisos=r.avisos!==false; e.promo=!!r.promo; APP.promoQuer=false;
-      if(!CLI.token) e.final=appTel().slice(-4);
+      if(!appTok()) e.final=num.slice(-4);
       return appFim({ok:true,t:'Pronto! Os avisos vão chegar neste celular.'});
     }
     return appFim(r);

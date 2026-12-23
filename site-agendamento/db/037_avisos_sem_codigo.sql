@@ -15,6 +15,8 @@
 --    endereço de internet, 20 por hora; no máximo 3 celulares sem código por número (os mais antigos
 --    saem) e 5 ao todo. Quem entrou com o código nunca sai para dar lugar a um sem código: com 5
 --    celulares com código no número, o sem código é recusado (motivo 'cheio').
+--    O login de Meus horários (ag_app_inscrever, da 034) passa a seguir a mesma ordem: entre os 5, quem
+--    entrou com o código fica antes de quem ativou sem código.
 -- 5) ag_app_inscricoes.sem_codigo marca o celular que ligou sem o código. Quando o cliente entra em
 --    Meus horários naquele celular, a marca sai sozinha (gatilho).
 -- Só mexe em tabelas e funções ag_* do sistema novo. Pode rodar de novo.
@@ -105,7 +107,8 @@ begin
   if ag_cli_ip() is null then v_ip := null; end if;
   select * into g from ag_config where barbearia_id = p_barbearia;
   if g.barbearia_id is null then return json_build_object('ok', false, 'motivo', 'desligado'); end if;
-  select * into c from ag_app_config where barbearia_id = p_barbearia;
+  -- "for share": se o dono está desligando a chave agora, espera ele terminar (e ele espera quem já está ativando)
+  select * into c from ag_app_config where barbearia_id = p_barbearia for share;
   if coalesce(c.modo, 'desligado') = 'desligado' then return json_build_object('ok', false, 'motivo', 'desligado'); end if;
   -- o dono pede o código: só por Meus horários
   if not coalesce(c.sem_codigo, false) then return json_build_object('ok', false, 'motivo', 'codigo'); end if;
@@ -129,8 +132,9 @@ begin
                       where barbearia_id = p_barbearia and chave = v_ch and ativo and not sem_codigo
                         and id is distinct from v_ant.id) >= 5 then
     return json_build_object('ok', false, 'motivo', 'cheio'); end if;
-  -- celular novo para este número: os limites de quem ativa sem código (mais apertados que os do login)
-  if not v_mesmo then
+  -- celular que não estava recebendo os avisos deste número (novo ou religando): os limites de quem ativa
+  -- sem código (mais apertados que os do login)
+  if not v_fica then
     if (select count(*) from ag_app_novos
          where barbearia_id = p_barbearia and chave = v_ch and em > now() - interval '1 hour') >= 10
        or (select count(*) from ag_app_novos
@@ -262,6 +266,96 @@ begin
 end; $$;
 
 -- ---------------------------------------------------------------- painel
+-- Ligar os avisos pelo login de Meus horários (034). 037: entre os 5 celulares do número, este fica,
+-- depois os que entraram com o código e só então os que ativaram sem código (antes era só o mais recente) (base: 034_app_cliente.sql)
+create or replace function ag_app_inscrever(p_barbearia uuid, p_token text, p_endpoint text, p_p256dh text, p_auth text,
+                                            p_aparelho text default null, p_promo boolean default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare g ag_config; s ag_cli_sessoes; v_ep text := btrim(coalesce(p_endpoint, ''));
+        v_p text := ag_push_b64u(p_p256dh); v_a text := ag_push_b64u(p_auth);
+        v_nome text := left(nullif(btrim(coalesce(p_aparelho, '')), ''), 60);
+        v_ant ag_app_inscricoes; v_id bigint; v_novo boolean := false; v_promo boolean; i ag_app_inscricoes;
+        v_silencioso boolean := p_promo is null; v_mesmo boolean := false; v_ref ag_app_inscricoes;
+        v_av boolean; v_pem timestamptz;
+begin
+  select * into g from ag_config where barbearia_id = p_barbearia;
+  if g.barbearia_id is null or not coalesce(g.cliente_area, false) then
+    return json_build_object('ok', false, 'motivo', 'desligado'); end if;
+  s := ag_cli_sessao(p_barbearia, p_token);
+  if s.id is null then return json_build_object('ok', false, 'motivo', 'sessao'); end if;
+  if not ag_app_libera(p_barbearia, s.chave) then return json_build_object('ok', false, 'motivo', 'desligado'); end if;
+  if not ag_push_endpoint_ok(v_ep) then return json_build_object('ok', false, 'motivo', 'push_endpoint'); end if;
+  if v_p !~ '^[A-Za-z0-9_-]{87}$' or v_a !~ '^[A-Za-z0-9_-]{22}$' then
+    return json_build_object('ok', false, 'motivo', 'push_chaves'); end if;
+  -- endereço de um celular da equipe: não vira de cliente
+  if exists(select 1 from ag_push_inscricoes where endpoint = v_ep) then
+    return json_build_object('ok', false, 'motivo', 'push_endpoint'); end if;
+  perform pg_advisory_xact_lock(hashtext('ag_app|' || p_barbearia || '|' || s.chave));
+  select * into v_ant from ag_app_inscricoes where endpoint = v_ep for update;
+  v_mesmo := v_ant.id is not null and v_ant.chave = s.chave and v_ant.barbearia_id = p_barbearia;
+  -- celular novo para este número (um endereço novo, ou um celular que era de outro número): no máximo 10 por número
+  -- por hora. Conta em ag_app_novos: desligar, apagar ou passar o celular para outro número não desconta.
+  if not v_mesmo then
+    if (select count(*) from ag_app_novos
+         where barbearia_id = p_barbearia and chave = s.chave and em > now() - interval '1 hour') >= 10 then
+      return json_build_object('ok', false, 'motivo', 'limite'); end if;
+    insert into ag_app_novos(barbearia_id, chave) values (p_barbearia, s.chave);
+  end if;
+  -- outro número (ou outra barbearia) neste celular: o que ia sair para o número de antes não sai mais
+  if v_ant.id is not null and not v_mesmo then
+    update ag_app_fila set status = 'anulado', erro = 'outro número' where inscricao_id = v_ant.id and status = 'pendente';
+  end if;
+  v_novo := v_ant.id is null or not v_ant.ativo or not v_mesmo;
+  -- as escolhas: tocou em Ativar = avisos ligados e as promoções como marcou; refazendo sozinho = as que ele tinha
+  if not v_silencioso then
+    v_av := case when v_novo then true else v_ant.avisos end;
+    v_promo := p_promo;
+    v_pem := case when not v_promo then null when not v_novo and v_ant.promo then v_ant.promo_em else now() end;
+  elsif v_mesmo then
+    v_av := v_ant.avisos; v_promo := v_ant.promo; v_pem := v_ant.promo_em;
+  else
+    select * into v_ref from ag_app_inscricoes
+     where barbearia_id = p_barbearia and chave = s.chave and sessao_id = s.id and endpoint <> v_ep
+     order by atualizado_em desc, id desc limit 1;
+    v_av := coalesce(v_ref.avisos, true); v_promo := coalesce(v_ref.promo, false);
+    v_pem := case when v_promo then coalesce(v_ref.promo_em, now()) end;
+  end if;
+  if v_ant.id is not null then
+    update ag_app_inscricoes set barbearia_id = p_barbearia, chave = s.chave, sessao_id = s.id, p256dh = v_p, auth = v_a,
+           aparelho = coalesce(v_nome, aparelho), ativo = true, falhas = 0, ultimo_erro = null,
+           visto_em = now(), atualizado_em = now(), avisos = v_av, promo = v_promo, promo_em = v_pem
+     where id = v_ant.id returning id into v_id;
+  else
+    insert into ag_app_inscricoes(barbearia_id, chave, sessao_id, endpoint, p256dh, auth, aparelho, avisos, promo, promo_em)
+    values (p_barbearia, s.chave, s.id, v_ep, v_p, v_a, v_nome, v_av, v_promo, v_pem)
+    returning id into v_id;
+  end if;
+  -- o mesmo login num endereço novo: o endereço antigo deste navegador sai (não chega aviso duas vezes)
+  update ag_app_inscricoes set ativo = false, atualizado_em = now()
+   where barbearia_id = p_barbearia and chave = s.chave and sessao_id = s.id and id <> v_id and ativo;
+  -- até 5 celulares por número (os mais antigos saem)
+  update ag_app_inscricoes set ativo = false, atualizado_em = now()
+   where id in (select id from ag_app_inscricoes
+                 where barbearia_id = p_barbearia and chave = s.chave and ativo
+                 order by (id = v_id) desc, (not sem_codigo) desc, visto_em desc, id desc offset 5);
+  -- confirma que chega (só quando o cliente tocou em Ativar; no máximo 3 por número por hora, contados pelo número
+  -- que pediu: o celular passar para outro número não desconta)
+  if v_novo and not v_silencioso
+     and not exists(select 1 from ag_app_fila where inscricao_id = v_id and tipo = 'boas_vindas'
+                                                and criado_em > now() - interval '10 minutes')
+     and (select count(*) from ag_app_fila q
+           where q.barbearia_id = p_barbearia and q.chave = s.chave and q.tipo = 'boas_vindas'
+             and q.criado_em > now() - interval '1 hour') < 3 then
+    insert into ag_app_fila(barbearia_id, inscricao_id, chave, tipo, titulo, texto, url, tag, validade)
+    values (p_barbearia, v_id, s.chave, 'boas_vindas', 'Notificações ligadas ✓',
+            'Pronto! Os avisos da ' || ag_app_casa(p_barbearia) || ' vão chegar neste celular.', '/', 'app',
+            now() + interval '1 hour');
+    perform ag_push_acordar();
+  end if;
+  select * into i from ag_app_inscricoes where id = v_id;
+  return json_build_object('ok', true, 'avisos', i.avisos, 'promo', i.promo);
+end; $$;
+
 -- App do cliente: o que o painel lê. 037: a chave "sem código" e quantos celulares ativaram assim (base: 034_app_cliente.sql)
 create or replace function ag_x_app(b uuid, d jsonb) returns jsonb
 language plpgsql set search_path = public as $$
