@@ -153,6 +153,22 @@ select chk('entrou em Meus horários no mesmo celular: o celular deixa de ser "s
 insert into scr values ('m3', scliga(6, 'm', null));
 select chk('depois do código, refazer sem login no mesmo celular não tira a marca "com código"',
   scok('m3') and not (scin('m')).sem_codigo and (scin('m')).sessao_id is not null, scv('m3'));
+-- 5 celulares que entraram com o código: um sem código não tira o lugar de nenhum deles
+-- (cada celular com o seu login: um login vale para um celular só)
+insert into sctk select 'w' || k, ag_cli_sessao_nova(scb(), scch(18), 'codigo') from generate_series(1, 5) k;
+insert into scr select 'w' || k, ag_app_inscrever(scb(), (select t from sctk where k = 'w' || g.k), scep('w' || k), scp('w' || k), sca('w' || k),
+  'Android · Chrome (app)', false)::jsonb from generate_series(1, 5) g(k);
+insert into scr values ('w6', scliga(18, 'w6'));
+select chk('5 celulares com o código no número: o sem código é recusado (cheio), ninguém sai e não conta nos limites',
+  (select bool_and(scok('w' || k)) from generate_series(1, 5) k) and scmot('w6') = 'cheio'
+  and scativos(18) = 'w1,w2,w3,w4,w5' and not exists(select 1 from ag_app_inscricoes where endpoint = scep('w6'))
+  and not exists(select 1 from ag_app_novos where chave = scch(18) and direto),
+  scv('w6') || jsonb_build_object('ativos', scativos(18)));
+insert into scr values ('w7', ag_app_remover(scb(), scep('w1'))::jsonb);
+insert into scr values ('w8', scliga(18, 'w6'));
+select chk('um deles desligou os avisos: agora o sem código entra',
+  scok('w7') and scok('w8') and scativos(18) = 'w2,w3,w4,w5,w6' and (scin('w6')).sem_codigo,
+  scv('w8') || jsonb_build_object('ativos', scativos(18)));
 
 -- ---------------------------------------------------------------- 5. o brinde sem login
 insert into scr values ('g0', tt('app_brinde_salvar', jsonb_build_object('brinde_ativo', true, 'brinde_tipo', 'servico',

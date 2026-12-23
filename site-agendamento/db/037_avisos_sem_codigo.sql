@@ -13,8 +13,8 @@
 -- 3) Ver, remarcar e desmarcar (Meus horários) continuam pedindo o código: nada muda ali.
 -- 4) Limites de quem ativa sem código: por número, 5 celulares novos por hora e 10 por dia; por
 --    endereço de internet, 20 por hora; no máximo 3 celulares sem código por número (os mais antigos
---    saem) e 5 ao todo, e quem entrou com o código nunca sai para dar lugar a um sem código antes
---    dos outros sem código.
+--    saem) e 5 ao todo. Quem entrou com o código nunca sai para dar lugar a um sem código: com 5
+--    celulares com código no número, o sem código é recusado (motivo 'cheio').
 -- 5) ag_app_inscricoes.sem_codigo marca o celular que ligou sem o código. Quando o cliente entra em
 --    Meus horários naquele celular, a marca sai sozinha (gatilho).
 -- Só mexe em tabelas e funções ag_* do sistema novo. Pode rodar de novo.
@@ -124,6 +124,11 @@ begin
   v_mesmo := v_ant.id is not null and v_ant.chave = v_ch and v_ant.barbearia_id = p_barbearia;
   -- o celular já recebia os avisos deste número: continua como estava (com ou sem código)
   v_fica := v_mesmo and v_ant.ativo;
+  -- o número já tem 5 celulares que entraram com o código: um sem código não tira o lugar de nenhum deles
+  if not v_fica and (select count(*) from ag_app_inscricoes
+                      where barbearia_id = p_barbearia and chave = v_ch and ativo and not sem_codigo
+                        and id is distinct from v_ant.id) >= 5 then
+    return json_build_object('ok', false, 'motivo', 'cheio'); end if;
   -- celular novo para este número: os limites de quem ativa sem código (mais apertados que os do login)
   if not v_mesmo then
     if (select count(*) from ag_app_novos
