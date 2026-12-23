@@ -740,6 +740,14 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
     `ag_app_insc_codigo`) e o celular passa a contar como conferido.
   - `ag_app_novos` ganhou `ip_hash` e `direto` (para os limites).
   Motivos novos: `codigo` (o dono exige o código), `telefone`, `limite` e `cheio`.
+  Depois da revisão independente: religar um celular que tinha saído também conta nos limites; a chave do
+  dono é lida com trava (quem ativa e o dono desligando não se cruzam); o login de Meus horários
+  (`ag_app_inscrever`) passa a tirar primeiro quem ativou sem código quando o número passa de 5 celulares.
+  No site: um login antigo guardado no celular, que o banco não aceita mais, não esconde o botão (vale o
+  caminho sem código); a marca local dos avisos guarda o final do número (`direto:1234`), e a inscrição só é
+  refeita sozinha para o número lembrado; depois de marcar com outro número, o convite liga os avisos do
+  número que marcou. No painel: se salvar a chave falhar, ela volta para o que está gravado, e o texto da
+  Situação fala da tela inicial do app quando a chave está ligada.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031, 032 e 033 (em 4 partes) em 18/12/2026; 034 (em 4 partes) em 19/12/2026. Função `ag-push` versão 2 (avisos do app do cliente) publicada em 19/12/2026, junto com o site e o painel que têm o app do cliente. O app do cliente começa desligado: ninguém recebe aviso até o dono ligar no painel. 035 (em 2 partes) em 22/12/2026, com o site e o painel dos incentivos do app publicados no mesmo dia (site `dpl_Cr4JsbUGihHpQikizrskiE7vkyda`, 22/22 arquivos iguais; painel `dpl_FM3GNVSmnb337PAgRBR3thVT8V8f`, 10/10 iguais). O brinde do app começa desligado: o dono liga em Cadastros › App do cliente › Brinde. Depois de instalar, o banco real ficou igual ao do ensaio (impressão digital conferida nas duas partes), o teste com número falso passou e foi desfeito, e nada saiu para clientes.
 
@@ -901,7 +909,7 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
 
 ## Testes
 `../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 037 e roda:
-1891 verificações das funções (painel, site, avisos, clube, histórico do cliente,
+1925 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
 aberto, Instagram e WhatsApp do site, acesso da equipe com permissões,
@@ -910,7 +918,7 @@ notificações no celular, profissionais, vagas a mais, crédito, a receber, um
 serviço do clube por horário, ordem dos serviços, várias vagas de uma vez,
 mensagens do clube, cartão recusado, promoções, fotos dos serviços, histórico importado do Agenda
 Serviço com a carga por chave de uso único, comandas e assinantes importados, app do cliente,
-brinde do app, agendamentos trazidos do Agenda Serviço e segurança),
+brinde do app, agendamentos trazidos do Agenda Serviço, avisos sem código e segurança),
 63 da função `ag-pagamento` (com uma InfinitePay de mentira,
 `teste_ag_pagamento.mjs`), 52 da função `ag-push` (com um serviço de push de
 mentira; a notificação cifrada é aberta de volta e a assinatura VAPID é
@@ -918,10 +926,10 @@ conferida, para a equipe e para os clientes, `teste_ag_push.mjs`), 5 de "Sair de
 avisos" ao mesmo tempo, 30 vezes seguidas, sem travar o banco (`teste_concorrencia_app.mjs`),
 22 da função `ag-foto` (`teste_ag_foto.mjs`), 24 do receptor `sw.js` do painel (`teste_sw.mjs`),
 32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 30 da exportação da extensão
-(numa página de mentira do Agenda Serviço, `extensao_exportar.test.js`), 173
+(numa página de mentira do Agenda Serviço, `extensao_exportar.test.js`), 174
 passos do painel no navegador (o navegador de mentira simula a inscrição; o QR code
-do cartaz é conferido quadrado por quadrado) e 99
-do site, sem erro de página nem do servidor (22/12/2026, com a 036: banco em 30 grupos, tudo ok).
+do cartaz é conferido quadrado por quadrado) e 111
+do site, sem erro de página nem do servidor (23/12/2026, com a 037: banco em 31 grupos, tudo ok).
 `./rodar.sh banco` roda só as verificações do banco.
 Os testes de banco usam datas fixas ("hoje" = terça 15/12/2026, 10h). Por isso
 rodam num segundo Postgres local com o relógio começando nessa hora
