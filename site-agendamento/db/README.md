@@ -749,7 +749,7 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   número que marcou. No painel: se salvar a chave falhar, ela volta para o que está gravado, e o texto da
   Situação fala da tela inicial do app quando a chave está ligada.
 
-Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031, 032 e 033 (em 4 partes) em 18/12/2026; 034 (em 4 partes) em 19/12/2026. Função `ag-push` versão 2 (avisos do app do cliente) publicada em 19/12/2026, junto com o site e o painel que têm o app do cliente. O app do cliente começa desligado: ninguém recebe aviso até o dono ligar no painel. 035 (em 2 partes) em 22/12/2026, com o site e o painel dos incentivos do app publicados no mesmo dia (site `dpl_Cr4JsbUGihHpQikizrskiE7vkyda`, 22/22 arquivos iguais; painel `dpl_FM3GNVSmnb337PAgRBR3thVT8V8f`, 10/10 iguais). O brinde do app começa desligado: o dono liga em Cadastros › App do cliente › Brinde. Depois de instalar, o banco real ficou igual ao do ensaio (impressão digital conferida nas duas partes), o teste com número falso passou e foi desfeito, e nada saiu para clientes.
+Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031, 032 e 033 (em 4 partes) em 18/12/2026; 034 (em 4 partes) em 19/12/2026. Função `ag-push` versão 2 (avisos do app do cliente) publicada em 19/12/2026, junto com o site e o painel que têm o app do cliente. O app do cliente começa desligado: ninguém recebe aviso até o dono ligar no painel. 035 (em 2 partes) em 22/12/2026, com o site e o painel dos incentivos do app publicados no mesmo dia (site `dpl_Cr4JsbUGihHpQikizrskiE7vkyda`, 22/22 arquivos iguais; painel `dpl_FM3GNVSmnb337PAgRBR3thVT8V8f`, 10/10 iguais). O brinde do app começa desligado: o dono liga em Cadastros › App do cliente › Brinde. Depois de instalar, o banco real ficou igual ao do ensaio (impressão digital conferida nas duas partes), o teste com número falso passou e foi desfeito, e nada saiu para clientes. 037 (em 2 partes) em 23/12/2026, com o site e o painel dos avisos sem código publicados no mesmo dia.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -1482,6 +1482,30 @@ de mentira, devolvendo só contagens:
 
 Conferido depois: nenhum lote, horário, bloqueio ou cliente de teste ficou gravado; os 8
 relógios do banco continuam ativos; a tabela `ag_fut_lotes` tem RLS e nenhuma política.
+
+## Testado no banco real (23/12/2026, depois da 037)
+Instalada em duas partes (`ag_037a_avisos_sem_codigo` e `ag_037b_avisos_sem_codigo`).
+Antes: banco real = um banco montado do zero com os arquivos até a 036 (1545 objetos).
+Depois da parte a (1555) e da parte b (1556): igual ao ensaio local e a um banco montado
+do zero com a 037, no código e nas permissões. O site passa a poder chamar 46 funções (eram
+43): entram só `ag_app_situacao`, `ag_app_inscrever_direto` e `ag_app_brinde_direto`.
+
+Teste no banco real dentro de uma transação desfeita no fim (`raise exception`), com número
+de mentira, devolvendo só contagens e marcas:
+- Situação sem login: dá para ativar (com e sem o número); a chave "sem código" vem ligada.
+- Ligar só com o número: entra 1 celular marcado como "sem código", com 1 aviso de boas-vindas
+  na fila; a situação daquele celular mostra os avisos ligados e o final certo do número.
+- Brinde sem login: 1 brinde e 1 instalação para o número de mentira.
+- Painel: mostra a chave e 1 celular sem código. Desligar a chave para o celular e anula o
+  aviso de boas-vindas; com ela desligada, ativar responde `codigo`. Ligar de novo funciona.
+- Nenhum WhatsApp, aviso do painel ou notificação da equipe a mais.
+
+Conferido depois: nenhum celular, brinde, instalação ou aviso de teste ficou gravado; nenhum
+celular real ativou sem código ainda; os 8 relógios do banco continuam ativos; o site não lê
+`ag_app_config`, `ag_app_inscricoes` nem `ag_app_novos`; as mensagens automáticas do WhatsApp
+seguem desligadas e a conexão do WhatsApp continua com erro (canal sem assinatura na Omni).
+Site (`dpl_2ehXRLTDvBbxfYbxxwaYoFBYupKh`, 22/22 arquivos iguais) e painel
+(`dpl_675Uoiygsgmt5fAQPTDXZ3wybCJZ`, 10/10 iguais) publicados no mesmo dia.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
