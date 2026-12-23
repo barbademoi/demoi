@@ -569,6 +569,15 @@
   .mimo.ganho>svg{color:#3ddc84}
   .inst-tx .mimo-t{display:inline;margin:0;font-style:normal;font-weight:800;color:#F5C451}
   #cliBrinde .mimo{margin:0 0 16px}
+  #telBrinde .mimo{margin:14px 0 0}
+  #telApp .avisos{margin-top:14px}
+  .avisos .av-top .av-aj{flex:0 0 auto;margin:0 0 0 auto;padding:8px 0 8px 10px}
+  .avisos .av-top .av-bt{flex:0 0 auto;margin:0 0 0 auto;height:42px;padding:0 20px;border:0;border-radius:999px;cursor:pointer;color:#fff;
+    font:inherit;font-size:13px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;
+    background:linear-gradient(180deg,var(--vermelho-hi),var(--vermelho-2));box-shadow:0 12px 24px -12px rgba(237,28,36,.85)}
+  .avisos .av-top .av-bt:disabled{opacity:.6;cursor:default}
+  .avisos .av-top .av-bt:active{transform:translateY(1px)}
+  .avisos .av-top>div{min-width:0}
   .avisos .mimo{margin:12px 0 0}
   /* convite grande para instalar o app: depois de marcar, depois de entrar na fila e pelo QR code do cartaz */
   .popi.icapp{width:74px;height:74px;border-radius:18px;background:none;overflow:hidden;box-shadow:0 16px 34px -14px rgba(0,0,0,.95)}
@@ -677,6 +686,8 @@
         <button type="button" class="cli-entrada" id="cliEntrada" hidden><svg aria-hidden="true"><use href="#i-cal"/></svg><span>Já tem horário marcado?<b>Ver, remarcar ou desmarcar</b></span><svg class="seta" aria-hidden="true"><use href="#i-seta"/></svg></button>
       </div>
       <div class="app-inst" data-lugar="tel" hidden></div>
+      <div id="telBrinde"></div>
+      <div id="telApp"></div>
 
       <div id="clubeVenda" hidden>
         <div class="secao-tit">Clube Demôi</div>
@@ -1121,6 +1132,7 @@ function lembrarEu(tel,nome){
   try{ localStorage.setItem(EU_KEY,JSON.stringify({v:1,tel,nome,t:Date.now()})); }catch(e){ return; }
   EU.on=true; EU.tel=tel; EU.nome=nome;
   if(soDigitos(S.tel)===tel) OUTRO=false;   // digitou o próprio número de novo: volta ao "Olá"
+  try{ if(!CLI.token&&APP.estado&&APP.estado.direto&&APP.tel!==tel) appEstado(); }catch(x){}   // avisos sem login: são deste número
 }
 function esquecerEu(){ try{ localStorage.removeItem(EU_KEY); }catch(e){} EU.on=false; EU.tel=''; EU.nome=''; }
 // o número lembrado é o da tela: no lugar do campo, aparece "Olá, Fulano!"
@@ -2563,7 +2575,7 @@ function depoisDoPagamento(){
    O site funciona como um app: o cliente instala pelo navegador e liga os avisos dos horários.
    Os avisos só ligam com Meus horários aberto (número confirmado pelo código do WhatsApp).
    O dono escolhe no painel quem recebe: ninguém, só os números de teste ou todos. */
-const APP={estado:null,tok:undefined,prompt:null,instalado:false,copiado:false,msg:null,ocupado:false,promoQuer:false,irAvisos:false,brinde:null};
+const APP={estado:null,tok:undefined,tel:'',prompt:null,instalado:false,copiado:false,msg:null,ocupado:false,promoQuer:false,irAvisos:false,brinde:null,abrir:false};
 const INST_NAO='demoi_inst_nao', AVISOS_KEY='demoi_avisos', CONV_G='demoi_conv_g';
 const UA=navigator.userAgent||'';
 const ehIOS=()=>/iP(hone|ad|od)/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -2585,8 +2597,22 @@ async function appReg(){ if(!pushSuporta()) return null; try{ return (await navi
 async function appSub(){ const r=await appRegExistente(); if(!r) return null; try{ return await r.pushManager.getSubscription(); }catch(e){ return null; } }
 function mesmaChave(sub,pub){ try{ const k=sub&&sub.options&&sub.options.applicationServerKey; return !k||bytesB64u(k)===pub; }catch(e){ return true; } }
 // quem ligou os avisos neste celular (a sessão de Meus horários): só para ela a inscrição é refeita sozinha
-function avisosMarca(){ return CLI.token? CLI.token.slice(-12) : ''; }
+// (sem login, quando o dono deixa ativar só com o número, a marca é 'direto')
+function avisosMarca(){ return CLI.token? CLI.token.slice(-12) : 'direto'; }
 function avisosLigadosAqui(){ try{ const v=localStorage.getItem(AVISOS_KEY); return !!v&&v===avisosMarca(); }catch(e){ return false; } }
+/* avisos sem código: o dono pode deixar o cliente ligar os avisos só com o número, sem entrar em Meus horários
+   (o código chega pelo WhatsApp). Ver, remarcar e desmarcar continuam pedindo o código. */
+// o número dos avisos sem login: o lembrado neste celular ou, sem ele, o que está na tela
+function appTel(){
+  if(EU.on&&EU.tel) return EU.tel;
+  let d=soDigitos(S.tel||'');
+  if(d.length!==10&&d.length!==11){ const c=$('#tel'); d=soDigitos(c? c.value : ''); }
+  return (d.length===10||d.length===11)? d : '';
+}
+// este celular não está em Meus horários e o dono deixou ativar só com o número
+function appDireto(){ const e=APP.estado; return !!(e&&e.direto&&!CLI.token); }
+// dá para ligar os avisos: por Meus horários (com o código) ou direto, só com o número
+function avisosPorAqui(){ const e=APP.estado; return areaDisponivel()||!!(appDireto()&&e.pode); }
 function tirarParam(...ks){
   try{ const u=new URL(location.href); let m=false;
     ks.forEach(k=>{ if(u.searchParams.has(k)){ u.searchParams.delete(k); m=true; } });
@@ -2606,13 +2632,19 @@ async function appEstado(){
   const my=++appReq, tok=CLI.token||null;
   const sub=await appSub();
   try{
-    const r=await rpc('ag_app_estado',{p_barbearia:BARBEARIA,p_token:tok,p_endpoint:sub? sub.endpoint : null});
+    const ep=sub? sub.endpoint : null, tel=tok? '' : appTel();
+    let r=null;
+    // sem login: a situação pelo número lembrado e pelo endereço de avisos deste celular
+    if(!tok){ try{ r=await rpc('ag_app_situacao',{p_barbearia:BARBEARIA,p_telefone:tel||null,p_endpoint:ep}); }catch(x){ r=null; } }
+    if(!r||!r.ok) r=await rpc('ag_app_estado',{p_barbearia:BARBEARIA,p_token:tok,p_endpoint:ep});
     if(my!==appReq) return;
+    APP.tel=tel;
     if(tok!==APP.tok) APP.promoQuer=false;   // outro login neste celular: as promoções voltam desmarcadas
     APP.estado=(r&&r.ok)? r : null; APP.tok=tok;
     // o banco confirmou que os avisos deste celular são deste número: a marca acompanha o login de agora
     // (cada link do WhatsApp abre um login novo; sem isso, a inscrição não seria refeita sozinha)
     if(r&&r.ok&&r.inscrito&&r.pode&&tok){ try{ localStorage.setItem(AVISOS_KEY,tok.slice(-12)); }catch(x){} }
+    if(r&&r.ok&&r.inscrito&&r.pode&&!tok&&r.direto){ try{ localStorage.setItem(AVISOS_KEY,'direto'); }catch(x){} }
   }catch(e){ if(my!==appReq) return; APP.estado=null; APP.tok=undefined; }
   montarInstalar(); montarAvisos();
   appBrinde();
@@ -2622,12 +2654,15 @@ async function appEstado(){
 let brReq=0;
 function brData(k){ const p=String(k||'').split('-'); return p.length===3? p[2]+'/'+p[1] : ''; }
 async function appBrinde(){
-  const e=APP.estado, tok=CLI.token;
-  if(!e||!tok||!(e.pode||e.brinde)){ APP.brinde=null; montarBrinde(); return; }
+  const e=APP.estado, tok=CLI.token, dir=appDireto();
+  if(!e||!(tok||dir)||!(e.pode||e.brinde)){ APP.brinde=null; montarBrinde(); return; }
   const my=++brReq;
   try{
     const sub=await appSub();
-    const r=await rpc('ag_app_brinde',{p_barbearia:BARBEARIA,p_token:tok,p_endpoint:sub? sub.endpoint : null,p_instalado:ehApp()});
+    // sem login: o brinde é do número dos avisos deste celular (antes de ativar, só o que falta)
+    const r=tok? await rpc('ag_app_brinde',{p_barbearia:BARBEARIA,p_token:tok,p_endpoint:sub? sub.endpoint : null,p_instalado:ehApp()})
+      : (sub&&e.inscrito)? await rpc('ag_app_brinde_direto',{p_barbearia:BARBEARIA,p_endpoint:sub.endpoint,p_instalado:ehApp()})
+      : {ok:true,oferta:e.oferta||null,falta:e.oferta? (ehApp()? 'avisos' : 'instalar') : null,novo:false,brinde:null};
     if(r&&r.ok&&r.novo&&r.brinde) brindeGanho(r.brinde);   // acabou de ganhar: avisa mesmo que outro pedido tenha saído depois
     if(my!==brReq||tok!==CLI.token) return;
     APP.brinde=(r&&r.ok)? r : null;
@@ -2638,13 +2673,17 @@ async function appBrinde(){
 function brindeGanho(b){
   popup({icone:'presente',titulo:'Você ganhou um brinde!',
     html:'<span class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span><b>'+esc(b.texto)+'</b> no seu próximo atendimento.</span></span>'
-      +'É só avisar na barbearia. Vale até <b>'+brData(b.expira_em)+'</b> e fica guardado em <b>Meus horários</b>.',
+      +'É só avisar na barbearia. Vale até <b>'+brData(b.expira_em)+'</b> e fica guardado '+(CLI.token? 'em <b>Meus horários</b>.' : 'aqui no app, na tela inicial.'),
     botoes:[{t:'Entendi'}]});
 }
 // o brinde guardado aparece em Meus horários (mesmo se o dono desligar o app depois)
 function montarBrinde(){
   const box=$('#cliBrinde'); if(!box) return;
-  const b=CLI.token&&APP.brinde&&APP.brinde.brinde;
+  const bb=APP.brinde&&APP.brinde.brinde, b=CLI.token&&bb, bt=$('#telBrinde');
+  if(bt){
+    const ht=(bb&&bb.status==='disponivel'&&(CLI.token||appDireto()))? '<div class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>Seu brinde do app: <b>'+esc(bb.texto)+'</b>. Vale até '+brData(bb.expira_em)+'. É só avisar na barbearia.</span></div>' : '';
+    if(bt.innerHTML!==ht) bt.innerHTML=ht;
+  }
   const h=(b&&b.status==='disponivel')? '<div class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>Seu brinde do app: <b>'+esc(b.texto)+'</b>. Vale até '+brData(b.expira_em)+'. É só avisar na barbearia.</span></div>' : '';
   if(box.innerHTML!==h) box.innerHTML=h;
 }
@@ -2664,7 +2703,7 @@ async function appIniciar(){
   await appEstado();
   try{
     const e=APP.estado;
-    if(!e||e.inscrito||e.outro||!e.pode||!e.publica||!CLI.token||!avisosLigadosAqui()) return;
+    if(!e||e.inscrito||e.outro||!e.pode||!e.publica||!(CLI.token||(e.direto&&appTel()))||!avisosLigadosAqui()) return;
     if(!pushSuporta()||Notification.permission!=='granted') return;
     const reg=await appReg(); if(!reg) return;
     let sub=await reg.pushManager.getSubscription();
@@ -2679,7 +2718,7 @@ async function appIniciar(){
    Os avisos e o brinde precisam de Meus horários (o código chega pelo WhatsApp). Quando a entrada não está
    disponível (WhatsApp da barbearia fora do ar), o convite continua aparecendo, só para instalar, sem prometer
    aviso nem brinde. */
-const appOferta=()=>(areaDisponivel()&&APP.estado&&APP.estado.oferta)||'';
+const appOferta=()=>((areaDisponivel()||appDireto())&&APP.estado&&APP.estado.oferta)||'';
 function instDispensado(){ try{ return Date.now()-(+localStorage.getItem(INST_NAO)||0)<14*864e5; }catch(e){ return false; } }
 function conviteTipo(lugar){
   const e=APP.estado;
@@ -2689,11 +2728,12 @@ function conviteTipo(lugar){
     if(lugar==='cli'&&ehIOS()&&e.pode) return '';   // no iPhone, o cartão dos avisos já explica como instalar
     return 'instalar';
   }
-  return (lugar!=='cli'&&areaDisponivel()&&pushSuporta()&&!e.inscrito)? 'avisos' : '';
+  if(lugar==='tel'&&avisosNaEntrada()) return '';   // o cartão dos avisos já está na tela inicial
+  return (lugar!=='cli'&&avisosPorAqui()&&pushSuporta()&&!e.inscrito)? 'avisos' : '';
 }
 function conviteHtml(tipo){
   const nao='<button type="button" class="link" data-inst="nao">Agora não</button>';
-  const of=appOferta(), av=areaDisponivel(), mimo=of? '<em class="mimo-t">'+esc(of)+'</em> no próximo atendimento. ' : '';
+  const of=appOferta(), av=avisosPorAqui(), mimo=of? '<em class="mimo-t">'+esc(of)+'</em> no próximo atendimento. ' : '';
   if(tipo==='avisos') return '<div class="inst"><span class="inst-ic sino"><svg><use href="#i-sino"/></svg></span>'
     +'<div class="inst-tx"><b>'+(of? 'Ative os avisos e ganhe' : 'Ative os avisos')+'</b><span>'+mimo+'Receba o lembrete do seu horário e quando abrir vaga na fila.</span></div>'
     +'<div class="inst-bts"><button type="button" class="inst-ok" data-inst="avisos">Ativar</button>'+nao+'</div></div>';
@@ -2715,9 +2755,20 @@ document.addEventListener('click',e=>{
   const b=e.target&&e.target.closest&&e.target.closest('[data-inst]'); if(!b) return;
   const a=b.dataset.inst;
   if(a==='nao'){ try{ localStorage.setItem(INST_NAO,String(Date.now())); }catch(x){} montarInstalar(); return; }
-  if(a==='avisos'){ APP.irAvisos=true; abrirMeusHorarios(); return; }
+  if(a==='avisos'){ irAtivar(); return; }
   instalar(false);
 });
+// "Ativar" dos convites: direto (só com o número) quando o dono liberou; senão, por Meus horários
+function irAtivar(){
+  if(appDireto()&&APP.estado.pode){ ativarDaqui(); return; }
+  APP.irAvisos=true; abrirMeusHorarios();
+}
+async function ativarDaqui(){
+  await appAtivar();
+  const m=APP.msg; if(!m||!m.t) return;
+  if(tela==='scrTel'&&avisosNaEntrada()) return;   // na tela inicial o cartão já mostra o resultado
+  popup({icone:m.ok? 'check' : 'info',titulo:m.ok? 'Avisos ligados' : 'Não deu para ativar',html:esc(m.t),botoes:[{t:'Entendi'}]});
+}
 async function instalar(paraAvisos){
   const p=APP.prompt;
   if(p&&!ehEmbutido()){
@@ -2727,7 +2778,7 @@ async function instalar(paraAvisos){
     // com brinde valendo: diz o que falta depois de instalar
     const of=APP.instalado&&appOferta();
     if(of) popup({icone:'check',titulo:'App instalado',
-      html:'Abra a Demôi pelo ícone novo, entre em <b>Meus horários</b> e toque em <b>Ativar avisos</b> para ganhar <b>'+esc(of)+'</b>.',botoes:[{t:'Entendi'}]});
+      html:'Abra a Demôi pelo ícone novo'+(appDireto()? '' : ', entre em <b>Meus horários</b>')+' e toque em <b>Ativar avisos</b> para ganhar <b>'+esc(of)+'</b>.',botoes:[{t:'Entendi'}]});
     return;
   }
   passosInstalar(paraAvisos);
@@ -2736,11 +2787,11 @@ async function instalar(paraAvisos){
    o cliente chega pelo QR code do cartaz ('qr'). Respeita o "Agora não" e a chave do painel (menos pelo QR code). */
 function conviteGrande(lugar){
   const e=APP.estado; if(!e) return false;
-  const of=appOferta(), av=areaDisponivel();
+  const of=appOferta(), av=avisosPorAqui();
   let tipo='';
   if(lugar==='qr'){
     if(!(e.ligado&&e.instalar)||!ehCelular()) return false;
-    tipo=!ehApp()? 'instalar' : (areaDisponivel()&&pushSuporta()&&!e.inscrito)? 'avisos' : '';
+    tipo=!ehApp()? 'instalar' : (avisosPorAqui()&&pushSuporta()&&!e.inscrito)? 'avisos' : '';
   }else{
     if(e.grande===false) return false;
     if(lugar==='ok'&&!$('#okPagar').hidden) return false;   // tem pagamento para fazer: não cobre o botão de pagar
@@ -2764,7 +2815,7 @@ function conviteGrande(lugar){
     titulo:!av? 'Instale o app da Demôi' : lugar==='fila'? 'Saiba primeiro quando abrir vaga' : lugar==='qr'? 'Instale o app da Demôi' : 'Quer o lembrete no celular?',
     html:quando+mimo+lista,
     botoes:[{t:tipo==='avisos'? 'Ativar avisos' : emb? 'Abrir no navegador' : APP.prompt? 'Instalar o app' : 'Ver como instalar',
-             fn:()=>{ if(tipo==='avisos'){ APP.irAvisos=true; abrirMeusHorarios(); } else instalar(true); }},
+             fn:()=>{ if(tipo==='avisos') irAtivar(); else instalar(true); }},
             {t:'Agora não',sec:true,fn:()=>{ if(lugar!=='qr'){ try{ localStorage.setItem(INST_NAO,String(Date.now())); }catch(x){} montarInstalar(); } }}]});
   return true;
 }
@@ -2809,7 +2860,7 @@ function passosInstalar(paraAvisos){
   const L=(n,t,img)=>'<span><i>'+n+'</i><span>'+t+(img||'')+'</span></span>';
   const sh='<svg aria-hidden="true"><use href="#i-share"/></svg>';
   const of=appOferta();
-  const fim=((paraAvisos&&areaDisponivel())||of)? 'Abra a Demôi pelo ícone novo, entre em <b>Meus horários</b> e toque em <b>Ativar avisos</b>'+(of? ' para ganhar <b>'+esc(of)+'</b>.' : '.') : 'Pronto! Abra a Demôi pelo ícone novo na tela de início.';
+  const fim=((paraAvisos&&avisosPorAqui())||of)? 'Abra a Demôi pelo ícone novo'+(appDireto()? '' : ', entre em <b>Meus horários</b>')+' e toque em <b>Ativar avisos</b>'+(of? ' para ganhar <b>'+esc(of)+'</b>.' : '.') : 'Pronto! Abra a Demôi pelo ícone novo na tela de início.';
   if(ehEmbutido()){
     popup({icone:'baixar',titulo:'Abra no navegador',
       html:'<span class="inst-passos">'+L(1,'Toque nos três pontinhos <b>⋯</b> no canto da tela.')+L(2,'Escolha <b>Abrir no navegador</b> (ou no Chrome, ou no Safari).')+L(3,'Lá, toque em <b>Como instalar</b> no convite da Demôi.')+'</span>',
@@ -2848,15 +2899,31 @@ const MOT_APP={
   push_chaves:'O navegador não entregou as chaves do aviso. Tente de novo.',
   limite:'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
   sessao:'Entre de novo em Meus horários para ativar os avisos.',
+  codigo:'Para ativar os avisos, entre em Meus horários.',
+  telefone:'Confira o número do WhatsApp e tente de novo.',
+  numero:'Digite o seu WhatsApp acima para ativar os avisos.',
   desligado:'Os avisos no celular estão desligados no momento.',
   nao_encontrado:'Este celular não estava mais na lista. Toque em Ativar avisos de novo.'
 };
-function montarAvisos(){
-  const box=$('#cliApp'); if(!box) return;
+// o cartão também fica na tela inicial: dentro do app, ou no navegador quando este celular já recebe os avisos.
+// Vale com o login de Meus horários ou, sem ele, quando o dono deixou ativar só com o número.
+function avisosNaEntrada(){
   const e=APP.estado;
-  if(!(e&&e.pode&&CLI.token)){ if(box.innerHTML) box.innerHTML=''; return; }
+  return !!(e&&e.pode&&(CLI.token||e.direto)&&pushSuporta()&&!ehEmbutido()&&(ehApp()||e.inscrito));
+}
+function montarAvisos(){
+  const e=APP.estado, cli=$('#cliApp'), tel=$('#telApp');
+  const hc=(e&&e.pode&&CLI.token)? avisosCartao('cli') : '', ht=avisosNaEntrada()? avisosCartao('tel') : '';
+  if(cli&&(hc||cli.innerHTML)) cli.innerHTML=hc;
+  if(tel&&(ht||tel.innerHTML)) tel.innerHTML=ht;
+  if(hc&&APP.irAvisos&&tela==='scrCli'){ APP.irAvisos=false; const c=$('#cardAvisos'); if(c&&c.scrollIntoView) setTimeout(()=>{ try{ c.scrollIntoView({block:'center',behavior:'smooth'}); }catch(x){} },80); }
+}
+function avisosCartao(lugar){
+  const e=APP.estado, naTel=lugar==='tel';
   const oc=APP.ocupado? ' disabled' : '', m=APP.msg, txt='Lembrete do horário, vaga na fila e mensalidade';
   const of=ofertaHtml();
+  // sem login: de qual número são os avisos deste celular (só o final)
+  const de=(!CLI.token&&e.final)? ', para o número final '+esc(e.final) : '';
   const topo=(ok,t,s)=>'<div class="av-top"><span class="av-ic"><svg><use href="#i-'+(ok?'check':'sino')+'"/></svg></span><div><b>'+t+'</b><span>'+s+'</span></div></div>'+of;
   let h, on=false;
   if(ehIOS()&&!ehApp()){
@@ -2867,50 +2934,72 @@ function montarAvisos(){
     h=topo(false,'Avisos no celular',txt)
       +'<p>'+(ehEmbutido()? 'Abra este site no navegador (Chrome ou Safari) para receber os avisos.' : 'Este navegador não recebe avisos. No Android, use o Chrome. No iPhone, use o Safari com o app na Tela de Início.')+'</p>'
       +(APP.copiado? '<p class="av-ok">Link copiado ✓ Cole no navegador.</p>' : '<button type="button" class="btn sec" data-av="copiar">Copiar link</button>');
+  }else if(e.inscrito&&naTel&&!APP.abrir){
+    on=true;
+    h='<div class="av-top"><span class="av-ic"><svg><use href="#i-check"/></svg></span><div><b>Avisos ligados</b><span>Neste celular'+de+'</span></div>'
+      +'<button type="button" class="link av-aj" data-av="abrir"'+oc+'>Ajustar</button></div>'+of;
   }else if(e.inscrito){
     on=true;
-    h=topo(true,'Avisos ligados','Neste celular, mesmo com o site fechado')
+    h=topo(true,'Avisos ligados','Neste celular'+(de||', mesmo com o site fechado'))
       +'<label class="lembrar"><input type="checkbox" data-av="avisos"'+(e.avisos!==false?' checked':'')+oc+' /><span>Meus horários: confirmação, lembrete, vaga na fila e mensalidade</span></label>'
       +'<label class="lembrar"><input type="checkbox" data-av="promo"'+(e.promo?' checked':'')+oc+' /><span>Promoções e novidades da Demôi</span></label>'
       +((of&&!ehApp()&&APP.brinde&&APP.brinde.falta==='instalar'&&!APP.instalado)? '<button type="button" class="btn sec" data-av="instalar"'+oc+'>'+(APP.prompt? 'Instalar o app' : 'Como instalar')+'</button>' : '')
-      +'<button type="button" class="link" data-av="desligar"'+oc+'>Desligar neste celular</button>';
+      +'<button type="button" class="link" data-av="desligar"'+oc+'>Desligar neste celular</button>'
+      +(naTel? '<button type="button" class="link" data-av="fechar"'+oc+'>Fechar</button>' : '');
   }else if(Notification.permission==='denied'){
     h=topo(false,'Avisos bloqueados','O navegador está bloqueando os avisos')
       +'<p>Libere as notificações deste site nas configurações do navegador (<b>Notificações › Permitir</b>) e toque abaixo.</p>'
       +'<button type="button" class="btn sec" data-av="ativar"'+oc+'>Tentar de novo</button>';
+  }else if(naTel){
+    // tela inicial: uma linha só, com o botão ao lado (as promoções ficam em "Ajustar", depois de ligar)
+    h='<div class="av-top"><span class="av-ic"><svg><use href="#i-sino"/></svg></span><div><b>Receba os avisos</b><span>Lembrete do horário e vaga na fila</span></div>'
+      +'<button type="button" class="av-bt" data-av="ativar"'+oc+'>'+(APP.ocupado? '…' : 'Ativar')+'</button></div>'+of
+      +(e.outro? '<p>Este celular recebe hoje os avisos de outro número'+((!CLI.token&&e.final)? ' (final '+esc(e.final)+')' : '')+'. Ao ativar, passa a receber os seus.</p>' : '');
   }else{
     h=topo(false,'Receba os avisos no celular','Mesmo com o site fechado')
-      +'<p>'+(e.outro? 'Este celular recebe hoje os avisos de outro número. Ao ativar, passa a receber os seus. ' : '')
+      +'<p>'+(e.outro? 'Este celular recebe hoje os avisos de outro número'+((!CLI.token&&e.final)? ' (final '+esc(e.final)+')' : '')+'. Ao ativar, passa a receber os seus. ' : '')
       +'Lembrete do seu horário, aviso quando abrir vaga na fila e da mensalidade. Você desliga quando quiser.</p>'
       +'<label class="lembrar"><input type="checkbox" data-av="querpromo"'+(APP.promoQuer?' checked':'')+oc+' /><span>Quero receber também promoções e novidades</span></label>'
       +'<button type="button" class="btn" data-av="ativar"'+oc+'>'+(APP.ocupado? 'Ativando…' : 'Ativar avisos')+'</button>';
   }
-  box.innerHTML='<div class="avisos'+(on?' on':'')+'" id="cardAvisos">'+h
+  return '<div class="avisos'+(on?' on':'')+'" id="'+(naTel? 'cardAvisosTel' : 'cardAvisos')+'">'+h
     +'<p class="av-err" role="alert">'+(m&&!m.ok? esc(m.t) : '')+'</p><p class="av-ok" role="status">'+(m&&m.ok? esc(m.t) : '')+'</p></div>';
-  if(APP.irAvisos&&tela==='scrCli'){ APP.irAvisos=false; const c=$('#cardAvisos'); if(c&&c.scrollIntoView) setTimeout(()=>{ try{ c.scrollIntoView({block:'center',behavior:'smooth'}); }catch(x){} },80); }
 }
-$('#cliApp').addEventListener('click',e=>{
-  const b=e.target.closest('button[data-av]'); if(!b||b.disabled) return;
-  const a=b.dataset.av;
-  if(a==='ativar') appAtivar();
-  else if(a==='desligar') appDesligarBotao();
-  else if(a==='instalar') instalar(true);
-  else if(a==='copiar') copiarLink();
-});
-$('#cliApp').addEventListener('change',e=>{
-  const c=e.target, a=c&&c.dataset&&c.dataset.av; if(!a) return;
-  if(a==='querpromo'){ APP.promoQuer=c.checked; return; }
-  if(a==='avisos'||a==='promo') appPref(a,c.checked);
+['#cliApp','#telApp'].forEach(q=>{
+  const bx=$(q); if(!bx) return;
+  bx.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-av]'); if(!b||b.disabled) return;
+    const a=b.dataset.av;
+    if(a==='ativar') appAtivar();
+    else if(a==='desligar') appDesligarBotao();
+    else if(a==='instalar') instalar(true);
+    else if(a==='copiar') copiarLink();
+    else if(a==='abrir'||a==='fechar'){ APP.abrir=a==='abrir'; APP.msg=null; montarAvisos(); }
+  });
+  bx.addEventListener('change',e=>{
+    const c=e.target, a=c&&c.dataset&&c.dataset.av; if(!a) return;
+    if(a==='querpromo'){ APP.promoQuer=c.checked; return; }
+    if(a==='avisos'||a==='promo') appPref(a,c.checked);
+  });
 });
 function appEnviar(sub,promo){
   const j=(sub.toJSON&&sub.toJSON())||{}, k=j.keys||{};
-  return rpc('ag_app_inscrever',{p_barbearia:BARBEARIA,p_token:CLI.token,p_endpoint:sub.endpoint,
+  const a={p_barbearia:BARBEARIA,p_endpoint:sub.endpoint,
     p_p256dh:k.p256dh||bytesB64u(sub.getKey&&sub.getKey('p256dh')),p_auth:k.auth||bytesB64u(sub.getKey&&sub.getKey('auth')),
-    p_aparelho:nomeAparelho(),p_promo:promo});
+    p_aparelho:nomeAparelho(),p_promo:promo};
+  // sem login (o dono liberou): os avisos ficam com o número lembrado neste celular
+  return CLI.token? rpc('ag_app_inscrever',Object.assign({p_token:CLI.token},a))
+                  : rpc('ag_app_inscrever_direto',Object.assign({p_telefone:appTel()},a));
 }
 // liga neste celular. O pedido de permissão vem primeiro, ainda dentro do toque (o iPhone só pergunta assim)
 async function appAtivar(){
-  const e=APP.estado; if(APP.ocupado||!e||!e.pode||!e.publica||!CLI.token) return;
+  const e=APP.estado; if(APP.ocupado||!e||!e.pode||!e.publica||!(CLI.token||e.direto)) return;
+  // sem login: precisa do número (o lembrado neste celular ou o que está no campo)
+  if(!CLI.token&&!appTel()){
+    APP.msg={ok:false,t:MOT_APP.numero}; montarAvisos();
+    try{ if(tela==='scrTel') $('#tel').focus(); }catch(x){}
+    return;
+  }
   let perm=Notification.permission, pedido=null;
   if(perm==='default'){ try{ pedido=Notification.requestPermission(); }catch(x){ pedido=null; } }
   APP.ocupado=true; APP.msg=null; montarAvisos();
@@ -2925,7 +3014,8 @@ async function appAtivar(){
     const r=await appEnviar(sub,!!APP.promoQuer);
     if(r&&r.ok){
       try{ localStorage.setItem(AVISOS_KEY,avisosMarca()); }catch(x){}
-      e.inscrito=true; e.avisos=r.avisos!==false; e.promo=!!r.promo; APP.promoQuer=false;
+      e.inscrito=true; e.outro=false; e.avisos=r.avisos!==false; e.promo=!!r.promo; APP.promoQuer=false;
+      if(!CLI.token) e.final=appTel().slice(-4);
       return appFim({ok:true,t:'Pronto! Os avisos vão chegar neste celular.'});
     }
     return appFim(r);
@@ -2960,8 +3050,8 @@ async function appDesligarBotao(){
   if(APP.ocupado) return;
   APP.ocupado=true; APP.msg=null; montarAvisos();
   await appDesligarAqui();
-  if(APP.estado) APP.estado.inscrito=false;
-  APP.promoQuer=false;
+  if(APP.estado){ APP.estado.inscrito=false; APP.estado.final=null; }
+  APP.promoQuer=false; APP.abrir=false;
   appFim({ok:true,t:'Avisos desligados neste celular.'});
 }
 // tocou num aviso com o site aberto: vai para a tela do aviso (horário, vaga na fila ou mensalidade)

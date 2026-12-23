@@ -1167,7 +1167,8 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     }
     const VAP0 = (await q('select vapid_publica v from ag_push_sistema where id = 1'))[0];
     await q('update ag_push_sistema set vapid_publica = $1 where id = 1', [VAPID]);
-    await q("update ag_app_config set modo = 'todos', convite_instalar = true, teste_telefones = '{}' where barbearia_id = $1", [B]);
+    // 034 e 035 testam o caminho de Meus horários (com o código): "sem código" (037) fica desligado até o bloco dele
+    await q("update ag_app_config set modo = 'todos', convite_instalar = true, teste_telefones = '{}', sem_codigo = false where barbearia_id = $1", [B]);
     try {
       // ---- lembrar este celular (computador: sem convite do app no caminho)
       const ctxL = await contexto({ viewport: { width: 390, height: 844 }, deviceScaleFactor: DPR });
@@ -1872,10 +1873,159 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         }
       });
       await page.close();
+
+      // ---------------------------------------------------------------- 037: ativar os avisos sem código, na tela inicial do app
+      // O WhatsApp da barbearia fora do ar: ninguém entra em Meus horários. Com "sem código" ligado, o botão fica na
+      // tela inicial do app e liga só com o número.
+      const SC1 = '35999990713', SC2 = '35999990714', SC3 = '35999990715', SC4 = '35999990716';
+      const CARD = '#telApp #cardAvisosTel';
+      const insc = tel => q("select i.ativo, i.sem_codigo, i.sessao_id, i.avisos, i.promo, right(i.endpoint, 14) ep from ag_app_inscricoes i where i.barbearia_id = $1 and i.chave = ag_chave($2) order by i.id", [B, tel]);
+      await q("update ag_app_config set sem_codigo = true, brinde_ativo = false where barbearia_id = $1", [B]);
+      await q("update ag_wa_config set status_conexao = 'erro' where barbearia_id = $1", [B]);
+      try {
+        const ctxD = await contexto({ ...CEL, userAgent: ANDROID }, true);
+        await ctxD.addInitScript(comoApp);
+        await abrir(ctxD);
+        await passo('sem código: dentro do app, o cartão "Ativar avisos" fica na tela inicial, mesmo com o WhatsApp fora do ar', async () => {
+          await estadoPronto();
+          await temTexto(CARD, /Receba os avisos/);
+          if (await page.isVisible('#cliEntrada')) throw new Error('a entrada de Meus horários apareceu com o WhatsApp fora do ar');
+          if (await page.isVisible(CONV)) throw new Error('o convite pequeno apareceu junto com o cartão');
+          if (!(await page.isVisible(CARD + ' [data-av="ativar"]'))) throw new Error('sem o botão Ativar avisos');
+          if ((await page.textContent(CARD + ' [data-av="ativar"]')).trim() !== 'Ativar') throw new Error('texto do botão: ' + await page.textContent(CARD + ' [data-av="ativar"]'));
+          // o botão aparece sem rolar a tela: fica acima da barra do "Continuar"
+          const pos = await page.evaluate(sel => ({ b: Math.round(document.querySelector(sel).getBoundingClientRect().bottom),
+            f: Math.round(document.querySelector('.foot').getBoundingClientRect().top), y: Math.round(window.scrollY) }), CARD + ' [data-av="ativar"]');
+          if (pos.y !== 0 || pos.b > pos.f) throw new Error('o botão ficou escondido: ' + JSON.stringify(pos));
+          if (await page.$(CARD + ' [data-av="querpromo"]')) throw new Error('a tela inicial pediu as promoções antes de ligar');
+          const e = await page.evaluate(() => ({ d: APP.estado.direto, p: APP.estado.pode, i: APP.estado.inscrito }));
+          if (!e.d || !e.p || e.i) throw new Error(JSON.stringify(e));
+          await espera(300); await page.screenshot({ path: OUT + 'site-avisos-tela-inicial.png' });
+        });
+        await passo('sem código: sem número, o botão pede o número; com o número digitado, liga e diz de quem são os avisos', async () => {
+          await page.click(CARD + ' [data-av="ativar"]');
+          await temTexto(CARD + ' .av-err', /Digite o seu WhatsApp acima/);
+          if ((await insc(SC1)).length) throw new Error('ligou sem número');
+          await page.fill('#tel', SC1);
+          await page.click(CARD + ' [data-av="ativar"]');
+          await temTexto(CARD, /Avisos ligados/); await temTexto(CARD, /para o número final 0713/);
+          await temTexto(CARD + ' .av-ok', /Pronto! Os avisos vão chegar neste celular/);
+          const r = await insc(SC1);
+          if (r.length !== 1 || !r[0].ativo || !r[0].sem_codigo || r[0].sessao_id !== null || !r[0].avisos || r[0].promo) throw new Error(JSON.stringify(r));
+          if (await page.evaluate(() => localStorage.getItem('demoi_avisos')) !== 'direto') throw new Error('marca dos avisos');
+          if (!(await page.isVisible(CARD + ' [data-av="abrir"]')) || await page.$(CARD + ' [data-av="promo"]')) throw new Error('o cartão ligado não ficou numa linha só');
+          await espera(300); await page.screenshot({ path: OUT + 'site-avisos-tela-inicial-ligado.png' });
+        });
+        await passo('sem código: "Ajustar" abre as escolhas, promoções salvam e "Fechar" volta para a linha', async () => {
+          await page.click(CARD + ' [data-av="abrir"]');
+          await page.waitForSelector(CARD + ' [data-av="promo"]');
+          await page.click(CARD + ' [data-av="promo"]'); await temTexto(CARD + ' .av-ok', /Salvo/);
+          const r = await insc(SC1); if (!r[0].promo || !r[0].avisos) throw new Error(JSON.stringify(r));
+          await page.click(CARD + ' [data-av="fechar"]');
+          await page.waitForSelector(CARD + ' [data-av="abrir"]');
+          if (await page.$(CARD + ' [data-av="promo"]')) throw new Error('as escolhas continuaram abertas');
+        });
+        await passo('sem código: ao abrir o app de novo, continua ligado pelo celular, sem pedir número nem código', async () => {
+          await page.goto(HOST + '?origem=app'); await estadoPronto();
+          await temTexto(CARD, /Avisos ligados/); await temTexto(CARD, /para o número final 0713/);
+          if (await page.evaluate(() => !!localStorage.getItem('demoi_eu'))) throw new Error('lembrou o número sem o cliente continuar');
+          if ((await insc(SC1)).length !== 1) throw new Error('criou outro celular: ' + JSON.stringify(await insc(SC1)));
+        });
+        await passo('sem código: outro número passa a ser o lembrado neste celular: o cartão avisa e os avisos passam para ele', async () => {
+          await page.fill('#tel', SC2); await continuar(); await naTela('scrServico');
+          await page.waitForFunction(() => APP.estado && APP.estado.outro === true);
+          await page.goto(HOST + '?origem=app'); await estadoPronto();
+          await page.waitForSelector('#euBox', { state: 'visible' });
+          await temTexto(CARD, /recebe hoje os avisos de outro número \(final 0713\)/);
+          await page.click(CARD + ' [data-av="ativar"]');
+          await temTexto(CARD, /Avisos ligados/); await temTexto(CARD, /para o número final 0714/);
+          const a = await insc(SC1), b = await insc(SC2);
+          if (a.length || b.length !== 1 || !b[0].ativo || !b[0].sem_codigo || b[0].promo) throw new Error(JSON.stringify({ a, b }));
+        });
+        await passo('sem código: "Desligar neste celular" na tela inicial desliga e o botão de ativar volta', async () => {
+          await page.click(CARD + ' [data-av="abrir"]');
+          await page.click(CARD + ' [data-av="desligar"]');
+          await temTexto(CARD, /Receba os avisos/); await temTexto(CARD + ' .av-ok', /Avisos desligados neste celular/);
+          const b = await insc(SC2); if (b.length !== 1 || b[0].ativo) throw new Error(JSON.stringify(b));
+          if (await page.evaluate(() => localStorage.getItem('demoi_avisos')) !== null) throw new Error('a marca dos avisos ficou');
+        });
+        // celular novo: marca um horário e liga pelo convite grande, sem sair da tela
+        const ctxE = await contexto({ ...CEL, userAgent: ANDROID }, true);
+        await ctxE.addInitScript(comoApp);
+        await abrir(ctxE);
+        await passo('sem código: depois de marcar, o convite grande liga os avisos direto, sem ir para Meus horários', async () => {
+          await estadoPronto();
+          await page.fill('#tel', SC3); await continuar(); await naTela('scrServico');
+          await page.click(`#servLista .card[data-id="${CORTE}"]`); await continuar(); await naTela('scrBarbeiro');
+          await page.click(`#barbLista .barber[data-id="${DAVI}"]`); await continuar(); await naTela('scrHorario');
+          await page.waitForSelector('#horarios .hr', { timeout: 12000 }); await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
+          await page.fill('#nome', 'Dino Direto'); await continuar(); await naTela('scrSucesso');
+          await popAberto();
+          if (await page.textContent('#popT') !== 'Quer o lembrete no celular?') throw new Error('título: ' + await page.textContent('#popT'));
+          const bts = await page.$$eval('#popB .btn', e => e.map(x => x.textContent)); if (bts.join('|') !== 'Ativar avisos|Agora não') throw new Error(bts.join('|'));
+          await page.click('#popB .btn:has-text("Ativar avisos")');
+          await page.waitForFunction(() => document.querySelector('#popT').textContent === 'Avisos ligados' && !document.querySelector('#pop').hidden);
+          if (!/Os avisos vão chegar neste celular/.test(await page.textContent('#popX'))) throw new Error(await page.textContent('#popX'));
+          await page.click('#popB .btn'); await popFechado();
+          if (await page.evaluate(() => document.querySelector('.screen.active').id) !== 'scrSucesso') throw new Error('saiu da tela de sucesso');
+          const r = await insc(SC3); if (r.length !== 1 || !r[0].ativo || !r[0].sem_codigo) throw new Error(JSON.stringify(r));
+          if (await page.isVisible('.app-inst[data-lugar="ok"]')) throw new Error('o convite continuou depois de ligar');
+        });
+        // o brinde de quem instala, sem login
+        await brindeServ();
+        const ctxF = await contexto({ ...CEL, userAgent: ANDROID }, true);
+        await ctxF.addInitScript(comoApp);
+        await abrir(ctxF);
+        await passo('sem código: o brinde aparece no cartão, é ganho ao ativar e fica guardado na tela inicial', async () => {
+          await estadoPronto();
+          await temTexto(CARD + ' .mimo', /Ative os avisos e ganhe Sobrancelha grátis/);
+          await page.fill('#tel', SC4);
+          await page.evaluate(() => { window.__push.n = 3700; });   // um brinde por celular: endereço de avisos só deste teste
+          await page.click(CARD + ' [data-av="ativar"]');
+          await page.waitForFunction(() => document.querySelector('#popT').textContent === 'Você ganhou um brinde!' && !document.querySelector('#pop').hidden);
+          const tx = await page.textContent('#popX');
+          if (!/Sobrancelha grátis no seu próximo atendimento/.test(tx) || !/fica guardado aqui no app/.test(tx) || /Meus horários/.test(tx)) throw new Error(tx);
+          await page.click('#popB .btn'); await popFechado();
+          await temTexto('#telBrinde .mimo', /Seu brinde do app: Sobrancelha grátis\. Vale até \d\d\/\d\d/);
+          await temTexto(CARD, /Avisos ligados/);
+          if (await page.$(CARD + ' .mimo')) throw new Error('o cartão continuou oferecendo o brinde');
+          const g = await q("select b.status, b.texto, (select count(*)::int from ag_app_instalacoes i where i.chave = b.chave) inst from ag_app_brindes b where b.chave = ag_chave($1)", [SC4]);
+          if (g.length !== 1 || g[0].status !== 'disponivel' || g[0].texto !== 'Sobrancelha grátis' || g[0].inst !== 1) throw new Error(JSON.stringify(g));
+          await espera(300); await page.screenshot({ path: OUT + 'site-avisos-tela-inicial-brinde.png' });
+          // abrir de novo: o brinde continua na tela inicial e não repete o aviso
+          await page.goto(HOST + '?origem=app'); await estadoPronto();
+          await temTexto('#telBrinde .mimo', /Seu brinde do app: Sobrancelha grátis/);
+          await espera(400); if (await page.isVisible('#pop')) throw new Error('repetiu o aviso do brinde');
+        });
+        await passo('sem código: no navegador (fora do app), a tela inicial só convida para instalar; o cartão não aparece', async () => {
+          const ctxG = await contexto({ ...CEL, userAgent: ANDROID }, true);
+          await abrir(ctxG); await estadoPronto();
+          await page.waitForSelector(CONV + ' .inst', { state: 'visible' });
+          const t = await page.textContent(CONV); if (!/Instale o app e ganhe/i.test(t) || !/Sobrancelha grátis/.test(t)) throw new Error(t);
+          if (await page.$('#telApp #cardAvisosTel')) throw new Error('o cartão dos avisos apareceu fora do app');
+        });
+        await passo('com a chave desligada no painel, o cartão some da tela inicial e quem ativou sem código para de receber', async () => {
+          const r = await q("select ag_adm($1, 'TROQUE-ESTA-SENHA', 'app_salvar', '{\"sem_codigo\":false}') r", [B]);
+          if (!r[0].r.ok || r[0].r.config.sem_codigo !== false) throw new Error(JSON.stringify(r[0].r).slice(0, 300));
+          const a = await q("select count(*)::int n from ag_app_inscricoes where barbearia_id = $1 and ativo and sem_codigo", [B]);
+          if (a[0].n !== 0) throw new Error('celulares sem código ainda ligados: ' + a[0].n);
+          const ctxH = await contexto({ ...CEL, userAgent: ANDROID }, true);
+          await ctxH.addInitScript(comoApp);
+          await abrir(ctxH); await estadoPronto();
+          await espera(300);
+          if (await page.$('#telApp #cardAvisosTel')) throw new Error('o cartão continuou com a chave desligada');
+          const e = await page.evaluate(() => ({ d: !!APP.estado.direto, p: APP.estado.pode }));
+          if (e.d || e.p) throw new Error(JSON.stringify(e));
+        });
+        await page.close();
+      } finally {
+        await q("update ag_wa_config set status_conexao = 'conectado' where barbearia_id = $1", [B]);
+        await q("update ag_app_config set sem_codigo = true where barbearia_id = $1", [B]);
+      }
     } finally {
       for (const c of ctxs) { try { await c.close(); } catch (_) {} }
       await q("update ag_app_config set brinde_ativo = false, brinde_tipo = 'servico', brinde_servico_id = null, brinde_valor = 0, convite_grande = true where barbearia_id = $1", [B]);
-      await q("update ag_app_config set modo = 'desligado', convite_instalar = true, teste_telefones = '{}' where barbearia_id = $1", [B]);
+      await q("update ag_app_config set modo = 'desligado', convite_instalar = true, teste_telefones = '{}', sem_codigo = true where barbearia_id = $1", [B]);
       await q('update ag_push_sistema set vapid_publica = $1 where id = 1', [VAP0 ? VAP0.v : null]);
     }
   }

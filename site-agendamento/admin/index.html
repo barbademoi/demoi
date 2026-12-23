@@ -5040,11 +5040,13 @@ function apcDesenhar(){ if(!APC.r||!$('#apcBody')) return; ({inicio:apcInicio,av
 // O cliente só liga os avisos (e ganha o brinde) dentro de Meus horários, e a entrada é pelo código que chega no WhatsApp.
 // Com o WhatsApp automático desligado, em teste ou com erro na conexão, o site convida só a instalar. O dono precisa saber.
 function apcSemEntrada(){
-  const c=APC.cli, m=((APC.r&&APC.r.config)||{}).modo;
-  if(!c||!c.area||c.entrar||m==='desligado') return '';
+  const c=APC.cli, cf=(APC.r&&APC.r.config)||{}, m=cf.modo;
+  // 037: com "Ativar avisos sem código" ligado, o cliente liga só com o número (não depende do WhatsApp)
+  if(!c||!c.area||c.entrar||m==='desligado'||cf.sem_codigo) return '';
   return '<div class="alerta" id="apcSemEnt">'+ico('alerta')+'<div class="tx"><b>Os clientes não conseguem ligar os avisos agora</b>'+
     '<span>O código para entrar em "Meus horários" chega pelo WhatsApp automático, e ele está desligado, em modo de teste ou com erro na conexão. '+
-    'O convite para instalar o app continua aparecendo no site, mas ninguém liga os avisos nem ganha o brinde até o WhatsApp voltar.</span></div>'+
+    'O convite para instalar o app continua aparecendo no site, mas ninguém liga os avisos nem ganha o brinde até o WhatsApp voltar. '+
+    'Para não depender do WhatsApp, ligue "Ativar avisos sem código" no Início.</span></div>'+
     (pode('config')?'<button class="btn sec sm" data-apcwa>Ver o WhatsApp</button>':'')+'</div>';
 }
 async function apcSalvar(d,okTxt,btn){
@@ -5064,7 +5066,7 @@ function apcInicio(){
   const ntSalvo=tels.map(mask).join('\n'), ntIgual=v=>apcTels(v).map(apcChv).join('|')===tels.map(apcChv).join('|');
   const nt=APC.ntRasc!=null? APC.ntRasc : ntSalvo;
   let html='';
-  if(D.config&&D.config.cliente_area===false) html+='<div class="alerta">'+ico('alerta')+'<div class="tx"><b>"Meus horários" está desligado</b>'+
+  if(D.config&&D.config.cliente_area===false&&!c.sem_codigo) html+='<div class="alerta">'+ico('alerta')+'<div class="tx"><b>"Meus horários" está desligado</b>'+
     '<span>O cliente liga os avisos dentro de Meus horários. Ligue em Configurações › Mostrar "Meus horários" no site.</span></div>'+
     (pode('config')?'<button class="btn sec sm" id="apcCfg">Abrir</button>':'')+'</div>';
   html+=apcSemEntrada();
@@ -5074,7 +5076,11 @@ function apcInicio(){
     '</div></div>'+
     (r.pronto?'':'<div class="hint">As chaves das notificações ainda estão sendo criadas (leva poucos minutos). Até lá, ninguém consegue ligar os avisos.</div>')+
     '<label class="chk"><input type="checkbox" id="apcConv"'+(c.convite_instalar?' checked':'')+'> Convidar para instalar o atalho no celular</label>'+
-    '<div class="hint">O convite aparece no começo do site, depois de marcar, na fila de espera e em Meus horários. Quem fecha o convite só vê de novo depois de 14 dias.</div></div>';
+    '<div class="hint">O convite aparece no começo do site, depois de marcar, na fila de espera e em Meus horários. Quem fecha o convite só vê de novo depois de 14 dias.</div>'+
+    '<label class="chk"><input type="checkbox" id="apcSC"'+(c.sem_codigo?' checked':'')+'> Ativar avisos sem código do WhatsApp</label>'+
+    '<div class="hint" id="apcSCh">Ligado: o cliente toca em <b>Ativar avisos</b> na tela inicial do app e pronto, só com o número dele. '+
+      'Desligado: ele precisa entrar em Meus horários com o código que chega no WhatsApp. Ver, remarcar e desmarcar continuam pedindo o código.'+
+      (r.sem_codigo_aparelhos?' <b>'+waN(r.sem_codigo_aparelhos,'celular ativou','celulares ativaram')+' sem código.</b>':'')+'</div></div>';
   html+='<div class="kpis">'+
     '<div class="kpi"><div class="k">Clientes com avisos</div><div class="v">'+(k.clientes||0)+'</div><div class="s">'+waN(k.aparelhos,'celular','celulares')+'</div></div>'+
     '<div class="kpi"><div class="k">Do clube</div><div class="v">'+(k.clube||0)+'</div></div>'+
@@ -5085,13 +5091,13 @@ function apcInicio(){
   html+='<div class="card"><h3>Números de teste</h3><label class="lbl" for="apcNT">Um por linha (até 10)</label>'+
     '<textarea class="inp" id="apcNT" placeholder="(35) 99999-9999">'+esc(nt)+'</textarea>'+
     '<div class="hint warn" id="apcNTns"'+(ntIgual(nt)?' hidden':'')+'>Números ainda não salvos: toque em Salvar números.</div>'+
-    '<div class="hint">Com "Só teste", só esses números veem o convite e recebem os avisos. Para testar: abra o site no celular, entre em Meus horários com um desses números e toque em Ativar avisos.</div>'+
+    '<div class="hint">Com "Só teste", só esses números veem o convite e recebem os avisos. Para testar: '+(c.sem_codigo?'abra o app no celular, coloque um desses números e toque em Ativar avisos.':'abra o site no celular, entre em Meus horários com um desses números e toque em Ativar avisos.')+'</div>'+
     '<div class="err" id="apcTE"></div><div class="acts">'+(wa.length?'<button class="btn ghost sm" id="apcUsarWa">'+ico('wa')+'Usar os do WhatsApp</button>':'')+
     '<button class="btn" id="apcTOk">Salvar números</button></div></div>';
   html+='<div class="card"><h3>Como o cliente liga os avisos</h3><ol class="wasteps">'+
     '<li>Abre o site no celular e instala o atalho: no Android, toca em <b>Instalar</b>; no iPhone, em <b>Compartilhar › Adicionar à Tela de Início</b>.</li>'+
-    '<li>Abre o atalho e entra em <b>Meus horários</b> com o código que chega no WhatsApp.</li>'+
-    '<li>Toca em <b>Ativar avisos</b> e permite as notificações.</li></ol>'+
+    (c.sem_codigo?'<li>Abre o atalho e toca em <b>Ativar avisos</b>, na tela inicial.</li><li>Permite as notificações.</li></ol>'
+      :'<li>Abre o atalho e entra em <b>Meus horários</b> com o código que chega no WhatsApp.</li><li>Toca em <b>Ativar avisos</b> e permite as notificações.</li></ol>')+
     '<div class="hint">No Android, os avisos funcionam também direto no navegador. No iPhone, só pelo atalho na Tela de Início (iOS 16.4 ou mais novo).</div></div>';
   $('#apcBody').innerHTML=html;
   const E=x=>$(x,$('#apcBody'));
@@ -5116,6 +5122,13 @@ function apcInicio(){
     apcSalvar(d,{desligado:'App do cliente desligado.',teste:'Ligado só para os números de teste.',todos:'Liberado para todos os clientes.'}[m]);
   });
   E('#apcConv').onchange=e=>{ const on=e.target.checked; apcSalvar({convite_instalar:on},on?'O site vai convidar para instalar o atalho.':'Convite para instalar desligado.'); };
+  // 037: ativar só com o número. Desligando, quem ativou sem código para de receber até entrar em Meus horários
+  E('#apcSC').onchange=async e=>{
+    const on=e.target.checked, n=r.sem_codigo_aparelhos||0;
+    if(!on&&n&&!(await confirmar('Pedir o código de novo? '+(n===1?'O celular que ativou sem código para':'Os '+n+' celulares que ativaram sem código param')+
+      ' de receber os avisos até o cliente entrar em Meus horários e ativar de novo.',[{v:true,t:'Pedir o código'},{v:false,t:'Voltar',c:'sec'}]))){ e.target.checked=true; return; }
+    apcSalvar({sem_codigo:on},on?'O cliente ativa os avisos só com o número.':'Os avisos voltam a pedir o código de Meus horários.');
+  };
   if(E('#apcUsarWa')) E('#apcUsarWa').onclick=()=>{
     const cur=apcTels(E('#apcNT').value), ks=new Set(cur.map(apcChv)), add=[];
     (r.wa_teste_telefones||[]).forEach(t=>{ const kk=apcChv(t); if(!ks.has(kk)){ ks.add(kk); add.push(t); } });

@@ -711,6 +711,34 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
   - Tempo medido aqui: 150 horários entram em 0,3 s e saem em 0,01 s. O painel
     manda dias inteiros, em partes de até 100 itens (um dia sozinho, até 150).
   Motivos: `arquivo`, `lote` e `pedaco_grande`.
+- `037_avisos_sem_codigo.sql` — **ligar os avisos do app só com o número**, na
+  tela inicial, sem entrar em "Meus horários" (e por isso sem o código do
+  WhatsApp). Nasceu porque, com o WhatsApp da barbearia fora do ar, ninguém
+  conseguia ligar os avisos.
+  - Chave do dono: `ag_app_config.sem_codigo` (começa ligada), no painel em
+    App do cliente › Início, "Ativar avisos sem código do WhatsApp". Desligada,
+    tudo volta a ser como na 034: só liga os avisos quem entra em Meus horários
+    com o código, e os celulares que ativaram sem código param de receber.
+  - Site, sem login: `ag_app_situacao(barbearia, telefone, endpoint)` (o que
+    mostrar na tela inicial; devolve só os 4 últimos dígitos do número a que
+    os avisos deste celular pertencem), `ag_app_inscrever_direto(...)` (liga) e
+    `ag_app_brinde_direto(barbearia, endpoint, instalado)` (o brinde de quem
+    instala, para o número dos avisos deste celular; um por número e um por
+    celular). `ag_app_preferencias` e `ag_app_remover` já valiam só com o
+    endereço do celular.
+  - O que continua pedindo o código: ver, remarcar e desmarcar em Meus
+    horários. Nada disso mudou.
+  - O que isso abre, dito sem rodeio: quem souber o número de um cliente pode
+    ligar no próprio celular os avisos daquele número e passar a receber o
+    lembrete dele (dia, hora e profissional). Para segurar: no máximo 3
+    celulares ativos sem código por número (o mais antigo sai), 5 no total;
+    5 ativações por hora e 10 por dia por número; 20 por hora por endereço de
+    internet; e a chave do dono para voltar a exigir o código.
+  - `ag_app_inscricoes.sem_codigo` marca o celular que ativou assim. Quando o
+    cliente entra em Meus horários naquele celular, a marca sai (gatilho
+    `ag_app_insc_codigo`) e o celular passa a contar como conferido.
+  - `ag_app_novos` ganhou `ip_hash` e `direto` (para os limites).
+  Motivos novos: `codigo` (o dono exige o código), `telefone`, `limite`.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031, 032 e 033 (em 4 partes) em 18/12/2026; 034 (em 4 partes) em 19/12/2026. Função `ag-push` versão 2 (avisos do app do cliente) publicada em 19/12/2026, junto com o site e o painel que têm o app do cliente. O app do cliente começa desligado: ninguém recebe aviso até o dono ligar no painel. 035 (em 2 partes) em 22/12/2026, com o site e o painel dos incentivos do app publicados no mesmo dia (site `dpl_Cr4JsbUGihHpQikizrskiE7vkyda`, 22/22 arquivos iguais; painel `dpl_FM3GNVSmnb337PAgRBR3thVT8V8f`, 10/10 iguais). O brinde do app começa desligado: o dono liga em Cadastros › App do cliente › Brinde. Depois de instalar, o banco real ficou igual ao do ensaio (impressão digital conferida nas duas partes), o teste com número falso passou e foi desfeito, e nada saiu para clientes.
 
@@ -871,7 +899,7 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 036 e roda:
+`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 037 e roda:
 1891 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em

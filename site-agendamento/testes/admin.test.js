@@ -1477,8 +1477,13 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             const wa0 = (await q('select ligado, modo_teste, status_conexao from ag_wa_config where barbearia_id = $1', [BARBEARIA]))[0];
             try {
               await q("update ag_wa_config set ligado = true, modo_teste = false, status_conexao = 'erro' where barbearia_id = $1", [BARBEARIA]);
+              // 037: com "Ativar avisos sem código" ligado o cliente não depende do WhatsApp: o aviso só aparece com a chave desligada
+              await page.click('#topActs .icobtn'); await page.waitForFunction(() => typeof APC !== 'undefined' && !!APC.cli && APC.cli.entrar === false);
+              await espera(200); if (await page.$('#apcSemEnt')) throw new Error('avisou mesmo com "sem código" ligado');
+              await q('update ag_app_config set sem_codigo = false where barbearia_id = $1', [BARBEARIA]);
               await page.click('#topActs .icobtn'); await page.waitForSelector('#apcSemEnt', { state: 'visible' });
               if (!/não conseguem ligar os avisos/.test(await page.textContent('#apcSemEnt'))) throw new Error(await page.textContent('#apcSemEnt'));
+              if (!/ligue "Ativar avisos sem código" no Início/.test(await page.textContent('#apcSemEnt'))) throw new Error('sem a dica da chave: ' + await page.textContent('#apcSemEnt'));
               await page.click('#apcTabs [data-k="brinde"]'); await page.waitForSelector('#apcSemEnt', { state: 'visible' });
               await espera(200); await page.screenshot({ path: OUT + 'painel-app-sem-entrada.png' });
               await page.click('#apcSemEnt [data-apcwa]'); await page.waitForFunction(() => location.hash === '#whatsapp');
@@ -1488,9 +1493,49 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
               if (await page.$('#apcSemEnt')) throw new Error('o aviso não sumiu');
             } finally {
               await q('update ag_wa_config set ligado = $2, modo_teste = $3, status_conexao = $4 where barbearia_id = $1', [BARBEARIA, wa0.ligado, wa0.modo_teste, wa0.status_conexao]);
+              await q('update ag_app_config set sem_codigo = true where barbearia_id = $1', [BARBEARIA]);
               await page.evaluate(() => { location.hash = '#appcli'; }); await page.waitForSelector('#apcTabs');
               await page.click('#apcTabs [data-k="inicio"]'); await page.click('#topActs .icobtn');
-              await page.waitForFunction(() => !!document.querySelector('#apcModo'));
+              await page.waitForFunction(() => !!document.querySelector('#apcModo') && typeof APC !== 'undefined' && !!APC.r && APC.r.config.sem_codigo === true);
+            }
+          });
+          await passo('app do cliente: "Ativar avisos sem código" vem ligado; desligar pede confirmação quando há celular que ativou assim', async () => {
+            const sc = async () => (await q('select sem_codigo s from ag_app_config where barbearia_id = $1', [BARBEARIA]))[0].s;
+            const EP = 'https://fcm.googleapis.com/fcm/send/teste-painel-sem-codigo-1';
+            const passos = () => page.textContent('#apcBody .wasteps');
+            try {
+              await page.waitForSelector('#apcSC:checked');
+              if (!/toca em Ativar avisos, na tela inicial/.test(await passos()) || /código que chega no WhatsApp/.test(await passos())) throw new Error(await passos());
+              if (/sem código\./.test(await page.textContent('#apcSCh'))) throw new Error('contou celular sem código sem ter nenhum');
+              // sem nenhum celular sem código: desliga direto
+              await page.click('#apcSC'); await toast(/voltam a pedir o código/);
+              await page.waitForSelector('#apcSC:not(:checked)');
+              if (await sc() !== false) throw new Error('não desligou a chave');
+              if (!/entra em Meus horários com o código que chega no WhatsApp/.test(await passos())) throw new Error(await passos());
+              await page.click('#apcSC'); await toast(/só com o número/);
+              await page.waitForSelector('#apcSC:checked'); if (await sc() !== true) throw new Error('não ligou a chave');
+              // um celular ativou só com o número: aparece na dica e desligar pede confirmação
+              await q("insert into ag_app_inscricoes(barbearia_id, chave, sem_codigo, endpoint, p256dh, auth, aparelho) values ($1, ag_chave('35999990513'), true, $2, $3, $4, 'Android · Chrome (app)')",
+                [BARBEARIA, EP, 'B' + 'a'.repeat(86), 'b'.repeat(22)]);
+              await page.click('#topActs .icobtn');
+              await page.waitForFunction(() => /1 celular ativou sem código/.test((document.querySelector('#apcSCh') || {}).textContent || ''));
+              await espera(200); await page.screenshot({ path: OUT + 'painel-app-sem-codigo.png', fullPage: true });
+              await page.click('#apcSC'); await page.waitForSelector('.ov');
+              const tx = await page.textContent('.ov:last-of-type');
+              if (!/Pedir o código de novo/.test(tx) || !/O celular que ativou sem código para de receber/.test(tx)) throw new Error(tx);
+              await confirma(1); await semModal();
+              await page.waitForSelector('#apcSC:checked'); if (await sc() !== true) throw new Error('"Voltar" desligou a chave');
+              await page.click('#apcSC'); await confirma(0); await toast(/voltam a pedir o código/);
+              if (await sc() !== false) throw new Error('não desligou depois de confirmar');
+              const r = await q('select ativo from ag_app_inscricoes where endpoint = $1', [EP]);
+              if (r.length !== 1 || r[0].ativo) throw new Error('o celular sem código continuou recebendo: ' + JSON.stringify(r));
+              await page.waitForFunction(() => !/sem código\./.test((document.querySelector('#apcSCh') || {}).textContent || ''));
+              await page.click('#apcSC'); await toast(/só com o número/); await page.waitForSelector('#apcSC:checked');
+            } finally {
+              await q('delete from ag_app_inscricoes where endpoint = $1', [EP]);
+              await q('update ag_app_config set sem_codigo = true where barbearia_id = $1', [BARBEARIA]);
+              await page.click('#topActs .icobtn');
+              await page.waitForFunction(() => !!document.querySelector('#apcSC') && typeof APC !== 'undefined' && !!APC.r && APC.r.config.sem_codigo === true);
             }
           });
           await passo('app do cliente: contagem de clientes com avisos (clube, avulsos e promoções)', async () => {
