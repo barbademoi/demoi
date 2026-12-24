@@ -381,6 +381,21 @@ export default function PainelIa({
   const resumo = juntado?.resumo ?? null
   const temProdutos = !!resumo?.barbeiros.some((x) => x.produtos > 0)
   const temAssinaturas = !!resumo?.barbeiros.some((x) => x.assinaturas > 0)
+  // Período escrito no relatório x o modo escolhido: o de alguns dias em "Total
+  // do mês" trocaria o mês inteiro só por eles; o do mês inteiro em "Do dia"
+  // somaria duas vezes.
+  const inicioDoArquivo = (() => {
+    const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/.exec(resumo?.periodo ?? '')
+    if (!m) return null
+    return `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
+  })()
+  const diasDoInicio = inicioDoArquivo ? Math.round((Date.parse(inicioDoArquivo) - Date.parse(ciclo.inicioIso)) / 86_400_000) : null
+  const avisoPeriodo = diasDoInicio === null || !inicioDoArquivo ? null
+    : como === 'mes' && diasDoInicio > 3
+      ? `Este relatório começa em ${inicioDoArquivo.slice(8, 10)}/${inicioDoArquivo.slice(5, 7)}. Em "Total do mês" ele troca o mês inteiro só por esses dias. Se ele traz só os dias novos, escolha "Do dia" lá em cima antes de pôr nos campos.`
+      : como === 'dia' && diasDoInicio <= 0
+        ? 'Este relatório começa no primeiro dia do mês: parece o total do mês. Em "Do dia" ele soma em cima do que já está. Se for o mês inteiro, escolha "Total do mês" lá em cima.'
+        : null
 
   const pessoaPor = new Map(pessoas.map((p) => [p.id, p]))
   const podeLer = !lendo && (modo === 'foto' ? !!(foto || arquivo) : texto.trim().length >= 3)
@@ -408,6 +423,11 @@ export default function PainelIa({
           <p className="mt-2 flex items-start gap-1.5 text-[12px] text-b2-alerta-texto">
             <Icone nome="alerta" tamanho={14} className="mt-0.5 shrink-0" />
             Já teve lançamento {lancouHojeTexto}. Se esses números já estavam nele, use &quot;Total do mês&quot; para não contar duas vezes.
+          </p>
+        )}
+        {modo === 'foto' && como === 'dia' && (
+          <p className="mt-2 text-[12px] leading-snug text-b2-suave">
+            Relatório de alguns dias: exporte só os dias que vieram depois do último relatório enviado (sem repetir nenhum), porque os números somam no mês. Vendas e pontos acertam só nesses dias.
           </p>
         )}
       </div>
@@ -542,6 +562,12 @@ export default function PainelIa({
                   ].filter(Boolean).join(' · ')}
                 </p>
               </div>
+              {avisoPeriodo && (
+                <p role="alert" className="flex items-start gap-2 rounded-xl bg-b2-alerta/15 px-3 py-2.5 text-[13px] leading-snug text-b2-alerta-texto">
+                  <Icone nome="alerta" tamanho={16} className="mt-0.5 shrink-0" />
+                  {avisoPeriodo}
+                </p>
+              )}
               {temProdutos && (
                 <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3 rounded-xl bg-b2-sup2 px-3">
                   <span className="text-[13px]">Somar produtos no faturamento</span>
@@ -622,7 +648,7 @@ export default function PainelIa({
               {resumo.doQuadro && (
                 <p className="text-[12px] text-b2-suave">Faturamento e comissão vieram do quadro de resumo do relatório (serviços, produtos e assinaturas de cada um).</p>
               )}
-              {(juntado?.diario.length ?? 0) > 0 && (
+              {como === 'mes' && (juntado?.diario.length ?? 0) > 0 && (
                 <p className="text-[12px] text-b2-suave">Ao salvar, o gráfico do mês também recebe o valor de cada dia que veio no arquivo.</p>
               )}
             </div>

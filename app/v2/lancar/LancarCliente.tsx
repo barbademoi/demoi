@@ -80,6 +80,8 @@ export default function LancarCliente({
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
   /** Valor de cada dia que veio no arquivo do sistema: vai junto ao salvar (gráfico do mês). */
   const [diario, setDiario] = useState<DiarioBarbeiro[] | null>(null)
+  /** A leitura somou no mês ("Do dia"): um relatório de alguns dias não troca a conta do mês inteiro. */
+  const [doDia, setDoDia] = useState(false)
 
   const somas = useMemo(() => {
     let fat = 0, com = 0, atend = 0, antes = 0, agora = 0
@@ -107,7 +109,9 @@ export default function LancarCliente({
 
   /** Põe nos campos o que a IA leu. "dia" soma no que já está; "mes" troca. */
   function aplicarLeitura(l: LeituraLancamento, como: ComoSomar, curva?: DiarioBarbeiro[]) {
-    setDiario(curva && curva.length ? curva : null)
+    // A curva do arquivo é o acumulado desde o 1º dia dele: só vale no total do mês.
+    setDiario(como === 'mes' && curva && curva.length ? curva : null)
+    setDoDia(como === 'dia')
     const tocados = new Set<string>()
     let somaFatLido = 0, somaAtendLido = 0
     setCampos((atual) => {
@@ -168,7 +172,7 @@ export default function LancarCliente({
     const fatNum = lerReais(fatCasaMostrado) ?? 0
     const atendNum = lerInteiro(atendCasaMostrado)
     iniciar(async () => {
-      const res = await salvarLancamentoV2(itens, fatNum, atendNum, mes, ano, diario ?? undefined)
+      const res = await salvarLancamentoV2(itens, fatNum, atendNum, mes, ano, diario ?? undefined, doDia)
       if ('error' in res) {
         setMsg({ ok: false, texto: res.error })
         return
@@ -176,6 +180,7 @@ export default function LancarCliente({
       const preservados = res.preservados
       setDaIa(new Set())
       setDiario(null)
+      setDoDia(false)
       if (res.comemoracoes.length > 0) setFesta(res.comemoracoes)
       setMsg({
         ok: true,
