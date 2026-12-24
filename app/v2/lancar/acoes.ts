@@ -7,7 +7,7 @@ import { quemEhDonoBm2 } from '@/lib/bm2/servidor'
 import { lerFaixasDoMes, novasConquistas, textoConquista } from '@/lib/bm2/conquistasLancamento'
 import { avisarConquistas } from '@/lib/bm2/avisosServidor'
 import { aplicarExtrasPendentes } from '@/lib/bm2/turboServidor'
-import { confirmarPartes } from '@/lib/bm2/partesServidor'
+import { confirmarPartes, guardarPartesPendentes } from '@/lib/bm2/partesServidor'
 import { NOME_TURBO } from '@/lib/bm2/nomesApps'
 import { registrarCurvaDoArquivo } from '@/lib/fotoDoDia'
 import { cicloDeData, hojeBrasil } from '@/lib/ciclo'
@@ -37,6 +37,8 @@ export async function salvarLancamentoV2(
   ano: number,
   /** Valor de cada dia que veio no arquivo do sistema (gráfico do mês). */
   diario?: DiarioBarbeiro[],
+  /** Os números somaram no mês ("Do dia"): o relatório de alguns dias não vira a conta do mês. */
+  somouDoDia = false,
 ): Promise<ResultadoSalvarV2> {
   const quem = await quemEhDonoBm2()
   if (!quem.ok) return { error: quem.erro }
@@ -58,8 +60,11 @@ export async function salvarLancamentoV2(
     })
   }
 
-  // De onde vem o faturamento: a conta da última leitura do relatório vira a do mês.
-  {
+  // De onde vem o faturamento: a conta da última leitura do relatório vira a
+  // do mês. Relatório de alguns dias ("Do dia") não troca a do mês inteiro.
+  if (somouDoDia) {
+    await guardarPartesPendentes(b.id, null).catch((e: unknown) => console.error('[bm2] partes do faturamento:', e))
+  } else {
     const diaFech = b.dia_fechamento ?? 1
     const ciclo = cicloDeData(new Date(ano, mes - 1, diaFech, 12, 0, 0), diaFech)
     await confirmarPartes(b.id, mes, ano, { inicioIso: ciclo.inicioIso, fimIso: ciclo.fimIso })
