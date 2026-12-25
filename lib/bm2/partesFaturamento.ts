@@ -13,6 +13,7 @@ import { idDaEquipe } from './arquivoReceita'
 import { normalizar, type TotalParte } from './arquivoPartes'
 import { tipoPeloNome } from './raioX'
 import { dataDaLinha } from './turbo'
+import type { Visita } from './clientes'
 
 export const PARTES = ['assinaturas', 'avulso', 'extras', 'produtos'] as const
 export type Parte = (typeof PARTES)[number]
@@ -81,6 +82,31 @@ function tipoDaLinha(l: LinhaLida, tipos: Map<string, TipoItem>): TipoItem {
   const peloNome = tipoPeloNome(l.item)
   if ((base === 'servico' || base === null) && peloNome !== 'servico') return peloNome
   return base ?? 'servico'
+}
+
+/**
+ * As visitas já guardadas (do último relatório com as linhas de atendimento)
+ * viram linhas de novo. Serve para o arquivo que só traz o quadro de resumo:
+ * o quadro dá serviços, produtos e assinaturas, mas não diz quanto dos
+ * serviços é extra nem quantas visitas foram do clube. Sem isso, os extras
+ * do mês zeravam.
+ */
+export function linhasDasVisitas(visitas: Visita[], equipe: { id: string; nome: string }[]): LinhaLida[] {
+  const nomes = new Map(equipe.map((e) => [e.id, e.nome]))
+  const out: LinhaLida[] = []
+  for (const v of visitas) {
+    const prof = v.barbeiro_id ? nomes.get(v.barbeiro_id) : undefined
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.data)
+    if (!prof || !m) continue
+    const base = { prof, data: `${m[3]}/${m[2]}/${m[1]}`, comissao: null, visita: `${v.hora}|${v.chave}`, clube: v.assinatura }
+    if (!v.servicos.length && !v.produtos.length) {
+      if (v.assinatura) out.push({ ...base, item: '', tipo: null, valor: 0 })
+      continue
+    }
+    for (const s of v.servicos) out.push({ ...base, item: s.n, tipo: 'servico', valor: Number(s.v) || 0 })
+    for (const p of v.produtos) out.push({ ...base, item: p.n, tipo: 'produto', valor: Number(p.v) || 0 })
+  }
+  return out
 }
 
 export function partesDoRelatorio(opts: {

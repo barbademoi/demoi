@@ -10,8 +10,9 @@ import {
 } from '@/lib/bm2/arquivoReceita'
 import { parteDoResumo, textoDoResumo } from '@/lib/bm2/arquivoResumo'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { guardarVisitas } from '@/lib/bm2/clientesServidor'
-import { partesDoRelatorio } from '@/lib/bm2/partesFaturamento'
+import { guardarVisitas, lerVisitas } from '@/lib/bm2/clientesServidor'
+import { linhasDasVisitas, partesDoRelatorio } from '@/lib/bm2/partesFaturamento'
+import { cicloAtual, hojeBrasil } from '@/lib/ciclo'
 import { guardarPartesPendentes } from '@/lib/bm2/partesServidor'
 import { ehExtraDaBarbearia } from '@/lib/bm2/turboServidor'
 import { prepararExtrasDoRelatorio, descartarExtrasPendentes, type ResumoExtras } from '@/lib/bm2/turboServidor'
@@ -192,7 +193,18 @@ export async function POST(request: Request) {
     // Só o resumo por profissional (sem linhas de atendimento): os números
     // já estão no quadro, não precisa da IA copiar.
     if (resumo && resumo.totais.some((t) => t.barbeiro_id && (t.faturamento || t.comissao))) {
-      await guardarPartes([], new Map(), resumo.totais)
+      // O quadro não diz quanto dos serviços é extra nem quantas visitas foram
+      // do clube: isso sai das visitas já guardadas no mês (do último
+      // relatório com as linhas). Sem elas, os extras do mês zeravam.
+      let doMes: LinhaLida[] = []
+      try {
+        const ciclo = cicloAtual(b.dia_fechamento ?? 1, hojeBrasil())
+        const visitas = await lerVisitas(createAdminClient(), b.id, ciclo.inicioIso)
+        doMes = linhasDasVisitas(visitas.filter((v) => v.data <= ciclo.fimIso && v.data <= hojeIso), equipe)
+      } catch (e) {
+        console.error('[bm2] visitas do mês para o quadro:', e)
+      }
+      await guardarPartes(doMes, new Map(), resumo.totais)
       await registrarUsoIa({
         barbeariaId: b.id, usuarioId: userId, tipo: 'ler_arquivo', uso: gasto.modelo ? { ...gasto } : null, ok: true,
       })
