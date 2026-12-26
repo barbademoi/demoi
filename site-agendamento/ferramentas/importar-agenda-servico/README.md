@@ -182,3 +182,17 @@ Cuidados enquanto o Agenda Serviço ainda cobra o cartão:
   cobranças antigas que não valem mais;
 - passar um contrato de "Pelo Agenda Serviço" para Manual deixa os meses que já
   venceram como cobrados pelo Agenda Serviço (dá para reabrir cada um no painel).
+
+## Lista de clientes (`clientes.py`)
+
+O Agenda Serviço exporta a lista de clientes num `.csv` (nome, telefone, nascimento, último agendamento). O
+arquivo tem nomes e telefones: fica fora do Git, como os PDFs.
+
+1. Conferir, sem mandar nada (só contagens, nunca nomes nem números):
+   `python3 -I clientes.py clientes.csv --posicao AAAA-MM-DD --conferir`
+   `--posicao` é o dia em que a lista foi exportada.
+2. Mandar, com a mesma chave de uso único do passo 4 acima:
+   `python3 -I clientes.py clientes.csv --posicao AAAA-MM-DD --enviar --url https://<projeto>.supabase.co --chave-publica <chave pública do site> --chave chave.txt --fim`
+   O programa confere a conta de cada parte e a do lote (novos, já existentes e de fora).
+
+Regras em `db/README.md`, na 045. Precisa da migração `045_lista_clientes.sql`.

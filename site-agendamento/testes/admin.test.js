@@ -936,11 +936,11 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('.ov #cgC'); await confirma(0); await toast(/Cobrança cancelada/); await semModal();
         const c = await q("select count(*)::int n from ag_cobrancas where assinante_chave=$1 and status='cancelada'", [NOVO]); if (c[0].n !== 1) throw new Error('cancelar: ' + c[0].n);
       });
-      await passo('cobrança: "Cancelar cobrança e encerrar o plano" na mesma tela encerra o contrato (e some depois de encerrado)', async () => {
+      await passo('cobrança: "Cancelar cobrança e encerrar o plano" encerra, tira o contrato da lista e volta para o Clube', async () => {
         const EN = (await q("select ag_chave('35999990561') c"))[0].c;
         const r0 = (await q("select ag_adm($1,$2,'assinante_salvar', jsonb_build_object('novo',true,'nome','Encerrar Painel','telefone','35999990561','plano_id',(select id from ag_planos where barbearia_id=$1 and ativo and preco>0 order by preco, nome limit 1),'cobranca','manual','desde',(ag_hoje()-40)::text,'recorrencia','mensal','status','ativo')) r", [BARBEARIA, PIN]))[0].r;
         if (!r0.ok) throw new Error('cadastro: ' + JSON.stringify(r0));
-        const sit = async () => (await q("select s.status, (s.cancelado_em = ag_hoje()) hoje, (select count(*)::int from ag_cobrancas c where c.assinante_chave=s.telefone_chave and c.status='cancelada') canc from ag_assinantes s where s.telefone_chave=$1", [EN]))[0];
+        const sit = async () => (await q("select s.status, s.excluido, (s.cancelado_em = ag_hoje()) hoje, (s.saiu_em = ag_hoje()) saiu, (select count(*)::int from ag_cobrancas c where c.assinante_chave=s.telefone_chave and c.status='cancelada') canc, (select count(*)::int from ag_cob_ciclos($2, ag_hoje()-400, ag_hoje()+62, s.telefone_chave) c where c.status in ('vencida','aberta')) abertas from ag_assinantes s where s.telefone_chave=$1", [EN, BARBEARIA]))[0];
         await page.evaluate(k => abrirFicha(k), EN);
         await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return h && h.textContent === 'Encerrar Painel'; });
         await page.waitForSelector('#fT [data-c]');
@@ -949,20 +949,92 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if (!(await page.isVisible('.ov #cgC'))) throw new Error('"Cancelar cobrança" sumiu');
         await espera(250); await page.screenshot({ path: OUT + 'admin-cobranca-encerrar.png' });
         await page.click('.ov #cgCE');
-        await page.waitForFunction(() => { const s = document.querySelector('.ov:last-of-type .sheet'); return s && /encerrar o plano/.test(s.textContent) && /Encerrar Painel/.test(s.textContent); });
+        await page.waitForFunction(() => { const s = document.querySelector('.ov:last-of-type .sheet'); return s && /encerrar o plano/.test(s.textContent) && /Encerrar Painel/.test(s.textContent) && /sai da lista/.test(s.textContent) && /contrato novo/.test(s.textContent); });
         await espera(200); await page.screenshot({ path: OUT + 'admin-cobranca-encerrar-pergunta.png' });
         await confirma(1); await espera(300);
-        let s = await sit(); if (s.status !== 'ativo' || s.canc !== 0) throw new Error('"Voltar" mudou alguma coisa: ' + JSON.stringify(s));
+        let s = await sit(); if (s.status !== 'ativo' || s.excluido || s.canc !== 0) throw new Error('"Voltar" mudou alguma coisa: ' + JSON.stringify(s));
         await page.click('.ov #cgCE'); await page.waitForFunction(() => { const x = document.querySelector('.ov:last-of-type .sheet'); return x && /encerrar o plano/.test(x.textContent); });
-        await confirma(0); await toast(/Cobrança cancelada e plano encerrado/); await semModal();
-        s = await sit(); if (s.status !== 'cancelado' || !s.hoje || s.canc !== 1) throw new Error('depois de encerrar: ' + JSON.stringify(s));
-        await page.waitForFunction(() => /Encerrad/.test(document.querySelector('#fichaBox').textContent));
-        // a outra vencida continua na lista; com o plano já encerrado, só sobra "Cancelar cobrança"
-        const j = await linhaFicha('Vencida'); if (j == null) throw new Error('a outra vencida sumiu');
-        await page.click(`#fT [data-c="${j}"]`); await page.waitForSelector('.ov #cgC');
-        if (await page.$('.ov #cgCE')) throw new Error('plano já encerrado ainda oferece "encerrar o plano"');
-        await page.keyboard.press('Escape'); await semModal();
+        await confirma(0); await toast(/plano encerrado\. O contrato saiu da lista/); await semModal();
+        s = await sit(); if (s.status !== 'cancelado' || !s.excluido || !s.hoje || !s.saiu || s.abertas !== 0) throw new Error('depois de encerrar: ' + JSON.stringify(s));
+        // a ficha fecha sozinha e o contrato não aparece mais em Contratos
+        await page.waitForFunction(() => !document.querySelector('#fichaBox') && document.querySelector('#cbTabs'));
+        await page.click('#cbTabs [data-a="contratos"]'); await page.waitForSelector('#aL');
+        await page.waitForFunction(() => document.querySelector('#aS [data-s="ativo"] b'));
+        if (await page.$(`#aL [data-a="${EN}"]`)) throw new Error('o contrato encerrado continua na lista');
         await q('delete from ag_cobrancas where assinante_chave=$1', [EN]); await q('delete from ag_assinantes where telefone_chave=$1', [EN]); await q('delete from ag_clientes where chave=$1', [EN]);
+      });
+      await passo('contrato: "Encerrar contrato" tira da lista, o que foi pago continua em Cobranças e a volta é um contrato novo', async () => {
+        const VO = (await q("select ag_chave('35999990518') c"))[0].c;
+        const novo = async () => (await q("select ag_adm($1,$2,'assinante_salvar', jsonb_build_object('novo',true,'nome','Volta Painel','telefone','35999990518','plano_id',(select id from ag_planos where barbearia_id=$1 and ativo and preco>0 order by preco, nome limit 1),'cobranca','manual','desde',$3::text,'recorrencia','mensal','status','ativo')) r", [BARBEARIA, PIN, null]))[0].r;
+        const r0 = (await q("select ag_adm($1,$2,'assinante_salvar', jsonb_build_object('novo',true,'nome','Volta Painel','telefone','35999990518','plano_id',(select id from ag_planos where barbearia_id=$1 and ativo and preco>0 order by preco, nome limit 1),'cobranca','manual','desde',(ag_hoje()-40)::text,'recorrencia','mensal','status','ativo')) r", [BARBEARIA, PIN]))[0].r;
+        if (!r0.ok) throw new Error('cadastro: ' + JSON.stringify(r0));
+        const p0 = (await q("select ag_adm($1,$2,'cobranca_pagar', jsonb_build_object('chave',$3::text,'competencia',ag_mes(ag_hoje()-40)::text,'data',ag_hoje()::text,'forma_nome','Pix')) r", [BARBEARIA, PIN, VO]))[0].r;
+        if (!p0.ok) throw new Error('baixa: ' + JSON.stringify(p0));
+        const sit = async () => (await q("select s.status, s.excluido, (s.saiu_em = ag_hoje()) saiu, (s.desde = ag_hoje()) de_hoje, (select count(*)::int from ag_cob_ciclos($2, ag_hoje()-400, ag_hoje()+62, s.telefone_chave) c where c.status = 'vencida') vencidas, (select count(*)::int from ag_cob_ciclos($2, ag_hoje()-400, ag_hoje()+62, s.telefone_chave) c where c.status = 'paga') pagas from ag_assinantes s where s.telefone_chave=$1", [VO, BARBEARIA]))[0];
+        await page.evaluate(k => abrirFicha(k), VO);
+        await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return h && h.textContent === 'Volta Painel'; });
+        await page.click('#fEd'); await page.waitForSelector('.ov [data-st="cancelado"]');
+        if (!/"Encerrado" tira o contrato da lista/.test(await page.textContent('.ov .sheet'))) throw new Error('a ficha não avisa que encerrar tira da lista');
+        await page.click('.ov [data-st="cancelado"]');
+        await page.waitForFunction(() => { const x = document.querySelector('.ov:last-of-type .sheet'); return x && /Encerrar o contrato/.test(x.textContent) && /sai da lista/.test(x.textContent) && /contrato novo/.test(x.textContent); });
+        await espera(200); await page.screenshot({ path: OUT + 'admin-contrato-encerrar-pergunta.png' });
+        await confirma(0); await toast(/Contrato encerrado\. Saiu da lista/); await semModal();
+        let s = await sit(); if (s.status !== 'cancelado' || !s.excluido || !s.saiu || s.vencidas !== 0 || s.pagas !== 1) throw new Error('depois de encerrar: ' + JSON.stringify(s));
+        await page.waitForFunction(() => !document.querySelector('#fichaBox') && document.querySelector('#cbTabs'));
+        await page.click('#cbTabs [data-a="contratos"]'); await page.waitForSelector('#aL');
+        await page.waitForFunction(() => document.querySelector('#aS [data-s="ativo"] b'));
+        if (await page.$(`#aL [data-a="${VO}"]`)) throw new Error('o contrato encerrado continua na lista');
+        // sem nenhum encerrado de antes, o filtro "Encerrados" some
+        const sobra = (await q("select count(*)::int n from ag_assinantes where barbearia_id=$1 and not excluido and status='cancelado'", [BARBEARIA]))[0].n;
+        if (sobra === 0 && await page.isVisible('#aS [data-s="cancelado"]')) throw new Error('o filtro Encerrados continua à mostra sem nenhum encerrado');
+        // o que ele pagou continua em Cobranças › Recebidas, marcado como contrato encerrado
+        const rec = (await q("select count(*)::int n from jsonb_array_elements(ag_adm($1,$2,'cobrancas', jsonb_build_object('de',(ag_hoje()-400)::text,'ate',ag_hoje()::text,'filtro','recebidas'))->'itens') x where x->>'chave' = $3 and x->>'assinante_status' = 'cancelado'", [BARBEARIA, PIN, VO]))[0].n;
+        if (rec !== 1) throw new Error('a cobrança recebida de quem saiu não aparece: ' + rec);
+        // voltou: contrato novo, de hoje, sem herdar o que ficou vencido
+        const r1 = await novo(); if (!r1.ok) throw new Error('contrato novo: ' + JSON.stringify(r1));
+        s = await sit(); if (s.status !== 'ativo' || s.excluido || s.saiu !== null || !s.de_hoje || s.vencidas !== 0 || s.pagas !== 1) throw new Error('contrato novo: ' + JSON.stringify(s));
+        await page.evaluate(() => listarContratos());
+        await page.waitForFunction(k => { const e = document.querySelector(`#aL [data-a="${k}"]`); return e && /Ativo/.test(e.querySelector('.rt2').textContent) && !/vencida/.test(e.textContent); }, VO);
+        await q('delete from ag_clube_receb where assinante_chave=$1', [VO]); await q('delete from ag_cobrancas where assinante_chave=$1', [VO]); await q('delete from ag_assinantes where telefone_chave=$1', [VO]); await q('delete from ag_clientes where chave=$1', [VO]);
+      });
+      await passo('contratos: com a opção desligada o encerrado fica na lista; religada, "Tirar da lista" limpa os que sobraram', async () => {
+        const TI = (await q("select ag_chave('35999990519') c"))[0].c;
+        const antes = (await q("select count(*)::int n from ag_assinantes where barbearia_id=$1 and not excluido and status='cancelado'", [BARBEARIA]))[0].n;
+        await page.goto(HOST + '#config'); await page.waitForSelector('#gEx');
+        if (!(await page.isChecked('#gEx'))) throw new Error('a opção não veio ligada');
+        await page.uncheck('#gEx'); await page.click('#gOk'); await toast(/Configurações salvas/);
+        await page.waitForFunction(() => D.config.clube_encerrar_exclui === false);
+        const r0 = (await q("select ag_adm($1,$2,'assinante_salvar', jsonb_build_object('novo',true,'nome','Tirar Painel','telefone','35999990519','plano_id',(select id from ag_planos where barbearia_id=$1 and ativo and preco>0 order by preco, nome limit 1),'cobranca','manual','desde',(ag_hoje()-40)::text,'recorrencia','mensal','status','ativo')) r", [BARBEARIA, PIN]))[0].r;
+        if (!r0.ok) throw new Error('cadastro: ' + JSON.stringify(r0));
+        await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs');
+        await page.evaluate(k => abrirFicha(k), TI);
+        await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return h && h.textContent === 'Tirar Painel'; });
+        await page.click('#fEd'); await page.waitForSelector('.ov [data-st="cancelado"]'); await page.click('.ov [data-st="cancelado"]');
+        await page.waitForFunction(() => { const x = document.querySelector('.ov:last-of-type .sheet'); return x && /Dá para reativar depois/.test(x.textContent) && !/sai da lista/.test(x.textContent); });
+        await confirma(0); await toast(/Contrato encerrado\./); await semModal();
+        let s = (await q("select status, excluido, saiu_em from ag_assinantes where telefone_chave=$1", [TI]))[0];
+        if (s.status !== 'cancelado' || s.excluido || s.saiu_em !== null) throw new Error('desligada: ' + JSON.stringify(s));
+        await page.waitForFunction(() => /Encerrad/.test(document.querySelector('#fichaBox').textContent));
+        await page.click('#fVolta'); await page.waitForSelector('#cbTabs .on[data-a="contratos"]');
+        await page.waitForFunction(n => { const b = document.querySelector('#aS [data-s="cancelado"]'); return b && !b.hidden && new RegExp('Encerrados ' + n + '$').test(b.textContent.trim()); }, antes + 1);
+        if (await page.$('#aTirB')) throw new Error('com a opção desligada não era para oferecer "Tirar da lista"');
+        // religa: o aviso aparece e tira todos de uma vez
+        await page.goto(HOST + '#config'); await page.waitForSelector('#gEx'); await page.check('#gEx'); await page.click('#gOk'); await toast(/Configurações salvas/);
+        await page.waitForFunction(() => D.config.clube_encerrar_exclui === true);
+        await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs'); await page.click('#cbTabs [data-a="contratos"]');
+        await page.waitForSelector('#aTirB');
+        if (!new RegExp(antes + 1 === 1 ? '1 contrato encerrado' : (antes + 1) + ' contratos encerrados').test(await page.textContent('#aTir'))) throw new Error('aviso: ' + await page.textContent('#aTir'));
+        await espera(200); await page.screenshot({ path: OUT + 'admin-contratos-tirar-encerrados.png' });
+        await page.click('#aTirB'); await page.waitForFunction(() => { const x = document.querySelector('.ov:last-of-type .sheet'); return x && /Tirar da lista/.test(x.textContent) && /contrato novo/.test(x.textContent); });
+        await confirma(1); await espera(300);
+        if ((await q("select excluido from ag_assinantes where telefone_chave=$1", [TI]))[0].excluido) throw new Error('"Voltar" tirou da lista');
+        await page.click('#aTirB'); await page.waitForFunction(() => { const x = document.querySelector('.ov:last-of-type .sheet'); return x && /Tirar da lista/.test(x.textContent); });
+        await confirma(0); await toast(antes + 1 === 1 ? /1 contrato saiu da lista/ : /contratos saíram da lista/); await semModal();
+        s = (await q("select status, excluido, (saiu_em = ag_hoje()) saiu, (select count(*)::int from ag_assinantes x where x.barbearia_id=$2 and not x.excluido and x.status='cancelado') sobra from ag_assinantes where telefone_chave=$1", [TI, BARBEARIA]))[0];
+        if (!s.excluido || !s.saiu || s.sobra !== 0) throw new Error('depois de tirar: ' + JSON.stringify(s));
+        await page.waitForFunction(() => { const b = document.querySelector('#aS [data-s="cancelado"]'); return b && b.hidden && !document.querySelector('#aTirB'); });
+        if (await page.$(`#aL [data-a="${TI}"]`)) throw new Error('o contrato tirado continua na lista');
+        await q('delete from ag_cobrancas where assinante_chave=$1', [TI]); await q('delete from ag_assinantes where telefone_chave=$1', [TI]); await q('delete from ag_clientes where chave=$1', [TI]);
       });
       await passo('fila: adicionar, abrir e agendar a partir dela', async () => {
         await page.goto(HOST + '#fila'); await page.waitForSelector('#fL'); await page.click('#topActs .icobtn');
@@ -986,6 +1058,21 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if (!/pelo cliente/.test(t)) throw new Error('histórico sem "pelo cliente"');
         await page.click('#kAg'); await page.waitForFunction(() => /Cancelou 1×/.test(document.querySelector('#fCli') ? document.querySelector('#fCli').textContent : ''), null, { timeout: 5000 });
         await page.click('.ov [data-x]'); await semModal();
+      });
+      await passo('clientes: quem veio da lista do Agenda Serviço mostra a data do último agendamento de lá, na lista e na ficha', async () => {
+        const LI = (await q("select ag_chave('35999990650') c"))[0].c;
+        await q("insert into ag_clientes(barbearia_id, nome, telefone, chave, nascimento, ultimo_as, ultimo_as_servico) values ($1, 'Veio Da Lista', '35999990650', $2, '2001-05-20', ag_hoje() - 400, 'CORTE DE CABELO')", [BARBEARIA, LI]);
+        const dia = (await q("select to_char(ag_hoje() - 400, 'DD/MM/YYYY') d"))[0].d;
+        await page.goto(HOST + '#clientes'); await page.fill('#cB', 'Veio Da Lista'); await page.waitForSelector(`#cL [data-c="${LI}"]`);
+        const lin = await page.textContent(`#cL [data-c="${LI}"]`);
+        if (!lin.includes('0 visita(s)') || !lin.includes('última ' + dia + ' (Agenda Serviço)')) throw new Error('lista: ' + lin);
+        await page.click(`#cL [data-c="${LI}"]`); await page.waitForSelector('.ov #kAg');
+        const t = await page.textContent('.ov .sheet');
+        if (!t.includes('No Agenda Serviço') || !t.includes('Último agendamento em ' + dia) || !t.includes('CORTE DE CABELO')) throw new Error('ficha: ' + t.slice(0, 300));
+        await espera(200); await page.screenshot({ path: OUT + 'admin-cliente-lista-agenda-servico.png' });
+        await page.click('.ov [data-x]'); await semModal();
+        await q('delete from ag_clientes where chave=$1', [LI]);
+        await page.fill('#cB', ''); await page.waitForFunction(() => /mais recentes primeiro/.test(document.querySelector('#cL').textContent));
       });
       await passo('relatório do mês calcula sem erro', async () => {
         await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rC .kpis', { timeout: 6000 });
@@ -1930,6 +2017,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
             await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
             await page.waitForSelector('#trzK');
+            await page.waitForFunction(() => TRZ.prev && TRZ.prev.ag);   // a prévia nova chegou (o #trzK da anterior ainda pode estar na tela)
             const p = await page.evaluate(() => ({ mp: TRZ.mp, sem: TRZ.prev.ag.sem_profissional || 0 }));
             if (p.mp['Barbeiro De Lá'] !== DAVI || p.sem) throw new Error('não usou a escolha guardada: ' + JSON.stringify(p));
             if (await page.inputValue('select[aria-label="Profissional daqui para Barbeiro De Lá"]') !== DAVI) throw new Error('a lista não veio marcada');

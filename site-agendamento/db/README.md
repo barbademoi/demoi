@@ -926,6 +926,35 @@ Em Bloqueios e vagas › Bloqueios: filtro por profissional, período (90 dias o
 - **Na instalação:** entra a tabela `ag_vendas_log` (vazia, fechada para o site) e 4 funções novas; 3 são trocadas (`ag_x_venda_desfazer`, `ag_adm_exec_extra`, `ag_adm_permite_extra`). Nenhum dado existente muda e nenhuma mensagem é enviada.
 - **Teste:** `testes/teste_vendas_historico.sql` e três passos em `testes/admin.test.js`.
 
+## `044_encerrar_exclui_contrato.sql`: encerrar o plano tira o contrato da lista
+
+Pedido do dono: ao cancelar uma assinatura, o contrato sai do painel; se o cliente voltar, cadastra-se um contrato novo.
+
+- **O que muda:** encerrar um contrato (ficha › "Encerrar contrato", Situação "Encerrado" ou cobrança › "Cancelar cobrança e encerrar o plano") deixa o contrato excluído (`excluido`), com a data em `saiu_em`. Ele some de Contratos, das cobranças em aberto ou vencidas e do atraso; os outros telefones do plano saem junto; o site deixa de reconhecer o número como do clube.
+- **O que ele já pagou continua:** os recebimentos (`ag_clube_receb`), o valor do clube e as cobranças recebidas (`ag_cob_ciclos` traz, de quem saiu ou foi excluído, só o que está pago). No painel, a cobrança recebida mostra "Contrato: Encerrado".
+- **Panorama do clube:** quem saiu continua contando como "Encerrado" no mês da saída e como "Ativo" nos meses anteriores (`ag_x_clube_resumo` considera `saiu_em`).
+- **Voltou:** cadastrar o mesmo número de novo cria um contrato novo (a mesma linha, zerada: `desde` de hoje, sem `saiu_em`, sem marca de importado). O que ficou sem pagar do contrato antigo é apagado; a mensalidade já paga do mês da volta vira recebimento avulso ("contrato anterior"), para o contrato novo ter a sua primeira mensalidade. Vale também para a compra do plano pelo site.
+- **"Excluir" continua existindo**, para o contrato cadastrado por engano: some da lista e não conta como saída (`saiu_em` fica vazio).
+- **Opção:** Configurações › Clube › "Ao encerrar um plano, tirar o contrato da lista" (`ag_config.clube_encerrar_exclui`, ligada). Desligada, volta a ser como antes: fica na lista como Encerrado e dá para reativar.
+- **Encerrados de antes:** a instalação não muda nenhum contrato. Com a opção ligada, Contratos mostra "N contratos encerrados ainda estão na lista" e o botão "Tirar da lista" (ação `assinantes_tirar`, acesso ao Clube), que tira todos de uma vez com a data em que cada um foi encerrado. Sem encerrados, o filtro "Encerrados" some.
+- **Outras portas:** "encerrar quem saiu" ao trazer o arquivo do Agenda Serviço (038) e a importação de lista (008 e 033) continuam como eram: deixam o contrato na lista como Encerrado, e o botão "Tirar da lista" resolve. Contrato que volta à lista por qualquer caminho perde a marca de saída (gatilho `ag_assin_volta`).
+- **Na instalação:** entram 2 colunas (`ag_config.clube_encerrar_exclui`, `ag_assinantes.saiu_em`), 3 funções novas (`ag_assin_sair`, `ag_assin_volta`, `ag_x_assinantes_tirar`) e 7 são trocadas (`ag_x_assinante_salvar`, `ag_x_cobranca_cancelar`, `ag_cob_ciclos`, `ag_x_clube_resumo`, `ag_x_config_salvar`, `ag_adm_exec_extra`, `ag_adm_permite_extra`). Nenhum contrato, cobrança ou recebimento muda e nenhuma mensagem é enviada.
+- **Teste:** `testes/teste_encerrar_exclui.sql` e três passos em `testes/admin.test.js`.
+
+## `045_lista_clientes.sql`: trazer a lista de clientes do Agenda Serviço
+
+O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migração recebe a lista em partes, pela mesma chave de uso único das outras cargas (`ag_imp_carga`, ações `cli_lote`, `cli_parte` e `cli_fim`). Quem lê o arquivo e manda é `ferramentas/importar-agenda-servico/clientes.py`.
+
+- **O que entra:** nome, telefone, nascimento, a data do último agendamento de lá (`ag_clientes.ultimo_as`, só quando já passou) e o serviço desse agendamento (`ultimo_as_servico`). CPF, CNPJ, observação e valor do arquivo não entram.
+- **Quem já está em Clientes:** o nome e o telefone não mudam; só entra o que estava vazio (nome, nascimento) e a data de lá, quando é mais nova que a guardada.
+- **Telefone que não serve fica de fora:** o programa separa o curto, o de DDD que não existe e o "cortado" (digitado com +55, que o Agenda Serviço cortou no fim); o banco recusa o que não tem 10 ou 11 números.
+- **Lote:** cada carga é uma linha de `ag_cli_listas` (fechada para o site), com a conta de recebidos, novos, já existentes e de fora. Só o cliente que a lista criou leva a marca (`lista_id`). Se uma carga parar no meio, rodar de novo abre outro lote e o que a anterior criou passa para ele.
+- **Desfazer:** `ag_imp_cli_desfazer(barbearia, lote)`, só por dentro do banco. Apaga quem a lista criou e continua sem uso (sem horário, contrato, fila, crédito, app, conversa nem edição no painel); os outros ficam, sem a marca. O que foi preenchido em quem já existia não volta atrás.
+- **No painel:** em Clientes, quem ainda não tem visita no sistema novo mostra "última dd/mm/aaaa (Agenda Serviço)" e a lista sem busca ordena pela data mais nova entre as duas. A ficha mostra "No Agenda Serviço: último agendamento em ..." com o serviço.
+- **Mensagens:** nenhuma. Não existe gatilho nem aviso ligado ao cadastro de clientes.
+- **Na instalação:** entram a tabela `ag_cli_listas`, 3 colunas em `ag_clientes` e 4 funções novas (fechadas para o site); 2 são trocadas (`ag_imp_carga`, `ag_x_clientes`). Nenhum cliente muda.
+- **Teste:** `testes/teste_lista_clientes.sql` e um passo em `testes/admin.test.js`.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

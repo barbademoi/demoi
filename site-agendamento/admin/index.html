@@ -1384,6 +1384,9 @@ const pctP=p=>(p&&p.desconto_clube!=null&&p.desconto_clube!=='')?pctM(p):pctGera
 function pPrecoM(p,membro){ return membro?comDesc(p.preco,pctP(p)):Number(p.preco||0); }
 // cliente sem telefone: só o nome (opção em Configurações › Agenda e site)
 const semTelOk=()=>!D||!D.config||D.config.agendar_sem_telefone!==false;
+// 044: encerrar um plano do clube tira o contrato da lista (opção nas Configurações, ligada)
+const encSai=()=>!D||!D.config||D.config.clube_encerrar_exclui!==false;
+const ENC_SAI='O contrato sai da lista. O que ele já pagou continua nos recebimentos. Se ele voltar, cadastre um contrato novo.';
 const tagDesc=x=>pctM(x)>0?'<span class="tag clube">Membro −'+vbr(pctM(x))+'%</span>':'';
 // chave do telefone, igual ao banco (ag_chave): DDD + 8 últimos números
 const chaveTel=t=>{ const d=dig(t); if(d.length>=12&&d.startsWith('55')) return d.slice(2,4)+d.slice(-8); if(d.length>=10) return d.slice(0,2)+d.slice(-8); return d; };
@@ -2866,7 +2869,7 @@ async function listarClientes(){
   if(!r.ok){ $('#cL').innerHTML=vazio(esc(msg(r))); return; }
   $('#cL').innerHTML='<div class="hint" style="margin:0 2px 8px">'+r.total+' clientes cadastrados'+(busca?' · '+r.itens.length+' encontrado(s)':' · mais recentes primeiro')+'</div>'+
     (r.itens.length?'<div class="list">'+r.itens.map(c=>'<div class="it" data-c="'+esc(c.chave)+'"><div class="mn"><div class="t1">'+esc(c.nome||'(sem nome)')+' '+(c.assinante?'<span class="tag clube">Clube</span>':'')+tagsCli(c)+'</div>'+
-      '<div class="t2">'+esc(mask(c.telefone||c.chave))+' · '+(c.visitas||0)+' visita(s)'+(c.ultima?' · última '+ddmm(c.ultima):'')+(c.proxima?' · próxima '+ddmm(c.proxima):'')+'</div></div><div class="rt">'+(Number(c.gasto)>0?brl(c.gasto):'')+'</div></div>').join('')+'</div>':vazio('Nenhum cliente encontrado.'));
+      '<div class="t2">'+esc(mask(c.telefone||c.chave))+' · '+(c.visitas||0)+' visita(s)'+(c.ultima?' · última '+ddmm(c.ultima):c.ultimo_as?' · última '+ddmmyy(c.ultimo_as)+' (Agenda Serviço)':'')+(c.proxima?' · próxima '+ddmm(c.proxima):'')+'</div></div><div class="rt">'+(Number(c.gasto)>0?brl(c.gasto):'')+'</div></div>').join('')+'</div>':vazio('Nenhum cliente encontrado.'));
   $$('#cL [data-c]').forEach(el=>el.onclick=()=>abrirCliente(el.dataset.c));
 }
 function cardPresenca(k){
@@ -2896,7 +2899,8 @@ async function abrirCliente(chave){
     (r.credito&&Number(r.credito.saldo)>0?'<div class="kv"><span>Crédito</span><span><b>'+brl(r.credito.saldo)+'</b><br><small class="muted">vale até '+ddmmyy(r.credito.expira_em)+'</small></span></div>':'')+
     ((r.a_receber||[]).length?'<div class="arec"><div><b>A receber: '+brl(r.a_receber.reduce((t,x)=>t+Number(x.valor||0),0))+'</b><br><small>'+r.a_receber.map(x=>ddmm(x.data)+' · '+esc(x.servicos||'')+' · '+brl(x.valor)).join('<br>')+'</small></div>'+
       ((pode('finalizar')||pode('caixa'))?'<button class="btn sm" id="kRc">Ver em A receber</button>':'')+'</div>':'')+
-    '<div class="kv"><span>Total gasto</span><span>'+brl(r.gasto)+'</span></div>'+(c.nascimento?'<div class="kv"><span>Nascimento</span><span>'+ddmmyy(c.nascimento)+'</span></div>':'')+(c.obs?'<div class="kv"><span>Obs.</span><span>'+esc(c.obs)+'</span></div>':'')+
+    '<div class="kv"><span>Total gasto</span><span>'+brl(r.gasto)+'</span></div>'+(c.nascimento?'<div class="kv"><span>Nascimento</span><span>'+ddmmyy(c.nascimento)+'</span></div>':'')+
+    (c.ultimo_as?'<div class="kv"><span>No Agenda Serviço</span><span>Último agendamento em '+ddmmyy(c.ultimo_as)+(c.ultimo_as_servico?'<br><small class="muted">'+esc(c.ultimo_as_servico)+'</small>':'')+'</span></div>':'')+(c.obs?'<div class="kv"><span>Obs.</span><span>'+esc(c.obs)+'</span></div>':'')+
     cardPresenca(r.contagem)+
     '<h4>WhatsApp</h4>'+waBotoes(c.telefone||c.chave,vars,s?['clube','pos']:['pos'])+
     '<label class="chk" id="kWaL" hidden><input type="checkbox" id="kWa"> Recebe as mensagens automáticas (confirmação e lembretes)</label>'+
@@ -3166,6 +3170,7 @@ function abrirCobranca(c,depois){
     '<div class="kv"><span>Vencimento</span><span>'+ddmmyy(c.vencimento)+'</span></div>'+
     '<div class="kv"><span>Cobrança</span><span>'+esc(mens?cobTxt(c.cobranca,c.recorrencia,c.dia):'Avulsa')+'</span></div>'+
     (c.primeira?'<div class="kv"><span>Primeira transação</span><span>Sim</span></div>':'')+
+    (c.assinante_status==='cancelado'?'<div class="kv"><span>Contrato</span><span>Encerrado</span></div>':'')+
     '<div id="cgPag"></div><div id="cgDad" hidden></div>');
   const P=$('#cgPag',m.el), Dd=$('#cgDad',m.el);
   if(c.status==='paga'){
@@ -3209,10 +3214,14 @@ function abrirCobranca(c,depois){
     const bCE=$('#cgCE',m.el);
     if(bCE) bCE.onclick=async()=>{
       if(!(await confirmar('Cancelar a cobrança de <b>'+brl(c.valor)+'</b> ('+esc(tit)+') e <b>encerrar o plano</b> de '+esc(c.nome||'este assinante')+'?'+
-        '<br><br>O plano para de gerar cobranças e ele não marca mais os serviços do clube. Outras cobranças vencidas dele continuam na lista. Dá para reativar depois em Contratos.',
+        '<br><br>O plano para de gerar cobranças e ele não marca mais os serviços do clube. '+(encSai()?ENC_SAI:'Outras cobranças vencidas dele continuam na lista. Dá para reativar depois em Contratos.'),
         [{v:true,t:'Cancelar e encerrar',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
       ocupado(bCE,true,'Encerrando…'); const r=await adm('cobranca_cancelar',Object.assign({},ref,{encerrar:true})); ocupado(bCE,false);
-      if(r.ok) pronto(r.encerrado?'Cobrança cancelada e plano encerrado.':'Cobrança cancelada. O plano já estava encerrado.'); else toast(msg(r),'er'); };
+      if(!r.ok){ toast(msg(r),'er'); return; }
+      // 044: o contrato saiu da lista; se a ficha dele estava aberta, volta para o Clube
+      if(r.saiu){ toast('Cobrança cancelada e plano encerrado. O contrato saiu da lista.','ok'); m.fechar();
+        if(rotaAtual==='clube'&&CB.ver){ CB.ver=null; VIEWS.clube(); } else if(depois) depois(); return; }
+      pronto(r.encerrado?'Cobrança cancelada e plano encerrado.':'Cobrança cancelada. O plano já estava encerrado.'); };
   }
 }
 
@@ -3232,13 +3241,27 @@ async function listarContratos(){
   if(rotaAtual!=='clube'||CB.ver||CB.aba!=='contratos'||s!==CB.lseq||!$('#aL')) return;
   if(!r.ok){ $('#aL').innerHTML=vazio(esc(msg(r))); return; }
   const z=r.resumo||{}, q={'':(z.ativos||0)+(z.inadimplentes||0)+(z.pausados||0)+(z.cancelados||0),ativo:z.ativos||0,inadimplente:z.inadimplentes||0,cortesia:z.cortesias||0,pausado:z.pausados||0,cancelado:z.cancelados||0};
-  $$('#aS [data-s]').forEach(b=>{ b.innerHTML=esc(b.dataset.t)+' <b>'+q[b.dataset.s]+'</b>'; });
-  $('#aL').innerHTML=r.itens.length?'<div class="hint" style="margin:0 2px 8px">'+brl(z.mensal)+' por mês nos contratos ativos (estimado).'+(z.cortesias?' '+z.cortesias+' de cortesia, sem cobrança.':'')+'</div><div class="list">'+r.itens.map(a=>{ const [st,cor]=stA(a);
+  $$('#aS [data-s]').forEach(b=>{ b.innerHTML=esc(b.dataset.t)+' <b>'+q[b.dataset.s]+'</b>';
+    // 044: com "encerrar tira da lista" ligado, o filtro Encerrados só aparece enquanto sobrar algum de antes
+    if(b.dataset.s==='cancelado') b.hidden=encSai()&&!q.cancelado&&status!=='cancelado'; });
+  const sobra=encSai()&&q.cancelado>0&&!busca&&(status===''||status==='cancelado');
+  $('#aL').innerHTML=(sobra?'<div class="note" id="aTir" style="margin:0 0 10px"><div style="margin-bottom:8px">'+(q.cancelado===1?'<b>1 contrato encerrado</b> ainda está na lista.':'<b>'+q.cancelado+' contratos encerrados</b> ainda estão na lista.')+
+    ' O que eles já pagaram continua nos recebimentos.</div><button class="btn sec sm" id="aTirB">'+ico('x')+'Tirar da lista</button></div>':'')+(r.itens.length?'<div class="hint" style="margin:0 2px 8px">'+brl(z.mensal)+' por mês nos contratos ativos (estimado).'+(z.cortesias?' '+z.cortesias+' de cortesia, sem cobrança.':'')+'</div><div class="list">'+r.itens.map(a=>{ const [st,cor]=stA(a);
       return '<div class="it'+(a.status==='cancelado'?' off':'')+'" data-a="'+esc(a.chave)+'"><span class="tic k-'+cor+'">'+ico(a.status==='ativo'&&!a.atrasado?'shieldok':'shield')+'</span><div class="mn"><div class="t1">'+esc(a.nome||'(sem nome)')+'</div>'+
         '<div class="t2">'+esc((a.plano||'sem plano')+(a.cortesia?' · Cortesia':a.valor_mensal!=null?' · '+valTxt(a.valor_mensal,a.recorrencia):''))+'<br>'+esc(a.cortesia?'Sem cobrança':cobTxt(a.cobranca,a.recorrencia,diaDe(a)))+(a.clube_7d?' · '+a.clube_7d+' marcado(s) em 7 dias':'')+(Number(a.fones)>0?' · +'+a.fones+' telefone'+(a.fones>1?'s':''):'')+'</div></div>'+
         '<div class="rt2"><span class="tag '+cor+'">'+st+'</span>'+(a.cortesia&&a.status!=='cancelado'?'<span class="tag pres">Cortesia</span>':'')+(a.vencidas?'<span class="tag red">'+a.vencidas+' vencida'+(a.vencidas>1?'s':'')+'</span>':'')+'</div></div>'; }).join('')+'</div>'
-    :vazio('Nenhum assinante'+(busca||status?' com esse filtro':'')+'.<br><span class="small">Use "Importar lista" para trazer os assinantes do Agenda Serviço, ou "+ Assinante" para cadastrar um.</span>');
+    :vazio('Nenhum assinante'+(busca||status?' com esse filtro':'')+'.<br><span class="small">Use "Importar lista" para trazer os assinantes do Agenda Serviço, ou "+ Assinante" para cadastrar um.</span>'));
   $$('#aL [data-a]').forEach(el=>el.onclick=()=>abrirFicha(el.dataset.a));
+  // 044: tira da lista, de uma vez, os contratos que já estavam encerrados
+  const bT=$('#aTirB'); if(bT) bT.onclick=async()=>{
+    if(!(await confirmar((q.cancelado===1?'Tirar da lista o contrato encerrado?':'Tirar da lista os <b>'+q.cancelado+' contratos encerrados</b>?')+
+      '<br><br>Eles deixam de aparecer em Contratos. O que já pagaram continua nos recebimentos e nos relatórios. Se algum cliente voltar, cadastre um contrato novo.',
+      [{v:true,t:'Tirar da lista',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    ocupado(bT,true,'Tirando…'); const x=await adm('assinantes_tirar',{}); ocupado(bT,false);
+    if(!x.ok){ toast(msg(x),'er'); return; }
+    toast(x.tirados===1?'1 contrato saiu da lista.':x.tirados+' contratos saíram da lista.','ok');
+    if(CB.status==='cancelado'){ CB.status=''; $$('#aS [data-s]').forEach(c=>c.classList.toggle('on',c.dataset.s==='')); }
+    resumoClube(); listarContratos(); };
 }
 
 /* ---------- ficha do assinante ---------- */
@@ -3374,7 +3397,7 @@ function editarContrato(a){
     '<label class="lbl">Quantidade de cobranças</label><div class="row2"><label class="chk" style="margin:0"><input type="checkbox" id="eI"'+(a.qtd_cobrancas?'':' checked')+'> Indeterminado</label>'+
       '<input class="inp" id="eQ" type="number" min="1" max="120" value="'+(a.qtd_cobrancas||12)+'"'+(a.qtd_cobrancas?'':' disabled')+'></div>'+
     '<label class="lbl">Situação</label><select class="inp" id="eS">'+Object.entries(STC).map(([k,v])=>'<option value="'+k+'"'+(k===a.status?' selected':'')+'>'+v[0]+'</option>').join('')+'</select>'+
-    '<div class="hint">Só "Ativo" consegue marcar serviços do clube.</div>'+
+    '<div class="hint">Só "Ativo" consegue marcar serviços do clube.'+(encSai()&&a.status!=='cancelado'?' "Encerrado" tira o contrato da lista.':'')+'</div>'+
     '<label class="lbl">Observações</label><input class="inp" id="eO" value="'+esc(a.obs||'')+'"><div class="err" id="eE"></div>'+
     '<div class="acts"><button class="btn w" id="eOk">Salvar</button></div>'+
     '<div class="acts">'+(a.status==='pausado'?'<button class="btn sec" data-st="ativo">'+ico('ref')+'Retomar cobranças</button>':a.status!=='cancelado'?'<button class="btn sec" data-st="pausado">'+ico('clock')+'Pausar cobranças</button>':'')+
@@ -3390,16 +3413,21 @@ function editarContrato(a){
     recorrencia:$('#eR',m.el).value,dia_vencimento:$('#eD',m.el).value||null,desde:$('#eDe',m.el).value||null,cobranca:$('#eC',m.el).value,
     forma_pagamento:$('#eF',m.el).value||null,qtd_cobrancas:$('#eI',m.el).checked?null:($('#eQ',m.el).value||null),status:s||$('#eS',m.el).value,obs:$('#eO',m.el).value});
   const salvar=async(s,b,txt)=>{ ocupado(b,true,'Salvando…'); const r=await adm('assinante_salvar',dados(s)); ocupado(b,false);
-    if(r.ok){ toast(txt||'Contrato salvo.','ok'); m.fechar(); if(CB.ver===a.chave) CB.ver=r.chave; atualizarClube(); } else $('#eE',m.el).textContent=msg(r); };
-  $('#eOk',m.el).onclick=e=>{ const ct=eCt.checked||numIn(eV.value)===0;
-    salvar(null,e.currentTarget,ct&&!a.cortesia?'Contrato salvo como cortesia: sem cobrança.':!ct&&a.cortesia?'Contrato salvo: voltou a ter mensalidade.':null); };
+    if(!r.ok){ $('#eE',m.el).textContent=msg(r); return; }
+    // 044: encerrado sai da lista: fecha a ficha e volta para o Clube
+    if(r.saiu){ toast('Contrato encerrado. Saiu da lista.','ok'); m.fechar(); CB.ver=null; if(rotaAtual==='clube') VIEWS.clube(); return; }
+    toast(txt||'Contrato salvo.','ok'); m.fechar(); if(CB.ver===a.chave) CB.ver=r.chave; atualizarClube(); };
+  const ENC_P='Encerrar o contrato de <b>'+esc(a.nome||'')+'</b>? Para de gerar cobrança e ele não consegue mais marcar serviços do clube. '+(encSai()?ENC_SAI:'Dá para reativar depois.');
+  $('#eOk',m.el).onclick=async e=>{ const ct=eCt.checked||numIn(eV.value)===0, b=e.currentTarget;
+    if($('#eS',m.el).value==='cancelado'&&a.status!=='cancelado'&&encSai()&&!(await confirmar(ENC_P,[{v:true,t:'Encerrar',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    salvar(null,b,ct&&!a.cortesia?'Contrato salvo como cortesia: sem cobrança.':!ct&&a.cortesia?'Contrato salvo: voltou a ter mensalidade.':null); };
   const AV={pausado:['Pausar as cobranças de <b>'+esc(a.nome||'')+'</b>? Enquanto pausado não gera cobrança e ele não consegue marcar serviços do clube.','Pausar','Cobranças pausadas.'],
-    cancelado:['Encerrar o contrato de <b>'+esc(a.nome||'')+'</b>? Para de gerar cobrança e ele não consegue mais marcar serviços do clube. Dá para reativar depois.','Encerrar','Contrato encerrado.'],
+    cancelado:[ENC_P,'Encerrar','Contrato encerrado.'],
     ativo:[null,null,'Contrato ativo de novo.']};
   $$('[data-st]',m.el).forEach(b=>b.onclick=async()=>{ const s=b.dataset.st, x=AV[s];
     if(x[0]&&!(await confirmar(x[0],[{v:true,t:x[1],c:s==='cancelado'?'red-o':''},{v:false,t:'Voltar',c:'sec'}]))) return;
     salvar(s,b,x[2]); });
-  $('#eDel',m.el).onclick=async()=>{ if(!(await confirmar('Excluir <b>'+esc(a.nome||a.chave)+'</b> do clube? Some da lista e deixa de conseguir marcar serviços do clube. Se só parou de pagar, prefira "Encerrar contrato".',[{v:true,t:'Excluir',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
+  $('#eDel',m.el).onclick=async()=>{ if(!(await confirmar('Excluir <b>'+esc(a.nome||a.chave)+'</b> do clube? Use para contrato cadastrado por engano: some da lista e não conta como alguém que saiu do clube. Se o cliente saiu do clube, use "Encerrar contrato".',[{v:true,t:'Excluir',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
     const r=await adm('assinante_remover',{chave:a.chave}); if(r.ok){ toast('Excluído do clube.','ok'); m.fechar(); CB.ver=null; if(rotaAtual==='clube') VIEWS.clube(); } else toast(msg(r),'er'); };
 }
 
@@ -6435,6 +6463,8 @@ VIEWS.config=function(){
       '<div class="hint">Por pessoa: cada telefone do plano tem o próprio limite. Somando o plano: o limite vale para todos os telefones juntos.</div>'+
       '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gUm"'+(c.clube_um_servico!==false?' checked':'')+'> Assinante marca só um serviço do clube por horário</label>'+
       '<div class="hint">No plano Cabelo + Barba, ele escolhe Cabelo, Barba ou Cabelo + Barba, nunca dois juntos, para não tomar tempo a mais na agenda. Os adicionais podem ir junto. No site é sempre assim; esta opção vale para o painel.</div>'+
+      '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gEx"'+(c.clube_encerrar_exclui!==false?' checked':'')+'> Ao encerrar um plano, tirar o contrato da lista</label>'+
+      '<div class="hint">O contrato encerrado sai de Contratos e, se o cliente voltar, você cadastra um contrato novo. O que ele já pagou continua nos recebimentos e nos relatórios. Desligado, o contrato fica na lista como Encerrado e dá para reativar.</div>'+
       '<div class="cfgsub">Desconto de membro</div>'+
       '<label class="chk"><input type="checkbox" id="gDa"'+(c.desconto_clube_atraso?' checked':'')+'> Dar o desconto também a quem está com a mensalidade em atraso</label>'+
       '<div class="row2">'+f('gDp','Desconto dos membros nos produtos (%)',vbr(c.clube_desc_produtos??10),'inputmode="decimal"')+'</div>'+
@@ -6487,7 +6517,7 @@ VIEWS.config=function(){
       clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,clube_um_servico:$('#gUm').checked,
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
       clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gAcar'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked,
-      agendar_sem_telefone:$('#gSt').checked,clube_desc_produtos:v('gDp').trim()});
+      agendar_sem_telefone:$('#gSt').checked,clube_desc_produtos:v('gDp').trim(),clube_encerrar_exclui:$('#gEx').checked});
     if(!r.ok){ $('#gE').textContent=msg(r); return; }
     const r2=await adm('cli_config_salvar',{cliente_area:$('#gCa').checked,cliente_cancelar:$('#gCc').checked,cliente_remarcar:$('#gCr').checked,cliente_remarcar_max:v('gCm')});
     if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }
