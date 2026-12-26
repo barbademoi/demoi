@@ -1001,6 +1001,7 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **Na instalação:** 1 função trocada (`ag_clube_mes_do_relatorio`), fechada para o site. Nenhuma tabela, coluna ou função nova.
 - **Painel:** os textos de Configurações › Clube › Valor do clube de cada mês e do cartão "Clube · mensalidades por forma de pagamento" dizem qual opção bate com o Relatório e qual bate com a tela Assinatura de lá.
 - **Teste:** `testes/teste_valor_pagamento.sql`.
+- **No banco real (26/12/2026):** instalada como `ag_049_valor_do_clube_pelo_pagamento`. Antes e depois, a impressão digital do banco real ficou igual à do ensaio local (1660 objetos; 46 funções que o site pode chamar). A conferência no banco real (um bloco que se desfaz no fim) passou: com `pagamento`, dezembro soma o que foi pago no mês e o Relatório e a tela do Clube mostram o mesmo valor; com `vencimento` nada mudou; setembro a novembro iguais nas duas opções; nenhuma mensagem saiu. Depois, com a aprovação do dono, a opção gravada passou a `pagamento` (pela `ag_x_config_salvar`) e o painel foi publicado.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
