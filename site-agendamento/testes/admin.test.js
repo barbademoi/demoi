@@ -3224,7 +3224,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await relDia(vd.d);
         let kp = await page.textContent('#rC .kpis'); if (!new RegExp('clube R\\$\\s*' + ev.t).test(kp) || !/mensalidades com vencimento no período/.test(kp)) throw new Error('Taxas no topo (vencimento): ' + kp);
         let ln = await page.textContent('#rC #rFC tr:has-text("Cartão Crédito")'); if (!ln.includes(ev.cv) || !ln.includes(ev.ct)) throw new Error('linha do crédito no vencimento: ' + ln + ' / ' + JSON.stringify(ev));
-        if (!/Mensalidades com vencimento no período que já foram recebidas \(igual ao Agenda Serviço\)/.test(await page.textContent('#rC #rFC .hint'))) throw new Error('explicação do cartão (vencimento): ' + await page.textContent('#rC #rFC .hint'));
+        if (!/Mensalidades com vencimento no período que já foram recebidas \(igual à tela Assinatura do Agenda Serviço\)/.test(await page.textContent('#rC #rFC .hint'))) throw new Error('explicação do cartão (vencimento): ' + await page.textContent('#rC #rFC .hint'));
         await espera(200); await page.screenshot({ path: OUT + 'admin-relatorio-clube-vencimento.png' });
         // hoje, pelo vencimento: só a 1ª mensalidade (venceu hoje, no Pix); a do crédito não aparece
         await relDia(hj);
@@ -3250,7 +3250,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           await relDia(hj);
           kp = await page.textContent('#rC .kpis'); if (!new RegExp('clube R\\$\\s*' + tot).test(kp) || /mensalidades com vencimento no período/.test(kp)) throw new Error('Taxas no topo (pagamento): ' + kp);
           ln = await page.textContent('#rC #rFC tr:has-text("Cartão Crédito")'); if (!ln.includes(cr.v) || !ln.includes(cr.t)) throw new Error('linha do crédito: ' + ln + ' / ' + JSON.stringify(cr));
-          if (!/O que foi lançado em Clube › Recebimentos no período\./.test(await page.textContent('#rC #rFC .hint'))) throw new Error('explicação do cartão (pagamento): ' + await page.textContent('#rC #rFC .hint'));
+          if (!/Tudo que foi pago no período, de qualquer vencimento \(igual ao Relatório do Agenda Serviço\)/.test(await page.textContent('#rC #rFC .hint'))) throw new Error('explicação do cartão (pagamento): ' + await page.textContent('#rC #rFC .hint'));
           await espera(200); await page.screenshot({ path: OUT + 'admin-relatorio-taxa-clube.png' });
           await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs');
           await page.waitForFunction(() => /lançado no período/.test(document.querySelector('#main').textContent) && !/mensalidades com vencimento no período/.test(document.querySelector('#main').textContent));

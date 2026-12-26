@@ -971,7 +971,7 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 
 - **O problema:** o valor do clube de um período era o que foi **pago** no período. O Agenda Serviço conta as cobranças com **vencimento** no período que já foram recebidas. Uma mensalidade de novembro paga em dezembro entrava em dezembro aqui e em novembro lá, e os dois totais não fechavam.
 - **A regra nova:** cada recebimento do clube conta no dia do vencimento da cobrança que ele pagou (`ag_cobrancas.receb_id`). Recebimento sem cobrança (lançado à mão em Clube › Recebimentos, ou de quem já saiu do clube) conta no dia em que foi lançado. A conta fica em `ag_clube_receb_ref(barbearia, de, ate)`.
-- **A escolha:** `ag_config.clube_valor_por`, em Configurações › Clube › **Valor do clube de cada mês**: `vencimento` (padrão) ou `pagamento` (como era até a 046).
+- **A escolha:** `ag_config.clube_valor_por`, em Configurações › Clube › **Valor do clube de cada mês**: `vencimento` (padrão) ou `pagamento` (como era até a 046; a 049 corrigiu essa opção nos meses com relatório parcial e mostrou que ela é a conta do Relatório do Agenda Serviço).
 - **Onde vale:** valor do clube e valor-hora (`ag_clube_pool`, usado pelo Relatório e pela tela do Clube), a taxa das mensalidades e o quadro "mensalidades por forma de pagamento" do Relatório. Com `vencimento`, o "Recebido" do quadro Uso do clube passa a bater com o "Recebidas" do quadro Cobranças, a menos de recebimentos sem cobrança.
 - **Onde não vale:** Clube › Recebimentos continua listando pelo dia do pagamento (é o extrato do que entrou). A ficha do assinante também.
 - **Meses que vieram do Agenda Serviço:** com `vencimento`, o valor do clube do relatório de lá (`ag_imp_meses.agenda_resumo.clube_pool`) só vale para os meses anteriores à lista de assinantes (`ag_clube_base`: primeiro dia do mês da lista mais antiga, terminada e não desfeita). Do mês da lista em diante o painel conhece as mensalidades e o valor sai delas (`ag_clube_mes_do_relatorio`). Sem lista nenhuma, ou com `pagamento`, tudo fica como era.
@@ -991,6 +991,16 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **Na instalação:** 1 coluna nova em `ag_config` (nasce `padrao`), 3 funções novas fechadas para o site (`ag_clube_horas_padrao`, `ag_clube_min`, `ag_clube_sem_nome`) e 5 trocadas (`ag_imp_clube_periodo`, `ag_x_relatorio`, `ag_x_clube_resumo`, `ag_x_assinante`, `ag_x_config_salvar`). O site continua podendo chamar as mesmas funções. Nenhuma mensagem sai.
 - **Teste:** `testes/teste_horas_clube.sql` e o passo "Horas do clube" em `testes/admin.test.js`.
 - **No banco real (26/12/2026):** instalada como `ag_048_horas_do_clube_pelo_tempo_padrao`, numa chamada só. Antes e depois, a impressão digital do banco real ficou igual à do ensaio local (1655 e 1660 objetos; 46 funções abertas ao site nas duas). Para comparar, a impressão local roda com a mesma ordem de esquemas do banco real (`"$user", public, extensions`). Teste desfeito no fim (`raise exception`): de setembro a dezembro, as horas e os atendimentos do Relatório e da tela do Clube batem com uma conta feita por fora nas duas opções, o valor do clube é o mesmo nas duas, as partes dos profissionais somam o valor, e a troca da opção grava e volta. Nenhuma mensagem saiu e nada do teste ficou gravado.
+
+## `049_valor_do_clube_pelo_pagamento.sql`: "Pelo dia do pagamento" igual ao Relatório do Agenda Serviço
+
+- **O que descobrimos:** o Agenda Serviço faz duas contas. A tela Assinatura soma as mensalidades pelo vencimento (a 047 copiou essa). O **Relatório**, que divide o valor do clube entre os profissionais, soma pelo **dia do pagamento**, de qualquer vencimento. Conferido ao centavo com o relatório parcial de dezembro/2026.
+- **O problema:** na opção `pagamento`, todo mês que tinha relatório importado usava o valor do relatório, até o mês parcial. Em dezembro, os dias do relatório parcial ficavam com o valor de lá (sem os pagamentos lançados depois e sem a parte do dono), em vez das mensalidades que o painel já conhece.
+- **A regra nova:** as duas opções dividem os meses do mesmo jeito (`ag_clube_mes_do_relatorio`): mês que termina antes da primeira lista de assinantes (`ag_clube_base`) usa o valor do relatório; dali em diante usa as mensalidades do painel. Com `pagamento`, o mês soma tudo que foi pago nele. Sem lista de assinantes, nada muda (todo mês importado continua no valor do relatório).
+- **O que não muda:** nenhum dado, a opção gravada (`ag_config.clube_valor_por`), a conta pelo vencimento e os meses anteriores à lista de assinantes.
+- **Na instalação:** 1 função trocada (`ag_clube_mes_do_relatorio`), fechada para o site. Nenhuma tabela, coluna ou função nova.
+- **Painel:** os textos de Configurações › Clube › Valor do clube de cada mês e do cartão "Clube · mensalidades por forma de pagamento" dizem qual opção bate com o Relatório e qual bate com a tela Assinatura de lá.
+- **Teste:** `testes/teste_valor_pagamento.sql`.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,

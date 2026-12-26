@@ -55,10 +55,22 @@ Este é o ponto central e o mais importante pro sistema novo.
 - Esse bolo é convertido num **valor por hora**:
   `valor_hora = total recebido do clube ÷ horas de clube atendidas`.
   (No período que observamos deu ~R$ 57/hora — mas o número muda a cada período.)
-- "Recebido do clube no período", na tela Assinatura de lá, são as cobranças com
-  **vencimento** no período que já foram pagas. Uma mensalidade de novembro paga
-  em dezembro conta em novembro. O sistema novo faz a mesma conta desde a
-  migração 047 (opção em Configurações › Clube).
+- O Agenda Serviço tem **duas contas** para o dinheiro do clube, e elas não dão o
+  mesmo número:
+  - **Relatório** (o que divide o valor do clube entre os barbeiros): soma as
+    mensalidades pelo **dia em que foram pagas**, de qualquer vencimento. Uma
+    mensalidade de novembro paga em dezembro conta em dezembro. Conferido ao
+    centavo com o relatório parcial de dezembro/2026: o total de "Assinaturas" de
+    lá é igual à soma dos pagamentos feitos naqueles dias. No sistema novo é a
+    opção "Pelo dia do pagamento" (Configurações › Clube › Valor do clube de cada
+    mês), que desde a migração 049 usa as mensalidades lançadas no painel em todo
+    mês a partir da lista de assinantes.
+  - **Tela Assinatura** ("Recebidos"): soma as cobranças com **vencimento** no
+    período que já foram pagas. A mesma mensalidade de novembro paga em dezembro
+    conta em novembro. No sistema novo é a opção "Pelo vencimento" (migração 047).
+- No Relatório de lá, o dono também aparece como profissional e fica com uma parte
+  do valor do clube quando atende assinante. No sistema novo, o que ele atender
+  só entra na divisão se a comanda estiver no nome dele como profissional.
 - "Horas de clube atendidas", lá, usam o **tempo padrão de cada serviço do clube**, o
   mesmo para todos os barbeiros (o tempo próprio de um barbeiro não muda a conta).
   Conferido em dezembro/2026 (o total bate ao minuto) e na divisão por barbeiro de
