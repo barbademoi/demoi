@@ -956,6 +956,17 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **Na instalação:** entram a tabela `ag_cli_listas`, 3 colunas em `ag_clientes` e 4 funções novas (fechadas para o site); 3 são trocadas (`ag_imp_carga`, `ag_x_clientes`, `ag_x_relatorio`). Nenhum cliente muda.
 - **Teste:** `testes/teste_lista_clientes.sql` e um passo em `testes/admin.test.js`.
 
+## `046_vencimento_e_taxa_do_clube.sql`: vencimento do plano na comanda e taxa das mensalidades
+
+- **Vencimento na comanda:** a ficha do cliente que a comanda já pede (`ag_x_cliente`) passa a trazer `plano`: nome do plano, valor, se é cortesia e a `proxima` mensalidade ainda não recebida (a mais antiga em aberto, vencida ou cobrada pelo Agenda Serviço, até 400 dias à frente). A comanda mostra "Vence dia dd/mm/aaaa" numa caixa azul; quando já existe cobrança em aberto até o dia do horário, continua valendo o aviso vermelho de antes, que já traz o vencimento e o "Dar baixa".
+- **Receber adiantado:** o botão **Receber mensalidade** da comanda abre essa próxima mensalidade mesmo antes de vencer (o banco já aceitava; faltava o caminho pela comanda). Pede acesso ao Clube.
+- **Quem vê:** quem abre a comanda vê o vencimento, mesmo sem acesso a Clientes (`ag_adm_filtrar` deixa passar `plano`, sem o telefone do titular). O botão de receber só aparece para quem cuida do Clube.
+- **Taxa da forma de pagamento:** `ag_clube_receb` ganhou `taxa_pct` e `taxa_valor`. Ao receber uma cobrança (`ag_x_cobranca_pagar`) ou lançar um recebimento à mão (`ag_x_clube_receb_salvar`), a taxa é a da forma de pagamento com aquele nome (`ag_forma_taxa`), pelo mesmo critério da comanda: valor x taxa da forma. Forma que não está cadastrada (ex.: "Agenda Serviço Pay") fica com taxa zero. O pagamento online entra pela mesma função, com a taxa das formas "InfinitePay Pix" e "InfinitePay Cartão".
+- **Relatório:** `taxas` passa a somar a das mensalidades (`taxas_comandas` + `taxas_clube`) e ela sai do "Fica pra casa". `formas_clube` traz o que foi lançado em Clube › Recebimentos no período, por forma (valor, taxa, líquido, quantidade).
+- **O que não muda:** o valor do clube que vai para os profissionais (valor-hora) continua pelo valor cheio; a taxa não sai dele. O que foi recebido antes desta migração fica com taxa zero; nada é recalculado.
+- **Na instalação:** 2 colunas novas em `ag_clube_receb` (zero em tudo o que existe), 1 função nova (`ag_forma_taxa`, fechada para o site) e 6 trocadas. Nenhum recebimento, cobrança ou contrato muda e nenhuma mensagem é enviada.
+- **Teste:** `testes/teste_taxa_clube.sql` e um passo em `testes/admin.test.js`.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

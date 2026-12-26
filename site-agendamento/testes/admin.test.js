@@ -3124,6 +3124,58 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         }
       }
       const DIA3 = maisDias(DIA, 14);
+      await passo('comanda do assinante em dia: mostra o vencimento do plano, recebe a mensalidade adiantada e a taxa da forma vai para o Relatório', async () => {
+        const AD = '35999990670', CH = (await q('select ag_chave($1) c', [AD]))[0].c;
+        const r0 = (await q("select ag_adm($1,$2,'assinante_salvar', jsonb_build_object('novo',true,'nome','Adiantado Painel','telefone',$3::text,'plano_id',(select id from ag_planos where barbearia_id=$1 and ativo and preco>0 order by preco, nome limit 1),'cobranca','manual','desde',ag_hoje()::text,'recorrencia','mensal','status','ativo')) r", [BARBEARIA, PIN, AD]))[0].r;
+        if (!r0.ok) throw new Error('cadastro: ' + JSON.stringify(r0));
+        // a 1ª mensalidade (vence hoje) já foi recebida no Pix: o plano está em dia
+        const r1 = (await q("select ag_adm($1,$2,'cobranca_pagar', jsonb_build_object('chave',$3::text,'competencia',ag_mes(ag_hoje())::text,'data',ag_hoje()::text,'forma_nome','Pix')) r", [BARBEARIA, PIN, CH]))[0].r;
+        if (!r1.ok || Number(r1.taxa_valor) !== 0) throw new Error('1ª mensalidade: ' + JSON.stringify(r1));
+        const prox = async () => (await q("select to_char(c.vencimento,'DD/MM/YYYY') d, (c.vencimento > ag_hoje()) futuro from ag_cob_ciclos($1, ag_hoje()-400, ag_hoje()+400, $2) c where c.tipo='mensalidade' and c.status in ('aberta','vencida') order by c.vencimento limit 1", [BARBEARIA, CH]))[0];
+        const p1 = await prox(); if (!p1.futuro) throw new Error('a próxima deveria ser futura: ' + JSON.stringify(p1));
+        // horário antes do vencimento: a comanda não tem o aviso de cobrança em aberto
+        const DIAC = maisDias(DIA, 14);
+        const r2 = await page.evaluate(d => adm('agendar', d), { barbeiro_id: DAVI, data: DIAC, inicio: '15:00', servicos: [CABCLUBE], cliente_nome: 'Adiantado Painel', cliente_telefone: AD, obs: '' });
+        if (!r2 || !r2.ok) throw new Error('agendar: ' + JSON.stringify(r2));
+        await irDia(DIAC); await recarregarDia();
+        await (await evCom('Adiantado Painel')).click(); await page.waitForSelector('.ov #agPlB');
+        const cx = await page.textContent('.ov #agPlB');
+        if (!cx.includes('Vence dia ' + p1.d) || !/Mensalidade de R\$\s*79,90/.test(cx) || !/Clube · /.test(cx)) throw new Error('plano na comanda: ' + cx);
+        if (!(await page.$('.ov #agPlB.emdia')) || await page.$('.ov #agCob')) throw new Error('em dia deveria ser a caixa azul, sem o aviso vermelho');
+        if (!(await page.isVisible('.ov #agPlC'))) throw new Error('sem "Ver cobranças"');
+        await espera(200); await page.screenshot({ path: OUT + 'admin-comanda-plano-vencimento.png' });
+        // receber adiantado: abre a mensalidade que ainda vai vencer; no crédito mostra a taxa da forma
+        await page.click('.ov #agPlR'); await page.waitForSelector('.ov #cgOk');
+        if (await page.isVisible('.ov #cgTx')) throw new Error('sem forma escolhida não deveria mostrar taxa');
+        await page.selectOption('.ov #cgF', 'Cartão Crédito');
+        await page.waitForFunction(() => { const e = document.querySelector('.ov #cgTx'); return e && !e.hidden && /Taxa dessa forma: 2,5% = R\$\s*2,00/.test(e.textContent); });
+        await page.selectOption('.ov #cgF', 'Pix'); await page.waitForFunction(() => document.querySelector('.ov #cgTx').hidden);
+        await page.selectOption('.ov #cgF', 'Cartão Crédito'); await espera(200); await page.screenshot({ path: OUT + 'admin-cobranca-taxa.png' });
+        await page.click('.ov #cgOk'); await toast(/Cobrança recebida\. Taxa da forma: R\$\s*2,00/);
+        const rc = await q("select r.valor::text v, r.taxa_pct::text p, r.taxa_valor::text t, r.forma_nome f, (r.data = ag_hoje()) hoje, (c.vencimento > ag_hoje()) adiantada from ag_cobrancas c join ag_clube_receb r on r.id = c.receb_id where c.assinante_chave=$1 order by c.vencimento desc limit 1", [CH]);
+        if (rc[0].v !== '79.90' || rc[0].p !== '2.50' || rc[0].t !== '2.00' || rc[0].f !== 'Cartão Crédito' || !rc[0].hoje || !rc[0].adiantada) throw new Error('recebimento: ' + JSON.stringify(rc));
+        // a comanda reabre já com o vencimento seguinte
+        const p2 = await prox(); if (p2.d === p1.d) throw new Error('a próxima não andou');
+        await page.waitForFunction(d => { const e = document.querySelector('.ov #agPlB'); return e && e.textContent.includes('Vence dia ' + d); }, p2.d);
+        await page.keyboard.press('Escape'); await semModal();
+        // Relatório do dia: a taxa do clube aparece separada e as mensalidades vêm por forma de pagamento
+        const hj = (await q('select ag_hoje()::text d'))[0].d;
+        const tot = (await q("select replace(sum(taxa_valor)::text, '.', ',') t from ag_clube_receb where data = ag_hoje()"))[0].t;
+        const cr = (await q("select replace(sum(valor)::text, '.', ',') v, replace(sum(taxa_valor)::text, '.', ',') t from ag_clube_receb where data = ag_hoje() and forma_nome = 'Cartão Crédito'"))[0];
+        await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rGo');
+        await page.fill('#rDe', hj); await page.fill('#rAte', hj); await page.click('#rGo');
+        await page.waitForSelector('#rC #rFC');
+        const kp = await page.textContent('#rC .kpis'); if (!new RegExp('clube R\\$\\s*' + tot).test(kp)) throw new Error('Taxas no topo: ' + kp);
+        const ln = await page.textContent('#rC #rFC tr:has-text("Cartão Crédito")'); if (!ln.includes(cr.v) || !ln.includes(cr.t)) throw new Error('linha do crédito: ' + ln + ' / ' + JSON.stringify(cr));
+        await espera(200); await page.screenshot({ path: OUT + 'admin-relatorio-taxa-clube.png' });
+        // Clube › Recebimentos mostra a taxa na linha
+        await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs'); await page.click('#cbTabs [data-a="receb"]');
+        await page.waitForSelector('#rL .it:has-text("Adiantado Painel")');
+        const lr = await page.textContent('#rL .it:has-text("Cartão Crédito"):has-text("Adiantado Painel")'); if (!/taxa R\$\s*2,00/.test(lr)) throw new Error('linha do recebimento: ' + lr);
+        await q("delete from ag_agendamentos where cliente_nome='Adiantado Painel'");
+        await q('delete from ag_cobrancas where assinante_chave=$1', [CH]); await q('delete from ag_clube_receb where assinante_chave=$1', [CH]);
+        await q('delete from ag_assinantes where telefone_chave=$1', [CH]); await q('delete from ag_clientes where chave=$1', [CH]);
+      });
       await passo('promoções: criar "segunda a quarta" com Corte a R$ 30; ligar e desligar', async () => {
         await page.goto(HOST + '#promocoes'); await page.waitForSelector('#pmNova');
         await page.click('#pmNova'); await page.waitForSelector('.ov #pOk');

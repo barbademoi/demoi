@@ -332,6 +332,9 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .cobav .cobbt{display:flex;gap:8px;margin-top:12px}
 .cobav .cobbt .btn{flex:1;justify-content:center;background:#fff;color:#C8161E;border-color:#fff;box-shadow:none}
 .cobav .cobbt .btn.cbx{background:#0E7A3C;color:#fff;border:1px solid #7CF2B0}
+.cobav.emdia{background:var(--azul-2);border-color:var(--azul);color:#fff;box-shadow:0 14px 30px -18px rgba(67,71,224,.9)}
+.cobav.emdia small{color:#C9CBFF}.cobav.emdia span{color:#E3E4FF}
+.cobav.emdia .cobbt .btn{color:var(--azul-2)}.cobav.emdia .cobbt .btn.cbx{color:#fff}
 .cobav.forte{padding:16px;border:2px solid #FF6B71;background:linear-gradient(180deg,#D9141D,#AE0F16);box-shadow:0 0 0 4px rgba(237,28,36,.18),0 18px 36px -18px rgba(200,22,30,.95)}
 .cobav.forte .cbt{align-items:center}
 .cobav.forte .cbt>svg.i{width:48px;height:48px;padding:11px;margin-top:0;border-radius:50%;background:#fff;color:#C8161E;stroke-width:2.4}
@@ -2189,7 +2192,7 @@ function abrirAg(a){
   const svs=a.servicos||[], aberta=a.status==='confirmado', ob=String(a.obs||'').trim();
   let h='<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px">'+STL[a.status]+(a.is_clube?'<span class="tag clube">Clube</span>':'')+(a.imp||a.origem==='agenda_servico'?'<span class="tag cin">Agenda Serviço</span>':a.origem==='site'?'<span class="tag site">Pelo site</span>':'<span class="tag cin">Pelo painel</span>')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+tagApp(a)+'</div>'+
     // mensalidade do clube em aberto (plano vencido fica grande) logo no topo da comanda
-    (cobPend(a)? avisoCob(a) : a.is_clube&&!a.assinante&&a.status==='confirmado'? '<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>' : '')+
+    (cobPend(a)? avisoCob(a) : a.is_clube&&!a.assinante&&a.status==='confirmado'? '<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>' : '')+'<div id="agPl"></div>'+
     (brindeDe(a)?'<div class="brdbx" id="agBrd">'+ico('gift')+'<div class="ct"><b>Brinde do app: '+esc(brindeDe(a).texto)+'</b><span>Vale até '+ddmm(brindeDe(a).expira_em)+'. Entra na comanda ao finalizar o atendimento.</span></div></div>':'')+
     '<div class="agcli"><div class="mn"><div class="nmx">'+esc(a.cliente_nome)+'</div><div class="muted">'+(a.imp?'Sem telefone (veio do Agenda Serviço)':dig(a.cliente_telefone)?esc(mask(a.cliente_telefone)):'Sem telefone')+'</div></div>'+
       (aberta?'<button class="btn sm sec" data-a="cli" title="Alterar nome e WhatsApp">'+ico('pen')+'Editar</button>':'')+'</div>'+
@@ -2239,7 +2242,7 @@ function abrirAg(a){
   else h+='<button class="btn sec w" data-a="reat">Voltar para agendado</button>';
   h+='</div>';
   const m=modal('Agendamento',h);
-  if(a.cliente_chave&&!a.imp&&dig(a.cliente_telefone)) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok) el.innerHTML=tagsCli(r.contagem); }).catch(()=>{});
+  if(a.cliente_chave&&!a.imp&&dig(a.cliente_telefone)) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok){ el.innerHTML=tagsCli(r.contagem); planoAg(a,m,r.plano); } }).catch(()=>{});
   const waCarregar=()=>adm('wa_ag',{id:a.id}).then(r=>{ const el=$('#agWa',m.el); if(!el||!r||!r.ok) return;
     const podeX=pode('agendar')||pode('remarcar')||pode('finalizar')||pode('config');
     el.innerHTML=waAgHTML(r,podeX);
@@ -2471,6 +2474,32 @@ function editarObsAg(a,mAg){
   };
   E('#eoOk').onclick=()=>{ const t=T.value.trim(); salvar(t,E('#eoOk'),t?'Observação salva.':'Observação apagada.'); };
   const del=E('#eoDel'); if(del) del.onclick=()=>salvar('',del,'Observação apagada.');
+}
+// plano do clube na comanda: o dia do vencimento (a próxima mensalidade ainda sem receber) e receber adiantado.
+// Quando a comanda já mostra o aviso de cobrança em aberto (vermelho), ele já traz o vencimento e o "Dar baixa".
+function planoAg(a,m,p){
+  const el=$('#agPl',m.el);
+  if(!el||!p||cobPend(a)||!(a.status==='confirmado'||a.status==='concluido')) return;
+  const x=p.cortesia?null:p.proxima, h=hojeSP(), venc=!!x&&x.vencimento<=h;
+  const tit=p.cortesia?'Cortesia':p.status==='pausado'?'Plano pausado':!x?'Mensalidades em dia':x.vencimento<h?'Venceu dia '+ddmmyy(x.vencimento):x.vencimento===h?'Vence hoje':'Vence dia '+ddmmyy(x.vencimento);
+  const txt=p.cortesia?'Sem mensalidade.':!x?'Nenhuma mensalidade em aberto nos próximos 12 meses.':'Mensalidade de '+brl(x.valor)+(x.status==='externa'?' · cobrada pelo Agenda Serviço':'');
+  el.innerHTML='<div class="cobav'+(venc?'':' emdia')+'" id="agPlB"><div class="cbt">'+ico('shield')+'<div class="ct"><small>Clube'+(p.nome?' · '+esc(p.nome):'')+'</small><b>'+tit+'</b><span>'+txt+'</span></div></div>'+
+    (pode('clube')?'<div class="cobbt">'+(x?'<button class="btn sm cbx" id="agPlR">'+ico('check')+'Receber mensalidade</button>':'')+'<button class="btn sm" id="agPlC">Ver cobranças</button></div>':'')+'</div>';
+  const br=$('#agPlR',m.el), bc=$('#agPlC',m.el), ch=p.chave||a.cliente_chave;
+  if(br) br.onclick=()=>receberMensAg(a,m,br,p);
+  if(bc) bc.onclick=()=>{ m.fechar(); CB.ftab='cob'; if(rotaAtual==='clube'){ CB.ver=ch; VIEWS.clube(); } else { CB.abrir=ch; location.hash='#clube'; } };
+}
+// "Receber mensalidade" na comanda: abre a próxima mensalidade ainda não recebida, mesmo antes de vencer
+async function receberMensAg(a,mAg,btn,p){
+  const ch=p.chave||a.cliente_chave, x=p.proxima;
+  ocupado(btn,true,'Abrindo…');
+  const r=await adm('assinante',{chave:ch}); ocupado(btn,false);
+  if(!r.ok){ toast(msg(r),'er'); return; }
+  const s=r.assinante||{};
+  const c=(r.cobrancas||[]).find(k=>k.tipo==='mensalidade'&&k.competencia===x.competencia&&k.status!=='paga'&&k.status!=='cancelada')||
+    {chave:s.chave||ch,nome:s.nome,telefone:s.telefone,plano:s.plano,assinante_status:s.status,tipo:'mensalidade',competencia:x.competencia,
+     vencimento:x.vencimento,valor:x.valor,status:x.status,cobranca:s.cobranca,dia:s.dia_vencimento,recorrencia:s.recorrencia};
+  abrirCobranca(c,()=>reabrirAg(a.id,mAg));
 }
 // "Dar baixa" no aviso vermelho da comanda: abre a cobrança em aberto (a mais antiga até o dia do horário)
 async function darBaixaAg(a,mAg,btn){
@@ -3186,6 +3215,7 @@ function abrirCobranca(c,depois){
     P.innerHTML=(ext?'<div class="hint" style="margin:10px 2px 0">Essa é cobrada pelo Agenda Serviço. Se quiser, marque aqui quando cair, com a data em que ele cobrou: nos dias que vieram do Agenda Serviço, ela não soma de novo no valor do clube.</div>':'')+
       '<div class="row2"><div><label class="lbl">Forma de pagamento</label><select class="inp" id="cgF"><option value="">—</option>'+D.formas.filter(f=>f.ativo!==false).map(f=>'<option>'+esc(f.nome)+'</option>').join('')+'<option'+(ext?' selected':'')+'>'+ASPAY+'</option></select></div>'+
       '<div><label class="lbl">Data do recebimento</label><input class="inp" type="date" id="cgD" value="'+hoje+'" max="'+hoje+'"></div></div>'+
+      '<div class="hint" id="cgTx" hidden></div>'+
       (ext?'':'<div class="hint">Se foi cobrado pelo Agenda Serviço, use a data em que ele cobrou.</div>')+'<div class="err" id="cgE"></div>'+
       '<div class="acts"><button class="btn grn w" id="cgOk">'+ico('check')+'Marcar como recebida</button></div>'+
       (ext?'':'<div class="acts" id="cgLkW" hidden><button class="btn sec w" id="cgLk">'+ico('link')+'Link de pagamento (Pix ou cartão)</button></div>')+
@@ -3197,7 +3227,11 @@ function abrirCobranca(c,depois){
     if(lkW) $('#cgLk',m.el).onclick=()=>abrirLinkPag(Object.assign({tipo:'cobranca'},c.id?{id:c.id}:{competencia:c.competencia},c.chave?{chave:c.chave}:{}),{nome:c.nome,telefone:c.telefone});
     $('#cgOk',m.el).onclick=async()=>{ const b=$('#cgOk',m.el); ocupado(b,true,'Salvando…');
       const r=await adm('cobranca_pagar',Object.assign({},ref,{data:$('#cgD',m.el).value||null,forma_nome:$('#cgF',m.el).value||null})); ocupado(b,false);
-      if(r.ok) pronto('Cobrança recebida.'); else $('#cgE',m.el).textContent=msg(r); };
+      if(r.ok) pronto('Cobrança recebida.'+(Number(r.taxa_valor)>0?' Taxa da forma: '+brl(r.taxa_valor)+'.':'')); else $('#cgE',m.el).textContent=msg(r); };
+    // taxa da forma escolhida, pelo mesmo critério da comanda (valor x taxa da forma)
+    const fTx=()=>{ const f=(D.formas||[]).find(k=>k.nome===$('#cgF',m.el).value), tx=f?Number(f.taxa_pct)||0:0, el=$('#cgTx',m.el);
+      el.hidden=!(tx>0&&Number(c.valor)>0); if(!el.hidden) el.textContent='Taxa dessa forma: '+vbr(tx)+'% = '+brl(r2(c.valor*tx/100))+'. Entra em Taxas no Relatório.'; };
+    $('#cgF',m.el).onchange=fTx; fTx();
     Dd.innerHTML='<h4>Editar cobrança</h4><div class="row2"><div><label class="lbl">Valor (R$)</label><input class="inp" id="cgV" inputmode="decimal" value="'+(c.valor==null?'':Number(c.valor).toFixed(2).replace('.',','))+'"></div>'+
       '<div><label class="lbl">Vencimento</label><input class="inp" type="date" id="cgVe" value="'+c.vencimento+'"'+(mens?' min="'+mesIni(c.competencia)+'" max="'+mesFim(c.competencia)+'"':'')+'></div></div>'+
       '<label class="lbl">Descrição</label><input class="inp" id="cgX" value="'+esc(c.descricao||'')+'" placeholder="'+(mens?'Mensalidade':'Cobrança avulsa')+'">'+
@@ -3652,9 +3686,9 @@ async function clubeReceb(){
   const r=await adm('clube_receb',per);
   if(rotaAtual!=='clube'||CB.ver||CB.aba!=='receb'||s!==CB.lseq||!$('#rL')) return;
   if(!r.ok){ $('#rL').innerHTML=vazio(esc(msg(r))); return; }
-  $('#rL').innerHTML='<div class="kpis"><div class="kpi dest"><div class="k">Recebido do clube</div><div class="v">'+brl(r.total)+'</div><div class="s">'+r.itens.length+' lançamento(s) · '+ddmmyy(r.de)+' a '+ddmmyy(r.ate)+'</div></div></div>'+
+  $('#rL').innerHTML='<div class="kpis"><div class="kpi dest"><div class="k">Recebido do clube</div><div class="v">'+brl(r.total)+'</div><div class="s">'+r.itens.length+' lançamento(s) · '+ddmmyy(r.de)+' a '+ddmmyy(r.ate)+'</div></div>'+(Number(r.taxas)>0?'<div class="kpi" id="rTx"><div class="k">Taxas das formas</div><div class="v">'+brl(r.taxas)+'</div><div class="s">líquido '+brl(r2(r.total-r.taxas))+'</div></div>':'')+'</div>'+
     (r.itens.length?'<div class="list">'+r.itens.map(x=>'<div class="it" data-r="'+x.id+'"'+(x.cobranca?' data-v="1"':'')+'><span class="tic k-grn">'+ico('cash')+'</span><div class="mn"><div class="t1">'+esc(x.assinante||x.descricao||'Recebimento do clube')+(x.cobranca?' <span class="tag blue">Cobrança</span>':'')+'</div>'+
-      '<div class="t2">'+ddmmyy(x.data)+(x.forma_nome?' · '+esc(x.forma_nome):'')+(x.assinante&&x.descricao?' · '+esc(x.descricao):'')+'</div></div><div class="rt">'+brl(x.valor)+'</div></div>').join('')+'</div>':vazio('Nada lançado nesse período.'));
+      '<div class="t2">'+ddmmyy(x.data)+(x.forma_nome?' · '+esc(x.forma_nome):'')+(Number(x.taxa_valor)>0?' · taxa '+brl(x.taxa_valor):'')+(x.assinante&&x.descricao?' · '+esc(x.descricao):'')+'</div></div><div class="rt">'+brl(x.valor)+'</div></div>').join('')+'</div>':vazio('Nada lançado nesse período.'));
   $$('#rL [data-r]').forEach(el=>el.onclick=async()=>{
     if(el.dataset.v){ await confirmar('Esse recebimento veio de uma cobrança. Para desfazer, abra a cobrança (aba Cobranças) e toque em "Desfazer recebimento".',[{v:true,t:'Entendi'}]); return; }
     if(!(await confirmar('Apagar esse lançamento?',[{v:true,t:'Apagar',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
@@ -3838,7 +3872,7 @@ VIEWS.relatorio=async function(){
   let x='<div class="kpis largo"><div class="kpi dest"><div class="k">Faturamento bruto</div><div class="v">'+brl(r.bruto)+'</div><div class="s">serviços + produtos + clube</div></div>'+
     '<div class="kpi"><div class="k">Serviços avulsos</div><div class="v">'+brl(r.servicos)+'</div></div><div class="kpi"><div class="k">Produtos</div><div class="v">'+brl(r.produtos)+'</div></div>'+
     '<div class="kpi"><div class="k">Clube</div><div class="v">'+brl(c.usado)+'</div><div class="s">'+(cv!=null?'valor digitado':Number(c.agenda_servico)>0?'inclui '+brl(c.agenda_servico)+' do Agenda Serviço':Number(c.coberto)>0?'sem os '+brl(c.coberto)+' já contados no Agenda Serviço':'lançado em Clube › Recebimentos')+'</div></div>'+
-    '<div class="kpi"><div class="k">Comissões</div><div class="v">'+brl(r.comissoes)+'</div></div><div class="kpi"><div class="k">Taxas</div><div class="v">'+brl(r.taxas)+'</div></div>'+
+    '<div class="kpi"><div class="k">Comissões</div><div class="v">'+brl(r.comissoes)+'</div></div><div class="kpi"><div class="k">Taxas</div><div class="v">'+brl(r.taxas)+'</div>'+(Number(r.taxas_clube)>0?'<div class="s">comandas '+brl(r.taxas_comandas)+' · clube '+brl(r.taxas_clube)+'</div>':'')+'</div>'+
     '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div></div></div>';
   x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(c.horas)+' h</span></div>'+
     '<div class="kv"><span>Valor da hora do clube</span><span>'+brl(c.valor_hora)+'</span></div><div class="hint">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar).'+
@@ -3849,6 +3883,9 @@ VIEWS.relatorio=async function(){
     '<div class="hint">'+(r.desconta_taxa?'A taxa do cartão está sendo descontada antes da comissão.':'A taxa do cartão não é descontada da comissão (mude em Configurações).')+' A comissão fica registrada no momento em que o atendimento é finalizado.'+
     (k.do_agenda_servico>0?' Nas comandas do Agenda Serviço, vale a comissão do cadastro de cada profissional no dia em que o mês foi levado para a agenda.':'')+'</div></div>';
   x+='<div class="card"><h3>Formas de pagamento</h3>'+(r.formas.length?'<div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+'</table></div>':'<div class="hint">Nenhum pagamento no período.</div>')+'</div>';
+  if((r.formas_clube||[]).length) x+='<div class="card" id="rFC"><h3>Clube · mensalidades por forma de pagamento</h3><div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas_clube.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+
+    '<tr class="tot"><td>Total</td><td class="n">'+r.formas_clube.reduce((s,f)=>s+f.qtd,0)+'</td><td class="n">'+brl(r.formas_clube.reduce((s,f)=>s+Number(f.valor),0))+'</td><td class="n">'+brl(r.taxas_clube)+'</td><td class="n">'+brl(r.formas_clube.reduce((s,f)=>s+Number(f.liquido),0))+'</td></tr></table></div>'+
+    '<div class="hint">O que foi lançado em Clube › Recebimentos no período. A taxa é a da forma de pagamento (Configurações › Formas de pagamento e taxas), pelo mesmo critério da comanda, e vale para o que for recebido daqui para a frente. Ela entra em Taxas e sai do "Fica pra casa"; o valor do clube dos profissionais não muda.</div></div>';
   x+='<div class="card"><h3>Serviços mais feitos</h3>'+(r.top_servicos.length?r.top_servicos.map(s=>'<div class="kv"><span>'+esc(s.nome)+(s.clube?' <span class="tag clube">Clube</span>':'')+'</span><span>'+s.qtd+'x · '+brl(s.valor)+'</span></div>').join(''):'<div class="hint">Nada no período.</div>')+'</div>';
   x+='<div class="card"><h3>Agendamentos</h3><div class="kpis" style="margin:0">'+[['Total',k.total],['Concluídos',k.concluidos],['Agendados',k.confirmados],['Cancelados',k.cancelados],['Faltas',k.faltas],['Pelo site',k.pelo_site],['Pelo painel',k.pelo_painel],...(k.do_agenda_servico>0?[['Do Agenda Serviço',k.do_agenda_servico]]:[]),['Clube',k.clube],['Avulsos',Math.max(0,(k.concluidos||0)+(k.confirmados||0)-(k.clube||0))],['Fila de espera',k.fila],['Clientes novos',k.novos_clientes]].map(([a,b])=>'<div class="kpi"><div class="k">'+a+'</div><div class="v">'+(b||0)+'</div></div>').join('')+'</div></div>';
   x+='<div class="acts"><button class="btn sec" id="rCp">'+ico('copy')+'Copiar resumo</button><button class="btn sec" id="rCsv">'+ico('down')+'Baixar planilha (CSV)</button></div>';
@@ -3868,7 +3905,7 @@ function relProprio(r){
 }
 function resumoTexto(r){
   const c=r.clube||{};
-  let t='*Relatório Demôi* '+ddmmyy(r.de)+' a '+ddmmyy(r.ate)+'\n\nBruto: '+brl(r.bruto)+'\nServiços: '+brl(r.servicos)+'\nProdutos: '+brl(r.produtos)+'\nClube: '+brl(c.usado)+' ('+vbr(c.horas)+' h · '+brl(c.valor_hora)+'/h)\nComissões: '+brl(r.comissoes)+'\nTaxas: '+brl(r.taxas)+'\nFica pra casa: '+brl(r.casa)+'\n\n*Comissões*\n';
+  let t='*Relatório Demôi* '+ddmmyy(r.de)+' a '+ddmmyy(r.ate)+'\n\nBruto: '+brl(r.bruto)+'\nServiços: '+brl(r.servicos)+'\nProdutos: '+brl(r.produtos)+'\nClube: '+brl(c.usado)+' ('+vbr(c.horas)+' h · '+brl(c.valor_hora)+'/h)\nComissões: '+brl(r.comissoes)+'\nTaxas: '+brl(r.taxas)+(Number(r.taxas_clube)>0?' (comandas '+brl(r.taxas_comandas)+' · clube '+brl(r.taxas_clube)+')':'')+'\nFica pra casa: '+brl(r.casa)+'\n\n*Comissões*\n';
   r.barbeiros.filter(b=>b.total_comissao>0||b.atendimentos>0).forEach(b=>{ t+=b.nome+': '+brl(b.total_comissao)+' (serv. '+brl(b.comissao_servicos)+' · prod. '+brl(b.comissao_produtos)+' · clube '+brl(b.comissao_clube)+')\n'; });
   return t;
 }
@@ -3876,7 +3913,7 @@ function csvRel(r){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"'; const n=v=>String(r2(v)).replace('.',',');
   const L=[['Profissional','Atendimentos','Servicos','Comissao servicos','Produtos','Comissao produtos','Horas clube','Fatia clube','% clube','Comissao clube','Total a pagar'].map(q).join(';')];
   r.barbeiros.forEach(b=>L.push([q(b.nome),b.atendimentos,n(b.servicos),n(b.comissao_servicos),n(b.produtos),n(b.comissao_produtos),n(b.horas_clube),n(b.fatia_clube),n(b.pct_clube),n(b.comissao_clube),n(b.total_comissao)].join(';')));
-  L.push(''); [['Bruto',r.bruto],['Comissoes',r.comissoes],['Taxas',r.taxas],['Casa',r.casa],['Valor hora clube',(r.clube||{}).valor_hora]].forEach(([a,b])=>L.push([q(a),n(b)].join(';')));
+  L.push(''); [['Bruto',r.bruto],['Comissoes',r.comissoes],['Taxas',r.taxas],['Taxas das comandas',r.taxas_comandas],['Taxas do clube',r.taxas_clube],['Casa',r.casa],['Valor hora clube',(r.clube||{}).valor_hora]].forEach(([a,b])=>L.push([q(a),n(b)].join(';')));
   return '﻿'+L.join('\n');
 }
 
