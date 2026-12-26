@@ -487,6 +487,80 @@ select chk('038 lote desfeito não recebe mais nada',
   and ag_x_as_importar(asb(), asclube() || jsonb_build_object('lote', aslote()))->>'motivo' = 'lote'
   and ag_x_as_importar(asb(), asprod() || jsonb_build_object('lote', aslote()))->>'motivo' = 'lote');
 
+-- ---------------------------------------------------------------- 6b. o que a revisão independente apontou
+insert into as_ch select asch(n) from unnest(array[545,546,547,548,549]) n;
+create or replace function asrpes(n int, p_ativo boolean, p_cob jsonb) returns jsonb language sql as
+$$ select jsonb_build_object('telefone', astel(n), 'nome', 'Assinante ' || n, 'plano', 'Cabelo (ILIMITADO)', 'ativo', p_ativo,
+                             'desde', '2026-11-05', 'cobrancas', p_cob) $$;
+create or replace function asrcob(p_id text, p_venc text, p_pg text) returns jsonb language sql as
+$$ select jsonb_build_object('id', p_id, 'vencimento', p_venc, 'valor', 79.9, 'pago', true, 'pago_em', p_pg, 'pix', true) $$;
+-- arquivo mais antigo que outro já trazido para os mesmos dias
+insert into asr values ('rl1', ag_x_as_importar(asb(), '{"parte":"lote","arquivo":"rev1.json","de":"2026-12-10","ate":"2026-12-15","gerado_em":"2026-12-15T12:00:00Z"}'));
+select chk('038 revisão: arquivo mais antigo que outro já trazido para os mesmos dias é recusado (prévia e importar)',
+  (asv('rl1')->>'ok')::boolean
+  and ag_x_as_previa(asb(), '{"parte":"idade","de":"2026-12-14","ate":"2026-12-20","gerado_em":"2026-12-15T09:00:00Z"}')->>'motivo' = 'arquivo_antigo'
+  and ag_x_as_importar(asb(), '{"parte":"lote","arquivo":"velho.json","de":"2026-12-14","ate":"2026-12-20","gerado_em":"2026-12-15T09:00:00Z"}')->>'motivo' = 'arquivo_antigo'
+  and (ag_x_as_previa(asb(), '{"parte":"idade","de":"2026-12-14","ate":"2026-12-20","gerado_em":"2026-12-15T13:00:00Z"}')->>'ok')::boolean
+  and (ag_x_as_previa(asb(), '{"parte":"idade","de":"2026-12-16","ate":"2026-12-20","gerado_em":"2026-12-15T09:00:00Z"}')->>'ok')::boolean
+  and (ag_x_as_previa(asb(), '{"parte":"idade","de":"2026-12-14","ate":"2026-12-20"}')->>'ok')::boolean
+  and (select count(*) = 1 from ag_fut_lotes where arquivo in ('rev1.json', 'velho.json')), asv('rl1'));
+-- o mesmo horário em aberto aqui, sem ter vindo de lá
+do $$ begin
+  perform set_config('ag.fut', 'on', true);
+  insert into ag_agendamentos(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, inicio, fim, duracao_min,
+                              origem, criado_em, atualizado_em, status, obs)
+  values (asb(), asbarb('Saulo'), 'Cliente Comanda 545', astel(545), asch(545), '2026-12-14', '20:00', '20:45', 45, 'painel', now(), now(), 'confirmado', 'as038-nativa');
+end $$;
+insert into asr values ('rc', ag_x_as_importar(asb(), jsonb_build_object('parte', 'comandas', 'lote', asv('rl1')->>'lote', 'arquivo', 'rev1.json',
+  'de', '2026-12-10', 'ate', '2026-12-15', 'comandas', jsonb_build_array(
+    ascmd('RV1', '2026-12-14', '20:00', '20:45', 'Saulo', 545, '[{"nome":"CORTE DE CABELO","valor":40}]', '[]', '[{"forma":"Pix","valor":40}]'),
+    ascmd('RV2', '2026-12-11', '09:00', '09:45', 'Saulo', 545, '[{"nome":"CORTE DE CABELO","valor":40}]', '[]', '[{"forma":"Pix","valor":40}]')))));
+select chk('038 revisão: comanda de horário que está em aberto aqui (sem ter vindo de lá) não entra ao lado; a outra entra',
+  (asv('rc')->>'ok')::boolean and ascn('rc', 'cmd', 'aberto_aqui') = 1 and ascn('rc', 'cmd', 'entram') = 1
+  and (asag('RV1')).id is null and (asag('RV2')).status = 'concluido'
+  and exists(select 1 from jsonb_array_elements(asv('rc')->'fora') f where f->>'t' = 'aberto_aqui'), asv('rc')->'cmd');
+select chk('038 revisão: levar o mês do Histórico por cima de dias que a extensão já trouxe é recusado',
+  ag_x_imp_agenda(asb(), '{"mes":"2026-12"}')->>'motivo' = 'as_comandas', ag_x_imp_agenda(asb(), '{"mes":"2026-12"}'));
+-- clube: quem já saiu de lá, segunda cobrança em arquivo posterior e desfazer de quem foi encerrado
+insert into asr values ('rk1', ag_x_as_importar(asb(), jsonb_build_object('parte', 'clube', 'lote', asv('rl1')->>'lote', 'arquivo', 'rev1.json',
+  'pessoas', jsonb_build_array(asrpes(546, true, jsonb_build_array(asrcob('RV-C1', '2026-12-05', '2026-12-05'))),
+                               asrpes(547, false, jsonb_build_array(asrcob('RV-C3', '2026-12-03', '2026-12-03'))),
+                               asrpes(548, true, '[]'::jsonb)))));
+select chk('038 revisão: quem já saiu de lá e não tem contrato aqui: só o pagamento entra no clube (sem contrato e sem cobrança)',
+  (asv('rk1')->>'ok')::boolean and ascn('rk1', 'clube', 'inativos') = 1 and ascn('rk1', 'clube', 'baixas_sairam') = 1
+  and ascn('rk1', 'clube', 'baixas') = 2 and ascn('rk1', 'clube', 'valor_centavos') = 15980
+  and (select count(*) = 1 and bool_and(assinante_chave is null and valor = 79.9 and forma_nome = 'Pix') from ag_clube_receb where as_id = 'RV-C3')
+  and (asas(547)).id is null and not exists(select 1 from ag_cobrancas where assinante_chave = asch(547)), asv('rk1')->'clube');
+update ag_assinantes set status = 'pausado', pausado_desde = '2026-12-10' where barbearia_id = asb() and telefone_chave = asch(548);
+insert into asr values ('rl2', ag_x_as_importar(asb(), '{"parte":"lote","arquivo":"rev2.json","de":"2026-12-10","ate":"2026-12-15","gerado_em":"2026-12-15T12:30:00Z"}'));
+insert into asr values ('rk2', ag_x_as_importar(asb(), jsonb_build_object('parte', 'clube', 'lote', asv('rl2')->>'lote', 'arquivo', 'rev2.json', 'encerrar', true,
+  'pessoas', jsonb_build_array(asrpes(546, true, jsonb_build_array(asrcob('RV-C1', '2026-12-05', '2026-12-05'), asrcob('RV-C2', '2026-12-20', '2026-12-14'))),
+                               asrpes(547, false, jsonb_build_array(asrcob('RV-C3', '2026-12-03', '2026-12-03'))),
+                               asrpes(548, false, '[]'::jsonb)))));
+select chk('038 revisão: segunda cobrança paga no mês, vinda num arquivo posterior, entra como avulsa; o que já veio não repete',
+  (asv('rk2')->>'ok')::boolean and ascn('rk2', 'clube', 'segundas') = 1 and ascn('rk2', 'clube', 'ja_pagas') = 1
+  and ascn('rk2', 'clube', 'baixas_sairam') = 0 and ascn('rk2', 'clube', 'baixas') = 1
+  and (select count(*) = 2 from ag_clube_receb where assinante_chave = asch(546))
+  and (select count(*) = 1 from ag_clube_receb where as_id = 'RV-C3'), asv('rk2')->'clube');
+select chk('038 revisão: quem saiu de lá é encerrado aqui quando o dono pede (estava pausado)',
+  ascn('rk2', 'clube', 'encerrados') = 1 and (asas(548)).status = 'cancelado' and (asas(548)).pausado_desde is null, asv('rk2')->'clube');
+insert into asr values ('ru2', ag_x_fut_desfazer(asb(), jsonb_build_object('lote', asv('rl2')->>'lote', 'limite', 500)));
+select chk('038 revisão: desfazer devolve o contrato encerrado como estava (pausado, com a data) e tira só o que este arquivo trouxe',
+  (asv('ru2')->>'ok')::boolean and (asas(548)).status = 'pausado' and (asas(548)).pausado_desde = '2026-12-10'
+  and (select count(*) = 1 from ag_clube_receb where assinante_chave = asch(546))
+  and (select count(*) = 1 from ag_clube_receb where as_id = 'RV-C3'), asv('ru2'));
+-- produtos: custo zerado lá é "não informado"
+update ag_produtos set custo = 12, preco = 30 where barbearia_id = asb() and nome = 'Pomada';
+insert into asr values ('rp', ag_x_as_importar(asb(), jsonb_build_object('parte', 'produtos', 'lote', asv('rl1')->>'lote', 'arquivo', 'rev1.json', 'atualizar', true,
+  'produtos', jsonb_build_array(jsonb_build_object('nome', 'Pomada', 'preco', 30, 'custo', 0, 'controla_estoque', false, 'comissao', 10, 'ativo', true, 'ordem', 1)))));
+select chk('038 revisão: custo zerado lá não apaga o custo daqui',
+  (asv('rp')->>'ok')::boolean and (select custo = 12 and preco = 30 from ag_produtos where barbearia_id = asb() and nome = 'Pomada')
+  and ascn('rp', 'prod', 'atualizados') = 0 and ascn('rp', 'prod', 'diferentes') = 0, asv('rp')->'prod');
+insert into asr values ('ru1', ag_x_fut_desfazer(asb(), jsonb_build_object('lote', asv('rl1')->>'lote', 'limite', 500)));
+select chk('038 revisão: desfazer o primeiro arquivo tira o pagamento de quem tinha saído e a comanda; nada foi avisado',
+  (asv('ru1')->>'ok')::boolean and not exists(select 1 from ag_clube_receb where as_id like 'RV-%')
+  and (asag('RV2')).id is null and asquieto(), asv('ru1'));
+
 -- ---------------------------------------------------------------- 7. limpeza
 do $$ begin
   perform set_config('ag.fut', 'on', true);

@@ -45,14 +45,65 @@ begin
 exception when others then return 0;
 end; $$;
 
+-- data e hora de um texto, sem dar erro
+create or replace function ag_as_ts(p text) returns timestamptz
+language plpgsql stable set search_path = public as $$
+begin
+  return nullif(btrim(coalesce(p, '')), '')::timestamptz;
+exception when others then return null;
+end; $$;
+
+-- o arquivo é mais antigo que outro já trazido para os mesmos dias? devolve quando o mais novo foi gerado.
+-- (um arquivo antigo tiraria da agenda o que foi marcado depois dele e traria de volta o que foi desmarcado)
+create or replace function ag_as_antigo(b uuid, d jsonb) returns text
+language plpgsql stable set search_path = public as $$
+declare v_g timestamptz := ag_as_ts(d->>'gerado_em'); v_de date := ag_fut_dia(d->>'de'); v_ate date := ag_fut_dia(d->>'ate'); v_u timestamptz;
+begin
+  if v_g is null or v_de is null or v_ate is null then return null; end if;
+  select max(ag_as_ts(l.resumo->>'gerado_em')) into v_u from ag_fut_lotes l
+   where l.barbearia_id = b and l.desfeito_em is null and l.de <= v_ate and l.ate >= v_de;
+  if v_u is not null and v_u > v_g + interval '1 minute' then
+    return to_char(v_u at time zone 'America/Sao_Paulo', 'DD/MM "às" HH24:MI');
+  end if;
+  return null;
+end; $$;
+
+-- quem já saiu do clube lá (e não tem contrato ativo aqui): o que ele pagou ainda é dinheiro do clube do mês.
+-- Entra só o recebimento, sem contrato e sem cobrança. Devolve quantos e quanto (em centavos).
+create or replace function ag_as_receb_saiu(b uuid, p_cl uuid, p_chave text, p jsonb) returns jsonb
+language plpgsql set search_path = public as $$
+declare k jsonb; v_hoje date := ag_hoje(); v_venc date; v_val numeric; v_asid text; n int := 0; v_cent bigint := 0;
+begin
+  for k in select value from jsonb_array_elements(case when jsonb_typeof(p->'cobrancas') = 'array' then p->'cobrancas' else '[]'::jsonb end) loop
+    v_venc := ag_fut_dia(k->>'vencimento');
+    if v_venc is null or v_venc < v_hoje - 400 or v_venc > v_hoje + 62 then continue; end if;
+    if not coalesce((k->>'pago')::boolean, false) then continue; end if;
+    v_val := ag_as_num(k->>'valor');
+    v_asid := nullif(left(btrim(coalesce(k->>'id', '')), 40), '');
+    if v_val <= 0 or v_asid is null then continue; end if;
+    if exists(select 1 from ag_clube_receb x where x.barbearia_id = b and x.as_id = v_asid) then continue; end if;
+    -- o mês já está pago aqui para essa pessoa (baixa do dono ou lista importada): é o mesmo dinheiro
+    if p_chave is not null and exists(select 1 from ag_cobrancas x where x.barbearia_id = b and x.assinante_chave = p_chave
+          and x.tipo = 'mensalidade' and x.competencia = ag_mes(v_venc) and x.status = 'paga') then continue; end if;
+    insert into ag_clube_receb(barbearia_id, data, valor, assinante_chave, forma_nome, descricao, imp_lote, as_id)
+    values (b, least(coalesce(ag_fut_dia(k->>'pago_em'), v_venc), v_hoje), v_val, p_chave,
+            case when coalesce((k->>'pix')::boolean, false) then 'Pix'
+                 when coalesce((k->>'online')::boolean, false) then 'Cartão' else 'Na barbearia' end,
+            'Mensalidade ' || to_char(ag_mes(v_venc), 'MM/YYYY') || ' (saiu do clube)', p_cl, v_asid);
+    n := n + 1; v_cent := v_cent + round(v_val * 100)::bigint;
+  end loop;
+  return jsonb_build_object('n', n, 'cent', v_cent);
+end; $$;
+
 -- o lote: o que veio em d.lote (tem de existir e não estar desfeito) ou um novo
 create or replace function ag_as_lote(b uuid, d jsonb) returns uuid
 language plpgsql set search_path = public as $$
 declare v uuid := ag_uuid(d->>'lote');
 begin
   if v is null then
-    insert into ag_fut_lotes(barbearia_id, arquivo, de, ate)
-    values (b, left(nullif(btrim(coalesce(d->>'arquivo', '')), ''), 120), ag_fut_dia(d->>'de'), ag_fut_dia(d->>'ate'))
+    insert into ag_fut_lotes(barbearia_id, arquivo, de, ate, resumo)
+    values (b, left(nullif(btrim(coalesce(d->>'arquivo', '')), ''), 120), ag_fut_dia(d->>'de'), ag_fut_dia(d->>'ate'),
+            case when ag_as_ts(d->>'gerado_em') is not null then jsonb_build_object('gerado_em', d->>'gerado_em') else '{}'::jsonb end)
     returning id into v;
     return v;
   end if;
@@ -234,6 +285,15 @@ begin
     if exists(select 1 from ag_agendamentos x where x.barbearia_id = b and x.barbeiro_id = v_barb and x.data = v_dia
                  and x.inicio = v_ini and x.status = 'concluido' and x.cliente_chave = v_chave) then
       nc := ag_fut_mais(nc, 'ja_existe'); continue;
+    end if;
+    -- o mesmo horário está em aberto aqui e não é o que veio de lá: não entra outro ao lado (contaria em dobro).
+    -- O dono finaliza o daqui, ou apaga e traz o arquivo de novo.
+    if exists(select 1 from ag_agendamentos x where x.barbearia_id = b and x.barbeiro_id = v_barb and x.data = v_dia
+                 and x.inicio = v_ini and x.status = 'confirmado' and x.cliente_chave = v_chave
+                 and x.id is distinct from v_tirar) then
+      nc := ag_fut_mais(nc, 'aberto_aqui');
+      v_fora := v_fora || jsonb_build_object('t', 'aberto_aqui', 'dia', v_dia, 'hora', to_char(v_ini, 'HH24:MI'), 'prof', v_prof, 'cliente', v_nome);
+      continue;
     end if;
 
     -- serviços: o do cadastro com o mesmo nome (ou a escolha do dono); sem par, entra com o nome de lá
@@ -502,7 +562,10 @@ declare
   v_desde date; v_real date; v_venc date; v_comp date; v_pg date; v_fn text; v_rid uuid; v_asid text; v_k int; v_passo int;
   v_ativo boolean; v_novo boolean; v_obs text; v_hoje date := ag_hoje();
   nk jsonb := '{}'::jsonb; v_fora jsonb := '[]'::jsonb; v_cent bigint := 0; v_encs jsonb := '[]'::jsonb; v_vistos text[] := '{}';
+  v_det jsonb := '{}'::jsonb; j2 jsonb; v_online boolean;
 begin
+  -- depois que a lista passou a ser cobrada por este sistema, ninguém é encerrado por ter saído de lá
+  v_online := coalesce((select g.importados_online from ag_pag_config g where g.barbearia_id = b), false);
   if jsonb_typeof(d->'pessoas') is distinct from 'array' then return jsonb_build_object('ok', false, 'motivo', 'arquivo'); end if;
   if jsonb_array_length(d->'pessoas') > 150 then return jsonb_build_object('ok', false, 'motivo', 'pedaco_grande'); end if;
   v_lote := ag_as_lote(b, d);
@@ -533,10 +596,22 @@ begin
     s := null;
     select * into s from ag_assinantes x where x.barbearia_id = b and x.telefone_chave = v_tit;
     v_novo := false;
+    j2 := null;
+    if not v_ativo and (s.id is null or s.excluido or s.status = 'cancelado' or v_tit <> v_ch) then
+      -- não está mais ativo lá e aqui não tem contrato ativo próprio (um telefone a mais no plano de outra
+      -- pessoa não mexe no plano dela): só o que ele pagou entra, como recebimento do clube
+      nk := ag_fut_mais(nk, 'inativos');
+      j2 := ag_as_receb_saiu(b, v_cl, case when s.id is not null then s.telefone_chave end, p);
+      if (j2->>'n')::int > 0 then
+        nk := nk || jsonb_build_object('baixas', coalesce((nk->>'baixas')::int, 0) + (j2->>'n')::int,
+                                       'baixas_sairam', coalesce((nk->>'baixas_sairam')::int, 0) + (j2->>'n')::int);
+        v_cent := v_cent + (j2->>'cent')::bigint;
+      end if;
+      continue;
+    end if;
 
     if s.id is null then
       -- não está no painel
-      if not v_ativo then nk := ag_fut_mais(nk, 'inativos'); continue; end if;
       v_pl := null; v_pn := null; v_preco := null;
       select x.id, x.nome, x.preco into v_pl, v_pn, v_preco from ag_planos x
        where x.barbearia_id = b
@@ -587,12 +662,8 @@ begin
       v_novo := true;
     elsif s.excluido or s.status = 'cancelado' then
       -- encerrado no painel: nada muda sozinho; se continua ativo lá, o dono fica sabendo
-      if v_ativo then
-        nk := ag_fut_mais(nk, 'voltaram');
-        v_fora := v_fora || jsonb_build_object('t', 'voltou', 'nome', coalesce(s.nome, v_nome), 'plano', left(p->>'plano', 60));
-      else
-        nk := ag_fut_mais(nk, 'inativos');
-      end if;
+      nk := ag_fut_mais(nk, 'voltaram');
+      v_fora := v_fora || jsonb_build_object('t', 'voltou', 'nome', coalesce(s.nome, v_nome), 'plano', left(p->>'plano', 60));
       continue;
     else
       nk := ag_fut_mais(nk, 'ja_no_painel');
@@ -629,9 +700,9 @@ begin
         continue;
       end if;
       if r.id is not null and r.status = 'paga' then
-        -- o mês já está pago no painel. Se foi este mesmo lote que pagou (com outra cobrança de lá),
-        -- é uma segunda cobrança no mês: entra como cobrança avulsa. Senão, é a mesma: não mexe.
-        if exists(select 1 from ag_clube_receb x where x.id = r.receb_id and x.imp_lote = v_cl and x.as_id is not null) and v_asid is not null then
+        -- o mês já está pago no painel. Se quem pagou foi outra cobrança de lá (neste arquivo ou num anterior),
+        -- esta é uma segunda cobrança no mês: entra como cobrança avulsa. Senão, é a mesma: não mexe.
+        if exists(select 1 from ag_clube_receb x where x.id = r.receb_id and x.as_id is not null) and v_asid is not null then
           insert into ag_clube_receb(barbearia_id, data, valor, assinante_chave, forma_nome, descricao, imp_lote, as_id)
           values (b, v_pg, v_val, s.telefone_chave, v_fn, 'Mensalidade ' || to_char(v_comp, 'MM/YYYY') || ' (outra cobrança no mês)', v_cl, v_asid)
           returning id into v_rid;
@@ -673,11 +744,13 @@ begin
     if not v_novo and not v_ativo then
       nk := ag_fut_mais(nk, 'sairam');
       v_fora := v_fora || jsonb_build_object('t', 'saiu', 'nome', coalesce(s.nome, v_nome), 'plano', s.plano,
-                  'encerra', v_enc and s.imp_lote is not null, 'pode', s.imp_lote is not null);
-      if v_enc and s.imp_lote is not null then
+                  'encerra', v_enc and s.imp_lote is not null and not v_online, 'pode', s.imp_lote is not null and not v_online);
+      if v_enc and s.imp_lote is not null and not v_online then
         update ag_assinantes x set status = 'cancelado', cancelado_em = v_hoje, pausado_desde = null, atualizado_em = now()
          where x.id = s.id;
         v_encs := v_encs || to_jsonb(s.id);
+        -- como estava antes (para o desfazer devolver igual): situação, pausado desde, dia em que foi encerrado
+        v_det := v_det || jsonb_build_object(s.id::text, jsonb_build_array(s.status, s.pausado_desde, v_hoje));
         nk := ag_fut_mais(nk, 'encerrados');
       end if;
     end if;
@@ -689,6 +762,7 @@ begin
                   || jsonb_build_object('clube', ag_fut_soma(l.resumo->'clube', nk))
                   || case when jsonb_array_length(v_encs) > 0
                           then jsonb_build_object('clube_encerrados', coalesce(l.resumo->'clube_encerrados', '[]'::jsonb) || v_encs,
+                                                  'clube_encerrados_det', coalesce(l.resumo->'clube_encerrados_det', '{}'::jsonb) || v_det,
                                                   'clube_encerrados_em', v_hoje)
                           else '{}'::jsonb end
    where l.id = v_lote;
@@ -725,10 +799,11 @@ begin
       insert into ag_produtos(barbearia_id, nome, preco, custo, estoque, comissao_pct, ativo, ordem, fut_lote)
       values (b, v_nome, v_preco, v_custo, v_est, v_com, coalesce((e->>'ativo')::boolean, true), v_ordem, v_lote);
       np := ag_fut_mais(np, 'novos');
-    elsif pr.preco is distinct from v_preco or pr.custo is distinct from v_custo
+    elsif pr.preco is distinct from v_preco or (v_custo is not null and pr.custo is distinct from v_custo)
           or (v_est is not null and pr.estoque is distinct from v_est) then
       if v_atu then
-        update ag_produtos p set preco = v_preco, custo = v_custo, estoque = coalesce(v_est, p.estoque) where p.id = pr.id;
+        -- custo zerado lá é "não informado": o custo daqui fica
+        update ag_produtos p set preco = v_preco, custo = coalesce(v_custo, p.custo), estoque = coalesce(v_est, p.estoque) where p.id = pr.id;
         np := ag_fut_mais(np, 'atualizados');
       else
         np := ag_fut_mais(np, 'diferentes');
@@ -765,6 +840,10 @@ create or replace function ag_x_as_previa(b uuid, d jsonb) returns jsonb
 language plpgsql set search_path = public as $$
 declare r jsonb;
 begin
+  if d->>'parte' = 'idade' then
+    return case when ag_as_antigo(b, d) is null then jsonb_build_object('ok', true, 'previa', true)
+                else jsonb_build_object('ok', false, 'motivo', 'arquivo_antigo', 'ultimo', ag_as_antigo(b, d)) end;
+  end if;
   if d->>'parte' = 'sumidos' then return ag_as_sumidos(b, (d - 'lote') || jsonb_build_object('so_contar', true)); end if;
   begin
     r := ag_as_parte(b, d - 'lote');
@@ -780,11 +859,28 @@ language plpgsql set search_path = public as $$
 declare v uuid;
 begin
   if d->>'parte' = 'lote' then
+    if ag_as_antigo(b, d) is not null then
+      return jsonb_build_object('ok', false, 'motivo', 'arquivo_antigo', 'ultimo', ag_as_antigo(b, d));
+    end if;
     v := ag_as_lote(b, d - 'lote');
     return jsonb_build_object('ok', true, 'lote', v);
   end if;
   if ag_uuid(d->>'lote') is null then return jsonb_build_object('ok', false, 'motivo', 'lote'); end if;
   return ag_as_parte(b, d - 'so_contar');
+end; $$;
+
+-- levar um mês do Histórico para a agenda (032): recusa quando a extensão já trouxe comandas de dias desse mês
+create or replace function ag_x_imp_agenda(b uuid, d jsonb) returns jsonb
+language plpgsql set search_path = public as $$
+declare v_mes date := ag_imp_mes_de(d->>'mes'); v_ini date; v_fim date; n int;
+begin
+  if v_mes is null then return jsonb_build_object('ok', false, 'motivo', 'mes'); end if;
+  select min(m.inicio), max(m.fim) into v_ini, v_fim from ag_imp_meses m where m.barbearia_id = b and m.mes = v_mes;
+  select count(distinct a.data) into n from ag_agendamentos a
+   where a.barbearia_id = b and a.as_imp_em is not null and a.status = 'concluido' and a.imp_mes_id is null
+     and a.data between coalesce(v_ini, v_mes) and coalesce(v_fim, (v_mes + interval '1 month' - interval '1 day')::date);
+  if n > 0 then return jsonb_build_object('ok', false, 'motivo', 'as_comandas', 'dias', n); end if;
+  return ag_imp_agenda(b, v_mes);
 end; $$;
 
 -- ---------------------------------------------------------------- 6. lotes e desfazer (036), com as partes novas
@@ -793,7 +889,7 @@ language sql stable set search_path = public as $$
   select jsonb_build_object('ok', true,
     'lotes', coalesce((select jsonb_agg(z.j order by z.criado_em desc) from (
        select l.criado_em, jsonb_build_object('id', l.id, 'arquivo', l.arquivo, 'de', l.de, 'ate', l.ate,
-                'criado_em', l.criado_em, 'desfeito_em', l.desfeito_em, 'resumo', l.resumo - 'clube_encerrados' - 'clube_lote',
+                'criado_em', l.criado_em, 'desfeito_em', l.desfeito_em, 'resumo', l.resumo - 'clube_encerrados' - 'clube_encerrados_det' - 'clube_lote',
                 'agendamentos', (select count(*) from ag_agendamentos a where a.fut_lote = l.id and a.as_imp_em is null),
                 'na_agenda', (select count(*) from ag_agendamentos a where a.fut_lote = l.id and a.status = 'confirmado' and a.data >= ag_hoje()),
                 'atendidos', (select count(*) from ag_agendamentos a where a.fut_lote = l.id and a.status = 'concluido' and a.as_imp_em is null),
@@ -876,10 +972,14 @@ begin
     get diagnostics n_ct = row_count;
     select count(*) into n_ctf from ag_assinantes s where s.barbearia_id = b and s.imp_lote = v_cl;
     -- quem o lote encerrou volta a ficar ativo (se continua do jeito que o lote deixou)
-    update ag_assinantes s set status = 'ativo', cancelado_em = null, atualizado_em = now()
-     where s.barbearia_id = b and s.status = 'cancelado' and not s.excluido
-       and s.cancelado_em = ag_fut_dia(l.resumo->>'clube_encerrados_em')
-       and s.id in (select ag_uuid(x.v) from jsonb_array_elements_text(coalesce(l.resumo->'clube_encerrados', '[]'::jsonb)) x(v));
+    update ag_assinantes s
+       set status = case when q.det->>0 = 'pausado' then 'pausado' else 'ativo' end,
+           pausado_desde = case when q.det->>0 = 'pausado' then ag_fut_dia(q.det->>1) end,
+           cancelado_em = null, atualizado_em = now()
+      from (select ag_uuid(x.v) id, l.resumo->'clube_encerrados_det'->x.v det
+              from jsonb_array_elements_text(coalesce(l.resumo->'clube_encerrados', '[]'::jsonb)) x(v)) q
+     where s.id = q.id and s.barbearia_id = b and s.status = 'cancelado' and not s.excluido
+       and s.cancelado_em = coalesce(ag_fut_dia(q.det->>2), ag_fut_dia(l.resumo->>'clube_encerrados_em'));
     get diagnostics n_vol = row_count;
     -- ficha de cliente criada pelo lote: sai se o cliente não tem horário e a ficha não mudou
     delete from ag_clientes x where x.barbearia_id = b and x.imp_lote = v_cl
@@ -1066,7 +1166,8 @@ end; $$;
 -- ---------------------------------------------------------------- permissões
 -- O Supabase dá "executar" a anon/authenticated em toda função nova do schema public.
 revoke all on function
-  ag_as_num(text), ag_as_lote(uuid, jsonb), ag_as_prof(uuid, jsonb, text, boolean), ag_as_intacto(ag_agendamentos),
+  ag_as_num(text), ag_as_ts(text), ag_as_antigo(uuid, jsonb), ag_as_receb_saiu(uuid, uuid, text, jsonb),
+  ag_x_imp_agenda(uuid, jsonb), ag_as_lote(uuid, jsonb), ag_as_prof(uuid, jsonb, text, boolean), ag_as_intacto(ag_agendamentos),
   ag_as_tirar(uuid, uuid[]), ag_as_rateio(jsonb, numeric), ag_as_comandas(uuid, jsonb), ag_as_sumidos(uuid, jsonb),
   ag_as_clube(uuid, jsonb), ag_as_produtos(uuid, jsonb), ag_as_parte(uuid, jsonb), ag_x_as_previa(uuid, jsonb),
   ag_x_as_importar(uuid, jsonb), ag_x_fut_lotes(uuid, jsonb), ag_x_fut_desfazer(uuid, jsonb),
