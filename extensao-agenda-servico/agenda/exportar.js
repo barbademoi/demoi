@@ -132,7 +132,9 @@
         }
       })
     }
-    return { agendamentos, bloqueios, avisos, comandas, naoFinalizados }
+    // as colunas lidas no dia (mesmo as que ficaram sem nenhuma linha): o painel precisa saber quem foi lido
+    const colunas = (leitura.barbeiros || []).map((b) => limpo(b.nome)).filter(Boolean)
+    return { agendamentos, bloqueios, avisos, comandas, naoFinalizados, colunas }
   }
 
   // ── LER TUDO: pedidos de leitura, só para estes endereços ────────────────
@@ -266,6 +268,7 @@
     })
     arquivo.comandas = comandas
     arquivo.nao_finalizados = tudo.naoFinalizados || []
+    arquivo.profissionais_lidos = tudo.colunas || []
     arquivo.clube = clube
     arquivo.produtos = produtos || []
     return arquivo
@@ -348,6 +351,7 @@
     const avisos = []
     const comandas = []
     const naoFinalizados = []
+    const colunas = new Set()
     let clube = { lido: false }
     let produtos = null
     let parou = false
@@ -367,6 +371,7 @@
         avisos.push(...x.avisos)
         comandas.push(...x.comandas)
         naoFinalizados.push(...x.naoFinalizados)
+        for (const c of x.colunas || []) colunas.add(c)
         const r = { dia, agendamentos: x.agendamentos.length, bloqueios: x.bloqueios.length, fechado: false }
         if (completo) r.comandas = x.comandas.length
         return r
@@ -576,7 +581,7 @@
     }
 
     const arquivo = montarArquivo(de, ate, resumoDias, agendamentos, bloqueios, avisos, parou,
-      completo ? { comandas, naoFinalizados, clube, produtos, hoje: agora.dia } : null)
+      completo ? { comandas, naoFinalizados, clube, produtos, hoje: agora.dia, colunas: [...colunas].sort() } : null)
     let guardou = true
     try { await store.set({ agExpResultado: arquivo }) } catch { guardou = false }
     let nome = null

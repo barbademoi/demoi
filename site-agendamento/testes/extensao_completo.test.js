@@ -263,6 +263,9 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
       && cm('7006').cliente === 'Erro Teste' && /500/.test(cm('7006').erro || '') && !cm('7006').servicos, cm('7006'));
     chk('a comanda devolvida era de outro cliente: não entra com os dados trocados', cm('7007').lida === false && cm('7007').cliente === 'Troca Teste'
       && /outro cliente/.test(cm('7007').erro || '') && !cm('7007').pagamentos, cm('7007'));
+    chk('o arquivo diz quais colunas (profissionais) foram lidas, mesmo as que ficaram sem horário',
+      Array.isArray(arq.profissionais_lidos) && arq.profissionais_lidos.length > 0
+      && [...arq.agendamentos, ...arq.comandas].every((a) => arq.profissionais_lidos.includes(a.profissional)), arq.profissionais_lidos);
     chk('horário que já passou e continua em aberto lá: vai para a lista à parte, não para os horários futuros', arq.nao_finalizados.length === 1
       && arq.nao_finalizados[0].id === '7004' && arq.nao_finalizados[0].cliente === 'Faltou Teste' && !arq.agendamentos.some((a) => a.id === '7004'), arq.nao_finalizados);
     chk('horários futuros e bloqueios continuam vindo; bloqueio de dia passado fica de fora', arq.agendamentos.length === 2 && arq.bloqueios.length === 1
