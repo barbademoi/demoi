@@ -247,3 +247,35 @@ mesmo profissional, ou dia/hora ilegível) aparece numa lista à parte, inteira,
 
 Teste: `site-agendamento/testes/extensao_exportar.test.js` (página de mentira com a mesma estrutura
 da agenda; confere que só agendamentos são abertos).
+
+## Mapear as telas, para a extensão aprender a ler tudo (1.10.0)
+
+O relatório do Agenda Serviço parou de abrir, então as comandas já finalizadas e os pagamentos do
+clube vão passar a vir pela extensão. Antes de escrever essa leitura é preciso saber o FORMATO das
+informações que o painel carrega (quais campos existem numa comanda finalizada, como o pagamento
+aparece, como vêm os contratos e as cobranças do clube). O mapa serve só para isso.
+
+1. Abra o painel do Agenda Serviço, logado, **numa aba só**.
+2. Ícone da extensão › **Mapear as telas (para ler tudo)** › **Ligar o mapa**.
+3. Com o mapa ligado, navegue no Agenda Serviço:
+   - **Agenda:** um dia já atendido; abrir e fechar 3 comandas (avulsa finalizada, do clube
+     finalizada e uma com produto ou de quem faltou);
+   - **Caixa**; **Assinatura** (todas as abas e a ficha de um assinante que já pagou); **Relatório**.
+4. Volte à extensão › **Baixar o mapa** e anexe o arquivo `mapa-agenda-servico-….txt` na conversa.
+5. **Desligar e apagar o mapa.**
+
+O que o mapa guarda: o endereço de cada informação que o painel pediu, o nome dos campos e o TIPO de
+cada valor (`<texto 12>`, `<tel>`, `<R$>`, `<data>`), a forma das tabelas e das linhas da tela e os
+valores de campos que são categorias (status, forma de pagamento, nome de serviço e de plano; nos
+demais, só número curto ou sim/não). O que ele nunca guarda: nome, telefone, e-mail, documento,
+endereço, observação, cartão, rótulo ou texto de tela. Chave que é um dado (nome ou telefone usado
+como chave) vira só o tipo.
+
+Como funciona: `mapa-hook.js` entra nas telas do painel (`content_scripts`, no mundo da página) e sai
+na primeira linha quando o mapa está desligado. Ligado, ele só OBSERVA o que o painel já pediu
+(`XMLHttpRequest` e `fetch`): não faz pedido próprio, não clica e não muda nada. O mapa fica no
+`localStorage` da própria página do painel até "Desligar e apagar". Nenhuma permissão nova.
+
+Testes: `site-agendamento/testes/extensao_mapa.test.js` (página de mentira: nenhum dado de pessoa
+no mapa, nenhum pedido próprio, o painel recebe as respostas inteiras, desligado não instala nada) e
+`extensao_mapa_real.test.js` (a extensão carregada no Chromium: ligar, ver, baixar, desligar).

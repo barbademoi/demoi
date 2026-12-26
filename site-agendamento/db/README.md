@@ -926,7 +926,9 @@ conferida, para a equipe e para os clientes, `teste_ag_push.mjs`), 5 de "Sair de
 avisos" ao mesmo tempo, 30 vezes seguidas, sem travar o banco (`teste_concorrencia_app.mjs`),
 22 da função `ag-foto` (`teste_ag_foto.mjs`), 24 do receptor `sw.js` do painel (`teste_sw.mjs`),
 32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 30 da exportação da extensão
-(numa página de mentira do Agenda Serviço, `extensao_exportar.test.js`), 174
+(numa página de mentira do Agenda Serviço, `extensao_exportar.test.js`), 21 do mapa das telas da
+extensão (`extensao_mapa.test.js`: só o formato, nenhum dado de cliente, nenhum pedido próprio) e 10 com a
+extensão carregada de verdade no Chromium (`extensao_mapa_real.test.js`), 174
 passos do painel no navegador (o navegador de mentira simula a inscrição; o QR code
 do cartaz é conferido quadrado por quadrado) e 111
 do site, sem erro de página nem do servidor (23/12/2026, com a 037: banco em 31 grupos, tudo ok).

@@ -73,5 +73,7 @@ echo "== função ag-foto (fotos dos serviços) =="; novo_banco "$P"; node teste
 echo "== receptor de notificações do painel (sw.js) =="; node teste_sw.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== receptor de notificações do site (app do cliente) =="; node teste_sw_cliente.mjs 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== extensão: exportar os agendamentos do Agenda Serviço (página de mentira) =="; node extensao_exportar.test.js 2>&1 | grep -E 'FALHA|RESULTADO'
+echo "== extensão: mapa das telas, só estrutura (página de mentira) =="; node extensao_mapa.test.js 2>&1 | grep -E 'FALHA|RESULTADO'
+echo "== extensão: mapa das telas com a extensão carregada no navegador =="; node extensao_mapa_real.test.js 2>&1 | grep -E 'FALHA|RESULTADO'
 echo "== painel no navegador =="; novo_banco "$P"; node admin.test.js | grep -E 'FALHA|RESULTADO|erros|^  '
 echo "== site do cliente no navegador =="; novo_banco "$P"; node app.test.js | grep -E 'FALHA|RESULTADO|erros|^  '

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    :root { color-scheme: dark; }
+    body { width: 380px; margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0F1117; color: #EEF0F6; }
+    .wrap { padding: 14px 16px 18px; }
+    h1 { font-size: 15px; margin: 0 0 2px; }
+    h2 { font-size: 13px; margin: 0 0 8px; }
+    p.sub { font-size: 12px; color: #8B8FA8; margin: 0 0 10px; line-height: 1.45; }
+    a.voltar { color: #8B8FA8; font-size: 12px; text-decoration: none; display: inline-block; margin-bottom: 8px; }
+    section { border: 1px solid #1E2028; border-radius: 12px; padding: 12px; margin-top: 12px; }
+    button { width: 100%; border: 0; border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+    button:disabled { opacity: .5; cursor: default; }
+    .prim { background: #D4A85A; color: #0F1117; }
+    .sec { background: #1E2028; color: #EEF0F6; }
+    .msg { margin-top: 10px; font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
+    .ok { color: #22C55E; } .err { color: #F87171; } .muted { color: #8B8FA8; }
+    ol { font-size: 12px; color: #C9CCDA; line-height: 1.55; padding-left: 18px; margin: 0; }
+    textarea { width: 100%; box-sizing: border-box; margin-top: 8px; font-size: 10px; font-family: monospace; background: #161820; color: #EEF0F6; border: 1px solid #1E2028; border-radius: 8px; padding: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="voltar" href="popup.html">← Voltar</a>
+    <h1>Mapear as telas do Agenda Serviço</h1>
+    <p class="sub">Anota <b>só o formato</b> das informações que o painel carrega (nome dos campos e tipo do valor),
+      para a extensão aprender a ler comandas finalizadas, pagamentos e assinaturas.
+      <b>Não guarda nome, telefone nem documento de cliente</b>, não clica em nada e não muda nada.</p>
+    <div id="aba" class="msg muted">Procurando a aba do painel…</div>
+
+    <section>
+      <h2>1. Ligar</h2>
+      <button id="ligar" class="prim">Ligar o mapa</button>
+      <div id="estado" class="msg muted"></div>
+    </section>
+
+    <section>
+      <h2>2. Navegar no Agenda Serviço, com o mapa ligado</h2>
+      <ol>
+        <li><b>Agenda:</b> escolha um dia já atendido e abra 3 comandas: uma avulsa finalizada, uma do clube finalizada e uma com produto, ou de quem faltou. Só abrir e fechar.</li>
+        <li><b>Caixa:</b> abra a tela.</li>
+        <li><b>Assinatura:</b> passe por todas as abas e abra a ficha de um assinante que já pagou este mês.</li>
+        <li><b>Relatório:</b> abra a tela, mesmo que ela não carregue.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>3. Baixar o mapa e mandar para o Claude</h2>
+      <button id="baixar" class="prim" disabled>Baixar o mapa</button>
+      <button id="ver" class="sec" disabled>Ver o mapa aqui</button>
+      <textarea id="texto" rows="10" hidden readonly></textarea>
+      <button id="desligar" class="sec" disabled>Desligar e apagar o mapa</button>
+      <div id="msg" class="msg muted"></div>
+    </section>
+  </div>
+  <script src="mapa.js"></script>
+</body>
+</html>

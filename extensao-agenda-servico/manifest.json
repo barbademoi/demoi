@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BarberMeta — Atualizar infos (Agenda Serviço)",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Pega o relatório do Agenda Serviço (usando a sessão que já está logada no seu navegador) e envia pro BarberMeta. Uso próprio, sem senha.",
   "permissions": [
     "activeTab",
@@ -17,5 +17,17 @@
   "action": {
     "default_popup": "popup.html",
     "default_title": "Atualizar infos no BarberMeta"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://agendas.link/painel-adm/*"
+      ],
+      "js": [
+        "mapa-hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
 }
