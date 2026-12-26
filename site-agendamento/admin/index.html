@@ -1134,6 +1134,7 @@ const MOT={
   fora_horario:'Fora do horário de trabalho desse profissional.',
   fora_expediente:'Passa do horário de fechamento.',
   sem_plano:'Esse telefone não tem plano ativo no clube.',
+  clube_telefone:'Serviço do clube precisa do telefone do assinante.',
   plano:'Esse serviço não faz parte do plano do assinante.',
   limite_clube:'O assinante já tem o limite de horários do clube marcados.',
   clube_um_servico:'Assinante marca um serviço do clube por horário (Cabelo, Barba ou Cabelo + Barba). Os adicionais podem ir junto.',
@@ -1372,7 +1373,12 @@ const pctM=x=>Math.min(100,Math.max(0,Number(x&&x.desconto_clube)||0));
 const comDesc=(v,pct)=>pct>0?Math.round(Number(v||0)*(100-pct))/100:Number(v||0);
 const precoMudou=r=>r&&r.preco!=null&&r.preco_antes!=null&&Math.abs(Number(r.preco)-Number(r.preco_antes))>0.009?' Valor: '+brl(r.preco_antes)+' → '+brl(r.preco)+'.':'';
 function sPrecoM(b,s,membro){ const p=sPreco(b,s); return (membro&&!s.is_clube)?comDesc(p,pctM(s)):p; }
-function pPrecoM(p,membro){ return membro?comDesc(p.preco,pctM(p)):Number(p.preco||0); }
+// produto: o desconto dele (um número, até 0) ou, se estiver vazio, o desconto geral dos membros (Configurações › Clube)
+const pctGeral=()=>Math.min(100,Math.max(0,Number(D&&D.config&&D.config.clube_desc_produtos)||0));
+const pctP=p=>(p&&p.desconto_clube!=null&&p.desconto_clube!=='')?pctM(p):pctGeral();
+function pPrecoM(p,membro){ return membro?comDesc(p.preco,pctP(p)):Number(p.preco||0); }
+// cliente sem telefone: só o nome (opção em Configurações › Agenda e site)
+const semTelOk=()=>!D||!D.config||D.config.agendar_sem_telefone!==false;
 const tagDesc=x=>pctM(x)>0?'<span class="tag clube">Membro −'+vbr(pctM(x))+'%</span>':'';
 // chave do telefone, igual ao banco (ag_chave): DDD + 8 últimos números
 const chaveTel=t=>{ const d=dig(t); if(d.length>=12&&d.startsWith('55')) return d.slice(2,4)+d.slice(-8); if(d.length>=10) return d.slice(0,2)+d.slice(-8); return d; };
@@ -2005,7 +2011,7 @@ function formAgendar(p){
   const st={sel:new Set(p.servicos||[]),atrasoOk:'',cli:null,todosClube:false};
   const bid=p.barbeiro_id||(bs[0]||{}).id;
   const m=modal(p.encaixe?'Encaixe':'Novo agendamento',
-    slotTopo(p.slot)+'<label class="lbl">Telefone (WhatsApp)</label><input class="inp" id="fTel" type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999" value="'+esc(mask(p.telefone||''))+'">'+
+    slotTopo(p.slot)+'<label class="lbl">Telefone (WhatsApp)'+(semTelOk()?' · deixe vazio se o cliente não tem':'')+'</label><input class="inp" id="fTel" type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999" value="'+esc(mask(p.telefone||''))+'">'+
     '<div class="sug" id="fSugT"></div><div id="fCli" class="hint"></div>'+
     '<label class="lbl">Nome do cliente</label><input class="inp" id="fNome" autocomplete="off" placeholder="Nome e sobrenome" value="'+esc(p.nome||'')+'"><div class="sug" id="fSugN"></div>'+
     '<div class="row2"><div><label class="lbl">Profissional</label><select class="inp" id="fBarb">'+D.barbeiros.filter(b=>b.ativo||b.id===bid).map(b=>'<option value="'+b.id+'"'+(b.id===bid?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'</select></div>'+
@@ -2120,7 +2126,11 @@ function formAgendar(p){
       cliente_nome:E('#fNome').value.trim(),cliente_telefone:E('#fTel').value,obs:E('#fObs').value.trim(),
       encaixe:E('#fEnc').checked,forcar:E('#fForca').checked,repetir_semanas:+E('#fRep').value,repetir_vezes:+E('#fVezes').value||1};
     dados.atraso_ok=!!st.atrasoOk&&st.atrasoOk===dig(dados.cliente_telefone);
-    if(dig(dados.cliente_telefone).length<10){ E('#fErr').textContent=MOT.telefone_invalido; return; }
+    // cliente sem telefone: campo vazio, só com o nome (não recebe mensagens e não marca serviço do clube)
+    if(!dig(dados.cliente_telefone).length&&semTelOk()){
+      if(dados.cliente_nome.length<2){ E('#fErr').textContent='Sem telefone, coloque o nome do cliente.'; return; }
+      dados.cliente_telefone='';
+    } else if(dig(dados.cliente_telefone).length<10){ E('#fErr').textContent=MOT.telefone_invalido; return; }
     if(!dados.data||!dados.inicio){ E('#fErr').textContent='Escolha a data e o horário.'; return; }
     if(!dados.servicos.length){ E('#fErr').textContent=MOT.servico; return; }
     const b=E('#fOk'); ocupado(b,true,'Agendando…');
@@ -2173,7 +2183,7 @@ function abrirAg(a){
     // mensalidade do clube em aberto (plano vencido fica grande) logo no topo da comanda
     (cobPend(a)? avisoCob(a) : a.is_clube&&!a.assinante&&a.status==='confirmado'? '<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>' : '')+
     (brindeDe(a)?'<div class="brdbx" id="agBrd">'+ico('gift')+'<div class="ct"><b>Brinde do app: '+esc(brindeDe(a).texto)+'</b><span>Vale até '+ddmm(brindeDe(a).expira_em)+'. Entra na comanda ao finalizar o atendimento.</span></div></div>':'')+
-    '<div class="agcli"><div class="mn"><div class="nmx">'+esc(a.cliente_nome)+'</div><div class="muted">'+(a.imp?'Sem telefone (veio do Agenda Serviço)':esc(mask(a.cliente_telefone)))+'</div></div>'+
+    '<div class="agcli"><div class="mn"><div class="nmx">'+esc(a.cliente_nome)+'</div><div class="muted">'+(a.imp?'Sem telefone (veio do Agenda Serviço)':dig(a.cliente_telefone)?esc(mask(a.cliente_telefone)):'Sem telefone')+'</div></div>'+
       (aberta?'<button class="btn sm sec" data-a="cli" title="Alterar nome e WhatsApp">'+ico('pen')+'Editar</button>':'')+'</div>'+
     '<div class="ctags" id="agHist"></div>'+
     (ob?'<div class="obsbx" id="agObs">'+ico('nota')+'<div class="ct"><b>Observação</b><p>'+esc(ob)+'</p></div><button class="btn sm" data-a="obs">'+ico('pen')+'Editar</button></div>':'')+
@@ -2209,7 +2219,7 @@ function abrirAg(a){
     (ob||a.imp?'':'<button class="btn ghost" data-a="obs">'+ico('nota')+'Adicionar observação</button>')+
     (aberta?'<button class="btn sec" data-a="link" hidden>'+ico('link')+'Link de pagamento</button>':'');
   if(bts) h+='<div class="agbt">'+bts+'</div>';
-  if(!a.imp){
+  if(!a.imp&&dig(a.cliente_telefone)){   // cliente sem telefone: sem botões de WhatsApp
     h+='<h4>WhatsApp</h4>'+waBotoes(a.cliente_telefone,varsAg(a),['confirmacao','lembrete','falta','pos'].concat(a.is_clube?['clube']:[]));
     h+='<div id="agWa"></div>';
   }
@@ -2221,7 +2231,7 @@ function abrirAg(a){
   else h+='<button class="btn sec w" data-a="reat">Voltar para agendado</button>';
   h+='</div>';
   const m=modal('Agendamento',h);
-  if(a.cliente_chave&&!a.imp) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok) el.innerHTML=tagsCli(r.contagem); }).catch(()=>{});
+  if(a.cliente_chave&&!a.imp&&dig(a.cliente_telefone)) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok) el.innerHTML=tagsCli(r.contagem); }).catch(()=>{});
   const waCarregar=()=>adm('wa_ag',{id:a.id}).then(r=>{ const el=$('#agWa',m.el); if(!el||!r||!r.ok) return;
     const podeX=pode('agendar')||pode('remarcar')||pode('finalizar')||pode('config');
     el.innerHTML=waAgHTML(r,podeX);
@@ -2306,7 +2316,7 @@ function editarCliAg(a,mAg){
   const m=modal('Cliente do horário',
     '<label class="lbl" for="eaN">Nome</label><input class="inp" id="eaN" autocomplete="off" maxlength="120" value="'+esc(a.cliente_nome||'')+'">'+
     '<label class="lbl" for="eaT">WhatsApp</label><input class="inp" id="eaT" type="tel" inputmode="tel" placeholder="(35) 99999-9999" value="'+esc(mask(a.cliente_telefone||''))+'">'+
-    '<div class="hint">As mensagens automáticas que ainda vão sair deste horário passam a ir para o número novo.</div>'+
+    '<div class="hint">As mensagens automáticas que ainda vão sair deste horário passam a ir para o número novo.'+(semTelOk()||!dig(a.cliente_telefone)?' Se o cliente não tem telefone, deixe vazio.':'')+'</div>'+
     '<div class="err" id="eaE"></div><div class="acts"><button class="btn w" id="eaOk">'+ico('check')+'Salvar</button></div>');
   const E=s=>$(s,m.el), limpa=s=>String(s||'').replace(/\s+/g,' ').trim();
   E('#eaT').addEventListener('input',e=>{ e.target.value=mask(e.target.value); });
@@ -2315,11 +2325,13 @@ function editarCliAg(a,mAg){
     E('#eaE').textContent='';
     const nome=limpa(E('#eaN').value), tel=E('#eaT').value;
     if(nome.length<2){ E('#eaE').textContent=MOT.nome; return; }
-    if(dig(tel).length<10){ E('#eaE').textContent=MOT.telefone_invalido; return; }
+    // vazio = cliente sem telefone (se a opção está ligada, ou se o horário já está sem telefone)
+    const semTel=!dig(tel).length&&(semTelOk()||!dig(a.cliente_telefone));
+    if(!semTel&&dig(tel).length<10){ E('#eaE').textContent=MOT.telefone_invalido; return; }
     const dados={id:a.id};
     if(nome!==limpa(a.cliente_nome)) dados.cliente_nome=nome;
-    if(dig(tel)!==dig(a.cliente_telefone)) dados.cliente_telefone=tel;
-    if(!dados.cliente_nome&&!dados.cliente_telefone){ m.fechar(); toast('Nada mudou.'); return; }
+    if(dig(tel)!==dig(a.cliente_telefone)) dados.cliente_telefone=semTel?'':tel;
+    if(!dados.cliente_nome&&!('cliente_telefone' in dados)){ m.fechar(); toast('Nada mudou.'); return; }
     if(a.recorrente&&serie===null){
       const v=await confirmar('Esse horário é recorrente. Alterar só este ou este e os próximos?',[{v:'um',t:'Só este'},{v:'serie',t:'Este e os próximos',c:'sec'},{v:false,t:'Voltar',c:'ghost'}]);
       if(!v) return; serie=v==='serie';
@@ -2333,7 +2345,8 @@ function editarCliAg(a,mAg){
     }
     const lib=await mesmoAssim(r,dados);
     if(lib) return salvar(Object.assign({},extra,lib));
-    if(lib===null) E('#eaE').textContent=msg(r)+(r.motivo==='sem_plano'?' Para usar esse número, troque antes os serviços do clube por serviços avulsos.':'');
+    if(lib===null) E('#eaE').textContent=msg(r)+(r.motivo==='sem_plano'?' Para usar esse número, troque antes os serviços do clube por serviços avulsos.':'')+
+      (r.motivo==='clube_telefone'?' Para tirar o telefone, troque antes os serviços do clube por serviços avulsos.':'');
   };
   E('#eaOk').onclick=()=>salvar();
 }
@@ -2554,7 +2567,7 @@ function checkout(a){
     pgHTML(); falta();
   }
   E('#cAddSv').onchange=e=>{ const s=serv(e.target.value); if(s){ st.sv.push({servico_id:s.id,nome:s.nome,preco:sPrecoP(b,s,membro,a.data,a.inicio),clube:!!s.is_clube,dm:membro&&!s.is_clube?pctM(s):0}); desenhar(); } e.target.value=''; };
-  E('#cAddPr').onchange=e=>{ const p=D.produtos.find(x=>x.id===e.target.value); if(p){ const ex=st.pr.find(x=>x.produto_id===p.id); if(ex) ex.qtd++; else st.pr.push({produto_id:p.id,nome:p.nome,preco:pPrecoM(p,membro),qtd:1,dm:membro?pctM(p):0,vend:'b:'+a.barbeiro_id}); desenhar(); } e.target.value=''; };
+  E('#cAddPr').onchange=e=>{ const p=D.produtos.find(x=>x.id===e.target.value); if(p){ const ex=st.pr.find(x=>x.produto_id===p.id); if(ex) ex.qtd++; else st.pr.push({produto_id:p.id,nome:p.nome,preco:pPrecoM(p,membro),qtd:1,dm:membro?pctP(p):0,vend:'b:'+a.barbeiro_id}); desenhar(); } e.target.value=''; };
   if(E('#cCr')) E('#cCr').onchange=e=>{ st.cred=e.target.checked; calc(); };
   if(E('#cBrd')) E('#cBrd').onchange=e=>{ st.brd=e.target.checked; calc(); };
   E('#cRec').onchange=e=>{ st.rec=e.target.checked; if(st.rec) st.pg=[]; calc(); };
@@ -3678,10 +3691,13 @@ function fecharCaixa(){
 function vendaProduto(pre){
   const ps=D.produtos.filter(p=>p.ativo); if(!ps.length){ toast('Cadastre os produtos primeiro (menu Produtos).','er'); return; }
   const formas=D.formas.filter(f=>f.ativo);
-  const st={it:[]}, eu=D.eu&&D.eu.barbeiro_id;
+  // cl = cliente escolhido na busca; mb = o mesmo cliente quando é membro do clube com direito ao desconto
+  const st={it:[],cl:null,mb:null}, eu=D.eu&&D.eu.barbeiro_id;
   const m=modal('Venda de produto','<label class="lbl">Produtos</label><div id="vI"></div><select class="inp sm" id="vA" style="margin-top:8px"><option value="">+ adicionar produto</option>'+ps.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+' · '+brl(p.preco)+(p.estoque!=null?' · estoque '+p.estoque:'')+'</option>').join('')+'</select>'+
     '<div class="hint">Para mudar o preço, toque no valor de cada produto.</div>'+
-    '<label class="chk" for="vD10"><input type="checkbox" id="vD10"> Dar 10% de desconto</label>'+
+    '<label class="lbl" for="vCli">Cliente do clube (opcional)</label><input class="inp" id="vCli" autocomplete="off" placeholder="Nome ou WhatsApp do membro"><div class="sug" id="vSug"></div>'+
+    '<div class="hint" id="vCliI"></div>'+
+    '<label class="chk" for="vD10" id="vD10L"><input type="checkbox" id="vD10"> Dar 10% de desconto</label>'+
     '<label class="lbl" for="vB">Quem ofereceu?</label><select class="inp" id="vB"><option value="">Escolha quem ofereceu…</option>'+barbAtivos().map(b=>'<option value="'+b.id+'"'+(b.id===eu?' selected':'')+'>'+esc(bnome(b))+' (ganha comissão)</option>').join('')+'<option value="casa">Barbearia (sem comissão)</option></select>'+
     '<div class="hint">Só ganha comissão o profissional que ofereceu o produto ao cliente.</div>'+
     '<div class="vsub" id="vSub"></div>'+
@@ -3695,7 +3711,8 @@ function vendaProduto(pre){
     $('#vSub',m.el).innerHTML=(d>0||mud)&&st.it.length?'<div class="kv"><span>Subtotal</span><span>'+brl(sub())+'</span></div>'+
       (d>0?'<div class="kv dsc"><span>Desconto de 10%</span><span>− '+brl(d)+'</span></div>':''):'';
     $('#vT',m.el).textContent=brl(tot()); };
-  const des=()=>{ $('#vI',m.el).innerHTML=st.it.map((i,k)=>'<div class="svl"><div class="nm">'+esc(i.nome)+'<small'+(i.preco!==i.tab?' class="mud"':'')+'>'+(i.preco!==i.tab?'tabela '+brl(i.tab)+' · preço mudado':'tabela '+brl(i.tab))+'</small></div>'+
+  // tab = preço de tabela para este cliente (com o desconto de membro, se for do clube); cheio = preço do cadastro
+  const des=()=>{ $('#vI',m.el).innerHTML=st.it.map((i,k)=>'<div class="svl"><div class="nm">'+esc(i.nome)+'<small'+(i.preco!==i.tab?' class="mud"':'')+'>'+(i.dm>0?'membro −'+vbr(i.dm)+'% · ':'')+'tabela '+brl(i.cheio)+(i.preco!==i.tab?' · preço mudado':'')+'</small></div>'+
       '<input class="inp sm pu" inputmode="decimal" data-p="'+k+'" value="'+(i.preco==null?'':vbr(i.preco.toFixed(2)))+'" aria-label="Preço de '+esc(i.nome)+'">'+
       '<input class="inp sm q" type="number" min="1" data-q="'+k+'" value="'+i.qtd+'" aria-label="Quantidade de '+esc(i.nome)+'"><button class="icobtn sm" data-x="'+k+'" aria-label="Remover">'+ico('x')+'</button></div>').join('')||'<div class="hint">Nenhum produto.</div>';
     $$('#vI [data-q]',m.el).forEach(el=>el.oninput=()=>{ st.it[+el.dataset.q].qtd=Math.max(1,parseInt(el.value)||1); conta(); });
@@ -3703,11 +3720,40 @@ function vendaProduto(pre){
       el.oninput=()=>{ const v=numIn(el.value), i=st.it[+el.dataset.p]; i.preco=(v!=null&&v>=0&&v<100000)?r2(v):null; el.classList.toggle('bad',i.preco==null); conta(); };
       el.onchange=()=>des(); });
     $$('#vI [data-x]',m.el).forEach(el=>el.onclick=()=>{ st.it.splice(+el.dataset.x,1); des(); }); conta(); };
-  const novo=p=>({produto_id:p.id,nome:p.nome,preco:r2(p.preco),tab:r2(p.preco),qtd:1});
+  const novo=p=>{ const t=r2(pPrecoM(p,!!st.mb)); return {produto_id:p.id,nome:p.nome,preco:t,tab:t,cheio:r2(p.preco),dm:st.mb?pctP(p):0,qtd:1}; };
+  // cliente do clube escolhido (ou tirado): o preço de cada produto passa a ser o do membro; preço mexido à mão fica como está
+  const aplicaMembro=()=>{
+    st.it.forEach(i=>{ const p=ps.find(x=>x.id===i.produto_id); if(!p) return; const t=r2(pPrecoM(p,!!st.mb));
+      if(i.preco===i.tab) i.preco=t;
+      i.tab=t; i.dm=st.mb?pctP(p):0; });
+    if(st.mb) $('#vD10',m.el).checked=false;
+    $('#vD10L',m.el).hidden=!!st.mb;
+    const c=st.cl;
+    $('#vCliI',m.el).innerHTML=!c?'Se for membro do clube, o desconto de membro entra sozinho no preço.'
+      :st.mb?'<span class="tag clube">Clube'+(c.plano?' · '+esc(c.plano):'')+'</span> Desconto de membro já no preço dos produtos.'
+      :c.assinante?'<span class="tag red">Em atraso</span> Membro com a mensalidade em atraso: sem o desconto de membro.'
+      :'Esse cliente não é do clube: preço normal.';
+    des(); };
+  let vseq=0, vtmr=null;
+  const vLimpa=()=>{ $('#vSug',m.el).innerHTML=''; };
+  $('#vCli',m.el).addEventListener('input',()=>{
+    const s=++vseq; clearTimeout(vtmr); vLimpa();
+    if(st.cl){ st.cl=null; st.mb=null; aplicaMembro(); }
+    const q=$('#vCli',m.el).value.trim(), d=dig(q);
+    if(!(d.length>=4||(!d.length&&q.length>=2))) return;
+    vtmr=setTimeout(async()=>{
+      const r=await adm('cli_sugerir',{busca:d.length>=4?d:q}); if(s!==vseq) return;
+      const itens=(r&&r.ok&&r.itens)||[];
+      $('#vSug',m.el).innerHTML=itens.map((c,i)=>'<button type="button" class="sgi" data-i="'+i+'"><span class="mn"><b>'+esc(c.nome||'(sem nome)')+'</b><small>'+esc(mask(c.telefone||c.chave))+'</small></span>'+
+        (c.assinante?'<span class="tag clube">Clube'+(c.plano?' · '+esc(c.plano):'')+'</span>':'')+(c.atraso?'<span class="tag red">Em atraso</span>':'')+'</button>').join('');
+      $$('.sgi',$('#vSug',m.el)).forEach(x=>x.onclick=()=>{ const c=itens[+x.dataset.i]; ++vseq; vLimpa();
+        $('#vCli',m.el).value=c.nome||mask(c.telefone||c.chave); st.cl=c; st.mb=c.desconto?c:null; aplicaMembro(); });
+    },250);
+  });
   $('#vA',m.el).onchange=e=>{ const p=ps.find(x=>x.id===e.target.value); if(p){ const ex=st.it.find(i=>i.produto_id===p.id); if(ex) ex.qtd++; else st.it.push(novo(p)); des(); } e.target.value=''; };
   $('#vD10',m.el).onchange=conta;
   if(pre){ const p=ps.find(x=>x.id===pre); if(p) st.it.push(novo(p)); }
-  des();
+  aplicaMembro();
   $('#vOk',m.el).onclick=async()=>{ if(!st.it.length){ $('#vE',m.el).textContent=MOT.vazio; return; }
     if(st.it.some(i=>i.preco==null)){ $('#vE',m.el).textContent='Confira o preço dos produtos (use só números, ex.: 45,90).'; return; }
     const vb=$('#vB',m.el).value; if(!vb){ $('#vE',m.el).textContent='Escolha quem ofereceu o produto.'; return; }
@@ -4323,7 +4369,7 @@ function editarPromo(p){
 VIEWS.produtos=function(){
   $('#topActs').innerHTML=''; topBtn(ico('plus'),()=>editarProduto(null));
   const vende=pode('caixa')&&D.produtos.some(p=>p.ativo);
-  $('#main').innerHTML=(vende?'<div class="acts" style="margin:0 0 12px"><button class="btn sm" id="pdV">'+ico('bag')+'Vender produto</button></div>':'')+(D.produtos.length?'<div class="list">'+D.produtos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><div class="mn"><div class="t1">'+esc(p.nome)+(pctM(p)>0?' '+tagDesc(p):'')+'</div><div class="t2">'+
+  $('#main').innerHTML=(vende?'<div class="acts" style="margin:0 0 12px"><button class="btn sm" id="pdV">'+ico('bag')+'Vender produto</button></div>':'')+(D.produtos.length?'<div class="list">'+D.produtos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><div class="mn"><div class="t1">'+esc(p.nome)+(pctP(p)>0?' <span class="tag clube">Membro −'+vbr(pctP(p))+'%</span>':'')+'</div><div class="t2">'+
     (p.estoque!=null?'Estoque: '+p.estoque+(p.estoque<=2?' <span class="tag red">baixo</span>':''):'Sem controle de estoque')+(p.comissao_pct!=null?' · comissão '+vbr(p.comissao_pct)+'%':'')+'</div></div><div class="rt">'+brl(p.preco)+'</div></div>').join('')+'</div>'
     :vazio('Nenhum produto cadastrado.<br><span class="small">Cadastre pomadas, óleos etc. para vender no atendimento ou no balcão (Caixa).</span>'));
   if($('#pdV')) $('#pdV').onclick=()=>vendaProduto();
@@ -4334,13 +4380,13 @@ function editarProduto(p){
   const m=modal(p.id?'Produto':'Novo produto','<label class="lbl">Nome</label><input class="inp" id="oN" value="'+esc(p.nome||'')+'">'+
     '<div class="row2"><div><label class="lbl">Preço de venda (R$)</label><input class="inp" id="oP" inputmode="decimal" value="'+vbr(p.preco)+'"></div><div><label class="lbl">Custo (R$)</label><input class="inp" id="oC" inputmode="decimal" value="'+vbr(p.custo)+'"></div></div>'+
     '<div class="row2"><div><label class="lbl">Estoque</label><input class="inp" id="oE" type="number" placeholder="vazio = não controla" value="'+(p.estoque??'')+'"></div><div><label class="lbl">Comissão (%)</label><input class="inp" id="oK" inputmode="decimal" placeholder="padrão do profissional" value="'+vbr(p.comissao_pct)+'"></div></div>'+
-    '<label class="lbl" for="oDc">Desconto para membros do clube (%)</label><input class="inp" id="oDc" inputmode="decimal" placeholder="0 = sem desconto" value="'+(pctM(p)>0?vbr(pctM(p)):'')+'">'+
-    '<div class="hint">O assinante paga menos automaticamente na comanda.</div>'+
+    '<label class="lbl" for="oDc">Desconto para membros do clube (%)</label><input class="inp" id="oDc" inputmode="decimal" placeholder="vazio = usa o geral ('+vbr(pctGeral())+'%)" value="'+(p.desconto_clube!=null&&p.desconto_clube!==''?vbr(pctM(p)):'')+'">'+
+    '<div class="hint">Vazio usa o desconto geral dos membros ('+vbr(pctGeral())+'%, em Configurações › Clube). Para este produto não ter desconto, coloque 0. O membro paga menos automaticamente na comanda e na venda de produto.</div>'+
     '<label class="chk"><input type="checkbox" id="oA"'+(p.ativo?' checked':'')+'> Ativo</label><div class="err" id="oErr"></div><div class="acts">'+
     (p.id&&p.ativo&&pode('caixa')?'<button class="btn sec" id="oV">'+ico('bag')+'Vender</button>':'')+'<button class="btn w" id="oOk">Salvar</button></div>');
   if($('#oV',m.el)) $('#oV',m.el).onclick=()=>{ m.fechar(); vendaProduto(p.id); };
-  $('#oOk',m.el).onclick=async()=>{ const dc=$('#oDc',m.el).value.trim(), dcn=dc===''?0:numIn(dc);
-    if(dcn==null||dcn<0||dcn>100){ $('#oErr',m.el).textContent=MOT.desconto; return; }
+  $('#oOk',m.el).onclick=async()=>{ const dc=$('#oDc',m.el).value.trim(), dcn=dc===''?null:numIn(dc);   // vazio = usa o desconto geral
+    if(dc!==''&&(dcn==null||dcn<0||dcn>100)){ $('#oErr',m.el).textContent=MOT.desconto; return; }
     const r=await adm('produto_salvar',{id:p.id||null,nome:$('#oN',m.el).value,preco:numIn($('#oP',m.el).value)??0,custo:numIn($('#oC',m.el).value),desconto_clube:dcn,
       estoque:$('#oE',m.el).value===''?null:parseInt($('#oE',m.el).value),comissao_pct:numIn($('#oK',m.el).value),ativo:$('#oA',m.el).checked});
     if(r.ok){ toast('Produto salvo.','ok'); m.fechar(); await carregarDados(); refazer('produtos'); } else $('#oErr',m.el).textContent=msg(r); };
@@ -5570,7 +5616,8 @@ async function cobrarReceber(it,depois){
     (url?'<label class="lbl">Link de pagamento</label><div class="lkbox"><input class="inp" id="rcU" readonly value="'+esc(url)+'"><button class="btn sec sm" id="rcUC">'+ico('copy')+'Copiar</button></div>':'')+
     (pix?'<label class="lbl">Pix copia e cola ('+brl(it.a_receber)+')</label><div class="lkbox"><input class="inp" id="rcPx" readonly value="'+esc(pix)+'"><button class="btn sec sm" id="rcPxC">'+ico('copy')+'Copiar</button></div>':'')+
     (aviso?'<div class="hint warn">'+aviso+'</div>':'')+
-    '<div class="err" id="rcE"></div><div class="acts"><button class="btn w" id="rcAuto">'+ico('zap')+'Enviar pelo WhatsApp automático</button></div>'+
+    '<div class="err" id="rcE"></div>'+(dig(it.cliente_telefone)?'<div class="acts"><button class="btn w" id="rcAuto">'+ico('zap')+'Enviar pelo WhatsApp automático</button></div>'
+      :'<div class="hint warn">Cliente sem telefone: copie a mensagem, ou toque em Abrir no WhatsApp e escolha o contato.</div>')+
     '<div class="acts"><a class="btn wa" id="rcWa" target="_blank" rel="noopener">'+ico('msg')+'Abrir no WhatsApp</a><button class="btn ghost" id="rcCp">'+ico('copy')+'Copiar mensagem</button></div>'+
     '<div class="hint">'+(url?'Pelo link, quando ele pagar, a baixa é automática e chega um aviso. ':'')+
       (pix?'No Pix copia e cola, confira no extrato do banco e toque em <b>Recebi</b>. Pelo WhatsApp automático, o código vai sozinho numa segunda mensagem; pelo seu WhatsApp, toque em Copiar e mande o código numa segunda mensagem.':'')+'</div>';
@@ -5579,7 +5626,7 @@ async function cobrarReceber(it,depois){
   E('#rcCp').onclick=()=>copiar(E('#rcT').value);
   if(E('#rcUC')) E('#rcUC').onclick=()=>copiar(url);
   if(E('#rcPxC')) E('#rcPxC').onclick=()=>copiar(pix);
-  E('#rcAuto').onclick=async()=>{
+  if(E('#rcAuto')) E('#rcAuto').onclick=async()=>{
     const t=E('#rcT').value.trim(); E('#rcE').textContent='';
     const b=E('#rcAuto'); ocupado(b,true,'Enviando…');
     const r=await adm('receber_enviar',{id:it.id,texto:t});
@@ -6189,7 +6236,7 @@ VIEWS.receber=async function(){
     '<div class="list">'+its.map(x=>{ const cb=x.cobranca||{};
       return '<div class="it rcit" data-r="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.cliente_nome)+' <b class="rcv">'+brl(x.a_receber)+'</b>'+(x.dias>=7?' <span class="tag red">'+x.dias+' dias</span>':'')+'</div>'+
         '<div class="t2">'+DOWS[dowOf(x.data)]+' '+ddmm(x.data)+' '+x.inicio+' · '+esc(x.barbeiro)+(x.servicos?' · '+esc(x.servicos):'')+(Number(x.a_receber)<Number(x.total)-0.009?' · total '+brl(x.total):'')+'<br>'+
-          esc(mask(x.cliente_telefone))+' · '+(x.dias>0?'há '+x.dias+' dia'+(x.dias==1?'':'s'):'hoje')+(cb.qtd?' · cobrado '+cb.qtd+'x':' · ainda não cobrado')+'</div>'+
+          (dig(x.cliente_telefone)?esc(mask(x.cliente_telefone)):'sem telefone')+' · '+(x.dias>0?'há '+x.dias+' dia'+(x.dias==1?'':'s'):'hoje')+(cb.qtd?' · cobrado '+cb.qtd+'x':' · ainda não cobrado')+'</div>'+
         (x.obs?'<div class="t2 rcobs">'+ico('nota')+esc(x.obs)+'</div>':'')+
         '<div class="rcbt"><button class="btn sm" data-c="'+x.id+'">'+ico('wa')+'Cobrar</button><button class="btn sm grn" data-b="'+x.id+'">'+ico('check')+'Recebi</button></div></div></div>'; }).join('')+'</div>';
   const achar=id=>its.find(x=>x.id===id);
@@ -6203,7 +6250,7 @@ function creditosHTML(r){
   if(!its.length){ $('#rcL').innerHTML=vazio('Nenhum cliente com crédito agora.<br><br><span class="small">Quando um horário ou comanda já paga é cancelado, o valor vira crédito do cliente por '+credDias()+' dias (ele usa para remarcar ou pede o dinheiro de volta).</span>'); return; }
   $('#rcL').innerHTML=(abertos.length?'<div class="rcsum cred">'+ico('cash')+'<div><b>'+brl(tot)+'</b><span>'+abertos.length+' crédito'+(abertos.length===1?'':'s')+' disponível'+(abertos.length===1?'':'is')+'</span></div></div>':'')+
     '<div class="list">'+its.map(x=>'<div class="it" data-k="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.cliente_nome||'Cliente')+' <b class="rcv">'+brl(x.status==='aberto'?x.saldo:x.valor)+'</b> '+(ST[x.status]||'')+'</div>'+
-      '<div class="t2">'+esc(mask(x.cliente_telefone||''))+' · '+(x.origem==='cancelamento'?'horário cancelado':'devolução')+' em '+new Date(x.criado_em).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+
+      '<div class="t2">'+(dig(x.cliente_telefone)?esc(mask(x.cliente_telefone)):'sem telefone')+' · '+(x.origem==='cancelamento'?'horário cancelado':'devolução')+' em '+new Date(x.criado_em).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+
         (x.status==='aberto'||x.status==='vencido'?' · '+(x.status==='vencido'?'venceu ':'vale até ')+ddmmyy(String(x.expira_em).slice(0,10)):'')+
         (Number(x.saldo)>0&&Number(x.saldo)<Number(x.valor)-0.009?' · usado '+brl(Number(x.valor)-Number(x.saldo))+' de '+brl(x.valor):'')+
         (x.status==='reembolsado'?' · devolvido'+(x.reembolso_forma?' por '+esc(x.reembolso_forma):''):'')+(x.obs?' · '+esc(x.obs):'')+'</div>'+
@@ -6217,7 +6264,7 @@ function creditosHTML(r){
 }
 function creditoDevolver(k){
   const formas=D.formas.filter(f=>f.ativo);
-  const m=modal('Devolver o dinheiro','<div class="muted" style="margin-bottom:6px">'+esc(k.cliente_nome||'Cliente')+' · '+esc(mask(k.cliente_telefone||''))+'</div><div class="lkval">'+brl(k.saldo)+'</div>'+
+  const m=modal('Devolver o dinheiro','<div class="muted" style="margin-bottom:6px">'+esc(k.cliente_nome||'Cliente')+' · '+(dig(k.cliente_telefone)?esc(mask(k.cliente_telefone)):'sem telefone')+'</div><div class="lkval">'+brl(k.saldo)+'</div>'+
     '<label class="lbl" for="cdF">Devolvido por</label><select class="inp" id="cdF">'+formas.map(f=>'<option value="'+esc(f.nome)+'"'+(/pix/i.test(f.nome)&&!/infinitepay/i.test(f.nome)?' selected':'')+'>'+esc(f.nome)+'</option>').join('')+'</select>'+
     '<label class="chk"><input type="checkbox" id="cdC" checked> Lançar a saída no caixa de hoje</label>'+
     '<label class="lbl" for="cdO">Observação (opcional)</label><input class="inp" id="cdO" maxlength="300">'+
@@ -6240,7 +6287,9 @@ VIEWS.config=function(){
       f('gN','Nome da barbearia',c.barbearia_nome)+f('gF','Fechamento (fim do dia)',String(c.fechamento||'19:00').slice(0,5),'type="time" step="300"')+
       f('gP','Intervalo da agenda (min)',c.passo_min,'type="number" min="5" step="5"')+f('gD','Dias liberados à frente',c.dias_a_frente,'type="number" min="1" max="120"')+
       f('gA','Antecedência mínima (min)',c.antecedencia_min,'type="number" min="0"')+'</div>'+
-      '<div class="hint">Antecedência: quanto tempo antes o cliente ainda consegue marcar pelo site (0 = até o horário).</div></div>'+
+      '<div class="hint">Antecedência: quanto tempo antes o cliente ainda consegue marcar pelo site (0 = até o horário).</div>'+
+      '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gSt"'+(c.agendar_sem_telefone!==false?' checked':'')+'> Deixar agendar sem telefone pelo painel</label>'+
+      '<div class="hint">Para o cliente que não tem telefone: o horário é marcado só com o nome. Ele não recebe mensagens, não entra em Clientes e não marca serviço do clube. No site, o WhatsApp continua obrigatório.</div></div>'+
     '<div class="card"><h3>Instagram e WhatsApp no site</h3><div class="row2">'+
       f('gIg','Instagram da barbearia',c.instagram?'@'+c.instagram:'','autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@demoibarbearia"')+
       f('gWa','WhatsApp da barbearia',c.whatsapp?mask(c.whatsapp):'','type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999"')+'</div>'+
@@ -6253,7 +6302,8 @@ VIEWS.config=function(){
       '<div class="hint">No plano Cabelo + Barba, ele escolhe Cabelo, Barba ou Cabelo + Barba, nunca dois juntos, para não tomar tempo a mais na agenda. Os adicionais podem ir junto. No site é sempre assim; esta opção vale para o painel.</div>'+
       '<div class="cfgsub">Desconto de membro</div>'+
       '<label class="chk"><input type="checkbox" id="gDa"'+(c.desconto_clube_atraso?' checked':'')+'> Dar o desconto também a quem está com a mensalidade em atraso</label>'+
-      '<div class="hint">O desconto de cada serviço e de cada produto fica no cadastro dele, em Serviços e em Produtos.</div>'+
+      '<div class="row2">'+f('gDp','Desconto dos membros nos produtos (%)',vbr(c.clube_desc_produtos??10),'inputmode="decimal"')+'</div>'+
+      '<div class="hint">Vale para todo produto vendido a um membro do clube, na comanda e na venda de produto (0 = sem desconto). Um produto pode ter o próprio desconto, ou 0, no cadastro dele em Produtos. O desconto de cada serviço fica no cadastro dele, em Serviços.</div>'+
       '<div class="cfgsub">Mensalidade em atraso</div>'+
       f('gLk','Link de pagamento (Pix ou cartão)',c.clube_link_pagamento||'','type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://..."')+
       '<label class="chk"><input type="checkbox" id="gAs"'+(c.atraso_site!==false?' checked':'')+'> Deixar o assinante em atraso agendar pelo site</label>'+
@@ -6301,7 +6351,8 @@ VIEWS.config=function(){
     const r=await adm('config_salvar',{barbearia_nome:v('gN'),fechamento:v('gF'),passo_min:v('gP'),dias_a_frente:v('gD'),antecedencia_min:v('gA'),clube_limite:v('gL'),clube_janela_dias:v('gJ'),
       clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,clube_um_servico:$('#gUm').checked,
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
-      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gAcar'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked});
+      clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gAcar'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked,
+      agendar_sem_telefone:$('#gSt').checked,clube_desc_produtos:v('gDp').trim()});
     if(!r.ok){ $('#gE').textContent=msg(r); return; }
     const r2=await adm('cli_config_salvar',{cliente_area:$('#gCa').checked,cliente_cancelar:$('#gCc').checked,cliente_remarcar:$('#gCr').checked,cliente_remarcar_max:v('gCm')});
     if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }

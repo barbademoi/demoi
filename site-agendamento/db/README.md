@@ -868,6 +868,35 @@ Até aqui o horário ocupava sempre a soma do tempo dos serviços. Agora dá par
 - **Na instalação:** nenhum horário e nenhum contrato mudam. Entra 1 coluna e 5 funções são trocadas (`ag_x_comanda_salvar`, `ag_x_remarcar`, `ag_x_dia`, `ag_cli_dur`, `ag_x_cobranca_cancelar`). O site continua podendo chamar as mesmas funções de antes.
 - **Teste:** `testes/teste_tempo_comanda.sql` e dois passos em `testes/admin.test.js`.
 
+## `042_sem_telefone_desconto_produtos.sql`: agendar sem telefone + desconto de membro nos produtos
+
+Duas mudanças do painel numa instalação só.
+
+### Cliente sem telefone (só pelo painel)
+
+Tem cliente que não tem telefone. Agora o painel marca o horário só com o nome.
+
+- **Como usar:** no Novo agendamento, deixe o campo Telefone vazio e coloque o nome. Na comanda em aberto, "Editar" o cliente e deixar o WhatsApp vazio tira o número; preencher põe de volta.
+- **Opção:** Configurações › Agenda e site › "Deixar agendar sem telefone pelo painel" (`ag_config.agendar_sem_telefone`, vem ligada). Desligada, o painel volta a exigir o telefone e não deixa tirar o número de uma comanda; horário que já está sem telefone continua editável.
+- **Como fica guardado:** `cliente_telefone = ''` e `cliente_chave = 'sem:' || uuid`, uma chave só daquele horário (a série recorrente inteira usa a mesma). Como a chave não é telefone e não se repete, nada é misturado entre dois clientes sem telefone: crédito, histórico de faltas e limite ficam cada um no seu horário.
+- **O que ele não tem:** não entra em Clientes, não recebe WhatsApp nem aviso do app, e a comanda não mostra os botões de WhatsApp. Serviço do clube é recusado (`clube_telefone`: precisa do telefone do assinante), tanto ao marcar quanto ao tirar o número de uma comanda do clube.
+- **Vazio é vazio:** só vale campo sem nenhum número. De 1 a 9 dígitos continua "Telefone inválido".
+- **No site:** nada muda. O WhatsApp continua obrigatório (`ag_agendar` não foi tocada).
+
+### Desconto de membro nos produtos
+
+Até aqui o desconto de membro só existia no produto que tivesse o próprio percentual; os outros saíam pelo preço cheio. Agora há um desconto geral, e ele entra sozinho.
+
+- **Geral:** Configurações › Clube › "Desconto dos membros nos produtos (%)" (`ag_config.clube_desc_produtos`, vem com 10; de 0 a 100).
+- **Por produto:** em Produtos, o campo "Desconto para membros do clube (%)" vazio usa o geral; um número vale só para aquele produto; 0 deixa o produto sem desconto. `ag_produtos.desconto_clube` passa a aceitar vazio.
+- **Na comanda:** o produto adicionado na comanda de um membro já entra com o desconto (como antes, agora com o geral).
+- **Na venda de produto (balcão):** campo novo "Cliente do clube (opcional)". Ao escolher um membro com direito ao desconto, o preço de cada produto vira o de membro e a caixa "Dar 10% de desconto" some (não soma dois descontos). Preço mexido à mão fica como está. A venda não fica ligada ao cliente; o campo serve só para o preço.
+- **Quem tem direito:** o mesmo de sempre (`ag_membro_desc`): assinante ativo; em atraso só se a opção "Dar o desconto também a quem está com a mensalidade em atraso" estiver ligada.
+- **O preço é do painel:** o banco continua aceitando o preço que o painel manda (dá para mexer à mão). `ag_preco_prod_m` foi atualizada para a mesma regra.
+
+- **Na instalação:** entram 2 colunas em `ag_config` e 5 funções são trocadas (`ag_x_agendar`, `ag_x_comanda_salvar`, `ag_x_config_salvar`, `ag_x_produto_salvar`, `ag_preco_prod_m`). Único dado que muda: produto com desconto de membro 0 passa a "vazio", ou seja, passa a usar o geral de 10%. Isso acontece só na primeira vez; rodar de novo não apaga um 0 posto depois. Nenhum horário muda e nenhuma mensagem é enviada.
+- **Teste:** `testes/teste_sem_telefone.sql` e quatro passos em `testes/admin.test.js`.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

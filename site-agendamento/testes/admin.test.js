@@ -2578,6 +2578,126 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const v = await q('select preco_unit::text p, total::text t, valor_final::text f, comissao_valor::text c from ag_vendas_produtos where agendamento_id is null order by criado_em desc limit 1');
         if (v[0].p !== '40.00' || v[0].t !== '40.00' || v[0].f !== '36.00' || v[0].c !== '7.20') throw new Error(JSON.stringify(v));
       });
+      // ---------------------------------------------------------------- 042: cliente sem telefone e desconto de membro nos produtos
+      {
+        const DIA5 = maisDias(DIA, 35);
+        const lin = async nome => (await q("select coalesce(cliente_telefone,'') t, left(cliente_chave,4) k from ag_agendamentos where cliente_nome=$1 order by criado_em desc limit 1", [nome]))[0];
+        const cfg042 = async () => (await q('select agendar_sem_telefone s, clube_desc_produtos::text p from ag_config where barbearia_id=$1', [BARBEARIA]))[0];
+        await passo('sem telefone: agendar só com o nome; a comanda mostra "Sem telefone", sem WhatsApp, e aceita pôr e tirar o número', async () => {
+          await irDia(DIA5);
+          await page.click('#fabAg'); await page.waitForSelector('.ov #fTel');
+          if (!/deixe vazio/.test(await page.textContent('.ov label:has-text("Telefone")'))) throw new Error('o rótulo não avisa que pode ficar vazio');
+          await page.selectOption('#fBarb', DAVI); await page.fill('#fData', DIA5); await page.fill('#fHora', '09:00');
+          await page.check(`#fServs input[data-s="${CORTE}"]`);
+          await page.click('#fOk');
+          if (!/coloque o nome/.test(await page.textContent('#fErr'))) throw new Error('marcou sem nome e sem telefone: ' + await page.textContent('#fErr'));
+          await page.fill('#fNome', 'Sem Fone Painel'); await page.fill('#fTel', '3599'); await espera(500); await page.click('#fOk');
+          if (!/Telefone inválido/.test(await page.textContent('#fErr'))) throw new Error('aceitou número curto: ' + await page.textContent('#fErr'));
+          await page.fill('#fTel', ''); await espera(500); await page.fill('#fNome', 'Sem Fone Painel'); await page.check(`#fServs input[data-s="${CORTE}"]`);
+          await page.click('#fOk'); await toast(/Agendado/); await semModal();
+          let l = await lin('Sem Fone Painel'); if (!l || l.t !== '' || l.k !== 'sem:') throw new Error('gravou: ' + JSON.stringify(l));
+          await (await evCom('Sem Fone Painel')).click(); await page.waitForSelector('.ov [data-a="cli"]');
+          const ph = await page.textContent('.ov .agcli .muted'); if (ph.trim() !== 'Sem telefone') throw new Error('comanda: ' + ph);
+          if (await page.$('.ov #agWa')) throw new Error('comanda sem telefone mostra o WhatsApp');
+          await espera(250); await page.screenshot({ path: OUT + 'admin-sem-telefone.png' });
+          // põe o número: passa a ser um cliente normal
+          await page.click('.ov [data-a="cli"]'); await page.waitForSelector('.ov:last-of-type #eaT');
+          if (!/deixe vazio/.test(await page.textContent('.ov:last-of-type .hint'))) throw new Error('a janela não avisa que pode ficar vazio');
+          await page.fill('.ov:last-of-type #eaT', '35999990562'); await page.click('.ov:last-of-type #eaOk'); await toast(/Cliente atualizado/);
+          await page.waitForFunction(() => { const s = document.querySelector('.ov .agcli .muted'); return s && /99999-0562/.test(s.textContent); });
+          l = await lin('Sem Fone Painel'); if (!/0562$/.test(l.t.replace(/\D/g, '')) || l.k === 'sem:') throw new Error('com número: ' + JSON.stringify(l));
+          // tira o número: volta a ficar sem telefone
+          await page.click('.ov [data-a="cli"]'); await page.waitForSelector('.ov:last-of-type #eaT');
+          await page.fill('.ov:last-of-type #eaT', ''); await page.click('.ov:last-of-type #eaOk'); await toast(/Cliente atualizado/);
+          await page.waitForFunction(() => { const s = document.querySelector('.ov .agcli .muted'); return s && s.textContent.trim() === 'Sem telefone'; });
+          l = await lin('Sem Fone Painel'); if (l.t !== '' || l.k !== 'sem:') throw new Error('sem número de novo: ' + JSON.stringify(l));
+          await page.keyboard.press('Escape'); await semModal();
+        });
+        await passo('sem telefone: com a opção desligada em Configurações, o painel pede o telefone', async () => {
+          await page.goto(HOST + '#config'); await page.waitForSelector('#gSt');
+          if (!(await page.isChecked('#gSt'))) throw new Error('a opção deveria vir ligada');
+          await page.uncheck('#gSt'); await page.click('#gOk'); await toast(/Configurações salvas/);
+          if ((await cfg042()).s !== false) throw new Error('não desligou');
+          await irDia(DIA5);
+          await page.click('#fabAg'); await page.waitForSelector('.ov #fTel');
+          if (/deixe vazio/.test(await page.textContent('.ov label:has-text("Telefone")'))) throw new Error('desligada, mas o rótulo ainda diz que pode ficar vazio');
+          await page.selectOption('#fBarb', DAVI); await page.fill('#fData', DIA5); await page.fill('#fHora', '11:00');
+          await page.fill('#fNome', 'Sem Fone Recusado'); await page.check(`#fServs input[data-s="${CORTE}"]`); await page.click('#fOk');
+          if (!/Telefone inválido/.test(await page.textContent('#fErr'))) throw new Error('marcou sem telefone com a opção desligada: ' + await page.textContent('#fErr'));
+          await page.keyboard.press('Escape'); await semModal();
+          if (await lin('Sem Fone Recusado')) throw new Error('gravou mesmo assim');
+          await page.goto(HOST + '#config'); await page.waitForSelector('#gSt'); await page.check('#gSt'); await page.click('#gOk'); await toast(/Configurações salvas/);
+          if ((await cfg042()).s !== true) throw new Error('não religou');
+          await q("delete from ag_agendamentos where cliente_nome='Sem Fone Painel'");
+        });
+        await passo('produtos: membro do clube ganha o desconto geral (10%) sozinho na venda e na comanda', async () => {
+          const MB = '35999990563', CH = (await q('select ag_chave($1) c', [MB]))[0].c;
+          const r0 = (await q("select ag_adm($1,$2,'assinante_salvar', jsonb_build_object('novo',true,'nome','Membro Produto','telefone',$3::text,'plano_id',(select id from ag_planos where barbearia_id=$1 and ativo and preco>0 order by preco, nome limit 1),'cobranca','manual','desde',ag_hoje()::text,'recorrencia','mensal','status','ativo')) r", [BARBEARIA, PIN, MB]))[0].r;
+          if (!r0.ok) throw new Error('cadastro: ' + JSON.stringify(r0));
+          await q("update ag_produtos set estoque=20, desconto_clube=null where nome='Pomada Teste'");
+          await page.evaluate(() => carregarDados()); await page.goto(HOST + '#produtos'); await page.evaluate(() => refazer('produtos')); await page.waitForSelector('#pdV');
+          const it = await page.textContent('#main .it:has-text("Pomada Teste")'); if (!/Membro −10%/.test(it)) throw new Error('lista de produtos: ' + it);
+          await page.click('#pdV'); await page.waitForSelector('.ov #vB');
+          const opt = await page.$eval('.ov #vA', s => [...s.options].find(o => /Pomada/.test(o.text)).value); await page.selectOption('.ov #vA', opt);
+          const pu = '.ov #vI [data-p="0"]'; await page.waitForSelector(pu);
+          if (await page.inputValue(pu) !== '35,00') throw new Error('preço sem cliente: ' + await page.inputValue(pu));
+          await page.fill('.ov #vCli', MB); await page.waitForSelector('.ov #vSug .sgi');
+          if (!/Clube/.test(await page.textContent('.ov #vSug .sgi'))) throw new Error('sugestão sem a etiqueta do clube');
+          await page.click('.ov #vSug .sgi');
+          await page.waitForFunction(s => document.querySelector(s).value === '31,50', pu);
+          if (!(await page.$eval('.ov #vD10L', e => e.hidden))) throw new Error('"Dar 10% de desconto" deveria sumir para o membro');
+          if (!/membro −10%/.test(await page.textContent('.ov #vI'))) throw new Error('linha do produto: ' + await page.textContent('.ov #vI'));
+          if (!/Desconto de membro já no preço/.test(await page.textContent('.ov #vCliI'))) throw new Error('aviso: ' + await page.textContent('.ov #vCliI'));
+          if (!/31,50/.test(await page.textContent('.ov #vT'))) throw new Error('total: ' + await page.textContent('.ov #vT'));
+          await espera(250); await page.screenshot({ path: OUT + 'admin-venda-membro.png' });
+          // tirar o cliente volta ao preço cheio e devolve a caixa dos 10%
+          await page.fill('.ov #vCli', ''); await page.waitForFunction(s => document.querySelector(s).value === '35,00', pu);
+          if (await page.$eval('.ov #vD10L', e => e.hidden)) throw new Error('"Dar 10% de desconto" deveria voltar');
+          await page.fill('.ov #vCli', MB); await page.waitForSelector('.ov #vSug .sgi'); await page.click('.ov #vSug .sgi');
+          await page.waitForFunction(s => document.querySelector(s).value === '31,50', pu);
+          await page.selectOption('.ov #vB', DAVI); await page.click('.ov #vOk'); await toast(/Venda registrada: R\$\s*31,50/); await semModal();
+          const v = await q('select preco_unit::text p, valor_final::text f, comissao_valor::text c from ag_vendas_produtos where agendamento_id is null order by criado_em desc limit 1');
+          if (v[0].p !== '31.50' || v[0].f !== '31.50' || v[0].c !== '6.30') throw new Error(JSON.stringify(v));
+          // na comanda do membro, o produto já entra com o desconto
+          const r1 = await page.evaluate(d => adm('agendar', d), { barbeiro_id: DAVI, data: DIA5, inicio: '14:00', servicos: [CORTE], cliente_nome: 'Membro Produto', cliente_telefone: MB, obs: '' });
+          if (!r1 || !r1.ok) throw new Error('agendar: ' + JSON.stringify(r1));
+          await irDia(DIA5); await recarregarDia();
+          await (await evCom('Membro Produto')).click(); await page.waitForSelector('.ov [data-a="fin"]'); await page.click('.ov [data-a="fin"]'); await page.waitForSelector('#cAddPr');
+          const op2 = await page.$eval('#cAddPr', s => [...s.options].find(o => /Pomada/.test(o.text)).value); await page.selectOption('#cAddPr', op2);
+          await page.waitForFunction(() => /31,50 cada · membro −10%/.test(document.querySelector('#cPr').textContent));
+          await page.keyboard.press('Escape'); await espera(200); if (await page.$('.ov')) { await page.keyboard.press('Escape'); } await semModal();
+          await q("delete from ag_agendamentos where cliente_nome='Membro Produto'");
+          await q('delete from ag_cobrancas where assinante_chave=$1', [CH]); await q('delete from ag_assinantes where telefone_chave=$1', [CH]); await q('delete from ag_clientes where chave=$1', [CH]);
+        });
+        await passo('produtos: desconto próprio do produto (20%, 0 e vazio) e o desconto geral em Configurações', async () => {
+          const dc = async () => (await q("select desconto_clube::text d from ag_produtos where nome='Pomada Teste'"))[0].d;
+          const salva = async v => { await page.click('#main .it:has-text("Pomada Teste")'); await page.waitForSelector('.ov #oDc'); await page.fill('.ov #oDc', v); await page.click('.ov #oOk'); await toast(/Produto salvo/); await semModal(); };
+          const linha = () => page.textContent('#main .it:has-text("Pomada Teste")');
+          await page.goto(HOST + '#produtos'); await page.waitForSelector('#main .it:has-text("Pomada Teste")');
+          await page.click('#main .it:has-text("Pomada Teste")'); await page.waitForSelector('.ov #oDc');
+          const ph = await page.getAttribute('.ov #oDc', 'placeholder'); if (!/usa o geral \(10%\)/.test(ph) || await page.inputValue('.ov #oDc') !== '') throw new Error('campo: ' + ph + ' / ' + await page.inputValue('.ov #oDc'));
+          await page.fill('.ov #oDc', '150'); await page.click('.ov #oOk');
+          if (!/0 a 100/.test(await page.textContent('.ov #oErr'))) throw new Error('aceitou 150%');
+          await page.keyboard.press('Escape'); await semModal();
+          await salva('20'); if (await dc() !== '20.00' || !/Membro −20%/.test(await linha())) throw new Error('20%: ' + await dc() + ' / ' + await linha());
+          await salva('0'); if (await dc() !== '0.00' || /Membro −/.test(await linha())) throw new Error('0%: ' + await dc() + ' / ' + await linha());
+          await page.click('#main .it:has-text("Pomada Teste")'); await page.waitForSelector('.ov #oDc');
+          if (await page.inputValue('.ov #oDc') !== '0') throw new Error('o 0 não aparece no cadastro: ' + await page.inputValue('.ov #oDc'));
+          await page.keyboard.press('Escape'); await semModal();
+          await salva(''); if (await dc() !== null || !/Membro −10%/.test(await linha())) throw new Error('vazio: ' + await dc() + ' / ' + await linha());
+          // desconto geral
+          await page.goto(HOST + '#config'); await page.waitForSelector('#gDp');
+          if (await page.inputValue('#gDp') !== '10') throw new Error('geral: ' + await page.inputValue('#gDp'));
+          await page.fill('#gDp', '150'); await page.click('#gOk');
+          await page.waitForFunction(() => /0 a 100/.test(document.querySelector('#gE').textContent));
+          await page.fill('#gDp', '15'); await page.click('#gOk'); await toast(/Configurações salvas/);
+          if ((await cfg042()).p !== '15.00') throw new Error('não gravou 15: ' + JSON.stringify(await cfg042()));
+          await page.goto(HOST + '#produtos'); await page.waitForSelector('#main .it:has-text("Pomada Teste")');
+          if (!/Membro −15%/.test(await linha())) throw new Error('lista com 15%: ' + await linha());
+          await page.goto(HOST + '#config'); await page.waitForSelector('#gDp'); await page.fill('#gDp', '10'); await page.click('#gOk'); await toast(/Configurações salvas/);
+          if ((await cfg042()).p !== '10.00') throw new Error('não voltou a 10');
+        });
+      }
       // ---------------------------------------------------------------- 035: brinde do app, cartaz com QR code e etiqueta "tem o app"
       {
         const cr = require('crypto');
