@@ -13,6 +13,17 @@
  *
  * O arquivo (JSON) é aberto no painel novo: Cadastros › Trazer do Agenda Serviço.
  *
+ * LER TUDO (opts.completo): o período pode começar no passado. Além dos horários
+ * futuros e dos bloqueios, o arquivo leva:
+ *   - as comandas já finalizadas (linhas "realizado"), com serviços, produtos,
+ *     valores e formas de pagamento: a mesma informação que o painel carrega ao
+ *     abrir uma comanda finalizada, pedida sem clicar em nada;
+ *   - o clube: contratos e cobranças dos meses do período (quem pagou e quando);
+ *   - o cadastro de produtos.
+ * Esses pedidos são só de leitura, saem da própria aba logada do painel, um de
+ * cada vez, e só para os endereços da lista ENDERECOS. Nenhum outro endereço do
+ * painel é chamado.
+ *
  * Guarda em chrome.storage.local:
  *   agExpStatus     { texto, classe, quando, rodando, feito, total, fim? }
  *   agExpResultado  o arquivo pronto (para "Baixar de novo")
@@ -70,10 +81,13 @@
    * agora = { dia, hora } de Brasília: o que já passou não entra.
    * → { agendamentos, bloqueios, avisos }
    */
-  function extrairDoDia(leitura, agora) {
+  function extrairDoDia(leitura, agora, completo) {
     const agendamentos = []
     const bloqueios = []
     const avisos = []
+    const comandas = []          // só no modo completo: o que já foi atendido
+    const naoFinalizados = []    // só no modo completo: horário que já passou e continua "agendado"
+    const diaPassado = !!(completo && agora && leitura.dia < agora.dia)
     const blocosVistos = new Set()
     for (const b of leitura.barbeiros || []) {
       const hs = (b.horarios || []).slice().sort((x, y) => R.paraMin(x.hora) - R.paraMin(y.hora))
@@ -81,8 +95,17 @@
         const prox = hs.slice(i + 1).find((x) => R.paraMin(x.hora) > R.paraMin(h.hora))
         const oc = h.onclick || null
         if (h.estado === 'ocupado') {
-          if (oc && oc.acao === 'realizado') return                       // já atendido
-          if (agora && (leitura.dia < agora.dia || (leitura.dia === agora.dia && R.paraMin(h.hora) <= R.paraMin(agora.hora)))) return
+          const passou = !!(agora && (leitura.dia < agora.dia || (leitura.dia === agora.dia && R.paraMin(h.hora) <= R.paraMin(agora.hora))))
+          const base = () => ({
+            id: h.idAgendamento ? String(h.idAgendamento) : null,
+            dia: leitura.dia, hora: h.hora, ate: prox ? prox.hora : null,
+            profissional: limpo(b.nome), cliente: limpo(h.nome), telefone: limpo(h.telefone), servico_texto: semHifen(h.servico),
+          })
+          if (oc && oc.acao === 'realizado') {                             // já atendido
+            if (completo) comandas.push({ ...base(), lida: false })
+            return
+          }
+          if (passou) { if (completo) naoFinalizados.push(base()); return }
           const texto = semHifen(h.servico)
           const varios = !texto || RX_VARIOS.test(texto)
           agendamentos.push({
@@ -92,6 +115,7 @@
             servicos: varios ? [] : [texto], servico_texto: texto,
           })
         } else if (h.estado === 'bloqueado') {
+          if (diaPassado) return                                           // bloqueio de dia que já passou não interessa
           const ini = (oc && oc.inicio) || h.hora
           const fim = (oc && oc.fim) || h.fim || (prox ? prox.hora : null)
           const id = oc && oc.idRegistro ? String(oc.idRegistro) : null
@@ -108,11 +132,146 @@
         }
       })
     }
-    return { agendamentos, bloqueios, avisos }
+    return { agendamentos, bloqueios, avisos, comandas, naoFinalizados }
   }
 
-  function montarArquivo(de, ate, dias, agendamentos, bloqueios, avisos, parou) {
+  // ── LER TUDO: pedidos de leitura, só para estes endereços ────────────────
+  const ENDERECOS = {
+    comanda:   { m: 'POST', p: '/painel-adm/public/pages/agenda/ajax/getComandaFinalizada.ajax.php' },          // id
+    contratos: { m: 'GET',  p: '/painel-adm/public/pages/ajax/assinatura_pacote/contratos.ajax.php' },
+    cobrancas: { m: 'POST', p: '/painel-adm/public/pages/ajax/assinatura_pacote/vendas.ajax.php' },             // data_inicial, data_final
+    detalhe:   { m: 'POST', p: '/painel-adm/public/pages/ajax/assinatura_pacote/dadosAssinatura.ajax.php' },    // + id_venda_assinatura_pacote, tipo
+    produtos:  { m: 'GET',  p: '/painel-adm/public/pages/ajax/produtos/getDadosProdutos.ajax.php' },
+  }
+  async function pedir(chave, campos) {
+    const e = ENDERECOS[chave]
+    if (!e) throw new Error('endereço fora da lista')
+    if (location.origin !== 'https://agendas.link') throw new Error('esta aba não é a do painel')
+    const init = { method: e.m, credentials: 'same-origin', cache: 'no-store',
+      headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json, text/javascript, */*; q=0.01' } }
+    if (e.m === 'POST') {
+      init.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8'
+      init.body = new URLSearchParams(campos || {}).toString()
+    }
+    const resp = await fetch(location.origin + e.p, init)
+    if (!resp.ok) throw new Error('o painel respondeu ' + resp.status)
+    const texto = await resp.text()
+    try { return JSON.parse(texto) } catch { throw new Error('o painel não devolveu os dados (a sessão caiu?)') }
+  }
+  const semErro = (j) => !!j && typeof j === 'object' && j.error !== true && j.error !== 'true'
+  const numero = (v) => {
+    const n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.'))
+    return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0
+  }
+  const dataDe = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m && m[1] > '2000' && m[2] !== '00' && m[3] !== '00' ? `${m[1]}-${m[2]}-${m[3]}` : null }
+  const primeiraPalavra = (t) => (R.normServico(String(t || '')).split(' ')[0] || '')
+
+  /** A resposta de uma comanda finalizada → os campos do arquivo (null se não tem a forma esperada). */
+  function comandaDe(j) {
+    if (!j || typeof j !== 'object' || !Array.isArray(j.servicos)) return null
+    const lista = (x) => (Array.isArray(x) ? x.filter((i) => i && typeof i === 'object') : [])
+    return {
+      cliente: limpo(j.cliente), telefone: limpo(j.telefone),
+      servicos: lista(j.servicos).map((s) => ({ nome: semHifen(s.nome), valor: numero(s.valor_realizado), desconto: numero(s.desconto) })).filter((s) => s.nome).slice(0, 12),
+      produtos: lista(j.produtos).map((p) => ({ nome: limpo(p.nome), qtd: Math.min(Math.max(Math.round(numero(p.quantidade)) || 1, 1), 99),
+        valor: numero(p.valor_realizado), desconto: numero(p.desconto) })).filter((p) => p.nome).slice(0, 20),
+      pagamentos: lista(j.total).map((t) => ({ forma: limpo(t.nome), valor: numero(t.valor) })).filter((t) => t.forma && t.valor > 0).slice(0, 8),
+      total: numero(j.valorTotal),
+      sinal: j.sinal && typeof j.sinal === 'object' ? numero(j.sinal.valor) : 0,
+      assinaturas: lista(j.assinaturas).length,
+      obs: limpo(j.descricao).slice(0, 200),
+    }
+  }
+
+  const ultimoDiaDoMes = (mes) => { const [a, m] = mes.split('-').map(Number); return paraDia(new Date(Date.UTC(a, m, 0))) }
+  function mesesEntre(de, ate, max) {
+    const out = []
+    let [a, m] = de.slice(0, 7).split('-').map(Number)
+    const fim = ate.slice(0, 7)
+    for (;;) {
+      const mes = `${a}-${String(m).padStart(2, '0')}`
+      if (mes > fim) break
+      out.push(mes)
+      m++; if (m > 12) { m = 1; a++ }
+    }
+    return out.slice(-max)
+  }
+
+  /** As listas do clube (contratos, cobranças por mês e o detalhe de quem pagou) → o bloco "clube" do arquivo. */
+  function clubeDe(contratos, cobrancas, detalhes, meses) {
+    const brutos = cobrancas.map((c) => String(c.valor == null ? '' : c.valor).trim()).filter(Boolean)
+    const inteiros = brutos.length > 0 && brutos.every((v) => /^\d+$/.test(v))
+    const ordenados = brutos.map(Number).filter(Number.isFinite).sort((x, y) => x - y)
+    const mediana = ordenados.length ? ordenados[Math.floor(ordenados.length / 2)] : 0
+    const centavos = inteiros && mediana >= 1000              // o painel de lá guarda o valor do clube em centavos
+    const reais = (v) => (centavos ? Math.round(numero(v)) / 100 : numero(v))
+    const sim = (v) => v === true || v === 1 || String(v) === '1'
+    const vistos = new Set()
+    return {
+      lido: true, meses, valores_em: centavos ? 'centavos' : 'reais',
+      contratos: contratos.map((c) => ({
+        id: String(c.id_venda_assinatura_pacote || ''), nome: limpo(c.nome_cliente), telefone: limpo(c.telefone),
+        ativo: sim(c.status) && !sim(c.excluido), desde: dataDe(c.data_cadastro), plano: limpo(c.nome_plano),
+        cartao: c.cartao != null && String(c.cartao) !== '' && String(c.cartao) !== '0',
+      })).filter((c) => c.id),
+      cobrancas: cobrancas.map((c) => {
+        const id = String(c.id_cobrancas_assinatura_pacote || '')
+        if (!id || vistos.has(id)) return null
+        vistos.add(id)
+        const d = detalhes.get(id) || {}
+        return {
+          id, contrato: String(c.id_venda_assinatura_pacote || ''), nome: limpo(c.nome_cliente), telefone: limpo(c.telefone),
+          plano: limpo(c.nome_assinatura), vencimento: dataDe(c.data_vencimento), dia: Math.round(numero(c.dia_vencimento)) || null,
+          valor: reais(c.valor), pago: sim(c.pago), excluida: sim(c.excluido), contrato_ativo: sim(c.status),
+          recusada: sim(c.recusada) || /recusad/i.test(String(c.status_pagamento || '')),
+          situacao: limpo(c.status_pagamento).slice(0, 40),
+          online: sim(c.forma_pagamento),                                   // 1 = cobrado pelo Agenda Serviço; 0 = baixa na barbearia
+          pago_em: dataDe(d.data_pagamento) || dataDe(d.data_recebida),
+          pix: d.id_cobranca_pix != null && String(d.id_cobranca_pix) !== '' && String(d.id_cobranca_pix) !== '0',
+          metodo: d.metodo_pagamento == null ? null : String(d.metodo_pagamento),
+        }
+      }).filter(Boolean),
+    }
+  }
+
+  /** O cadastro de produtos do painel de lá → o bloco "produtos" do arquivo. */
+  function produtosDe(lista) {
+    const sim = (v) => String(v) === '1'
+    return (Array.isArray(lista) ? lista : []).filter((p) => p && typeof p === 'object').map((p) => ({
+      id: String(p.id_produto || ''), nome: limpo(p.nome_produto), preco: numero(p.valor_venda), custo: numero(p.valor_custo),
+      controla_estoque: sim(p.controlar_estoque), estoque: Math.round(numero(p.estoque_atual)),
+      comissao: sim(p.produto_comissionado) ? numero(p.comissao) : 0, ativo: sim(p.status), ordem: Math.round(numero(p.ordem)),
+    })).filter((p) => p.nome).slice(0, 500)
+  }
+
+  function montarArquivo(de, ate, dias, agendamentos, bloqueios, avisos, parou, tudo) {
     const naoLidos = agendamentos.filter((a) => !a.servicos.length).length
+    const arquivo = montarBase(de, ate, dias, agendamentos, bloqueios, avisos, parou, naoLidos)
+    if (!tudo) return arquivo
+    const comandas = tudo.comandas || []
+    const clube = tudo.clube || { lido: false }
+    const produtos = tudo.produtos || null
+    arquivo.formato = 'demoi-agenda-servico-completo'
+    arquivo.hoje = tudo.hoje
+    arquivo.completo = arquivo.completo && !comandas.some((c) => !c.lida) && clube.lido !== false && produtos !== null
+    Object.assign(arquivo.resumo, {
+      comandas: comandas.length, comandas_nao_lidas: comandas.filter((c) => !c.lida).length,
+      comandas_valor: Math.round(comandas.reduce((s, c) => s + (c.lida ? (c.servicos || []).reduce((x, i) => x + i.valor, 0) + (c.produtos || []).reduce((x, i) => x + i.valor, 0) : 0), 0) * 100) / 100,
+      nao_finalizados: (tudo.naoFinalizados || []).length,
+      clube_contratos: (clube.contratos || []).length, clube_cobrancas: (clube.cobrancas || []).length,
+      clube_pagas: (clube.cobrancas || []).filter((c) => c.pago && !c.excluida).length,
+      clube_valor_pago: Math.round((clube.cobrancas || []).reduce((s, c) => s + (c.pago && !c.excluida ? c.valor : 0), 0) * 100) / 100,
+      produtos: produtos ? produtos.length : 0,
+      profissionais: [...new Set([...agendamentos, ...comandas].map((a) => a.profissional))].sort(),
+    })
+    arquivo.comandas = comandas
+    arquivo.nao_finalizados = tudo.naoFinalizados || []
+    arquivo.clube = clube
+    arquivo.produtos = produtos || []
+    return arquivo
+  }
+
+  function montarBase(de, ate, dias, agendamentos, bloqueios, avisos, parou, naoLidos) {
     return {
       formato: 'demoi-agendamentos-futuros', versao: 1,
       gerado_em: new Date().toISOString(), de, ate,
@@ -136,8 +295,10 @@
     .some((tr) => tr.offsetParent !== null && !tr.closest('.modal, [role=dialog]'))
   const diaNaTela = () => { const c = document.getElementById('selectDate') || document.querySelector('input[type=date]'); return c && /^\d{4}-\d{2}-\d{2}$/.test(c.value || '') ? c.value : null }
 
+  const nomeDoArquivo = (arquivo) => (arquivo.formato === 'demoi-agenda-servico-completo'
+    ? `agenda-servico-completo-${arquivo.de}-a-${arquivo.ate}.json` : `agendamentos-futuros-${arquivo.de}-a-${arquivo.ate}.json`)
   function baixar(arquivo) {
-    const nome = `agendamentos-futuros-${arquivo.de}-a-${arquivo.ate}.json`
+    const nome = nomeDoArquivo(arquivo)
     const url = URL.createObjectURL(new Blob([JSON.stringify(arquivo)], { type: 'application/json' }))
     const a = document.createElement('a')
     a.href = url; a.download = nome; a.style.display = 'none'
@@ -162,7 +323,8 @@
     const de = opts && opts.de, ate = opts && opts.ate
     const rxDia = /^\d{4}-\d{2}-\d{2}$/
     if (!rxDia.test(de || '') || !rxDia.test(ate || '')) return { ok: false, motivo: 'Escolha o primeiro e o último dia.' }
-    if (de < agora.dia) return { ok: false, motivo: 'O primeiro dia não pode ser antes de hoje.' }
+    const completo = !!(opts && opts.completo)
+    if (!completo && de < agora.dia) return { ok: false, motivo: 'O primeiro dia não pode ser antes de hoje.' }
     if (ate < de) return { ok: false, motivo: 'O último dia vem antes do primeiro.' }
     if (diasEntre(de, ate) + 1 > MAX_DIAS) return { ok: false, motivo: `No máximo ${MAX_DIAS} dias por vez.` }
     const v = F.verificar()
@@ -184,6 +346,10 @@
     const agendamentos = []
     const bloqueios = []
     const avisos = []
+    const comandas = []
+    const naoFinalizados = []
+    let clube = { lido: false }
+    let produtos = null
     let parou = false
     let erroFinal = null
     let janelaAberta = false
@@ -195,11 +361,15 @@
 
       // um dia com agenda → as linhas do arquivo e o resumo do dia
       const guardar = (dia, leitura) => {
-        const x = extrairDoDia(leitura, agora)
+        const x = extrairDoDia(leitura, agora, completo)
         for (const a of x.agendamentos) { agendamentos.push(a); if (a.servicos.length) catalogo.add(a.servicos[0]) }
         bloqueios.push(...x.bloqueios)
         avisos.push(...x.avisos)
-        return { dia, agendamentos: x.agendamentos.length, bloqueios: x.bloqueios.length, fechado: false }
+        comandas.push(...x.comandas)
+        naoFinalizados.push(...x.naoFinalizados)
+        const r = { dia, agendamentos: x.agendamentos.length, bloqueios: x.bloqueios.length, fechado: false }
+        if (completo) r.comandas = x.comandas.length
+        return r
       }
       const naoLido = (dia, erro) => ({ dia, agendamentos: 0, bloqueios: 0, fechado: false, erro })
       // lê um dia → { leitura } ou { erro }
@@ -294,6 +464,90 @@
           await esperar(200)
         }
       }
+
+      if (completo) {
+        // 3ª passada: o que tem em cada comanda finalizada (um pedido de leitura por comanda, sem clicar)
+        let falhas = 0
+        for (let i = 0; i < comandas.length; i++) {
+          const c = comandas[i]
+          checar()
+          if (!c.id) continue
+          if (falhas >= 5) break                                 // o painel parou de responder: não insiste
+          if (i % 5 === 0) await status(`Lendo as comandas finalizadas (${i + 1} de ${comandas.length})…`, 'muted', { rodando: true, feito: i, total: comandas.length })
+          try {
+            const d = comandaDe(await pedir('comanda', { id: c.id }))
+            if (!d) throw new Error('resposta sem a comanda')
+            // é a mesma pessoa que aparece na linha da agenda?
+            if (c.cliente && d.cliente && primeiraPalavra(c.cliente) !== primeiraPalavra(d.cliente)) throw new Error('a comanda é de outro cliente')
+            Object.assign(c, { cliente: d.cliente || c.cliente, telefone: d.telefone || c.telefone, servicos: d.servicos, produtos: d.produtos,
+              pagamentos: d.pagamentos, total: d.total, sinal: d.sinal, assinaturas: d.assinaturas, obs: d.obs, lida: true })
+            falhas = 0
+          } catch (e) {
+            c.erro = String((e && e.message) || e).slice(0, 80)
+            falhas++
+          }
+          await esperar(120)
+        }
+
+        // o clube: contratos, cobranças de cada mês do período e o dia em que cada uma foi paga
+        if (!opts || opts.clube !== false) {
+          try {
+            checar()
+            await status('Lendo o clube (contratos e cobranças)…', 'muted', { rodando: true, feito: 0, total: 1 })
+            const meses = mesesEntre(de < agora.dia ? de : agora.dia, agora.dia, 6)
+            const jc = await pedir('contratos')
+            if (!semErro(jc) || !Array.isArray(jc.data)) throw new Error('a lista de contratos não veio')
+            const cobr = []
+            for (const mes of meses) {
+              checar()
+              const jv = await pedir('cobrancas', { data_inicial: `${mes}-01`, data_final: ultimoDiaDoMes(mes) })
+              if (!semErro(jv) || !Array.isArray(jv.data)) throw new Error(`as cobranças de ${mes.slice(5)}/${mes.slice(0, 4)} não vieram`)
+              cobr.push(...jv.data.filter((x) => x && typeof x === 'object'))
+              await esperar(200)
+            }
+            // o dia do pagamento só aparece na ficha de cada contrato: lê a de quem tem cobrança paga
+            const detalhes = new Map()
+            const tipoDe = new Map(jc.data.map((x) => [String(x.id_venda_assinatura_pacote), String(x.tipo == null ? '1' : x.tipo)]))
+            const comPaga = [...new Set(cobr.filter((x) => String(x.pago) === '1').map((x) => String(x.id_venda_assinatura_pacote)))].filter(Boolean)
+            let falhasDet = 0
+            for (let i = 0; i < comPaga.length && falhasDet < 5; i++) {
+              checar()
+              if (i % 5 === 0) await status(`Lendo o dia de cada pagamento do clube (${i + 1} de ${comPaga.length})…`, 'muted', { rodando: true, feito: i, total: comPaga.length })
+              try {
+                const jd = await pedir('detalhe', { data_inicial: `${meses[0]}-01`, data_final: ultimoDiaDoMes(meses[meses.length - 1]),
+                  id_venda_assinatura_pacote: comPaga[i], tipo: tipoDe.get(comPaga[i]) || '1' })
+                const lista = semErro(jd) && jd.data && Array.isArray(jd.data.cobrancasCliente) ? jd.data.cobrancasCliente : null
+                if (!lista) throw new Error('sem a ficha')
+                for (const x of lista) if (x && x.id_cobrancas_assinatura_pacote != null) detalhes.set(String(x.id_cobrancas_assinatura_pacote), x)
+                falhasDet = 0
+              } catch { falhasDet++ }
+              await esperar(120)
+            }
+            clube = clubeDe(jc.data.filter((x) => x && typeof x === 'object'), cobr, detalhes, meses)
+            clube.sem_dia_do_pagamento = clube.cobrancas.filter((x) => x.pago && !x.pago_em).length
+          } catch (e) {
+            if (e && e.codigo === 'conexao_duplicada') throw e
+            if (e instanceof Parou) throw e
+            clube = { lido: false, erro: String((e && e.message) || e).slice(0, 120) }
+          }
+        } else clube = { lido: null }
+
+        // o cadastro de produtos
+        if (!opts || opts.produtos !== false) {
+          try {
+            checar()
+            await status('Lendo o cadastro de produtos…', 'muted', { rodando: true, feito: 0, total: 1 })
+            const jp = await pedir('produtos')
+            if (!semErro(jp) || !Array.isArray(jp.data)) throw new Error('a lista de produtos não veio')
+            produtos = produtosDe(jp.data)
+          } catch (e) {
+            if (e && e.codigo === 'conexao_duplicada') throw e
+            if (e instanceof Parou) throw e
+            produtos = null
+            avisos.push({ dia: agora.dia, hora: '', profissional: 'Produtos', texto: 'não consegui ler o cadastro de produtos: ' + String((e && e.message) || e).slice(0, 80) })
+          }
+        } else produtos = []
+      }
     } catch (e) {
       parou = true
       erroFinal = e
@@ -316,12 +570,13 @@
       await status('Não consegui terminar: ' + (erroFinal.message || erroFinal), 'err', { rodando: false, fim: Date.now() })
       return { ok: false, motivo: erroFinal.message || String(erroFinal) }
     }
-    if (erroFinal instanceof Parou && !agendamentos.length) {
+    if (erroFinal instanceof Parou && !agendamentos.length && !comandas.some((c) => c.lida)) {
       await status('Parado. Nenhum arquivo foi gerado.', 'muted', { rodando: false, fim: Date.now() })
       return { ok: false, motivo: 'parado' }
     }
 
-    const arquivo = montarArquivo(de, ate, resumoDias, agendamentos, bloqueios, avisos, parou)
+    const arquivo = montarArquivo(de, ate, resumoDias, agendamentos, bloqueios, avisos, parou,
+      completo ? { comandas, naoFinalizados, clube, produtos, hoje: agora.dia } : null)
     let guardou = true
     try { await store.set({ agExpResultado: arquivo }) } catch { guardou = false }
     let nome = null
@@ -332,18 +587,30 @@
       `${r.agendamentos} horário(s) marcado(s) e ${r.bloqueios} bloqueio(s), de ${dm(de)} a ${dm(ate)}.`,
       `${r.dias_com_agenda} dia(s) com agenda, ${r.dias_fechados} fechado(s).`,
     ]
+    if (completo) {
+      const brl = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+      linhas.push(`${r.comandas} comanda(s) finalizada(s), ${brl(r.comandas_valor)} em serviços e produtos.`)
+      if (r.comandas_nao_lidas) linhas.push(`ATENÇÃO: ${r.comandas_nao_lidas} comanda(s) finalizada(s) ficaram sem os valores lidos. Leia de novo.`)
+      if (r.nao_finalizados) linhas.push(`${r.nao_finalizados} horário(s) que já passaram continuam em aberto no Agenda Serviço (não foram finalizados lá).`)
+      if (clube.lido) linhas.push(`Clube: ${r.clube_contratos} contrato(s), ${r.clube_pagas} mensalidade(s) paga(s) no período (${brl(r.clube_valor_pago)}).`)
+      else if (clube.lido === false) linhas.push(`ATENÇÃO: não consegui ler o clube${clube.erro ? ' (' + clube.erro + ')' : ''}. Leia de novo.`)
+      if (clube.lido && clube.sem_dia_do_pagamento) linhas.push(`${clube.sem_dia_do_pagamento} mensalidade(s) paga(s) vieram sem o dia do pagamento: entram com o dia do vencimento.`)
+      if (produtos) linhas.push(`Produtos: ${r.produtos} no cadastro.`)
+    }
     if (r.dias_nao_lidos.length) linhas.push(`ATENÇÃO: não consegui ler ${r.dias_nao_lidos.length} dia(s): ${r.dias_nao_lidos.map(dm).join(', ')}. Exporte de novo.`)
     if (r.servicos_nao_lidos) linhas.push(`${r.servicos_nao_lidos} horário(s) com mais de um serviço ficaram sem os serviços lidos (o painel novo avisa para conferir).`)
     if (avisos.length) linhas.push(`ATENÇÃO: ${avisos.length} linha(s) da agenda NÃO entraram no arquivo porque não reconheci (veja a lista abaixo). Confira esses horários à mão.`)
     if (janelaAberta) linhas.push('ATENÇÃO: um agendamento ficou aberto na tela do painel. Feche a janela à mão, sem mudar nada. Parei de abrir os outros.')
     if (naoVoltou) linhas.push('A agenda do painel ficou em outro dia: escolha de novo o dia que você quer ver.')
     linhas.push(nome ? `Arquivo baixado: ${nome}` : 'Toque em "Baixar o arquivo".')
-    await status(linhas.join('\n'), r.dias_nao_lidos.length || janelaAberta || avisos.length ? 'err' : 'ok',
+    const faltou = completo && (r.comandas_nao_lidas || clube.lido === false || produtos === null)
+    await status(linhas.join('\n'), r.dias_nao_lidos.length || janelaAberta || avisos.length || faltou ? 'err' : 'ok',
       { rodando: false, fim: Date.now(), pronto: true, guardou, resumo: r, dias: resumoDias, avisos: avisos.slice(0, 40), segundos: Math.round((Date.now() - inicio) / 1000) })
     return { ok: true, resumo: r, nome, guardou }
   }
 
-  const api = { exportar, rodando: () => !!globalThis.__bmExpRodando, extrairDoDia, servicosDoTexto, montarArquivo, listaDeDias }
+  const api = { exportar, rodando: () => !!globalThis.__bmExpRodando, extrairDoDia, servicosDoTexto, montarArquivo, listaDeDias,
+    comandaDe, clubeDe, produtosDe, mesesEntre, nomeDoArquivo, ENDERECOS }
   globalThis.BMExportaAgenda = api
   if (typeof module !== 'undefined') module.exports = api
 })()

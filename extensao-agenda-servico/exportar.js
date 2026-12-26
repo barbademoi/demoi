@@ -10,6 +10,11 @@ const $ = (id) => document.getElementById(id)
 const R = globalThis.RegrasAgenda
 const ARQUIVOS = ['agenda/regras.js', 'agenda/fonte-painel.js', 'agenda/exportar.js']
 const DIAS_PADRAO = 60
+// a mesma tela serve às duas páginas: exportar.html (só os horários futuros) e completo.html (ler tudo)
+const COMPLETO = document.body.dataset.modo === 'completo'
+const FORMATOS = ['demoi-agendamentos-futuros', 'demoi-agenda-servico-completo']
+const nomeDoArquivo = (a) => (a.formato === 'demoi-agenda-servico-completo'
+  ? `agenda-servico-completo-${a.de}-a-${a.ate}.json` : `agendamentos-futuros-${a.de}-a-${a.ate}.json`)
 
 const msg = (texto, classe = 'muted') => { const el = $('msg'); el.textContent = texto; el.className = 'msg ' + classe }
 const dm = (dia) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`
@@ -62,6 +67,7 @@ function mostrarStatus(s, rodando) {
     const tr = document.createElement('tr')
     const cel = (t, cls) => { const td = document.createElement('td'); td.textContent = t; if (cls) td.className = cls; tr.appendChild(td) }
     cel(dm(d.dia))
+    if (COMPLETO) cel(String(d.comandas || 0), 'n')
     cel(String(d.agendamentos), 'n')
     cel(String(d.bloqueios), 'n')
     cel(d.erro ? 'NÃO LIDO' : d.fechado ? 'fechado' : '', d.erro ? 'err' : 'muted')
@@ -84,7 +90,7 @@ async function atualizar() {
   const { aba } = await abaDoPainel()
   const rodando = aba ? await rodandoNaAba(aba.id) : false
   mostrarStatus(agExpStatus, rodando)
-  const tem = !!(agExpResultado && agExpResultado.formato === 'demoi-agendamentos-futuros')
+  const tem = !!(agExpResultado && FORMATOS.includes(agExpResultado.formato))
   $('baixar').hidden = !tem || rodando
   $('apagar').hidden = !tem || rodando
 }
@@ -108,7 +114,8 @@ $('exportar').addEventListener('click', async () => {
     const [r] = await chrome.scripting.executeScript({
       target: { tabId: aba.id },
       func: (o) => globalThis.BMExportaAgenda.exportar(o),
-      args: [{ de, ate, lerServicos: $('lerServicos').checked }],
+      args: [{ de, ate, lerServicos: $('lerServicos').checked, completo: COMPLETO,
+        clube: COMPLETO ? $('lerClube').checked : false, produtos: COMPLETO ? $('lerProdutos').checked : false }],
     })
     if (r?.result && !r.result.ok && r.result.motivo && !/parado|conexão duplicada/.test(r.result.motivo)) {
       const { agExpStatus } = await chrome.storage.local.get('agExpStatus')
@@ -132,7 +139,7 @@ $('baixar').addEventListener('click', async () => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(agExpResultado)], { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
-  a.download = `agendamentos-futuros-${agExpResultado.de}-a-${agExpResultado.ate}.json`
+  a.download = nomeDoArquivo(agExpResultado)
   document.body.appendChild(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 })
@@ -150,10 +157,9 @@ chrome.storage.onChanged.addListener((mud, area) => {
 
 ;(async () => {
   const hoje = R.agoraBR().dia
-  $('de').value = hoje
-  $('de').min = hoje
+  $('de').value = COMPLETO ? somarDias(hoje, -7) : hoje
+  if (!COMPLETO) { $('de').min = hoje; $('ate').min = hoje }
   $('ate').value = somarDias(hoje, DIAS_PADRAO)
-  $('ate').min = hoje
   const { aba, erro } = await abaDoPainel()
   const el = $('aba')
   if (erro) { el.textContent = erro; el.className = 'msg err' } else { el.textContent = 'Aba da Agenda encontrada.'; el.className = 'msg ok'; void aba }
