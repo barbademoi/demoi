@@ -1389,6 +1389,8 @@ function pPrecoM(p,membro){ return membro?comDesc(p.preco,pctP(p)):Number(p.prec
 const semTelOk=()=>!D||!D.config||D.config.agendar_sem_telefone!==false;
 // 044: encerrar um plano do clube tira o contrato da lista (opção nas Configurações, ligada)
 const encSai=()=>!D||!D.config||D.config.clube_encerrar_exclui!==false;
+/* 047: o valor do clube de cada período conta pelo vencimento da mensalidade (igual ao Agenda Serviço) ou pelo dia do pagamento */
+const porVenc=()=>!!(D&&D.config&&D.config.clube_valor_por==='vencimento');
 const ENC_SAI='O contrato sai da lista. O que ele já pagou continua nos recebimentos. Se ele voltar, cadastre um contrato novo.';
 const tagDesc=x=>pctM(x)>0?'<span class="tag clube">Membro −'+vbr(pctM(x))+'%</span>':'';
 // chave do telefone, igual ao banco (ag_chave): DDD + 8 últimos números
@@ -3077,14 +3079,16 @@ function cardUso(u,geral){
   const tot=geral&&u.minutos_total!=null, base=tot?num(u.valor_clube):num(u.recebido);
   /* parcial: período com dias do Agenda Serviço para quem não vê Relatórios (só a parte lançada neste sistema) */
   const parc=!tot&&!!u.parcial;
-  const vh=base>0?[brl(u.valor_hora),tot?'valor do clube ÷ horas (igual ao Relatório)':(parc?'lançado aqui ÷ horas daqui':'recebido ÷ horas')]:(num(u.valor_hora_previsto)>0?[brl(u.valor_hora_previsto),'previsto ÷ horas (nada recebido ainda)']:['—',parc?'período com dias do Agenda Serviço':(num(tot?u.minutos_total:u.minutos)>0?'nada recebido no período':'sem horas no período')]);
+  /* 047: horas de clube que vieram do Agenda Serviço num mês em que o valor sai das mensalidades daqui: sem valor-hora nesta tela */
+  const soH=parc&&!!u.so_horas;
+  const vh=soH?['—','com as horas do Agenda Serviço, fica no Relatório']:base>0?[brl(u.valor_hora),tot?'valor do clube ÷ horas (igual ao Relatório)':(parc?'lançado aqui ÷ horas daqui':'recebido ÷ horas')]:(num(u.valor_hora_previsto)>0?[brl(u.valor_hora_previsto),'previsto ÷ horas (nada recebido ainda)']:['—',parc?'período com dias do Agenda Serviço':(num(tot?u.minutos_total:u.minutos)>0?'nada recebido no período':'sem horas no período')]);
   const T=[['Horas de atendimento',hm(tot?u.minutos_total:u.minutos),'serviços do clube'],['Valor-hora',vh[0],vh[1]],['Atendimentos',(tot?u.atendimentos_total:u.atendimentos)||0,'do clube, já feitos']];
   if(geral) T.push(['Clientes atendidos',u.clientes||0,'assinantes diferentes'],['Frequência média',num(u.frequencia)?n1(u.frequencia)+'x':'—','visitas por cliente']);
-  T.push(['Retorno médio',u.retorno_dias!=null?'a cada '+n1(u.retorno_dias)+' dias':'—','entre uma visita e outra'],['Recebido',brl(u.recebido),parc?'lançado fora dos dias do Agenda Serviço':'lançado no período'],['Previsto',brl(u.previsto),'cobranças do período']);
+  T.push(['Retorno médio',u.retorno_dias!=null?'a cada '+n1(u.retorno_dias)+' dias':'—','entre uma visita e outra'],['Recebido',brl(u.recebido),parc&&!soH?'lançado fora dos dias do Agenda Serviço':(geral&&porVenc()?'mensalidades com vencimento no período':'lançado no período')],['Previsto',brl(u.previsto),'cobranças do período']);
   if(geral&&u.marcados) T.push(['Ainda marcados',u.marcados,'atendimentos do clube no período']);
   const N=[];
   if(tot&&(num(u.agenda_servico)>0||num(u.coberto)>0)) N.push((num(u.agenda_servico)>0?'O valor do clube inclui '+brl(u.agenda_servico)+' do Agenda Serviço. ':'')+(num(u.coberto)>0?'O que foi lançado aqui em dias que vieram do Agenda Serviço ('+brl(u.coberto)+') já está no valor de lá e não soma de novo.':''));
-  if(parc) N.push('O período tem dias que vieram do Agenda Serviço: aqui aparece só o que foi lançado neste sistema fora desses dias.');
+  if(parc) N.push(soH?'O período tem horas de clube que vieram do Agenda Serviço. O valor-hora usa as horas todas e fica no Relatório.':'O período tem dias que vieram do Agenda Serviço: aqui aparece só o que foi lançado neste sistema fora desses dias.');
   if(tot&&num(u.minutos_total)>num(u.minutos)) N.push('Clientes, frequência e retorno contam só os horários marcados neste sistema: as comandas do Agenda Serviço não trazem o telefone do cliente.');
   return (geral?'<h3>Uso do clube</h3>':'')+'<div class="cbgrid">'+T.map(([k,v,s])=>'<div class="cbst"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>').join('')+'</div>'+(N.length?'<div class="hint">'+N.join(' ')+'</div>':'');
 }
@@ -3871,7 +3875,7 @@ VIEWS.relatorio=async function(){
   const c=r.clube||{}, k=r.contagem||{};
   let x='<div class="kpis largo"><div class="kpi dest"><div class="k">Faturamento bruto</div><div class="v">'+brl(r.bruto)+'</div><div class="s">serviços + produtos + clube</div></div>'+
     '<div class="kpi"><div class="k">Serviços avulsos</div><div class="v">'+brl(r.servicos)+'</div></div><div class="kpi"><div class="k">Produtos</div><div class="v">'+brl(r.produtos)+'</div></div>'+
-    '<div class="kpi"><div class="k">Clube</div><div class="v">'+brl(c.usado)+'</div><div class="s">'+(cv!=null?'valor digitado':Number(c.agenda_servico)>0?'inclui '+brl(c.agenda_servico)+' do Agenda Serviço':Number(c.coberto)>0?'sem os '+brl(c.coberto)+' já contados no Agenda Serviço':'lançado em Clube › Recebimentos')+'</div></div>'+
+    '<div class="kpi"><div class="k">Clube</div><div class="v">'+brl(c.usado)+'</div><div class="s">'+(cv!=null?'valor digitado':Number(c.agenda_servico)>0?'inclui '+brl(c.agenda_servico)+' do Agenda Serviço':Number(c.coberto)>0?'sem os '+brl(c.coberto)+' já contados no Agenda Serviço':r.clube_valor_por==='vencimento'?'mensalidades com vencimento no período':'lançado em Clube › Recebimentos')+'</div></div>'+
     '<div class="kpi"><div class="k">Comissões</div><div class="v">'+brl(r.comissoes)+'</div></div><div class="kpi"><div class="k">Taxas</div><div class="v">'+brl(r.taxas)+'</div>'+(Number(r.taxas_clube)>0?'<div class="s">comandas '+brl(r.taxas_comandas)+' · clube '+brl(r.taxas_clube)+'</div>':'')+'</div>'+
     '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div></div></div>';
   x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(c.horas)+' h</span></div>'+
@@ -3885,7 +3889,7 @@ VIEWS.relatorio=async function(){
   x+='<div class="card"><h3>Formas de pagamento</h3>'+(r.formas.length?'<div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+'</table></div>':'<div class="hint">Nenhum pagamento no período.</div>')+'</div>';
   if((r.formas_clube||[]).length) x+='<div class="card" id="rFC"><h3>Clube · mensalidades por forma de pagamento</h3><div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas_clube.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+
     '<tr class="tot"><td>Total</td><td class="n">'+r.formas_clube.reduce((s,f)=>s+f.qtd,0)+'</td><td class="n">'+brl(r.formas_clube.reduce((s,f)=>s+Number(f.valor),0))+'</td><td class="n">'+brl(r.taxas_clube)+'</td><td class="n">'+brl(r.formas_clube.reduce((s,f)=>s+Number(f.liquido),0))+'</td></tr></table></div>'+
-    '<div class="hint">O que foi lançado em Clube › Recebimentos no período. A taxa é a da forma de pagamento (Configurações › Formas de pagamento e taxas), pelo mesmo critério da comanda, e vale para o que for recebido daqui para a frente. Ela entra em Taxas e sai do "Fica pra casa"; o valor do clube dos profissionais não muda.</div></div>';
+    '<div class="hint">'+(r.clube_valor_por==='vencimento'?'Mensalidades com vencimento no período que já foram recebidas (igual ao Agenda Serviço), mais o que foi lançado em Clube › Recebimentos sem cobrança.':'O que foi lançado em Clube › Recebimentos no período.')+' A taxa é a da forma de pagamento (Configurações › Formas de pagamento e taxas), pelo mesmo critério da comanda, e vale para o que for recebido daqui para a frente. Ela entra em Taxas e sai do "Fica pra casa"; o valor do clube dos profissionais não muda.</div></div>';
   x+='<div class="card"><h3>Serviços mais feitos</h3>'+(r.top_servicos.length?r.top_servicos.map(s=>'<div class="kv"><span>'+esc(s.nome)+(s.clube?' <span class="tag clube">Clube</span>':'')+'</span><span>'+s.qtd+'x · '+brl(s.valor)+'</span></div>').join(''):'<div class="hint">Nada no período.</div>')+'</div>';
   x+='<div class="card"><h3>Agendamentos</h3><div class="kpis" style="margin:0">'+[['Total',k.total],['Concluídos',k.concluidos],['Agendados',k.confirmados],['Cancelados',k.cancelados],['Faltas',k.faltas],['Pelo site',k.pelo_site],['Pelo painel',k.pelo_painel],...(k.do_agenda_servico>0?[['Do Agenda Serviço',k.do_agenda_servico]]:[]),['Clube',k.clube],['Avulsos',Math.max(0,(k.concluidos||0)+(k.confirmados||0)-(k.clube||0))],['Fila de espera',k.fila],['Clientes novos',k.novos_clientes]].map(([a,b])=>'<div class="kpi"><div class="k">'+a+'</div><div class="v">'+(b||0)+'</div></div>').join('')+'</div></div>';
   x+='<div class="acts"><button class="btn sec" id="rCp">'+ico('copy')+'Copiar resumo</button><button class="btn sec" id="rCsv">'+ico('down')+'Baixar planilha (CSV)</button></div>';
@@ -6502,6 +6506,8 @@ VIEWS.config=function(){
       '<div class="hint">No plano Cabelo + Barba, ele escolhe Cabelo, Barba ou Cabelo + Barba, nunca dois juntos, para não tomar tempo a mais na agenda. Os adicionais podem ir junto. No site é sempre assim; esta opção vale para o painel.</div>'+
       '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gEx"'+(c.clube_encerrar_exclui!==false?' checked':'')+'> Ao encerrar um plano, tirar o contrato da lista</label>'+
       '<div class="hint">O contrato encerrado sai de Contratos e, se o cliente voltar, você cadastra um contrato novo. O que ele já pagou continua nos recebimentos e nos relatórios. Desligado, o contrato fica na lista como Encerrado e dá para reativar.</div>'+
+      '<label class="lbl">Valor do clube de cada mês</label><div class="seg" id="gVp"><button type="button" data-v="vencimento" class="'+(c.clube_valor_por!=='pagamento'?'on':'')+'">Pelo vencimento</button><button type="button" data-v="pagamento" class="'+(c.clube_valor_por==='pagamento'?'on':'')+'">Pelo dia do pagamento</button></div>'+
+      '<div class="hint">Pelo vencimento: o mês soma as mensalidades que vencem nele e já foram recebidas, igual ao Agenda Serviço. Uma mensalidade de novembro paga em dezembro conta em novembro. Pelo dia do pagamento: conta no mês em que o dinheiro entrou. Vale para o valor-hora do clube, o Relatório e a taxa das mensalidades. Clube › Recebimentos continua mostrando pelo dia do pagamento.</div>'+
       '<div class="cfgsub">Desconto de membro</div>'+
       '<label class="chk"><input type="checkbox" id="gDa"'+(c.desconto_clube_atraso?' checked':'')+'> Dar o desconto também a quem está com a mensalidade em atraso</label>'+
       '<div class="row2">'+f('gDp','Desconto dos membros nos produtos (%)',vbr(c.clube_desc_produtos??10),'inputmode="decimal"')+'</div>'+
@@ -6536,6 +6542,7 @@ VIEWS.config=function(){
       '<div class="kv"><span>Painel (você e a equipe)</span><span><a href="'+PAINEL_URL+'" target="_blank" rel="noopener">'+PAINEL_URL.replace('https://','')+'</a></span></div>'+
       '<div class="acts"><button class="btn sec" id="gCp">'+ico('copy')+'Copiar link do site</button><button class="btn red-o" id="gSair">'+ico('out')+'Sair deste aparelho</button></div></div>';
   $$('#gLp button').forEach(b=>b.onclick=()=>$$('#gLp button').forEach(x=>x.classList.toggle('on',x===b)));
+  $$('#gVp button').forEach(b=>b.onclick=()=>$$('#gVp button').forEach(x=>x.classList.toggle('on',x===b)));
   ligarCardReceber();
   $('#gFp').innerHTML=D.formas.map(x=>'<div class="it" data-f="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.nome)+(x.ativo?'':' <span class="tag cin">Inativa</span>')+'</div><div class="t2">Taxa '+vbr(x.taxa_pct)+'%</div></div></div>').join('');
   $$('#gFp [data-f]').forEach(el=>el.onclick=()=>editarForma(D.formas.find(x=>x.id===el.dataset.f)));
@@ -6554,7 +6561,8 @@ VIEWS.config=function(){
       clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,clube_um_servico:$('#gUm').checked,
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
       clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gAcar'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked,
-      agendar_sem_telefone:$('#gSt').checked,clube_desc_produtos:v('gDp').trim(),clube_encerrar_exclui:$('#gEx').checked});
+      agendar_sem_telefone:$('#gSt').checked,clube_desc_produtos:v('gDp').trim(),clube_encerrar_exclui:$('#gEx').checked,
+      clube_valor_por:($('#gVp .on')||{dataset:{v:'vencimento'}}).dataset.v});
     if(!r.ok){ $('#gE').textContent=msg(r); return; }
     const r2=await adm('cli_config_salvar',{cliente_area:$('#gCa').checked,cliente_cancelar:$('#gCc').checked,cliente_remarcar:$('#gCr').checked,cliente_remarcar_max:v('gCm')});
     if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }

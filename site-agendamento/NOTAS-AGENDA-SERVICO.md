@@ -55,6 +55,10 @@ Este é o ponto central e o mais importante pro sistema novo.
 - Esse bolo é convertido num **valor por hora**:
   `valor_hora = total recebido do clube ÷ horas de clube atendidas`.
   (No período que observamos deu ~R$ 57/hora — mas o número muda a cada período.)
+- "Recebido do clube no período", na tela Assinatura de lá, são as cobranças com
+  **vencimento** no período que já foram pagas. Uma mensalidade de novembro paga
+  em dezembro conta em novembro. O sistema novo faz a mesma conta desde a
+  migração 047 (opção em Configurações › Clube).
 - Cada barbeiro recebe `valor_hora × horas de clube que ele atendeu`. Quem atende
   mais clube, leva uma fatia maior. Sobre essa fatia incide a comissão de 50%.
 - Por isso, na agenda, os serviços de clube aparecem **R$ 0,00** no atendimento:

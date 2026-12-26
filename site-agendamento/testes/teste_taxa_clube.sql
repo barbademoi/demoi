@@ -51,6 +51,15 @@ insert into ag_formas_pagamento(barbearia_id, nome, taxa_pct, ativo, ordem) valu
 create temp table tc0 as select (select count(*) from ag_wa_saida) wa, (select count(*) from ag_app_fila) app,
   (select clube_encerrar_exclui from ag_config where barbearia_id = tcb()) exclui;
 update ag_config set clube_encerrar_exclui = true where barbearia_id = tcb();
+-- 047: este teste confere a taxa no dia em que a mensalidade foi PAGA (como era na 046). Com a regra nova
+-- (pelo vencimento) a taxa vai para o dia do vencimento: isso é conferido em teste_valor_clube.sql.
+create temp table tc_por(por text);
+do $$ begin
+  if exists(select 1 from information_schema.columns where table_name = 'ag_config' and column_name = 'clube_valor_por') then
+    execute 'insert into tc_por select clube_valor_por from ag_config where barbearia_id = tcb()';
+    execute 'update ag_config set clube_valor_por = ''pagamento'' where barbearia_id = tcb()';
+  end if;
+end $$;
 
 -- ---------------------------------------------------------------- 0. como a migração deixa
 select chk('a 046 criou as colunas da taxa (zero em tudo o que já existia) e a função fechada para o site',
@@ -190,6 +199,15 @@ select chk('limpeza: nada dos assinantes de mentira ficou e o Relatório voltou 
   and not exists(select 1 from ag_clube_receb where taxa_valor <> 0)
   and not exists(select 1 from ag_formas_pagamento where nome in ('Crédito 046', 'Débito 046', 'Sem Taxa 046'))
   and tcn('rel9', 'taxas_clube') = tcn('rel0', 'taxas_clube') and tcv('rel9')->'formas_clube' = tcv('rel0')->'formas_clube');
+-- 047: a regra do valor do clube volta ao que era
+do $$ begin
+  if exists(select 1 from tc_por) then
+    execute 'update ag_config set clube_valor_por = (select por from tc_por) where barbearia_id = tcb()';
+  end if;
+end $$;
+select chk('047: a regra do valor do clube voltou ao que era antes do teste',
+  not exists(select 1 from tc_por)
+  or (select to_jsonb(c)->>'clube_valor_por' from ag_config c where c.barbearia_id = tcb()) = (select por from tc_por));
 
 select case when ok then 'PASS' else 'FAIL' end || ' ' || label || coalesce(case when not ok then '  => '||info end,'') from res order by n;
 select count(*) filter (where ok) || ' ok / ' || count(*) filter (where not ok) || ' falhas' from res;

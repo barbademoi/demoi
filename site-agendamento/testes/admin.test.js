@@ -3158,16 +3158,61 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const p2 = await prox(); if (p2.d === p1.d) throw new Error('a próxima não andou');
         await page.waitForFunction(d => { const e = document.querySelector('.ov #agPlB'); return e && e.textContent.includes('Vence dia ' + d); }, p2.d);
         await page.keyboard.press('Escape'); await semModal();
-        // Relatório do dia: a taxa do clube aparece separada e as mensalidades vêm por forma de pagamento
+        // Relatório: a taxa do clube aparece separada e as mensalidades vêm por forma de pagamento.
+        // 047: pelo vencimento (padrão, igual ao Agenda Serviço), a mensalidade paga adiantada conta no dia em que vai vencer
         const hj = (await q('select ag_hoje()::text d'))[0].d;
-        const tot = (await q("select replace(sum(taxa_valor)::text, '.', ',') t from ag_clube_receb where data = ag_hoje()"))[0].t;
-        const cr = (await q("select replace(sum(valor)::text, '.', ',') v, replace(sum(taxa_valor)::text, '.', ',') t from ag_clube_receb where data = ag_hoje() and forma_nome = 'Cartão Crédito'"))[0];
-        await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rGo');
-        await page.fill('#rDe', hj); await page.fill('#rAte', hj); await page.click('#rGo');
-        await page.waitForSelector('#rC #rFC');
-        const kp = await page.textContent('#rC .kpis'); if (!new RegExp('clube R\\$\\s*' + tot).test(kp)) throw new Error('Taxas no topo: ' + kp);
-        const ln = await page.textContent('#rC #rFC tr:has-text("Cartão Crédito")'); if (!ln.includes(cr.v) || !ln.includes(cr.t)) throw new Error('linha do crédito: ' + ln + ' / ' + JSON.stringify(cr));
-        await espera(200); await page.screenshot({ path: OUT + 'admin-relatorio-taxa-clube.png' });
+        const vd = (await q("select c.vencimento::text d, r.id from ag_cobrancas c join ag_clube_receb r on r.id = c.receb_id where c.assinante_chave=$1 order by c.vencimento desc limit 1", [CH]))[0];
+        const relDia = async (dia) => {
+          await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rGo');
+          await page.evaluate(() => { const e = document.querySelector('#rC'); if (e) e.innerHTML = ''; });
+          await page.fill('#rDe', dia); await page.fill('#rAte', dia); await page.click('#rGo');
+          await page.waitForSelector('#rC #rFC');
+        };
+        const esp = async (dia) => (await q("select coalesce(replace(sum(x.taxa_valor)::text, '.', ','), '0,00') t, coalesce(replace((sum(x.valor) filter (where x.forma_nome = 'Cartão Crédito'))::text, '.', ','), '') cv, coalesce(replace((sum(x.taxa_valor) filter (where x.forma_nome = 'Cartão Crédito'))::text, '.', ','), '') ct, (count(*) filter (where x.id = $3))::int tem from ag_clube_receb_ref($1, $2::date, $2::date) x", [BARBEARIA, dia, vd.id]))[0];
+        if ((await q('select clube_valor_por p from ag_config where barbearia_id=$1', [BARBEARIA]))[0].p !== 'vencimento') throw new Error('a regra deveria nascer "vencimento"');
+        const ev = await esp(vd.d), eh = await esp(hj);
+        if (ev.tem !== 1 || eh.tem !== 0 || vd.d === hj) throw new Error('pelo vencimento a adiantada conta no vencimento: ' + JSON.stringify({ ev, eh, vd, hj }));
+        await relDia(vd.d);
+        let kp = await page.textContent('#rC .kpis'); if (!new RegExp('clube R\\$\\s*' + ev.t).test(kp) || !/mensalidades com vencimento no período/.test(kp)) throw new Error('Taxas no topo (vencimento): ' + kp);
+        let ln = await page.textContent('#rC #rFC tr:has-text("Cartão Crédito")'); if (!ln.includes(ev.cv) || !ln.includes(ev.ct)) throw new Error('linha do crédito no vencimento: ' + ln + ' / ' + JSON.stringify(ev));
+        if (!/Mensalidades com vencimento no período que já foram recebidas \(igual ao Agenda Serviço\)/.test(await page.textContent('#rC #rFC .hint'))) throw new Error('explicação do cartão (vencimento): ' + await page.textContent('#rC #rFC .hint'));
+        await espera(200); await page.screenshot({ path: OUT + 'admin-relatorio-clube-vencimento.png' });
+        // hoje, pelo vencimento: só a 1ª mensalidade (venceu hoje, no Pix); a do crédito não aparece
+        await relDia(hj);
+        const fcHoje = await page.textContent('#rC #rFC');
+        if (eh.cv === '' ? /Cartão Crédito/.test(fcHoje) : !fcHoje.includes(eh.cv)) throw new Error('hoje, pelo vencimento: ' + fcHoje + ' / ' + JSON.stringify(eh));
+        // Clube: o quadro diz que o recebido é o das mensalidades com vencimento no período
+        await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs');
+        await page.waitForFunction(() => /mensalidades com vencimento no período/.test(document.querySelector('#main').textContent));
+        // equipe sem Relatório, mês com horas de clube do Agenda Serviço e valor daqui: sem valor-hora nesta tela
+        const cu = await page.evaluate(() => cardUso({ parcial: true, so_horas: true, recebido: 70, previsto: 70, minutos: 60, atendimentos: 1, clientes: 1, valor_hora: 0, valor_hora_previsto: 0 }, true));
+        if (!/Valor-hora<\/div><div class="v">—<\/div><div class="s">com as horas do Agenda Serviço, fica no Relatório/.test(cu) || /lançado fora dos dias do Agenda Serviço/.test(cu) || !/O valor-hora usa as horas todas e fica no Relatório/.test(cu)) throw new Error('equipe sem Relatório, horas de lá: ' + cu);
+        const cp = await page.evaluate(() => cardUso({ parcial: true, recebido: 20, previsto: 0, minutos: 60, atendimentos: 1, clientes: 1, valor_hora: 20, valor_hora_previsto: 0 }, true));
+        if (!/lançado aqui ÷ horas daqui/.test(cp) || !/lançado fora dos dias do Agenda Serviço/.test(cp) || /fica no Relatório/.test(cp)) throw new Error('equipe sem Relatório, dias de lá: ' + cp);
+        try {
+          // Configurações › Clube: trocar para "Pelo dia do pagamento" (como era): a do crédito volta a contar hoje
+          await page.goto(HOST + '#config'); await page.waitForSelector('#gVp');
+          if (!(await page.$('#gVp [data-v="vencimento"].on')) || await page.$('#gVp [data-v="pagamento"].on')) throw new Error('a opção não veio em "Pelo vencimento"');
+          await espera(150); await page.locator('#gVp').scrollIntoViewIfNeeded(); await page.screenshot({ path: OUT + 'admin-config-valor-clube.png' });
+          await page.click('#gVp [data-v="pagamento"]'); await page.click('#gOk'); await toast(/Configurações salvas/);
+          if ((await q('select clube_valor_por p from ag_config where barbearia_id=$1', [BARBEARIA]))[0].p !== 'pagamento') throw new Error('não gravou "pagamento"');
+          const tot = (await q("select replace(sum(taxa_valor)::text, '.', ',') t from ag_clube_receb where data = ag_hoje()"))[0].t;
+          const cr = (await q("select replace(sum(valor)::text, '.', ',') v, replace(sum(taxa_valor)::text, '.', ',') t from ag_clube_receb where data = ag_hoje() and forma_nome = 'Cartão Crédito'"))[0];
+          await relDia(hj);
+          kp = await page.textContent('#rC .kpis'); if (!new RegExp('clube R\\$\\s*' + tot).test(kp) || /mensalidades com vencimento no período/.test(kp)) throw new Error('Taxas no topo (pagamento): ' + kp);
+          ln = await page.textContent('#rC #rFC tr:has-text("Cartão Crédito")'); if (!ln.includes(cr.v) || !ln.includes(cr.t)) throw new Error('linha do crédito: ' + ln + ' / ' + JSON.stringify(cr));
+          if (!/O que foi lançado em Clube › Recebimentos no período\./.test(await page.textContent('#rC #rFC .hint'))) throw new Error('explicação do cartão (pagamento): ' + await page.textContent('#rC #rFC .hint'));
+          await espera(200); await page.screenshot({ path: OUT + 'admin-relatorio-taxa-clube.png' });
+          await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs');
+          await page.waitForFunction(() => /lançado no período/.test(document.querySelector('#main').textContent) && !/mensalidades com vencimento no período/.test(document.querySelector('#main').textContent));
+          // e de volta para "Pelo vencimento"
+          await page.goto(HOST + '#config'); await page.waitForSelector('#gVp');
+          if (!(await page.$('#gVp [data-v="pagamento"].on'))) throw new Error('a opção não ficou em "Pelo dia do pagamento"');
+          await page.click('#gVp [data-v="vencimento"]'); await page.click('#gOk'); await toast(/Configurações salvas/);
+          if ((await q('select clube_valor_por p from ag_config where barbearia_id=$1', [BARBEARIA]))[0].p !== 'vencimento') throw new Error('não voltou para "vencimento"');
+        } finally {
+          await q("update ag_config set clube_valor_por = 'vencimento' where barbearia_id = $1", [BARBEARIA]);
+        }
         // Clube › Recebimentos mostra a taxa na linha
         await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs'); await page.click('#cbTabs [data-a="receb"]');
         await page.waitForSelector('#rL .it:has-text("Adiantado Painel")');

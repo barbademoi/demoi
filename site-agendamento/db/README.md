@@ -967,6 +967,19 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **Na instalação:** 2 colunas novas em `ag_clube_receb` (zero em tudo o que existe), 1 função nova (`ag_forma_taxa`, fechada para o site) e 6 trocadas. Nenhum recebimento, cobrança ou contrato muda e nenhuma mensagem é enviada.
 - **Teste:** `testes/teste_taxa_clube.sql` e um passo em `testes/admin.test.js`.
 
+## `047_valor_do_clube_pelo_vencimento.sql`: valor do clube pelo vencimento, igual ao Agenda Serviço
+
+- **O problema:** o valor do clube de um período era o que foi **pago** no período. O Agenda Serviço conta as cobranças com **vencimento** no período que já foram recebidas. Uma mensalidade de novembro paga em dezembro entrava em dezembro aqui e em novembro lá, e os dois totais não fechavam.
+- **A regra nova:** cada recebimento do clube conta no dia do vencimento da cobrança que ele pagou (`ag_cobrancas.receb_id`). Recebimento sem cobrança (lançado à mão em Clube › Recebimentos, ou de quem já saiu do clube) conta no dia em que foi lançado. A conta fica em `ag_clube_receb_ref(barbearia, de, ate)`.
+- **A escolha:** `ag_config.clube_valor_por`, em Configurações › Clube › **Valor do clube de cada mês**: `vencimento` (padrão) ou `pagamento` (como era até a 046).
+- **Onde vale:** valor do clube e valor-hora (`ag_clube_pool`, usado pelo Relatório e pela tela do Clube), a taxa das mensalidades e o quadro "mensalidades por forma de pagamento" do Relatório. Com `vencimento`, o "Recebido" do quadro Uso do clube passa a bater com o "Recebidas" do quadro Cobranças, a menos de recebimentos sem cobrança.
+- **Onde não vale:** Clube › Recebimentos continua listando pelo dia do pagamento (é o extrato do que entrou). A ficha do assinante também.
+- **Meses que vieram do Agenda Serviço:** com `vencimento`, o valor do clube do relatório de lá (`ag_imp_meses.agenda_resumo.clube_pool`) só vale para os meses anteriores à lista de assinantes (`ag_clube_base`: primeiro dia do mês da lista mais antiga, terminada e não desfeita). Do mês da lista em diante o painel conhece as mensalidades e o valor sai delas (`ag_clube_mes_do_relatorio`). Sem lista nenhuma, ou com `pagamento`, tudo fica como era.
+- **O que não muda:** nenhum dado. Cobranças, recebimentos, contratos e taxas já gravadas ficam como estão; só muda em que período cada recebimento é contado. Comissão de comanda e de produto não mudam.
+- **Equipe sem acesso ao Relatório:** quem cuida do Clube sem ver o Relatório não vê valor-hora num período que tem horas de clube vindas do Agenda Serviço e valor do clube vindo das mensalidades do painel (`so_horas` em `ag_adm_filtrar`). Dividir o valor do mês todo só pelas horas marcadas aqui daria um número errado; o valor-hora completo fica no Relatório.
+- **Na instalação:** 1 coluna nova em `ag_config` (nasce `vencimento`), 1 índice (`ag_cob_receb`), 3 funções novas fechadas para o site (`ag_clube_base`, `ag_clube_mes_do_relatorio`, `ag_clube_receb_ref`) e 5 trocadas (`ag_clube_pool`, `ag_imp_clube_periodo`, `ag_x_relatorio`, `ag_x_config_salvar`, `ag_adm_filtrar`). Nenhuma mensagem é enviada.
+- **Teste:** `testes/teste_valor_clube.sql` e o passo da mensalidade adiantada em `testes/admin.test.js` (troca a opção pelo painel e confere o Relatório nas duas contas). `testes/teste_taxa_clube.sql` roda com `pagamento`, porque confere a taxa no dia em que o dinheiro entrou.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila
