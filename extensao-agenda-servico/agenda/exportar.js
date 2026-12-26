@@ -200,7 +200,7 @@
   }
 
   /** As listas do clube (contratos, cobranças por mês e o detalhe de quem pagou) → o bloco "clube" do arquivo. */
-  function clubeDe(contratos, cobrancas, detalhes, meses) {
+  function clubeDe(contratos, cobrancas, detalhes, meses, soCobrancas) {
     const brutos = cobrancas.map((c) => String(c.valor == null ? '' : c.valor).trim()).filter(Boolean)
     const inteiros = brutos.length > 0 && brutos.every((v) => /^\d+$/.test(v))
     const ordenados = brutos.map(Number).filter(Number.isFinite).sort((x, y) => x - y)
@@ -211,6 +211,9 @@
     const vistos = new Set()
     return {
       lido: true, meses, valores_em: centavos ? 'centavos' : 'reais',
+      // só as cobranças (recebidas, vencidas e a receber): a lista de contratos não foi lida, então quem está
+      // ativo lá sem cobrança no período não vai para o arquivo
+      so_cobrancas: !!soCobrancas,
       contratos: contratos.map((c) => ({
         id: String(c.id_venda_assinatura_pacote || ''), nome: limpo(c.nome_cliente), telefone: limpo(c.telefone),
         ativo: sim(c.status) && !sim(c.excluido), desde: dataDe(c.data_cadastro), plano: limpo(c.nome_plano),
@@ -225,6 +228,7 @@
           id, contrato: String(c.id_venda_assinatura_pacote || ''), nome: limpo(c.nome_cliente), telefone: limpo(c.telefone),
           plano: limpo(c.nome_assinatura), vencimento: dataDe(c.data_vencimento), dia: Math.round(numero(c.dia_vencimento)) || null,
           valor: reais(c.valor), pago: sim(c.pago), excluida: sim(c.excluido), contrato_ativo: sim(c.status),
+          vencida: c.vencido == null ? null : sim(c.vencido),               // a marca "vencido" da tela de lá, quando vem
           recusada: sim(c.recusada) || /recusad/i.test(String(c.status_pagamento || '')),
           situacao: limpo(c.status_pagamento).slice(0, 40),
           online: sim(c.forma_pagamento),                                   // 1 = cobrado pelo Agenda Serviço; 0 = baixa na barbearia
@@ -234,6 +238,33 @@
         }
       }).filter(Boolean),
     }
+  }
+
+  /**
+   * As cobranças do clube mês a mês (pelo vencimento), contadas como a tela "Assinatura" de lá conta: todas as linhas
+   * da lista, separadas em recebidas, vencidas e a receber. Só números: serve para o dono conferir com a tela de lá.
+   */
+  function clubeResumoDe(cobrancas, hoje) {
+    const porMes = new Map()
+    const r2 = (v) => Math.round(v * 100) / 100
+    for (const c of Array.isArray(cobrancas) ? cobrancas : []) {
+      const mes = String((c && c.vencimento) || '').slice(0, 7)
+      if (!/^\d{4}-\d{2}$/.test(mes)) continue
+      let m = porMes.get(mes)
+      if (!m) {
+        m = { mes, total: 0, valor: 0, recebidas: 0, valor_recebido: 0, a_receber: 0, valor_a_receber: 0, vencidas: 0, valor_vencido: 0,
+          excluidas: 0, excluidas_recebidas: 0, valor_excluidas_recebido: 0 }
+        porMes.set(mes, m)
+      }
+      const v = Number(c.valor) || 0
+      m.total++; m.valor += v
+      if (c.pago) { m.recebidas++; m.valor_recebido += v }
+      else if (c.vencida === true || (c.vencida == null && hoje && c.vencimento < hoje)) { m.vencidas++; m.valor_vencido += v }
+      else { m.a_receber++; m.valor_a_receber += v }
+      if (c.excluida) { m.excluidas++; if (c.pago) { m.excluidas_recebidas++; m.valor_excluidas_recebido += v } }
+    }
+    return [...porMes.values()].sort((x, y) => (x.mes < y.mes ? -1 : 1)).map((m) => ({ ...m, valor: r2(m.valor), valor_recebido: r2(m.valor_recebido),
+      valor_a_receber: r2(m.valor_a_receber), valor_vencido: r2(m.valor_vencido), valor_excluidas_recebido: r2(m.valor_excluidas_recebido) }))
   }
 
   /** O cadastro de produtos do painel de lá → o bloco "produtos" do arquivo. */
@@ -335,6 +366,7 @@
       clube_contratos: (clube.contratos || []).length, clube_cobrancas: (clube.cobrancas || []).length,
       clube_pagas: (clube.cobrancas || []).filter((c) => c.pago && !c.excluida).length,
       clube_valor_pago: Math.round((clube.cobrancas || []).reduce((s, c) => s + (c.pago && !c.excluida ? c.valor : 0), 0) * 100) / 100,
+      clube_so_cobrancas: !!clube.so_cobrancas, clube_meses: clubeResumoDe(clube.cobrancas || [], tudo.hoje),
       produtos: produtos ? produtos.length : 0,
       profissionais: [...new Set([...agendamentos, ...comandas].map((a) => a.profissional))].sort(),
     })
@@ -566,14 +598,21 @@
           await esperar(120)
         }
 
-        // o clube: contratos, cobranças de cada mês do período e o dia em que cada uma foi paga
+        // o clube: as cobranças de cada mês do período (recebidas, vencidas e a receber) e o dia em que cada uma foi
+        // paga. A lista de contratos só é lida se o dono pedir: ela traz quem está ativo lá sem cobrança cadastrada.
         if (!opts || opts.clube !== false) {
           try {
             checar()
-            await status('Lendo o clube (contratos e cobranças)…', 'muted', { rodando: true, feito: 0, total: 1 })
+            const lerContratos = !!(opts && opts.contratos === true)
+            await status(lerContratos ? 'Lendo o clube (contratos e cobranças)…' : 'Lendo o clube (cobranças recebidas, vencidas e a receber)…',
+              'muted', { rodando: true, feito: 0, total: 1 })
             const meses = mesesEntre(de < agora.dia ? de : agora.dia, agora.dia, 6)
-            const jc = await pedir('contratos')
-            if (!semErro(jc) || !Array.isArray(jc.data)) throw new Error('a lista de contratos não veio')
+            let contratos = []
+            if (lerContratos) {
+              const jc = await pedir('contratos')
+              if (!semErro(jc) || !Array.isArray(jc.data)) throw new Error('a lista de contratos não veio')
+              contratos = jc.data.filter((x) => x && typeof x === 'object')
+            }
             const cobr = []
             for (const mes of meses) {
               checar()
@@ -584,7 +623,7 @@
             }
             // o dia do pagamento só aparece na ficha de cada contrato: lê a de quem tem cobrança paga
             const detalhes = new Map()
-            const tipoDe = new Map(jc.data.map((x) => [String(x.id_venda_assinatura_pacote), String(x.tipo == null ? '1' : x.tipo)]))
+            const tipoDe = new Map([...cobr, ...contratos].map((x) => [String(x.id_venda_assinatura_pacote), String(x.tipo == null ? '1' : x.tipo)]))
             const comPaga = [...new Set(cobr.filter((x) => String(x.pago) === '1').map((x) => String(x.id_venda_assinatura_pacote)))].filter(Boolean)
             let falhasDet = 0
             for (let i = 0; i < comPaga.length && falhasDet < 5; i++) {
@@ -600,7 +639,7 @@
               } catch { falhasDet++ }
               await esperar(120)
             }
-            clube = clubeDe(jc.data.filter((x) => x && typeof x === 'object'), cobr, detalhes, meses)
+            clube = clubeDe(contratos, cobr, detalhes, meses, !lerContratos)
             clube.sem_dia_do_pagamento = clube.cobrancas.filter((x) => x.pago && !x.pago_em).length
           } catch (e) {
             if (e && e.codigo === 'conexao_duplicada') throw e
@@ -669,8 +708,16 @@
       linhas.push(`${r.comandas} comanda(s) finalizada(s), ${brl(r.comandas_valor)} em serviços e produtos.`)
       if (r.comandas_nao_lidas) linhas.push(`ATENÇÃO: ${r.comandas_nao_lidas} comanda(s) finalizada(s) ficaram sem os valores lidos. Leia de novo.`)
       if (r.nao_finalizados) linhas.push(`${r.nao_finalizados} horário(s) que já passaram continuam em aberto no Agenda Serviço (não foram finalizados lá).`)
-      if (clube.lido) linhas.push(`Clube: ${r.clube_contratos} contrato(s), ${r.clube_pagas} mensalidade(s) paga(s) no período (${brl(r.clube_valor_pago)}).`)
-      else if (clube.lido === false) linhas.push(`ATENÇÃO: não consegui ler o clube${clube.erro ? ' (' + clube.erro + ')' : ''}. Leia de novo.`)
+      if (clube.lido) {
+        // os mesmos quatro números da tela "Assinatura" de lá, mês a mês, para conferir
+        for (const m of r.clube_meses) {
+          linhas.push(`Clube ${m.mes.slice(5)}/${m.mes.slice(0, 4)}: ${m.total} cobrança(s) (${brl(m.valor)}) · ${m.recebidas} recebida(s) (${brl(m.valor_recebido)}) · `
+            + `${m.a_receber} a receber (${brl(m.valor_a_receber)}) · ${m.vencidas} vencida(s) (${brl(m.valor_vencido)}).`)
+          if (m.excluidas) linhas.push(`  Dessas, ${m.excluidas} de contrato excluído lá (${m.excluidas_recebidas} recebida(s), ${brl(m.valor_excluidas_recebido)}).`)
+        }
+        linhas.push(clube.so_cobrancas ? 'Clube lido só pelas cobranças: quem está ativo lá sem cobrança no período não vai para o arquivo.'
+          : `Clube: ${r.clube_contratos} contrato(s) lido(s), com ou sem cobrança.`)
+      } else if (clube.lido === false) linhas.push(`ATENÇÃO: não consegui ler o clube${clube.erro ? ' (' + clube.erro + ')' : ''}. Leia de novo.`)
       if (clube.lido && clube.sem_dia_do_pagamento) linhas.push(`${clube.sem_dia_do_pagamento} mensalidade(s) paga(s) vieram sem o dia do pagamento: entram com o dia do vencimento.`)
       if (produtos) linhas.push(`Produtos: ${r.produtos} no cadastro.`)
     }
@@ -687,7 +734,7 @@
   }
 
   const api = { exportar, rodando: () => !!globalThis.__bmExpRodando, extrairDoDia, servicosDoTexto, montarArquivo, listaDeDias,
-    comandaDe, clubeDe, produtosDe, mesesEntre, nomeDoArquivo, ENDERECOS, semCobranca, semCobrancaDe }
+    comandaDe, clubeDe, clubeResumoDe, produtosDe, mesesEntre, nomeDoArquivo, ENDERECOS, semCobranca, semCobrancaDe }
   globalThis.BMExportaAgenda = api
   if (typeof module !== 'undefined') module.exports = api
 })()

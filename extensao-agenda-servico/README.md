@@ -331,3 +331,21 @@ nada e não muda nada lá.
 
 No painel novo, cada um desses vira **Cortesia** (Clube › Contratos) ou entra em **Outros telefones**
 na ficha do titular. A lista tem nome e telefone de clientes: fica só no computador do dono.
+
+## Clube só pelas cobranças (1.13.0)
+
+O "Ler tudo" passou a ler o clube **só pelas cobranças** dos meses do período: as recebidas, as
+vencidas e as a receber, que é a mesma lista da tela **Assinatura** de lá. A lista de contratos não
+é mais lida: ela trazia quem está ativo lá sem cobrança cadastrada (filhos e adicionais cobrados
+junto com outro titular), e essas pessoas viravam contrato normal no painel novo.
+
+- Quem tem cobrança no período vai para o arquivo com nome, telefone, plano, valor e vencimento da
+  própria cobrança. Quem não tem cobrança não vai, e nada muda para ele no painel novo.
+- No fim da leitura aparece, mês a mês, o mesmo que a tela Assinatura mostra: total, recebidas, a
+  receber e vencidas, com os valores. Serve para conferir com a tela de lá antes de levar ao painel.
+- A caixa **Ler também a lista de contratos** continua na tela, desligada. Ligada, a leitura volta a
+  ser como na 1.11.0.
+- Sem a lista de contratos são 4 endereços de leitura em vez de 5. A lista `ENDERECOS` não mudou.
+
+A tela **Assinantes sem cobrança (clube)** continua lendo os contratos, porque é para isso que ela
+serve.

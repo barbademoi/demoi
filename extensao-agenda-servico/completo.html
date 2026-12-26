@@ -38,7 +38,7 @@
     <a class="voltar" href="popup.html">← Voltar</a>
     <h1>Ler tudo do Agenda Serviço</h1>
     <p class="sub">Lê a agenda dia por dia e baixa um arquivo só, com as <b>comandas já finalizadas</b> (serviços, produtos,
-      valores e forma de pagamento), os <b>horários marcados</b> para os próximos dias, o <b>clube</b> (contratos e quem pagou)
+      valores e forma de pagamento), os <b>horários marcados</b> para os próximos dias, o <b>clube</b> (as cobranças recebidas, vencidas e a receber)
       e o <b>cadastro de produtos</b>. <b>Só lê:</b> não marca, não bloqueia, não edita e não exclui nada.</p>
     <div id="aba" class="msg muted">Procurando a aba do painel…</div>
 
@@ -51,7 +51,9 @@
       <label class="caixa"><input id="lerServicos" type="checkbox" checked />
         <span>Ler os serviços de quem marcou mais de um (abre o agendamento só para ler e fecha)</span></label>
       <label class="caixa"><input id="lerClube" type="checkbox" checked />
-        <span>Ler o clube: contratos e mensalidades pagas nos meses do período</span></label>
+        <span>Ler o clube: as cobranças dos meses do período (recebidas, vencidas e a receber)</span></label>
+      <label class="caixa"><input id="lerContratos" type="checkbox" />
+        <span>Ler também a lista de contratos (traz quem está ativo lá sem cobrança cadastrada)</span></label>
       <label class="caixa"><input id="lerProdutos" type="checkbox" checked />
         <span>Ler o cadastro de produtos</span></label>
       <button class="prim" id="exportar" type="button">Ler tudo</button>

@@ -2161,6 +2161,55 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
                 const d = await page.evaluate(() => trzPassos(TRZ.arq, true).filter(x => x.k !== 'fut').map(x => { const o = x.d(); return [o.parte, o.encerrar, o.atualizar]; }));
                 if (d.some(x => x[1] === true || x[2] === true)) throw new Error('mandaria encerrar ou atualizar sem pedir: ' + JSON.stringify(d));
               });
+              // extensão 1.13.0: o clube vem só pelas cobranças (recebidas, vencidas e a receber), sem a lista de contratos
+              const SF = ['35999990671', '35999990672', '35999990673', '35999990674'], SCH = SF.map(f => f.slice(0, 2) + f.slice(-8));
+              const cobr = (id, i, nome, valor, x) => Object.assign({ id, contrato: 'S' + id, nome, telefone: '(35) 99999-0' + SF[i].slice(-3), plano: PLANO.toUpperCase(), vencimento: ON3,
+                dia: +ON3.slice(8), valor, pago: false, excluida: false, contrato_ativo: true, vencida: false, recusada: false, online: false, pago_em: null, pix: false }, x);
+              const soCobrancas = () => completo({ clube: { lido: true, so_cobrancas: true, meses: [ON3.slice(0, 7)], valores_em: 'reais', sem_dia_do_pagamento: 0, contratos: [], cobrancas: [
+                cobr('SC1', 0, 'Só Cobrança Um', 79.9, { pago: true, pago_em: ON3 }),                                       // recebida: contrato novo + pagamento
+                cobr('SC2', 3, 'Só Cobrança Dois', 89.9, { vencida: true }),                                                  // vencida: contrato novo, sem pagamento
+                cobr('SC3', 1, 'Só Cobrança Saiu', 129.9, { pago: true, pago_em: ON3, excluida: true, contrato_ativo: false }), // recebida de contrato excluído lá: só o pagamento
+                cobr('SC4', 2, 'Só Cobrança Fora', 50, { excluida: true, contrato_ativo: false })] } });                       // em aberto de contrato excluído lá: não entra
+              try {
+                await passo('ler tudo: clube só pelas cobranças (sem a lista de contratos) monta o assinante pela cobrança e mostra os totais do mês de lá', async () => {
+                  await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-so-cobrancas.json', mimeType: 'application/json', buffer: soCobrancas() });
+                  await page.waitForSelector('#trzClube');
+                  const t = await page.evaluate(() => ({ n: TRZ.arq.tudo.pessoas.length, so: TRZ.arq.tudo.soCob, exc: TRZ.arq.tudo.clubeExcPagas, meses: TRZ.arq.tudo.clubeMeses,
+                    at: TRZ.arq.tudo.pessoas.map(p => [p.nome, p.ativo, p.plano !== '', p.cobrancas.length]), c: TRZ.prev.tudo.clube }));
+                  if (t.n !== 3 || !t.so || t.exc !== 1 || JSON.stringify(t.at) !== JSON.stringify([['Só Cobrança Um', true, true, 1], ['Só Cobrança Dois', true, true, 1], ['Só Cobrança Saiu', false, true, 1]]))
+                    throw new Error('pessoas do arquivo: ' + JSON.stringify(t));
+                  const m = t.meses[0] || {}, r2 = v => Math.round(v * 100) / 100;
+                  if (t.meses.length !== 1 || m.mes !== ON3.slice(0, 7) || m.total !== 4 || r2(m.valor) !== 349.7 || m.rec !== 2 || r2(m.vRec) !== 209.8 || m.aRec !== 1 || r2(m.vARec) !== 50 || m.venc !== 1 || r2(m.vVenc) !== 89.9)
+                    throw new Error('totais do mês: ' + JSON.stringify(t.meses));
+                  if (t.c.novos !== 2 || t.c.baixas !== 2 || t.c.valor_centavos !== 20980 || t.c.baixas_sairam !== 1 || t.c.inativos !== 1 || t.c.sairam) throw new Error('prévia do clube: ' + JSON.stringify(t.c));
+                  const x = (await page.textContent('#trzClube')).replace(/\s/g, ' ');
+                  if (!/O clube veio só pelas cobranças de lá/.test(await page.textContent('#trzSoCob'))) throw new Error('sem o aviso de só cobranças');
+                  if (!x.includes(ON3.slice(5, 7) + '/' + ON3.slice(0, 4) + ' no Agenda Serviço: 4 cobranças (R$ 349,70) · 2 recebidas (R$ 209,80) · 1 a receber (R$ 50,00) · 1 vencida (R$ 89,90)')) throw new Error('linha do mês: ' + x);
+                  if (!/1mensalidade recebida é de contrato excluído lá: entra o pagamento/.test(x) || !/1mensalidade paga por quem já saiu do clube/.test(x)) throw new Error('linhas do clube: ' + x);
+                  const kc = await page.$$eval('#trzClube .kpi .v', e => e.map(v => v.textContent).join('|')); if (kc !== '2|2|0') throw new Error('números do clube: ' + kc);
+                  if (!/clube: 3 pessoas/.test(await page.textContent('#trzArq'))) throw new Error('arquivo: ' + await page.textContent('#trzArq'));
+                  if (await page.$('#trzEnc')) throw new Error('ofereceu encerrar sem ninguém ter saído');
+                  if ((await q("select count(*)::int n from ag_assinantes where telefone_chave = any($1)", [SCH]))[0].n) throw new Error('a prévia gravou');
+                  await page.screenshot({ path: OUT + 'painel-trazer-so-cobrancas.png', fullPage: true });
+                });
+                await passo('ler tudo: clube só pelas cobranças entra (2 contratos e 2 pagamentos) e o desfazer tira tudo', async () => {
+                  await page.click('#trzOk'); await page.waitForSelector('.ov'); await confirma(0); await toast(/está tudo no painel/); await page.waitForSelector('#trzFim');
+                  const s = await q("select s.telefone_chave ch, s.status, s.valor::float v, s.importado, s.plano_id is not null pl, (select count(*)::int from ag_cobrancas c where c.assinante_chave = s.telefone_chave and c.status = 'paga') pagas from ag_assinantes s where s.telefone_chave = any($1) order by 1", [SCH]);
+                  if (JSON.stringify(s) !== JSON.stringify([{ ch: SCH[0], status: 'ativo', v: 79.9, importado: true, pl: true, pagas: 1 }, { ch: SCH[3], status: 'ativo', v: 89.9, importado: true, pl: true, pagas: 0 }]))
+                    throw new Error('contratos no banco: ' + JSON.stringify(s));
+                  const r = await q("select as_id, valor::float v, assinante_chave is not null com from ag_clube_receb where as_id in ('SC1', 'SC2', 'SC3', 'SC4') order by as_id");
+                  if (JSON.stringify(r) !== JSON.stringify([{ as_id: 'SC1', v: 79.9, com: true }, { as_id: 'SC3', v: 129.9, com: false }])) throw new Error('pagamentos no banco: ' + JSON.stringify(r));
+                  const a = await quieto(); if (a.wa || a.painel) throw new Error('trazer avisou alguém: ' + JSON.stringify(a));
+                  await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzLotes [data-lz]'); await page.click('#trzLotes [data-lz]'); await page.waitForSelector('.ov');
+                  await confirma(0); await toast(/Tirei/);
+                  const b = await q("select (select count(*)::int from ag_assinantes where telefone_chave = any($1)) s, (select count(*)::int from ag_clube_receb where as_id in ('SC1', 'SC2', 'SC3', 'SC4')) r, (select count(*)::int from ag_cobrancas where assinante_chave = any($1)) c", [SCH]);
+                  if (b[0].s || b[0].r || b[0].c) throw new Error('o desfazer deixou coisa: ' + JSON.stringify(b[0]));
+                });
+              } finally {
+                await q("delete from ag_cobrancas where assinante_chave = any($1)", [SCH]);
+                await q("delete from ag_clube_receb where assinante_chave = any($1) or as_id in ('SC1', 'SC2', 'SC3', 'SC4')", [SCH]);
+                await q("delete from ag_assinantes where telefone_chave = any($1)", [SCH]); await q("delete from ag_clientes where chave = any($1)", [SCH]);
+              }
             } finally {
               await q("delete from ag_cobrancas where assinante_chave = any($1)", [CCH]); await q("delete from ag_clube_receb where assinante_chave = any($1)", [CCH]);
               await q("delete from ag_assinantes where telefone_chave = any($1)", [CCH]);

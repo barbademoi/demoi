@@ -59,6 +59,18 @@ Este é o ponto central e o mais importante pro sistema novo.
   **vencimento** no período que já foram pagas. Uma mensalidade de novembro paga
   em dezembro conta em novembro. O sistema novo faz a mesma conta desde a
   migração 047 (opção em Configurações › Clube).
+- "Horas de clube atendidas", lá, usam o **tempo padrão de cada serviço do clube**, o
+  mesmo para todos os barbeiros (o tempo próprio de um barbeiro não muda a conta).
+  Conferido em dezembro/2026 (o total bate ao minuto) e na divisão por barbeiro de
+  setembro a novembro. O sistema novo hoje soma o tempo de cada barbeiro, e por
+  isso mostra mais horas para quem tem tempo maior cadastrado.
+- No relatório de lá, a comanda em que o cliente paga a mensalidade na barbearia
+  traz uma linha "assinatura" sem nome de serviço. Não é atendimento: não conta
+  hora. Na importação do relatório (032) essas linhas entraram como "Serviço do
+  clube" de 30 min.
+- Os quatro números da tela Assinatura (total, recebidos, a receber, vencidos) contam
+  **todas** as linhas da lista do mês, inclusive as de contrato já excluído lá. A
+  extensão 1.13.0 mostra esses números no fim da leitura, para conferir.
 - Cada barbeiro recebe `valor_hora × horas de clube que ele atendeu`. Quem atende
   mais clube, leva uma fatia maior. Sobre essa fatia incide a comissão de 50%.
 - Por isso, na agenda, os serviços de clube aparecem **R$ 0,00** no atendimento:

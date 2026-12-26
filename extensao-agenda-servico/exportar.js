@@ -115,7 +115,9 @@ $('exportar').addEventListener('click', async () => {
       target: { tabId: aba.id },
       func: (o) => globalThis.BMExportaAgenda.exportar(o),
       args: [{ de, ate, lerServicos: $('lerServicos').checked, completo: COMPLETO,
-        clube: COMPLETO ? $('lerClube').checked : false, produtos: COMPLETO ? $('lerProdutos').checked : false }],
+        clube: COMPLETO ? $('lerClube').checked : false, produtos: COMPLETO ? $('lerProdutos').checked : false,
+        // a lista de contratos só é lida se o dono marcar: sem ela, o clube vem só pelas cobranças
+        contratos: COMPLETO ? !!($('lerClube').checked && $('lerContratos') && $('lerContratos').checked) : false }],
     })
     if (r?.result && !r.result.ok && r.result.motivo && !/parado|conexão duplicada/.test(r.result.motivo)) {
       const { agExpStatus } = await chrome.storage.local.get('agExpStatus')

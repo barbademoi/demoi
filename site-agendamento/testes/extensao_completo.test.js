@@ -20,6 +20,7 @@ const P2 = mais(hoje, -2), P1 = mais(hoje, -1), F1 = mais(hoje, 1), F2 = mais(ho
 const ultimoDia = (mes) => { const [a, m] = mes.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
 const MES_DE = P2.slice(0, 7), MES_HOJE = hoje.slice(0, 7);
 const MESES = MES_DE === MES_HOJE ? [MES_HOJE] : [MES_DE, MES_HOJE];
+const LINHA_MES = `Clube ${MES_HOJE.slice(5)}/${MES_HOJE.slice(0, 4)}: 5 cobrança(s) (R$ 454,50) · 3 recebida(s) (R$ 289,70) · 1 a receber (R$ 79,90) · 1 vencida(s) (R$ 84,90).`;
 
 const DADOS = {
   [P2]: [
@@ -239,7 +240,7 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
     const catalogo = ['-CORTE DE CABELO', 'SOBRANCELHA', 'CABELO CLUBE', '-BARBA', 'CABELO + BARBA CLUBE'];
     let { ctx, page, erros, pedidos, juntos } = await novaPagina(browser, { agTesteServicos: catalogo });
     const baixou = page.waitForEvent('download', { timeout: 150000 });
-    const r = await page.evaluate((o) => globalThis.BMExportaAgenda.exportar(o), { de: P2, ate: F2, completo: true });
+    const r = await page.evaluate((o) => globalThis.BMExportaAgenda.exportar(o), { de: P2, ate: F2, completo: true, contratos: true });
     const dl = await baixou;
     const arq = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     const g = await estado(page);
@@ -300,11 +301,41 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
       && g.cliques.length === 1 && g.cliques[0].reg === '7102' && g.cliques[0].acao === 'agendado', { cliques: g.cliques, perigo: g.perigo });
     chk('no fim: aba liberada, agenda de volta no dia em que estava e aviso do que faltou', !g.rodando && g.dia === hoje && g.st && g.st.pronto && g.st.classe === 'err'
       && /7 comanda\(s\) finalizada\(s\), R\$ 118,50/.test(g.st.texto) && /2 comanda\(s\) finalizada\(s\) ficaram sem os valores/.test(g.st.texto)
-      && /Clube: 4 contrato\(s\), 2 mensalidade\(s\) paga\(s\) no período \(R\$ 209,80\)/.test(g.st.texto) && /Produtos: 2/.test(g.st.texto)
+      && /Clube: 4 contrato\(s\) lido\(s\), com ou sem cobrança/.test(g.st.texto) && !/Clube lido só pelas cobranças/.test(g.st.texto) && /Produtos: 2/.test(g.st.texto)
       && /1 horário\(s\) que já passaram continuam em aberto/.test(g.st.texto), g.st);
+    chk('clube: totais do mês como a tela Assinatura de lá (todas as linhas: recebidas, a receber e vencidas)',
+      JSON.stringify(arq.resumo.clube_meses) === JSON.stringify([{ mes: MES_HOJE, total: 5, valor: 454.5, recebidas: 3, valor_recebido: 289.7, a_receber: 1, valor_a_receber: 79.9,
+        vencidas: 1, valor_vencido: 84.9, excluidas: 1, excluidas_recebidas: 1, valor_excluidas_recebido: 79.9 }])
+      && arq.clube.so_cobrancas === false && arq.resumo.clube_so_cobrancas === false && g.st.texto.includes(LINHA_MES)
+      && g.st.texto.includes('Dessas, 1 de contrato excluído lá (1 recebida(s), R$ 79,90).'), { meses: arq.resumo.clube_meses, texto: g.st.texto });
     chk('resumo por dia traz as finalizadas', JSON.stringify(g.st.dias.map((d) => [d.dia, d.comandas || 0, d.agendamentos, !!d.fechado]))
       === JSON.stringify([[P2, 6, 0, false], [P1, 1, 0, false], [hoje, 0, 0, true], [F1, 0, 2, false], [F2, 0, 0, true]]), g.st.dias);
     chk('nenhum erro na página', erros.length === 0, erros);
+    await ctx.close();
+
+    // ---------------------------------------------------------------- 1b. clube só pelas cobranças (o padrão): não pede a lista de contratos
+    ({ ctx, page, erros, pedidos, juntos } = await novaPagina(browser, {}));
+    const r1b = await page.evaluate((o) => globalThis.BMExportaAgenda.exportar(o), { de: P1, ate: P1, completo: true, produtos: false, baixar: false });
+    const a1b = await page.evaluate(() => window.__guardado.agExpResultado);
+    const g1b = await estado(page);
+    const t1b = pedidos.map((p) => p.tipo);
+    const MESES1B = P1.slice(0, 7) === MES_HOJE ? [MES_HOJE] : [P1.slice(0, 7), MES_HOJE];
+    const cb1 = (id) => ((a1b && a1b.clube && a1b.clube.cobrancas) || []).find((c) => c.id === id) || {};
+    chk('clube só pelas cobranças: não pede a lista de contratos e o arquivo sai marcado', r1b.ok && !t1b.includes('contratos') && !t1b.includes('FORA')
+      && t1b.filter((x) => x === 'cobrancas').length === MESES1B.length && a1b.clube.lido === true && a1b.clube.so_cobrancas === true && a1b.clube.contratos.length === 0
+      && a1b.resumo.clube_so_cobrancas === true && a1b.resumo.clube_contratos === 0 && a1b.completo === true, { r1b, t1b, clube: a1b && a1b.clube });
+    chk('clube só pelas cobranças: nome, telefone, plano, valor, vencimento e situação vêm da própria cobrança', a1b.clube.cobrancas.length === 5
+      && cb1('14001').nome === 'Pedro Teste' && cb1('14001').telefone === '(11)90000-0933' && cb1('14001').plano === 'Cabelo (ILIMITADO)' && cb1('14001').valor === 79.9
+      && cb1('14001').vencimento === MES_HOJE + '-10' && cb1('14001').pago === true && cb1('14001').contrato_ativo === true && cb1('14001').vencida === false
+      && cb1('14003').contrato_ativo === false && cb1('14003').vencida === true && cb1('14004').pago === false && cb1('14004').vencida === false
+      && cb1('14005').excluida === true && cb1('14005').pago === true, a1b.clube.cobrancas);
+    chk('clube só pelas cobranças: o dia do pagamento continua vindo da ficha de quem pagou (o tipo vem da cobrança)',
+      JSON.stringify(pedidos.filter((p) => p.tipo === 'detalhe').map((p) => [p.campos.id_venda_assinatura_pacote, p.campos.tipo])) === '[["1601","1"],["1602","1"],["1604","1"]]'
+      && cb1('14001').pago_em === MES_HOJE + '-08' && cb1('14001').pix === true && a1b.clube.sem_dia_do_pagamento === 2, { pedidos: t1b, c: cb1('14001') });
+    chk('clube só pelas cobranças: o resumo mostra os totais do mês e avisa que quem não tem cobrança não vai', g1b.st.texto.includes(LINHA_MES)
+      && /Clube lido só pelas cobranças: quem está ativo lá sem cobrança no período não vai para o arquivo/.test(g1b.st.texto) && !/contrato\(s\) lido/.test(g1b.st.texto)
+      && JSON.stringify(a1b.resumo.clube_meses.map((m) => [m.mes, m.total, m.recebidas, m.a_receber, m.vencidas])) === JSON.stringify([[MES_HOJE, 5, 3, 1, 1]])
+      && juntos() === 1 && pedidos.every((p) => p.xrw === 'XMLHttpRequest') && erros.length === 0, { texto: g1b.st.texto, meses: a1b.resumo.clube_meses, erros });
     await ctx.close();
 
     // ---------------------------------------------------------------- 2. sem clube e sem produtos; só o passado
@@ -369,6 +400,10 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
         meses: [X.mesesEntre('2029-11-20', '2030-02-03', 6), X.mesesEntre('2030-02-03', '2030-02-28', 6), X.mesesEntre('2029-01-01', '2030-02-03', 6)],
         reais: X.clubeDe([], [{ id_cobrancas_assinatura_pacote: '1', valor: '79.90', pago: '1' }, { id_cobrancas_assinatura_pacote: '2', valor: '130', pago: '0' },
           { id_cobrancas_assinatura_pacote: '2', valor: '130', pago: '0' }], new Map(), ['2030-02']),
+        resumo: X.clubeResumoDe([{ vencimento: '2030-05-10', valor: 80, pago: true }, { vencimento: '2030-05-20', valor: 100, pago: false },
+          { vencimento: '2030-05-05', valor: 50.1, pago: false, vencida: null }, { vencimento: '2030-06-01', valor: 70, pago: false, vencida: true },
+          { vencimento: '', valor: 9, pago: true }, { vencimento: '2030-05-02', valor: 30.2, pago: false, excluida: true, vencida: false }, null], '2030-05-15'),
+        resumoVazio: [X.clubeResumoDe(null, '2030-05-15'), X.clubeResumoDe([], '')],
         ruim: [X.comandaDe(null), X.comandaDe({ servicos: 'x' }), X.comandaDe({ error: true })],
         solta: X.comandaDe({ cliente: ' A  B ', servicos: [null, { nome: ' - BARBA ', valor_realizado: '38,5' }, { nome: '', valor_realizado: 9 }], total: [{ nome: 'Pix', valor: '0.00' }, { valor: 3 }], valorTotal: 'x' }),
         enderecos: Object.values(X.ENDERECOS).map((e) => e.m + ' ' + e.p),
@@ -378,6 +413,10 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
       && JSON.stringify(puro.meses[1]) === '["2030-02"]' && puro.meses[2].length === 6 && puro.meses[2][5] === '2030-02' && puro.meses[2][0] === '2029-09', puro.meses);
     chk('valores do clube já em reais ficam como vieram; cobrança repetida entra uma vez', puro.reais.valores_em === 'reais' && puro.reais.cobrancas.length === 2
       && puro.reais.cobrancas[0].valor === 79.9 && puro.reais.cobrancas[1].valor === 130, puro.reais);
+    chk('totais do clube por mês: usa a marca "vencido" de lá e, sem ela, a data; linha sem vencimento fica de fora', JSON.stringify(puro.resumo) === JSON.stringify([
+      { mes: '2030-05', total: 4, valor: 260.3, recebidas: 1, valor_recebido: 80, a_receber: 2, valor_a_receber: 130.2, vencidas: 1, valor_vencido: 50.1, excluidas: 1, excluidas_recebidas: 0, valor_excluidas_recebido: 0 },
+      { mes: '2030-06', total: 1, valor: 70, recebidas: 0, valor_recebido: 0, a_receber: 0, valor_a_receber: 0, vencidas: 1, valor_vencido: 70, excluidas: 0, excluidas_recebidas: 0, valor_excluidas_recebido: 0 }])
+      && JSON.stringify(puro.resumoVazio) === '[[],[]]', puro.resumo);
     chk('resposta de comanda fora do formato é recusada; campos soltos são limpos', puro.ruim.every((x) => x === null) && puro.solta.cliente === 'A B'
       && JSON.stringify(puro.solta.servicos) === '[{"nome":"BARBA","valor":38.5,"desconto":0}]' && puro.solta.pagamentos.length === 0 && puro.solta.total === 0, puro);
     chk('a lista de endereços é só a de leitura (5), nenhum de gravar', puro.enderecos.length === 5 && JSON.stringify(puro.enderecos.slice().sort()) === JSON.stringify(Object.keys(LISTA).sort())

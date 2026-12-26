@@ -6198,8 +6198,18 @@ function trzTudo(j){
   arr(cl.contratos).forEach(c=>{ const p=pessoa(c.telefone,c.nome), at=!!c.ativo; if(c.id!=null) porCt[String(c.id)]=p;
     if(!p._c||(at&&!p.ativo)){ p._c=true; p.nome=tx(c.nome,120)||p.nome; p.plano=tx(c.plano,80); p.desde=trzDiaOk(c.desde)?c.desde:null; p.cartao=!!c.cartao; }
     p.ativo=p.ativo||at; });
-  arr(cl.cobrancas).forEach(c=>{ if(c.excluida) return; const p=(c.contrato!=null&&porCt[String(c.contrato)])||pessoa(c.telefone,c.nome);
-    if(!p._c){ if(!p.plano) p.plano=tx(c.plano,80); if(c.contrato_ativo) p.ativo=true; }
+  // os totais de cada mês como a tela Assinatura de lá mostra (todas as linhas da lista), para o dono conferir
+  const cMes=Object.create(null); let excPagas=0;
+  arr(cl.cobrancas).forEach(c=>{ const m=String(c.vencimento||'').slice(0,7); if(!/^\d{4}-\d{2}$/.test(m)) return;
+    const o=cMes[m]||(cMes[m]={mes:m,total:0,valor:0,rec:0,vRec:0,aRec:0,vARec:0,venc:0,vVenc:0}), v=num(c.valor);
+    o.total++; o.valor+=v;
+    if(c.pago){ o.rec++; o.vRec+=v; }
+    else if(c.vencida===true||(c.vencida==null&&trzDiaOk(j.hoje)&&String(c.vencimento)<j.hoje)){ o.venc++; o.vVenc+=v; }
+    else { o.aRec++; o.vARec+=v; } });
+  // cobrança de contrato excluído lá: em aberto não entra; recebida entra como pagamento (o Agenda Serviço conta nos recebidos)
+  arr(cl.cobrancas).forEach(c=>{ if(c.excluida&&!c.pago) return; const p=(c.contrato!=null&&porCt[String(c.contrato)])||pessoa(c.telefone,c.nome);
+    if(c.excluida) excPagas++;
+    if(!p._c){ if(!p.plano) p.plano=tx(c.plano,80); if(c.contrato_ativo&&!c.excluida) p.ativo=true; }
     if(p.cobrancas.length<120) p.cobrancas.push({id:id(c.id),vencimento:c.vencimento,dia:c.dia,valor:num(c.valor),pago:!!c.pago,pago_em:c.pago_em||null,pix:!!c.pix,online:!!c.online,recusada:!!c.recusada}); });
   pessoas.forEach(p=>{ delete p._c; });
   const produtos=arr(j.produtos).map(p=>({nome:tx(p.nome,120),preco:num(p.preco),custo:num(p.custo),controla_estoque:!!p.controla_estoque,estoque:num(p.estoque),comissao:num(p.comissao),ativo:p.ativo!==false,ordem:num(p.ordem)}));
@@ -6220,7 +6230,8 @@ function trzTudo(j){
   const semLer=arr(j.avisos).some(a=>/n[aã]o reconheci/i.test(String(a.texto||'')));
   if(semLer) sumOk=false;
   return {semLer,comandas,pessoas,produtos,presentes,profs:[...profs],dias,sumOk,naoFin:naoFin.length,cmdNaoLidas:comandas.filter(c=>!c.lida).length,
-    clubeErro:cl.lido===false,clubeSemDia:+cl.sem_dia_do_pagamento||0};
+    clubeErro:cl.lido===false,clubeSemDia:+cl.sem_dia_do_pagamento||0,
+    soCob:cl.so_cobrancas===true,clubeExcPagas:excPagas,clubeMeses:Object.keys(cMes).sort().slice(-12).map(k=>cMes[k])};
 }
 // os passos, na ordem em que entram: o que sumiu de lá sai primeiro, depois horários, produtos (a venda da comanda
 // precisa achar o produto e a comissão dele), comandas e clube
@@ -6384,7 +6395,12 @@ function trzTudoHTML(P){
     trzLn(L,q('baixas_sairam'),'cin','mensalidade paga por quem já saiu do clube: entra só o pagamento, sem contrato.','mensalidades pagas por quem já saiu do clube: entram só os pagamentos, sem contrato.');
     trzLn(L,q('sairam'),'amar','assinante não está mais ativo lá e continua ativo aqui.','assinantes não estão mais ativos lá e continuam ativos aqui.');
     trzLn(L,q('ja_pagas'),'cin','mensalidade paga lá já está paga aqui.','mensalidades pagas lá já estão pagas aqui.');
-    h+='<div class="card" id="trzClube"><h3>Clube</h3><div class="kpis">'+apcKpi('Mensalidades pagas que entram',q('baixas'),brl(q('valor_centavos')/100))+
+    trzLn(L,T.clubeExcPagas,'cin','mensalidade recebida é de contrato excluído lá: entra o pagamento.','mensalidades recebidas são de contratos excluídos lá: entram os pagamentos.');
+    const mesesLa=T.clubeMeses.map(m=>'<div class="hint trzMesLa"><b>'+m.mes.slice(5)+'/'+m.mes.slice(0,4)+' no Agenda Serviço:</b> '+trzN(m.total,'cobrança','cobranças')+' ('+brl(m.valor)+') · '+
+      trzN(m.rec,'recebida','recebidas')+' ('+brl(m.vRec)+') · '+m.aRec+' a receber ('+brl(m.vARec)+') · '+trzN(m.venc,'vencida','vencidas')+' ('+brl(m.vVenc)+')</div>').join('');
+    h+='<div class="card" id="trzClube"><h3>Clube</h3>'+
+      (T.soCob?'<div class="hint" id="trzSoCob">O clube veio só pelas cobranças de lá (recebidas, vencidas e a receber). Quem está ativo lá sem cobrança no período não está no arquivo e não muda aqui.</div>':'')+
+      mesesLa+'<div class="kpis">'+apcKpi('Mensalidades pagas que entram',q('baixas'),brl(q('valor_centavos')/100))+
       apcKpi('Contratos novos',q('novos'))+apcKpi('Saíram de lá',q('sairam'))+'</div>'+
       '<div class="hint">Cada mensalidade paga lá entra aqui com o dia e a forma de pagamento. O que já está pago aqui não repete.'+
         (T.clubeSemDia?' '+trzN(T.clubeSemDia,'veio','vieram')+' sem o dia do pagamento: '+(T.clubeSemDia===1?'entra':'entram')+' com o dia do vencimento.':'')+'</div>'+L.join('')+
