@@ -841,6 +841,33 @@ Para o plano que a barbearia dá a um colaborador ou a um cliente convidado. Con
 - **Na instalação:** nenhum contrato muda de valor. Só passa a ser cortesia o que o dono marcar depois.
 - **Teste:** `testes/teste_cortesia.sql` e dois passos em `testes/admin.test.js`.
 
+## `041_tempo_comanda.sql`: tempo da comanda na agenda + cancelar a cobrança e encerrar o plano
+
+Duas opções do painel numa instalação só.
+
+### Tempo na agenda (comanda em aberto)
+
+Até aqui o horário ocupava sempre a soma do tempo dos serviços. Agora dá para dizer quantos minutos ele ocupa na agenda (cliente que demora mais, corte rápido, encaixe apertado).
+
+- **Como mudar:** na comanda em aberto, linha "Tempo na agenda" › "Alterar". Minutos de 5 em 5, de 5 minutos a 12 horas. "Voltar ao tempo dos serviços" desfaz o ajuste.
+- **Quem pode:** quem já pode editar a comanda (acesso de agendar ou de finalizar). Não há regra nova de acesso; a ação é a mesma `comanda_salvar`, com a chave `tempo_min` (vazio = voltar ao tempo dos serviços).
+- **O que é conferido:** só o tempo a mais (fechamento, horário de trabalho, bloqueio, outro horário). Se chocar, o painel pergunta "Salvar mesmo assim, como encaixe?". Diminuir nunca é recusado.
+- **O que muda:** só o espaço na agenda (`fim` e `duracao_min` do horário). Preço, comissão e as horas do clube continuam pelo tempo de cada serviço. Nenhuma mensagem é enviada ao cliente.
+- **Marca:** `ag_agendamentos.tempo_manual`. A comanda mostra a etiqueta "Ajustado". Digitar o próprio tempo dos serviços desfaz a marca.
+- **O ajuste acompanha o horário:** ao remarcar ou arrastar (inclusive para outro profissional), o tempo ajustado continua o mesmo. Ao trocar serviços, cresce ou diminui o tempo do serviço que entrou ou saiu.
+- **No site:** quando o cliente remarca um horário com tempo ajustado, a lista de horários livres já conta o tempo ajustado (`ag_cli_dur`), e o horário novo fica com ele.
+- **Só na comanda em aberto:** finalizada, cancelada ou falta não muda de tempo.
+
+### Cobrança do clube: cancelar e encerrar o plano
+
+- **Como usar:** na tela da cobrança (Clube › Cobranças, ficha do assinante ou comanda), botão "Cancelar cobrança e encerrar o plano", com confirmação. Aparece só quando o contrato ainda não está encerrado.
+- **O que faz:** cancela aquela cobrança e encerra o contrato na mesma hora (o mesmo que salvar o contrato como Encerrado: `status = cancelado`, `cancelado_em` = hoje). O plano para de gerar cobranças e o cliente não marca mais os serviços do clube.
+- **O que não faz:** outras cobranças vencidas do mesmo assinante continuam na lista; cobrança já recebida não é cancelada (e o plano não é encerrado). Dá para reativar depois em Contratos.
+- **Quem pode:** quem já pode mexer no Clube. A ação é a mesma `cobranca_cancelar`, com `encerrar: true`; sem a chave, tudo continua como antes.
+
+- **Na instalação:** nenhum horário e nenhum contrato mudam. Entra 1 coluna e 5 funções são trocadas (`ag_x_comanda_salvar`, `ag_x_remarcar`, `ag_x_dia`, `ag_cli_dur`, `ag_x_cobranca_cancelar`). O site continua podendo chamar as mesmas funções de antes.
+- **Teste:** `testes/teste_tempo_comanda.sql` e dois passos em `testes/admin.test.js`.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

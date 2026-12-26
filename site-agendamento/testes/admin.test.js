@@ -486,6 +486,41 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.fill('.ov:last-of-type #eoT', 'Cliente chega 10 min antes'); await page.click('.ov:last-of-type #eoOk'); await toast(/Observação salva/);
         await page.waitForSelector('.ov #agObs'); await page.keyboard.press('Escape'); await semModal();
       });
+      await passo('comanda: "Tempo na agenda" diminui, pergunta encaixe quando choca e volta ao tempo dos serviços', async () => {
+        const linha = async () => (await q("select to_char(a.fim,'HH24:MI') fim, a.duracao_min d, a.tempo_manual m, (select sum(i.duracao_min)::int from ag_agendamento_servicos i where i.agendamento_id=a.id) s from ag_agendamentos a where a.cliente_nome='Comanda Renomeada'"))[0];
+        const tp = () => page.textContent('.ov #agTp');
+        let l = await linha(); if (l.fim !== '10:55' || l.d !== 55 || l.m !== false) throw new Error('antes: ' + JSON.stringify(l));
+        await (await evCom('Comanda Renomeada')).click(); await page.waitForSelector('.ov #agTp [data-a="tempo"]');
+        let k = await tp(); if (!/55 min/.test(k) || /Ajustado/.test(k)) throw new Error('linha do tempo: ' + k);
+        await page.click('.ov #agTp [data-a="tempo"]'); await page.waitForSelector('.ov:last-of-type #etI');
+        if (await page.inputValue('.ov:last-of-type #etI') !== '55') throw new Error('deveria abrir com 55');
+        if (await page.$('.ov:last-of-type #etR')) throw new Error('"Voltar ao tempo dos serviços" apareceu sem ajuste');
+        await page.click('.ov:last-of-type #etM');
+        const menos = +(await page.inputValue('.ov:last-of-type #etI')); if (!(menos < 55 && menos % 5 === 0)) throw new Error('botão de menos: ' + menos);
+        await page.fill('.ov:last-of-type #etI', '22'); await page.click('.ov:last-of-type #etOk');
+        const er = await page.textContent('.ov:last-of-type #etE'); if (!/de 5 em 5/.test(er)) throw new Error('22 min deveria ser recusado: ' + er);
+        await page.fill('.ov:last-of-type #etI', '30');
+        await page.waitForFunction(() => document.querySelector('.ov:last-of-type #etV').textContent === '30 min' && /das 10:00 às 10:30/.test(document.querySelector('.ov:last-of-type #etF').textContent));
+        await espera(200); await page.screenshot({ path: OUT + 'admin-comanda-tempo.png' });
+        await page.click('.ov:last-of-type #etOk'); await toast(/Tempo na agenda: 30 min, termina às 10:30/);
+        await page.waitForFunction(() => { const s = document.querySelector('.ov .sheet'); return document.querySelectorAll('.ov').length === 1 && s && /10:00 – 10:30/.test(s.textContent) && /Ajustado/.test(document.querySelector('.ov #agTp').textContent); });
+        l = await linha(); if (l.fim !== '10:30' || l.d !== 30 || l.m !== true || l.s !== 55) throw new Error('depois de diminuir: ' + JSON.stringify(l));
+        await espera(200); await page.screenshot({ path: OUT + 'admin-comanda-tempo-ajustado.png' });
+        // 75 min iria até 11:15 e choca com o vizinho das 11:00: pergunta; "Voltar" não salva
+        await page.click('.ov #agTp [data-a="tempo"]'); await page.waitForSelector('.ov:last-of-type #etR');
+        await page.fill('.ov:last-of-type #etI', '75');
+        const h = await page.textContent('.ov:last-of-type #etH'); if (!/Passa do fim marcado \(10:30\)/.test(h)) throw new Error('aviso: ' + h);
+        await page.click('.ov:last-of-type #etOk');
+        await page.waitForFunction(() => { const s = document.querySelector('.ov:last-of-type .sheet'); return s && /como encaixe\?/.test(s.textContent); });
+        await confirma(1); await espera(300);
+        l = await linha(); if (l.fim !== '10:30' || l.d !== 30) throw new Error('salvou sem confirmar: ' + JSON.stringify(l));
+        if (!(await page.$('.ov:last-of-type #etOk'))) throw new Error('a tela do tempo fechou ao voltar');
+        // voltar ao tempo dos serviços
+        await page.click('.ov:last-of-type #etR'); await toast(/Tempo na agenda: 55 min, termina às 10:55/);
+        await page.waitForFunction(() => { const s = document.querySelector('.ov .sheet'); return document.querySelectorAll('.ov').length === 1 && s && /10:00 – 10:55/.test(s.textContent) && !/Ajustado/.test(document.querySelector('.ov #agTp').textContent); });
+        l = await linha(); if (l.fim !== '10:55' || l.d !== 55 || l.m !== false) throw new Error('depois de voltar: ' + JSON.stringify(l));
+        await page.keyboard.press('Escape'); await semModal();
+      });
       // cadastros
       await passo('produto: cadastrar Pomada', async () => {
         await page.goto(HOST + '#produtos'); await page.waitForSelector('#topActs .icobtn');
@@ -900,6 +935,34 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const j = await linhaFicha('Vencida'); await page.click(`#fT [data-c="${j}"]`); await page.waitForSelector('.ov #cgC');
         await page.click('.ov #cgC'); await confirma(0); await toast(/Cobrança cancelada/); await semModal();
         const c = await q("select count(*)::int n from ag_cobrancas where assinante_chave=$1 and status='cancelada'", [NOVO]); if (c[0].n !== 1) throw new Error('cancelar: ' + c[0].n);
+      });
+      await passo('cobrança: "Cancelar cobrança e encerrar o plano" na mesma tela encerra o contrato (e some depois de encerrado)', async () => {
+        const EN = (await q("select ag_chave('35999990561') c"))[0].c;
+        const r0 = (await q("select ag_adm($1,$2,'assinante_salvar', jsonb_build_object('novo',true,'nome','Encerrar Painel','telefone','35999990561','plano_id',(select id from ag_planos where barbearia_id=$1 and ativo and preco>0 order by preco, nome limit 1),'cobranca','manual','desde',(ag_hoje()-40)::text,'recorrencia','mensal','status','ativo')) r", [BARBEARIA, PIN]))[0].r;
+        if (!r0.ok) throw new Error('cadastro: ' + JSON.stringify(r0));
+        const sit = async () => (await q("select s.status, (s.cancelado_em = ag_hoje()) hoje, (select count(*)::int from ag_cobrancas c where c.assinante_chave=s.telefone_chave and c.status='cancelada') canc from ag_assinantes s where s.telefone_chave=$1", [EN]))[0];
+        await page.evaluate(k => abrirFicha(k), EN);
+        await page.waitForFunction(() => { const h = document.querySelector('#fichaBox .fh h2'); return h && h.textContent === 'Encerrar Painel'; });
+        await page.waitForSelector('#fT [data-c]');
+        const i = await linhaFicha('Vencida'); if (i == null) throw new Error('nenhuma vencida');
+        await page.click(`#fT [data-c="${i}"]`); await page.waitForSelector('.ov #cgCE');
+        if (!(await page.isVisible('.ov #cgC'))) throw new Error('"Cancelar cobrança" sumiu');
+        await espera(250); await page.screenshot({ path: OUT + 'admin-cobranca-encerrar.png' });
+        await page.click('.ov #cgCE');
+        await page.waitForFunction(() => { const s = document.querySelector('.ov:last-of-type .sheet'); return s && /encerrar o plano/.test(s.textContent) && /Encerrar Painel/.test(s.textContent); });
+        await espera(200); await page.screenshot({ path: OUT + 'admin-cobranca-encerrar-pergunta.png' });
+        await confirma(1); await espera(300);
+        let s = await sit(); if (s.status !== 'ativo' || s.canc !== 0) throw new Error('"Voltar" mudou alguma coisa: ' + JSON.stringify(s));
+        await page.click('.ov #cgCE'); await page.waitForFunction(() => { const x = document.querySelector('.ov:last-of-type .sheet'); return x && /encerrar o plano/.test(x.textContent); });
+        await confirma(0); await toast(/Cobrança cancelada e plano encerrado/); await semModal();
+        s = await sit(); if (s.status !== 'cancelado' || !s.hoje || s.canc !== 1) throw new Error('depois de encerrar: ' + JSON.stringify(s));
+        await page.waitForFunction(() => /Encerrad/.test(document.querySelector('#fichaBox').textContent));
+        // a outra vencida continua na lista; com o plano já encerrado, só sobra "Cancelar cobrança"
+        const j = await linhaFicha('Vencida'); if (j == null) throw new Error('a outra vencida sumiu');
+        await page.click(`#fT [data-c="${j}"]`); await page.waitForSelector('.ov #cgC');
+        if (await page.$('.ov #cgCE')) throw new Error('plano já encerrado ainda oferece "encerrar o plano"');
+        await page.keyboard.press('Escape'); await semModal();
+        await q('delete from ag_cobrancas where assinante_chave=$1', [EN]); await q('delete from ag_assinantes where telefone_chave=$1', [EN]); await q('delete from ag_clientes where chave=$1', [EN]);
       });
       await passo('fila: adicionar, abrir e agendar a partir dela', async () => {
         await page.goto(HOST + '#fila'); await page.waitForSelector('#fL'); await page.click('#topActs .icobtn');

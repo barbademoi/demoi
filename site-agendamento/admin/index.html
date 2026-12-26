@@ -1148,6 +1148,7 @@ const MOT={
   barbeiro:'Escolha o profissional.',
   data:'Data ou horário inválido.',
   status:'Esse agendamento mudou. Atualize a agenda.',
+  tempo:'Tempo inválido. Use de 5 em 5 minutos, de 5 minutos até 12 horas.',
   concluido:'Atendimento já finalizado. Use "Desfazer registro" antes.',
   nao_encontrado:'Não encontrado (pode ter sido apagado). Atualize.',
   importado:'Comanda do Agenda Serviço: só para consulta. Para tirar da agenda, use Relatório › Histórico do Agenda Serviço.',
@@ -2177,6 +2178,8 @@ function abrirAg(a){
     '<div class="ctags" id="agHist"></div>'+
     (ob?'<div class="obsbx" id="agObs">'+ico('nota')+'<div class="ct"><b>Observação</b><p>'+esc(ob)+'</p></div><button class="btn sm" data-a="obs">'+ico('pen')+'Editar</button></div>':'')+
     '<div class="kv"><span>Quando</span><span>'+a.inicio+' – '+a.fim+' · '+DOWS[dowOf(a.data)]+' '+ddmmyy(a.data)+'</span></div>'+
+    (aberta&&!a.imp?'<div class="kv" id="agTp"><span>Tempo na agenda</span><span>'+(+a.duracao_min||0)+' min'+(a.tempo_manual?' <span class="tag amar">Ajustado</span>':'')+
+      ' <button class="btn ghost xs" data-a="tempo" title="Mudar quanto tempo este horário ocupa na agenda">'+ico('pen')+'Alterar</button></span></div>':'')+
     '<div class="kv"><span>Profissional</span><span>'+esc(bnome(barb(a.barbeiro_id)))+'</span></div>';
   // 032: comanda que veio do relatório do Agenda Serviço: só para consulta
   if(a.imp) h+='<div class="impbx">'+ico('lock')+'<div class="ct"><b>Veio do Agenda Serviço</b><span>Só para consulta: não dá para editar, desfazer nem mandar mensagem por aqui.'+
@@ -2233,7 +2236,7 @@ function abrirAg(a){
   if(!a.imp) waCarregar();
   // equipe: some o botão do que o acesso não permite (o servidor também confere)
   const ed=pode('agendar')||pode('finalizar');
-  const PA={cli:ed,srv:ed,obs:ed,link:ed,baixa:pode('clube'),cob:pode('clube'),fin:pode('finalizar'),desf:pode('finalizar'),
+  const PA={cli:ed,srv:ed,tempo:ed,obs:ed,link:ed,baixa:pode('clube'),cob:pode('clube'),fin:pode('finalizar'),desf:pode('finalizar'),
     rem:pode('remarcar'),falta:pode('remarcar'),canc:pode('remarcar'),reat:pode('remarcar'),
     rcob:pode('finalizar')||pode('caixa'),rbx:pode('finalizar')||pode('caixa'),canccred:pode('remarcar')&&pode('finalizar')};
   Object.keys(PA).forEach(k=>{ if(!PA[k]) $$('[data-a="'+k+'"]',m.el).forEach(el=>el.remove()); });
@@ -2241,6 +2244,7 @@ function abrirAg(a){
   const recarregar=()=>{ m.fechar(); if(rotaAtual==='agenda') carregarDia(); };
   act('cli',()=>editarCliAg(a,m));
   act('srv',()=>editarServAg(a,m));
+  act('tempo',()=>editarTempoAg(a,m));
   act('obs',()=>editarObsAg(a,m));
   const bLk=$('[data-a="link"]',m.el);
   if(bLk&&r2(valorServ(a)-pagOnline(a))>=1) pagStatus().then(s=>{ if(s&&s.ativo&&bLk.isConnected) bLk.hidden=false; });
@@ -2389,6 +2393,44 @@ function editarServAg(a,mAg){
     if(lib===null) E('#esE').textContent=msg(r);
   };
   E('#esOk').onclick=()=>salvar();
+}
+/* 041: quanto tempo o horário ocupa na agenda (não muda preço, comissão nem as horas do clube) */
+function editarTempoAg(a,mAg){
+  const passo=Math.max(5,+(D.config&&D.config.passo_min)||15);
+  const soma=(a.servicos||[]).reduce((t,s)=>t+(+s.duracao_min||0),0)||passo;   // o tempo dos serviços
+  const atual=+a.duracao_min||soma;
+  const m=modal('Tempo na agenda',
+    '<p class="muted" style="margin:2px 0 10px">'+esc(a.cliente_nome)+' · '+esc(bnome(barb(a.barbeiro_id)))+' · '+DOWS[dowOf(a.data)]+' '+ddmm(a.data)+' às '+a.inicio+'</p>'+
+    '<div class="plsel"><button class="icobtn" id="etM" aria-label="Menos '+passo+' minutos">'+ico('l')+'</button><div class="pc"><b id="etV"></b><span id="etF"></span></div>'+
+      '<button class="icobtn" id="etP" aria-label="Mais '+passo+' minutos">'+ico('r')+'</button></div>'+
+    '<label class="lbl" for="etI">Minutos</label><input class="inp" id="etI" type="number" inputmode="numeric" min="5" max="720" step="5" value="'+atual+'">'+
+    '<div class="hint">O tempo dos serviços é '+soma+' min. Aqui você muda só o espaço que este horário ocupa na agenda; preço e comissão continuam os mesmos.</div>'+
+    '<div class="hint" id="etH"></div><div class="err" id="etE"></div>'+
+    '<div class="acts"><button class="btn w" id="etOk">'+ico('check')+'Salvar</button>'+
+      (a.tempo_manual?'<button class="btn sec w" id="etR">'+ico('ref')+'Voltar ao tempo dos serviços ('+soma+' min)</button>':'')+'</div>');
+  const E=s=>$(s,m.el), I=E('#etI');
+  const val=()=>Math.round(+I.value||0);
+  const pinta=()=>{ const v=val(), ok=v>=5&&v<=720&&v%5===0;
+    E('#etV').textContent=ok?v+' min':'—';
+    E('#etF').textContent=ok?'das '+a.inicio+' às '+m2t(t2m(a.inicio)+v):'de 5 em 5 minutos';
+    E('#etH').textContent=ok&&t2m(a.inicio)+v>t2m(a.fim)?'Passa do fim marcado ('+a.fim+'). O painel confere se o tempo a mais está livre.':''; };
+  const passoBt=d=>{ let v=val(); v=d>0?Math.floor(v/passo)*passo+passo:Math.ceil(v/passo)*passo-passo; I.value=Math.min(720,Math.max(5,v)); pinta(); };
+  E('#etM').onclick=()=>passoBt(-1); E('#etP').onclick=()=>passoBt(1); I.oninput=()=>{ E('#etE').textContent=''; pinta(); }; pinta();
+  const salvar=async(dados,bt)=>{
+    E('#etE').textContent=''; ocupado(bt,true,'Salvando…'); const r=await adm('comanda_salvar',dados); ocupado(bt,false);
+    if(r.ok){
+      toast(r.mudou===false?'Nada mudou.':'Tempo na agenda: '+r.tempo_min+' min, termina às '+r.fim+'.'+(r.encaixe&&!a.encaixe?' Ficou como encaixe.':''),r.mudou===false?undefined:'ok');
+      m.fechar(); if(r.mudou!==false) reabrirAg(a.id,mAg); return;
+    }
+    const lib=await mesmoAssim(r,dados);
+    if(lib) return salvar(Object.assign({},dados,lib),bt);
+    if(lib===null) E('#etE').textContent=msg(r);
+  };
+  E('#etOk').onclick=e=>{ const v=val();
+    if(!(v>=5&&v<=720&&v%5===0)){ E('#etE').textContent=MOT.tempo; return; }
+    if(v===atual){ m.fechar(); toast('Nada mudou.'); return; }
+    salvar({id:a.id,tempo_min:v},e.currentTarget); };
+  if(E('#etR')) E('#etR').onclick=e=>salvar({id:a.id,tempo_min:null},e.currentTarget);
 }
 function editarObsAg(a,mAg){
   const ob=String(a.obs||'').trim();
@@ -3125,6 +3167,7 @@ function abrirCobranca(c,depois){
       '<div class="acts"><button class="btn grn w" id="cgOk">'+ico('check')+'Marcar como recebida</button></div>'+
       (ext?'':'<div class="acts" id="cgLkW" hidden><button class="btn sec w" id="cgLk">'+ico('link')+'Link de pagamento (Pix ou cartão)</button></div>')+
       '<div class="acts"><button class="btn sec" id="cgEd">'+ico('pen')+'Editar valor</button><button class="btn red-o" id="cgC">'+ico('x')+'Cancelar cobrança</button></div>'+
+      (c.assinante_status&&c.assinante_status!=='cancelado'?'<div class="acts"><button class="btn red-o w" id="cgCE">'+ico('x')+'Cancelar cobrança e encerrar o plano</button></div>':'')+
       '<h4>WhatsApp</h4>'+waBotoes(c.telefone||c.chave,{primeiro_nome:String(c.nome||'').trim().split(/\s+/)[0],nome:c.nome||'',plano:c.plano||'',valor:brl(c.valor),vencimento:ddmm(c.vencimento),data:ddmm(c.vencimento)},['clube','cobranca']);
     const lkW=$('#cgLkW',m.el);
     if(lkW&&pode('clube')&&Number(c.valor)>=1) pagStatus().then(s=>{ if(s&&s.ativo&&lkW.isConnected) lkW.hidden=false; });
@@ -3144,6 +3187,14 @@ function abrirCobranca(c,depois){
       if(r.ok) pronto('Cobrança salva.'); else $('#cgE2',m.el).textContent=msg(r); };
     $('#cgC',m.el).onclick=async()=>{ if(!(await confirmar('Cancelar a cobrança de <b>'+brl(c.valor)+'</b> ('+esc(tit)+')? Ela deixa de contar como a receber ou vencida.',[{v:true,t:'Cancelar cobrança',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
       const r=await adm('cobranca_cancelar',ref); if(r.ok) pronto('Cobrança cancelada.'); else toast(msg(r),'er'); };
+    // 041: cancelar a cobrança e encerrar o plano na mesma tela (sem abrir o contrato)
+    const bCE=$('#cgCE',m.el);
+    if(bCE) bCE.onclick=async()=>{
+      if(!(await confirmar('Cancelar a cobrança de <b>'+brl(c.valor)+'</b> ('+esc(tit)+') e <b>encerrar o plano</b> de '+esc(c.nome||'este assinante')+'?'+
+        '<br><br>O plano para de gerar cobranças e ele não marca mais os serviços do clube. Outras cobranças vencidas dele continuam na lista. Dá para reativar depois em Contratos.',
+        [{v:true,t:'Cancelar e encerrar',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
+      ocupado(bCE,true,'Encerrando…'); const r=await adm('cobranca_cancelar',Object.assign({},ref,{encerrar:true})); ocupado(bCE,false);
+      if(r.ok) pronto(r.encerrado?'Cobrança cancelada e plano encerrado.':'Cobrança cancelada. O plano já estava encerrado.'); else toast(msg(r),'er'); };
   }
 }
 
