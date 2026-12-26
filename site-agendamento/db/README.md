@@ -990,6 +990,7 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **O que não muda:** nenhum dado. Agenda, comandas, durações gravadas, cobranças e recebimentos ficam como estão. O valor do clube do período não muda; muda como ele é dividido entre os profissionais e o valor-hora.
 - **Na instalação:** 1 coluna nova em `ag_config` (nasce `padrao`), 3 funções novas fechadas para o site (`ag_clube_horas_padrao`, `ag_clube_min`, `ag_clube_sem_nome`) e 5 trocadas (`ag_imp_clube_periodo`, `ag_x_relatorio`, `ag_x_clube_resumo`, `ag_x_assinante`, `ag_x_config_salvar`). O site continua podendo chamar as mesmas funções. Nenhuma mensagem sai.
 - **Teste:** `testes/teste_horas_clube.sql` e o passo "Horas do clube" em `testes/admin.test.js`.
+- **No banco real (26/12/2026):** instalada como `ag_048_horas_do_clube_pelo_tempo_padrao`, numa chamada só. Antes e depois, a impressão digital do banco real ficou igual à do ensaio local (1655 e 1660 objetos; 46 funções abertas ao site nas duas). Para comparar, a impressão local roda com a mesma ordem de esquemas do banco real (`"$user", public, extensions`). Teste desfeito no fim (`raise exception`): de setembro a dezembro, as horas e os atendimentos do Relatório e da tela do Clube batem com uma conta feita por fora nas duas opções, o valor do clube é o mesmo nas duas, as partes dos profissionais somam o valor, e a troca da opção grava e volta. Nenhuma mensagem saiu e nada do teste ficou gravado.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
