@@ -673,7 +673,7 @@ begin
     if not v_novo and not v_ativo then
       nk := ag_fut_mais(nk, 'sairam');
       v_fora := v_fora || jsonb_build_object('t', 'saiu', 'nome', coalesce(s.nome, v_nome), 'plano', s.plano,
-                  'encerra', v_enc and s.imp_lote is not null);
+                  'encerra', v_enc and s.imp_lote is not null, 'pode', s.imp_lote is not null);
       if v_enc and s.imp_lote is not null then
         update ag_assinantes x set status = 'cancelado', cancelado_em = v_hoje, pausado_desde = null, atualizado_em = now()
          where x.id = s.id;

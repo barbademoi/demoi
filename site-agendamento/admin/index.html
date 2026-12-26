@@ -5543,11 +5543,12 @@ function receberBaixa(it,depois){
 }
 /* =====================================================================
    TRAZER DO AGENDA SERVIÇO: os horários que os clientes já marcaram lá entram na agenda daqui.
-   O arquivo vem da extensão do Chrome ("Levar os agendamentos para o painel novo"). Só o dono.
+   O arquivo vem da extensão do Chrome: "Ler tudo do Agenda Serviço" (horários, comandas finalizadas,
+   clube e produtos) ou o antigo "Levar só os agendamentos futuros". Só o dono.
    A prévia é a importação de verdade, desfeita no banco: o que ela mostra é o que entra.
    Trazer não manda confirmação nem aviso para ninguém, e dá para desfazer.
    ===================================================================== */
-const TRZ={arq:null,prev:null,erro:'',mp:{},ms:{},bl:true,sujo:false,lotes:null,seq:0,rod:null,fim:null,pend:null,_p:[],_s:[]};
+const TRZ={arq:null,prev:null,erro:'',mp:{},ms:{},bl:true,sum:true,enc:false,atu:false,sujo:false,lotes:null,seq:0,rod:null,fim:null,pend:null,_p:[],_s:[]};
 const TRZ_MAX=100;   // itens por parte, em dias inteiros: cada chamada fica bem abaixo do limite de tempo do servidor
 const trzAg=x=>({id:x.id==null?null:String(x.id),dia:x.dia,hora:x.hora,ate:x.ate||null,profissional:x.profissional,cliente:x.cliente,telefone:x.telefone||'',
   servicos:Array.isArray(x.servicos)?x.servicos:[],servico_texto:x.servico_texto||''});
@@ -5597,26 +5598,30 @@ VIEWS.trazer=function(){
 };
 async function trzAbrir(f){
   if(!f) return;
-  TRZ.seq++; TRZ.erro=''; TRZ.prev=null; TRZ.fim=null; TRZ.pend=null; TRZ.arq=null; TRZ.mp={}; TRZ.ms={}; TRZ.sujo=false; TRZ.rod=null;
+  TRZ.seq++; TRZ.erro=''; TRZ.prev=null; TRZ.fim=null; TRZ.pend=null; TRZ.arq=null; TRZ.mp={}; TRZ.ms={}; TRZ.sujo=false; TRZ.rod=null; TRZ.sum=true; TRZ.enc=false; TRZ.atu=false;
   const falha=t=>{ TRZ.erro=t; trzDesenhar(); };
-  if(f.size>8*1024*1024) return falha('Arquivo grande demais. Escolha o arquivo que a extensão baixou (agendamentos-futuros-….json).');
+  if(f.size>40*1024*1024) return falha('Arquivo grande demais. Escolha o arquivo que a extensão baixou (agenda-servico-completo-….json).');
   let j=null; try{ j=JSON.parse(await f.text()); }catch(e){}
-  if(!j||j.formato!=='demoi-agendamentos-futuros'||!Array.isArray(j.agendamentos)||!Array.isArray(j.bloqueios))
-    return falha('Esse não é o arquivo da extensão. Escolha o arquivo "agendamentos-futuros-….json" que ela baixou.');
+  const comp=!!j&&j.formato==='demoi-agenda-servico-completo';
+  if(!j||(!comp&&j.formato!=='demoi-agendamentos-futuros')||!Array.isArray(j.agendamentos)||!Array.isArray(j.bloqueios))
+    return falha('Esse não é o arquivo da extensão. Escolha o arquivo "agenda-servico-completo-….json" que ela baixou.');
   if(+j.versao!==1) return falha('Esse arquivo é de uma versão mais nova da extensão. Feche e abra o painel de novo e tente outra vez.');
   const obj=x=>x&&typeof x==='object'&&!Array.isArray(x), ags=j.agendamentos.filter(obj), bls=j.bloqueios.filter(obj);
-  if(!ags.length&&!bls.length) return falha('O arquivo não tem nenhum horário marcado nem bloqueio.');
+  const tudo=comp?trzTudo(j):null;
+  if(!ags.length&&!bls.length&&!(tudo&&(tudo.comandas.length||tudo.pessoas.length||tudo.produtos.length)))
+    return falha(comp?'O arquivo veio vazio: sem horários, comandas, clube ou produtos.':'O arquivo não tem nenhum horário marcado nem bloqueio.');
   const tx=(v,n)=>String(v==null?'':v).slice(0,n);
   TRZ.arq={nome:String(f.name||'arquivo').slice(0,120),de:trzDiaOk(j.de)?j.de:null,ate:trzDiaOk(j.ate)?j.ate:null,gerado:j.gerado_em||null,completo:j.completo!==false,
     resumo:(j.resumo&&typeof j.resumo==='object')?j.resumo:{},agendamentos:ags.map(trzAg),bloqueios:bls.map(trzBl),
     // linhas da agenda de lá que a extensão não reconheceu: NÃO estão no arquivo
     avisos:(Array.isArray(j.avisos)?j.avisos:[]).filter(obj).slice(0,300).map(x=>({dia:tx(x.dia,10),hora:tx(x.hora,5),prof:tx(x.profissional,60),texto:tx(x.texto,120)})),
-    estragados:(j.agendamentos.length-ags.length)+(j.bloqueios.length-bls.length)};
+    estragados:(j.agendamentos.length-ags.length)+(j.bloqueios.length-bls.length),tudo};
   trzPrevia();
 }
 function trzBarra(){ const r=TRZ.rod, b=$('#trzPg i'), t=$('#trzPt'); if(!r) return; if(b) b.style.width=Math.round(100*r.i/Math.max(1,r.n))+'%'; if(t) t.textContent='Parte '+Math.min(r.i+1,r.n)+' de '+r.n; }
 async function trzPrevia(){
   if(!TRZ.arq||TRZ.pend) return;
+  if(TRZ.arq.tudo) return trzPreviaTudo();
   const seq=++TRZ.seq, ps=trzPartes(TRZ.arq), tot=trzZero();
   TRZ.rod={t:'Conferindo o arquivo…',i:0,n:ps.length}; TRZ.erro=''; trzDesenhar();
   for(let i=0;i<ps.length;i++){
@@ -5628,6 +5633,7 @@ async function trzPrevia(){
   TRZ.rod=null; TRZ.prev=tot; TRZ.sujo=false; trzDesenhar();
 }
 async function trzTrazer(continuar){
+  if(continuar?(TRZ.pend&&TRZ.pend.tudo):(TRZ.arq&&TRZ.arq.tudo)) return trzTrazerTudo(continuar);
   const p=TRZ.prev;
   if(!TRZ.arq||TRZ.rod) return;
   if(!continuar){
@@ -5662,7 +5668,9 @@ async function trzLotes(){
   TRZ.lotes=r; if(rotaAtual==='trazer') trzDesenharLotes();
 }
 async function trzDesfazer(l,btn){
-  if(!(await confirmar('Tirar da agenda os horários desta importação?<br><br>Saem só os que ninguém mexeu. Os que já foram atendidos, desmarcados, remarcados ou alterados aqui no painel ficam. Nenhum cliente é avisado.',
+  const mais=(+l.comandas||0)+(+l.clube_recebimentos||0)+(+l.clube_contratos||0)+(+l.produtos||0)>0;
+  if(!(await confirmar('Tirar da agenda os horários desta importação?<br><br>Saem só os que ninguém mexeu. Os que já foram atendidos, desmarcados, remarcados ou alterados aqui no painel ficam. Nenhum cliente é avisado.'+
+      (mais?'<br><br>Também saem as comandas finalizadas, as mensalidades do clube e os produtos que esta importação trouxe e em que ninguém mexeu depois.':''),
     [{v:true,t:'Desfazer a importação'},{v:false,t:'Voltar',c:'sec'}],'Desfazer'))) return;
   ocupado(btn,true,'Desfazendo…');
   // sai em partes: enquanto o banco disser que resta, chama de novo (cada chamada é curta)
@@ -5671,7 +5679,9 @@ async function trzDesfazer(l,btn){
   ocupado(btn,false);
   if(!r.ok){ toast(msg(r),'er'); trzLotes(); return; }
   if(r.resta){ toast('Tirei '+trzN(+r.tirados||0,'horário','horários')+', mas ainda resta. Toque em Desfazer de novo.','er'); trzLotes(); return; }
-  toast('Tirei '+trzN(+r.tirados||0,'horário','horários')+(r.bloqueios?' e '+trzN(+r.bloqueios,'bloqueio','bloqueios'):'')+'.'+(r.ficaram?' Ficaram '+r.ficaram+' que já tinham sido mexidos.':''),'ok');
+  toast('Tirei '+trzN(+r.tirados||0,+l.comandas?'horário ou comanda':'horário',+l.comandas?'horários e comandas':'horários')+(r.bloqueios?' e '+trzN(+r.bloqueios,'bloqueio','bloqueios'):'')+'.'+
+    (+r.clube?' Clube: '+trzN(+r.clube,'mensalidade','mensalidades')+'.':'')+(+r.contratos?' '+trzN(+r.contratos,'contrato novo','contratos novos')+'.':'')+
+    (+r.produtos?' '+trzN(+r.produtos,'produto','produtos')+'.':'')+(r.ficaram?' Ficaram '+r.ficaram+' que já tinham sido mexidos.':''),'ok');
   trzLotes();
 }
 // quem NÃO entrou na agenda: a lista inteira, com o motivo
@@ -5687,17 +5697,19 @@ function trzSujar(){ TRZ.sujo=true; const a=$('#trzSujo'), b=$('#trzAt'), c=$('#
 function trzDesenhar(){
   const body=$('#trzBody'); if(rotaAtual!=='trazer'||!body) return;
   const A=TRZ.arq, P=TRZ.prev;
-  let h='<div class="card"><h3>Trazer os horários já marcados</h3>'+
-    '<div class="hint" style="font-size:13.5px;color:var(--txt2)">Os horários que os clientes já marcaram no Agenda Serviço entram na agenda daqui. Nenhum cliente é avisado.</div>'+
-    '<ol class="trzol"><li>No Chrome, com a agenda do Agenda Serviço aberta, clique na extensão e em <b>Levar os agendamentos para o painel novo</b>. Depois, <b>Exportar agendamentos</b>.</li>'+
-    '<li>Escolha aqui o arquivo que ela baixou.</li><li>Confira a prévia e toque em <b>Trazer para a agenda</b>.</li></ol>'+
+  let h='<div class="card"><h3>Trazer do Agenda Serviço</h3>'+
+    '<div class="hint" style="font-size:13.5px;color:var(--txt2)">Entram aqui os horários marcados, as comandas finalizadas, as mensalidades pagas do clube e os produtos. Nenhum cliente é avisado.</div>'+
+    '<ol class="trzol"><li>No Chrome, com a agenda do Agenda Serviço aberta, clique na extensão e em <b>Ler tudo do Agenda Serviço</b>. Escolha os dias e clique em <b>Ler tudo</b>.</li>'+
+    '<li>Escolha aqui o arquivo que ela baixou.</li><li>Confira a prévia e toque em <b>Trazer tudo</b>.</li></ol>'+
+    '<div class="hint">O arquivo antigo, só com os horários marcados, continua valendo.</div>'+
     (TRZ.rod||TRZ.pend?'':'<div class="acts"><button class="btn'+(A?' sec':'')+'" id="trzBt">'+(A?'Escolher outro arquivo':'Escolher o arquivo')+'</button>'+
       '<input type="file" id="trzF" accept=".json,application/json" hidden></div>')+
     '<div class="err" id="trzE"'+(TRZ.erro?'':' hidden')+'>'+esc(TRZ.erro)+'</div></div>';
   if(TRZ.fim){
-    const f=TRZ.fim, na=+f.ag.entram||0, nb=+f.bl.entram||0, d0=Object.keys(f.por_dia||{}).filter(trzDiaOk).sort()[0];
-    h+='<div class="card" id="trzFim"><h3>Pronto <span class="tag grn">Na agenda</span></h3><div class="hint" style="font-size:14px;color:var(--txt)">'+
+    const f=TRZ.fim, na=+f.ag.entram||0, nb=+f.bl.entram||0, d0=Object.keys(f.por_dia||{}).concat(f.tudo?Object.keys(f.tudo.cmdDia||{}):[]).filter(trzDiaOk).sort()[0];
+    h+='<div class="card" id="trzFim"><h3>Pronto <span class="tag grn">'+(f.tudo?'No painel':'Na agenda')+'</span></h3><div class="hint" style="font-size:14px;color:var(--txt)">'+
       trzN(na,'horário entrou','horários entraram')+(nb?' e '+trzN(nb,'bloqueio','bloqueios'):'')+' na agenda. Nenhum cliente foi avisado.</div>'+
+      (f.tudo?trzTudoFimHTML(f):'')+
       (d0?'<div class="acts"><button class="btn" id="trzVer" data-d="'+esc(d0)+'">'+ico('cal')+'Ver na agenda ('+ddmm(d0)+')</button></div>':'')+'</div>'+
       trzForaHTML(f.fora,true);
   }
@@ -5710,8 +5722,10 @@ function trzDesenhar(){
     const rs=A.resumo||{}, nl=Array.isArray(rs.dias_nao_lidos)?rs.dias_nao_lidos.filter(trzDiaOk):[];
     h+='<div class="card" id="trzArq"><h3>Arquivo</h3><div class="trzarq">'+esc(A.nome)+'</div>'+
       '<div class="hint">'+(A.de&&A.ate?'Do dia '+ddmmyy(A.de)+' ao dia '+ddmmyy(A.ate)+' · ':'')+(trzQuando(A.gerado)?'exportado em '+trzQuando(A.gerado)+' · ':'')+
-        trzN(A.agendamentos.length,'horário','horários')+' e '+trzN(A.bloqueios.length,'bloqueio','bloqueios')+'</div>'+
-      (!A.completo?'<div class="hint warn">A exportação parou antes do fim: este arquivo está incompleto. O melhor é exportar de novo.</div>':'')+
+        trzN(A.agendamentos.length,'horário','horários')+' e '+trzN(A.bloqueios.length,'bloqueio','bloqueios')+
+        (A.tudo?' · '+trzN(A.tudo.comandas.length,'comanda finalizada','comandas finalizadas')+' · clube: '+trzN(A.tudo.pessoas.length,'pessoa','pessoas')+' · '+trzN(A.tudo.produtos.length,'produto','produtos'):'')+'</div>'+
+      (!A.completo?'<div class="hint warn">'+(A.tudo?'A leitura não ficou completa: alguma parte não foi lida. O melhor é ler tudo de novo na extensão.':'A exportação parou antes do fim: este arquivo está incompleto. O melhor é exportar de novo.')+'</div>':'')+
+      (A.tudo&&A.tudo.naoFin?'<div class="hint" id="trzNaoFin">'+trzN(A.tudo.naoFin,'horário que já passou continua em aberto lá (não foi finalizado): não entra como comanda.','horários que já passaram continuam em aberto lá (não foram finalizados): não entram como comanda.')+'</div>':'')+
       (nl.length?'<div class="hint warn">'+trzN(nl.length,'dia não foi lido','dias não foram lidos')+' na exportação: '+nl.slice(0,12).map(ddmm).join(', ')+(nl.length>12?'…':'')+'. Os horários desses dias não estão no arquivo.</div>':'')+
       (trzVelho(A.gerado)?'<div class="hint warn">Este arquivo foi exportado há mais de um dia. Quem marcou ou desmarcou depois disso não aparece: o melhor é exportar de novo antes de trazer.</div>':'')+
       (A.avisos.length?'<div class="hint warn" id="trzAvArq"><b>'+trzN(A.avisos.length,'linha da agenda de lá não foi reconhecida','linhas da agenda de lá não foram reconhecidas')+
@@ -5726,7 +5740,7 @@ function trzDesenhar(){
   if(A&&P&&!TRZ.rod&&!TRZ.pend){
     const ag=P.ag||{}, bl=P.bl||{}, n=k=>+ag[k]||0, nb=k=>+bl[k]||0;
     const fora=n('sem_profissional')+n('sem_servico')+n('ocupado')+n('ja_existe')+n('ja_importados')+n('passados')+n('invalidos')+n('pulados');
-    h+='<div class="kpis" id="trzK">'+apcKpi('Entram na agenda',n('entram'),'de '+n('total')+' no arquivo')+apcKpi('Ficam de fora',fora)+
+    if(!A.tudo||A.agendamentos.length||A.bloqueios.length) h+='<div class="kpis" id="trzK">'+apcKpi(A.tudo?'Horários marcados que entram':'Entram na agenda',n('entram'),'de '+n('total')+' no arquivo')+apcKpi('Ficam de fora',fora)+
       apcKpi('Bloqueios',TRZ.bl?nb('entram'):0,TRZ.bl?'de '+nb('total')+' no arquivo':'não trazer')+'</div>';
     const L=[], ln=(q,c,um,mais)=>{ if(q>0) L.push('<div class="trzl"><span class="tag '+c+'">'+q+'</span><span>'+(q===1?um:mais)+'</span></div>'); };
     ln(n('sem_profissional'),'red','horário de profissional que não achei no cadastro daqui: não entra. Escolha abaixo para a agenda de quem ele vai.',
@@ -5754,6 +5768,7 @@ function trzDesenhar(){
     }
     if(L.length) h+='<div class="card" id="trzAv"><h3>O que conferir</h3>'+L.join('')+'</div>';
     h+=trzForaHTML(P.fora,false);
+    if(A.tudo&&P.tudo) h+=trzTudoHTML(P);
     const profs=Object.keys(P.profissionais||{}).sort((a,b)=>a.localeCompare(b)), NL='(não lido)';
     const servs=Object.keys(P.servicos||{}).sort((a,b)=>(a===NL)-(b===NL)||a.localeCompare(b));
     TRZ._p=profs; TRZ._s=servs;
@@ -5764,7 +5779,7 @@ function trzDesenhar(){
         '<select class="inp" data-mp="'+i+'" aria-label="Profissional daqui para '+esc(nm)+'"><option value="">Escolha…</option>'+
         D.barbeiros.filter(b=>b.ativo||b.id===v).map(b=>'<option value="'+b.id+'"'+(b.id===v?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+
         '<option value="pular"'+(v==='pular'?' selected':'')+'>Não trazer</option></select></div>'; }).join('')+'</div>';
-    h+='<div class="card" id="trzServ"><h3>Serviços</h3><div class="hint">Cada serviço de lá é qual serviço daqui? O preço e a duração passam a ser os daqui.</div>'+
+    h+='<div class="card" id="trzServ"><h3>Serviços</h3><div class="hint">Cada serviço de lá é qual serviço daqui? '+(A.tudo?'Nos horários marcados, o preço e a duração passam a ser os daqui. Nas comandas finalizadas, o valor é o que foi pago lá.':'O preço e a duração passam a ser os daqui.')+'</div>'+
       servs.map((nm,i)=>{ const v=vs(nm), nl=nm===NL; return '<div class="trzm'+(v?'':' falta')+'"><div class="mn"><div class="t1">'+(nl?'Mais de um serviço (não lido)':esc(nm))+'</div>'+
         '<div class="t2">'+(+P.servicos[nm].n||0)+' no arquivo'+(nl?' · entram com o serviço escolhido e uma observação para conferir':'')+'</div></div>'+
         '<select class="inp" data-ms="'+i+'" aria-label="Serviço daqui para '+(nl?'os horários com mais de um serviço':esc(nm))+'"><option value="">'+(nl?'Não trazer esses':'Escolha…')+'</option>'+
@@ -5779,13 +5794,13 @@ function trzDesenhar(){
     if(pr.length) h+='<div class="card" id="trzProb"><h3>Horários para conferir</h3><div class="list">'+pr.slice(0,60).map(x=>'<div class="it"><div class="mn"><div class="t1">'+esc(x.cliente||'Sem nome')+'</div>'+
       '<div class="t2">'+(trzDiaOk(x.dia)?ddmm(x.dia):esc(x.dia||''))+' '+esc(x.hora||'')+' · '+esc(x.prof||'')+' · '+esc(PT[x.t]||x.t||'')+'</div></div></div>').join('')+'</div>'+
       (pr.length>60?'<div class="hint">E mais '+(pr.length-60)+'.</div>':'')+'</div>';
-    const temOQueTrazer=(n('entram')+(TRZ.bl?nb('entram'):0))>0;
+    const temOQueTrazer=A.tudo?(!!P.tudo&&trzTudoResumo(P).length>0):(n('entram')+(TRZ.bl?nb('entram'):0))>0;
     h+='<div class="card" id="trzAcao"><div class="hint" style="font-size:13.5px;color:var(--txt2)">Trazer não manda nada para os clientes: nem confirmação, nem aviso. '+
       (P.wa_ligado?'O WhatsApp automático está ligado: os horários trazidos recebem os lembretes que estiverem ligados, como qualquer agendamento.':
         'O WhatsApp automático está desligado: os horários trazidos passam a receber lembrete quando você ligar.')+'</div>'+
       '<div class="hint warn" id="trzSujo"'+(TRZ.sujo?'':' hidden')+'>Você mudou as escolhas: atualize a prévia antes de trazer.</div>'+
       '<div class="acts"><button class="btn sec" id="trzAt"'+(TRZ.sujo?'':' hidden')+'>'+ico('ref')+'Atualizar a prévia</button>'+
-      '<button class="btn grn" id="trzOk"'+(temOQueTrazer&&!TRZ.sujo?'':' disabled')+'>'+ico('down')+'Trazer para a agenda</button></div></div>';
+      '<button class="btn grn" id="trzOk"'+(temOQueTrazer&&!TRZ.sujo?'':' disabled')+'>'+ico('down')+(A.tudo?'Trazer tudo':'Trazer para a agenda')+'</button></div></div>';
   }
   body.innerHTML=h;
   const E=x=>$(x,body);
@@ -5803,6 +5818,8 @@ function trzDesenhar(){
   if(E('#trzBl')) E('#trzBl').onchange=()=>{ TRZ.bl=E('#trzBl').checked; trzSujar(); };
   if(E('#trzAt')) E('#trzAt').onclick=()=>trzPrevia();
   if(E('#trzOk')) E('#trzOk').onclick=()=>trzTrazer(false);
+  [['#trzSumCk','sum'],['#trzEnc','enc'],['#trzAtu','atu']].forEach(x=>{ const c=E(x[0]); if(c) c.onchange=()=>{ TRZ[x[1]]=c.checked; const b=E('#trzOk');
+    if(b&&TRZ.prev&&TRZ.prev.tudo) b.disabled=TRZ.sujo||!trzTudoResumo(TRZ.prev).length; }; });
 }
 function trzDesenharLotes(){
   const el=$('#trzLotes'), R=TRZ.lotes; if(rotaAtual!=='trazer'||!el||!R) return;
@@ -5813,12 +5830,241 @@ function trzDesenharLotes(){
       '<div class="t2">'+(l.de&&l.ate?'Arquivo de '+ddmm(l.de)+' a '+ddmm(l.ate)+' · ':'')+
         (l.desfeito_em? (+l.agendamentos? 'ficaram '+trzN(+l.agendamentos,'horário que já tinha sido mexido','horários que já tinham sido mexidos') : 'nada ficou na agenda')
           : trzN(+l.agendamentos||0,'horário','horários')+': '+(+l.na_agenda||0)+' na agenda, '+(+l.atendidos||0)+' atendidos, '+(+l.desmarcados||0)+' desmarcados'+
-            (+l.bloqueios?' · '+trzN(+l.bloqueios,'bloqueio','bloqueios'):''))+'</div></div>'+
+            (+l.bloqueios?' · '+trzN(+l.bloqueios,'bloqueio','bloqueios'):'')+
+            (+l.comandas?' · '+trzN(+l.comandas,'comanda finalizada','comandas finalizadas')+' ('+brl(l.comandas_valor)+')':'')+
+            (+l.clube_recebimentos?' · clube: '+trzN(+l.clube_recebimentos,'mensalidade','mensalidades')+' ('+brl(l.clube_valor)+')':'')+
+            (+l.clube_contratos?' · '+trzN(+l.clube_contratos,'contrato novo','contratos novos'):'')+
+            (+l.produtos?' · '+trzN(+l.produtos,'produto novo','produtos novos'):''))+'</div></div>'+
       (l.desfeito_em?'':'<button class="btn sec sm" data-lz="'+i+'">Desfazer</button>')+'</div>').join('')+'</div>':
       '<div class="hint">Nenhuma ainda.</div>')+
     '<div class="hint" id="trzTot">Marcados daqui para frente na agenda: '+(+R.futuros||0)+', sendo '+(+R.futuros_as||0)+' vindos do Agenda Serviço.</div>'+
-    '<div class="hint">Para atualizar perto do dia da troca: desfaça a importação anterior e traga um arquivo novo. Assim quem desmarcou ou mudou de horário lá fica certo aqui.</div></div>';
+    '<div class="hint">Para atualizar: leia tudo de novo na extensão e traga o arquivo novo. O que já veio não repete, e o que foi desmarcado ou mudou de horário lá sai daqui.</div></div>';
   $$('[data-lz]',el).forEach(b=>b.onclick=()=>trzDesfazer(ls[+b.dataset.lz],b));
+}
+/* ---- arquivo completo (extensão: "Ler tudo do Agenda Serviço"): horários, comandas finalizadas, clube e produtos ----
+   O arquivo vai do computador direto para o banco, em partes pequenas. A prévia de cada parte é a
+   importação de verdade, desfeita no banco. Tudo entra num lote só, que dá para desfazer. */
+const TRZ_CMD=60, TRZ_PES=50, TRZ_PRD=200;
+const trzCh=t=>{ let d=String(t||'').replace(/\D/g,''); if(d.length>11&&d.slice(0,2)==='55') d=d.slice(2); return d.length>=10?d.slice(0,2)+d.slice(-8):''; };
+const trzErro=r=>r.motivo==='acao'?'Essa função ainda não foi instalada no banco.':
+  r.motivo==='pedaco_grande'||r.motivo==='arquivo'||r.motivo==='parte'||r.motivo==='dias'?'O banco não aceitou uma parte do arquivo. Feche e abra o painel de novo e tente outra vez.':msg(r);
+function trzTudo(j){
+  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x), arr=x=>Array.isArray(x)?x.filter(obj):[];
+  const tx=(v,n)=>String(v==null?'':v).slice(0,n), num=v=>{ const n=Number(v); return isFinite(n)?n:0; }, id=v=>v==null||v===''?null:String(v).slice(0,40);
+  const comandas=arr(j.comandas).map(c=>({id:id(c.id),dia:c.dia,hora:c.hora,ate:c.ate||null,profissional:tx(c.profissional,80),cliente:tx(c.cliente,120),telefone:tx(c.telefone,30),
+    lida:c.lida!==false,sinal:num(c.sinal),obs:tx(c.obs,300),
+    servicos:arr(c.servicos).slice(0,30).map(s=>({nome:tx(s.nome,120),valor:num(s.valor),desconto:num(s.desconto)})),
+    produtos:arr(c.produtos).slice(0,30).map(p=>({nome:tx(p.nome,120),qtd:num(p.qtd)||1,valor:num(p.valor),desconto:num(p.desconto)})),
+    pagamentos:arr(c.pagamentos).slice(0,12).map(p=>({forma:tx(p.forma,60),valor:num(p.valor)}))}));
+  const naoFin=arr(j.nao_finalizados);
+  // clube: uma pessoa por telefone (o contrato ativo manda), com as cobranças de todos os contratos dela
+  const cl=obj(j.clube)?j.clube:{}, porTel=Object.create(null), porCt=Object.create(null), pessoas=[];
+  const pessoa=(tel,nome)=>{ const k=trzCh(tel); let p=k?porTel[k]:null;
+    if(!p){ p={telefone:tx(tel,30),nome:tx(nome,120),plano:'',ativo:false,desde:null,cartao:false,cobrancas:[],_c:false}; pessoas.push(p); if(k) porTel[k]=p; } return p; };
+  arr(cl.contratos).forEach(c=>{ const p=pessoa(c.telefone,c.nome), at=!!c.ativo; if(c.id!=null) porCt[String(c.id)]=p;
+    if(!p._c||(at&&!p.ativo)){ p._c=true; p.nome=tx(c.nome,120)||p.nome; p.plano=tx(c.plano,80); p.desde=trzDiaOk(c.desde)?c.desde:null; p.cartao=!!c.cartao; }
+    p.ativo=p.ativo||at; });
+  arr(cl.cobrancas).forEach(c=>{ if(c.excluida) return; const p=(c.contrato!=null&&porCt[String(c.contrato)])||pessoa(c.telefone,c.nome);
+    if(!p._c){ if(!p.plano) p.plano=tx(c.plano,80); if(c.contrato_ativo) p.ativo=true; }
+    if(p.cobrancas.length<120) p.cobrancas.push({id:id(c.id),vencimento:c.vencimento,dia:c.dia,valor:num(c.valor),pago:!!c.pago,pago_em:c.pago_em||null,pix:!!c.pix,online:!!c.online,recusada:!!c.recusada}); });
+  pessoas.forEach(p=>{ delete p._c; });
+  const produtos=arr(j.produtos).map(p=>({nome:tx(p.nome,120),preco:num(p.preco),custo:num(p.custo),controla_estoque:!!p.controla_estoque,estoque:num(p.estoque),comissao:num(p.comissao),ativo:p.ativo!==false,ordem:num(p.ordem)}));
+  // o que existe lá agora: serve para tirar daqui o que foi desmarcado ou mudou de lugar lá
+  const presentes={}, profs=new Set();
+  [arr(j.agendamentos),comandas,naoFin].forEach(l=>l.forEach(x=>{ if(x.id!=null&&x.id!=='') presentes[String(x.id)]=[x.dia,x.hora,tx(x.profissional,80)]; if(x.profissional) profs.add(tx(x.profissional,80)); }));
+  arr(j.bloqueios).forEach(x=>{ if(x.profissional) profs.add(tx(x.profissional,80)); });
+  // só vale tirar quando TODOS os dias do período foram lidos
+  const ds=arr(j.dias), lidos=new Set(ds.filter(d=>!d.erro&&trzDiaOk(d.dia)).map(d=>d.dia)), dias=[];
+  let sumOk=trzDiaOk(j.de)&&trzDiaOk(j.ate)&&j.de<=j.ate&&!ds.some(d=>d.erro);
+  if(sumOk){ for(let d=j.de;d<=j.ate;d=addD(d,1)){ if(!lidos.has(d)||dias.length>=400){ sumOk=false; break; } dias.push(d); } }
+  return {comandas,pessoas,produtos,presentes,profs:[...profs],dias,sumOk,naoFin:naoFin.length,cmdNaoLidas:comandas.filter(c=>!c.lida).length,
+    clubeErro:cl.lido===false,clubeSemDia:+cl.sem_dia_do_pagamento||0};
+}
+// os passos, na ordem em que entram: o que sumiu de lá sai primeiro, depois horários, comandas, clube e produtos
+function trzPassos(A,valer){
+  const T=A.tudo, out=[], base=()=>({arquivo:A.nome,de:A.de,ate:A.ate,mapa_prof:TRZ.mp,mapa_serv:TRZ.ms});
+  if(T.sumOk&&(!valer||TRZ.sum)) out.push({k:'sumidos',d:()=>({parte:'sumidos',dias:T.dias,profissionais:T.profs,presentes:T.presentes,mapa_prof:TRZ.mp})});
+  trzPartes(A).forEach(p=>out.push({k:'fut',d:()=>trzDados(p)}));
+  for(let i=0;i<T.comandas.length;i+=TRZ_CMD){ const f=T.comandas.slice(i,i+TRZ_CMD); out.push({k:'comandas',d:()=>Object.assign({parte:'comandas',comandas:f},base())}); }
+  for(let i=0;i<T.pessoas.length;i+=TRZ_PES){ const f=T.pessoas.slice(i,i+TRZ_PES); out.push({k:'clube',d:()=>({parte:'clube',arquivo:A.nome,encerrar:!!(valer&&TRZ.enc),pessoas:f})}); }
+  for(let i=0;i<T.produtos.length;i+=TRZ_PRD){ const f=T.produtos.slice(i,i+TRZ_PRD); out.push({k:'produtos',d:()=>({parte:'produtos',arquivo:A.nome,atualizar:!!(valer&&TRZ.atu),produtos:f})}); }
+  return out;
+}
+const trzTudoZero=()=>({cmd:{},cmdDia:{},cmdFora:[],clube:{},clubeFora:[],prod:{},prodDif:[],sum:{sumiram:0,mudaram:0,mexidos:0,tirados:0},sumLista:[]});
+function trzTudoJunta(tot,X,k,r,valer){
+  if(k==='fut') return trzJunta(tot,r);
+  if(k==='comandas'){
+    X.cmd=trzSoma(X.cmd,r.cmd); X.cmdDia=trzSoma(X.cmdDia,r.por_dia); X.cmdFora=X.cmdFora.concat(r.fora||[]).slice(0,3000);
+    ['profissionais','servicos'].forEach(q=>Object.keys(r[q]||{}).forEach(n=>{ const a=tot[q][n], b=r[q][n];
+      tot[q][n]=a?Object.assign({},a,{n:(+a.n||0)+(+b.n||0)}):Object.assign({},b); }));
+  }else if(k==='clube'){ X.clube=trzSoma(X.clube,r.clube); X.clubeFora=X.clubeFora.concat(r.fora||[]).slice(0,3000); }
+  else if(k==='produtos'){ X.prod=trzSoma(X.prod,r.prod); X.prodDif=X.prodDif.concat(r.diferentes||[]).slice(0,300); }
+  else if(k==='sumidos'){
+    if(valer) X.sum.tirados+=(+r.tirados||0); else{ X.sum.sumiram=+r.sumiram||0; X.sum.mudaram=+r.mudaram||0; }
+    X.sum.mexidos=+r.mexidos||0; X.sumLista=(r.lista||[]).slice(0,80);
+  }
+}
+async function trzPreviaTudo(){
+  const A=TRZ.arq, seq=++TRZ.seq, ps=trzPassos(A,false), tot=trzZero(), X=trzTudoZero();
+  TRZ.rod={t:'Conferindo o arquivo…',i:0,n:ps.length}; TRZ.erro=''; trzDesenhar();
+  for(let i=0;i<ps.length;i++){
+    const r=await adm(ps[i].k==='fut'?'fut_previa':'as_previa',ps[i].d());
+    if(seq!==TRZ.seq) return;
+    if(!r.ok){ TRZ.rod=null; TRZ.prev=null; TRZ.erro=trzErro(r); return trzDesenhar(); }
+    trzTudoJunta(tot,X,ps[i].k,r,false); TRZ.rod.i=i+1; trzBarra();
+  }
+  tot.tudo=X; TRZ.rod=null; TRZ.prev=tot; TRZ.sujo=false; trzDesenhar();
+}
+// o que vai acontecer, em uma frase por parte (para a confirmação e para o botão)
+function trzTudoResumo(P){
+  const X=P.tudo, T=TRZ.arq.tudo, o=[], c=k=>+X.cmd[k]||0, q=k=>+X.clube[k]||0, pr=k=>+X.prod[k]||0;
+  const ns=TRZ.sum&&T.sumOk?X.sum.sumiram+X.sum.mudaram:0, na=(+P.ag.entram||0)+(TRZ.sum&&T.sumOk?X.sum.mudaram:0), nb=TRZ.bl?(+P.bl.entram||0):0;
+  const ne=TRZ.enc?X.clubeFora.filter(x=>x.t==='saiu'&&x.pode).length:0, nd=TRZ.atu?pr('diferentes'):0;
+  if(ns) o.push('<b>'+trzN(ns,'horário','horários')+'</b> '+(ns===1?'sai':'saem')+' da agenda (desmarcado ou mudou lá)');
+  if(na||nb) o.push('<b>'+trzN(na,'horário marcado','horários marcados')+'</b>'+(nb?' e <b>'+trzN(nb,'bloqueio','bloqueios')+'</b>':'')+' '+(na+nb===1?'entra':'entram')+' na agenda');
+  if(c('entram')) o.push('<b>'+trzN(c('entram'),'comanda finalizada','comandas finalizadas')+'</b> ('+brl(c('valor_centavos')/100)+') '+(c('entram')===1?'entra':'entram')+' na agenda, no Caixa e no Relatório');
+  if(q('baixas')) o.push('<b>'+trzN(q('baixas'),'mensalidade paga','mensalidades pagas')+'</b> ('+brl(q('valor_centavos')/100)+') '+(q('baixas')===1?'entra':'entram')+' no Clube');
+  if(q('novos')) o.push('<b>'+trzN(q('novos'),'contrato novo','contratos novos')+'</b> no Clube');
+  if(ne) o.push('<b>'+trzN(ne,'contrato','contratos')+'</b> de quem saiu de lá '+(ne===1?'é encerrado':'são encerrados')+' aqui');
+  if(pr('novos')) o.push('<b>'+trzN(pr('novos'),'produto novo','produtos novos')+'</b> no cadastro');
+  if(nd) o.push('<b>'+trzN(nd,'produto','produtos')+'</b> com preço, custo e estoque atualizados');
+  return o;
+}
+async function trzTrazerTudo(continuar){
+  if(TRZ.rod||!TRZ.arq) return;
+  if(!continuar){
+    const p=TRZ.prev; if(!p||!p.tudo||TRZ.sujo) return;
+    const o=trzTudoResumo(p); if(!o.length) return;
+    if(!(await confirmar('Trazer do Agenda Serviço:<br>• '+o.join('<br>• ')+'<br><br>Nenhum cliente é avisado agora. Se precisar, dá para desfazer depois.',
+      [{v:true,t:'Trazer tudo'},{v:false,t:'Voltar',c:'sec'}],'Trazer do Agenda Serviço'))) return;
+    TRZ.pend={tudo:true,ps:trzPassos(TRZ.arq,true),i:0,lote:null,tot:trzZero(),X:trzTudoZero(),v:0};
+  }
+  const P=TRZ.pend; if(!P||!P.tudo) return;
+  TRZ.seq++;
+  TRZ.rod={t:'Trazendo… não feche esta tela.',i:P.i,n:P.ps.length}; TRZ.erro=''; trzDesenhar();
+  const parou=r=>{
+    TRZ.rod=null;
+    if(r.motivo==='lote'&&P.lote){   // a importação parada foi desfeita (ou não existe mais): continuar não adianta
+      TRZ.pend=null; TRZ.prev=null; TRZ.sujo=false;
+      TRZ.erro='Essa importação foi desfeita antes de terminar. Confira o arquivo de novo e traga outra vez.';
+    }else TRZ.erro='Parou no meio: '+trzErro(r)+' Toque em Continuar: o que já entrou não repete.';
+    trzDesenhar(); trzLotes();
+  };
+  if(!P.lote){
+    const r=await adm('as_importar',{parte:'lote',arquivo:TRZ.arq.nome,de:TRZ.arq.de,ate:TRZ.arq.ate});
+    if(!r.ok||!r.lote) return parou(r.ok?{motivo:'erro'}:r);
+    P.lote=r.lote;
+  }
+  while(P.i<P.ps.length){
+    const s=P.ps[P.i], d=s.d(); d.lote=P.lote;
+    const r=await adm(s.k==='fut'?'fut_importar':'as_importar',d);
+    if(!r.ok) return parou(r);
+    trzTudoJunta(P.tot,P.X,s.k,r,true);
+    if(s.k==='sumidos'&&r.resta&&++P.v<60) continue;   // ainda tem o que tirar: chama de novo
+    P.i++; TRZ.rod.i=P.i; trzBarra();
+  }
+  TRZ.rod=null; TRZ.fim={ag:P.tot.ag,bl:P.tot.bl,por_dia:P.tot.por_dia,fora:P.tot.fora,tudo:P.X};
+  TRZ.pend=null; TRZ.arq=null; TRZ.prev=null; TRZ.mp={}; TRZ.ms={};
+  toast('Pronto: está tudo no painel.','ok'); trzDesenhar(); trzLotes();
+}
+const TRZ_CF={nao_lida:'a extensão não conseguiu abrir esta comanda',invalido:'veio com dia ou hora que não deu para ler',desmarcado_no_painel:'este horário foi desmarcado aqui no painel',
+  aberto_mexido:'o horário daqui foi alterado no painel: finalize à mão',sem_servico:'veio sem serviço e sem produto'};
+const TRZ_KF={sem_telefone:'está ativo lá, mas veio sem telefone',sem_plano:'não achei aqui um plano com esse nome',sem_valor:'veio sem valor de mensalidade',
+  voltou:'está ativo lá e encerrado aqui: não mudei',cancelada_no_painel:'mensalidade paga lá e cancelada aqui: não mudei',saiu:'não está mais ativo lá'};
+const trzLn=(L,q,c,um,mais)=>{ if(q>0) L.push('<div class="trzl"><span class="tag '+c+'">'+q+'</span><span>'+(q===1?um:mais)+'</span></div>'); };
+function trzListaHTML(id,titulo,aviso,itens,linha){
+  if(!itens||!itens.length) return '';
+  return '<div class="card" id="'+id+'"><h3>'+titulo+' <span class="tag red">'+itens.length+'</span></h3>'+(aviso?'<div class="hint warn">'+aviso+'</div>':'')+
+    '<div class="list">'+itens.slice(0,200).map(x=>'<div class="it"><div class="mn"><div class="t1">'+esc(linha(x)[0])+'</div><div class="t2">'+esc(linha(x)[1])+'</div></div></div>').join('')+'</div>'+
+    (itens.length>200?'<div class="hint">E mais '+(itens.length-200)+'.</div>':'')+'</div>';
+}
+const trzCmdLinha=x=>[x.cliente||'Sem nome',(trzDiaOk(x.dia)?ddmm(x.dia):String(x.dia||''))+' '+(x.hora||'')+' · '+(x.prof||'')+' · '+(TRZ_CF[x.t]||x.t||'')];
+const trzClubeLinha=x=>[x.nome||'Sem nome',(x.plano?x.plano+' · ':'')+(x.mes?x.mes+' · ':'')+(TRZ_KF[x.t]||x.t||'')+(x.t==='saiu'&&!x.pode?' (contrato feito aqui no painel: não encerro)':'')];
+// a prévia das partes que só o arquivo completo tem
+function trzTudoHTML(P){
+  const T=TRZ.arq.tudo, X=P.tudo, c=k=>+X.cmd[k]||0, q=k=>+X.clube[k]||0, pr=k=>+X.prod[k]||0; let h='';
+  if(T.sumOk){
+    const s=X.sum, L=[];
+    trzLn(L,s.sumiram,'amar','horário que veio de lá não existe mais lá (foi desmarcado): sai da agenda daqui.','horários que vieram de lá não existem mais lá (foram desmarcados): saem da agenda daqui.');
+    trzLn(L,s.mudaram,'amar','horário mudou de dia, hora ou profissional lá: sai do lugar antigo e entra no novo.','horários mudaram de dia, hora ou profissional lá: saem do lugar antigo e entram no novo.');
+    trzLn(L,s.mexidos,'cin','horário mudou lá, mas foi alterado aqui no painel: fica como está. Confira à mão.','horários mudaram lá, mas foram alterados aqui no painel: ficam como estão. Confira à mão.');
+    h+='<div class="card" id="trzSum"><h3>O que mudou lá</h3>'+(L.length?L.join(''):'<div class="hint">Nada mudou: os horários que já vieram de lá continuam iguais.</div>')+
+      (s.sumiram+s.mudaram?'<label class="chk"><input type="checkbox" id="trzSumCk"'+(TRZ.sum?' checked':'')+'> Tirar da agenda o que foi desmarcado ou mudou lá</label>'+
+        '<div class="hint">Só sai horário que veio do Agenda Serviço e em que ninguém mexeu aqui. Nenhum cliente é avisado. '+
+        (s.mudaram?'Na conta de cima, os que mudaram aparecem como "já vieram": ao trazer, eles entram no lugar novo.':'')+'</div>':'')+
+      (s.mexidos?'<div class="hint">'+X.sumLista.slice(0,20).map(x=>esc((trzDiaOk(x.dia)?ddmm(x.dia)+' ':'')+(x.hora||'')+' · '+(x.cliente||''))).join('<br>')+'</div>':'')+'</div>';
+  }else if(TRZ.arq.agendamentos.length||T.comandas.length){
+    h+='<div class="card" id="trzSum"><h3>O que mudou lá</h3><div class="hint warn">Nem todos os dias do período foram lidos. Por isso não tiro daqui o que foi desmarcado ou mudou lá. Para conferir isso, leia tudo de novo na extensão.</div></div>';
+  }
+  if(T.comandas.length){
+    const L=[];
+    trzLn(L,c('sem_profissional'),'red','comanda de profissional que não achei no cadastro daqui: não entra. Escolha abaixo de quem ela é.','comandas de profissional que não achei no cadastro daqui: não entram. Escolha abaixo de quem elas são.');
+    trzLn(L,c('nao_lidas'),'red','comanda que a extensão não conseguiu abrir: não entra. Leia de novo na extensão.','comandas que a extensão não conseguiu abrir: não entram. Leia de novo na extensão.');
+    trzLn(L,c('invalidos'),'red','comanda que não deu para ler: não entra.','comandas que não deu para ler: não entram.');
+    trzLn(L,c('sem_servico'),'red','comanda sem serviço e sem produto: não entra.','comandas sem serviço e sem produto: não entram.');
+    trzLn(L,c('desmarcado_no_painel'),'amar','comanda de horário que foi desmarcado aqui no painel: não entra.','comandas de horários que foram desmarcados aqui no painel: não entram.');
+    trzLn(L,c('aberto_mexido'),'amar','comanda de horário que foi alterado aqui no painel: não entra. Finalize à mão.','comandas de horários que foram alterados aqui no painel: não entram. Finalize à mão.');
+    trzLn(L,c('ajustadas'),'amar','comanda em que os itens não fecham com o que foi pago: entra pelo valor pago.','comandas em que os itens não fecham com o que foi pago: entram pelo valor pago.');
+    trzLn(L,c('sem_pagamento'),'amar','comanda sem forma de pagamento: entra como "Não informada".','comandas sem forma de pagamento: entram como "Não informada".');
+    trzLn(L,c('fora_do_cadastro'),'amar','comanda com serviço que não existe aqui: entra com o nome de lá. Se quiser, escolha abaixo o serviço daqui.','comandas com serviço que não existe aqui: entram com o nome de lá. Se quiser, escolha abaixo o serviço daqui.');
+    trzLn(L,c('sem_telefone'),'amar','comanda sem telefone: não se liga à ficha do cliente.','comandas sem telefone: não se ligam à ficha do cliente.');
+    trzLn(L,c('substituidos'),'grn','horário que estava em aberto aqui vira comanda finalizada.','horários que estavam em aberto aqui viram comandas finalizadas.');
+    trzLn(L,c('ja_no_historico'),'cin','comanda de dia que já veio pelo relatório do mês: não entra de novo.','comandas de dias que já vieram pelo relatório do mês: não entram de novo.');
+    trzLn(L,c('ja_importados'),'cin','comanda já veio numa importação anterior.','comandas já vieram numa importação anterior.');
+    trzLn(L,c('ja_existe'),'cin','comanda já está finalizada aqui.','comandas já estão finalizadas aqui.');
+    trzLn(L,c('repetidas'),'cin','comanda repetida no arquivo.','comandas repetidas no arquivo.');
+    trzLn(L,c('pulados'),'cin','comanda de profissional que você escolheu não trazer.','comandas de profissional que você escolheu não trazer.');
+    const dias=Object.keys(X.cmdDia||{}).filter(trzDiaOk).sort();
+    h+='<div class="card" id="trzCmd"><h3>Comandas finalizadas</h3><div class="kpis">'+apcKpi('Entram como finalizadas',c('entram'),'de '+c('total')+' no arquivo')+
+      apcKpi('Valor',brl(c('valor_centavos')/100),c('clube')?c('clube')+' do clube':'')+apcKpi('Ficam de fora',Math.max(0,c('total')-c('entram')))+'</div>'+
+      '<div class="hint">Entram na agenda, no Caixa e no Relatório, com o valor e a forma de pagamento de lá, ligadas à ficha do cliente pelo telefone.'+
+        (c('produtos')?' '+trzN(c('produtos'),'tem produto','têm produto')+'.':'')+'</div>'+L.join('')+
+      (dias.length?'<div class="trzd">'+dias.map(d=>'<span><b>'+ddmm(d)+'</b> '+DOWL[dowOf(d)].slice(0,3)+' · '+(+X.cmdDia[d]||0)+'</span>').join('')+'</div>':'')+'</div>'+
+      trzListaHTML('trzCmdFora','Comandas que não entram','Estas comandas NÃO entram. Se precisar, lance à mão.',X.cmdFora,trzCmdLinha);
+  }
+  if(T.clubeErro) h+='<div class="card" id="trzClube"><h3>Clube</h3><div class="hint warn">A extensão não conseguiu ler o clube: nada do clube entra. Leia tudo de novo.</div></div>';
+  else if(T.pessoas.length){
+    const L=[], sai=X.clubeFora.filter(x=>x.t==='saiu'), pode=sai.filter(x=>x.pode).length;
+    trzLn(L,q('sem_plano'),'red','assinante ativo lá com plano que não achei aqui: não entra. Crie o plano com o mesmo nome e confira de novo.','assinantes ativos lá com plano que não achei aqui: não entram. Crie o plano com o mesmo nome e confira de novo.');
+    trzLn(L,q('sem_telefone'),'red','assinante de lá veio sem telefone: não entra.','assinantes de lá vieram sem telefone: não entram.');
+    trzLn(L,q('sem_valor'),'red','assinante novo veio sem valor de mensalidade: não entra.','assinantes novos vieram sem valor de mensalidade: não entram.');
+    trzLn(L,q('voltaram'),'amar','assinante está ativo lá e encerrado aqui: não mudei. Reative aqui se for o caso.','assinantes estão ativos lá e encerrados aqui: não mudei. Reative aqui se for o caso.');
+    trzLn(L,q('canceladas_no_painel'),'amar','mensalidade paga lá está cancelada aqui: não mudei.','mensalidades pagas lá estão canceladas aqui: não mudei.');
+    trzLn(L,q('segundas'),'amar','pagamento a mais no mesmo mês: entra como cobrança avulsa paga.','pagamentos a mais no mesmo mês: entram como cobranças avulsas pagas.');
+    trzLn(L,q('sairam'),'amar','assinante não está mais ativo lá e continua ativo aqui.','assinantes não estão mais ativos lá e continuam ativos aqui.');
+    trzLn(L,q('ja_pagas'),'cin','mensalidade paga lá já está paga aqui.','mensalidades pagas lá já estão pagas aqui.');
+    h+='<div class="card" id="trzClube"><h3>Clube</h3><div class="kpis">'+apcKpi('Mensalidades pagas que entram',q('baixas'),brl(q('valor_centavos')/100))+
+      apcKpi('Contratos novos',q('novos'))+apcKpi('Saíram de lá',q('sairam'))+'</div>'+
+      '<div class="hint">Cada mensalidade paga lá entra aqui com o dia e a forma de pagamento. O que já está pago aqui não repete.'+
+        (T.clubeSemDia?' '+trzN(T.clubeSemDia,'veio','vieram')+' sem o dia do pagamento: '+(T.clubeSemDia===1?'entra':'entram')+' com o dia do vencimento.':'')+'</div>'+L.join('')+
+      (pode?'<label class="chk"><input type="checkbox" id="trzEnc"'+(TRZ.enc?' checked':'')+'> Encerrar aqui quem saiu de lá ('+pode+')</label>'+
+        '<div class="hint">Só encerra contrato que veio da lista do Agenda Serviço. Dá para desfazer.</div>':'')+'</div>'+
+      trzListaHTML('trzClubeFora','Clube: para conferir','',X.clubeFora,trzClubeLinha);
+  }
+  if(T.produtos.length){
+    const L=[];
+    trzLn(L,pr('novos'),'grn','produto novo entra no cadastro.','produtos novos entram no cadastro.');
+    trzLn(L,pr('diferentes'),'amar','produto já existe aqui com preço, custo ou estoque diferente.','produtos já existem aqui com preço, custo ou estoque diferente.');
+    trzLn(L,pr('iguais'),'cin','produto já existe aqui, igual.','produtos já existem aqui, iguais.');
+    trzLn(L,pr('invalidos'),'red','produto sem nome: não entra.','produtos sem nome: não entram.');
+    h+='<div class="card" id="trzProd"><h3>Produtos</h3>'+L.join('')+
+      (X.prodDif.length?'<div class="list">'+X.prodDif.slice(0,60).map(x=>'<div class="it"><div class="mn"><div class="t1">'+esc(x.nome||'')+'</div><div class="t2">Aqui '+brl(x.preco)+
+        (x.estoque!=null?' · estoque '+(+x.estoque):'')+' → lá '+brl(x.preco_la)+(x.estoque_la!=null?' · estoque '+(+x.estoque_la):'')+'</div></div></div>').join('')+'</div>'+
+        '<label class="chk"><input type="checkbox" id="trzAtu"'+(TRZ.atu?' checked':'')+'> Atualizar preço, custo e estoque dos que já existem aqui</label>':'')+'</div>';
+  }
+  return h;
+}
+// depois de trazer: o que entrou de cada parte
+function trzTudoFimHTML(f){
+  const X=f.tudo, c=k=>+X.cmd[k]||0, q=k=>+X.clube[k]||0, pr=k=>+X.prod[k]||0, o=[];
+  if(X.sum.tirados) o.push(trzN(X.sum.tirados,'horário saiu','horários saíram')+' da agenda (desmarcado ou mudou lá)');
+  if(c('entram')) o.push(trzN(c('entram'),'comanda finalizada entrou','comandas finalizadas entraram')+' ('+brl(c('valor_centavos')/100)+')');
+  if(q('baixas')) o.push(trzN(q('baixas'),'mensalidade paga entrou','mensalidades pagas entraram')+' no Clube ('+brl(q('valor_centavos')/100)+')');
+  if(q('novos')) o.push(trzN(q('novos'),'contrato novo','contratos novos')+' no Clube');
+  if(q('encerrados')) o.push(trzN(q('encerrados'),'contrato encerrado','contratos encerrados')+' (saiu de lá)');
+  if(pr('novos')) o.push(trzN(pr('novos'),'produto novo','produtos novos')+' no cadastro');
+  if(pr('atualizados')) o.push(trzN(pr('atualizados'),'produto atualizado','produtos atualizados'));
+  return o.length?'<div class="hint" id="trzFimT" style="font-size:14px;color:var(--txt)">'+o.join('<br>')+'</div>':'';
 }
 const RC={aba:'receber',barb:'',todos:false};
 VIEWS.receber=async function(){

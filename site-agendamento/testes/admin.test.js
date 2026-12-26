@@ -1816,6 +1816,127 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             if (n !== 3) throw new Error('chamadas de desfazer: ' + n);
             if ((await trazidos())[0].n || (await q("select count(*)::int n from ag_bloqueios where fut_lote is not null"))[0].n) throw new Error('sobrou coisa na agenda');
           });
+          // ---------------- arquivo completo (038): horários, o que mudou lá, comandas finalizadas, clube e produtos
+          {
+            const hoje = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })).toLocaleDateString('sv-SE');
+            const dd = (base, n) => { const d = new Date(base + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+            const ON1 = dd(hoje, -1), ON3 = dd(hoje, -3), CFONES = ['35999990514', '35999990515', '35999990516', '35999990517'], CCH = CFONES.map(f => f.slice(0, 2) + f.slice(-8));
+            const PLANO = (await q("select nome from ag_planos where ativo order by ordem, nome limit 1"))[0].nome;
+            const dias = []; for (let d = ON1; d <= TZ2; d = dd(d, 1)) dias.push({ dia: d, agendamentos: 0, bloqueios: 0, fechado: false });
+            const ag = (id, dia, hora, prof, cli, tel, sv) => ({ id, dia, hora, ate: null, profissional: prof, cliente: cli, telefone: tel, servicos: [sv], servico_texto: sv });
+            const antigo = () => arquivo({ resumo: { dias: 2, dias_nao_lidos: [] }, bloqueios: [], agendamentos: [
+              ag('TC-1', TZ1, '09:00', 'Davi', 'Completo Um', '(35) 99999-0514', '-CORTE DE CABELO'),
+              ag('TC-2', TZ1, '10:00', 'Caique', 'Completo Dois', '(35) 99999-0515', 'Barba'),
+              ag('TC-6', TZ2, '16:00', 'Davi', 'Completo Seis', '(35) 99999-0517', 'Barba')] });
+            const completo = (extra = {}) => Buffer.from(JSON.stringify(Object.assign({
+              formato: 'demoi-agenda-servico-completo', versao: 1, gerado_em: new Date().toISOString(), de: ON1, ate: TZ2, hoje, completo: false,
+              resumo: { dias: dias.length, dias_nao_lidos: [], comandas: 3, comandas_nao_lidas: 1, nao_finalizados: 1 }, dias, avisos: [],
+              agendamentos: [
+                ag('TC-1', TZ1, '09:00', 'Davi', 'Completo Um', '(35) 99999-0514', '-CORTE DE CABELO'),
+                ag('TC-2', TZ1, '11:00', 'Caique', 'Completo Dois', '(35) 99999-0515', 'Barba'),      // mudou de hora lá
+                ag('TC-5', TZ2, '10:00', 'Davi', 'Completo Cinco', '(35) 99999-0517', 'Barba')],     // novo; o TC-6 foi desmarcado lá
+              bloqueios: [],
+              comandas: [
+                { id: 'TC-K1', dia: ON1, hora: '07:10', ate: '07:55', profissional: 'Davi', cliente: 'Completo Um', telefone: '(35) 99999-0514', lida: true,
+                  servicos: [{ nome: '-CORTE DE CABELO', valor: 40, desconto: 0 }], produtos: [], pagamentos: [{ forma: 'Pix', valor: 40 }], total: 40, sinal: 0, obs: '' },
+                { id: 'TC-K2', dia: ON1, hora: '07:10', ate: '07:55', profissional: 'Caique', cliente: 'Completo Dois', telefone: '(35) 99999-0515', lida: true,
+                  servicos: [{ nome: 'Barba', valor: 38, desconto: 0 }], produtos: [{ nome: 'Pomada Trazida', qtd: 1, valor: 30, desconto: 0 }],
+                  pagamentos: [{ forma: 'Dinheiro', valor: 68 }], total: 68, sinal: 0, obs: '' },
+                { id: 'TC-K3', dia: ON1, hora: '08:10', ate: null, profissional: 'Davi', cliente: 'Completo Não Lido', telefone: '', lida: false, erro: 'não abriu' }],
+              nao_finalizados: [ag('TC-N1', ON1, '09:10', 'Davi', 'Completo Em Aberto', '', 'Barba')],
+              clube: { lido: true, meses: [ON3.slice(0, 7)], valores_em: 'reais', sem_dia_do_pagamento: 0,
+                contratos: [{ id: 'CT1', nome: 'Sócio Trazido', telefone: '(35) 99999-0516', ativo: true, desde: ON3, plano: PLANO.toUpperCase(), cartao: false }],
+                cobrancas: [{ id: 'CB1', contrato: 'CT1', nome: 'Sócio Trazido', telefone: '(35) 99999-0516', plano: PLANO.toUpperCase(), vencimento: ON3, dia: +ON3.slice(8),
+                  valor: 79.9, pago: true, excluida: false, contrato_ativo: true, recusada: false, online: true, pago_em: ON3, pix: true }] },
+              produtos: [{ id: 1, nome: 'Cera Trazida', preco: 25, custo: 10, controla_estoque: false, estoque: 0, comissao: 0, ativo: true, ordem: 1 }] }, extra)));
+            const quieto = async () => ({
+              wa: (await q("select count(*)::int n from ag_wa_saida where chave = any($1) and tipo not in ('lembrete_dia', 'lembrete_vespera')", [CCH]))[0].n,
+              painel: (await q("select count(*)::int n from ag_notificacoes where criado_em > now() - interval '5 minutes' and (titulo ilike '%Completo%' or texto ilike '%Completo%' or texto ilike '%Sócio Trazido%')"))[0].n });
+            try {
+              await passo('ler tudo: o arquivo completo mostra a prévia de cada parte (o que mudou lá, comandas, clube e produtos) sem gravar nada', async () => {
+                await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
+                await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-antes.json', mimeType: 'application/json', buffer: antigo() });
+                await page.waitForSelector('#trzK'); await page.click('#trzOk'); await page.waitForSelector('.ov'); await confirma(0); await toast(/os horários estão na agenda/);
+                await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-teste.json', mimeType: 'application/json', buffer: completo() });
+                await page.waitForSelector('#trzCmd');
+                const p = await page.evaluate(() => ({ ag: TRZ.prev.ag, x: TRZ.prev.tudo }));
+                if (p.ag.entram !== 1 || p.ag.ja_importados !== 2) throw new Error('horários: ' + JSON.stringify(p.ag));
+                if (p.x.sum.sumiram !== 1 || p.x.sum.mudaram !== 1) throw new Error('o que mudou lá: ' + JSON.stringify(p.x.sum));
+                if (p.x.cmd.total !== 3 || p.x.cmd.entram !== 2 || p.x.cmd.nao_lidas !== 1 || p.x.cmd.valor_centavos !== 10800) throw new Error('comandas: ' + JSON.stringify(p.x.cmd));
+                if (p.x.clube.novos !== 1 || p.x.clube.baixas !== 1 || p.x.clube.valor_centavos !== 7990) throw new Error('clube: ' + JSON.stringify(p.x.clube));
+                if (p.x.prod.novos !== 1) throw new Error('produtos: ' + JSON.stringify(p.x.prod));
+                const k = await page.$$eval('#trzCmd .kpi .v', e => e.map(x => x.textContent.replace(/\s/g, ' ')).join('|')); if (k !== '2|R$ 108,00|1') throw new Error('números das comandas: ' + k);
+                const kc = await page.$$eval('#trzClube .kpi .v', e => e.map(x => x.textContent).join('|')); if (kc !== '1|1|0') throw new Error('números do clube: ' + kc);
+                if (!/Completo Não Lido/.test(await page.textContent('#trzCmdFora'))) throw new Error('não listou a comanda que não entra');
+                const s = await page.textContent('#trzSum'); if (!/1horário que veio de lá não existe mais lá/.test(s) || !/1horário mudou de dia, hora ou profissional/.test(s)) throw new Error('o que mudou: ' + s);
+                if (!(await page.isChecked('#trzSumCk'))) throw new Error('"tirar o que mudou" devia vir marcado');
+                if (!/1produto novo entra/.test(await page.textContent('#trzProd'))) throw new Error('produtos: ' + await page.textContent('#trzProd'));
+                const a = await page.textContent('#trzArq'); if (!/3 comandas finalizadas/.test(a) || !/clube: 1 pessoa/.test(a) || !/continua em aberto lá/.test(a)) throw new Error('arquivo: ' + a);
+                if (!/Trazer tudo/.test(await page.textContent('#trzOk')) || await page.isDisabled('#trzOk')) throw new Error('botão: ' + await page.textContent('#trzOk'));
+                const b = await q("select (select count(*)::int from ag_agendamentos where as_imp_em is not null) c, (select count(*)::int from ag_assinantes where telefone_chave = any($1)) s, (select count(*)::int from ag_produtos where nome = 'Cera Trazida') p, (select count(*)::int from ag_agendamentos where as_id in ('TC-1','TC-2','TC-6') and status = 'confirmado') h", [CCH]);
+                if (b[0].c || b[0].s || b[0].p || b[0].h !== 3) throw new Error('a prévia gravou: ' + JSON.stringify(b[0]));
+                await page.screenshot({ path: OUT + 'painel-trazer-completo-previa.png', fullPage: true });
+              });
+              await passo('ler tudo: "Trazer tudo" confirma cada parte, traz num lote só e não avisa ninguém', async () => {
+                await page.click('#trzOk'); await page.waitForSelector('.ov');
+                const c = (await page.textContent('.ov:last-of-type')).replace(/\s/g, ' ');
+                if (!/2 horários saem da agenda/.test(c) || !/2 horários marcados entram/.test(c) || !/2 comandas finalizadas \(R\$ 108,00\)/.test(c) || !/1 mensalidade paga \(R\$ 79,90\)/.test(c)
+                  || !/1 contrato novo/.test(c) || !/1 produto novo/.test(c) || !/Nenhum cliente é avisado/.test(c)) throw new Error('confirmação: ' + c);
+                await confirma(0); await toast(/está tudo no painel/); await page.waitForSelector('#trzFim');
+                const f = (await page.textContent('#trzFim')).replace(/\s/g, ' ');
+                if (!/2 horários entraram/.test(f) || !/2 horários saíram da agenda/.test(f) || !/2 comandas finalizadas entraram \(R\$ 108,00\)/.test(f) || !/1 mensalidade paga entrou no Clube \(R\$ 79,90\)/.test(f)
+                  || !/1 contrato novo/.test(f) || !/1 produto novo/.test(f)) throw new Error('resultado: ' + f);
+                const k = await q("select a.as_id, a.status, a.total::float t, a.origem, a.cliente_chave ch, (select coalesce(sum(p.valor), 0)::float from ag_pagamentos p where p.agendamento_id = a.id) pg, (select count(*)::int from ag_vendas_produtos v where v.agendamento_id = a.id) vp from ag_agendamentos a where a.as_imp_em is not null order by a.as_id");
+                if (k.length !== 2 || k.some(x => x.status !== 'concluido' || x.origem !== 'agenda_servico' || x.t !== x.pg) || k[0].t !== 40 || k[1].t !== 68 || k[1].vp !== 1 || k[0].ch !== CCH[0])
+                  throw new Error('comandas no banco: ' + JSON.stringify(k));
+                const h = await q("select as_id, to_char(inicio, 'HH24:MI') h from ag_agendamentos where as_id like 'TC-_' and status = 'confirmado' order by as_id");
+                if (h.map(x => x.as_id + '@' + x.h).join(',') !== 'TC-1@09:00,TC-2@11:00,TC-5@10:00') throw new Error('horários no banco: ' + JSON.stringify(h));
+                const s = await q("select s.status, s.valor::float v, s.importado, s.cobranca, (select count(*)::int from ag_cobrancas c where c.assinante_chave = s.telefone_chave and c.status = 'paga') pagas, (select count(*)::int from ag_clube_receb r where r.as_id = 'CB1') rc from ag_assinantes s where s.telefone_chave = $1", [CCH[2]]);
+                if (s.length !== 1 || s[0].status !== 'ativo' || s[0].v !== 79.9 || !s[0].importado || s[0].cobranca !== 'manual' || s[0].pagas !== 1 || s[0].rc !== 1) throw new Error('clube no banco: ' + JSON.stringify(s));
+                if ((await q("select count(*)::int n from ag_produtos where nome = 'Cera Trazida' and preco = 25"))[0].n !== 1) throw new Error('o produto não entrou');
+                if ((await q("select count(*)::int n from ag_fut_lotes where desfeito_em is null"))[0].n !== 2) throw new Error('devia ser um lote só para o arquivo completo');
+                const a = await quieto(); if (a.wa || a.painel) throw new Error('trazer avisou alguém: ' + JSON.stringify(a));
+                await page.waitForFunction(() => /comandas finalizadas/.test(document.querySelector('#trzLotes').textContent), null, { timeout: 5000 });
+                const l = (await page.textContent('#trzLotes')).replace(/\s/g, ' ');
+                if (!/2 comandas finalizadas \(R\$ 108,00\)/.test(l) || !/clube: 1 mensalidade \(R\$ 79,90\)/.test(l) || !/1 contrato novo/.test(l) || !/1 produto novo/.test(l)) throw new Error('lista: ' + l);
+                await page.screenshot({ path: OUT + 'painel-trazer-completo-pronto.png', fullPage: true });
+                await page.click('#trzVer'); await page.waitForSelector('#agCols .colb'); await page.click('#chips .chipb[data-b="todos"]');
+                await page.waitForFunction(() => [...document.querySelectorAll('#agCols .ev')].some(e => /Completo Um/.test(e.textContent)), null, { timeout: 6000 })
+                  .catch(() => { throw new Error('a comanda finalizada não apareceu na agenda do dia'); });
+              });
+              await passo('ler tudo: o mesmo arquivo de novo não repete nada; desfazer tira comandas, horários, clube e produto', async () => {
+                await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
+                await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-teste.json', mimeType: 'application/json', buffer: completo() });
+                await page.waitForSelector('#trzCmd');
+                const p = await page.evaluate(() => ({ ag: TRZ.prev.ag, x: TRZ.prev.tudo }));
+                if (p.ag.entram || p.x.cmd.entram || p.x.cmd.ja_importados !== 2 || p.x.clube.baixas || p.x.clube.ja_pagas !== 1 || p.x.clube.novos || p.x.prod.novos || p.x.prod.iguais !== 1
+                  || p.x.sum.sumiram || p.x.sum.mudaram) throw new Error('prévia repetida: ' + JSON.stringify(p));
+                if (!(await page.isDisabled('#trzOk'))) throw new Error('deixou trazer de novo');
+                await page.waitForSelector('#trzLotes [data-lz]'); await page.click('#trzLotes [data-lz]'); await page.waitForSelector('.ov');
+                if (!/Também saem as comandas finalizadas/.test(await page.textContent('.ov:last-of-type'))) throw new Error('desfazer não avisou das outras partes');
+                await confirma(0); await toast(/Tirei 4 horários e comandas\. Clube: 1 mensalidade\. 1 contrato novo\. 1 produto\./);
+                const b = await q("select (select count(*)::int from ag_agendamentos where as_imp_em is not null) c, (select count(*)::int from ag_assinantes where telefone_chave = any($1)) s, (select count(*)::int from ag_clube_receb where as_id = 'CB1') r, (select count(*)::int from ag_produtos where nome = 'Cera Trazida') p, (select count(*)::int from ag_agendamentos where as_id like 'TC-_' and status = 'confirmado') h", [CCH]);
+                if (b[0].c || b[0].s || b[0].r || b[0].p || b[0].h !== 1) throw new Error('sobrou coisa: ' + JSON.stringify(b[0]));
+                const a = await quieto(); if (a.wa || a.painel) throw new Error('desfazer avisou alguém: ' + JSON.stringify(a));
+              });
+              await passo('ler tudo: com dia não lido não tira o que mudou lá; "encerrar quem saiu" e "atualizar produtos" vêm desligados', async () => {
+                const faltou = dias.map((d, i) => i === 3 ? Object.assign({}, d, { erro: 'não leu' }) : d);
+                await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-furo.json', mimeType: 'application/json', buffer: completo({ dias: faltou, resumo: { dias_nao_lidos: [faltou[3].dia] } }) });
+                await page.waitForSelector('#trzCmd');
+                if (await page.$('#trzSumCk')) throw new Error('ofereceu tirar com dia não lido');
+                if (!/Nem todos os dias do período foram lidos/.test(await page.textContent('#trzSum'))) throw new Error('sem o aviso: ' + await page.textContent('#trzSum'));
+                const t = await page.evaluate(() => ({ sum: TRZ.arq.tudo.sumOk, enc: TRZ.enc, atu: TRZ.atu, passos: trzPassos(TRZ.arq, true).map(x => x.k).join(',') }));
+                if (t.sum || t.enc || t.atu || /sumidos/.test(t.passos) || !/^fut,comandas,clube,produtos$/.test(t.passos)) throw new Error(JSON.stringify(t));
+                const d = await page.evaluate(() => trzPassos(TRZ.arq, true).filter(x => x.k !== 'fut').map(x => { const o = x.d(); return [o.parte, o.encerrar, o.atualizar]; }));
+                if (d.some(x => x[1] === true || x[2] === true)) throw new Error('mandaria encerrar ou atualizar sem pedir: ' + JSON.stringify(d));
+              });
+            } finally {
+              await q("delete from ag_cobrancas where assinante_chave = any($1)", [CCH]); await q("delete from ag_clube_receb where assinante_chave = any($1)", [CCH]);
+              await q("delete from ag_assinantes where telefone_chave = any($1)", [CCH]);
+              await q("delete from ag_produtos where nome = 'Cera Trazida'"); await q("delete from ag_imp_assin_lotes where arquivo = 'Leitura completa do Agenda Serviço'");
+              await q("delete from ag_wa_saida where chave = any($1)", [CCH]); await q("delete from ag_clientes where chave = any($1)", [CCH]);
+            }
+          }
         } finally {
           await page.evaluate(() => { if (window.__admReal) window.adm = window.__admReal; }).catch(() => {});
           await q("delete from ag_agendamento_servicos where agendamento_id in (select id from ag_agendamentos where fut_lote is not null)");
