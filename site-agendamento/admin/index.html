@@ -5169,7 +5169,8 @@ function apcBrinde(){
   const svOpt=s=>'<option value="'+s.id+'"'+(s.id===f.sv?' selected':'')+'>'+esc(s.nome)+' · '+brl(s.preco)+(s.ativo&&!s.is_clube?'':' (não pode ser brinde)')+'</option>';
   const svGrp=(t,l)=>l.length?'<optgroup label="'+t+'">'+l.map(svOpt).join('')+'</optgroup>':'';
   const semOf=!!c.brinde_ativo&&!B.oferta;   // ligado, mas o serviço escolhido foi desativado ou virou do clube
-  const ST={disponivel:'<span class="tag pres">Guardado</span>',usado:'<span class="tag grn">Usado</span>',vencido:'<span class="tag cin">Venceu</span>'};
+  const ST={disponivel:'<span class="tag pres">Guardado</span>',reservado:'<span class="tag blue">No horário</span>',usado:'<span class="tag grn">Usado</span>',vencido:'<span class="tag cin">Venceu</span>'};
+  const noH=c.brinde_no_agendamento!==false, temNoH='brinde_no_agendamento' in c;
   body.innerHTML=apcOff()+
     '<div class="card"><h3>Brinde de boas-vindas <span class="tag '+(semOf?'red">Parado':c.brinde_ativo?'grn">Ligado':'cin">Desligado')+'</span></h3>'+
       (semOf?'<div class="hint warn" id="abSem">O brinde está ligado, mas não aparece para os clientes: o serviço escolhido foi desativado ou virou serviço do clube. Escolha outro e toque em Salvar brinde.</div>':'')+
@@ -5183,17 +5184,21 @@ function apcBrinde(){
       '<label class="lbl" for="abDias">Prazo para o cliente usar</label><select class="inp" id="abDias">'+
         (PZ.includes(f.dias)?PZ:PZ.concat([f.dias]).sort((a,b)=>a-b)).map(n=>'<option value="'+n+'"'+(n===f.dias?' selected':'')+'>'+n+' dias</option>').join('')+'</select>'+
       (B.oferta?'<div class="hint" id="abOf">No site aparece: <b>Instale o app e ganhe '+esc(B.oferta)+'</b>.</div>':'')+
-      '<div class="hint">Cada cliente ganha uma vez só, quando abre o app instalado com os avisos ligados. O brinde aparece na comanda dele e entra ao finalizar o atendimento. Não gera comissão. O desconto em reais é usado inteiro, de uma vez.</div>'+
+      (temNoH&&c.brinde_tipo!=='valor'?'<label class="chk"><input type="checkbox" id="abNoH"'+(noH?' checked':'')+'> Marcar o brinde junto com o horário do cliente</label>'+
+        '<div class="hint" id="abNoHt">'+(noH?'O serviço do brinde entra sozinho, de graça, no próximo horário do cliente (ou no que ele já tem marcado). Não ocupa tempo na agenda e ninguém precisa lembrar.':
+          'O brinde fica guardado e aparece na comanda do cliente para usar ao finalizar o atendimento.')+'</div>':'')+
+      '<div class="hint">Cada cliente ganha uma vez só, quando abre o app instalado com os avisos ligados. Não gera comissão. O desconto em reais aparece na comanda e é usado inteiro, de uma vez, ao finalizar.</div>'+
       '<div class="hint warn" id="abNs"'+(APC.bRasc?'':' hidden')+'>Alterações ainda não salvas: toque em Salvar brinde.</div>'+
       '<div class="err" id="abE"></div><div class="acts"><button class="btn" id="abOk">Salvar brinde</button></div></div>'+
-    '<div class="kpis">'+apcKpi('Ganharam',k.ganhos)+apcKpi('Já usaram',k.usados)+apcKpi('Guardados',k.disponiveis)+apcKpi('Venceram',k.vencidos)+apcKpi('Valor dado',brl(k.valor_usado||0))+'</div>'+
+    '<div class="kpis">'+apcKpi('Ganharam',k.ganhos)+apcKpi('Já usaram',k.usados)+apcKpi('Guardados',k.disponiveis)+(k.reservados!=null?apcKpi('No horário',k.reservados):'')+apcKpi('Venceram',k.vencidos)+apcKpi('Valor dado',brl(k.valor_usado||0))+'</div>'+
     '<div class="card"><h3>Últimos brindes</h3>'+((B.ultimos||[]).length?'<div class="list brdl">'+B.ultimos.map(u=>'<div class="it"><div class="mn"><div class="t1">'+esc(u.cliente)+'</div>'+
-      '<div class="t2">'+esc(u.texto)+' · ganhou em '+apcDia(u.ganho_em)+(u.status==='usado'?' · usou em '+apcDia(u.usado_em)+(Number(u.usado_valor)>0?' ('+brl(u.usado_valor)+')':''):' · vale até '+ddmm(u.expira_em))+'</div></div>'+(ST[u.status]||'')+'</div>').join('')+'</div>':
+      '<div class="t2">'+esc(u.texto)+' · ganhou em '+apcDia(u.ganho_em)+(u.status==='usado'?' · usou em '+apcDia(u.usado_em)+(Number(u.usado_valor)>0?' ('+brl(u.usado_valor)+')':''):u.status==='reservado'&&u.horario?' · no horário de '+ddmm(u.horario):' · vale até '+ddmm(u.expira_em))+'</div></div>'+(ST[u.status]||'')+'</div>').join('')+'</div>':
       '<div class="hint">Ninguém ganhou o brinde ainda.</div>')+'</div>';
   const E=x=>$(x,body);
   const ler=()=>({on:E('#abOn').checked,tipo:f.tipo,sv:E('#abSv')?E('#abSv').value:f.sv,val:E('#abVal')?num(E('#abVal').value):f.val,dias:+E('#abDias').value||30});
   const mudou=()=>{ APC.bRasc=ler(); E('#abNs').hidden=false; };
   E('#abOn').onchange=mudou; E('#abDias').onchange=mudou;
+  if(E('#abNoH')) E('#abNoH').onchange=e=>{ const on=e.target.checked; apcBrSalvar({brinde_no_agendamento:on},on?'Pronto: o brinde entra sozinho no horário do cliente.':'Pronto: o brinde volta a entrar só ao finalizar.'); };
   if(E('#abSv')) E('#abSv').onchange=mudou;
   if(E('#abVal')) E('#abVal').oninput=mudou;
   $$('#abTipo [data-t]',body).forEach(b=>b.onclick=()=>{ if(b.dataset.t===f.tipo) return; const g=ler(); g.tipo=b.dataset.t; APC.bRasc=g; apcBrinde(); });
@@ -5851,7 +5856,9 @@ const TRZ_CMD=60, TRZ_PES=50, TRZ_PRD=200;
 const trzCh=t=>{ let d=String(t||'').replace(/\D/g,''); if(d.length>11&&d.slice(0,2)==='55') d=d.slice(2); return d.length>=10?d.slice(0,2)+d.slice(-8):''; };
 const TRZ_MAPA='demoi_trz_mapas';
 function trzMapLer(){ let o={}; try{ o=JSON.parse(localStorage.getItem(TRZ_MAPA)||'{}')||{}; }catch(e){ o={}; }
-  const ok=x=>x&&typeof x==='object'&&!Array.isArray(x)?Object.assign({},x):{}; TRZ.mp=ok(o.mp); TRZ.ms=ok(o.ms); }
+  const id=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const ok=x=>{ const r={}; if(x&&typeof x==='object'&&!Array.isArray(x)) for(const k in x) if(typeof x[k]==='string'&&id.test(x[k])) r[k]=x[k]; return r; };
+  TRZ.mp=ok(o.mp); TRZ.ms=ok(o.ms); }
 function trzMapSalvar(){ try{ localStorage.setItem(TRZ_MAPA,JSON.stringify({mp:TRZ.mp,ms:TRZ.ms})); }catch(e){} }
 const trzErro=r=>r.motivo==='acao'?'Essa função ainda não foi instalada no banco.':
   r.motivo==='arquivo_antigo'?'Este arquivo é mais antigo que outro que você já trouxe para os mesmos dias'+(r.ultimo?' (gerado em '+esc(r.ultimo)+')':'')+'. Leia tudo de novo pela extensão e traga o arquivo novo.':

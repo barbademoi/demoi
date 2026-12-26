@@ -793,6 +793,38 @@ Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 0
     `admin.test.js` (painel) e `extensao_completo.test.js` (extensão).
 
 
+### 038: o que a revisão independente mudou
+
+- **Arquivo antigo:** um arquivo mais antigo que outro já trazido para os mesmos dias é recusado (prévia e importar, motivo `arquivo_antigo`). O lote guarda `gerado_em` no resumo. Sem isso, o arquivo antigo tiraria da agenda o que foi marcado depois dele e traria de volta o que foi desmarcado.
+- **Horário em várias linhas:** um horário que ocupa várias linhas lá vem mais de uma vez com o mesmo número. O painel usa a primeira linha (a hora de início), igual à 036. Antes, cada nova importação via esse horário como "mudou".
+- **Profissionais lidos:** a extensão manda `profissionais_lidos` (todas as colunas lidas). Um profissional que ficou sem nenhuma linha no período também é conferido.
+- **Linha não reconhecida:** se o arquivo tem linha que a extensão não reconheceu, nada sai da agenda.
+- **Produtos antes das comandas:** a venda da comanda acha o produto e usa a comissão dele.
+- **Comanda com o mesmo horário em aberto aqui:** não entra ao lado (`aberto_aqui`); o dono finaliza o daqui.
+- **Clube, segunda cobrança:** outra cobrança paga no mesmo mês entra como avulsa também quando vem num arquivo posterior.
+- **Clube, quem já saiu:** quem não está mais ativo lá e não tem contrato ativo aqui não ganha contrato, mas o que pagou entra como recebimento do clube (`baixas_sairam`), para o valor do mês fechar.
+- **Clube, encerrar quem saiu:** não encerra por um telefone a mais de outro plano, nem depois que a lista passou a ser cobrada por este sistema (`importados_online`). O desfazer devolve o contrato como estava (ativo ou pausado).
+- **Produtos:** custo zerado lá é "não informado" e não apaga o custo daqui.
+- **Histórico:** "Levar para a agenda" é recusado quando o mês tem dias com comandas trazidas pela extensão (`as_comandas`), para não contar em dobro.
+- **Escolhas guardadas:** o painel guarda neste aparelho as escolhas de profissional e de serviço e usa de novo no arquivo seguinte.
+- **Fica como está (limites conhecidos):** comanda ou cobrança já trazida não é conferida de novo se for reaberta ou anulada lá; reabrir uma comanda trazida devolve o produto ao estoque, que a importação não baixou.
+
+## `039_brinde_no_horario.sql`: o brinde do app já entra no horário
+
+Quem instalou o app e ativou os avisos ganha o brinde (035). Com a 039, o brinde de **serviço** não fica mais esperando alguém lembrar: ele entra sozinho no horário do cliente.
+
+- **Chave:** `ag_app_config.brinde_no_agendamento` (padrão ligado). No painel: App do cliente › Brinde › "Marcar o brinde junto com o horário do cliente". Desligada, tudo volta a ser como na 035.
+- **Quando entra:** ao marcar um horário (site ou painel) com o brinde guardado; ao ganhar o brinde já tendo horário marcado (vai para o mais próximo); ao ligar a chave; e uma vez na instalação, para os brindes que já estavam guardados.
+- **Como entra:** uma linha do serviço a R$ 0,00, com "(brinde do app)" no nome e duração 0 (não ocupa tempo na agenda). Se o cliente já tinha marcado esse mesmo serviço, a linha dele passa a R$ 0,00 em vez de entrar outra. Com pagamento online aberto ou feito, o preço não muda e o brinde continua guardado.
+- **Situações:** `disponivel` (guardado), `reservado` (dentro de um horário), `usado`.
+- **Cancelou ou faltou:** a linha sai (ou volta ao preço normal) e o brinde passa para o próximo horário do cliente; sem outro horário, volta a ficar guardado. Desfazer o cancelamento coloca de novo.
+- **Finalizou:** vira `usado`. Se a equipe tirou a linha antes de finalizar, o brinde volta a ficar guardado.
+- **Validade:** só entra em horário até o "vale até" do brinde.
+- **Brinde em dinheiro:** não muda; continua sendo usado ao finalizar.
+- **Avisos:** nada é enviado a ninguém por causa disso.
+- **Site:** o cartão do brinde e a tela de horário confirmado dizem "Já está no seu horário de dd/mm às hh:mm".
+- **Teste:** `testes/teste_brinde_horario.sql`.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

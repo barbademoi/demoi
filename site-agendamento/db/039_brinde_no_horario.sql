@@ -264,14 +264,17 @@ create trigger ag_app_brinde_zapaga before delete on ag_agendamentos
 -- se o brinde guardado vai entrar sozinho no próximo horário que o cliente marcar.
 create or replace function ag_app_brinde_json(p ag_app_brindes) returns jsonb
 language sql stable set search_path = public as $$
-  select case when p.id is null then null else jsonb_build_object(
-    'status', case when p.status = 'disponivel' and p.expira_em < ag_hoje() then 'vencido' else p.status end,
-    'texto', p.texto, 'tipo', p.tipo, 'expira_em', p.expira_em, 'usado_em', p.usado_em,
-    'no_horario', p.tipo = 'servico' and coalesce((select c.brinde_no_agendamento from ag_app_config c
-                                                   where c.barbearia_id = p.barbearia_id), true),
-    'horario', case when p.status = 'reservado' then
-                 (select jsonb_build_object('data', a.data, 'inicio', to_char(a.inicio, 'HH24:MI'))
-                    from ag_agendamentos a where a.id = p.agendamento_id) end) end $$;
+  -- lê a linha de novo: quem chama pode estar com ela de antes de o brinde entrar no horário
+  select case when p.id is null then null else (
+    select jsonb_build_object(
+      'status', case when x.status = 'disponivel' and x.expira_em < ag_hoje() then 'vencido' else x.status end,
+      'texto', x.texto, 'tipo', x.tipo, 'expira_em', x.expira_em, 'usado_em', x.usado_em,
+      'no_horario', x.tipo = 'servico' and coalesce((select c.brinde_no_agendamento from ag_app_config c
+                                                     where c.barbearia_id = x.barbearia_id), true),
+      'horario', case when x.status = 'reservado' then
+                   (select jsonb_build_object('data', a.data, 'inicio', to_char(a.inicio, 'HH24:MI'))
+                      from ag_agendamentos a where a.id = x.agendamento_id) end)
+      from (select (coalesce((select q from ag_app_brindes q where q.id = p.id), p)).*) x) end $$;
 
 -- ---------------------------------------------------------------- painel (cópia da 035 com a chave nova)
 create or replace function ag_x_app_brinde(b uuid, d jsonb) returns jsonb

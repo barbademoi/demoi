@@ -1653,7 +1653,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
 
       // ---------------------------------------------------------------- 035: brinde do app, convite grande e QR code do cartaz
       const B1 = '35999990711', B2 = '35999990712';
-      const brindeServ = () => q("update ag_app_config set brinde_ativo = true, brinde_tipo = 'servico', brinde_servico_id = $2, brinde_valor = 0, brinde_validade_dias = 30, convite_grande = true where barbearia_id = $1", [B, SOBR]);
+      const brindeServ = () => q("update ag_app_config set brinde_ativo = true, brinde_tipo = 'servico', brinde_servico_id = $2, brinde_valor = 0, brinde_validade_dias = 30, convite_grande = true, brinde_no_agendamento = false where barbearia_id = $1", [B, SOBR]);
       const popAberto = () => page.waitForSelector('#pop:not([hidden])', { state: 'visible' });
       const popFechado = () => page.waitForSelector('#pop', { state: 'hidden' });
       const comoApp = () => { const mm = window.matchMedia.bind(window);
@@ -1787,6 +1787,18 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         await temTexto('#cliBrinde .mimo', /Seu brinde do app: Sobrancelha grátis/);
         if ((await page.textContent('#cliApp')).trim()) throw new Error('mostrou o cartão dos avisos com o app desligado');
         await q("update ag_app_config set modo = 'todos' where barbearia_id = $1", [B]);
+      });
+      await passo('brinde no horário (039): com a chave ligada, o brinde guardado entra no horário já marcado e o app mostra o dia e a hora', async () => {
+        await q('update ag_app_config set brinde_no_agendamento = true where barbearia_id = $1', [B]);
+        await q('select ag_app_brinde_encaixar($1) n', [B]);
+        const r = await q(`select b.status, to_char(a.data, 'DD/MM') dia, to_char(a.inicio, 'HH24:MI') hora,
+            (select count(*)::int from ag_agendamento_servicos i where i.agendamento_id = a.id and i.preco = 0 and i.nome like '%(brinde do app)') linha
+          from ag_app_brindes b left join ag_agendamentos a on a.id = b.agendamento_id where b.chave = ag_chave($1)`, [B2]);
+        if (r.length !== 1 || r[0].status !== 'reservado' || r[0].linha !== 1) throw new Error(JSON.stringify(r));
+        await page.goto(HOST + '?origem=app'); await page.waitForSelector('#cliEntrada', { state: 'visible' }); await page.click('#cliEntrada'); await naTela('scrCli');
+        await temTexto('#cliBrinde .mimo', new RegExp('Seu brinde do app: Sobrancelha grátis\\. Já está no seu horário de ' + r[0].dia + ' às ' + r[0].hora));
+        await espera(300); await page.screenshot({ path: OUT + 'site-brinde-no-horario.png', fullPage: true });
+        await q('update ag_app_config set brinde_no_agendamento = false where barbearia_id = $1', [B]);
       });
       await passo('brinde: sair deste aparelho tira o brinde da tela', async () => {
         await page.reload(); await page.click('#cliEntrada'); await naTela('scrCli'); await page.waitForSelector('#cliBrinde .mimo', { state: 'visible' });

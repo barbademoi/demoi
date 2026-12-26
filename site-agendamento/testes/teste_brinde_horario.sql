@@ -102,7 +102,14 @@ select chk('ganhou o brinde com dois horários marcados: entra no mais próximo'
   and bhlin(bhag('a32')) like '%Sobrancelha (brinde do app)|0.00|0|adicional' and bhlin(bhag('a32b')) = 'Corte de cabelo|40.00|45|principal',
   to_jsonb(bhbd(32)));
 insert into bhr values ('a33', bhmarca('Rangel', '2026-12-15', bhlivre('Rangel', '2026-12-15'), 33));
-select bhganha(33);
+-- como o site recebe: a função que dá o brinde devolve a linha que acabou de criar (de antes de entrar no horário)
+do $$ declare x ag_app_brindes; begin
+  insert into ag_app_brindes(barbearia_id, chave, tipo, servico_id, nome, valor, texto, expira_em)
+  values (bhb(), bhch(33), 'servico', bhserv('Sobrancelha'), 'Sobrancelha', 0, 'Sobrancelha grátis', ag_hoje() + 30) returning * into x;
+  insert into bhr values ('j33', jsonb_build_object('antes', x.status, 'json', ag_app_brinde_json(x)));
+end $$;
+select chk('o site já recebe o brinde novo como "reservado", com o dia e a hora (mesmo vindo da linha de antes)',
+  bhv('j33')->>'antes' = 'disponivel' and bhv('j33')#>>'{json,status}' = 'reservado' and bhv('j33')#>>'{json,horario,data}' = '2026-12-15', bhv('j33'));
 select chk('cliente na barbearia hoje: o brinde entra na comanda de hoje',
   bhok('a33') and (bhbd(33)).status = 'reservado' and (bhbd(33)).agendamento_id = bhag('a33'), bhv('a33'));
 

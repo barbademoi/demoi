@@ -1846,6 +1846,7 @@ async function agendar(){
       if(S.credito&&S.credUsado>0){ const sobra=Math.round((Number(S.credito.saldo)-S.credUsado)*100)/100; S.credito=sobra>=0.01? Object.assign({},S.credito,{saldo:sobra}) : null; }
       montarSucesso();
       go('scrSucesso');
+      appBrinde();   // se o cliente tem brinde do app, ele acabou de entrar neste horário: mostra aqui
       setTimeout(()=>{ if(tela==='scrSucesso') conviteGrande('ok'); },650);
     }else{
       const m=(r&&(r.mensagem||MOTIVO[r.motivo]))||('Não foi possível agendar'+(r&&r.motivo?' ('+r.motivo+')':'')+'.');
@@ -2688,20 +2689,39 @@ async function appBrinde(){
 }
 function brindeGanho(b){
   popup({icone:'presente',titulo:'Você ganhou um brinde!',
-    html:'<span class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span><b>'+esc(b.texto)+'</b> no seu próximo atendimento.</span></span>'
-      +'É só avisar na barbearia. Vale até <b>'+brData(b.expira_em)+'</b> e fica guardado '+(appTok()? 'em <b>Meus horários</b>.' : 'aqui no app, na tela inicial.'),
+    html:'<span class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span><b>'+esc(b.texto)+'</b> '+(brNoHorario(b)? 'no seu horário de '+brQuando(b)+'.' : 'no seu próximo atendimento.')+'</span></span>'
+      +(brNoHorario(b)? 'Já colocamos no seu horário marcado. Não precisa avisar ninguém.'
+        : b.no_horario? 'Ele entra sozinho no próximo horário que você marcar até <b>'+brData(b.expira_em)+'</b>.'
+        : 'É só avisar na barbearia. Vale até <b>'+brData(b.expira_em)+'</b> e fica guardado '+(appTok()? 'em <b>Meus horários</b>.' : 'aqui no app, na tela inicial.')),
     botoes:[{t:'Entendi'}]});
+}
+// o brinde já está dentro de um horário marcado? (o banco coloca sozinho quando o dono deixa ligado)
+const brNoHorario=b=>!!(b&&b.status==='reservado'&&b.horario&&b.horario.data);
+const brQuando=b=>'<b>'+brData(b.horario.data)+' às '+esc(b.horario.inicio||'')+'</b>';
+function brCartao(b){
+  if(!b||(b.status!=='disponivel'&&!brNoHorario(b))) return '';
+  return '<div class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>Seu brinde do app: <b>'+esc(b.texto)+'</b>. '
+    +(brNoHorario(b)? 'Já está no seu horário de '+brQuando(b)+'.'
+      : b.no_horario? 'Entra sozinho no próximo horário que você marcar até '+brData(b.expira_em)+'.'
+      : 'Vale até '+brData(b.expira_em)+'. É só avisar na barbearia.')+'</span></div>';
+}
+// na tela de "horário confirmado": o brinde que entrou neste horário
+function sucessoBrinde(){
+  const b=APP.brinde&&APP.brinde.brinde, el=$('#okResumo');
+  if(!el||!brNoHorario(b)||b.horario.data!==S.data||b.horario.inicio!==S.hora||el.querySelector('[data-brinde]')) return;
+  el.insertAdjacentHTML('beforeend','<div data-brinde>'+linhaResumo('Brinde do app', esc(b.texto)+' · já incluído')+'</div>');
 }
 // o brinde guardado aparece em Meus horários (mesmo se o dono desligar o app depois)
 function montarBrinde(){
   const box=$('#cliBrinde'); if(!box) return;
   const bb=APP.brinde&&APP.brinde.brinde, b=appTok()&&bb, bt=$('#telBrinde');
   if(bt){
-    const ht=(bb&&bb.status==='disponivel'&&(appTok()||appDireto()))? '<div class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>Seu brinde do app: <b>'+esc(bb.texto)+'</b>. Vale até '+brData(bb.expira_em)+'. É só avisar na barbearia.</span></div>' : '';
+    const ht=(appTok()||appDireto())? brCartao(bb) : '';
     if(bt.innerHTML!==ht) bt.innerHTML=ht;
   }
-  const h=(b&&b.status==='disponivel')? '<div class="mimo ganho"><svg aria-hidden="true"><use href="#i-presente"/></svg><span>Seu brinde do app: <b>'+esc(b.texto)+'</b>. Vale até '+brData(b.expira_em)+'. É só avisar na barbearia.</span></div>' : '';
+  const h=b? brCartao(b) : '';
   if(box.innerHTML!==h) box.innerHTML=h;
+  if(tela==='scrSucesso') sucessoBrinde();
 }
 // o que falta para ganhar o brinde (no cartão dos avisos)
 function ofertaHtml(){

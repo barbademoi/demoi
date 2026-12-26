@@ -1655,6 +1655,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         // quarta e quinta daqui a 4 semanas: dias livres, com o Davi e o Caique trabalhando
         const mais = n => { const d = new Date(DIA + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
         const TZ1 = mais(28), TZ2 = mais(29), TZFONES = ['35999990509', '35999990510', '35999990511', '35999990512'];
+        // as escolhas de profissional e serviço ficam guardadas no aparelho: cada passo começa sem elas (há um passo só para isso)
+        const semEscolhas = () => page.evaluate(() => localStorage.removeItem('demoi_trz_mapas'));
         const arquivo = (extra = {}) => Buffer.from(JSON.stringify(Object.assign({
           formato: 'demoi-agendamentos-futuros', versao: 1, gerado_em: new Date().toISOString(), de: TZ1, ate: TZ2, completo: true,
           resumo: { dias: 2, dias_com_agenda: 2, dias_fechados: 0, dias_nao_lidos: [], agendamentos: 4, bloqueios: 1, servicos_nao_lidos: 0, profissionais: ['Davi', 'Caique', 'Barbeiro De Lá'] },
@@ -1685,10 +1687,10 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             const menu = await page.$$eval('#nav a[data-r]', els => els.map(e => e.dataset.r)); if (!menu.includes('trazer')) throw new Error('menu: ' + menu.join(','));
             await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt'); await page.waitForSelector('#trzTot');
             if (!/Nenhuma ainda/.test(await page.textContent('#trzLotes'))) throw new Error('lista: ' + await page.textContent('#trzLotes'));
-            await page.setInputFiles('#trzF', { name: 'qualquer.json', mimeType: 'application/json', buffer: Buffer.from('{"oi":1}') });
+            await semEscolhas(); await page.setInputFiles('#trzF', { name: 'qualquer.json', mimeType: 'application/json', buffer: Buffer.from('{"oi":1}') });
             await page.waitForFunction(() => /não é o arquivo da extensão/.test(document.querySelector('#trzE').textContent), null, { timeout: 5000 });
             if (await page.$('#trzK')) throw new Error('mostrou prévia de um arquivo errado');
-            await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
+            await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
             await page.waitForSelector('#trzK');
             const p = await page.evaluate(() => ({ ag: TRZ.prev.ag, bl: TRZ.prev.bl }));
             if (p.ag.total !== 4 || p.ag.entram !== 2 || p.ag.sem_profissional !== 1 || p.ag.sem_servico !== 1 || p.bl.entram !== 1) throw new Error('prévia: ' + JSON.stringify(p));
@@ -1729,7 +1731,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           });
           await passo('trazer do Agenda Serviço: o mesmo arquivo de novo não repete nada; desfazer tira os 4 e o bloqueio', async () => {
             await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
-            await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
+            await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
             await page.waitForSelector('#trzK');
             const p = await page.evaluate(() => TRZ.prev.ag); if (p.entram || p.ja_importados !== 3 || p.sem_profissional !== 1) throw new Error('prévia repetida: ' + JSON.stringify(p));
             if (!(await page.isDisabled('#trzOk'))) throw new Error('deixou trazer de novo');
@@ -1742,7 +1744,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           });
           await passo('trazer do Agenda Serviço: avisa quando o arquivo está incompleto, tem dia não lido ou é antigo', async () => {
             const velho = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
-            await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-velho.json', mimeType: 'application/json',
+            await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-velho.json', mimeType: 'application/json',
               buffer: arquivo({ completo: false, gerado_em: velho, resumo: { dias_nao_lidos: [TZ2] } }) });
             await page.waitForSelector('#trzK');
             const t = await page.textContent('#trzArq');
@@ -1751,7 +1753,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           });
           await passo('trazer do Agenda Serviço: quem não entra vem numa lista à parte; linha não reconhecida e item estragado do arquivo são avisados', async () => {
             const base = JSON.parse(arquivo().toString());
-            await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-fora.json', mimeType: 'application/json', buffer: arquivo({
+            await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-fora.json', mimeType: 'application/json', buffer: arquivo({
               avisos: [{ dia: TZ1, hora: '11:00', profissional: 'Davi', texto: 'linha que não reconheci: Fulano de Tal' }],
               agendamentos: [base.agendamentos[0], Object.assign({}, base.agendamentos[1], { id: 'TZ-5', profissional: 'Davi', hora: '09:00', ate: '09:45', cliente: 'Trazido Cinco' }), null],
               bloqueios: [] }) });
@@ -1767,7 +1769,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             await page.screenshot({ path: OUT + 'painel-trazer-fora.png', fullPage: true });
           });
           await passo('trazer do Agenda Serviço: prévia que falha tem "Tentar de novo" (as escolhas ficam); importação parada tem "Começar de novo"', async () => {
-            await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
+            await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
             await page.waitForSelector('#trzK');
             await page.selectOption('select[aria-label="Profissional daqui para Barbeiro De Lá"]', DAVI);
             await page.evaluate(() => { window.__admReal = window.adm; window.adm = async (a, d) => a === 'fut_previa' ? { ok: false, motivo: 'rede' } : window.__admReal(a, d); });
@@ -1793,13 +1795,34 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             if (!/O que já entrou continua na agenda/.test(await page.textContent('.ov:last-of-type'))) throw new Error('confirmação de começar de novo');
             await confirma(0);
             await page.waitForFunction(() => !document.querySelector('#trzPend') && /Escolher o arquivo/.test((document.querySelector('#trzBt') || {}).textContent || ''), null, { timeout: 5000 });
-            const s = await page.evaluate(() => ({ arq: !!TRZ.arq, pend: !!TRZ.pend, mp: Object.keys(TRZ.mp).length }));
-            if (s.arq || s.pend || s.mp) throw new Error('não zerou: ' + JSON.stringify(s));
             await page.evaluate(() => { window.adm = window.__admReal; });
+            // começa de novo sem arquivo e sem importação parada; a escolha de profissional continua guardada no aparelho
+            const s = await page.evaluate(() => ({ arq: !!TRZ.arq, pend: !!TRZ.pend, mp: Object.keys(TRZ.mp).join() }));
+            if (s.arq || s.pend || s.mp !== 'Barbeiro De Lá') throw new Error('não zerou: ' + JSON.stringify(s));
             if ((await trazidos())[0].n) throw new Error('gravou horários');
           });
-          await passo('trazer do Agenda Serviço: desfazer em partes (enquanto o banco diz que resta, o painel chama de novo)', async () => {
+          await passo('trazer do Agenda Serviço: as escolhas de profissional e serviço ficam guardadas neste aparelho para o arquivo seguinte', async () => {
+            await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
+            await page.waitForSelector('#trzK');
+            await page.selectOption('select[aria-label="Profissional daqui para Barbeiro De Lá"]', DAVI);
+            const g = await page.evaluate(() => JSON.parse(localStorage.getItem('demoi_trz_mapas') || '{}'));
+            if (!g.mp || g.mp['Barbeiro De Lá'] !== DAVI) throw new Error('não guardou: ' + JSON.stringify(g));
+            await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
             await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
+            await page.waitForSelector('#trzK');
+            const p = await page.evaluate(() => ({ mp: TRZ.mp, sem: TRZ.prev.ag.sem_profissional || 0 }));
+            if (p.mp['Barbeiro De Lá'] !== DAVI || p.sem) throw new Error('não usou a escolha guardada: ' + JSON.stringify(p));
+            if (await page.inputValue('select[aria-label="Profissional daqui para Barbeiro De Lá"]') !== DAVI) throw new Error('a lista não veio marcada');
+            await page.evaluate(() => localStorage.setItem('demoi_trz_mapas', '{"mp":{"Barbeiro De Lá":"isto não é um id"},"ms":[1,2]}'));
+            await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
+            await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
+            await page.waitForSelector('#trzK');
+            const e = await page.evaluate(() => ({ mp: TRZ.mp, ms: TRZ.ms }));
+            if (Object.keys(e.mp).length || Object.keys(e.ms).length) throw new Error('aceitou escolha estragada: ' + JSON.stringify(e));
+            await semEscolhas(); await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
+          });
+          await passo('trazer do Agenda Serviço: desfazer em partes (enquanto o banco diz que resta, o painel chama de novo)', async () => {
+            await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-teste.json', mimeType: 'application/json', buffer: arquivo() });
             await page.waitForSelector('#trzK');
             await page.selectOption('select[aria-label="Profissional daqui para Barbeiro De Lá"]', DAVI);
             await page.selectOption('select[aria-label="Serviço daqui para Serviço Que Não Existe"]', BARBA);
@@ -1855,9 +1878,9 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             try {
               await passo('ler tudo: o arquivo completo mostra a prévia de cada parte (o que mudou lá, comandas, clube e produtos) sem gravar nada', async () => {
                 await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
-                await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-antes.json', mimeType: 'application/json', buffer: antigo() });
+                await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agendamentos-futuros-antes.json', mimeType: 'application/json', buffer: antigo() });
                 await page.waitForSelector('#trzK'); await page.click('#trzOk'); await page.waitForSelector('.ov'); await confirma(0); await toast(/os horários estão na agenda/);
-                await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-teste.json', mimeType: 'application/json', buffer: completo() });
+                await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-teste.json', mimeType: 'application/json', buffer: completo() });
                 await page.waitForSelector('#trzCmd');
                 const p = await page.evaluate(() => ({ ag: TRZ.prev.ag, x: TRZ.prev.tudo }));
                 if (p.ag.entram !== 1 || p.ag.ja_importados !== 2) throw new Error('horários: ' + JSON.stringify(p.ag));
@@ -1906,7 +1929,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
               });
               await passo('ler tudo: o mesmo arquivo de novo não repete nada; desfazer tira comandas, horários, clube e produto', async () => {
                 await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
-                await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-teste.json', mimeType: 'application/json', buffer: completo() });
+                await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-teste.json', mimeType: 'application/json', buffer: completo() });
                 await page.waitForSelector('#trzCmd');
                 const p = await page.evaluate(() => ({ ag: TRZ.prev.ag, x: TRZ.prev.tudo }));
                 if (p.ag.entram || p.x.cmd.entram || p.x.cmd.ja_importados !== 2 || p.x.clube.baixas || p.x.clube.ja_pagas !== 1 || p.x.clube.novos || p.x.prod.novos || p.x.prod.iguais !== 1
@@ -1921,12 +1944,12 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
               });
               await passo('ler tudo: com dia não lido não tira o que mudou lá; "encerrar quem saiu" e "atualizar produtos" vêm desligados', async () => {
                 const faltou = dias.map((d, i) => i === 3 ? Object.assign({}, d, { erro: 'não leu' }) : d);
-                await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-furo.json', mimeType: 'application/json', buffer: completo({ dias: faltou, resumo: { dias_nao_lidos: [faltou[3].dia] } }) });
+                await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-furo.json', mimeType: 'application/json', buffer: completo({ dias: faltou, resumo: { dias_nao_lidos: [faltou[3].dia] } }) });
                 await page.waitForSelector('#trzCmd');
                 if (await page.$('#trzSumCk')) throw new Error('ofereceu tirar com dia não lido');
                 if (!/Nem todos os dias do período foram lidos/.test(await page.textContent('#trzSum'))) throw new Error('sem o aviso: ' + await page.textContent('#trzSum'));
                 const t = await page.evaluate(() => ({ sum: TRZ.arq.tudo.sumOk, enc: TRZ.enc, atu: TRZ.atu, passos: trzPassos(TRZ.arq, true).map(x => x.k).join(',') }));
-                if (t.sum || t.enc || t.atu || /sumidos/.test(t.passos) || !/^fut,comandas,clube,produtos$/.test(t.passos)) throw new Error(JSON.stringify(t));
+                if (t.sum || t.enc || t.atu || /sumidos/.test(t.passos) || !/^fut,produtos,comandas,clube$/.test(t.passos)) throw new Error(JSON.stringify(t));
                 const d = await page.evaluate(() => trzPassos(TRZ.arq, true).filter(x => x.k !== 'fut').map(x => { const o = x.d(); return [o.parte, o.encerrar, o.atualizar]; }));
                 if (d.some(x => x[1] === true || x[2] === true)) throw new Error('mandaria encerrar ou atualizar sem pedir: ' + JSON.stringify(d));
               });
@@ -2455,6 +2478,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           const r = await page.evaluate(d => adm('agendar', d), { barbeiro_id: DAVI, data: DIA4, inicio: hora, servicos: svs || [CORTE], cliente_nome: nome, cliente_telefone: tel, obs: '' });
           if (!r || !r.ok) throw new Error('agendar ' + nome + ': ' + JSON.stringify(r)); };
         try {
+          // estes passos conferem o brinde guardado, que entra ao finalizar: a chave nova (039) fica desligada aqui
+          await q('insert into ag_app_config(barbearia_id, brinde_no_agendamento) values ($1, false) on conflict (barbearia_id) do update set brinde_no_agendamento = false', [BARBEARIA]);
           await passo('brinde do app: abas Brinde e Divulgar; liga com um adicional e recusa brinde incompleto', async () => {
             await q("update ag_app_config set modo = 'todos' where barbearia_id = $1", [BARBEARIA]);
             await page.goto(HOST + '#appcli'); await page.waitForSelector('#apcTabs [data-k="brinde"]');
@@ -2474,6 +2499,14 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             let c = await bcfg(); if (!c.a || c.t !== 'servico' || c.s !== SOBR || c.d !== 60) throw new Error(JSON.stringify(c));
             await page.waitForSelector('#abOf'); if (!/Instale o app e ganhe Sobrancelha grátis/.test(await page.textContent('#abOf'))) throw new Error('oferta: ' + await page.textContent('#abOf'));
             await page.waitForSelector('#abNs', { state: 'hidden' });
+            // 039: a chave "marcar o brinde junto com o horário" (só com brinde de serviço) liga e desliga na hora
+            const noH = async () => (await q('select brinde_no_agendamento v from ag_app_config where barbearia_id = $1', [BARBEARIA]))[0].v;
+            if (await page.isChecked('#abNoH')) throw new Error('a chave do brinde no horário devia estar desligada aqui');
+            await page.check('#abNoH'); await toast(/o brinde entra sozinho no horário do cliente/);
+            if (!(await noH())) throw new Error('não ligou no banco');
+            await page.waitForSelector('#abNoH:checked'); if (!/entra sozinho, de graça/.test(await page.textContent('#abNoHt'))) throw new Error(await page.textContent('#abNoHt'));
+            await page.uncheck('#abNoH'); await toast(/volta a entrar só ao finalizar/);
+            if (await noH()) throw new Error('não desligou no banco');
             // desconto em reais: menos de R$ 1,00 não liga
             await page.click('#abTipo [data-t="valor"]'); await page.waitForSelector('#abVal');
             await page.fill('#abVal', '0,50'); await page.click('#abOk'); if (!/pelo menos R\$ 1,00/.test(await page.textContent('#abE'))) throw new Error('aceitou R$ 0,50');
