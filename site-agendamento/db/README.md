@@ -1013,6 +1013,7 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **No Relatório:** `clube.partes_relatorio` diz quantos meses do período valeram pelo relatório de lá e `clube.partes_valor` quanto veio deles; o painel explica isso no cartão do clube.
 - **Funções novas (fechadas para o site):** `ag_imp_partes_meses(b, de, ate)` e `ag_imp_partes(b, meses)`.
 - **Testes:** `testes/teste_partes_relatorio.sql` (19 conferências) e um passo no teste do painel.
+- **No banco real (26/12/2026):** instalada; o banco ficou idêntico ao ensaio e o site continua podendo chamar as mesmas 46 funções. A escolha nasceu em "Igual ao relatório de lá". Conferência sem deixar nada gravado: em setembro, outubro e novembro a parte de cada profissional ficou igual à coluna Assinaturas do relatório e a soma fecha com o valor do clube; valor, horas, valor-hora e faturamento iguais a antes; em "Pelas horas do painel" o Relatório dá exatamente o de antes da 050; dezembro igual nas duas escolhas; nenhuma mensagem saiu. Painel publicado com a opção nova.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
