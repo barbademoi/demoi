@@ -108,6 +108,9 @@ Serviços do clube: CABELO CLUBE, BARBA CLUBE, CABELO + BARBA CLUBE.
   novos / encerrados.
 - É a parte que, no sistema próprio, um dia seria feita por um gateway
   (ex.: Asaas). **Por ora a cobrança continua no Agenda Serviço.**
+- No sistema novo, nos meses fechados que vieram do relatório de lá, a parte de cada
+  profissional é a da coluna **Assinaturas** do relatório (migração 050), e não a conta
+  refeita pelas horas do painel. Dá para voltar às horas em Configurações › Clube.
 
 ## 4. Regras de agendamento (Preferências) ✅
 

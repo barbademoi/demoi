@@ -1003,6 +1003,17 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **Teste:** `testes/teste_valor_pagamento.sql`.
 - **No banco real (26/12/2026):** instalada como `ag_049_valor_do_clube_pelo_pagamento`. Antes e depois, a impressão digital do banco real ficou igual à do ensaio local (1660 objetos; 46 funções que o site pode chamar). A conferência no banco real (um bloco que se desfaz no fim) passou: com `pagamento`, dezembro soma o que foi pago no mês e o Relatório e a tela do Clube mostram o mesmo valor; com `vencimento` nada mudou; setembro a novembro iguais nas duas opções; nenhuma mensagem saiu. Depois, com a aprovação do dono, a opção gravada passou a `pagamento` (pela `ag_x_config_salvar`) e o painel foi publicado.
 
+## `050_partes_do_clube_pelo_relatorio.sql`: nos meses fechados do relatório, a parte de cada profissional é a do relatório de lá
+
+- **O que mudou:** nos meses que vieram do relatório do Agenda Serviço e já fecharam (antes da primeira lista de assinantes), o valor do clube do mês já era o do relatório. A divisão entre os profissionais era refeita pelas horas contadas no painel e ficava alguns reais diferente da coluna "Assinaturas" de lá. Agora, quando o período do Relatório cobre o mês inteiro, a parte de cada profissional nesse mês é a do relatório de lá.
+- **O resto do período:** o que sobra do valor do clube (outros meses, dias fora desses meses, pagamento online lançado aqui) continua dividido pelas horas, só com as horas de fora desses meses. Um período com dois meses dá a soma dos dois meses separados.
+- **Continua pelas horas:** período que pega só um pedaço do mês; mês que ainda não fechou; valor do clube digitado no Relatório; mês em que a soma das partes do relatório não fecha com o valor do clube do mês (por exemplo, profissional que entrou no cadastro depois de o mês ir para a agenda: é só levar o mês de novo); e quando a escolha está em "Pelas horas do painel".
+- **A escolha:** `ag_config.clube_partes_por` (`relatorio`, que é como nasce, ou `horas`), em Configurações › Clube › "Parte de cada profissional nos meses do relatório do Agenda Serviço".
+- **O que não muda:** valor do clube, horas e valor-hora mostrados; a comissão do clube continua sendo a parte × o percentual do cadastro. Nenhum dado é alterado.
+- **No Relatório:** `clube.partes_relatorio` diz quantos meses do período valeram pelo relatório de lá e `clube.partes_valor` quanto veio deles; o painel explica isso no cartão do clube.
+- **Funções novas (fechadas para o site):** `ag_imp_partes_meses(b, de, ate)` e `ag_imp_partes(b, meses)`.
+- **Testes:** `testes/teste_partes_relatorio.sql` (19 conferências) e um passo no teste do painel.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

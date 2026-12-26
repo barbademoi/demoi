@@ -3320,6 +3320,63 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           await q("delete from ag_clientes where chave = 'as:horas painel 048'");
         }
       });
+      await passo('configurações: "Parte de cada profissional" nasce igual ao relatório de lá; num mês fechado do relatório a fatia é a do relatório, e "Pelas horas do painel" volta a conta de antes', async () => {
+        // 050: maio/2017 de mentira, vindo do relatório do Agenda Serviço: valor do clube R$ 900; o profissional 1 fez 1 h e tem
+        // R$ 500 no relatório, o profissional 2 fez 2 h e tem R$ 400 (pelas horas seriam R$ 300 e R$ 600)
+        if ((await q('select clube_partes_por p from ag_config where barbearia_id=$1', [BARBEARIA]))[0].p !== 'relatorio') throw new Error('a regra deveria nascer "relatorio"');
+        const bs = await q('select id, coalesce(apelido, nome) rot from ag_barbeiros where barbearia_id=$1 and ativo order by ordem, nome limit 2', [BARBEARIA]);
+        const fatia = nome => page.evaluate(n => { const tr = [...document.querySelectorAll('#rC table.tb tr')].find(r => r.cells.length >= 10 && r.cells[0].textContent.trim() === n); return tr ? tr.cells[7].textContent.trim() : null; }, nome);
+        const rel = async () => {
+          await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rGo');
+          await page.evaluate(() => { const e = document.querySelector('#rC'); if (e) e.innerHTML = ''; });
+          await page.fill('#rDe', '2017-05-01'); await page.fill('#rAte', '2017-05-31'); await page.click('#rGo');
+          await page.waitForSelector('#rC #rHoras');
+          return { txt: await page.evaluate(() => document.querySelector('#rC #rHoras').closest('.card').textContent), f1: await fatia(bs[0].rot), f2: await fatia(bs[1].rot) };
+        };
+        const limpar = async () => {
+          await q(`do $$ begin perform set_config('ag.imp', 'on', true);
+            delete from ag_agendamento_servicos where agendamento_id in (select id from ag_agendamentos where cliente_nome = 'Partes Painel 050');
+            delete from ag_agendamentos where cliente_nome = 'Partes Painel 050';
+            delete from ag_imp_meses where arquivo = 'Teste painel 050'; end $$`);
+          await q("delete from ag_clientes where chave like 'as:partes painel 050 %'");
+          await q("update ag_config set clube_partes_por = 'relatorio' where barbearia_id = $1", [BARBEARIA]);
+        };
+        try {
+          await limpar();
+          await q(`do $$ declare m0 uuid; a1 uuid; a2 uuid; begin perform set_config('ag.imp', 'on', true);
+            insert into ag_imp_meses(barbearia_id, origem, mes, inicio, fim, arquivo, total, na_agenda, agenda_em, agenda_resumo)
+            values ('${BARBEARIA}', 'agenda_servico', '2017-05-01', '2017-05-01', '2017-05-31', 'Teste painel 050', '{}', true, now(), '{"clube_pool": 900, "clube_min": 180}') returning id into m0;
+            insert into ag_imp_resumo(mes_id, ordem, profissional, assinaturas)
+            values (m0, 1, (select nome from ag_barbeiros where id = '${bs[0].id}'), 500), (m0, 2, (select nome from ag_barbeiros where id = '${bs[1].id}'), 400);
+            insert into ag_agendamentos(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, inicio, fim, duracao_min, is_clube, origem, status, total, imp_mes_id)
+            values ('${BARBEARIA}', '${bs[0].id}', 'Partes Painel 050', '', 'as:partes painel 050 a', '2017-05-10', '10:00', '11:00', 60, true, 'agenda_servico', 'concluido', 0, m0) returning id into a1;
+            insert into ag_agendamentos(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, inicio, fim, duracao_min, is_clube, origem, status, total, imp_mes_id)
+            values ('${BARBEARIA}', '${bs[1].id}', 'Partes Painel 050', '', 'as:partes painel 050 b', '2017-05-20', '10:00', '12:00', 120, true, 'agenda_servico', 'concluido', 0, m0) returning id into a2;
+            insert into ag_agendamento_servicos(agendamento_id, nome, duracao_min, preco, tipo, is_clube, valor_final)
+            values (a1, 'CABELO CLUBE TESTE 050', 60, 0, 'principal', true, 0), (a2, 'CABELO CLUBE TESTE 050', 120, 0, 'principal', true, 0); end $$`);
+          // igual ao relatório de lá: R$ 500 e R$ 400, com a explicação no cartão do clube
+          let r = await rel();
+          if (!/Neste período há 1 mês fechado que veio do relatório do Agenda Serviço/.test(r.txt) || !/a fatia de cada profissional é a que está no relatório de lá/.test(r.txt)) throw new Error('explicação (relatório): ' + r.txt);
+          if (!/R\$\s*500,00/.test(r.f1 || '') || !/R\$\s*400,00/.test(r.f2 || '')) throw new Error('fatias (relatório): ' + JSON.stringify(r));
+          if (!/Valor da hora do clube\s*R\$\s*300,00/.test(r.txt)) throw new Error('valor-hora: ' + r.txt);
+          await espera(150); await page.screenshot({ path: OUT + 'admin-relatorio-partes-clube.png' });
+          // Configurações: a opção vem em "Igual ao relatório de lá"; troca para as horas do painel
+          await page.goto(HOST + '#config'); await page.waitForSelector('#gPp');
+          if (!(await page.$('#gPp [data-v="relatorio"].on')) || await page.$('#gPp [data-v="horas"].on')) throw new Error('a opção não veio em "Igual ao relatório de lá"');
+          await espera(150); await page.locator('#gPp').scrollIntoViewIfNeeded(); await page.screenshot({ path: OUT + 'admin-config-partes-clube.png' });
+          await page.click('#gPp [data-v="horas"]'); await page.click('#gOk'); await toast(/Configurações salvas/);
+          const cf = (await q('select clube_partes_por p, clube_horas_por h, clube_valor_por v from ag_config where barbearia_id=$1', [BARBEARIA]))[0];
+          if (cf.p !== 'horas' || cf.h !== 'padrao' || cf.v !== 'vencimento') throw new Error('não gravou "horas" (ou mexeu nas outras escolhas do clube): ' + JSON.stringify(cf));
+          r = await rel();
+          if (/Neste período há/.test(r.txt)) throw new Error('pelas horas não devia falar do relatório de lá: ' + r.txt);
+          if (!/R\$\s*300,00/.test(r.f1 || '') || !/R\$\s*600,00/.test(r.f2 || '')) throw new Error('fatias (horas): ' + JSON.stringify(r));
+          // e de volta para o relatório de lá
+          await page.goto(HOST + '#config'); await page.waitForSelector('#gPp');
+          if (!(await page.$('#gPp [data-v="horas"].on'))) throw new Error('a opção não ficou em "Pelas horas do painel"');
+          await page.click('#gPp [data-v="relatorio"]'); await page.click('#gOk'); await toast(/Configurações salvas/);
+          if ((await q('select clube_partes_por p from ag_config where barbearia_id=$1', [BARBEARIA]))[0].p !== 'relatorio') throw new Error('não voltou para "relatorio"');
+        } finally { await limpar(); }
+      });
       await passo('promoções: criar "segunda a quarta" com Corte a R$ 30; ligar e desligar', async () => {
         await page.goto(HOST + '#promocoes'); await page.waitForSelector('#pmNova');
         await page.click('#pmNova'); await page.waitForSelector('.ov #pOk');

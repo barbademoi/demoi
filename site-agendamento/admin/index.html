@@ -3883,6 +3883,7 @@ VIEWS.relatorio=async function(){
   x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(c.horas)+' h</span></div>'+
     '<div class="kv"><span>Valor da hora do clube</span><span>'+brl(c.valor_hora)+'</span></div><div class="hint" id="rHoras">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar). '+
     (r.clube_horas_por==='barbeiro'?'Cada atendimento do clube conta o tempo que ocupou na agenda do profissional (mude em Configurações › Clube).':'Cada serviço do clube conta o tempo padrão do serviço, igual para todos os profissionais, como no Agenda Serviço (mude em Configurações › Clube).')+
+    (Number(c.partes_relatorio)>0?' <b id="rPartes">Neste período há '+(Number(c.partes_relatorio)===1?'1 mês fechado que veio':c.partes_relatorio+' meses fechados que vieram')+' do relatório do Agenda Serviço.</b> Nesses meses a fatia de cada profissional é a que está no relatório de lá (coluna Assinaturas), e não horas × valor-hora (mude em Configurações › Clube).':'')+
     (cv==null&&(Number(c.agenda_servico)>0||Number(c.coberto)>0)?' Nos dias que vieram do Agenda Serviço, entra o valor do clube do relatório de lá (página 1), na proporção das horas de clube do período'+(Number(c.coberto)>0?'; o que foi lançado em Clube › Recebimentos nesses mesmos dias ('+brl(c.coberto)+') já está nesse valor e não soma de novo':'')+'. Se você digitar o valor do clube, vale o digitado.':'')+'</div></div>';
   x+='<div class="card"><h3>Comissões por profissional</h3><div class="tbw"><table class="tb"><tr><th>Profissional</th><th class="n">Atend.</th><th class="n">Serviços</th><th class="n">Com. serv.</th><th class="n">Produtos</th><th class="n">Com. prod.</th><th class="n">Horas clube</th><th class="n">Fatia clube</th><th class="n">Com. clube</th><th class="n">Total a pagar</th></tr>'+
     r.barbeiros.map(b=>'<tr><td>'+esc(b.nome)+'</td><td class="n">'+b.atendimentos+'</td><td class="n">'+brl(b.servicos)+'</td><td class="n">'+brl(b.comissao_servicos)+'</td><td class="n">'+brl(b.produtos)+'</td><td class="n">'+brl(b.comissao_produtos)+'</td><td class="n">'+vbr(b.horas_clube)+'</td><td class="n">'+brl(b.fatia_clube)+'</td><td class="n">'+brl(b.comissao_clube)+' <small class="muted">('+vbr(b.pct_clube)+'%)</small></td><td class="n"><b>'+brl(b.total_comissao)+'</b></td></tr>').join('')+
@@ -6529,6 +6530,8 @@ VIEWS.config=function(){
       '<div class="hint">Pelo dia do pagamento: a mensalidade conta no mês em que o dinheiro entrou, igual ao Relatório do Agenda Serviço. Uma mensalidade de novembro paga em dezembro conta em dezembro. Pelo vencimento: conta no mês em que vence, depois de recebida, igual à tela Assinatura do Agenda Serviço. Vale para o valor-hora do clube, o Relatório e a taxa das mensalidades. Clube › Recebimentos mostra sempre pelo dia do pagamento.</div>'+
       '<label class="lbl">Horas do clube</label><div class="seg" id="gHp"><button type="button" data-v="padrao" class="'+(c.clube_horas_por!=='barbeiro'?'on':'')+'">Pelo tempo padrão do serviço</button><button type="button" data-v="barbeiro" class="'+(c.clube_horas_por==='barbeiro'?'on':'')+'">Pelo tempo de cada barbeiro</button></div>'+
       '<div class="hint">Pelo tempo padrão: cada serviço do clube conta o tempo do cadastro do serviço, igual para todos, como no Agenda Serviço. Pelo tempo de cada barbeiro: conta o tempo que o atendimento ocupou na agenda de cada um, e quem leva mais tempo fica com uma parte maior do valor do clube. Vale para as horas, o valor-hora e a parte de cada profissional no Relatório.</div>'+
+      '<label class="lbl">Parte de cada profissional nos meses do relatório do Agenda Serviço</label><div class="seg" id="gPp"><button type="button" data-v="relatorio" class="'+(c.clube_partes_por!=='horas'?'on':'')+'">Igual ao relatório de lá</button><button type="button" data-v="horas" class="'+(c.clube_partes_por==='horas'?'on':'')+'">Pelas horas do painel</button></div>'+
+      '<div class="hint">Vale para os meses fechados que vieram do relatório do Agenda Serviço, quando o período do Relatório pega o mês inteiro. Igual ao relatório de lá: a parte do clube de cada profissional é a da coluna Assinaturas do relatório. Pelas horas do painel: o valor do clube do mês é dividido pelas horas de clube contadas aqui. O valor do clube do mês é o mesmo nos dois casos.</div>'+
       '<div class="cfgsub">Desconto de membro</div>'+
       '<label class="chk"><input type="checkbox" id="gDa"'+(c.desconto_clube_atraso?' checked':'')+'> Dar o desconto também a quem está com a mensalidade em atraso</label>'+
       '<div class="row2">'+f('gDp','Desconto dos membros nos produtos (%)',vbr(c.clube_desc_produtos??10),'inputmode="decimal"')+'</div>'+
@@ -6565,6 +6568,7 @@ VIEWS.config=function(){
   $$('#gLp button').forEach(b=>b.onclick=()=>$$('#gLp button').forEach(x=>x.classList.toggle('on',x===b)));
   $$('#gVp button').forEach(b=>b.onclick=()=>$$('#gVp button').forEach(x=>x.classList.toggle('on',x===b)));
   $$('#gHp button').forEach(b=>b.onclick=()=>$$('#gHp button').forEach(x=>x.classList.toggle('on',x===b)));
+  $$('#gPp button').forEach(b=>b.onclick=()=>$$('#gPp button').forEach(x=>x.classList.toggle('on',x===b)));
   ligarCardReceber();
   $('#gFp').innerHTML=D.formas.map(x=>'<div class="it" data-f="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.nome)+(x.ativo?'':' <span class="tag cin">Inativa</span>')+'</div><div class="t2">Taxa '+vbr(x.taxa_pct)+'%</div></div></div>').join('');
   $$('#gFp [data-f]').forEach(el=>el.onclick=()=>editarForma(D.formas.find(x=>x.id===el.dataset.f)));
@@ -6585,7 +6589,8 @@ VIEWS.config=function(){
       clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gAcar'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked,
       agendar_sem_telefone:$('#gSt').checked,clube_desc_produtos:v('gDp').trim(),clube_encerrar_exclui:$('#gEx').checked,
       clube_valor_por:($('#gVp .on')||{dataset:{v:'vencimento'}}).dataset.v,
-      clube_horas_por:($('#gHp .on')||{dataset:{v:'padrao'}}).dataset.v});
+      clube_horas_por:($('#gHp .on')||{dataset:{v:'padrao'}}).dataset.v,
+      clube_partes_por:($('#gPp .on')||{dataset:{v:'relatorio'}}).dataset.v});
     if(!r.ok){ $('#gE').textContent=msg(r); return; }
     const r2=await adm('cli_config_salvar',{cliente_area:$('#gCa').checked,cliente_cancelar:$('#gCc').checked,cliente_remarcar:$('#gCr').checked,cliente_remarcar_max:v('gCm')});
     if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }
