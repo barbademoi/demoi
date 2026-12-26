@@ -279,3 +279,36 @@ na primeira linha quando o mapa está desligado. Ligado, ele só OBSERVA o que o
 Testes: `site-agendamento/testes/extensao_mapa.test.js` (página de mentira: nenhum dado de pessoa
 no mapa, nenhum pedido próprio, o painel recebe as respostas inteiras, desligado não instala nada) e
 `extensao_mapa_real.test.js` (a extensão carregada no Chromium: ligar, ver, baixar, desligar).
+
+## Ler tudo do Agenda Serviço (1.11.0)
+
+Com o mapa das telas em mãos, a extensão passou a ler, num arquivo só, tudo o que o painel novo
+precisa: os horários marcados, as comandas já finalizadas (serviços, produtos, valor e forma de
+pagamento), o clube (contratos e mensalidades, com quem pagou) e o cadastro de produtos.
+
+1. Abra a **Agenda** do Agenda Serviço, logado, **numa aba só**.
+2. Ícone da extensão › **Ler tudo do Agenda Serviço**.
+3. Em **Do dia**, o primeiro dia que ainda não está no painel novo. Em **Até o dia**, o último dia
+   com horário marcado.
+4. **Ler tudo** e não mexer na aba enquanto roda. No fim o arquivo
+   `agenda-servico-completo-….json` é baixado sozinho.
+5. No painel novo: Cadastros › **Trazer do Agenda Serviço** › escolher o arquivo › conferir a
+   prévia › **Trazer tudo**.
+
+O arquivo tem nome e telefone de clientes: vai do computador direto para o painel. Não mande por
+mensagem nem guarde em pasta compartilhada.
+
+Como funciona: a agenda de cada dia é lida na tela, como antes. As comandas, o clube e os produtos
+são lidos pelas mesmas informações que o próprio painel do Agenda Serviço carrega, com a sessão que
+já está aberta: sem senha, sem chave e sem servidor no meio. São só 5 endereços de leitura, numa
+lista fixa em `agenda/exportar.js` (`ENDERECOS`), um pedido por vez. A extensão não finaliza, não
+cancela, não edita e não exclui nada. Como o resto da extensão, é uma leitura não oficial: se o
+Agenda Serviço mudar essas telas, a leitura para de funcionar até ser ajustada.
+
+O arquivo sai marcado como incompleto quando algum dia não foi lido, quando alguma comanda não
+abriu ou quando o clube ou os produtos não vieram. O painel avisa e não tira da agenda o que foi
+desmarcado lá enquanto houver dia sem ler.
+
+O link antigo continua no popup: **Levar só os agendamentos futuros**.
+
+Testes: `site-agendamento/testes/extensao_completo.test.js` (página de mentira).

@@ -751,6 +751,48 @@ Barbearia Demôi: `barbearia_id = 60cd4fbd-dc1b-45ba-97d1-052cb6c191c7`.
 
 Aplicadas no banco real (horário de Brasília): 001 a 005 em 14/12/2026; 006, 007, 008, 009, 010, 011, 012 e 013 em 15/12/2026; 014, 015, 016 e 017 em 16/12/2026; 018, 019, 020, 021, 022, 023, 024, 025 (em 3 partes, mais um ajuste), 026, 027, 028, 029 e 030 em 17/12/2026; 031, 032 e 033 (em 4 partes) em 18/12/2026; 034 (em 4 partes) em 19/12/2026. Função `ag-push` versão 2 (avisos do app do cliente) publicada em 19/12/2026, junto com o site e o painel que têm o app do cliente. O app do cliente começa desligado: ninguém recebe aviso até o dono ligar no painel. 035 (em 2 partes) em 22/12/2026, com o site e o painel dos incentivos do app publicados no mesmo dia (site `dpl_Cr4JsbUGihHpQikizrskiE7vkyda`, 22/22 arquivos iguais; painel `dpl_FM3GNVSmnb337PAgRBR3thVT8V8f`, 10/10 iguais). O brinde do app começa desligado: o dono liga em Cadastros › App do cliente › Brinde. Depois de instalar, o banco real ficou igual ao do ensaio (impressão digital conferida nas duas partes), o teste com número falso passou e foi desfeito, e nada saiu para clientes. 037 (em 2 partes) em 23/12/2026, com o site e o painel dos avisos sem código publicados no mesmo dia.
 
+- `038_ler_tudo_agenda_servico.sql` — **ler tudo do Agenda Serviço**: além dos
+  horários marcados (036), entram as comandas já finalizadas, as mensalidades
+  pagas do clube e o cadastro de produtos. Nasceu porque o relatório do Agenda
+  Serviço parou de abrir. O arquivo vem da extensão 1.11.0 ("Ler tudo do
+  Agenda Serviço", `formato: demoi-agenda-servico-completo`) e vai do
+  computador do dono direto para o banco, em partes, pela tela Cadastros ›
+  Trazer do Agenda Serviço. Só o dono (`as_previa`, `as_importar`).
+  - Tudo entra num lote só (`ag_fut_lotes`), o mesmo dos horários, e
+    "Desfazer" tira o que o lote trouxe e em que ninguém mexeu depois.
+  - **Comandas finalizadas** (`ag_as_comandas`, até 300 por chamada): viram
+    `ag_agendamentos` com `status 'concluido'`, `origem 'agenda_servico'`,
+    `as_id` (o número de lá) e `as_imp_em`; com serviços, produtos (o estoque
+    não mexe) e pagamentos, ligadas à ficha do cliente pelo telefone. O total
+    é sempre o que foi pago lá: pago a menos vira desconto nas linhas, pago a
+    mais vira a linha "Diferença (Agenda Serviço)", sem pagamento entra como
+    "Não informada". Comissão e taxa seguem as regras daqui. Não entram: dia
+    que já veio pelo relatório do mês (`imp_mes_id`), comanda que a extensão
+    não abriu, a que já veio antes (mesmo `as_id`), horário desmarcado ou
+    alterado no painel. O horário em aberto que veio de lá e em que ninguém
+    mexeu dá lugar à comanda. Nada é avisado a ninguém.
+  - **O que mudou lá** (`ag_as_sumidos`): entre os horários em aberto que
+    vieram de lá, sai o que foi desmarcado lá e o que mudou de dia, hora ou
+    profissional (este entra de novo no lugar certo, pelos horários do
+    arquivo). O que foi alterado no painel fica. O painel só oferece isso
+    quando todos os dias do período foram lidos.
+  - **Clube** (`ag_as_clube`, até 150 pessoas por chamada): cada mensalidade
+    paga lá entra com o dia e a forma de pagamento (`ag_clube_receb.as_id`
+    guarda o número da cobrança de lá, para não repetir). Cobrança em aberto
+    no painel recebe baixa; se não existe, é criada já paga; a que já está
+    paga aqui não muda. Assinante ativo lá e que não existe aqui vira contrato
+    novo (`cobranca 'manual'`, `importado`). Quem saiu de lá só é encerrado se
+    o dono marcar a caixa, e só contrato que veio da lista de lá
+    (`imp_lote`). Encerrado aqui e ativo lá: nada muda, só aparece na lista.
+  - **Produtos** (`ag_as_produtos`): o que não existe é criado; o que já
+    existe com preço, custo ou estoque diferente só muda se o dono marcar.
+  - A prévia (`ag_x_as_previa`) é a importação de verdade, desfeita no banco.
+  - `ag_x_fut_lotes` e `ag_x_fut_desfazer` foram refeitas para contar e
+    desfazer também essas partes.
+  - Testes: `teste_as_completo.sql` (banco), passos "ler tudo" em
+    `admin.test.js` (painel) e `extensao_completo.test.js` (extensão).
+
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila
@@ -926,7 +968,8 @@ conferida, para a equipe e para os clientes, `teste_ag_push.mjs`), 5 de "Sair de
 avisos" ao mesmo tempo, 30 vezes seguidas, sem travar o banco (`teste_concorrencia_app.mjs`),
 22 da função `ag-foto` (`teste_ag_foto.mjs`), 24 do receptor `sw.js` do painel (`teste_sw.mjs`),
 32 do receptor `sw.js` do site (`teste_sw_cliente.mjs`), 30 da exportação da extensão
-(numa página de mentira do Agenda Serviço, `extensao_exportar.test.js`), 21 do mapa das telas da
+(numa página de mentira do Agenda Serviço, `extensao_exportar.test.js`), 31 da leitura completa
+(`extensao_completo.test.js`), 21 do mapa das telas da
 extensão (`extensao_mapa.test.js`: só o formato, nenhum dado de cliente, nenhum pedido próprio) e 10 com a
 extensão carregada de verdade no Chromium (`extensao_mapa_real.test.js`), 174
 passos do painel no navegador (o navegador de mentira simula a inscrição; o QR code
