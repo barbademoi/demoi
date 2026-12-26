@@ -14,7 +14,7 @@ cd "$(dirname "$0")"
 PGBIN=${PGBIN:-/usr/lib/postgresql/16/bin}
 MIGRACOES="001_init 002_seed_demoi 003_admin 004a_estrutura 004b_regras 004c_painel 005_fila_perguntas 006_notificacoes
   007_search_path 008_clube_cobrancas 009_historico_cliente 010_comanda_clube 011_atraso_encaixe 012_whatsapp 013_wa_modo_teste 014_wa_omni 015_wa_lembretes
-  016_comanda 017_site_redes 018_equipe 019_pagamentos 020_area_cliente 021_push 022_search_path 023_pag_taxas 024_profissionais 025_vagas_credito 026_um_servico_clube 027_ordem_vagas 028_mensagens_clube 029_promocoes 030_fotos 031_importado 032_comandas_importadas 033_assinantes_importados 034_app_cliente 035_incentivo_app 036_agendamentos_futuros 037_avisos_sem_codigo 038_ler_tudo_agenda_servico 039_brinde_no_horario 040_cortesia 041_tempo_comanda 042_sem_telefone_desconto_produtos"
+  016_comanda 017_site_redes 018_equipe 019_pagamentos 020_area_cliente 021_push 022_search_path 023_pag_taxas 024_profissionais 025_vagas_credito 026_um_servico_clube 027_ordem_vagas 028_mensagens_clube 029_promocoes 030_fotos 031_importado 032_comandas_importadas 033_assinantes_importados 034_app_cliente 035_incentivo_app 036_agendamentos_futuros 037_avisos_sem_codigo 038_ler_tudo_agenda_servico 039_brinde_no_horario 040_cortesia 041_tempo_comanda 042_sem_telefone_desconto_produtos 043_vendas_historico_bloqueios_varios"
 P="psql -h ${PGHOST:-/var/lib/postgresql/agtest/sock} -p ${PGPORT:-54329} -U postgres"
 FIXO=${FIXO_DIR:-/var/lib/postgresql/agtest/fixo}
 FIXO_PORTA=${FIXO_PORTA:-54330}
@@ -69,6 +69,7 @@ relogio_fixo; novo_banco "$PF"; cat teste_local.sql teste_publico.sql teste_noti
   ../db/040_cortesia.sql teste_cortesia.sql \
   ../db/041_tempo_comanda.sql teste_tempo_comanda.sql \
   ../db/042_sem_telefone_desconto_produtos.sql teste_sem_telefone.sql \
+  ../db/043_vendas_historico_bloqueios_varios.sql teste_vendas_historico.sql \
   | $PF -d t -q 2>&1 | grep -E "FAIL|FALHA|ERROR|ok / "
 [ "$1" = banco ] && exit 0
 echo "== função ag-pagamento (InfinitePay de mentira) =="; novo_banco "$P"; node teste_ag_pagamento.mjs 2>&1 | grep -E 'FALHA|RESULTADO'

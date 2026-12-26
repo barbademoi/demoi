@@ -897,6 +897,35 @@ Até aqui o desconto de membro só existia no produto que tivesse o próprio per
 - **Na instalação:** entram 2 colunas em `ag_config` e 5 funções são trocadas (`ag_x_agendar`, `ag_x_comanda_salvar`, `ag_x_config_salvar`, `ag_x_produto_salvar`, `ag_preco_prod_m`). Único dado que muda: produto com desconto de membro 0 passa a "vazio", ou seja, passa a usar o geral de 10%. Isso acontece só na primeira vez; rodar de novo não apaga um 0 posto depois. Nenhum horário muda e nenhuma mensagem é enviada.
 - **Teste:** `testes/teste_sem_telefone.sql` e quatro passos em `testes/admin.test.js`.
 
+## `043_vendas_historico_bloqueios_varios.sql`: histórico de vendas de produtos + apagar vários bloqueios
+
+Duas mudanças do painel numa instalação só.
+
+### Histórico de vendas de produtos (editar e cancelar)
+
+Em Produtos entra a aba "Histórico de vendas" (para quem tem acesso ao Caixa ou aos Relatórios).
+
+- **O que mostra:** período (30 dias por padrão, até 366), filtro por produto e por quem ofereceu, resumo (vendas, unidades, total), os mais vendidos e a lista por dia. Cada venda diz de onde veio: balcão, comanda ou Agenda Serviço. A lista traz as 300 mais recentes do período.
+- **Editar:** só a venda de balcão, com acesso ao Caixa. Dá para mudar produtos, quantidade, preço, desconto (em R$), quem ofereceu, forma de pagamento e o dia. A venda continua a mesma (`venda_ref` e a hora do registro não mudam), o estoque é acertado e o pagamento é refeito pela mesma conta do registro (`ag_x_venda`).
+- **Comissão ao editar:** com o mesmo profissional, o produto que já estava na venda fica com o percentual do dia da venda; produto novo ou troca de quem ofereceu usa o percentual de hoje.
+- **Cancelar:** a venda sai, o pagamento sai do Caixa e o estoque volta (como o "desfazer venda" do Caixa, que continua existindo e agora também fica registrado).
+- **Registro:** `ag_vendas_log` guarda cada edição e cada cancelamento, com como era, como ficou, quem fez e quando. O histórico mostra "Editada" na venda e a lista "Vendas canceladas no período".
+- **O que não muda por aqui:** venda feita na comanda (muda pela comanda, na agenda) e venda que veio do Agenda Serviço (só consulta). Motivo `venda_fixa`.
+- **Comissão só para quem vê Relatórios:** com acesso só ao Caixa, a resposta de `ag_x_vendas` vem sem nenhum valor de comissão.
+- **Ações do painel:** `vendas` (Caixa ou Relatórios), `venda_editar` (Caixa) e `venda_desfazer` (Caixa, já existia).
+
+### Apagar vários bloqueios de uma vez
+
+Em Bloqueios e vagas › Bloqueios: filtro por profissional, período (90 dias ou 12 meses) e o botão "Selecionar vários".
+
+- **Como usar:** toque em "Selecionar vários", marque os bloqueios (ou "Selecionar todos") e toque em "Apagar selecionados". Se algum se repete, o painel pergunta se apaga só os selecionados ou também as próximas repetições.
+- **Quem pode:** a mesma regra de apagar um (`ag_adm_permite_extra`): precisa do acesso "bloquear"; o bloqueio de um profissional pede a agenda de todos ou ser o próprio; o de "todos os profissionais" pede Configurações. Se um dos escolhidos não puder ser apagado, nada é apagado.
+- **Avisos:** o painel recebe um aviso só ("N horários, de dd/mm a dd/mm"), e não um por bloqueio. Quem está na fila de espera com o app recebe o aviso de vaga como ao apagar um bloqueio por vez.
+- **Ação do painel:** `desbloquear_varios` (`ids`, até 5000 por vez, e `serie: 'proximos'`).
+
+- **Na instalação:** entra a tabela `ag_vendas_log` (vazia, fechada para o site) e 4 funções novas; 3 são trocadas (`ag_x_venda_desfazer`, `ag_adm_exec_extra`, `ag_adm_permite_extra`). Nenhum dado existente muda e nenhuma mensagem é enviada.
+- **Teste:** `testes/teste_vendas_historico.sql` e três passos em `testes/admin.test.js`.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

@@ -2698,6 +2698,113 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           if ((await cfg042()).p !== '10.00') throw new Error('não voltou a 10');
         });
       }
+      // ---------------------------------------------------------------- 043: histórico de vendas de produtos (editar e cancelar) e apagar vários bloqueios
+      {
+        let refV = null, linV = null;
+        await passo('produtos: o histórico mostra a venda de balcão; editar muda a quantidade, o desconto e o pagamento', async () => {
+          await q("update ag_produtos set estoque=20, desconto_clube=null, ativo=true where nome='Pomada Teste'");
+          await page.evaluate(() => carregarDados()); await page.goto(HOST + '#produtos'); await page.evaluate(() => { PD.aba = 'prod'; refazer('produtos'); }); await page.waitForSelector('#pdV');
+          if (!(await page.$('#pdAba [data-a="hist"]'))) throw new Error('sem a aba Histórico de vendas');
+          // a venda: 2 pomadas, oferecidas pelo Davi, em dinheiro
+          await page.click('#pdV'); await page.waitForSelector('.ov #vB');
+          const opt = await page.$eval('.ov #vA', s => [...s.options].find(o => /Pomada/.test(o.text)).value); await page.selectOption('.ov #vA', opt);
+          await page.waitForSelector('.ov #vI [data-q="0"]'); await page.fill('.ov #vI [data-q="0"]', '2');
+          await page.selectOption('.ov #vB', DAVI);
+          const din = await page.$eval('.ov #vF', s => [...s.options].find(o => /Dinheiro/i.test(o.text)).value); await page.selectOption('.ov #vF', din);
+          await page.click('.ov #vOk'); await toast(/Venda registrada: R\$\s*70,00/); await semModal();
+          const v0 = (await q('select venda_ref::text r, data::text d from ag_vendas_produtos where agendamento_id is null order by criado_em desc limit 1'))[0];
+          refV = v0.r; linV = '#vhL .it[data-ref="' + refV + '"]';
+          // o histórico, no dia da venda
+          await page.evaluate(d => { PD.de = d; PD.ate = d; PD.prod = ''; PD.barb = ''; PD.aba = 'hist'; refazer('produtos'); }, v0.d);
+          await page.waitForSelector(linV);
+          const tx = await page.textContent(linV);
+          if (!/2x Pomada Teste/.test(tx) || !/Davi/.test(tx) || !/Dinheiro/.test(tx) || !/Balcão/.test(tx) || !/70,00/.test(tx) || /Editada/.test(tx)) throw new Error('linha: ' + tx);
+          const kp = await page.textContent('#vhL .kpis'); if (!/Vendas/.test(kp) || !/Total vendido/.test(kp) || !/Comissão/.test(kp)) throw new Error('resumo: ' + kp);
+          await espera(200); await page.screenshot({ path: OUT + 'admin-vendas-historico.png' });
+          // filtro "Barbearia (sem comissão)": a venda do Davi some; sem filtro, volta
+          await page.selectOption('#vhB', 'casa'); await page.waitForSelector('#vhL .kpis'); if (await page.$(linV)) throw new Error('o filtro de quem ofereceu não filtrou');
+          await page.selectOption('#vhB', ''); await page.waitForSelector(linV);
+          // abre a venda e edita
+          await page.click(linV); await page.waitForSelector('.ov #vxEd');
+          const det = await page.textContent('.ov'); if (!/Quem ofereceu/.test(det) || !/Comissão/.test(det) || !/venda no balcão/.test(det) || !/Dinheiro/.test(det)) throw new Error('detalhe: ' + det);
+          await page.click('.ov #vxEd'); await page.waitForSelector('.ov #vDv');
+          if (!/Editar venda/.test(await page.textContent('.ov'))) throw new Error('a janela não é a de editar');
+          if (await page.inputValue('.ov #vI [data-q="0"]') !== '2' || await page.inputValue('.ov #vI [data-p="0"]') !== '35,00') throw new Error('produto da venda: ' + await page.inputValue('.ov #vI [data-q="0"]') + ' x ' + await page.inputValue('.ov #vI [data-p="0"]'));
+          if (await page.inputValue('.ov #vB') !== DAVI || await page.inputValue('.ov #vF') !== din || await page.inputValue('.ov #vDt') !== v0.d) throw new Error('quem ofereceu, pagamento ou dia não vieram da venda');
+          if (await page.$('.ov #vCli') || await page.$('.ov #vD10')) throw new Error('editando não tem cliente do clube nem a caixa dos 10%');
+          await page.fill('.ov #vI [data-q="0"]', '3'); await page.fill('.ov #vDv', '500'); await page.click('.ov #vOk');
+          await page.waitForFunction(() => /Confira o desconto/.test(document.querySelector('.ov #vE').textContent));
+          await page.fill('.ov #vDv', '5');
+          await page.waitForFunction(() => /100,00/.test(document.querySelector('.ov #vT').textContent));
+          const pix = await page.$eval('.ov #vF', s => [...s.options].find(o => /Pix/i.test(o.text)).value); await page.selectOption('.ov #vF', pix);
+          await page.click('.ov #vOk'); await toast(/Venda atualizada: R\$\s*100,00/); await semModal();
+          const v = await q("select qtd, valor_final::text f, barbeiro_id::text b, data::text d, (select estoque from ag_produtos where nome='Pomada Teste') e from ag_vendas_produtos where venda_ref=$1", [refV]);
+          if (v.length !== 1 || v[0].qtd !== 3 || v[0].f !== '100.00' || v[0].b !== DAVI || v[0].d !== v0.d || v[0].e !== 17) throw new Error('venda editada: ' + JSON.stringify(v));
+          const pg = await q('select forma_nome n, valor::text v from ag_pagamentos where venda_ref=$1', [refV]);
+          if (pg.length !== 1 || !/Pix/i.test(pg[0].n) || pg[0].v !== '100.00') throw new Error('pagamento: ' + JSON.stringify(pg));
+          await page.waitForFunction(s => { const e = document.querySelector(s); return e && /3x Pomada Teste/.test(e.textContent); }, linV);
+          const tx2 = await page.textContent(linV);
+          if (!/Editada/.test(tx2) || !/desconto/.test(tx2) || !/Pix/.test(tx2) || !/100,00/.test(tx2)) throw new Error('linha depois de editar: ' + tx2);
+        });
+        await passo('produtos: cancelar a venda pelo histórico devolve o estoque, tira o pagamento e deixa registrado', async () => {
+          if (!refV) throw new Error('sem a venda do passo anterior');
+          await page.click(linV); await page.waitForSelector('.ov #vxCa');
+          if (!/Editada por Dono/.test(await page.textContent('.ov'))) throw new Error('o detalhe não diz quem editou: ' + await page.textContent('.ov'));
+          // "Voltar" não cancela nada
+          await page.click('.ov #vxCa'); await page.waitForSelector('.ov:last-of-type [data-i="1"]'); await confirma(1); await espera(300);
+          if ((await q('select count(*)::int n from ag_vendas_produtos where venda_ref=$1', [refV]))[0].n !== 1) throw new Error('"Voltar" cancelou a venda');
+          await page.click('.ov #vxCa'); await page.waitForSelector('.ov:last-of-type [data-i="0"]'); await confirma(0); await toast(/Venda cancelada/); await semModal();
+          const d = (await q("select (select count(*)::int from ag_vendas_produtos where venda_ref=$1) v, (select count(*)::int from ag_pagamentos where venda_ref=$1) p, (select estoque from ag_produtos where nome='Pomada Teste') e", [refV]))[0];
+          if (d.v !== 0 || d.p !== 0 || d.e !== 20) throw new Error('depois de cancelar: ' + JSON.stringify(d));
+          const lg = await q('select acao, quem from ag_vendas_log where venda_ref=$1 order by criado_em, id', [refV]);
+          if (lg.map(x => x.acao).join(',') !== 'editada,cancelada' || lg.some(x => x.quem !== 'Dono')) throw new Error('registro: ' + JSON.stringify(lg));
+          await page.waitForSelector('#vhCan'); if (await page.$(linV)) throw new Error('a venda cancelada continua na lista');
+          await page.click('#vhCan summary'); const c = await page.textContent('#vhCan');
+          if (!/3x Pomada Teste/.test(c) || !/cancelada por Dono/.test(c) || !/100,00/.test(c)) throw new Error('canceladas: ' + c);
+          await espera(200); await page.screenshot({ path: OUT + 'admin-vendas-canceladas.png' });
+          await q('delete from ag_vendas_log where venda_ref=$1', [refV]);
+          await page.evaluate(() => { PD.aba = 'prod'; PD.de = null; PD.ate = null; });
+        });
+        await passo('bloqueios: selecionar vários e apagar de uma vez, com as próximas repetições', async () => {
+          const D1 = maisDias(DIA, 56), D2 = maisDias(DIA, 57), dow = new Date(D2 + 'T12:00:00').getDay();
+          const cria = d => page.evaluate(x => adm('bloquear', x), d);
+          const ra = await cria({ barbeiro_id: DAVI, data: D1, inicio: '10:00', fim: '10:30', motivo: 'Lote Teste A' });
+          const rb = await cria({ barbeiro_id: CAIQUE, data: D1, inicio: '11:00', fim: '11:30', motivo: 'Lote Teste B' });
+          const rc = await cria({ barbeiro_id: DAVI, data: D2, data_fim: maisDias(D2, 14), dias_semana: [dow], inicio: '15:00', fim: '15:30', motivo: 'Lote Teste C' });
+          if (!ra.ok || !rb.ok || !rc.ok || rc.criados !== 3) throw new Error('preparo: ' + JSON.stringify([ra, rb, rc]));
+          const conta = async () => (await q("select count(*) filter (where motivo like 'Lote Teste%')::int m, count(*)::int t from ag_bloqueios where barbearia_id=$1", [BARBEARIA]))[0];
+          const c0 = await conta(); if (c0.m !== 5) throw new Error('preparo: ' + JSON.stringify(c0));
+          await page.goto(HOST + '#bloqueios'); await page.evaluate(() => { BQ.aba = 'bloq'; BQ.sel = null; BQ.barb = ''; BQ.longe = false; refazer('bloqueios'); });
+          await page.waitForSelector('#kL .it:has-text("Lote Teste A")');
+          // o filtro por profissional
+          await page.selectOption('#bqB', CAIQUE);
+          if (await page.$('#kL .it:has-text("Lote Teste A")') || !(await page.$('#kL .it:has-text("Lote Teste B")'))) throw new Error('o filtro por profissional não filtrou');
+          await page.selectOption('#bqB', '');
+          // modo de seleção
+          await page.click('#bqSel'); await page.waitForSelector('#bqBar');
+          if (!(await page.$eval('#bqDel', b => b.disabled))) throw new Error('"Apagar selecionados" deveria começar desligado');
+          await page.click('#bqTodos');
+          const nl = await page.$$eval('#kL .it', a => a.length), nt = await page.$$eval('#kL .it.sel', a => a.length);
+          if (nt !== nl || nt < 5 || !(await page.textContent('#bqDel')).includes('(' + nt + ')') || !/Limpar seleção/.test(await page.textContent('#bqTodos'))) throw new Error('selecionar todos: ' + nt + ' de ' + nl);
+          await page.click('#bqTodos'); if (await page.$$eval('#kL .it.sel', a => a.length) !== 0) throw new Error('"Limpar seleção" não limpou');
+          // escolhe 3: o A, o B e a primeira data do que se repete
+          await page.click('#kL .it:has-text("Lote Teste A")'); await page.click('#kL .it:has-text("Lote Teste B")'); await page.click('#kL .it:has-text("Lote Teste C") >> nth=0');
+          if (!(await page.textContent('#bqDel')).includes('(3)') || await page.$$eval('#kL .it.sel .bqc:checked', a => a.length) !== 3) throw new Error('contagem: ' + await page.textContent('#bqDel'));
+          await espera(200); await page.screenshot({ path: OUT + 'admin-bloqueios-varios.png' });
+          // "Voltar" não apaga
+          await page.click('#bqDel'); await page.waitForSelector('.ov:last-of-type [data-i="2"]');
+          if (!/Apagar 3 bloqueios/.test(await page.textContent('.ov:last-of-type')) || !/Um deles se repete/.test(await page.textContent('.ov:last-of-type'))) throw new Error('pergunta: ' + await page.textContent('.ov:last-of-type'));
+          await confirma(2); await semModal(); if ((await conta()).m !== 5) throw new Error('"Voltar" apagou');
+          // apaga os 3 e as próximas repetições: saem os 5
+          await page.click('#bqDel'); await page.waitForSelector('.ov:last-of-type [data-i="1"]'); await confirma(1); await toast(/5 bloqueios apagados/);
+          const c1 = await conta(); if (c1.m !== 0 || c1.t !== c0.t - 5) throw new Error('depois de apagar: ' + JSON.stringify(c1) + ' antes ' + JSON.stringify(c0));
+          await page.waitForFunction(() => !document.querySelector('#bqBar') && !!document.querySelector('#bqPer'));
+          if (await page.$('#kL .it:has-text("Lote Teste")')) throw new Error('os bloqueios apagados continuam na lista');
+          // lista de 12 meses
+          await page.selectOption('#bqPer', '1'); await page.waitForFunction(() => document.querySelector('#bqPer') && document.querySelector('#bqPer').value === '1' && !document.querySelector('#kL .spin'));
+          await page.evaluate(() => { BQ.longe = false; BQ.sel = null; });
+        });
+      }
       // ---------------------------------------------------------------- 035: brinde do app, cartaz com QR code e etiqueta "tem o app"
       {
         const cr = require('crypto');

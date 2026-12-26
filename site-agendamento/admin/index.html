@@ -138,6 +138,8 @@ main{flex:1;padding:16px 14px 112px;width:100%;max-width:1320px;margin:0 auto}
 .it .t2{font-size:12.5px;color:var(--txt2);margin-top:2px;line-height:1.4}
 .it .rt{text-align:right;font-weight:850;font-size:14px;white-space:nowrap}
 .it.off{opacity:.5}
+.it.sel,.it.sel:hover{border-color:var(--vermelho);background:var(--surf3)}
+.bqc{pointer-events:none;width:20px;height:20px;accent-color:var(--vermelho);flex:0 0 auto}
 .tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:850;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;margin:0 4px 0 0;vertical-align:middle;white-space:nowrap;border:1px solid transparent}
 .tag svg.i{width:11px;height:11px}
 .tag.clube{background:#3B2A08;color:#FFD47E;border-color:#735416}
@@ -1166,6 +1168,9 @@ const MOT={
   telefone_existe:'Já existe um cadastro com esse telefone.',
   valor:'Coloque um valor maior que zero.',
   vazio:'Adicione pelo menos um produto.',
+  venda:'Essa venda não existe mais. Atualize a tela.',
+  venda_fixa:'Essa venda foi feita numa comanda ou veio do Agenda Serviço: não dá para mudar por aqui.',
+  produto:'Um produto dessa venda não existe mais no cadastro. Para corrigir, cancele a venda e registre de novo.',
   linhas:'Nenhuma linha para importar.', muitas_linhas:'Máximo de 3000 linhas por vez.',
   acao:'Ação desconhecida. Atualize a página.',
   pedaco_grande:'O arquivo tem horários demais num dia só. Exporte um período menor.',
@@ -3688,28 +3693,34 @@ function fecharCaixa(){
   $('#fOk',m.el).onclick=async()=>{ const x=await adm('caixa_fechar',{data:CX.data,contado:numIn($('#fC',m.el).value),obs:$('#fO',m.el).value});
     if(x.ok){ toast('Caixa fechado. Diferença: '+brl(x.diferenca)+'.',Math.abs(x.diferenca)<0.01?'ok':'er'); m.fechar(); refazer('caixa'); } else $('#fE',m.el).textContent=msg(x); };
 }
-function vendaProduto(pre){
-  const ps=D.produtos.filter(p=>p.ativo); if(!ps.length){ toast('Cadastre os produtos primeiro (menu Produtos).','er'); return; }
-  const formas=D.formas.filter(f=>f.ativo);
+function vendaProduto(pre,ed){   // ed = venda de balcão vinda do histórico, para editar
+  if(ed&&ed.itens.some(i=>!D.produtos.find(p=>p.id===i.produto_id))){ toast(MOT.produto,'er'); return; }
+  const ps=D.produtos.filter(p=>p.ativo||(ed&&ed.itens.some(i=>i.produto_id===p.id))); if(!ps.length){ toast('Cadastre os produtos primeiro (menu Produtos).','er'); return; }
+  const formas=D.formas.filter(f=>f.ativo||(ed&&(ed.pagamentos||[]).some(p=>p.forma_id===f.id)));
   // cl = cliente escolhido na busca; mb = o mesmo cliente quando é membro do clube com direito ao desconto
-  const st={it:[],cl:null,mb:null}, eu=D.eu&&D.eu.barbeiro_id;
-  const m=modal('Venda de produto','<label class="lbl">Produtos</label><div id="vI"></div><select class="inp sm" id="vA" style="margin-top:8px"><option value="">+ adicionar produto</option>'+ps.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+' · '+brl(p.preco)+(p.estoque!=null?' · estoque '+p.estoque:'')+'</option>').join('')+'</select>'+
+  const st={it:[],cl:null,mb:null}, eu=ed?ed.barbeiro_id:(D.eu&&D.eu.barbeiro_id);
+  // quem ofereceu: os profissionais ativos e, editando, também o da venda (mesmo que hoje esteja inativo)
+  const vend=barbAtivos().slice(); if(ed&&ed.barbeiro_id&&!vend.some(b=>b.id===ed.barbeiro_id)){ const o=D.barbeiros.find(b=>b.id===ed.barbeiro_id); if(o) vend.push(o); }
+  const fPre=ed&&(ed.pagamentos||[])[0]?ed.pagamentos[0].forma_id:null;
+  const m=modal(ed?'Editar venda':'Venda de produto',(ed?'<label class="lbl" for="vDt">Dia da venda</label><input class="inp" type="date" id="vDt" max="'+hojeSP()+'" value="'+ed.data+'">':'')+'<label class="lbl">Produtos</label><div id="vI"></div><select class="inp sm" id="vA" style="margin-top:8px"><option value="">+ adicionar produto</option>'+ps.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+' · '+brl(p.preco)+(p.estoque!=null?' · estoque '+p.estoque:'')+'</option>').join('')+'</select>'+
     '<div class="hint">Para mudar o preço, toque no valor de cada produto.</div>'+
-    '<label class="lbl" for="vCli">Cliente do clube (opcional)</label><input class="inp" id="vCli" autocomplete="off" placeholder="Nome ou WhatsApp do membro"><div class="sug" id="vSug"></div>'+
+    (ed?'<label class="lbl" for="vDv">Desconto (R$)</label><input class="inp" id="vDv" inputmode="decimal" placeholder="0,00" value="'+(Number(ed.desconto)>0?vbr(Number(ed.desconto).toFixed(2)):'')+'">'
+      :'<label class="lbl" for="vCli">Cliente do clube (opcional)</label><input class="inp" id="vCli" autocomplete="off" placeholder="Nome ou WhatsApp do membro"><div class="sug" id="vSug"></div>'+
     '<div class="hint" id="vCliI"></div>'+
-    '<label class="chk" for="vD10" id="vD10L"><input type="checkbox" id="vD10"> Dar 10% de desconto</label>'+
-    '<label class="lbl" for="vB">Quem ofereceu?</label><select class="inp" id="vB"><option value="">Escolha quem ofereceu…</option>'+barbAtivos().map(b=>'<option value="'+b.id+'"'+(b.id===eu?' selected':'')+'>'+esc(bnome(b))+' (ganha comissão)</option>').join('')+'<option value="casa">Barbearia (sem comissão)</option></select>'+
+    '<label class="chk" for="vD10" id="vD10L"><input type="checkbox" id="vD10"> Dar 10% de desconto</label>')+
+    '<label class="lbl" for="vB">Quem ofereceu?</label><select class="inp" id="vB"><option value="">Escolha quem ofereceu…</option>'+vend.map(b=>'<option value="'+b.id+'"'+(b.id===eu?' selected':'')+'>'+esc(bnome(b))+' (ganha comissão)</option>').join('')+'<option value="casa"'+(ed&&!ed.barbeiro_id?' selected':'')+'>Barbearia (sem comissão)</option></select>'+
     '<div class="hint">Só ganha comissão o profissional que ofereceu o produto ao cliente.</div>'+
     '<div class="vsub" id="vSub"></div>'+
-    '<div class="tot"><span>Total</span><span id="vT">R$ 0,00</span></div><label class="lbl">Pagamento</label><select class="inp" id="vF">'+formas.map(f=>'<option value="'+f.id+'">'+esc(f.nome)+'</option>').join('')+'</select>'+
-    '<div class="err" id="vE"></div><div class="acts"><button class="btn grn w" id="vOk">'+ico('check')+'Registrar venda</button></div>');
+    '<div class="tot"><span>Total</span><span id="vT">R$ 0,00</span></div><label class="lbl">Pagamento</label><select class="inp" id="vF">'+formas.map(f=>'<option value="'+f.id+'"'+(f.id===fPre?' selected':'')+'>'+esc(f.nome)+'</option>').join('')+'</select>'+
+    (ed&&(ed.pagamentos||[]).length>1?'<div class="hint">Essa venda tinha '+ed.pagamentos.length+' formas de pagamento. Ao salvar, fica só a escolhida aqui.</div>':'')+
+    '<div class="err" id="vE"></div><div class="acts"><button class="btn grn w" id="vOk">'+ico('check')+(ed?'Salvar alterações':'Registrar venda')+'</button></div>');
   // subtotal com o preço de cada um (o digitado), o desconto de 10% (se marcado) e o total que o cliente paga
   const sub=()=>r2(st.it.reduce((t,i)=>t+i.qtd*(i.preco==null?0:i.preco),0));
-  const desc=()=>$('#vD10',m.el).checked?r2(sub()*0.1):0;
+  const desc=()=>ed?r2(Math.min(sub(),Math.max(0,numIn($('#vDv',m.el).value)||0))):($('#vD10',m.el).checked?r2(sub()*0.1):0);
   const tot=()=>r2(sub()-desc());
   const conta=()=>{ const d=desc(), mud=st.it.some(i=>i.preco!==i.tab);
     $('#vSub',m.el).innerHTML=(d>0||mud)&&st.it.length?'<div class="kv"><span>Subtotal</span><span>'+brl(sub())+'</span></div>'+
-      (d>0?'<div class="kv dsc"><span>Desconto de 10%</span><span>− '+brl(d)+'</span></div>':''):'';
+      (d>0?'<div class="kv dsc"><span>'+(ed?'Desconto':'Desconto de 10%')+'</span><span>− '+brl(d)+'</span></div>':''):'';
     $('#vT',m.el).textContent=brl(tot()); };
   // tab = preço de tabela para este cliente (com o desconto de membro, se for do clube); cheio = preço do cadastro
   const des=()=>{ $('#vI',m.el).innerHTML=st.it.map((i,k)=>'<div class="svl"><div class="nm">'+esc(i.nome)+'<small'+(i.preco!==i.tab?' class="mud"':'')+'>'+(i.dm>0?'membro −'+vbr(i.dm)+'% · ':'')+'tabela '+brl(i.cheio)+(i.preco!==i.tab?' · preço mudado':'')+'</small></div>'+
@@ -3723,6 +3734,7 @@ function vendaProduto(pre){
   const novo=p=>{ const t=r2(pPrecoM(p,!!st.mb)); return {produto_id:p.id,nome:p.nome,preco:t,tab:t,cheio:r2(p.preco),dm:st.mb?pctP(p):0,qtd:1}; };
   // cliente do clube escolhido (ou tirado): o preço de cada produto passa a ser o do membro; preço mexido à mão fica como está
   const aplicaMembro=()=>{
+    if(ed){ des(); return; }   // editando: os preços são os da venda, sem cliente do clube
     st.it.forEach(i=>{ const p=ps.find(x=>x.id===i.produto_id); if(!p) return; const t=r2(pPrecoM(p,!!st.mb));
       if(i.preco===i.tab) i.preco=t;
       i.tab=t; i.dm=st.mb?pctP(p):0; });
@@ -3736,7 +3748,7 @@ function vendaProduto(pre){
     des(); };
   let vseq=0, vtmr=null;
   const vLimpa=()=>{ $('#vSug',m.el).innerHTML=''; };
-  $('#vCli',m.el).addEventListener('input',()=>{
+  if(!ed) $('#vCli',m.el).addEventListener('input',()=>{
     const s=++vseq; clearTimeout(vtmr); vLimpa();
     if(st.cl){ st.cl=null; st.mb=null; aplicaMembro(); }
     const q=$('#vCli',m.el).value.trim(), d=dig(q);
@@ -3751,17 +3763,22 @@ function vendaProduto(pre){
     },250);
   });
   $('#vA',m.el).onchange=e=>{ const p=ps.find(x=>x.id===e.target.value); if(p){ const ex=st.it.find(i=>i.produto_id===p.id); if(ex) ex.qtd++; else st.it.push(novo(p)); des(); } e.target.value=''; };
-  $('#vD10',m.el).onchange=conta;
-  if(pre){ const p=ps.find(x=>x.id===pre); if(p) st.it.push(novo(p)); }
+  if(ed) $('#vDv',m.el).oninput=conta; else $('#vD10',m.el).onchange=conta;
+  // editando: os produtos entram com a quantidade e o preço da venda ("tabela" é o preço de hoje, para mostrar quando foi mudado)
+  if(ed) st.it=ed.itens.map(i=>{ const p=ps.find(x=>x.id===i.produto_id); return {produto_id:p.id,nome:p.nome,preco:r2(i.preco_unit),tab:r2(pPrecoM(p,false)),cheio:r2(p.preco),dm:0,qtd:Number(i.qtd)||1}; });
+  else if(pre){ const p=ps.find(x=>x.id===pre); if(p) st.it.push(novo(p)); }
   aplicaMembro();
   $('#vOk',m.el).onclick=async()=>{ if(!st.it.length){ $('#vE',m.el).textContent=MOT.vazio; return; }
     if(st.it.some(i=>i.preco==null)){ $('#vE',m.el).textContent='Confira o preço dos produtos (use só números, ex.: 45,90).'; return; }
     const vb=$('#vB',m.el).value; if(!vb){ $('#vE',m.el).textContent='Escolha quem ofereceu o produto.'; return; }
+    if(ed){ const dv=$('#vDv',m.el).value.trim(), dn=dv===''?0:numIn(dv);
+      if(dn==null||dn<0||dn>sub()){ $('#vE',m.el).textContent='Confira o desconto: de 0 até o valor dos produtos.'; return; }
+      if(!$('#vDt',m.el).value){ $('#vE',m.el).textContent='Escolha o dia da venda.'; return; } }
     const b=$('#vOk',m.el); ocupado(b,true);
-    const r=await adm('venda',{data:CX.data||hojeSP(),barbeiro_id:vb==='casa'?null:vb,desconto:desc(),
+    const r=await adm(ed?'venda_editar':'venda',{venda_ref:ed?ed.venda_ref:undefined,data:ed?$('#vDt',m.el).value:(CX.data||hojeSP()),barbeiro_id:vb==='casa'?null:vb,desconto:desc(),
       produtos:st.it.map(i=>({produto_id:i.produto_id,qtd:i.qtd,preco_unit:i.preco})),pagamentos:tot()>0?[{forma_id:$('#vF',m.el).value,valor:tot()}]:[]});
     ocupado(b,false);
-    if(r.ok){ toast('Venda registrada: '+brl(r.total)+'.','ok'); m.fechar(); await carregarDados(); refazer('caixa'); refazer('produtos'); } else $('#vE',m.el).textContent=msg(r); };
+    if(r.ok){ toast((ed?'Venda atualizada: ':'Venda registrada: ')+brl(r.total)+'.','ok'); m.fechar(); await carregarDados(); refazer('caixa'); refazer('produtos'); } else $('#vE',m.el).textContent=msg(r); };
 }
 
 /* =====================================================================
@@ -4366,15 +4383,93 @@ function editarPromo(p){
 /* =====================================================================
    PRODUTOS
    ===================================================================== */
+// Produtos tem duas abas: o cadastro e o histórico de vendas (este para quem cuida do Caixa ou vê os Relatórios).
+const PD={aba:'prod',de:null,ate:null,prod:'',barb:''};
 VIEWS.produtos=function(){
-  $('#topActs').innerHTML=''; topBtn(ico('plus'),()=>editarProduto(null));
+  const hist=pode('caixa')||pode('relatorios'); if(!hist) PD.aba='prod';
+  const abas=hist?'<div class="bar"><div class="seg" id="pdAba"><button data-a="prod" class="'+(PD.aba==='prod'?'on':'')+'">Produtos</button><button data-a="hist" class="'+(PD.aba==='hist'?'on':'')+'">Histórico de vendas</button></div></div>':'';
+  const ligaAbas=()=>$$('#pdAba button').forEach(b=>b.onclick=()=>{ PD.aba=b.dataset.a; VIEWS.produtos(); });
+  $('#topActs').innerHTML='';
+  if(PD.aba==='hist'){ $('#main').innerHTML=abas+'<div id="pdH"></div>'; ligaAbas(); return vendasHist(); }
+  topBtn(ico('plus'),()=>editarProduto(null));
   const vende=pode('caixa')&&D.produtos.some(p=>p.ativo);
-  $('#main').innerHTML=(vende?'<div class="acts" style="margin:0 0 12px"><button class="btn sm" id="pdV">'+ico('bag')+'Vender produto</button></div>':'')+(D.produtos.length?'<div class="list">'+D.produtos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><div class="mn"><div class="t1">'+esc(p.nome)+(pctP(p)>0?' <span class="tag clube">Membro −'+vbr(pctP(p))+'%</span>':'')+'</div><div class="t2">'+
+  $('#main').innerHTML=abas+(vende?'<div class="acts" style="margin:0 0 12px"><button class="btn sm" id="pdV">'+ico('bag')+'Vender produto</button></div>':'')+(D.produtos.length?'<div class="list">'+D.produtos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><div class="mn"><div class="t1">'+esc(p.nome)+(pctP(p)>0?' <span class="tag clube">Membro −'+vbr(pctP(p))+'%</span>':'')+'</div><div class="t2">'+
     (p.estoque!=null?'Estoque: '+p.estoque+(p.estoque<=2?' <span class="tag red">baixo</span>':''):'Sem controle de estoque')+(p.comissao_pct!=null?' · comissão '+vbr(p.comissao_pct)+'%':'')+'</div></div><div class="rt">'+brl(p.preco)+'</div></div>').join('')+'</div>'
     :vazio('Nenhum produto cadastrado.<br><span class="small">Cadastre pomadas, óleos etc. para vender no atendimento ou no balcão (Caixa).</span>'));
+  ligaAbas();
   if($('#pdV')) $('#pdV').onclick=()=>vendaProduto();
   $$('#main [data-p]').forEach(el=>el.onclick=()=>editarProduto(D.produtos.find(p=>p.id===el.dataset.p)));
 };
+// Histórico de vendas de produtos: período, produto e quem ofereceu; a venda de balcão dá para editar e cancelar.
+const vhTag=x=>x.origem==='balcao'?'<span class="tag cin">Balcão</span>':x.origem==='comanda'?'<span class="tag site">Comanda</span>':'<span class="tag cin">Agenda Serviço</span>';
+async function vendasHist(){
+  const h=hojeSP(), y=pd(h).getFullYear(), mo=pd(h).getMonth();
+  if(!PD.de||!PD.ate){ PD.de=addD(h,-29); PD.ate=h; }
+  const per={d30:[addD(h,-29),h],mes:[h.slice(0,8)+'01',h],ant:[iso(new Date(y,mo-1,1)),iso(new Date(y,mo,0))],hoje:[h,h]};
+  const bs=D.barbeiros.filter(b=>b.ativo||b.id===PD.barb);
+  $('#pdH').innerHTML='<div class="bar"><div class="seg" id="vhP"><button data-p="d30">30 dias</button><button data-p="mes">Este mês</button><button data-p="ant">Mês passado</button><button data-p="hoje">Hoje</button></div></div>'+
+    '<div class="bar"><input class="inp" type="date" id="vhDe" value="'+PD.de+'" aria-label="Do dia"><span class="muted">até</span><input class="inp" type="date" id="vhAte" value="'+PD.ate+'" aria-label="Até o dia"></div>'+
+    '<div class="bar"><select class="inp sm grow" id="vhPr" aria-label="Produto"><option value="">Todos os produtos</option>'+D.produtos.map(p=>'<option value="'+p.id+'"'+(p.id===PD.prod?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select>'+
+    '<select class="inp sm grow" id="vhB" aria-label="Quem ofereceu"><option value="">Quem ofereceu: todos</option>'+bs.map(b=>'<option value="'+b.id+'"'+(b.id===PD.barb?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'<option value="casa"'+(PD.barb==='casa'?' selected':'')+'>Barbearia (sem comissão)</option></select></div>'+
+    '<div id="vhL">'+spin+'</div>';
+  $$('#vhP button').forEach(b=>{ const p=per[b.dataset.p]; b.classList.toggle('on',p[0]===PD.de&&p[1]===PD.ate); b.onclick=()=>{ PD.de=p[0]; PD.ate=p[1]; vendasHist(); }; });
+  $('#vhDe').onchange=e=>{ if(e.target.value){ PD.de=e.target.value; vendasHist(); } };
+  $('#vhAte').onchange=e=>{ if(e.target.value){ PD.ate=e.target.value; vendasHist(); } };
+  $('#vhPr').onchange=e=>{ PD.prod=e.target.value; vendasHist(); };
+  $('#vhB').onchange=e=>{ PD.barb=e.target.value; vendasHist(); };
+  const ped=[PD.de,PD.ate,PD.prod,PD.barb].join('|');
+  const r=await adm('vendas',{de:PD.de,ate:PD.ate,produto_id:PD.prod||null,barbeiro_id:PD.barb||null});
+  // a resposta de um pedido antigo (outro período ou filtro) não entra por cima do atual
+  if(rotaAtual!=='produtos'||PD.aba!=='hist'||!$('#vhL')||ped!==[PD.de,PD.ate,PD.prod,PD.barb].join('|')) return;
+  if(!r.ok){ $('#vhL').innerHTML=vazio(esc(msg(r))); return; }
+  const R=r.resumo||{}, its=r.itens||[], can=r.canceladas||[], un=n=>n+' unidade'+(Number(n)===1?'':'s');
+  let s='<div class="kpis"><div class="kpi"><div class="k">Vendas</div><div class="v">'+(R.vendas||0)+'</div><div class="s">'+un(R.unidades||0)+'</div></div>'+
+    '<div class="kpi"><div class="k">Total vendido</div><div class="v">'+brl(R.total)+'</div></div>'+
+    (R.comissao!=null?'<div class="kpi"><div class="k">Comissão</div><div class="v">'+brl(R.comissao)+'</div></div>':'')+'</div>';
+  if((r.por_produto||[]).length>1) s+='<div class="card" id="vhTop"><div class="grp" style="margin:0 0 4px">Mais vendidos</div>'+r.por_produto.map(p=>'<div class="kv"><span>'+esc(p.nome)+'</span><span>'+un(p.qtd)+' · '+brl(p.total)+'</span></div>').join('')+'</div>';
+  if(!its.length) s+=vazio('Nenhuma venda de produto nesse período.');
+  else{
+    let dia='';
+    s+='<div class="list">'+its.map((x,i)=>{ let g='';
+      if(x.data!==dia){ dia=x.data; const dd=its.filter(k=>k.data===dia);
+        g='<div class="grp">'+DOWS[dowOf(dia)]+' '+ddmmyy(dia)+' · '+dd.length+' venda'+(dd.length>1?'s':'')+' · '+brl(dd.reduce((t,k)=>t+Number(k.total||0),0))+'</div>'; }
+      const pg=(x.pagamentos||[]).map(p=>p.forma_nome).join(' + ');
+      return g+'<div class="it" data-v="'+i+'" data-ref="'+esc(x.venda_ref||'')+'"><div class="mn"><div class="t1">'+esc(x.itens.map(k=>k.qtd+'x '+k.nome).join(', '))+'</div>'+
+        '<div class="t2">'+[x.origem==='balcao'?x.hora:(x.inicio?'comanda das '+x.inicio:''),x.barbeiro?esc(x.barbeiro):'Barbearia',esc(pg),x.cliente?esc(x.cliente):'',Number(x.desconto)>0?'desconto '+brl(x.desconto):''].filter(Boolean).join(' · ')+'</div>'+
+        '<div class="tl">'+vhTag(x)+(x.editada?'<span class="tag clube">Editada</span>':'')+'</div></div><div class="rt">'+brl(x.total)+'</div></div>'; }).join('')+'</div>';
+    if(its.length>=(r.limite||300)) s+='<p class="muted small" style="margin:8px 2px">Mostrando as '+its.length+' vendas mais recentes do período. Para ver as outras, diminua o período.</p>';
+  }
+  if(can.length) s+='<details class="wadet" id="vhCan"><summary>Vendas canceladas no período ('+can.length+')</summary>'+can.map(c=>'<div class="kv"><span>'+esc(c.itens||'Venda')+'<br><small class="muted">Venda de '+ddmm(c.data)+' · '+(c.barbeiro?esc(c.barbeiro):'Barbearia')+' · cancelada por '+esc(c.quem||'—')+' em '+esc(c.quando)+'</small></span><span>'+brl(c.total)+'</span></div>').join('')+'</details>';
+  $('#vhL').innerHTML=s;
+  $$('#vhL [data-v]').forEach(el=>el.onclick=()=>abrirVenda(its[+el.dataset.v]));
+}
+function abrirVenda(x){
+  const bal=x.origem==='balcao'&&!!x.venda_ref, mexe=bal&&pode('caixa');
+  const m=modal('Venda de produto','<div class="muted small" style="margin-bottom:6px">'+DOWS[dowOf(x.data)]+' '+ddmmyy(x.data)+(bal?' às '+x.hora:'')+' · '+(bal?'venda no balcão':x.origem==='comanda'?'venda na comanda'+(x.inicio?' das '+x.inicio:''):'veio do Agenda Serviço')+'</div>'+
+    x.itens.map(k=>'<div class="kv"><span>'+k.qtd+'x '+esc(k.nome)+' <small class="muted">'+brl(k.preco_unit)+' cada</small></span><span>'+brl(k.total)+'</span></div>').join('')+
+    (Number(x.desconto)>0?'<div class="kv dsc"><span>Desconto</span><span>− '+brl(x.desconto)+'</span></div>':'')+
+    '<div class="tot"><span>Total</span><span>'+brl(x.total)+'</span></div>'+
+    '<div class="kv"><span>Quem ofereceu</span><span>'+(x.barbeiro?esc(x.barbeiro):'Barbearia (sem comissão)')+'</span></div>'+
+    (x.comissao!=null&&x.barbeiro?'<div class="kv"><span>Comissão</span><span>'+brl(x.comissao)+'</span></div>':'')+
+    ((x.pagamentos||[]).length?'<div class="kv"><span>Pagamento</span><span>'+esc(x.pagamentos.map(p=>p.forma_nome+(x.pagamentos.length>1?' '+brl(p.valor):'')).join(' + '))+'</span></div>':'')+
+    (x.cliente?'<div class="kv"><span>Cliente</span><span>'+esc(x.cliente)+'</span></div>':'')+
+    (x.editada?'<div class="hint">Editada por '+esc(x.editada.quem||'—')+' em '+esc(x.editada.quando)+'.</div>':'')+
+    (bal?(mexe?'':'<div class="hint">Para editar ou cancelar a venda é preciso o acesso ao Caixa.</div>')
+      :x.origem==='comanda'?'<div class="hint">Venda feita na comanda do cliente. Para mudar ou cancelar, abra a comanda na agenda.</div>'
+      :'<div class="hint">Veio do Agenda Serviço: só para consulta.</div>')+
+    '<div class="err" id="vxE"></div><div class="acts">'+
+    (mexe?'<button class="btn sec" id="vxEd">'+ico('pen')+'Editar venda</button><button class="btn red-o" id="vxCa">'+ico('trash')+'Cancelar venda</button>':'')+
+    (!bal&&x.agendamento_id&&x.dia_comanda?'<button class="btn sec" id="vxAg">'+ico('cal')+'Abrir o dia na agenda</button>':'')+'</div>');
+  if($('#vxEd',m.el)) $('#vxEd',m.el).onclick=()=>{ m.fechar(); vendaProduto(null,x); };
+  if($('#vxCa',m.el)) $('#vxCa',m.el).onclick=async()=>{
+    const v=await confirmar('Cancelar essa venda de '+brl(x.total)+'? O pagamento sai do Caixa e o estoque volta. O cancelamento fica registrado no histórico.',[{v:true,t:'Cancelar a venda'},{v:false,t:'Voltar',c:'sec'}],'Cancelar venda');
+    if(!v) return;
+    const b=$('#vxCa',m.el); ocupado(b,true);
+    const r=await adm('venda_desfazer',{venda_ref:x.venda_ref}); ocupado(b,false);
+    if(r.ok){ toast('Venda cancelada.','ok'); m.fechar(); await carregarDados(); refazer('produtos'); }
+    else $('#vxE',m.el).textContent=r.motivo?msg(r):MOT.venda; };
+  if($('#vxAg',m.el)) $('#vxAg',m.el).onclick=()=>{ m.fechar(); AG.data=x.dia_comanda; location.hash='#agenda'; };
+}
 function editarProduto(p){
   p=p||{ativo:true};
   const m=modal(p.id?'Produto':'Novo produto','<label class="lbl">Nome</label><input class="inp" id="oN" value="'+esc(p.nome||'')+'">'+
@@ -4613,16 +4708,17 @@ VIEWS.funcionamento=function(){
 /* =====================================================================
    BLOQUEIOS
    ===================================================================== */
-const BQ={aba:'bloq'};
+const BQ={aba:'bloq',sel:null,barb:'',longe:false};   // sel = escolhendo vários bloqueios para apagar; longe = lista de 12 meses
 VIEWS.bloqueios=async function(){
   const vg=BQ.aba==='vagas';
   $('#topActs').innerHTML=''; topBtn(ico('plus'),()=>vg?formVaga({depois:()=>refazer('bloqueios')}):formBloqueio({depois:()=>refazer('bloqueios')}));
   $('#main').innerHTML='<div class="bar"><div class="seg" id="bqAba"><button data-a="bloq" class="'+(vg?'':'on')+'">Bloqueios</button><button data-a="vagas" class="'+(vg?'on':'')+'">Vagas a mais</button></div></div>'+
     '<p class="muted small" style="margin:0 2px 10px;line-height:1.5">'+(vg?'Próximos 90 dias. Vaga a mais é horário extra para encaixar clientes (antes de abrir, no almoço, depois do fechamento ou reservado no meio do dia). Também dá para criar pelo botão "+ Vaga" de cada profissional, na Agenda.':
-      'Próximos 90 dias. Para bloquear um horário específico, você também pode tocar num horário livre na Agenda.')+'</p><div id="kL">'+spin+'</div>';
-  $$('#bqAba button').forEach(b=>b.onclick=()=>{ BQ.aba=b.dataset.a; VIEWS.bloqueios(); });
-  const r=await adm(vg?'vagas':'bloqueios',vg&&!podeTodos()?{barbeiro_id:D.eu&&D.eu.barbeiro_id}:{});
-  if(rotaAtual!=='bloqueios'||!$('#kL')||(BQ.aba==='vagas')!==vg) return;
+      'Para bloquear um horário específico, você também pode tocar num horário livre na Agenda. Para apagar vários de uma vez, toque em "Selecionar vários".')+'</p><div id="kL">'+spin+'</div>';
+  $$('#bqAba button').forEach(b=>b.onclick=()=>{ BQ.aba=b.dataset.a; BQ.sel=null; VIEWS.bloqueios(); });
+  const longe=BQ.longe;
+  const r=await adm(vg?'vagas':'bloqueios',vg?(!podeTodos()?{barbeiro_id:D.eu&&D.eu.barbeiro_id}:{}):(longe?{ate:addD(hojeSP(),365)}:{}));
+  if(rotaAtual!=='bloqueios'||!$('#kL')||(BQ.aba==='vagas')!==vg||BQ.longe!==longe) return;
   if(!r.ok){ $('#kL').innerHTML=vazio(esc(msg(r))); return; }
   if(vg){
     $('#kL').innerHTML=r.itens.length?'<div class="list">'+r.itens.map(x=>'<div class="it" data-v="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.barbeiro)+' · '+x.inicio+' – '+x.fim+'</div>'+
@@ -4631,14 +4727,53 @@ VIEWS.bloqueios=async function(){
     $$('#kL [data-v]').forEach(el=>el.onclick=()=>abrirVaga(r.itens.find(x=>x.id===el.dataset.v)));
     return;
   }
-  $('#kL').innerHTML=r.itens.length?'<div class="list">'+r.itens.map(x=>'<div class="it" data-k="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.motivo||'Bloqueado')+(x.recorrente?' <span class="tag cin">↺ Repete'+(x.serie_fim?' até '+ddmm(x.serie_fim):'')+'</span>':'')+'</div><div class="t2">'+DOWS[dowOf(x.data)]+' '+ddmmyy(x.data)+' · '+x.inicio+' – '+x.fim+' · '+esc(x.barbeiro)+'</div></div>'+ico('trash')+'</div>').join('')+'</div>':vazio('Nenhum bloqueio nos próximos 90 dias.');
-  $$('#kL [data-k]').forEach(el=>el.onclick=async()=>{
-    const it=r.itens.find(x=>x.id===el.dataset.k)||{};
-    const v=it.recorrente?await confirmar('Esse bloqueio se repete. O que você quer apagar?',[{v:'um',t:'Só '+ddmm(it.data)},{v:'proximos',t:'Este e os próximos'},{v:false,t:'Voltar',c:'sec'}],'Apagar bloqueio')
-      :await confirmar('Apagar esse bloqueio?',[{v:'um',t:'Apagar'},{v:false,t:'Voltar',c:'sec'}]);
-    if(!v) return;
-    const x=await adm('desbloquear',{id:el.dataset.k,serie:v==='proximos'?'proximos':''});
-    if(x.ok){ toast(x.apagados>1?x.apagados+' bloqueios apagados.':'Bloqueio apagado.','ok'); refazer('bloqueios'); } else toast(msg(x),'er'); });
+  // posso apagar este? o de um profissional pede a agenda de todos (ou ser o próprio); o de "todos os profissionais", as Configurações
+  const meu=x=>pode('bloquear')&&(x.barbeiro_id?(podeTodos()||x.barbeiro_id===(D.eu&&D.eu.barbeiro_id)):pode('config'));
+  const nomes=[...new Map(r.itens.filter(x=>x.barbeiro_id).map(x=>[x.barbeiro_id,x.barbeiro])).entries()];
+  const temGeral=r.itens.some(x=>!x.barbeiro_id);
+  const pinta=()=>{
+    if(BQ.barb&&!(BQ.barb==='todos'?temGeral:nomes.some(n=>n[0]===BQ.barb))) BQ.barb='';
+    const lista=r.itens.filter(x=>!BQ.barb||(BQ.barb==='todos'?!x.barbeiro_id:x.barbeiro_id===BQ.barb));
+    const sel=BQ.sel;   // null = lista normal; Set = escolhendo vários para apagar (só o que está na lista filtrada)
+    if(sel) [...sel].forEach(id=>{ if(!lista.some(x=>x.id===id)) sel.delete(id); });
+    const meus=lista.filter(meu), cheio=!!sel&&meus.length>0&&meus.every(x=>sel.has(x.id));
+    const linha=x=>{ const ok=meu(x), on=!!sel&&sel.has(x.id);
+      return '<div class="it'+(sel&&!ok?' off':'')+(on?' sel':'')+'" data-k="'+x.id+'">'+(sel?'<input type="checkbox" class="bqc"'+(on?' checked':'')+(ok?'':' disabled')+' tabindex="-1" aria-label="Selecionar">':'')+
+        '<div class="mn"><div class="t1">'+esc(x.motivo||'Bloqueado')+(x.recorrente?' <span class="tag cin">↺ Repete'+(x.serie_fim?' até '+ddmm(x.serie_fim):'')+'</span>':'')+'</div><div class="t2">'+DOWS[dowOf(x.data)]+' '+ddmmyy(x.data)+' · '+x.inicio+' – '+x.fim+' · '+esc(x.barbeiro)+'</div></div>'+(sel?'':ico('trash'))+'</div>'; };
+    $('#kL').innerHTML='<div class="bar">'+
+      (nomes.length+(temGeral?1:0)>1?'<select class="inp sm grow" id="bqB" aria-label="Profissional"><option value="">Todos os bloqueios</option>'+nomes.map(n=>'<option value="'+n[0]+'"'+(n[0]===BQ.barb?' selected':'')+'>'+esc(n[1])+'</option>').join('')+(temGeral?'<option value="todos"'+(BQ.barb==='todos'?' selected':'')+'>Só os de todos os profissionais</option>':'')+'</select>':'')+
+      '<select class="inp sm grow" id="bqPer" aria-label="Período"><option value="">Próximos 90 dias</option><option value="1"'+(BQ.longe?' selected':'')+'>Próximos 12 meses</option></select>'+
+      (!sel&&meus.length>1?'<button class="btn sm sec" id="bqSel">'+ico('check')+'Selecionar vários</button>':'')+'</div>'+
+      (sel?'<div class="bar" id="bqBar"><button class="btn sm sec" id="bqTodos">'+(cheio?'Limpar seleção':'Selecionar todos ('+meus.length+')')+'</button>'+
+        '<button class="btn sm red-o" id="bqDel"'+(sel.size?'':' disabled')+'>'+ico('trash')+'Apagar selecionados ('+sel.size+')</button><button class="btn sm sec" id="bqFim">Cancelar</button></div>':'')+
+      (lista.length?'<div class="list">'+lista.map(linha).join('')+'</div>':vazio(r.itens.length?'Nenhum bloqueio com esse filtro.':'Nenhum bloqueio nos próximos '+(BQ.longe?'12 meses':'90 dias')+'.'));
+    if($('#bqB')) $('#bqB').onchange=e=>{ BQ.barb=e.target.value; pinta(); };
+    $('#bqPer').onchange=e=>{ BQ.longe=!!e.target.value; VIEWS.bloqueios(); };
+    if($('#bqSel')) $('#bqSel').onclick=()=>{ BQ.sel=new Set(); pinta(); };
+    if($('#bqFim')) $('#bqFim').onclick=()=>{ BQ.sel=null; pinta(); };
+    if($('#bqTodos')) $('#bqTodos').onclick=()=>{ meus.forEach(x=>cheio?sel.delete(x.id):sel.add(x.id)); pinta(); };
+    if($('#bqDel')) $('#bqDel').onclick=async()=>{
+      const ids=[...sel]; if(!ids.length) return;
+      const n=ids.length, tx=n+' bloqueio'+(n>1?'s':''), rep=lista.filter(x=>sel.has(x.id)&&x.recorrente).length;
+      const v=rep?await confirmar('Apagar '+tx+'? '+(rep===1?'Um deles se repete':rep+' deles se repetem')+' nas semanas seguintes.',[{v:'um',t:'Só os selecionados'},{v:'proximos',t:'Selecionados e as próximas repetições'},{v:false,t:'Voltar',c:'sec'}],'Apagar bloqueios')
+        :await confirmar('Apagar '+tx+'? Os horários voltam a ficar livres na agenda e no site.',[{v:'um',t:'Apagar '+tx},{v:false,t:'Voltar',c:'sec'}],'Apagar bloqueios');
+      if(!v) return;
+      const b=$('#bqDel'); if(b) ocupado(b,true);
+      const x=await adm('desbloquear_varios',{ids,serie:v==='proximos'?'proximos':''});
+      if(x.ok){ BQ.sel=null; toast(x.apagados+' bloqueio'+(x.apagados>1?'s apagados':' apagado')+'.','ok'); refazer('bloqueios'); }
+      else{ if(b) ocupado(b,false); toast(x.motivo==='muitos'?'Escolha no máximo 5000 bloqueios por vez.':x.motivo==='vazio'?'Escolha pelo menos um bloqueio.':msg(x),'er'); } };
+    $$('#kL [data-k]').forEach(el=>el.onclick=async()=>{
+      const it=r.itens.find(x=>x.id===el.dataset.k)||{};
+      if(BQ.sel){   // escolhendo vários: o toque marca e desmarca
+        if(!meu(it)){ toast(it.barbeiro_id?'Esse bloqueio é de outro profissional.':'Bloqueio de todos os profissionais: só quem tem acesso às Configurações apaga.','er'); return; }
+        BQ.sel.has(it.id)?BQ.sel.delete(it.id):BQ.sel.add(it.id); pinta(); return; }
+      const v=it.recorrente?await confirmar('Esse bloqueio se repete. O que você quer apagar?',[{v:'um',t:'Só '+ddmm(it.data)},{v:'proximos',t:'Este e os próximos'},{v:false,t:'Voltar',c:'sec'}],'Apagar bloqueio')
+        :await confirmar('Apagar esse bloqueio?',[{v:'um',t:'Apagar'},{v:false,t:'Voltar',c:'sec'}]);
+      if(!v) return;
+      const x=await adm('desbloquear',{id:el.dataset.k,serie:v==='proximos'?'proximos':''});
+      if(x.ok){ toast(x.apagados>1?x.apagados+' bloqueios apagados.':'Bloqueio apagado.','ok'); refazer('bloqueios'); } else toast(msg(x),'er'); });
+  };
+  pinta();
 };
 
 /* =====================================================================
