@@ -1762,6 +1762,13 @@ seguem desligadas e a conexão do WhatsApp continua com erro (canal sem assinatu
 Site (`dpl_2ehXRLTDvBbxfYbxxwaYoFBYupKh`, 22/22 arquivos iguais) e painel
 (`dpl_675Uoiygsgmt5fAQPTDXZ3wybCJZ`, 10/10 iguais) publicados no mesmo dia.
 
+## No banco real (26/12/2026): atendimentos do dono como profissional
+
+- **O que acontecia:** o dono entrou no cadastro de profissionais depois que os meses do relatório do Agenda Serviço tinham sido levados para a agenda. As linhas dele tinham ficado em "pulados" e não entravam nas horas nem na divisão do valor do clube.
+- **O que foi feito, com a aprovação dele:** os quatro meses foram levados de novo para a agenda (`ag_imp_agenda`, a mesma função do botão do Histórico). Entraram as comandas dele, nenhum profissional ficou de fora, as comandas dos outros ficaram com as mesmas quantidades e totais, e nenhuma mensagem saiu. Nos meses fechados o valor do clube passou a ser o total do relatório (antes era o total menos a parte dele).
+- **Comandas manuais dele:** a pedido dele, as comandas de dezembro que ele tinha lançado à mão no próprio nome (duplicavam o que veio de lá) foram tiradas com `ag_as_tirar`, depois de conferidas uma a uma por dia, situação e valor.
+- **Para lembrar:** quando um profissional novo entra no cadastro, os meses que vieram do relatório precisam ser levados de novo para a agenda (Histórico › mês › Levar para a agenda) para as comandas dele entrarem.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está
