@@ -3270,6 +3270,56 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await q('delete from ag_cobrancas where assinante_chave=$1', [CH]); await q('delete from ag_clube_receb where assinante_chave=$1', [CH]);
         await q('delete from ag_assinantes where telefone_chave=$1', [CH]); await q('delete from ag_clientes where chave=$1', [CH]);
       });
+      await passo('configurações: "Horas do clube" nasce no tempo padrão do serviço; trocar para o tempo de cada barbeiro muda o valor-hora do Relatório, e volta', async () => {
+        // 048: uma comanda de clube de mentira em 10/09/2018, com o tempo próprio do profissional (padrão + 15 min), e R$ 120 de clube no dia
+        if ((await q('select clube_horas_por p from ag_config where barbearia_id=$1', [BARBEARIA]))[0].p !== 'padrao') throw new Error('a regra deveria nascer "padrao"');
+        const sv = (await q('select id, nome, duracao_min d from ag_servicos where barbearia_id=$1 and is_clube and ativo and duracao_min > 0 order by duracao_min, nome limit 1', [BARBEARIA]))[0];
+        const bb = (await q('select id from ag_barbeiros where barbearia_id=$1 and ativo order by ordem, nome limit 1', [BARBEARIA]))[0].id;
+        const D = Number(sv.d), E = D + 15, DIA = '2018-09-10';
+        const reais = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const relHoras = async () => {
+          await page.goto(HOST + '#relatorio'); await page.waitForSelector('#rGo');
+          await page.evaluate(() => { const e = document.querySelector('#rC'); if (e) e.innerHTML = ''; });
+          await page.fill('#rDe', DIA); await page.fill('#rAte', DIA); await page.click('#rGo');
+          await page.waitForSelector('#rC #rHoras');
+          return page.evaluate(() => document.querySelector('#rC #rHoras').closest('.card').textContent);
+        };
+        try {
+          const ag = (await q("insert into ag_agendamentos(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, inicio, fim, duracao_min, is_clube, origem, status, total) values ($1, $2, 'Horas Painel 048', '', 'as:horas painel 048', $3, '10:00', '11:00', $4, true, 'agenda_servico', 'concluido', 0) returning id", [BARBEARIA, bb, DIA, E]))[0].id;
+          await q("insert into ag_agendamento_servicos(agendamento_id, servico_id, nome, duracao_min, preco, tipo, is_clube, valor_final) values ($1, $2, $3, $4, 0, 'principal', true, 0)", [ag, sv.id, sv.nome, E]);
+          await q("insert into ag_clube_receb(barbearia_id, data, valor, forma_nome, descricao) values ($1, $2, 120, 'Pix', 'Teste horas 048')", [BARBEARIA, DIA]);
+          // tempo padrão: R$ 120 ÷ o tempo padrão do serviço
+          let t = await relHoras();
+          if (!/tempo padrão do serviço, igual para todos os profissionais, como no Agenda Serviço/.test(t)) throw new Error('explicação (padrão): ' + t);
+          if (!new RegExp('Valor da hora do clube\\s*R\\$\\s*' + reais(120 / (D / 60)).replace('.', '\\.')).test(t)) throw new Error('valor-hora (padrão), esperado ' + reais(120 / (D / 60)) + ': ' + t);
+          await espera(150); await page.screenshot({ path: OUT + 'admin-relatorio-horas-clube.png' });
+          // Configurações: a opção vem em "Pelo tempo padrão do serviço"; troca para o tempo de cada barbeiro
+          await page.goto(HOST + '#config'); await page.waitForSelector('#gHp');
+          if (!(await page.$('#gHp [data-v="padrao"].on')) || await page.$('#gHp [data-v="barbeiro"].on')) throw new Error('a opção não veio em "Pelo tempo padrão do serviço"');
+          await espera(150); await page.locator('#gHp').scrollIntoViewIfNeeded(); await page.screenshot({ path: OUT + 'admin-config-horas-clube.png' });
+          await page.click('#gHp [data-v="barbeiro"]'); await page.click('#gOk'); await toast(/Configurações salvas/);
+          const cf = (await q('select clube_horas_por p, clube_valor_por v from ag_config where barbearia_id=$1', [BARBEARIA]))[0];
+          if (cf.p !== 'barbeiro' || cf.v !== 'vencimento') throw new Error('não gravou "barbeiro" (ou mexeu no valor do clube): ' + JSON.stringify(cf));
+          t = await relHoras();
+          if (!/conta o tempo que ocupou na agenda do profissional/.test(t)) throw new Error('explicação (barbeiro): ' + t);
+          if (!new RegExp('Valor da hora do clube\\s*R\\$\\s*' + reais(120 / (E / 60)).replace('.', '\\.')).test(t)) throw new Error('valor-hora (barbeiro), esperado ' + reais(120 / (E / 60)) + ': ' + t);
+          await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs');
+          await page.waitForFunction(() => /pelo tempo de cada barbeiro/.test(document.querySelector('#main').textContent));
+          // e de volta para o tempo padrão
+          await page.goto(HOST + '#config'); await page.waitForSelector('#gHp');
+          if (!(await page.$('#gHp [data-v="barbeiro"].on'))) throw new Error('a opção não ficou em "Pelo tempo de cada barbeiro"');
+          await page.click('#gHp [data-v="padrao"]'); await page.click('#gOk'); await toast(/Configurações salvas/);
+          if ((await q('select clube_horas_por p from ag_config where barbearia_id=$1', [BARBEARIA]))[0].p !== 'padrao') throw new Error('não voltou para "padrao"');
+          await page.goto(HOST + '#clube'); await page.waitForSelector('#cbTabs');
+          await page.waitForFunction(() => /pelo tempo padrão de cada serviço/.test(document.querySelector('#main').textContent));
+        } finally {
+          await q("update ag_config set clube_horas_por = 'padrao' where barbearia_id = $1", [BARBEARIA]);
+          await q("delete from ag_agendamento_servicos where agendamento_id in (select id from ag_agendamentos where cliente_nome = 'Horas Painel 048')");
+          await q("delete from ag_agendamentos where cliente_nome = 'Horas Painel 048'");
+          await q("delete from ag_clube_receb where descricao = 'Teste horas 048'");
+          await q("delete from ag_clientes where chave = 'as:horas painel 048'");
+        }
+      });
       await passo('promoções: criar "segunda a quarta" com Corte a R$ 30; ligar e desligar', async () => {
         await page.goto(HOST + '#promocoes'); await page.waitForSelector('#pmNova');
         await page.click('#pmNova'); await page.waitForSelector('.ov #pOk');

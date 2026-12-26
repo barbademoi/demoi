@@ -980,6 +980,17 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **Na instalação:** 1 coluna nova em `ag_config` (nasce `vencimento`), 1 índice (`ag_cob_receb`), 3 funções novas fechadas para o site (`ag_clube_base`, `ag_clube_mes_do_relatorio`, `ag_clube_receb_ref`) e 5 trocadas (`ag_clube_pool`, `ag_imp_clube_periodo`, `ag_x_relatorio`, `ag_x_config_salvar`, `ag_adm_filtrar`). Nenhuma mensagem é enviada.
 - **Teste:** `testes/teste_valor_clube.sql` e o passo da mensalidade adiantada em `testes/admin.test.js` (troca a opção pelo painel e confere o Relatório nas duas contas). `testes/teste_taxa_clube.sql` roda com `pagamento`, porque confere a taxa no dia em que o dinheiro entrou.
 
+## `048_horas_do_clube_pelo_tempo_padrao.sql`: horas do clube pelo tempo padrão do serviço, igual ao Agenda Serviço
+
+- **O problema:** as horas de clube somavam o tempo que cada item ocupou na agenda, que é o tempo próprio do profissional quando ele tem um (`ag_barbeiro_servico.duracao_min`). O Agenda Serviço conta cada serviço do clube pelo tempo padrão do serviço, igual para todos. Quem tem tempo próprio maior ficava com uma parte maior do valor do clube aqui do que lá. Além disso, a linha "assinatura" sem nome de serviço do relatório de lá (a mensalidade paga na barbearia) tinha entrado pela 032 como "Serviço do clube" de 30 minutos e contava como atendimento.
+- **A regra nova:** cada item de clube conta `ag_servicos.duracao_min` do serviço dele (`ag_clube_min`). Item sem tempo continua sem tempo; serviço que não está no cadastro continua com o tempo gravado no item. As linhas "assinatura" sem nome que vieram do relatório (`ag_clube_sem_nome`: comanda de mês importado, sem serviço, nome "Serviço do clube") ficam fora das horas, dos atendimentos e dos serviços usados.
+- **A escolha:** `ag_config.clube_horas_por`, em Configurações › Clube › **Horas do clube**: `padrao` (padrão) ou `barbeiro` (como era até a 047, com as linhas "assinatura").
+- **Onde vale:** horas, valor-hora e a parte de cada profissional no Relatório (`ag_x_relatorio`), a tela do Clube (`ag_x_clube_resumo`), a ficha do assinante (`ag_x_assinante`) e a divisão do valor do clube nos meses que vieram do relatório do Agenda Serviço (`ag_imp_clube_periodo`: com `padrao` o total do mês é somado na hora; com `barbeiro` continua o total gravado em `agenda_resumo.clube_min`).
+- **Cuidado:** o tempo padrão é o do cadastro de hoje. Mudar o tempo padrão de um serviço do clube muda a conta das horas dos meses anteriores.
+- **O que não muda:** nenhum dado. Agenda, comandas, durações gravadas, cobranças e recebimentos ficam como estão. O valor do clube do período não muda; muda como ele é dividido entre os profissionais e o valor-hora.
+- **Na instalação:** 1 coluna nova em `ag_config` (nasce `padrao`), 3 funções novas fechadas para o site (`ag_clube_horas_padrao`, `ag_clube_min`, `ag_clube_sem_nome`) e 5 trocadas (`ag_imp_clube_periodo`, `ag_x_relatorio`, `ag_x_clube_resumo`, `ag_x_assinante`, `ag_x_config_salvar`). O site continua podendo chamar as mesmas funções. Nenhuma mensagem sai.
+- **Teste:** `testes/teste_horas_clube.sql` e o passo "Horas do clube" em `testes/admin.test.js`.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

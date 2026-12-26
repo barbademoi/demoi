@@ -62,12 +62,13 @@ Este é o ponto central e o mais importante pro sistema novo.
 - "Horas de clube atendidas", lá, usam o **tempo padrão de cada serviço do clube**, o
   mesmo para todos os barbeiros (o tempo próprio de um barbeiro não muda a conta).
   Conferido em dezembro/2026 (o total bate ao minuto) e na divisão por barbeiro de
-  setembro a novembro. O sistema novo hoje soma o tempo de cada barbeiro, e por
-  isso mostra mais horas para quem tem tempo maior cadastrado.
+  setembro a novembro. O sistema novo faz a mesma conta desde a migração 048
+  (opção em Configurações › Clube › Horas do clube; antes somava o tempo de cada
+  barbeiro e mostrava mais horas para quem tem tempo maior cadastrado).
 - No relatório de lá, a comanda em que o cliente paga a mensalidade na barbearia
   traz uma linha "assinatura" sem nome de serviço. Não é atendimento: não conta
   hora. Na importação do relatório (032) essas linhas entraram como "Serviço do
-  clube" de 30 min.
+  clube" de 30 min; desde a 048 ficam fora das horas e dos atendimentos.
 - Os quatro números da tela Assinatura (total, recebidos, a receber, vencidos) contam
   **todas** as linhas da lista do mês, inclusive as de contrato já excluído lá. A
   extensão 1.13.0 mostra esses números no fim da leitura, para conferir.
