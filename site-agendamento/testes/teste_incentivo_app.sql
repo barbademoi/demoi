@@ -7,6 +7,13 @@ truncate res;
 create temp table inr(k text primary key, v jsonb);
 create temp table intk(k text primary key, t text);
 create temp table incfg0 as select * from ag_app_config;
+-- Este arquivo confere o brinde que fica guardado e entra ao finalizar (035). Com a 039 instalada, isso é o
+-- que acontece com a chave "brinde já entra no horário" desligada; teste_brinde_horario.sql confere a chave ligada.
+do $$ begin
+  if exists(select 1 from information_schema.columns where table_name = 'ag_app_config' and column_name = 'brinde_no_agendamento') then
+    execute 'update ag_app_config set brinde_no_agendamento = false';
+  end if;
+end $$;
 create temp table incli0 as select barbearia_id, cliente_area from ag_config;
 create or replace function inv(p text) returns jsonb language sql as $$ select v from inr where k = p $$;
 create or replace function inok(k text) returns boolean language sql as $$ select coalesce((inv(k)->>'ok')::boolean, false) $$;
