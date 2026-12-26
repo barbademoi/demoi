@@ -312,3 +312,22 @@ desmarcado lá enquanto houver dia sem ler.
 O link antigo continua no popup: **Levar só os agendamentos futuros**.
 
 Testes: `site-agendamento/testes/extensao_completo.test.js` (página de mentira).
+
+## Assinantes sem cobrança cadastrada (1.12.0)
+
+No Agenda Serviço, os filhos e adicionais de um plano ficavam como assinantes ativos **sem cobrança**,
+porque a mensalidade era cobrada junto com a de outro titular. A extensão lista quem está assim.
+
+1. Abra a **Agenda** do Agenda Serviço, logado, **numa aba só**.
+2. Ícone da extensão › **Assinantes sem cobrança (clube)** › **Ler os assinantes**.
+3. A lista aparece na própria extensão: nome, telefone, plano, desde quando, a última cobrança que
+   teve (se teve) e, quando o telefone é o mesmo de um assinante que tem cobrança, o nome dele.
+4. **Copiar a lista** ou **Baixar como planilha (.csv)**.
+
+Como decide: assinante com contrato ativo e nenhuma cobrança (não excluída) com vencimento neste
+mês ou depois. Para isso lê os contratos e as cobranças de 4 meses (dois para trás, este e o
+próximo), pelos mesmos dois endereços de leitura do "Ler tudo", um pedido de cada vez. Não clica em
+nada e não muda nada lá.
+
+No painel novo, cada um desses vira **Cortesia** (Clube › Contratos) ou entra em **Outros telefones**
+na ficha do titular. A lista tem nome e telefone de clientes: fica só no computador do dono.

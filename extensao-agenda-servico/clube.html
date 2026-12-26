@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    :root { color-scheme: dark; }
+    body { width: 380px; margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0F1117; color: #EEF0F6; }
+    .wrap { padding: 14px 16px 18px; }
+    h1 { font-size: 15px; margin: 0 0 2px; }
+    h2 { font-size: 13px; margin: 0 0 8px; }
+    p.sub { font-size: 12px; color: #8B8FA8; margin: 0 0 10px; line-height: 1.45; }
+    a.voltar { color: #8B8FA8; font-size: 12px; text-decoration: none; display: inline-block; margin-bottom: 8px; }
+    section { border: 1px solid #1E2028; border-radius: 12px; padding: 12px; margin-top: 12px; }
+    button { width: 100%; border: 0; border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+    button:disabled { opacity: .5; cursor: default; }
+    .prim { background: #D4A85A; color: #0F1117; }
+    .sec { background: #1E2028; color: #EEF0F6; }
+    .msg { margin-top: 10px; font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
+    .ok { color: #22C55E; } .err { color: #F87171; } .muted { color: #8B8FA8; }
+    .nums { display: flex; gap: 8px; margin-top: 10px; }
+    .nums > div { flex: 1; background: #161820; border: 1px solid #1E2028; border-radius: 10px; padding: 8px; text-align: center; }
+    .nums b { display: block; font-size: 18px; }
+    .nums span { font-size: 10px; color: #8B8FA8; }
+    .nums .dest b { color: #D4A85A; }
+    .lista { margin-top: 10px; max-height: 320px; overflow: auto; }
+    .it { border-top: 1px solid #1E2028; padding: 7px 2px; font-size: 12px; line-height: 1.4; }
+    .it b { font-size: 13px; }
+    .it small { color: #8B8FA8; display: block; }
+    .it .tit { color: #D4A85A; }
+    ol { font-size: 12px; color: #C9CCDA; line-height: 1.5; padding-left: 18px; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="voltar" href="popup.html">← Voltar</a>
+    <h1>Assinantes sem cobrança</h1>
+    <p class="sub">Lê todos os contratos do clube no Agenda Serviço e as cobranças (dos dois últimos meses até o mês que vem)
+      e mostra os assinantes <b>ativos que não têm cobrança cadastrada</b> neste mês nem no próximo, como os filhos e
+      adicionais cobrados junto com outro titular. <b>Só lê:</b> não muda nada lá.</p>
+    <div id="aba" class="msg muted">Procurando a aba do painel…</div>
+
+    <section>
+      <h2>1. Ler</h2>
+      <button class="prim" id="ler" type="button">Ler os assinantes</button>
+      <div id="msg" class="msg muted">Deixe a aba da Agenda aberta. Leva alguns segundos.</div>
+      <div class="nums" id="nums" hidden>
+        <div><b id="nAtivos">0</b><span>ativos</span></div>
+        <div><b id="nCom">0</b><span>com cobrança</span></div>
+        <div class="dest"><b id="nSem">0</b><span>sem cobrança</span></div>
+      </div>
+      <div class="lista" id="lista" hidden></div>
+      <button class="sec" id="copiar" type="button" hidden>Copiar a lista</button>
+      <button class="sec" id="baixar" type="button" hidden>Baixar como planilha (.csv)</button>
+      <button class="sec" id="apagar" type="button" hidden>Apagar a lista guardada na extensão</button>
+    </section>
+
+    <section>
+      <h2>2. No painel novo</h2>
+      <ol>
+        <li>Abra <b>Clube › Contratos</b> e procure o assinante.</li>
+        <li>Se ele não paga mensalidade, marque <b>Cortesia (não cobra mensalidade)</b>.</li>
+        <li>Se ele usa o plano de outra pessoa, coloque o telefone dele em <b>Outros telefones</b>, na ficha do titular.</li>
+      </ol>
+      <p class="sub" style="margin-top:8px">A lista tem nome e telefone dos clientes: não mande por WhatsApp nem e-mail.</p>
+    </section>
+  </div>
+  <script src="clube.js"></script>
+</body>
+</html>

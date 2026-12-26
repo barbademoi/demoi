@@ -209,7 +209,8 @@ async function novaPagina(browser, guardado, modo = {}) {
       if (c === 'erro500') return rota.fulfill({ status: 500, body: 'erro' });
       return json(c || { error: true });
     }
-    if (tipo === 'contratos') return json({ error: false, data: CONTRATOS, text: 'ok' });
+    if (tipo === 'contratos') return json({ error: false, data: modo.contratos || CONTRATOS, text: 'ok' });
+    if (tipo === 'cobrancas' && modo.cobrancasDe) return json({ error: false, data: modo.cobrancasDe(campos.data_inicial.slice(0, 7)), text: 'ok' });
     if (tipo === 'cobrancas') return json({ error: false, data: campos.data_inicial === MES_HOJE + '-01' ? COBRANCAS : [], text: 'ok' });
     if (tipo === 'detalhe') {
       const d = DETALHES[campos.id_venda_assinatura_pacote];
@@ -381,6 +382,88 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
       && JSON.stringify(puro.solta.servicos) === '[{"nome":"BARBA","valor":38.5,"desconto":0}]' && puro.solta.pagamentos.length === 0 && puro.solta.total === 0, puro);
     chk('a lista de endereços é só a de leitura (5), nenhum de gravar', puro.enderecos.length === 5 && JSON.stringify(puro.enderecos.slice().sort()) === JSON.stringify(Object.keys(LISTA).sort())
       && !puro.enderecos.some((e) => /concluir|cancelar|salvar|save|excluir|delete|editar|update|bloque|encerrar|insert/i.test(e)), puro.enderecos);
+    await ctx.close();
+
+    // ---------------------------------------------------------------- 8. assinantes ativos sem cobrança cadastrada
+    const mesMais = (n) => { const [a, m] = MES_HOJE.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7); };
+    const M_ANT = mesMais(-1), M_PROX = mesMais(1);
+    const ct = (id, nome, tel, extra) => ({ id_venda_assinatura_pacote: id, nome_cliente: nome, telefone: tel, status: '1', data_cadastro: '2030-01-10 10:00:00',
+      excluido: '0', tipo: '1', nome_plano: 'Cabelo (ILIMITADO)', aceito: '0', cartao: null, ...extra });
+    const CT8 = [...CONTRATOS,
+      ct('1605', 'Filho Teste', '(11)0000-0933'),                     // sem cobrança nenhuma; mesmo telefone do Pedro (cadastro antigo, sem o 9)
+      ct('1606', 'Parou Teste', '(11)90000-0940'),                    // só teve cobrança no mês passado (paga)
+      ct('1607', '=Excluida Teste', '(11)90000-0941'),                // a cobrança deste mês foi excluída
+      ct('1608', 'Proximo Teste', '(11)90000-0942'),                  // só tem a do mês que vem: conta como com cobrança
+      ct('1609', 'Apagado Teste', '(11)90000-0943', { excluido: '1' }),   // contrato excluído: não entra na conta
+    ];
+    const c8 = (id, contrato, mes, extra) => ({ id_venda_assinatura_pacote: contrato, id_cobrancas_assinatura_pacote: id, valor: '7990', pago: '0', excluido: '0',
+      status: '1', data_vencimento: mes + '-10', ...extra });
+    const COB8 = { [MES_HOJE]: [...COBRANCAS, c8('14010', '1607', MES_HOJE, { excluido: '1' })], [M_ANT]: [c8('14011', '1606', M_ANT, { pago: '1' })],
+      [M_PROX]: [c8('14012', '1608', M_PROX)] };
+    ({ ctx, page, erros, pedidos, juntos } = await novaPagina(browser, {}, { contratos: CT8, cobrancasDe: (mes) => COB8[mes] || [] }));
+    const r8 = await page.evaluate(() => globalThis.BMExportaAgenda.semCobranca());
+    const g8 = await estado(page);
+    const s8 = (r8.sem_cobranca || []).map((x) => x.nome);
+    const de8 = (nome) => (r8.sem_cobranca || []).find((x) => x.nome === nome) || {};
+    chk('sem cobrança: 7 ativos, 4 com cobrança e 3 sem (sem nenhuma, só no mês passado e com a deste mês excluída)', r8.ok && r8.ativos === 7 && r8.com_cobranca === 4
+      && JSON.stringify(s8) === JSON.stringify(['=Excluida Teste', 'Filho Teste', 'Parou Teste']) && r8.hoje === hoje, { r8 });
+    chk('sem cobrança: cada um vem com telefone, plano, desde quando, a última cobrança e o titular do mesmo telefone', de8('Filho Teste').telefone === '(11)0000-0933'
+      && de8('Filho Teste').plano === 'Cabelo (ILIMITADO)' && de8('Filho Teste').desde === '2030-01-10' && de8('Filho Teste').ultima_cobranca === null
+      && de8('Filho Teste').mesmo_telefone_de === 'Pedro Teste' && de8('Parou Teste').ultima_cobranca === M_ANT + '-10' && de8('Parou Teste').ultima_paga === true
+      && de8('Parou Teste').mesmo_telefone_de === null && de8('=Excluida Teste').ultima_cobranca === null, r8.sem_cobranca);
+    chk('sem cobrança: só lê contratos (1 vez) e cobranças (4 meses), um pedido de cada vez, sem clicar em nada', pedidos.every((p) => p.tipo === 'contratos' || p.tipo === 'cobrancas')
+      && pedidos.filter((p) => p.tipo === 'contratos').length === 1 && pedidos.filter((p) => p.tipo === 'cobrancas').length === 4
+      && JSON.stringify(pedidos.filter((p) => p.tipo === 'cobrancas').map((p) => p.campos.data_inicial)) === JSON.stringify([mesMais(-2), M_ANT, MES_HOJE, M_PROX].map((m) => m + '-01'))
+      && pedidos.every((p) => p.xrw === 'XMLHttpRequest') && juntos() === 1 && g8.cliques.length === 0 && g8.perigo.length === 0 && !g8.rodando && erros.length === 0,
+      { pedidos: pedidos.map((p) => p.chave + ' ' + (p.campos.data_inicial || '')), juntos: juntos(), g8 });
+    chk('sem cobrança: a lista fica guardada na extensão (para copiar e baixar) e não mexe no arquivo do "Ler tudo"', await page.evaluate(() => {
+      const g = window.__guardado.agClubeSemCob; return !!g && g.ok === true && g.sem_cobranca.length === 3 && typeof g.lido_em === 'number' && !window.__guardado.agExpResultado; }), {});
+    // com outra leitura rodando, ou com o aviso de conexão duplicada na tela, não pede nada
+    const n8 = pedidos.length;
+    const ocup8 = await page.evaluate(async () => { globalThis.__bmExpRodando = true; const r = await globalThis.BMExportaAgenda.semCobranca(); globalThis.__bmExpRodando = false; return r; });
+    await page.evaluate(() => { const d = document.createElement('div'); d.id = 'dup'; d.textContent = 'Existem conexões diferentes abertas'; document.body.appendChild(d); });
+    const dup8 = await page.evaluate(() => globalThis.BMExportaAgenda.semCobranca());
+    chk('sem cobrança: não começa com outra leitura rodando nem com "conexões diferentes" na tela', !ocup8.ok && /leitura rodando/.test(ocup8.motivo) && !dup8.ok
+      && /conexões diferentes/.test(dup8.motivo) && pedidos.length === n8 && !(await page.evaluate(() => !!globalThis.__bmExpRodando)), { ocup8, dup8 });
+    await ctx.close();
+    // o painel de lá devolveu a tela de login no meio: avisa e não guarda lista pela metade
+    ({ ctx, page, pedidos } = await novaPagina(browser, {}, { contratos: CT8, cobrancasDe: (mes) => (mes === MES_HOJE ? 'x' : []) }));
+    const caiu8 = await page.evaluate(() => globalThis.BMExportaAgenda.semCobranca());
+    chk('sem cobrança: se as cobranças de um mês não vêm, avisa e não guarda lista pela metade', !caiu8.ok && /cobranças de/.test(caiu8.motivo)
+      && await page.evaluate(() => !window.__guardado.agClubeSemCob && !globalThis.__bmExpRodando), { caiu8 });
+    await ctx.close();
+
+    // ---------------------------------------------------------------- 9. a página da extensão que mostra a lista
+    ctx = await browser.newContext();
+    page = await ctx.newPage();
+    const erros9 = [];
+    page.on('pageerror', (e) => erros9.push(String(e)));
+    await page.addInitScript((g) => {
+      window.__guardado = { agClubeSemCob: g };
+      window.chrome = { tabs: { query: async () => [] }, scripting: { executeScript: async () => [] },
+        storage: { local: { get: async (k) => (k in window.__guardado ? { [k]: window.__guardado[k] } : {}), remove: async (k) => { delete window.__guardado[k]; } } } };
+    }, { ...r8, guardou: undefined });
+    await page.goto('file://' + path.join(EXT, 'clube.html'));
+    await page.waitForFunction(() => !document.getElementById('lista').hidden, null, { timeout: 15000 });
+    const t9 = await page.evaluate(async () => ({
+      nums: ['nAtivos', 'nCom', 'nSem'].map((i) => document.getElementById(i).textContent).join('/'),
+      itens: [...document.querySelectorAll('#lista .it')].map((e) => e.textContent),
+      botoes: ['copiar', 'baixar', 'apagar'].map((i) => document.getElementById(i).hidden),
+      aba: document.getElementById('aba').textContent, msg: document.getElementById('msg').textContent,
+      csv: emCsv(window.__guardado.agClubeSemCob), texto: emTexto(window.__guardado.agClubeSemCob),
+    }));
+    chk('página da lista: mostra os números, uma linha por assinante e os botões de copiar, baixar e apagar', t9.nums === '7/4/3' && t9.itens.length === 3
+      && /Filho Teste/.test(t9.itens[1]) && /Mesmo telefone de Pedro Teste/.test(t9.itens[1]) && /nenhuma cobrança nos últimos meses/.test(t9.itens[1])
+      && /última cobrança em 10\//.test(t9.itens[2]) && /\(paga\)/.test(t9.itens[2]) && t9.botoes.every((h) => h === false)
+      && /Não achei a aba da Agenda/.test(t9.aba) && /3 assinante\(s\) ativo\(s\) sem cobrança/.test(t9.msg) && erros9.length === 0, { t9, erros9 });
+    const l9 = t9.csv.split('\r\n');
+    chk('página da lista: a planilha abre no Excel (ponto e vírgula, acentos) e nenhuma célula vira fórmula; o texto tem uma pessoa por linha', t9.csv.charCodeAt(0) === 0xFEFF
+      && l9.length === 4 && l9[0].replace('\uFEFF', '') === '"Nome";"Telefone";"Plano";"Assinante desde";"Última cobrança";"Última cobrança paga";"Mesmo telefone de"'
+      && l9[1].startsWith('"\'=Excluida Teste";') && /^"Filho Teste";"\(11\)0000-0933";"Cabelo \(ILIMITADO\)";"10\/01\/2030";"";"";"Pedro Teste"$/.test(l9[2])
+      && /;"sim";""$/.test(l9[3]) && t9.texto.split('\n').length === 3 && /^Filho Teste · \(11\)0000-0933 · /.test(t9.texto.split('\n')[1]), { l9, texto: t9.texto });
+    await page.click('#apagar');
+    chk('página da lista: "Apagar" tira a lista da extensão e da tela', await page.evaluate(() => !window.__guardado.agClubeSemCob && document.getElementById('lista').hidden
+      && document.getElementById('copiar').hidden && /apagada/.test(document.getElementById('msg').textContent)), {});
     await ctx.close();
   } catch (e) {
     chk('o teste rodou até o fim', false, String(e && e.stack || e).slice(0, 1500));

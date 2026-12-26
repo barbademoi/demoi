@@ -246,6 +246,78 @@
     })).filter((p) => p.nome).slice(0, 500)
   }
 
+  /**
+   * Assinantes ATIVOS que não têm cobrança cadastrada neste mês nem nos seguintes. No Agenda Serviço o dono deixava
+   * assim os filhos e adicionais de um plano, que são cobrados junto com outro titular. Recebe as duas listas como
+   * o painel de lá devolve (contratos e cobranças) e o dia de hoje (aaaa-mm-dd).
+   */
+  function semCobrancaDe(contratos, cobrancas, hoje) {
+    const sim = (v) => v === true || v === 1 || String(v) === '1'
+    const mesAtual = String(hoje || '').slice(0, 7)
+    const porContrato = new Map()                     // contrato → { atual, ultima, paga }
+    for (const c of Array.isArray(cobrancas) ? cobrancas : []) {
+      if (!c || typeof c !== 'object' || sim(c.excluido)) continue
+      const id = String(c.id_venda_assinatura_pacote || ''), venc = dataDe(c.data_vencimento)
+      if (!id || !venc) continue
+      const x = porContrato.get(id) || { atual: false, ultima: null, paga: false }
+      if (venc.slice(0, 7) >= mesAtual) x.atual = true
+      if (!x.ultima || venc > x.ultima) { x.ultima = venc; x.paga = sim(c.pago) }
+      porContrato.set(id, x)
+    }
+    const de = (c) => porContrato.get(String(c.id_venda_assinatura_pacote)) || null
+    const ativos = (Array.isArray(contratos) ? contratos : []).filter((c) => c && typeof c === 'object'
+      && String(c.id_venda_assinatura_pacote || '') && sim(c.status) && !sim(c.excluido))
+    const comCobranca = ativos.filter((c) => de(c) && de(c).atual)
+    const titular = new Map()                         // telefone (DDD + 8 últimos) → nome de quem tem cobrança
+    for (const c of comCobranca) { const k = R.chaveTelefone(c.telefone); if (k && !titular.has(k)) titular.set(k, limpo(c.nome_cliente)) }
+    const lista = ativos.filter((c) => !(de(c) && de(c).atual)).map((c) => {
+      const x = de(c)
+      return { nome: limpo(c.nome_cliente), telefone: limpo(c.telefone), plano: limpo(c.nome_plano), desde: dataDe(c.data_cadastro),
+        ultima_cobranca: x ? x.ultima : null, ultima_paga: x ? x.paga : null,
+        mesmo_telefone_de: titular.get(R.chaveTelefone(c.telefone)) || null }
+    }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    return { ativos: ativos.length, com_cobranca: comCobranca.length, sem_cobranca: lista }
+  }
+
+  /**
+   * Lê os contratos do clube e as cobranças de 4 meses (dois para trás, este e o próximo) e guarda a lista de quem
+   * está ativo sem cobrança. Só lê: usa os mesmos dois endereços de leitura do "Ler tudo", um pedido de cada vez.
+   * → { ok, motivo?, hoje, meses, ativos, com_cobranca, sem_cobranca: [...] }
+   */
+  async function semCobranca() {
+    if (globalThis.__bmTesteRodando) return { ok: false, motivo: 'Há um teste de agendamento rodando nesta aba. Espere ele terminar.' }
+    if (globalThis.__bmExpRodando) return { ok: false, motivo: 'Há uma leitura rodando nesta aba. Espere ela terminar.' }
+    const F = fonte()
+    const v = F.verificar()
+    if (!v.ok) return { ok: false, motivo: v.motivo }
+    const DUP = 'Apareceu "Existem conexões diferentes abertas". Não cliquei em nada. Feche as outras abas ou aparelhos do painel, recarregue esta aba e tente de novo.'
+    if (F.conexaoDuplicada()) return { ok: false, motivo: DUP }
+    globalThis.__bmExpRodando = true
+    try {
+      const hoje = R.agoraBR().dia
+      const mesMais = (n) => { const [a, m] = hoje.slice(0, 7).split('-').map(Number); return paraDia(new Date(Date.UTC(a, m - 1 + n, 1))).slice(0, 7) }
+      const meses = [mesMais(-2), mesMais(-1), mesMais(0), mesMais(1)]
+      const jc = await pedir('contratos')
+      if (!semErro(jc) || !Array.isArray(jc.data)) throw new Error('a lista de contratos não veio')
+      const cobr = []
+      for (const mes of meses) {
+        if (F.conexaoDuplicada()) return { ok: false, motivo: DUP }
+        await esperar(200)
+        const jv = await pedir('cobrancas', { data_inicial: `${mes}-01`, data_final: ultimoDiaDoMes(mes) })
+        if (!semErro(jv) || !Array.isArray(jv.data)) throw new Error(`as cobranças de ${mes.slice(5)}/${mes.slice(0, 4)} não vieram`)
+        cobr.push(...jv.data)
+      }
+      const r = { ok: true, lido_em: Date.now(), hoje, meses, ...semCobrancaDe(jc.data, cobr, hoje) }
+      let guardou = true
+      try { await store.set({ agClubeSemCob: r }) } catch { guardou = false }
+      return { ...r, guardou }
+    } catch (e) {
+      return { ok: false, motivo: 'Não consegui ler o clube: ' + (e && e.message ? e.message : e) }
+    } finally {
+      globalThis.__bmExpRodando = false
+    }
+  }
+
   function montarArquivo(de, ate, dias, agendamentos, bloqueios, avisos, parou, tudo) {
     const naoLidos = agendamentos.filter((a) => !a.servicos.length).length
     const arquivo = montarBase(de, ate, dias, agendamentos, bloqueios, avisos, parou, naoLidos)
@@ -615,7 +687,7 @@
   }
 
   const api = { exportar, rodando: () => !!globalThis.__bmExpRodando, extrairDoDia, servicosDoTexto, montarArquivo, listaDeDias,
-    comandaDe, clubeDe, produtosDe, mesesEntre, nomeDoArquivo, ENDERECOS }
+    comandaDe, clubeDe, produtosDe, mesesEntre, nomeDoArquivo, ENDERECOS, semCobranca, semCobrancaDe }
   globalThis.BMExportaAgenda = api
   if (typeof module !== 'undefined') module.exports = api
 })()
