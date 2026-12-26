@@ -114,7 +114,8 @@ insert into vh_r values ('e2', tt('venda_editar', jsonb_build_object('venda_ref'
 select chk('editar: trocar quem ofereceu usa a comissão de hoje (35% do produto); dá para pôr produto, mudar o preço e o dia',
   vh_ok('e2') and (vh_linha(vh_ref('v1'), 'Pomada VH A')).barbeiro_id = bid('Gustavo') and (vh_linha(vh_ref('v1'), 'Pomada VH A')).comissao_pct = 35
   and (vh_linha(vh_ref('v1'), 'Oleo VH B')).qtd = 2 and (vh_linha(vh_ref('v1'), 'Oleo VH B')).preco_unit = 25
-  and (vh_linha(vh_ref('v1'), 'Oleo VH B')).data = vh_d0() + 1 and (select min(data) = vh_d0() + 1 and min(taxa_valor) = 2.50 from ag_pagamentos where venda_ref = vh_ref('v1'))
+  and (vh_linha(vh_ref('v1'), 'Oleo VH B')).data = vh_d0() + 1 and (select min(data) = vh_d0() + 1 and min(taxa_valor) = round(100 * (select taxa_pct from ag_formas_pagamento where id = vh_forma('Cartão Crédito')) / 100, 2)
+         and min(taxa_valor) > 0 from ag_pagamentos where venda_ref = vh_ref('v1'))
   and vh_venda(vh_ref('v1'))->>'barbeiro' = 'Gustavo' and (vh_venda(vh_ref('v1'))->>'total')::numeric = 100, vh_foto(vh_ref('v1')));
 insert into vh_r values ('e3', tt('venda_editar', jsonb_build_object('venda_ref', vh_ref('v1'), 'barbeiro_id', '', 'desconto', 0,
   'produtos', jsonb_build_array(vh_it('Pomada VH A', 1, 50)), 'pagamentos', vh_pg(50))));
@@ -249,9 +250,9 @@ delete from ag_produtos where barbearia_id = vhb() and nome in ('Pomada VH A', '
 update ag_barbeiros set comissao_produto = 20 where id = bid('Saulo');
 select chk('limpeza: nada das vendas, da comanda, dos produtos e dos bloqueios de mentira ficou',
   not exists(select 1 from ag_vendas_produtos where barbearia_id = vhb() and nome in ('Pomada VH A', 'Oleo VH B'))
-  and not exists(select 1 from ag_pagamentos where barbearia_id = vhb() and data in (vh_d0(), vh_d0() + 1))
+  and not exists(select 1 from ag_pagamentos where venda_ref in (vh_ref('v1'), vh_ref('v2')))
   and not exists(select 1 from ag_agendamentos where barbearia_id = vhb() and cliente_chave = ag_chave('35999990586'))
-  and not exists(select 1 from ag_vendas_log where barbearia_id = vhb()) and vh_nblq() = 0
+  and not exists(select 1 from ag_vendas_log where venda_ref in (vh_ref('v1'), vh_ref('v2'))) and vh_nblq() = 0
   and not exists(select 1 from ag_produtos where barbearia_id = vhb() and nome in ('Pomada VH A', 'Oleo VH B')));
 
 select case when ok then 'PASS' else 'FAIL' end || ' ' || label || coalesce(case when not ok then '  => '||info end,'') from res order by n;

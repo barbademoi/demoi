@@ -2671,7 +2671,10 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         });
         await passo('produtos: desconto próprio do produto (20%, 0 e vazio) e o desconto geral em Configurações', async () => {
           const dc = async () => (await q("select desconto_clube::text d from ag_produtos where nome='Pomada Teste'"))[0].d;
-          const salva = async v => { await page.click('#main .it:has-text("Pomada Teste")'); await page.waitForSelector('.ov #oDc'); await page.fill('.ov #oDc', v); await page.click('.ov #oOk'); await toast(/Produto salvo/); await semModal(); };
+          const salva = async (v, re, some) => { await page.click('#main .it:has-text("Pomada Teste")'); await page.waitForSelector('.ov #oDc'); await page.fill('.ov #oDc', v); await page.click('.ov #oOk'); await toast(/Produto salvo/); await semModal();
+            // a lista só é redesenhada depois de buscar os dados de novo: espera a etiqueta do desconto ficar como deve
+            await page.waitForFunction(([src, some]) => { const e = [...document.querySelectorAll('#main .it')].find(x => /Pomada Teste/.test(x.textContent)); return !!e && (new RegExp(src).test(e.textContent) === some); },
+              [re.source, !some], { timeout: 5000 }).catch(() => {}); };
           const linha = () => page.textContent('#main .it:has-text("Pomada Teste")');
           await page.goto(HOST + '#produtos'); await page.waitForSelector('#main .it:has-text("Pomada Teste")');
           await page.click('#main .it:has-text("Pomada Teste")'); await page.waitForSelector('.ov #oDc');
@@ -2679,12 +2682,12 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           await page.fill('.ov #oDc', '150'); await page.click('.ov #oOk');
           if (!/0 a 100/.test(await page.textContent('.ov #oErr'))) throw new Error('aceitou 150%');
           await page.keyboard.press('Escape'); await semModal();
-          await salva('20'); if (await dc() !== '20.00' || !/Membro −20%/.test(await linha())) throw new Error('20%: ' + await dc() + ' / ' + await linha());
-          await salva('0'); if (await dc() !== '0.00' || /Membro −/.test(await linha())) throw new Error('0%: ' + await dc() + ' / ' + await linha());
+          await salva('20', /Membro −20%/); if (await dc() !== '20.00' || !/Membro −20%/.test(await linha())) throw new Error('20%: ' + await dc() + ' / ' + await linha());
+          await salva('0', /Membro −/, true); if (await dc() !== '0.00' || /Membro −/.test(await linha())) throw new Error('0%: ' + await dc() + ' / ' + await linha());
           await page.click('#main .it:has-text("Pomada Teste")'); await page.waitForSelector('.ov #oDc');
           if (await page.inputValue('.ov #oDc') !== '0') throw new Error('o 0 não aparece no cadastro: ' + await page.inputValue('.ov #oDc'));
           await page.keyboard.press('Escape'); await semModal();
-          await salva(''); if (await dc() !== null || !/Membro −10%/.test(await linha())) throw new Error('vazio: ' + await dc() + ' / ' + await linha());
+          await salva('', /Membro −10%/); if (await dc() !== null || !/Membro −10%/.test(await linha())) throw new Error('vazio: ' + await dc() + ' / ' + await linha());
           // desconto geral
           await page.goto(HOST + '#config'); await page.waitForSelector('#gDp');
           if (await page.inputValue('#gDp') !== '10') throw new Error('geral: ' + await page.inputValue('#gDp'));
