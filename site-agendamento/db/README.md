@@ -825,6 +825,22 @@ Quem instalou o app e ativou os avisos ganha o brinde (035). Com a 039, o brinde
 - **Site:** o cartão do brinde e a tela de horário confirmado dizem "Já está no seu horário de dd/mm às hh:mm".
 - **Teste:** `testes/teste_brinde_horario.sql`.
 
+## `040_cortesia.sql`: plano de cortesia (assinante com valor zero)
+
+Para o plano que a barbearia dá a um colaborador ou a um cliente convidado. Contrato com **valor zero = cortesia**.
+
+- **Como marcar:** no painel, em Clube › Contratos, a caixa "Cortesia (não cobra mensalidade)" aparece ao editar um contrato e ao cadastrar um assinante novo. Marcada, o valor fica travado em 0,00. No cadastro novo, a cortesia pula a etapa "Forma de cobrança".
+- **Quem pode:** quem já pode editar contratos do clube (o dono, ou alguém da equipe com acesso ao Clube). Não há regra nova de acesso.
+- **O que muda:** não gera mensalidade, nunca fica em atraso nem inadimplente por mensalidade, não recebe mensagem de cobrança (WhatsApp ou app) e não tem nada a pagar no site.
+- **O que não muda:** marca os serviços do plano normalmente e os atendimentos continuam contando nas horas do clube (valor-hora dos barbeiros). Cobrança avulsa continua valendo e, vencida, conta como atraso.
+- **Mensalidade em aberto já guardada:** fica escondida enquanto durar a cortesia. Mensalidade já recebida continua no histórico.
+- **Ao tirar a cortesia:** as mensalidades do tempo de cortesia viram "Cortesia" (não cobradas) e não dívida; o que estava em aberto antes da cortesia volta a aparecer. Marcar e desmarcar no mesmo dia não perdoa nada.
+- **Coluna:** `ag_assinantes.cortesia_desde` (dia em que a cortesia começou; vazio quando o contrato tem valor).
+- **Lista e ficha:** etiqueta "Cortesia", filtro "Cortesias" e a contagem no resumo (`resumo.cortesias`). A ficha diz "Sem cobrança desde dd/mm/aaaa" e não mostra o botão "Cartão recusado".
+- **Limites:** uma situação "Inadimplente" marcada à mão continua como está. Plano com preço zero não existe (mínimo R$ 1,00), então a cortesia vem sempre do valor do contrato. Se quem tem cortesia comprar um plano pelo site, o contrato volta ao preço do plano e o tempo de cortesia não é cobrado.
+- **Na instalação:** nenhum contrato muda de valor. Só passa a ser cortesia o que o dono marcar depois.
+- **Teste:** `testes/teste_cortesia.sql` e dois passos em `testes/admin.test.js`.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

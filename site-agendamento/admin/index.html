@@ -1188,6 +1188,7 @@ const MOT={
   vinculado:'Esse recebimento veio de uma cobrança. Desfaça pela cobrança, no Clube.',
   recorrencia:'Recorrência inválida.',
   forma_cobranca:'Forma de cobrança inválida.',
+  valor_contrato:'Valor inválido. Use só números, como 79,90.',
   qtd_cobrancas:'Quantidade de cobranças inválida (de 1 a 120).',
   dia_vencimento:'Dia de vencimento inválido (de 1 a 31).',
   desde:'Data da primeira cobrança inválida (no máximo 1 ano para frente).',
@@ -3148,7 +3149,7 @@ function abrirCobranca(c,depois){
 
 /* ---------- aba Contratos ---------- */
 function clubeContratos(){
-  const ST=[['','Todos'],['ativo','Ativos'],['inadimplente','Inadimplentes'],['pausado','Pausados'],['cancelado','Encerrados']];
+  const ST=[['','Todos'],['ativo','Ativos'],['inadimplente','Inadimplentes'],['cortesia','Cortesias'],['pausado','Pausados'],['cancelado','Encerrados']];
   $('#cbC').innerHTML='<div class="bar"><input class="inp grow" id="aB" placeholder="Buscar nome ou telefone" value="'+esc(CB.cbusca)+'"><button class="btn sec sm" id="aImp">'+ico('down')+'Importar lista</button></div>'+
     '<div class="chips" id="aS">'+ST.map(([k,t])=>'<button class="pill'+(k===CB.status?' on':'')+'" data-s="'+k+'" data-t="'+t+'">'+t+'</button>').join('')+'</div><div id="aL">'+spin+'</div>';
   let t=null; $('#aB').oninput=e=>{ CB.cbusca=e.target.value; clearTimeout(t); t=setTimeout(listarContratos,350); };
@@ -3161,12 +3162,12 @@ async function listarContratos(){
   const r=await adm('assinantes',{busca,status:status||null});
   if(rotaAtual!=='clube'||CB.ver||CB.aba!=='contratos'||s!==CB.lseq||!$('#aL')) return;
   if(!r.ok){ $('#aL').innerHTML=vazio(esc(msg(r))); return; }
-  const z=r.resumo||{}, q={'':(z.ativos||0)+(z.inadimplentes||0)+(z.pausados||0)+(z.cancelados||0),ativo:z.ativos||0,inadimplente:z.inadimplentes||0,pausado:z.pausados||0,cancelado:z.cancelados||0};
+  const z=r.resumo||{}, q={'':(z.ativos||0)+(z.inadimplentes||0)+(z.pausados||0)+(z.cancelados||0),ativo:z.ativos||0,inadimplente:z.inadimplentes||0,cortesia:z.cortesias||0,pausado:z.pausados||0,cancelado:z.cancelados||0};
   $$('#aS [data-s]').forEach(b=>{ b.innerHTML=esc(b.dataset.t)+' <b>'+q[b.dataset.s]+'</b>'; });
-  $('#aL').innerHTML=r.itens.length?'<div class="hint" style="margin:0 2px 8px">'+brl(z.mensal)+' por mês nos contratos ativos (estimado).</div><div class="list">'+r.itens.map(a=>{ const [st,cor]=stA(a);
+  $('#aL').innerHTML=r.itens.length?'<div class="hint" style="margin:0 2px 8px">'+brl(z.mensal)+' por mês nos contratos ativos (estimado).'+(z.cortesias?' '+z.cortesias+' de cortesia, sem cobrança.':'')+'</div><div class="list">'+r.itens.map(a=>{ const [st,cor]=stA(a);
       return '<div class="it'+(a.status==='cancelado'?' off':'')+'" data-a="'+esc(a.chave)+'"><span class="tic k-'+cor+'">'+ico(a.status==='ativo'&&!a.atrasado?'shieldok':'shield')+'</span><div class="mn"><div class="t1">'+esc(a.nome||'(sem nome)')+'</div>'+
-        '<div class="t2">'+esc((a.plano||'sem plano')+(a.valor_mensal!=null?' · '+valTxt(a.valor_mensal,a.recorrencia):''))+'<br>'+esc(cobTxt(a.cobranca,a.recorrencia,diaDe(a)))+(a.clube_7d?' · '+a.clube_7d+' marcado(s) em 7 dias':'')+(Number(a.fones)>0?' · +'+a.fones+' telefone'+(a.fones>1?'s':''):'')+'</div></div>'+
-        '<div class="rt2"><span class="tag '+cor+'">'+st+'</span>'+(a.vencidas?'<span class="tag red">'+a.vencidas+' vencida'+(a.vencidas>1?'s':'')+'</span>':'')+'</div></div>'; }).join('')+'</div>'
+        '<div class="t2">'+esc((a.plano||'sem plano')+(a.cortesia?' · Cortesia':a.valor_mensal!=null?' · '+valTxt(a.valor_mensal,a.recorrencia):''))+'<br>'+esc(a.cortesia?'Sem cobrança':cobTxt(a.cobranca,a.recorrencia,diaDe(a)))+(a.clube_7d?' · '+a.clube_7d+' marcado(s) em 7 dias':'')+(Number(a.fones)>0?' · +'+a.fones+' telefone'+(a.fones>1?'s':''):'')+'</div></div>'+
+        '<div class="rt2"><span class="tag '+cor+'">'+st+'</span>'+(a.cortesia&&a.status!=='cancelado'?'<span class="tag pres">Cortesia</span>':'')+(a.vencidas?'<span class="tag red">'+a.vencidas+' vencida'+(a.vencidas>1?'s':'')+'</span>':'')+'</div></div>'; }).join('')+'</div>'
     :vazio('Nenhum assinante'+(busca||status?' com esse filtro':'')+'.<br><span class="small">Use "Importar lista" para trazer os assinantes do Agenda Serviço, ou "+ Assinante" para cadastrar um.</span>');
   $$('#aL [data-a]').forEach(el=>el.onclick=()=>abrirFicha(el.dataset.a));
 }
@@ -3187,9 +3188,10 @@ async function fichaAssinante(){
   const situ=a.status==='pausado'&&a.pausado_desde?' desde '+ddmmyy(a.pausado_desde):a.status==='cancelado'&&a.cancelado_em?' em '+ddmmyy(a.cancelado_em):'';
   $('#fichaBox').innerHTML='<div class="fh"><button class="icobtn" id="fVolta" aria-label="Voltar">'+ico('l')+'</button><h2>'+esc(a.nome||'(sem nome)')+'</h2><button class="btn sm sec" id="fEd">Editar</button></div>'+
     faixaMeses()+
-    '<div class="card ctr"><div class="ch"><h3>Assinatura '+esc((RECN[a.recorrencia]||'Mensal').toLowerCase())+'</h3><span class="vp">'+valTxt(a.valor_mensal,a.recorrencia)+'</span></div>'+
+    '<div class="card ctr"><div class="ch"><h3>Assinatura '+esc((RECN[a.recorrencia]||'Mensal').toLowerCase())+'</h3><span class="vp">'+(a.cortesia?'Cortesia':valTxt(a.valor_mensal,a.recorrencia))+'</span></div>'+
       '<div class="kv"><span>Plano</span><span>'+esc(a.plano||'—')+(a.valor==null?' <span class="muted small">(preço do plano)</span>':'')+'</span></div>'+
-      '<div class="kv"><span>Cobrança</span><span>'+esc(cobTxt(a.cobranca,a.recorrencia,diaDe(a))+(a.forma_pagamento?' · '+(FPAG[a.forma_pagamento]||a.forma_pagamento):''))+'</span></div>'+
+      '<div class="kv"><span>Cobrança</span><span>'+(a.cortesia?'<span class="tag pres">Cortesia</span> Sem cobrança'+(a.cortesia_desde?' desde '+ddmmyy(a.cortesia_desde):'')
+        :esc(cobTxt(a.cobranca,a.recorrencia,diaDe(a))+(a.forma_pagamento?' · '+(FPAG[a.forma_pagamento]||a.forma_pagamento):'')))+'</span></div>'+
       '<div class="kv"><span>Primeira transação</span><span>'+(a.importado?'<span class="muted">não informada (lista importada)</span>':a.desde?ddmmyy(a.desde):'—')+'</span></div>'+
       '<div class="kv"><span>Contrato</span><span>'+(a.qtd_cobrancas?a.cobrancas_feitas+' de '+a.qtd_cobrancas+' cobranças':'Indeterminado')+'</span></div>'+
       '<div class="kv"><span>Situação</span><span><span class="tag '+cor+'">'+st+'</span>'+esc(situ)+'</span></div>'+
@@ -3198,7 +3200,7 @@ async function fichaAssinante(){
         (pode('clube')&&a.status!=='cancelado'?'<br><button class="btn ghost xs" id="fFo">'+ico('pen')+((r.fones||[]).length?'Editar telefones':'Adicionar telefone')+'</button>':'')+'</span></div>'+
       (a.clube_7d?'<div class="kv"><span>Clube nos próximos 7 dias</span><span>'+a.clube_7d+' marcado(s)</span></div>':'')+
       (a.obs?'<div class="kv"><span>Obs.</span><span>'+esc(a.obs)+'</span></div>':'')+
-      (pode('clube')&&(a.status==='ativo'||a.status==='inadimplente')?'<div class="acts"><button class="btn sec sm" id="fRec">'+ico('card')+'Cartão recusado</button></div>':'')+'</div>'+
+      (pode('clube')&&!a.cortesia&&(a.status==='ativo'||a.status==='inadimplente')?'<div class="acts"><button class="btn sec sm" id="fRec">'+ico('card')+'Cartão recusado</button></div>':'')+'</div>'+
     '<div class="card"><h3>Uso no período</h3>'+cardUso(r.uso||{},false)+
       ((r.servicos||[]).length?'<div class="hint" style="margin-top:10px">'+r.servicos.map(x=>esc(x.nome)+': '+x.qtd).join(' · ')+'</div>':'')+'</div>'+
     '<div class="bar"><div class="seg" id="fTabs"><button data-t="cob" class="on">Cobranças</button><button data-t="at">Atendimentos</button><button data-t="wa">WhatsApp</button></div>'+
@@ -3211,10 +3213,10 @@ async function fichaAssinante(){
   if($('#fRec')) $('#fRec').onclick=()=>avisoRecusa(a);
   ligarFaixa(()=>fichaAssinante());
   const abas={
-    cob:()=>C.length?'<div class="list">'+C.map((c,i)=>linhaCob(c,i,true,i===px)).join('')+'</div><div class="hint">Cobranças desde o início do contrato (até 2 anos) e as dos próximos 2 meses.</div>':vazio('Nenhuma cobrança ainda.'),
+    cob:()=>C.length?'<div class="list">'+C.map((c,i)=>linhaCob(c,i,true,i===px)).join('')+'</div><div class="hint">Cobranças desde o início do contrato (até 2 anos) e as dos próximos 2 meses.</div>':vazio(a.cortesia?'Plano de cortesia: não tem mensalidade.':'Nenhuma cobrança ainda.'),
     at:()=>(r.atendimentos||[]).length?'<div class="list">'+r.atendimentos.map(g=>'<div class="it" data-d="'+g.data+'"><div class="mn"><div class="t1">'+DOWS[dowOf(g.data)]+', '+ddmmyy(g.data)+' · '+esc(g.inicio)+'–'+esc(g.fim)+'</div>'+
         '<div class="t2">'+esc((g.barbeiro||'')+' · '+(g.servicos||''))+'</div></div><div class="rt2">'+(STL[g.status]||'')+(g.is_clube?'<span class="tag clube">Clube</span>':'')+'</div></div>').join('')+'</div><div class="hint">Os 40 mais recentes. Toque para abrir o dia na agenda.</div>':vazio('Nenhum atendimento ainda.'),
-    wa:()=>'<div class="card">'+waBotoes(a.telefone||a.chave,vars,['clube','cobranca'])+'<div class="hint" style="margin-top:8px">Mensagens prontas do clube, para mandar pelo seu WhatsApp. Edite esses textos no menu Mensagens.</div></div>'
+    wa:()=>'<div class="card">'+waBotoes(a.telefone||a.chave,vars,a.cortesia?['clube']:['clube','cobranca'])+'<div class="hint" style="margin-top:8px">Mensagens prontas do clube, para mandar pelo seu WhatsApp. Edite esses textos no menu Mensagens.</div></div>'
   };
   const pinta=t=>{ CB.ftab=t; $$('#fTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t)); $('#fT').innerHTML=abas[t]();
     $$('#fT [data-c]').forEach(el=>el.onclick=()=>abrirCobranca(C[+el.dataset.c],()=>fichaAssinante()));
@@ -3292,6 +3294,8 @@ function editarContrato(a){
     '<label class="lbl">Plano</label><select class="inp" id="eP"><option value="">—</option>'+D.planos.map(p=>'<option value="'+p.id+'"'+(p.id===a.plano_id?' selected':'')+'>'+esc(p.nome)+' · '+brl(p.preco)+(p.ativo?'':' (inativo)')+'</option>').join('')+'</select>'+
     '<div class="row2"><div><label class="lbl">Valor (R$)</label><input class="inp" id="eV" inputmode="decimal" placeholder="o do plano" value="'+vbr(a.valor)+'"></div>'+
       '<div><label class="lbl">Recorrência</label><select class="inp" id="eR">'+Object.entries(RECN).map(([k,t])=>'<option value="'+k+'"'+(k===a.recorrencia?' selected':'')+'>'+t+'</option>').join('')+'</select></div></div>'+
+    '<label class="chk" style="margin:10px 2px 0"><input type="checkbox" id="eCt"'+(a.cortesia?' checked':'')+'> Cortesia (não cobra mensalidade)</label>'+
+    '<div class="hint">Para colaborador ou convidado: usa o clube normalmente, sem cobrança e sem ficar inadimplente.'+(a.cortesia?' Se tirar a cortesia, o tempo de cortesia não vira cobrança vencida.':'')+'</div>'+
     '<div class="row2"><div><label class="lbl">Vence todo dia</label><input class="inp" id="eD" type="number" min="1" max="31" value="'+(a.dia_vencimento||'')+'" placeholder="'+(a.desde?pd(a.desde).getDate():'')+'"></div>'+
       '<div><label class="lbl">Primeira transação</label><input class="inp" id="eDe" type="date" value="'+(a.desde||'')+'"></div></div>'+
     (a.importado?'<div class="hint">Veio da lista importada: a data real de início não é conhecida. Se souber, coloque aqui (os meses antes da importação não viram cobrança vencida).</div>':'')+
@@ -3309,12 +3313,17 @@ function editarContrato(a){
       '<button class="btn red-o" id="eDel">'+ico('trash')+'Excluir</button></div>');
   $('#eT',m.el).oninput=e=>{ e.target.value=mask(e.target.value); };
   $('#eI',m.el).onchange=e=>{ $('#eQ',m.el).disabled=e.target.checked; };
-  const dados=s=>({chave:a.chave,nome:$('#eN',m.el).value,telefone:$('#eT',m.el).value,plano_id:$('#eP',m.el).value||null,valor:numIn($('#eV',m.el).value),
+  // cortesia: o valor fica em zero e travado; ao desmarcar, volta o valor que estava (vazio = preço do plano)
+  const eV=$('#eV',m.el), eCt=$('#eCt',m.el); let vAnt=a.cortesia?'':eV.value;
+  const cortSinc=()=>{ if(eCt.checked){ if(numIn(eV.value)!==0) vAnt=eV.value; eV.value='0,00'; eV.disabled=true; } else { eV.disabled=false; if(numIn(eV.value)===0) eV.value=vAnt; } };
+  eCt.onchange=cortSinc; cortSinc();
+  const dados=s=>({chave:a.chave,nome:$('#eN',m.el).value,telefone:$('#eT',m.el).value,plano_id:$('#eP',m.el).value||null,valor:eCt.checked?0:numIn(eV.value),
     recorrencia:$('#eR',m.el).value,dia_vencimento:$('#eD',m.el).value||null,desde:$('#eDe',m.el).value||null,cobranca:$('#eC',m.el).value,
     forma_pagamento:$('#eF',m.el).value||null,qtd_cobrancas:$('#eI',m.el).checked?null:($('#eQ',m.el).value||null),status:s||$('#eS',m.el).value,obs:$('#eO',m.el).value});
   const salvar=async(s,b,txt)=>{ ocupado(b,true,'Salvando…'); const r=await adm('assinante_salvar',dados(s)); ocupado(b,false);
     if(r.ok){ toast(txt||'Contrato salvo.','ok'); m.fechar(); if(CB.ver===a.chave) CB.ver=r.chave; atualizarClube(); } else $('#eE',m.el).textContent=msg(r); };
-  $('#eOk',m.el).onclick=e=>salvar(null,e.currentTarget);
+  $('#eOk',m.el).onclick=e=>{ const ct=eCt.checked||numIn(eV.value)===0;
+    salvar(null,e.currentTarget,ct&&!a.cortesia?'Contrato salvo como cortesia: sem cobrança.':!ct&&a.cortesia?'Contrato salvo: voltou a ter mensalidade.':null); };
   const AV={pausado:['Pausar as cobranças de <b>'+esc(a.nome||'')+'</b>? Enquanto pausado não gera cobrança e ele não consegue marcar serviços do clube.','Pausar','Cobranças pausadas.'],
     cancelado:['Encerrar o contrato de <b>'+esc(a.nome||'')+'</b>? Para de gerar cobrança e ele não consegue mais marcar serviços do clube. Dá para reativar depois.','Encerrar','Contrato encerrado.'],
     ativo:[null,null,'Contrato ativo de novo.']};
@@ -3329,7 +3338,15 @@ function editarContrato(a){
 function novoAssinante(){
   const planos=D.planos.filter(p=>p.ativo);
   if(!planos.length){ toast('Cadastre um plano antes (aba Planos).','er'); return; }
-  const W={passo:0,nome:'',telefone:'',pl:0,valor:null,cobranca:'agenda_servico',forma:'',desde:hojeSP(),dia:null,diaMexido:false,rec:'mensal',ind:true,qtd:12};
+  const W={passo:0,nome:'',telefone:'',pl:0,valor:null,cortesia:false,cobranca:'agenda_servico',forma:'',desde:hojeSP(),dia:null,diaMexido:false,rec:'mensal',ind:true,qtd:12};
+  // cortesia não passa pela forma de cobrança: nasce hoje, sem cobrança
+  const concluir=async(b,e)=>{ const ct=W.cortesia; ocupado(b,true,'Salvando…');
+    const r=await adm('assinante_salvar',{novo:true,nome:W.nome.trim(),telefone:W.telefone,plano_id:planos[W.pl].id,valor:ct?0:W.valor,cobranca:ct?'manual':W.cobranca,forma_pagamento:ct?null:(W.forma||null),
+      desde:ct?hojeSP():W.desde,dia_vencimento:ct?pd(hojeSP()).getDate():W.dia,recorrencia:ct?'mensal':W.rec,qtd_cobrancas:ct||W.ind?null:W.qtd,status:'ativo'});
+    ocupado(b,false);
+    if(!r.ok){ e.textContent=msg(r); return; }
+    m.fechar(); toast(ct?'Assinante cadastrado como cortesia: sem cobrança.':'Assinante cadastrado.','ok'); CB.ftab='cob';
+    if(rotaAtual==='clube'){ CB.ver=r.chave; window.scrollTo(0,0); VIEWS.clube(); } else { CB.abrir=r.chave; location.hash='#clube'; } };
   const m=modal('Novo assinante','<div class="prog"><i id="wP"></i></div><div id="wC"></div>'), C=$('#wC',m.el);
   const pinta=()=>{ $('#wP',m.el).style.width=((W.passo+1)/3*100)+'%'; [p0,p1,p2][W.passo](); m.el.querySelector('.sheet').scrollTop=0; };
   const p0=()=>{
@@ -3343,9 +3360,14 @@ function novoAssinante(){
     C.innerHTML='<div class="wt">Informações iniciais</div><label class="lbl">Nome e sobrenome</label><input class="inp" id="wNo" value="'+esc(W.nome)+'" autocomplete="off">'+
       '<label class="lbl">Telefone (WhatsApp)</label><input class="inp" id="wTe" type="tel" value="'+esc(mask(W.telefone))+'" placeholder="(00) 00000-0000" autocomplete="off"><div id="wSu"></div>'+
       '<label class="lbl">Plano</label><div class="plsel"><button class="icobtn" id="wPa" aria-label="Plano anterior">'+ico('l')+'</button><div class="pc"><b>'+esc(p.nome)+'</b><span>'+brl(p.preco)+' · '+(W.pl+1)+' de '+planos.length+'</span></div><button class="icobtn" id="wPp" aria-label="Próximo plano">'+ico('r')+'</button></div>'+
-      '<label class="lbl">Valor da cobrança (R$)</label><input class="inp" id="wVa" inputmode="decimal" value="'+vbr(W.valor??p.preco)+'"><div class="hint">Já vem com o preço do plano. Mude só se esse assinante paga diferente.</div>'+
-      '<div class="err" id="wE"></div><div class="acts"><button class="btn sec" id="wV">Voltar</button><button class="btn" id="wN">Continuar</button></div>';
-    const guarda=()=>{ W.nome=$('#wNo',C).value; W.telefone=$('#wTe',C).value; const v=numIn($('#wVa',C).value); W.valor=(v!=null&&v!==Number(planos[W.pl].preco))?v:null; };
+      '<label class="lbl">Valor da cobrança (R$)</label><input class="inp" id="wVa" inputmode="decimal" value="'+(W.cortesia?'0,00':vbr(W.valor??p.preco))+'"'+(W.cortesia?' disabled':'')+'><div class="hint">Já vem com o preço do plano. Mude só se esse assinante paga diferente.</div>'+
+      '<label class="chk" style="margin:10px 2px 0"><input type="checkbox" id="wCt"'+(W.cortesia?' checked':'')+'> Cortesia (não cobra mensalidade)</label>'+
+      '<div class="hint">Para colaborador ou convidado: usa o clube normalmente, sem cobrança e sem ficar inadimplente.</div>'+
+      '<div class="err" id="wE"></div><div class="acts"><button class="btn sec" id="wV">Voltar</button><button class="btn'+(W.cortesia?' grn':'')+'" id="wN">'+(W.cortesia?ico('check')+'Concluir':'Continuar')+'</button></div>';
+    // com a cortesia marcada o campo do valor fica travado em zero: o valor digitado antes fica guardado para se desmarcar
+    const guarda=()=>{ W.nome=$('#wNo',C).value; W.telefone=$('#wTe',C).value; const era=W.cortesia; W.cortesia=$('#wCt',C).checked;
+      if(!era&&!$('#wVa',C).disabled){ const v=numIn($('#wVa',C).value); W.valor=(v!=null&&v!==Number(planos[W.pl].preco))?v:null; } };
+    $('#wCt',C).onchange=()=>{ guarda(); p1(); };
     let tm=null, sq=0;
     const sugerir=()=>{ clearTimeout(tm); tm=setTimeout(async()=>{ const box=$('#wSu',C); if(!box) return;
       const d=dig($('#wTe',C).value), q=d.length>=4?d:$('#wNo',C).value.trim(); if(q.length<3){ box.innerHTML=''; return; }
@@ -3361,6 +3383,7 @@ function novoAssinante(){
     $('#wN',C).onclick=()=>{ guarda(); const e=$('#wE',C), d=dig(W.telefone).replace(/^55(?=\d{10,11}$)/,'');
       if(W.nome.trim().length<2){ e.textContent='O nome é obrigatório.'; return; }
       if(d.length<10||d.length>11){ e.textContent='Telefone inválido: coloque DDD + número.'; return; }
+      if(W.cortesia||W.valor===0){ W.cortesia=true; concluir($('#wN',C),e); return; }
       W.passo=2; pinta(); };
   };
   const p2=()=>{ if(!W.diaMexido&&W.desde) W.dia=pd(W.desde).getDate();
@@ -3387,13 +3410,7 @@ function novoAssinante(){
     $('#wOk',C).onclick=async()=>{ const e=$('#wE',C);
       if(!W.desde){ e.textContent='Escolha a data da primeira cobrança.'; return; }
       if(!W.dia||W.dia<1||W.dia>31){ e.textContent=MOT.dia_vencimento; return; }
-      const b=$('#wOk',C); ocupado(b,true,'Salvando…');
-      const r=await adm('assinante_salvar',{novo:true,nome:W.nome.trim(),telefone:W.telefone,plano_id:planos[W.pl].id,valor:W.valor,cobranca:W.cobranca,forma_pagamento:W.forma||null,
-        desde:W.desde,dia_vencimento:W.dia,recorrencia:W.rec,qtd_cobrancas:W.ind?null:W.qtd,status:'ativo'});
-      ocupado(b,false);
-      if(!r.ok){ e.textContent=msg(r); return; }
-      m.fechar(); toast('Assinante cadastrado.','ok'); CB.ftab='cob';
-      if(rotaAtual==='clube'){ CB.ver=r.chave; window.scrollTo(0,0); VIEWS.clube(); } else { CB.abrir=r.chave; location.hash='#clube'; } };
+      concluir($('#wOk',C),e); };
   };
   pinta();
 }
