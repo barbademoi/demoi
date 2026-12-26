@@ -42,6 +42,7 @@ select chk('o site só chega na carga pela chave de uso único: as funções da 
   and not has_function_privilege('anon', 'ag_imp_cli_fim(uuid, jsonb)', 'execute')
   and not has_function_privilege('anon', 'ag_imp_cli_desfazer(uuid, uuid)', 'execute'));
 
+insert into lcr values ('rel0', tt('relatorio', jsonb_build_object('de', ag_hoje()::text, 'ate', ag_hoje()::text))->'contagem'->'novos_clientes');
 -- quem já estava em Clientes: um com nome e um sem nome
 select ag_cliente_upsert(lcb(), 'Ja Existe', lctel(0));
 select ag_cliente_upsert(lcb(), null, lctel(1));
@@ -118,6 +119,9 @@ select chk('lista de Clientes: traz a data de lá; quem tem data mais nova vem a
   (lcitem(2)->>'ultimo_as')::date = ag_hoje() - 10 and lcitem(2)->>'ultima' is null and (lcitem(2)->>'visitas')::int = 0
   and lcpos(5) < lcpos(0) and lcpos(0) < lcpos(2) and lcpos(2) < lcpos(4) and lcpos(4) < lcpos(3),
   jsonb_build_object('p5', lcpos(5), 'p0', lcpos(0), 'p2', lcpos(2), 'p4', lcpos(4), 'p3', lcpos(3)));
+select chk('Relatório: "Clientes novos" de hoje conta os 2 cadastrados no painel, não os 4 que a lista criou',
+  (tt('relatorio', jsonb_build_object('de', ag_hoje()::text, 'ate', ag_hoje()::text))->'contagem'->>'novos_clientes')::int = (lcv('rel0'))::int + 2,
+  jsonb_build_object('antes', lcv('rel0'), 'agora', tt('relatorio', jsonb_build_object('de', ag_hoje()::text, 'ate', ag_hoje()::text))->'contagem'->'novos_clientes'));
 select chk('ficha do cliente: data e serviço do último agendamento de lá',
   (tt('cliente', jsonb_build_object('chave', lcch(2)))->'cliente'->>'ultimo_as')::date = ag_hoje() - 10
   and tt('cliente', jsonb_build_object('chave', lcch(2)))->'cliente'->>'ultimo_as_servico' = 'CORTE DE CABELO');

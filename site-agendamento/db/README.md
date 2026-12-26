@@ -951,8 +951,9 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **Lote:** cada carga é uma linha de `ag_cli_listas` (fechada para o site), com a conta de recebidos, novos, já existentes e de fora. Só o cliente que a lista criou leva a marca (`lista_id`). Se uma carga parar no meio, rodar de novo abre outro lote e o que a anterior criou passa para ele.
 - **Desfazer:** `ag_imp_cli_desfazer(barbearia, lote)`, só por dentro do banco. Apaga quem a lista criou e continua sem uso (sem horário, contrato, fila, crédito, app, conversa nem edição no painel); os outros ficam, sem a marca. O que foi preenchido em quem já existia não volta atrás.
 - **No painel:** em Clientes, quem ainda não tem visita no sistema novo mostra "última dd/mm/aaaa (Agenda Serviço)" e a lista sem busca ordena pela data mais nova entre as duas. A ficha mostra "No Agenda Serviço: último agendamento em ..." com o serviço.
+- **Relatório:** "Clientes novos" não conta quem a lista criou (`lista_id` preenchido): eram clientes de antes, não do mês da carga.
 - **Mensagens:** nenhuma. Não existe gatilho nem aviso ligado ao cadastro de clientes.
-- **Na instalação:** entram a tabela `ag_cli_listas`, 3 colunas em `ag_clientes` e 4 funções novas (fechadas para o site); 2 são trocadas (`ag_imp_carga`, `ag_x_clientes`). Nenhum cliente muda.
+- **Na instalação:** entram a tabela `ag_cli_listas`, 3 colunas em `ag_clientes` e 4 funções novas (fechadas para o site); 3 são trocadas (`ag_imp_carga`, `ag_x_clientes`, `ag_x_relatorio`). Nenhum cliente muda.
 - **Teste:** `testes/teste_lista_clientes.sql` e um passo em `testes/admin.test.js`.
 
 ## Tabelas (`ag_`)

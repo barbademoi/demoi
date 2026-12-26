@@ -221,6 +221,102 @@ begin
   return jsonb_build_object('ok', true, 'itens', v, 'total', (select count(*) from ag_clientes where barbearia_id = b));
 end; $$;
 
+-- ---------------------------------------------------------------- 5. Relatório: "Clientes novos" não conta quem veio da lista
+create or replace function ag_x_relatorio(b uuid, d jsonb) returns jsonb
+language plpgsql stable set search_path = public as $$
+declare
+  v_de date := coalesce(nullif(d->>'de','')::date, date_trunc('month', ag_hoje())::date);
+  v_ate date := coalesce(nullif(d->>'ate','')::date, ag_hoje());
+  v_agora timestamp := ag_agora();
+  v_reg numeric; v_as numeric; v_pool numeric; v_horas numeric; v_vh numeric; v_cp jsonb;
+  v_serv numeric; v_prod numeric; v_taxas numeric; v_com numeric;
+  v_barbs jsonb; v_formas jsonb; v_top jsonb; v_cont jsonb;
+begin
+  if v_ate < v_de then return jsonb_build_object('ok',false,'motivo','periodo'); end if;
+  -- 032: as horas de clube das comandas do Agenda Serviço contam; o dinheiro do clube daquele mês
+  -- (página 1 do relatório de lá) entra junto, proporcional às horas de clube do período.
+  -- 033: recebimento lançado num dia que veio do Agenda Serviço já está nesse valor: não soma de novo
+  v_cp := ag_clube_pool(b, v_de, v_ate);
+  v_reg := (v_cp->>'registrado')::numeric;
+  v_as := (v_cp->>'agenda_servico')::numeric;
+  v_pool := coalesce(nullif(d->>'clube_recebido','')::numeric, (v_cp->>'valor')::numeric);
+
+  select coalesce(sum(i.duracao_min),0) / 60.0 into v_horas
+    from ag_agendamentos g join ag_agendamento_servicos i on i.agendamento_id = g.id
+   where g.barbearia_id = b and g.data between v_de and v_ate and i.is_clube
+     and (g.status = 'concluido' or (g.status = 'confirmado' and (g.data + g.fim) <= v_agora));
+  v_vh := case when v_horas > 0 then v_pool / v_horas else 0 end;
+
+  select coalesce(sum(i.valor_final),0) into v_serv
+    from ag_agendamentos g join ag_agendamento_servicos i on i.agendamento_id = g.id
+   where g.barbearia_id = b and g.data between v_de and v_ate and g.status = 'concluido' and not i.is_clube;
+  select coalesce(sum(valor_final),0) into v_prod from ag_vendas_produtos where barbearia_id = b and data between v_de and v_ate;
+  select coalesce(sum(taxa_valor),0) into v_taxas from ag_pagamentos where barbearia_id = b and data between v_de and v_ate;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'barbeiro_id', x.id, 'nome', coalesce(x.apelido, x.nome), 'ativo', x.ativo,
+      'atendimentos', x.atend, 'servicos', x.serv, 'comissao_servicos', x.com_serv,
+      'produtos', x.prod, 'comissao_produtos', x.com_prod,
+      'horas_clube', round(x.horas, 2), 'fatia_clube', round(x.horas * v_vh, 2), 'pct_clube', x.pct_clube,
+      'comissao_clube', round(x.horas * v_vh * x.pct_clube / 100, 2),
+      'total_comissao', round(x.com_serv + x.com_prod + x.horas * v_vh * x.pct_clube / 100, 2))
+      order by (x.serv + x.prod + x.horas * v_vh) desc, x.ordem), '[]'::jsonb) into v_barbs
+  from (
+    select br.id, br.nome, br.apelido, br.ativo, br.ordem, br.comissao_clube pct_clube,
+      (select count(*) from ag_agendamentos g where g.barbeiro_id = br.id and g.data between v_de and v_ate
+          and (g.status = 'concluido' or (g.status = 'confirmado' and (g.data + g.fim) <= v_agora))) atend,
+      (select coalesce(sum(i.valor_final),0) from ag_agendamentos g join ag_agendamento_servicos i on i.agendamento_id = g.id
+          where g.barbeiro_id = br.id and g.data between v_de and v_ate and g.status = 'concluido' and not i.is_clube) serv,
+      (select coalesce(sum(i.comissao_valor),0) from ag_agendamentos g join ag_agendamento_servicos i on i.agendamento_id = g.id
+          where g.barbeiro_id = br.id and g.data between v_de and v_ate and g.status = 'concluido' and not i.is_clube) com_serv,
+      (select coalesce(sum(v.valor_final),0) from ag_vendas_produtos v where v.barbeiro_id = br.id and v.data between v_de and v_ate) prod,
+      (select coalesce(sum(v.comissao_valor),0) from ag_vendas_produtos v where v.barbeiro_id = br.id and v.data between v_de and v_ate) com_prod,
+      (select coalesce(sum(i.duracao_min),0) / 60.0 from ag_agendamentos g join ag_agendamento_servicos i on i.agendamento_id = g.id
+          where g.barbeiro_id = br.id and g.data between v_de and v_ate and i.is_clube
+            and (g.status = 'concluido' or (g.status = 'confirmado' and (g.data + g.fim) <= v_agora))) horas
+      from ag_barbeiros br where br.barbearia_id = b
+  ) x
+  where x.ativo or x.atend > 0 or x.serv > 0 or x.prod > 0 or x.horas > 0;
+  select coalesce(sum((e->>'total_comissao')::numeric),0) into v_com from jsonb_array_elements(v_barbs) e;
+
+  select coalesce(jsonb_agg(jsonb_build_object('forma',z.forma_nome,'valor',z.v,'taxa',z.t,'liquido',z.v - z.t,'qtd',z.n)
+         order by z.v desc), '[]'::jsonb) into v_formas
+    from (select forma_nome, sum(valor) v, sum(taxa_valor) t, count(*) n from ag_pagamentos
+           where barbearia_id = b and data between v_de and v_ate group by forma_nome) z;
+
+  select coalesce(jsonb_agg(jsonb_build_object('nome',z.nome,'qtd',z.n,'valor',z.v,'clube',z.cl) order by z.n desc, z.v desc), '[]'::jsonb)
+    into v_top
+    from (select i.nome, count(*) n, coalesce(sum(i.valor_final),0) v, bool_or(i.is_clube) cl
+            from ag_agendamentos g join ag_agendamento_servicos i on i.agendamento_id = g.id
+           where g.barbearia_id = b and g.data between v_de and v_ate
+             and (g.status = 'concluido' or (g.status = 'confirmado' and (g.data + g.fim) <= v_agora))
+           group by i.nome order by count(*) desc limit 15) z;
+
+  select jsonb_build_object(
+     'total', count(*),
+     'concluidos', count(*) filter (where g.status = 'concluido'),
+     'confirmados', count(*) filter (where g.status = 'confirmado'),
+     'cancelados', count(*) filter (where g.status = 'cancelado'),
+     'faltas', count(*) filter (where g.status = 'nao_compareceu'),
+     'pelo_site', count(*) filter (where g.origem = 'site'),
+     'pelo_painel', count(*) filter (where g.origem = 'painel'),
+     'do_agenda_servico', count(*) filter (where g.origem = 'agenda_servico'),
+     'clube', count(*) filter (where g.is_clube and g.status in ('confirmado','concluido')),
+     'fila', (select count(*) from ag_fila_espera f where f.barbearia_id = b
+                and (f.criado_em at time zone 'America/Sao_Paulo')::date between v_de and v_ate),
+     'novos_clientes', (select count(*) from ag_clientes cl where cl.barbearia_id = b
+                and cl.lista_id is null   -- 045: quem veio da lista do Agenda Serviço não é cliente novo
+                and (cl.criado_em at time zone 'America/Sao_Paulo')::date between v_de and v_ate))
+    into v_cont from ag_agendamentos g where g.barbearia_id = b and g.data between v_de and v_ate;
+
+  return jsonb_build_object('ok', true, 'de', v_de, 'ate', v_ate,
+    'bruto', v_serv + v_prod + v_pool, 'servicos', v_serv, 'produtos', v_prod,
+    'clube', jsonb_build_object('registrado', v_reg, 'coberto', (v_cp->>'coberto')::numeric, 'agenda_servico', v_as, 'usado', v_pool, 'horas', round(v_horas, 2), 'valor_hora', round(v_vh, 2)),
+    'taxas', v_taxas, 'comissoes', v_com, 'casa', v_serv + v_prod + v_pool - v_com - v_taxas,
+    'barbeiros', v_barbs, 'formas', v_formas, 'top_servicos', v_top, 'contagem', v_cont,
+    'desconta_taxa', (select comissao_desconta_taxa from ag_config where barbearia_id = b));
+end; $$;
+
 -- ---------------------------------------------------------------- permissões
 -- O Supabase dá "executar" a anon/authenticated em toda função nova do schema public.
 -- A carga só entra por ag_imp_carga (com a chave de uso único); o desfazer, só por dentro do banco.
