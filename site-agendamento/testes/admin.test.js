@@ -2217,6 +2217,40 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
                 if (b[0].c || b[0].s || b[0].r || b[0].p || b[0].h !== 1) throw new Error('sobrou coisa: ' + JSON.stringify(b[0]));
                 const a = await quieto(); if (a.wa || a.painel) throw new Error('desfazer avisou alguém: ' + JSON.stringify(a));
               });
+              await passo('ler tudo (052): mensalidade paga junto fica fora da comanda; a que mudou lá é trocada; a lançada à mão diferente aparece para conferir', async () => {
+                const cm = (id, hora, prof, cli, tel, serv, pag, extra) => Object.assign({ id, dia: ON1, hora, ate: null, profissional: prof, cliente: cli, telefone: tel, lida: true,
+                  servicos: serv, produtos: [], pagamentos: pag, total: 0, sinal: 0, assinaturas: 0, obs: '' }, extra);
+                const doze = v => [{ nome: '-CORTE DE CABELO', valor: v, desconto: 0 }];
+                const arq = v => completo({ gerado_em: new Date().toISOString(), agendamentos: [], nao_finalizados: [], produtos: [], clube: { lido: true, contratos: [], cobrancas: [] }, comandas: [
+                  cm('TC-M1', '07:10', 'Davi', 'Completo Um', '(35) 99999-0514', doze(40), [{ forma: 'Pix', valor: 119.9 }], { assinaturas: 1 }),
+                  cm('TC-M2', '07:55', 'Davi', 'Completo Dois', '(35) 99999-0515', doze(v), [{ forma: 'Pix', valor: v }]),
+                  cm('TC-M3', '07:10', 'Caique', 'Completo Seis', '(35) 99999-0517', doze(38), [{ forma: 'Pix', valor: 38 }])] });
+                await q("insert into ag_agendamentos(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, inicio, fim, duracao_min, origem, status, total) select b.barbearia_id, b.id, 'Completo Seis', '', 'sem:tc052', $1, '07:00', '07:30', 30, 'painel', 'concluido', 40 from ag_barbeiros b where b.nome = 'Caique'", [ON1]);
+                const abre = async v => { await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt'); await semEscolhas();
+                  await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-052.json', mimeType: 'application/json', buffer: arq(v) }); await page.waitForSelector('#trzCmd');
+                  await page.waitForFunction(() => TRZ.prev && TRZ.prev.tudo && !TRZ.rod); return page.evaluate(() => TRZ.prev.tudo); };
+                let p = await abre(40);
+                if (p.cmd.entram !== 2 || p.cmd.mensalidades !== 1 || p.cmd.ja_existe !== 1 || p.cmd.valor_centavos !== 8000) throw new Error('prévia: ' + JSON.stringify(p.cmd));
+                const cf = (await page.textContent('#trzCmdConf')).replace(/\s/g, ' ');
+                if (!/Lançadas à mão aqui e diferentes de lá/.test(cf) || !/Completo Seis/.test(cf) || !/lá R\$ 38,00 · aqui R\$ 40,00 às 07:00/.test(cf)) throw new Error('para conferir: ' + cf);
+                if (!/a mensalidade conta em Clube, não na comanda/.test(await page.textContent('#trzCmd')) || await page.$('#trzCmdMud')) throw new Error('textos da prévia');
+                await page.click('#trzOk'); await page.waitForSelector('.ov'); await confirma(0); await toast(/está tudo no painel/); await page.waitForSelector('#trzFim');
+                const b = await q("select a.as_id, a.total::float t, (select string_agg(p.forma_nome || p.valor::float, ',') from ag_pagamentos p where p.agendamento_id = a.id) pg from ag_agendamentos a where a.as_id like 'TC-M_' order by 1");
+                if (JSON.stringify(b) !== JSON.stringify([{ as_id: 'TC-M1', t: 40, pg: 'Pix40' }, { as_id: 'TC-M2', t: 40, pg: 'Pix40' }])) throw new Error('banco: ' + JSON.stringify(b));
+                p = await abre(45);
+                if (p.cmd.entram || p.cmd.atualizadas !== 1 || p.cmd.ja_importados !== 1) throw new Error('segunda prévia: ' + JSON.stringify(p.cmd));
+                const mu = (await page.textContent('#trzCmdMud')).replace(/\s/g, ' ');
+                if (!/Completo Dois/.test(mu) || !/de R\$ 40,00 para R\$ 45,00/.test(mu)) throw new Error('mudam de valor: ' + mu);
+                await page.screenshot({ path: OUT + 'painel-trazer-confere.png', fullPage: true });
+                await page.click('#trzOk'); await page.waitForSelector('.ov');
+                if (!/1 comanda que já veio fica igual ao que está lá agora/.test((await page.textContent('.ov:last-of-type')).replace(/\s/g, ' '))) throw new Error('confirmação: ' + await page.textContent('.ov:last-of-type'));
+                await confirma(0); await toast(/está tudo no painel/); await page.waitForSelector('#trzFim');
+                if (!/1 comanda que já tinha vindo ficou igual/.test((await page.textContent('#trzFim')).replace(/\s/g, ' '))) throw new Error('fim: ' + await page.textContent('#trzFim'));
+                const c = await q("select count(*)::int n, sum(total)::float t from ag_agendamentos where as_id = 'TC-M2'"); if (c[0].n !== 1 || c[0].t !== 45) throw new Error('trocada: ' + JSON.stringify(c));
+                const a = await quieto(); if (a.wa || a.painel) throw new Error('avisou alguém: ' + JSON.stringify(a));
+                await q("delete from ag_agendamentos where as_id like 'TC-M_' or cliente_chave = 'sem:tc052'"); await q("delete from ag_fut_lotes where arquivo = 'agenda-servico-completo-052.json'");
+                await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt');
+              });
               await passo('ler tudo: com dia não lido não tira o que mudou lá; "encerrar quem saiu" e "atualizar produtos" vêm desligados', async () => {
                 const faltou = dias.map((d, i) => i === 3 ? Object.assign({}, d, { erro: 'não leu' }) : d);
                 await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-furo.json', mimeType: 'application/json', buffer: completo({ dias: faltou, resumo: { dias_nao_lidos: [faltou[3].dia] } }) });

@@ -6224,7 +6224,7 @@ function trzTudo(j){
   const obj=x=>x&&typeof x==='object'&&!Array.isArray(x), arr=x=>Array.isArray(x)?x.filter(obj):[];
   const tx=(v,n)=>String(v==null?'':v).slice(0,n), num=v=>{ const n=Number(v); return isFinite(n)?n:0; }, id=v=>v==null||v===''?null:String(v).slice(0,40);
   const comandas=arr(j.comandas).map(c=>({id:id(c.id),dia:c.dia,hora:c.hora,ate:c.ate||null,profissional:tx(c.profissional,80),cliente:tx(c.cliente,120),telefone:tx(c.telefone,30),
-    lida:c.lida!==false,sinal:num(c.sinal),obs:tx(c.obs,300),
+    lida:c.lida!==false,sinal:num(c.sinal),assinaturas:num(c.assinaturas),obs:tx(c.obs,300),
     servicos:arr(c.servicos).slice(0,30).map(s=>({nome:tx(s.nome,120),valor:num(s.valor),desconto:num(s.desconto)})),
     produtos:arr(c.produtos).slice(0,30).map(p=>({nome:tx(p.nome,120),qtd:num(p.qtd)||1,valor:num(p.valor),desconto:num(p.desconto)})),
     pagamentos:arr(c.pagamentos).slice(0,12).map(p=>({forma:tx(p.forma,60),valor:num(p.valor)}))}));
@@ -6282,11 +6282,12 @@ function trzPassos(A,valer){
   for(let i=0;i<T.pessoas.length;i+=TRZ_PES){ const f=T.pessoas.slice(i,i+TRZ_PES); out.push({k:'clube',d:()=>({parte:'clube',arquivo:A.nome,encerrar:!!(valer&&TRZ.enc),pessoas:f})}); }
   return out;
 }
-const trzTudoZero=()=>({cmd:{},cmdDia:{},cmdFora:[],clube:{},clubeFora:[],prod:{},prodDif:[],sum:{sumiram:0,mudaram:0,mexidos:0,tirados:0},sumLista:[]});
+const trzTudoZero=()=>({cmd:{},cmdDia:{},cmdFora:[],cmdMud:[],cmdConf:[],clube:{},clubeFora:[],prod:{},prodDif:[],sum:{sumiram:0,mudaram:0,mexidos:0,tirados:0},sumLista:[]});
 function trzTudoJunta(tot,X,k,r,valer){
   if(k==='fut') return trzJunta(tot,r);
   if(k==='comandas'){
     X.cmd=trzSoma(X.cmd,r.cmd); X.cmdDia=trzSoma(X.cmdDia,r.por_dia); X.cmdFora=X.cmdFora.concat(r.fora||[]).slice(0,3000);
+    X.cmdMud=X.cmdMud.concat(r.mudaram||[]).slice(0,3000); X.cmdConf=X.cmdConf.concat(r.conferir||[]).slice(0,3000);
     ['profissionais','servicos'].forEach(q=>Object.keys(r[q]||{}).forEach(n=>{ const a=tot[q][n], b=r[q][n];
       tot[q][n]=a?Object.assign({},a,{n:(+a.n||0)+(+b.n||0)}):Object.assign({},b); }));
   }else if(k==='clube'){ X.clube=trzSoma(X.clube,r.clube); X.clubeFora=X.clubeFora.concat(r.fora||[]).slice(0,3000); }
@@ -6320,6 +6321,7 @@ function trzTudoResumo(P){
   if(ns) o.push('<b>'+trzN(ns,'horário','horários')+'</b> '+(ns===1?'sai':'saem')+' da agenda (desmarcado ou mudou lá)');
   if(na||nb) o.push('<b>'+trzN(na,'horário marcado','horários marcados')+'</b>'+(nb?' e <b>'+trzN(nb,'bloqueio','bloqueios')+'</b>':'')+' '+(na+nb===1?'entra':'entram')+' na agenda');
   if(c('entram')) o.push('<b>'+trzN(c('entram'),'comanda finalizada','comandas finalizadas')+'</b> ('+brl(c('valor_centavos')/100)+') '+(c('entram')===1?'entra':'entram')+' na agenda, no Caixa e no Relatório');
+  if(c('atualizadas')) o.push('<b>'+trzN(c('atualizadas'),'comanda que já veio','comandas que já vieram')+'</b> '+(c('atualizadas')===1?'fica igual':'ficam iguais')+' ao que está lá agora');
   if(q('baixas')) o.push('<b>'+trzN(q('baixas'),'mensalidade paga','mensalidades pagas')+'</b> ('+brl(q('valor_centavos')/100)+') '+(q('baixas')===1?'entra':'entram')+' no Clube');
   if(q('novos')) o.push('<b>'+trzN(q('novos'),'contrato novo','contratos novos')+'</b> no Clube');
   if(ne) o.push('<b>'+trzN(ne,'contrato','contratos')+'</b> de quem saiu de lá '+(ne===1?'é encerrado':'são encerrados')+' aqui');
@@ -6369,13 +6371,16 @@ const TRZ_CF={nao_lida:'a extensão não conseguiu abrir esta comanda',invalido:
 const TRZ_KF={sem_telefone:'está ativo lá, mas veio sem telefone',sem_plano:'não achei aqui um plano com esse nome',sem_valor:'veio sem valor de mensalidade',
   voltou:'está ativo lá e encerrado aqui: não mudei',cancelada_no_painel:'mensalidade paga lá e cancelada aqui: não mudei',saiu:'não está mais ativo lá'};
 const trzLn=(L,q,c,um,mais)=>{ if(q>0) L.push('<div class="trzl"><span class="tag '+c+'">'+q+'</span><span>'+(q===1?um:mais)+'</span></div>'); };
-function trzListaHTML(id,titulo,aviso,itens,linha){
+function trzListaHTML(id,titulo,aviso,itens,linha,cor){
   if(!itens||!itens.length) return '';
-  return '<div class="card" id="'+id+'"><h3>'+titulo+' <span class="tag red">'+itens.length+'</span></h3>'+(aviso?'<div class="hint warn">'+aviso+'</div>':'')+
+  return '<div class="card" id="'+id+'"><h3>'+titulo+' <span class="tag '+(cor||'red')+'">'+itens.length+'</span></h3>'+(aviso?'<div class="hint warn">'+aviso+'</div>':'')+
     '<div class="list">'+itens.slice(0,200).map(x=>'<div class="it"><div class="mn"><div class="t1">'+esc(linha(x)[0])+'</div><div class="t2">'+esc(linha(x)[1])+'</div></div></div>').join('')+'</div>'+
     (itens.length>200?'<div class="hint">E mais '+(itens.length-200)+'.</div>':'')+'</div>';
 }
 const trzCmdLinha=x=>[x.cliente||'Sem nome',(trzDiaOk(x.dia)?ddmm(x.dia):String(x.dia||''))+' '+(x.hora||'')+' · '+(x.prof||'')+' · '+(TRZ_CF[x.t]||x.t||'')];
+const trzQd=x=>(trzDiaOk(x.dia)?ddmm(x.dia):String(x.dia||''))+' '+(x.hora||'')+' · '+(x.prof||'');
+const trzMudLinha=x=>[x.cliente||'Sem nome',trzQd(x)+' · '+(Math.abs((+x.antes||0)-(+x.agora||0))<0.005?brl(x.agora)+' (muda o serviço ou a forma de pagamento)':'de '+brl(x.antes)+' para '+brl(x.agora))];
+const trzConfLinha=x=>[x.cliente||'Sem nome',trzQd(x)+' · lá '+brl(x.la)+' · aqui '+brl(x.aqui)+(x.hora_aqui&&x.hora_aqui!==x.hora?' às '+x.hora_aqui:'')];
 const trzClubeLinha=x=>[x.nome||'Sem nome',(x.plano?x.plano+' · ':'')+(x.mes?x.mes+' · ':'')+(TRZ_KF[x.t]||x.t||'')+(x.t==='saiu'&&!x.pode?' (contrato feito aqui no painel: não encerro)':'')];
 // a prévia das partes que só o arquivo completo tem
 function trzTudoHTML(P){
@@ -6407,6 +6412,9 @@ function trzTudoHTML(P){
     trzLn(L,c('fora_do_cadastro'),'amar','comanda com serviço que não existe aqui: entra com o nome de lá. Se quiser, escolha abaixo o serviço daqui.','comandas com serviço que não existe aqui: entram com o nome de lá. Se quiser, escolha abaixo o serviço daqui.');
     trzLn(L,c('sem_telefone'),'amar','comanda sem telefone: não se liga à ficha do cliente.','comandas sem telefone: não se ligam à ficha do cliente.');
     trzLn(L,c('substituidos'),'grn','horário que estava em aberto aqui vira comanda finalizada.','horários que estavam em aberto aqui viram comandas finalizadas.');
+    trzLn(L,c('atualizadas'),'grn','comanda que já tinha vindo mudou lá (ou veio com o valor errado): fica igual ao que está lá agora.','comandas que já tinham vindo mudaram lá (ou vieram com o valor errado): ficam iguais ao que está lá agora.');
+    trzLn(L,c('faltavam'),'grn','comanda que faltava no relatório do mês: entra agora.','comandas que faltavam no relatório do mês: entram agora.');
+    trzLn(L,c('mensalidades'),'cin','comanda com a mensalidade do clube paga junto: a mensalidade conta em Clube, não na comanda.','comandas com a mensalidade do clube paga junto: a mensalidade conta em Clube, não na comanda.');
     trzLn(L,c('ja_no_historico'),'cin','comanda de dia que já veio pelo relatório do mês: não entra de novo.','comandas de dias que já vieram pelo relatório do mês: não entram de novo.');
     trzLn(L,c('ja_importados'),'cin','comanda já veio numa importação anterior.','comandas já vieram numa importação anterior.');
     trzLn(L,c('ja_existe'),'cin','comanda já está finalizada aqui.','comandas já estão finalizadas aqui.');
@@ -6414,11 +6422,13 @@ function trzTudoHTML(P){
     trzLn(L,c('pulados'),'cin','comanda de profissional que você escolheu não trazer.','comandas de profissional que você escolheu não trazer.');
     const dias=Object.keys(X.cmdDia||{}).filter(trzDiaOk).sort();
     h+='<div class="card" id="trzCmd"><h3>Comandas finalizadas</h3><div class="kpis">'+apcKpi('Entram como finalizadas',c('entram'),'de '+c('total')+' no arquivo')+
-      apcKpi('Valor',brl(c('valor_centavos')/100),c('clube')?c('clube')+' do clube':'')+apcKpi('Ficam de fora',Math.max(0,c('total')-c('entram')))+'</div>'+
+      apcKpi('Valor',brl(c('valor_centavos')/100),c('clube')?c('clube')+' do clube':'')+apcKpi('Ficam de fora',Math.max(0,c('total')-c('entram')-c('atualizadas')),'já estão aqui ou não entram')+'</div>'+
       '<div class="hint">Entram na agenda, no Caixa e no Relatório, com o valor e a forma de pagamento de lá, ligadas à ficha do cliente pelo telefone.'+
         (c('produtos')?' '+trzN(c('produtos'),'tem produto','têm produto')+'.':'')+'</div>'+L.join('')+
       (dias.length?'<div class="trzd">'+dias.map(d=>'<span><b>'+ddmm(d)+'</b> '+DOWL[dowOf(d)].slice(0,3)+' · '+(+X.cmdDia[d]||0)+'</span>').join('')+'</div>':'')+'</div>'+
-      trzListaHTML('trzCmdFora','Comandas que não entram','Estas comandas NÃO entram. Se precisar, lance à mão.',X.cmdFora,trzCmdLinha);
+      trzListaHTML('trzCmdFora','Comandas que não entram','Estas comandas NÃO entram. Se precisar, lance à mão.',X.cmdFora,trzCmdLinha)+
+      trzListaHTML('trzCmdMud','Comandas que mudam de valor','',X.cmdMud,trzMudLinha,'cin')+
+      trzListaHTML('trzCmdConf','Lançadas à mão aqui e diferentes de lá','Estas já estão no painel e NÃO mudam. Se o certo for o de lá, corrija a comanda na agenda.',X.cmdConf,trzConfLinha,'amar');
   }
   if(!T.sumOk&&T.semLer) h+='<div class="card" id="trzSum"><h3>O que mudou lá</h3><div class="hint warn">O arquivo tem linhas que a extensão não reconheceu. Por segurança, nada sai da agenda: o que foi desmarcado lá continua aqui. Confira à mão.</div></div>';
   if(T.clubeErro) h+='<div class="card" id="trzClube"><h3>Clube</h3><div class="hint warn">A extensão não conseguiu ler o clube: nada do clube entra. Leia tudo de novo.</div></div>';
@@ -6464,6 +6474,7 @@ function trzTudoFimHTML(f){
   const X=f.tudo, c=k=>+X.cmd[k]||0, q=k=>+X.clube[k]||0, pr=k=>+X.prod[k]||0, o=[];
   if(X.sum.tirados) o.push(trzN(X.sum.tirados,'horário saiu','horários saíram')+' da agenda (desmarcado ou mudou lá)');
   if(c('entram')) o.push(trzN(c('entram'),'comanda finalizada entrou','comandas finalizadas entraram')+' ('+brl(c('valor_centavos')/100)+')');
+  if(c('atualizadas')) o.push(trzN(c('atualizadas'),'comanda que já tinha vindo ficou igual','comandas que já tinham vindo ficaram iguais')+' ao que está lá agora');
   if(q('baixas')) o.push(trzN(q('baixas'),'mensalidade paga entrou','mensalidades pagas entraram')+' no Clube ('+brl(q('valor_centavos')/100)+')');
   if(q('novos')) o.push(trzN(q('novos'),'contrato novo','contratos novos')+' no Clube');
   if(q('encerrados')) o.push(trzN(q('encerrados'),'contrato encerrado','contratos encerrados')+' (saiu de lá)');
