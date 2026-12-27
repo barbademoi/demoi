@@ -93,6 +93,11 @@ async function atualizar() {
   const tem = !!(agExpResultado && FORMATOS.includes(agExpResultado.formato))
   $('baixar').hidden = !tem || rodando
   $('apagar').hidden = !tem || rodando
+  // a conferência sem nomes só existe na tela "Ler tudo" e só com um arquivo dela
+  if ($('conferencia')) {
+    $('conferencia').hidden = !tem || rodando || agExpResultado.formato !== 'demoi-agenda-servico-completo'
+    if ($('conferencia').hidden) $('msgConf').hidden = true
+  }
 }
 
 $('exportar').addEventListener('click', async () => {
@@ -101,6 +106,7 @@ $('exportar').addEventListener('click', async () => {
   $('exportar').disabled = true
   $('baixar').hidden = true
   $('apagar').hidden = true
+  if ($('conferencia')) { $('conferencia').hidden = true; $('msgConf').hidden = true }
   $('detDias').hidden = true
   $('detAvisos').hidden = true
   msg('Começando…')
@@ -144,6 +150,23 @@ $('baixar').addEventListener('click', async () => {
   a.download = nomeDoArquivo(agExpResultado)
   document.body.appendChild(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
+})
+
+if ($('conferencia')) $('conferencia').addEventListener('click', async () => {
+  const el = $('msgConf')
+  const dizer = (t, c) => { el.hidden = false; el.textContent = t; el.className = 'msg ' + c }
+  try {
+    const { agExpResultado } = await chrome.storage.local.get('agExpResultado')
+    if (!agExpResultado) { dizer('Não há arquivo guardado. Leia de novo.', 'err'); return }
+    const texto = globalThis.BMConferencia.montar(agExpResultado)
+    const nome = globalThis.BMConferencia.nome(agExpResultado)
+    const url = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url; a.download = nome
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+    dizer(`Baixado: ${nome}. Não tem nome, telefone nem observação de cliente: pode enviar na conversa.`, 'ok')
+  } catch (e) { dizer((e && e.message) || String(e), 'err') }
 })
 
 $('apagar').addEventListener('click', async () => {

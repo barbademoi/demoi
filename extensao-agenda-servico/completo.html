@@ -61,6 +61,8 @@
       <div class="barra" id="barra" hidden><div id="barraFill"></div></div>
       <div id="msg" class="msg muted">Deixe a aba da Agenda aberta e não mexa nela enquanto a leitura roda. Cada dia já atendido leva cerca de meio minuto.</div>
       <button class="sec" id="baixar" type="button" hidden>Baixar o arquivo</button>
+      <button class="sec" id="conferencia" type="button" hidden>Baixar a conferência (sem nomes de clientes)</button>
+      <div id="msgConf" class="msg muted" hidden></div>
       <button class="sec" id="apagar" type="button" hidden>Apagar o arquivo guardado na extensão</button>
       <details id="detDias" hidden>
         <summary>Ver dia por dia</summary>
@@ -82,8 +84,15 @@
       <p class="sub" style="margin-top:8px">O arquivo tem nome e telefone dos clientes: não mande por WhatsApp nem e-mail.
         Depois de trazer para o painel, pode apagar.</p>
     </section>
+
+    <section>
+      <h2>3. Se os números não baterem</h2>
+      <p class="sub" style="margin:0">Toque em <b>Baixar a conferência</b>. Esse arquivo leva só dia, hora, profissional, serviços, valores e as
+        cobranças do clube, <b>sem nome, telefone nem observação</b> de cliente. É o que você pode enviar na conversa para achar a diferença.</p>
+    </section>
   </div>
   <script src="agenda/regras.js"></script>
+  <script src="agenda/conferencia.js"></script>
   <script src="exportar.js"></script>
 </body>
 </html>

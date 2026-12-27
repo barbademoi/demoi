@@ -349,3 +349,19 @@ junto com outro titular), e essas pessoas viravam contrato normal no painel novo
 
 A tela **Assinantes sem cobrança (clube)** continua lendo os contratos, porque é para isso que ela
 serve.
+
+## Conferência sem dados de clientes (1.14.0)
+
+Na tela **Ler tudo do Agenda Serviço**, depois de uma leitura, o botão **Baixar a conferência (sem nomes de
+clientes)** gera `conferencia-sem-nomes-….txt`. Serve para achar a diferença quando o Relatório do painel novo
+não bate com o de lá, mesmo com a tela de Relatório de lá fora do ar.
+
+- **Leva:** dia, hora, profissional, serviços, produtos, valores, formas de pagamento e número de cada comanda
+  finalizada; os horários que passaram e ficaram em aberto lá; e as cobranças do clube (vencimento, dia do
+  pagamento, valor e situação).
+- **Não leva:** nome, telefone nem observação de cliente. Os campos são escolhidos um a um; um texto livre com
+  nome ou telefone de cliente é retirado; e, se algum dado de cliente ainda aparecer no texto, o arquivo não é gerado.
+- **Não lê nada a mais:** usa o arquivo que a leitura já guardou (`agenda/conferencia.js`). Nenhum endereço novo.
+
+A tela **Levar só os agendamentos futuros** passou a avisar que o arquivo dela não leva comandas finalizadas nem
+pagamentos: para o Relatório e o clube, o certo é o **Ler tudo**.

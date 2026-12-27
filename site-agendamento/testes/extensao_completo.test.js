@@ -504,6 +504,70 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
     chk('página da lista: "Apagar" tira a lista da extensão e da tela', await page.evaluate(() => !window.__guardado.agClubeSemCob && document.getElementById('lista').hidden
       && document.getElementById('copiar').hidden && /apagada/.test(document.getElementById('msg').textContent)), {});
     await ctx.close();
+
+    // ---------------------------------------------------------------- 10. conferência sem dados de clientes (1.14.0)
+    const Conf = require(path.join(EXT, 'agenda', 'conferencia.js'));
+    const nomesArq = [...arq.comandas, ...arq.agendamentos, ...arq.nao_finalizados].flatMap((x) => [x.cliente, x.telefone])
+      .concat(arq.clube.contratos.concat(arq.clube.cobrancas).flatMap((x) => [x.nome, x.telefone])).filter(Boolean);
+    const txt10 = Conf.montar(arq), c10 = JSON.parse(txt10);
+    const c1 = c10.comandas.find((x) => x.id === '7001'), c3 = c10.comandas.find((x) => x.id === '7003'), c5 = c10.comandas.find((x) => x.id === '7005'), c6 = c10.comandas.find((x) => x.id === '7006');
+    chk('conferência: leva dia, hora, profissional, serviços, produtos, valores e formas de pagamento de cada comanda finalizada', c10.formato === 'demoi-conferencia' && c10.de === P2 && c10.ate === F2
+      && c10.comandas.length === arq.comandas.length && c1.dia === P2 && c1.hora === '08:30' && c1.prof === 'Saulo' && c1.lida && JSON.stringify(c1.serv) === '[["CORTE DE CABELO",40,0]]'
+      && JSON.stringify(c1.pag) === '[["Pix",40]]' && c3.serv.length === 2 && c3.pag.length === 2 && JSON.stringify(c5.prod) === '[["Pomada Teste",1,27,3]]' && c6.lida === false
+      && c10.nao_finalizados.length === 1 && c10.nao_finalizados[0].id === '7004' && c10.marcados[F1].Saulo === 2, c10);
+    chk('conferência: leva as cobranças do clube com vencimento, pagamento, valor e situação, sem o contrato', c10.clube.lido && c10.clube.cobrancas.length === arq.clube.cobrancas.length
+      && c10.clube.cobrancas.every((x, i) => x.id === arq.clube.cobrancas[i].id && x.valor === arq.clube.cobrancas[i].valor && x.pago === arq.clube.cobrancas[i].pago
+        && x.pago_em === arq.clube.cobrancas[i].pago_em && x.venc === arq.clube.cobrancas[i].vencimento && !('contrato' in x)), c10.clube);
+    chk('conferência: nenhum nome, telefone ou observação de cliente no arquivo', nomesArq.length > 10 && nomesArq.every((v) => !txt10.includes(v))
+      && !/cliente|telefone|"nome"|"obs"|veio com o filho/i.test(txt10) && !/90000-?09/.test(txt10), { achou: nomesArq.filter((v) => txt10.includes(v)) });
+    // texto livre com dado de cliente (serviço, produto, plano, forma de pagamento) é retirado; campo novo do arquivo não passa
+    const sujo = JSON.parse(JSON.stringify(arq));
+    const s1 = sujo.comandas.find((x) => x.id === '7001');
+    s1.cliente = 'João da Silva Teste'; s1.servicos[0].nome = 'CORTE joao da silva teste'; s1.pagamentos[0].forma = 'Pix (11) 90000-0932'; s1.campo_novo = 'João da Silva Teste';
+    sujo.clube.cobrancas[0].plano = 'Plano do João da Silva Teste';
+    const ts = Conf.montar(sujo), cs = JSON.parse(ts), q1 = cs.comandas.find((x) => x.id === '7001');
+    chk('conferência: nome ou telefone escrito no meio de um serviço, forma de pagamento ou plano é retirado, e o valor fica', q1.serv[0][0] === '(texto retirado)' && q1.serv[0][1] === 40
+      && q1.pag[0][0] === '(texto retirado)' && q1.pag[0][1] === 40 && cs.clube.cobrancas[0].plano === '(texto retirado)' && !/silva|0932|campo_novo/i.test(ts), { q1, cl: cs.clube.cobrancas[0] });
+    // se um dado de cliente escapar para o texto, não gera nada
+    const furo = JSON.parse(JSON.stringify(arq)); furo.comandas[0].cliente = 'Maria Teste Souza'; furo.comandas[1].profissional = 'Rua Maria Teste Souza 10';
+    let barrou = ''; try { Conf.montar(furo); } catch (e) { barrou = e.message; }
+    let recusou = ''; try { Conf.montar({ formato: 'demoi-agendamentos-futuros' }); } catch (e) { recusou = e.message; }
+    chk('conferência: se sobrar um dado de cliente, não gera o arquivo; e só aceita a leitura do "Ler tudo"', /dado de cliente/.test(barrou) && /Ler tudo/.test(recusou), { barrou, recusou });
+    // profissional que também é cliente não trava
+    const mesmo = JSON.parse(JSON.stringify(arq)); mesmo.comandas[0].cliente = 'Carlos Dono'; mesmo.comandas[1].profissional = 'Carlos Dono';
+    chk('conferência: profissional que também é cliente não trava o arquivo', JSON.parse(Conf.montar(mesmo)).comandas[1].prof === 'Carlos Dono', {});
+
+    // a página "Ler tudo" com um arquivo guardado: o botão aparece, baixa e diz que pode enviar
+    const paginaExt = async (nome, guardado) => {
+      const cx = await browser.newContext(); const pg = await cx.newPage(); const er = [];
+      pg.on('pageerror', (e) => er.push(String(e)));
+      await pg.addInitScript((g) => {
+        window.__guardado = g;
+        window.chrome = { tabs: { query: async () => [] }, scripting: { executeScript: async () => [] },
+          storage: { onChanged: { addListener: () => {} }, local: {
+            get: async (k) => Object.fromEntries([].concat(k).filter((x) => x in window.__guardado).map((x) => [x, window.__guardado[x]])),
+            set: async (o) => Object.assign(window.__guardado, o), remove: async (k) => { delete window.__guardado[k]; } } } };
+      }, guardado);
+      await pg.goto('file://' + path.join(EXT, nome));
+      await pg.waitForFunction(() => !/Procurando/.test(document.getElementById('aba').textContent), null, { timeout: 15000 });
+      return { cx, pg, er };
+    };
+    let P = await paginaExt('completo.html', { agExpResultado: arq });
+    await P.pg.waitForSelector('#conferencia:not([hidden])');
+    const [dlc] = await Promise.all([P.pg.waitForEvent('download'), P.pg.click('#conferencia')]);
+    const baixado = fs.readFileSync(await dlc.path(), 'utf8');
+    chk('página "Ler tudo": o botão baixa a conferência em .txt, igual à montada, e avisa que não tem dados de cliente', dlc.suggestedFilename() === `conferencia-sem-nomes-${P2}-a-${F2}.txt`
+      && baixado === txt10 && /Não tem nome, telefone nem observação/.test(await P.pg.textContent('#msgConf')) && P.er.length === 0, { nome: dlc.suggestedFilename(), er: P.er });
+    if (process.env.OUT) await P.pg.screenshot({ path: process.env.OUT + 'extensao-conferencia.png', fullPage: true });
+    await P.pg.click('#apagar'); await P.pg.waitForFunction(() => document.getElementById('conferencia').hidden || true);
+    await P.cx.close();
+    P = await paginaExt('completo.html', { agExpResultado: { ...arq, formato: 'demoi-agendamentos-futuros' } });
+    chk('página "Ler tudo": com um arquivo só de agendamentos, o botão da conferência não aparece', await P.pg.evaluate(() => document.getElementById('conferencia').hidden && !document.getElementById('baixar').hidden), {});
+    await P.cx.close();
+    P = await paginaExt('exportar.html', { agExpResultado: arq });
+    chk('página dos agendamentos futuros: continua funcionando e avisa que não leva finalizadas nem pagamentos', P.er.length === 0 && await P.pg.evaluate(() => !document.getElementById('conferencia')
+      && /não leva comandas finalizadas nem pagamentos/.test(document.body.textContent.replace(/\s+/g, ' ')) && !!document.querySelector('a[href="completo.html"]') && !document.getElementById('baixar').hidden), P.er);
+    await P.cx.close();
   } catch (e) {
     chk('o teste rodou até o fim', false, String(e && e.stack || e).slice(0, 1500));
   } finally {
