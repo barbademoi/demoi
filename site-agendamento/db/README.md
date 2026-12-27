@@ -1045,6 +1045,8 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **O que não faz:** não apaga comanda que existe aqui e não existe lá, e não lê venda de produto feita fora de comanda (a extensão não lê isso).
 - **Na instalação:** 1 função nova fechada para o site (`ag_as_itens_soma`) e 2 trocadas (`ag_as_comandas`, `ag_imp_barbeiro`). Nenhum dado muda.
 - **Teste:** `testes/teste_importacao_confere.sql` e o passo "ler tudo (052)" em `testes/admin.test.js`.
+- **No banco real (27/12/2026):** instalada; o banco ficou idêntico ao ensaio e o site continua podendo chamar as mesmas 46 funções. Conferência com dados de mentira, desfeita no final: passou em tudo e nada foi enviado. O painel foi publicado junto.
+- **Acerto à parte, aprovado pelo dono:** uma comanda de 02/12 que veio do relatório tinha um item de R$ 10,00 que lá passou a R$ 9,00. Dia de relatório não é trocado pela importação, então o acerto foi feito direto na comanda (item, comissão, pagamento e total).
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
