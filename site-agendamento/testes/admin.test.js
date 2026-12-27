@@ -1450,7 +1450,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if (!/Só o número de teste recebe/.test(await page.textContent('.waqr'))) throw new Error(await page.textContent('.waqr'));
         await page.click('#waQuem [data-q="todos"]'); await page.waitForSelector('.ov [data-i="1"]');
         const t = await page.textContent('.ov:last-of-type');
-        if (!/Agenda Serviço/.test(t)) throw new Error('não lembrou de desligar o Agenda Serviço');
+        if (!/Deixe as mensagens do Agenda Serviço ligadas/.test(t) || /desligue os lembretes/.test(t)) throw new Error('com os horários de lá de fora, deveria mandar deixar o Agenda Serviço ligado: ' + t);
         // 051: sem data escolhida, só recebe quem marcar depois de liberar (quem já está na agenda fica de fora)
         if (!/Só recebe quem marcar a partir de agora/.test(t) || !/Omni/.test(t)) throw new Error('não disse quem recebe nem por onde sai: ' + t);
         if ((await q('select avisar_auto_em a from ag_wa_config'))[0].a !== null) throw new Error('em modo de teste o momento não deveria estar gravado');
@@ -1640,6 +1640,10 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
           await page.click('#waLig'); await page.waitForSelector('.ov #waLigTxt');
           t = await page.textContent('#waLigTxt');
           if (!/Só recebe quem marcar a partir de agora/.test(t) || !/já est(á|ão) na agenda não recebem?/.test(t)) throw new Error('a pergunta de ligar não avisou quem recebe: ' + t);
+          // com os horários do Agenda Serviço de fora, as mensagens de lá têm que continuar ligadas
+          if (!/Deixe as mensagens do Agenda Serviço ligadas/.test(t) || /desligue os lembretes/.test(t)) throw new Error('a pergunta de ligar deveria mandar deixar o Agenda Serviço ligado: ' + t);
+          t = await page.evaluate(() => { const c = { ...WA.r.config, modo_teste: false }; return [waLigarTxt({ ...c, pular_agenda_servico: false }, WA.r.alcance), waAsTxt(c), waAsTxt({ ...c, pular_agenda_servico: false })]; });
+          if (!/Antes, desligue os lembretes/.test(t[0]) || !/Deixe as mensagens/.test(t[1]) || !/Antes, desligue os lembretes/.test(t[2])) throw new Error('texto do Agenda Serviço errado: ' + JSON.stringify(t));
           await page.screenshot({ path: OUT + 'admin-wa-quem-recebe-ligar.png' });
           await confirma(1); await semModal();
           if ((await qr()).ligado) throw new Error('ligou mesmo voltando');

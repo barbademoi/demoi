@@ -1031,6 +1031,7 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **Limite conhecido:** horário que veio do Agenda Serviço e é remarcado no painel continua de fora (a origem não muda).
 - **Testes:** `testes/teste_quem_recebe.sql` (36 conferências) e passos no teste do painel. Uma revisão independente apontou o caso do modo de teste, corrigido antes de instalar.
 - **No banco real (27/12/2026):** instalada com o envio desligado; o banco ficou idêntico ao ensaio e o site continua podendo chamar as mesmas 46 funções. Conferência sem deixar nada gravado (o envio foi ligado só dentro do bloco desfeito): ao liberar para todos, nenhum dos horários que já estavam na agenda entrou na fila; com as duas escolhas desligadas, entrariam também os do Agenda Serviço, como antes. As duas escolhas nasceram ligadas e o momento ficou em branco até o dono ligar o envio. Painel publicado com as opções.
+- **Mensagens do Agenda Serviço:** enquanto "Horário que veio do Agenda Serviço não recebe" estiver marcado, as mensagens de lá precisam continuar ligadas (senão esses horários ficam sem aviso nenhum). As perguntas de ligar o envio e de liberar para todos dizem isso; com a opção desmarcada, voltam a pedir para desligar os lembretes de lá.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
@@ -1815,5 +1816,6 @@ Site (`dpl_2ehXRLTDvBbxfYbxxwaYoFBYupKh`, 22/22 arquivos iguais) e painel
    Com o celular pessoal conectado, o número de teste tem que ser **outro**
    celular (o que está conectado não recebe dele mesmo). Depois do teste,
    desconectar (WhatsApp › Aparelhos conectados, e no painel "Apagar conexão").
-   No dia da troca, desligar os lembretes do Agenda Serviço (senão o cliente
-   recebe dobrado).
+   Os horários que vieram do Agenda Serviço continuam avisados por lá (051): só
+   desligar os lembretes de lá se "Horário que veio do Agenda Serviço não recebe"
+   for desmarcado (senão o cliente recebe dobrado).
