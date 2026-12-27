@@ -1030,6 +1030,7 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **Funções novas (fechadas para o site):** `ag_wa_pular(config, agendamento)` e `ag_wa_completar(b)`. Novas versões de `ag_wa_agendar_msgs`, `ag_wa_tg_upd`, `ag_x_wa`, `ag_x_wa_salvar` e `ag_x_comanda_salvar`.
 - **Limite conhecido:** horário que veio do Agenda Serviço e é remarcado no painel continua de fora (a origem não muda).
 - **Testes:** `testes/teste_quem_recebe.sql` (36 conferências) e passos no teste do painel. Uma revisão independente apontou o caso do modo de teste, corrigido antes de instalar.
+- **No banco real (27/12/2026):** instalada com o envio desligado; o banco ficou idêntico ao ensaio e o site continua podendo chamar as mesmas 46 funções. Conferência sem deixar nada gravado (o envio foi ligado só dentro do bloco desfeito): ao liberar para todos, nenhum dos horários que já estavam na agenda entrou na fila; com as duas escolhas desligadas, entrariam também os do Agenda Serviço, como antes. As duas escolhas nasceram ligadas e o momento ficou em branco até o dono ligar o envio. Painel publicado com as opções.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
