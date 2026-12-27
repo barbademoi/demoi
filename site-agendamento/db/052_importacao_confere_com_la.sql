@@ -64,7 +64,7 @@ declare
   v_hist jsonb := '{}'::jsonb;    -- dia -> já veio pelo relatório do mês?
   v_fora jsonb := '[]'::jsonb;    -- não entrou e o dono precisa saber (o pedaço tem no máximo 300)
   v_vistos text[] := '{}'; v_cent bigint := 0;
-  v_upd uuid; v_upd_lote uuid; v_falt boolean; v_mens numeric; v_resta numeric; v_soma numeric; v_igual uuid; v_usados uuid[] := '{}'; v_ids text[];
+  v_upd uuid; v_upd_lote uuid; v_falt boolean; v_mens numeric; v_resta numeric; v_soma numeric; v_igual uuid; v_usados uuid[] := '{}'; v_ids text[]; v_frouxo boolean;
   v_nova text; v_velha text; v_antes numeric; v_hora_aqui time;
   v_mudou jsonb := '[]'::jsonb;    -- já tinha vindo e mudou lá: valor de antes e de agora
   v_conf jsonb := '[]'::jsonb;     -- já está finalizada aqui, mas com valor ou hora diferente: o dono confere
@@ -332,9 +332,12 @@ begin
     v_lin := ag_as_rateio(v_itens || v_prods, v_total);
 
     -- 052: já tinha vindo: igual fica como está; diferente é trocada (continua na importação em que veio)
+    -- Serviço que hoje não casa com o cadastro (a escolha do dono fica no computador dele): compara só os valores,
+    -- para não trocar uma comanda igual e perder a escolha já feita.
     if v_upd is not null then
+      v_frouxo := exists(select 1 from jsonb_array_elements(v_lin) x where x->>'k' = 's' and x->>'sid' is null);
       select v_barb::text || v_dia || v_ini || coalesce(string_agg(q.t, '|' order by q.t), '') into v_nova from (
-        select 's:' || coalesce(x->>'sid', ag_imp_norm(x->>'nome')) || ':' || (x->>'valor')::numeric(12,2) || ':' || (x->>'fin')::numeric(12,2) t
+        select 's:' || case when v_frouxo then '' else x->>'sid' end || ':' || (x->>'valor')::numeric(12,2) || ':' || (x->>'fin')::numeric(12,2) t
           from jsonb_array_elements(v_lin) x where x->>'k' = 's'
         union all
         select 'p:' || ag_imp_norm(x->>'nome') || ':' || (x->>'qtd')::int || ':' || (x->>'valor')::numeric(12,2) || ':' || (x->>'fin')::numeric(12,2)
@@ -342,7 +345,7 @@ begin
         union all
         select 'g:' || ag_imp_norm(x->>'forma') || ':' || (x->>'valor')::numeric(12,2) from jsonb_array_elements(v_pags) x) q;
       select a.barbeiro_id::text || a.data || a.inicio || coalesce(string_agg(q.t, '|' order by q.t), '') into v_velha from (
-        select 's:' || coalesce(i.servico_id::text, ag_imp_norm(i.nome)) || ':' || i.preco::numeric(12,2) || ':' || coalesce(i.valor_final, i.preco)::numeric(12,2) t
+        select 's:' || case when v_frouxo then '' else coalesce(i.servico_id::text, '-') end || ':' || i.preco::numeric(12,2) || ':' || coalesce(i.valor_final, i.preco)::numeric(12,2) t
           from ag_agendamento_servicos i where i.agendamento_id = v_upd
         union all
         select 'p:' || ag_imp_norm(v.nome) || ':' || v.qtd || ':' || v.total::numeric(12,2) || ':' || coalesce(v.valor_final, v.total)::numeric(12,2)

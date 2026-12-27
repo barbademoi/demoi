@@ -44,6 +44,8 @@ insert into icarq values
  -- profissional com o primeiro nome só
  (15, iccmd('IC15', '2026-12-03', '17:00', 'Zequinha', 'Teste Dois', '35999990565', '[{"nome":"Barba","valor":38}]', '[]', '[{"forma":"Pix","valor":38}]')),
  -- veio em aberto com outro número, foi finalizada aqui, e lá foi remarcada
+ -- serviço que não existe aqui, com a escolha do dono na primeira vez
+ (17, iccmd('IC17', '2026-12-03', '18:00', 'Rangel', 'Teste Tres', '35999990690', '[{"nome":"Servico Marciano","valor":33}]', '[]', '[{"forma":"Pix","valor":33}]')),
  (16, iccmd('IC16', '2026-12-03', '16:00', 'Rangel', 'Ana Remarcada', '35999990690', '[{"nome":"Barba","valor":38}]', '[]', '[{"forma":"Pix","valor":38}]'));
 create or replace function icd(p_so int[] default null) returns jsonb language sql as
 $$ select jsonb_build_object('parte', 'comandas', 'arquivo', 'conf.json', 'de', '2026-12-02', 'ate', '2026-12-03',
@@ -71,16 +73,19 @@ end $$;
 create temp table icq0 as select (select count(*) from ag_wa_saida) w, (select count(*) from ag_notificacoes) n, (select count(*) from ag_app_fila) a, (select count(*) from ag_agendamentos) g;
 
 insert into icr select 'p', ag_x_as_previa(icb(), icd());
-select chk('052 prévia: entram 11, com a que faltava no relatório; 3 mensalidades; 3 já aqui; 2 do relatório ficam',
-  icn('p','entram') = 11 and icn('p','faltavam') = 1 and icn('p','mensalidades') = 3 and icn('p','ja_existe') = 3 and icn('p','ja_no_historico') = 2
-  and icn('p','sem_profissional') = 0 and icn('p','sem_pagamento') = 0 and icn('p','total') = 16, icl('p','cmd'));
+select chk('052 prévia: entram 12, com a que faltava no relatório; 3 mensalidades; 3 já aqui; 2 do relatório ficam',
+  icn('p','entram') = 12 and icn('p','faltavam') = 1 and icn('p','mensalidades') = 3 and icn('p','ja_existe') = 3 and icn('p','ja_no_historico') = 2
+  and icn('p','sem_profissional') = 0 and icn('p','sem_pagamento') = 0 and icn('p','total') = 17, icl('p','cmd'));
+select chk('052 prévia: o serviço que não existe aqui aparece', icn('p','fora_do_cadastro') = 1, icl('p','cmd'));
 select chk('052 prévia: não deixa nada', (select g from icq0) = (select count(*) from ag_agendamentos), '{}');
 select chk('052 lançadas à mão e diferentes de lá: hora e valor dos dois lados', jsonb_array_length(icl('p','conferir')) = 3
   and icl('p','conferir') @> '[{"hora":"16:00","hora_aqui":"16:30"}]' and icl('p','conferir') @> '[{"hora":"09:15","hora_aqui":"09:00","aqui":38,"la":38},{"hora":"10:30","hora_aqui":"10:30","aqui":40,"la":38}]', icl('p','conferir'));
 
 insert into icr select 'l', ag_x_as_importar(icb(), '{"parte":"lote","arquivo":"conf.json","de":"2026-12-02","ate":"2026-12-03"}');
-insert into icr select 'i', ag_x_as_importar(icb(), icd() || jsonb_build_object('lote', icl('l','lote')));
-select chk('052 importou igual à prévia', icl('i','cmd') = icl('p','cmd'), icl('i','cmd'));
+insert into icr select 'i', ag_x_as_importar(icb(), icd() || jsonb_build_object('lote', icl('l','lote'), 'mapa_serv',
+  jsonb_build_object('Servico Marciano', (select id from ag_servicos where barbearia_id = icb() and nome = 'Barba' limit 1))));
+select chk('052 importou igual à prévia', icl('i','cmd') = icl('p','cmd') - 'fora_do_cadastro', icl('i','cmd'));
+select chk('052 a escolha do dono valeu', exists(select 1 from ag_agendamento_servicos i where i.agendamento_id = (icag('IC17')).id and i.servico_id is not null), '{}');
 select chk('052 mensalidade sozinha: comanda de R$ 0,00 sem pagamento', (icag('IC1')).total = 0 and icpag('IC1') = '-' and icser('IC1') = '0.00/0.00', to_jsonb(icpag('IC1')));
 select chk('052 mensalidade com adicional num Pix só: fica só o adicional', (icag('IC2')).total = 27 and icpag('IC2') = 'Pix=27.00' and icser('IC2') = '27.00/27.00+0.00/0.00', to_jsonb(icpag('IC2') || icser('IC2')));
 select chk('052 mensalidade em pagamento separado: sai o maior, fica o do serviço', (icag('IC3')).total = 38 and icpag('IC3') = 'Pix=38.00', to_jsonb(icpag('IC3')));
@@ -98,7 +103,9 @@ select chk('052 pagamentos fecham com o total de cada comanda', not exists(selec
   and abs(a.total - coalesce((select sum(p.valor) from ag_pagamentos p where p.agendamento_id = a.id), 0)) > 0.005), '{}');
 
 insert into icr select 'r', ag_x_as_importar(icb(), icd() || jsonb_build_object('lote', icl('l','lote')));
-select chk('052 trazer de novo: nada muda', icn('r','entram') = 0 and icn('r','atualizadas') = 0 and icn('r','ja_importados') = 11 and jsonb_array_length(icl('r','mudaram')) = 0, icl('r','cmd'));
+select chk('052 trazer de novo: nada muda', icn('r','entram') = 0 and icn('r','atualizadas') = 0 and icn('r','ja_importados') = 12 and jsonb_array_length(icl('r','mudaram')) = 0, icl('r','cmd'));
+select chk('052 trazer de novo sem as escolhas (outro computador): a escolha já feita fica', exists(select 1 from ag_agendamento_servicos i
+  where i.agendamento_id = (icag('IC17')).id and i.servico_id is not null and i.nome = 'Barba'), '{}');
 
 -- mudou lá: serviço, valor, profissional e hora. Uma foi mexida aqui (fica) e outra foi finalizada no painel
 create temp table icids as select (icag('IC2')).id a2, (icag('IC3')).id a3, (icag('IC5')).id a5;
@@ -108,7 +115,7 @@ update icarq set c = c || '{"servicos":[{"nome":"Barba","valor":50}],"pagamentos
 insert into icr select 'l2', ag_x_as_importar(icb(), '{"parte":"lote","arquivo":"conf2.json","de":"2026-12-02","ate":"2026-12-03"}');
 insert into icr select 'm', ag_x_as_importar(icb(), icd() || jsonb_build_object('lote', icl('l2','lote')));
 select chk('052 mudou lá: troca as 2 em que ninguém mexeu, mostra antes e agora, e não conta como nova',
-  icn('m','atualizadas') = 2 and icn('m','entram') = 0 and icn('m','ja_importados') = 9 and jsonb_array_length(icl('m','mudaram')) = 2
+  icn('m','atualizadas') = 2 and icn('m','entram') = 0 and icn('m','ja_importados') = 10 and jsonb_array_length(icl('m','mudaram')) = 2
   and icl('m','mudaram') @> '[{"hora":"10:15","antes":27,"agora":30},{"hora":"13:00","antes":43,"agora":50}]', icl('m','mudaram'));
 select chk('052 mudou lá: valor, profissional, hora e pagamento novos, na importação em que veio, uma vez só',
   (icag('IC2')).total = 30 and (icag('IC2')).barbeiro_id = icbarb('Rangel') and (icag('IC2')).inicio = '10:15' and icpag('IC2') = 'Pix=30.00'
@@ -120,11 +127,14 @@ select chk('052 nada saiu: WhatsApp, painel e app', (select w from icq0) = (sele
 insert into icr select 'u2', ag_x_fut_desfazer(icb(), jsonb_build_object('lote', icl('l2','lote')));
 select chk('052 desfazer a segunda importação não tira a comanda trocada', (icag('IC2')).id is not null and (icl('u2','tirados')#>>'{}')::int = 0, icl('u2','tirados'));
 insert into icr select 'u1', ag_x_fut_desfazer(icb(), jsonb_build_object('lote', icl('l','lote')));
-select chk('052 desfazer a primeira tira tudo, menos a mexida', (icag('IC2')).id is null and (icag('IC3')).id is not null and (icl('u1','tirados')#>>'{}')::int = 10, icl('u1','tirados'));
+select chk('052 desfazer a primeira tira tudo, menos a mexida', (icag('IC2')).id is null and (icag('IC3')).id is not null and (icl('u1','tirados')#>>'{}')::int = 11, icl('u1','tirados'));
 select chk('052 o site não chama as funções da importação', not has_function_privilege('anon', 'ag_as_comandas(uuid,jsonb)', 'execute')
   and not has_function_privilege('anon', 'ag_as_itens_soma(jsonb)', 'execute') and not has_function_privilege('authenticated', 'ag_imp_barbeiro(uuid,text)', 'execute'), '{}');
+insert into ag_barbeiros(barbearia_id, nome, apelido, ativo) values (icb(), 'Zequinha Outro', 'Zo', true);
+select chk('052 primeiro nome de dois profissionais: não escolhe sozinho', ag_imp_barbeiro(icb(), 'Zequinha') is null, '{}');
+delete from ag_barbeiros where barbearia_id = icb() and nome = 'Zequinha Outro';
 update ag_barbeiros set ativo = false where nome = 'Zequinha Teste' and barbearia_id = icb();
-select chk('052 primeiro nome repetido ou inativo não casa sozinho', ag_imp_barbeiro(icb(), 'Zequinha') is null and ag_imp_barbeiro(icb(), 'zq') is not null, '{}');
+select chk('052 primeiro nome de quem está inativo não casa; o apelido casa', ag_imp_barbeiro(icb(), 'Zequinha') is null and ag_imp_barbeiro(icb(), 'zq') is not null, '{}');
 -- limpa
 delete from ag_agendamentos where barbearia_id = icb() and data = '2026-12-03' and (as_id in ('IC3', 'ICX') or cliente_chave = 'sem:052' or cliente_nome = 'Maria Teste');
 select set_config('ag.imp', 'on', false);

@@ -77,6 +77,10 @@ Este é o ponto central e o mais importante pro sistema novo.
   setembro a novembro. O sistema novo faz a mesma conta desde a migração 048
   (opção em Configurações › Clube › Horas do clube; antes somava o tempo de cada
   barbeiro e mostrava mais horas para quem tem tempo maior cadastrado).
+- O **sinal pago pelo site de lá** aparece na comanda já sem a taxa (cerca de 1%), e a
+  comanda pode não ter nenhum pagamento lançado: o valor certo é o dos serviços.
+- Produto vendido fora de comanda aparece no relatório de lá, mas não na leitura das
+  comandas.
 - No relatório de lá, a comanda em que o cliente paga a mensalidade na barbearia
   traz uma linha "assinatura" sem nome de serviço. Não é atendimento: não conta
   hora. Na importação do relatório (032) essas linhas entraram como "Serviço do

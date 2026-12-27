@@ -1033,6 +1033,19 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **No banco real (27/12/2026):** instalada com o envio desligado; o banco ficou idêntico ao ensaio e o site continua podendo chamar as mesmas 46 funções. Conferência sem deixar nada gravado (o envio foi ligado só dentro do bloco desfeito): ao liberar para todos, nenhum dos horários que já estavam na agenda entrou na fila; com as duas escolhas desligadas, entrariam também os do Agenda Serviço, como antes. As duas escolhas nasceram ligadas e o momento ficou em branco até o dono ligar o envio. Painel publicado com as opções.
 - **Mensagens do Agenda Serviço:** enquanto "Horário que veio do Agenda Serviço não recebe" estiver marcado, as mensagens de lá precisam continuar ligadas (senão esses horários ficam sem aviso nenhum). As perguntas de ligar o envio e de liberar para todos dizem isso; com a opção desmarcada, voltam a pedir para desligar os lembretes de lá.
 
+## `052_importacao_confere_com_la.sql`: "Trazer tudo" confere com o que já veio
+
+- **Como apareceu:** a extensão 1.14.0 gera uma conferência sem nomes de clientes. Comparando dezembro comanda por comanda, quase tudo batia; as diferenças vinham da importação (038).
+- **Mensalidade paga junto da comanda:** a extensão marca isso em `assinaturas`, mas o painel não mandava a marca para o banco, e o dinheiro da mensalidade virava uma linha "Diferença" na comanda. Ele contava como serviço e também em Clube. Agora o painel manda a marca, e o que passa dos itens sai da comanda: conta só em Clube, pela cobrança. Pago a mais sem mensalidade continua virando "Diferença".
+- **Sinal pago pelo site de lá:** chega já sem a taxa (R$ 60,00 vira R$ 59,40) e não fechava a conta: virava desconto, e o profissional perdia comissão, ou "Não informada". Se o que falta para fechar é do tamanho do sinal (até 6% a mais), entra como "Sinal online".
+- **Comanda que mudou lá:** a que já veio finalizada e em que ninguém mexeu aqui é trocada quando serviço, produto, pagamento, valor, profissional ou hora são outros. Continua na importação em que veio, então desfazer a importação nova não a tira. A prévia mostra o valor de antes e o de agora. Se ela tem serviço que não casa com o cadastro daqui, só os valores são comparados, para não perder a escolha feita em outro computador.
+- **Lançada à mão aqui:** não entra de novo quando é o mesmo profissional, o mesmo cliente (telefone ou nome) e até 1 hora de diferença. Vale também para a que veio em aberto, foi finalizada aqui e lá ganhou outro número. Se o valor ou a hora são diferentes, aparece em "Lançadas à mão aqui e diferentes de lá"; nada muda sozinho.
+- **Dia que veio do relatório do mês:** entra só a comanda que não estava no relatório (ninguém com esse nome e nada nessa hora, nesse profissional).
+- **Profissional:** um nome só ("Carlos") casa com quem tem esse primeiro nome no cadastro, se for ativo e o único. A escolha feita na prévia continua mandando.
+- **O que não faz:** não apaga comanda que existe aqui e não existe lá, e não lê venda de produto feita fora de comanda (a extensão não lê isso).
+- **Na instalação:** 1 função nova fechada para o site (`ag_as_itens_soma`) e 2 trocadas (`ag_as_comandas`, `ag_imp_barbeiro`). Nenhum dado muda.
+- **Teste:** `testes/teste_importacao_confere.sql` e o passo "ler tudo (052)" em `testes/admin.test.js`.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

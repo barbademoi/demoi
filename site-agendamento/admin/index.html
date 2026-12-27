@@ -6161,8 +6161,7 @@ function trzDesenhar(){
       (pr.length>60?'<div class="hint">E mais '+(pr.length-60)+'.</div>':'')+'</div>';
     const temOQueTrazer=A.tudo?(!!P.tudo&&trzTudoResumo(P).length>0):(n('entram')+(TRZ.bl?nb('entram'):0))>0;
     h+='<div class="card" id="trzAcao"><div class="hint" style="font-size:13.5px;color:var(--txt2)">Trazer não manda nada para os clientes: nem confirmação, nem aviso. '+
-      (P.wa_ligado?'O WhatsApp automático está ligado: os horários trazidos recebem os lembretes que estiverem ligados, como qualquer agendamento.':
-        'O WhatsApp automático está desligado: os horários trazidos passam a receber lembrete quando você ligar.')+'</div>'+
+      'O que vem do Agenda Serviço fica sem mensagem do painel, a não ser que você mude isso em WhatsApp automático › Ajustes.</div>'+
       '<div class="hint warn" id="trzSujo"'+(TRZ.sujo?'':' hidden')+'>Você mudou as escolhas: atualize a prévia antes de trazer.</div>'+
       '<div class="acts"><button class="btn sec" id="trzAt"'+(TRZ.sujo?'':' hidden')+'>'+ico('ref')+'Atualizar a prévia</button>'+
       '<button class="btn grn" id="trzOk"'+(temOQueTrazer&&!TRZ.sujo?'':' disabled')+'>'+ico('down')+(A.tudo?'Trazer tudo':'Trazer para a agenda')+'</button></div></div>';

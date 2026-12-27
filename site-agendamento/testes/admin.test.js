@@ -1971,7 +1971,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
             const k = await page.$$eval('#trzK .kpi .v', e => e.map(x => x.textContent).join(',')); if (k !== '2,2,1') throw new Error('números: ' + k);
             const av = await page.textContent('#trzAv'); if (!/1horário de profissional que não achei/.test(av) || !/1horário com serviço que não achei/.test(av)) throw new Error('o que conferir: ' + av);
             if ((await page.$$('#trzProf .trzm.falta')).length !== 1 || (await page.$$('#trzServ .trzm.falta')).length !== 1) throw new Error('não marcou o que falta escolher');
-            if (!/WhatsApp automático está (ligado|desligado)/.test(await page.textContent('#trzAcao'))) throw new Error('sem a nota do WhatsApp');
+            if (!/O que vem do Agenda Serviço fica sem mensagem do painel/.test(await page.textContent('#trzAcao'))) throw new Error('sem a nota do WhatsApp');
             if ((await trazidos())[0].n) throw new Error('a prévia gravou horários');
             await page.screenshot({ path: OUT + 'painel-trazer-previa.png', fullPage: true });
           });
