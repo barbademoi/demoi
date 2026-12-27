@@ -1451,15 +1451,20 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('#waQuem [data-q="todos"]'); await page.waitForSelector('.ov [data-i="1"]');
         const t = await page.textContent('.ov:last-of-type');
         if (!/Agenda Serviço/.test(t)) throw new Error('não lembrou de desligar o Agenda Serviço');
-        // 051: o envio foi ligado agora há pouco, então quem já estava na agenda fica de fora e o painel diz quantos
-        if (!(/Daqui para frente há \d+ horários? marcados?/.test(t) || /\d+ horários? que já est(á|ão) na agenda não recebem?/.test(t)) || !/Omni/.test(t)) throw new Error('não disse quantos recebem nem por onde sai: ' + t);
+        // 051: sem data escolhida, só recebe quem marcar depois de liberar (quem já está na agenda fica de fora)
+        if (!/Só recebe quem marcar a partir de agora/.test(t) || !/Omni/.test(t)) throw new Error('não disse quem recebe nem por onde sai: ' + t);
+        if ((await q('select avisar_auto_em a from ag_wa_config'))[0].a !== null) throw new Error('em modo de teste o momento não deveria estar gravado');
         await confirma(1); await semModal();
         if (!(await waCfg()).modo_teste) throw new Error('liberou sem confirmar'); if (!(await page.$('#waQuem [data-q="teste"].on'))) throw new Error('a escolha mudou');
         await page.click('#waQuem [data-q="todos"]'); await page.waitForSelector('.ov [data-i="0"]'); await confirma(0);
         await toast(/os clientes recebem as mensagens/);
         if ((await waCfg()).modo_teste) throw new Error('não liberou');
+        const w51 = (await q('select avisar_auto_em, avisar_desde from ag_wa_config'))[0];
+        if (w51.avisar_auto_em === null || w51.avisar_desde !== null) throw new Error('liberar deveria gravar o momento, sem mexer na data escolhida: ' + JSON.stringify(w51));
         if (!(await q('select wa_aviso_site a from ag_config'))[0].a) throw new Error('liberado, o site deveria avisar');
         await page.waitForSelector('#waQuem [data-q="todos"].on'); await page.waitForSelector('#waBody .wast.on');
+        const h51 = await page.textContent('.waqr .hint');
+        if (!/Só recebe quem marcou a partir de \d\d\/\d\d às \d\d:\d\d, quando o envio foi ligado\./.test(h51)) throw new Error('o Início não disse desde quando vale: ' + h51);
         await page.click('#waQuem [data-q="teste"]'); await toast(/Só os números de teste recebem/);
         if (!(await waCfg()).modo_teste) throw new Error('não voltou para os números de teste');
         await page.waitForSelector('#waQuem [data-q="teste"].on');
@@ -1604,18 +1609,20 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         if ((await waCfg()).ligado) throw new Error('não desligou');
       });
       await passo('whatsapp: "Só avisar quem marcar a partir de" e "Horário do Agenda Serviço não recebe" nascem ligados; o Início diz quantos ficam de fora; a data muda, apaga e as escolhas desligam', async () => {
-        const qr = async () => (await q('select so_novos, pular_agenda_servico, avisar_desde, ligado, modo_teste from ag_wa_config'))[0];
+        const qr = async () => (await q('select so_novos, pular_agenda_servico, avisar_desde, avisar_auto_em, ligado, modo_teste from ag_wa_config'))[0];
         const fora = async () => (await q("select count(*)::int n from ag_agendamentos a, ag_wa_config w where a.barbearia_id = w.barbearia_id and a.status = 'confirmado' and a.data >= ag_hoje() and ag_wa_inicio(a) > now() and (coalesce(w.pular_agenda_servico and a.origem = 'agenda_servico', false) or (w.so_novos and a.criado_em < coalesce(w.avisar_desde, now())))"))[0].n;
         const antes = await qr();
         try {
           if (!antes.so_novos || !antes.pular_agenda_servico) throw new Error('as escolhas deveriam nascer ligadas: ' + JSON.stringify(antes));
-          if (antes.avisar_desde === null) throw new Error('ligar o envio (passos anteriores) deveria ter gravado a data');
+          if (antes.avisar_auto_em === null || antes.avisar_desde !== null) throw new Error('liberar para todos (passos anteriores) deveria ter gravado o momento, sem data escolhida: ' + JSON.stringify(antes));
           await page.goto(HOST + '#whatsapp'); await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waQr #waSn');
           if (!(await page.isChecked('#waSn')) || !(await page.isChecked('#waPa'))) throw new Error('as caixas deveriam vir marcadas');
-          if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(await page.inputValue('#waAd'))) throw new Error('a data não apareceu: ' + await page.inputValue('#waAd'));
-          // salvar sem mexer não muda a data guardada
+          if ((await page.inputValue('#waAd')) !== '') throw new Error('sem data escolhida o campo deveria vir em branco: ' + await page.inputValue('#waAd'));
+          if (!/Em branco: vale a partir do momento em que o envio for ligado para os clientes/.test(await page.textContent('#waQr'))) throw new Error('sem a explicação da data em branco');
+          // salvar sem mexer não muda a data escolhida nem o momento gravado
           await page.click('#waAOk'); await toast(/Ajustes do WhatsApp salvos/);
-          if (String((await qr()).avisar_desde) !== String(antes.avisar_desde)) throw new Error('salvar sem mexer mudou a data');
+          const s0 = await qr();
+          if (s0.avisar_desde !== null || String(s0.avisar_auto_em) !== String(antes.avisar_auto_em)) throw new Error('salvar sem mexer mudou a data: ' + JSON.stringify(s0));
           await espera(700);   // a tela de Ajustes é redesenhada depois de salvar
           // data de amanhã: todo mundo que já está na agenda fica de fora
           await page.waitForSelector('#waQr #waAd');

@@ -1019,14 +1019,17 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 
 - **Por quê:** o WhatsApp do painel vai ser ligado com a agenda já cheia. Os horários que vieram do Agenda Serviço já são avisados por lá, e os marcados à mão no painel antes da troca também não devem receber. Sem isso, ligar o envio programava lembrete para todos os horários futuros.
 - **Duas escolhas em `ag_wa_config`, as duas nascem ligadas:**
-  - `so_novos` + `avisar_desde`: só recebe quem marcou a partir dessa data e hora. Em branco, a data é gravada no momento em que o envio é ligado (e não muda se desligar e ligar de novo). Dá para escolher outra data ou apagar.
+  - `so_novos`: só recebe quem marcou a partir de uma data e hora. A data é `avisar_desde` quando o dono escolhe uma; em branco, vale `avisar_auto_em`, o momento em que o envio começou a chegar aos clientes de verdade (ligou fora do modo de teste, ou saiu do modo de teste com o envio ligado). Esse momento é gravado de novo cada vez que isso acontece.
   - `pular_agenda_servico`: horário com `origem = 'agenda_servico'` não recebe, inclusive o que for trazido de lá depois.
-- **O que o horário de fora deixa de receber:** confirmação, lembretes (véspera, "X antes" e extra), "seu horário mudou" e "seu horário foi desmarcado".
+- **Modo de teste:** ligar em modo de teste não grava o momento. Ao liberar para todos, o momento é gravado e o que estava esperando na fila para quem marcou antes (inclusive durante o teste) é cancelado.
+- **O que o horário de fora deixa de receber:** confirmação, lembretes (véspera, "X antes" e extra), "seu horário mudou", "seu horário foi desmarcado" e a confirmação para o número novo quando o telefone é trocado na comanda.
 - **O que não muda:** respostas do cliente, mensagens do clube, cobrança da comanda, mensagem de teste e os avisos do app do cliente.
-- **Ao salvar no painel:** o que estava esperando na fila para um horário que passou a ficar de fora é cancelado (motivo "horário não recebe avisos") e os lembretes são reprogramados; quem voltou a receber ganha os lembretes de novo.
-- **No painel:** WhatsApp › Ajustes › Avisar clientes ("Só avisar quem marcar a partir de uma data", "Marcou a partir de", "Horário que veio do Agenda Serviço não recebe"). O Início e a pergunta ao ligar dizem quantos horários recebem e quantos ficam de fora (`alcance.horarios`, `alcance.sem_aviso`, `alcance.sem_aviso_as`).
-- **Função nova (fechada para o site):** `ag_wa_pular(config, agendamento)`. Novas versões de `ag_wa_agendar_msgs`, `ag_wa_tg_upd`, `ag_x_wa` e `ag_x_wa_salvar`.
-- **Testes:** `testes/teste_quem_recebe.sql` (26 conferências) e um passo no teste do painel.
+- **Ao salvar no painel:** o que estava esperando na fila para um horário que passou a ficar de fora é cancelado (motivo "horário não recebe avisos"); quem passou a receber ganha os lembretes (`ag_wa_completar`), sem mexer nos que já estavam esperando.
+- **No painel:** WhatsApp › Ajustes › Avisar clientes ("Só avisar quem marcar a partir de uma data", "Marcou a partir de", "Horário que veio do Agenda Serviço não recebe"). O Início, a pergunta ao ligar e a pergunta ao liberar para todos dizem quem recebe e quantos ficam de fora (`alcance.horarios`, `alcance.sem_aviso`, `alcance.sem_aviso_as`). O painel só manda a data quando o campo foi mudado.
+- **Envio já ligado antes da 051:** fica sem momento gravado até o primeiro salvar no painel, que grava o momento e cancela o que estava esperando para quem já estava na agenda.
+- **Funções novas (fechadas para o site):** `ag_wa_pular(config, agendamento)` e `ag_wa_completar(b)`. Novas versões de `ag_wa_agendar_msgs`, `ag_wa_tg_upd`, `ag_x_wa`, `ag_x_wa_salvar` e `ag_x_comanda_salvar`.
+- **Limite conhecido:** horário que veio do Agenda Serviço e é remarcado no painel continua de fora (a origem não muda).
+- **Testes:** `testes/teste_quem_recebe.sql` (36 conferências) e passos no teste do painel. Uma revisão independente apontou o caso do modo de teste, corrigido antes de instalar.
 
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,

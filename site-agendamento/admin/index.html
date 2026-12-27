@@ -4936,11 +4936,15 @@ function waForaTxt(a,onde){
   return ' '+waN(f,'horário que já está na agenda não recebe','horários que já estão na agenda não recebem')+
     (as?' ('+(as===f?(f===1?'veio':'todos vieram'):as+(as===1?' veio':' vieram'))+' do Agenda Serviço)':'')+'.'+(onde?' Mude em Ajustes › Avisar clientes.':'');
 }
+// sem data escolhida, vale o momento em que o envio começa a chegar aos clientes (o banco grava sozinho)
+const waAuto=c=>('so_novos' in c)&&c.so_novos&&!c.avisar_desde;
+const waDH=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+' às '+s.slice(11,16):'';
 function waLigarTxt(c,a){
   const dobro='Antes, desligue os lembretes do WhatsApp no Agenda Serviço, para ninguém receber em dobro.';
   if(!('so_novos' in c)) return dobro;
-  if(c.so_novos&&!c.avisar_desde) return 'Só recebe quem marcar a partir de agora.'+waForaTxt(a,true);
-  return (a&&a.horarios?waN(a.horarios,'horário marcado recebe','horários marcados recebem')+' os lembretes.':'')+waForaTxt(a,true)+' '+dobro;
+  if(waAuto(c)) return 'Só recebe quem marcar a partir de agora.'+waForaTxt(a,true);
+  return (c.so_novos?'Só recebe quem marcou a partir de '+waDH(c.avisar_desde)+'. ':'')+
+    (a&&a.horarios?waN(a.horarios,'horário marcado recebe','horários marcados recebem')+' os lembretes.':'')+waForaTxt(a,true)+' '+dobro;
 }
 function waQ(s){ if(!s) return ''; const d=String(s).slice(0,10), h=String(s).slice(11,16), hj=hojeSP();
   return (d===hj?'hoje':d===addD(hj,-1)?'ontem':d===addD(hj,1)?'amanhã':ddmm(d))+' '+h; }
@@ -5058,9 +5062,9 @@ function waInicio(){
     if(todos){
       const a=r.alcance;
       if(!(await confirmar('Liberar as mensagens para <b>todos os clientes</b>?'+
-        (a&&(a.horarios||!a.sem_aviso)?'<br><span class="muted">Daqui para frente há '+waN(a.horarios,'horário marcado','horários marcados')+', de '+waN(a.clientes,'cliente','clientes')+
+        (a&&(a.horarios||!a.sem_aviso)&&!waAuto(c)?'<br><span class="muted">Daqui para frente há '+waN(a.horarios,'horário marcado','horários marcados')+', de '+waN(a.clientes,'cliente','clientes')+
           (a.fora_teste?' ('+waN(a.fora_teste,'fora dos números de teste','fora dos números de teste')+')':'')+'. Eles recebem os lembretes; quem marcar a partir de agora recebe também a confirmação.</span>':'')+
-        (a&&a.sem_aviso?'<br><span class="muted">'+esc(waForaTxt(a,true).trim())+'</span>':'')+
+        (waAuto(c)||(a&&a.sem_aviso)?'<br><span class="muted" id="waLibTxt">'+esc(((waAuto(c)?(c.ligado?'Só recebe quem marcar a partir de agora.':'Só recebe quem marcar depois que o envio for ligado.'):'')+(a?waForaTxt(a,true):'')).trim())+'</span>':'')+
         '<br><span class="muted">As mensagens saem pelo celular conectado na '+pv+'. Antes, desligue os lembretes do WhatsApp no Agenda Serviço, para ninguém receber em dobro.</span>',
         [{v:true,t:'Liberar para todos'},{v:false,t:'Voltar',c:'sec'}]))) return;
     }
@@ -5080,9 +5084,12 @@ function waQuemHTML(c,r,tels){
   const a=r.alcance, n=tels.length, fora=a&&a.sem_aviso||0;
   const agora=c.modo_teste?(n?(n===1?'Só o número de teste recebe.':'Só os '+n+' números de teste recebem.')+' Os clientes não recebem nada.':
       'Nenhum número de teste cadastrado: ninguém recebe.'):
-    c.so_novos&&!c.avisar_desde?'Só recebe quem marcar depois que o envio for ligado.':
+    waAuto(c)?(c.avisar_auto?'Só recebe quem marcou a partir de '+waDH(c.avisar_auto)+', quando o envio foi ligado.':'Só recebe quem marcar depois que o envio for ligado.'):
+    c.so_novos&&c.avisar_desde?'Só recebe quem marcou a partir de '+waDH(c.avisar_desde)+'.':
     fora?'Recebe quem tem horário marcado e não está de fora.':'Todos os clientes com horário marcado recebem.';
-  const alc=a?(a.horarios||!fora?' Daqui para frente: '+waN(a.horarios,'horário marcado','horários marcados')+', de '+waN(a.clientes,'cliente','clientes')+'.':'')+waForaTxt(a,true):'';
+  // em modo de teste a conta é a de liberar agora
+  const alc=a?(c.modo_teste&&waAuto(c)?' Ao liberar para todos, só recebe quem marcar dali em diante.':
+    a.horarios||!fora?' Daqui para frente: '+waN(a.horarios,'horário marcado','horários marcados')+', de '+waN(a.clientes,'cliente','clientes')+'.':'')+waForaTxt(a,true):'';
   return '<div class="waqr"><div class="lbl">Quem recebe</div><div class="seg" id="waQuem">'+
     [['teste','Só números de teste'],['todos','Todos os clientes']].map(([k,t])=>'<button type="button" data-q="'+k+'"'+((c.modo_teste?'teste':'todos')===k?' class="on"':'')+'>'+t+'</button>').join('')+
     '</div><div class="hint">'+esc(agora+alc)+'</div></div>';
@@ -5294,7 +5301,7 @@ function waAjustes(){
     '<div class="card"><h3>Avisar clientes</h3>'+
       (q51?'<div id="waQr"><label class="chk"><input type="checkbox" id="waSn"'+(c.so_novos?' checked':'')+'> Só avisar quem marcar a partir de uma data</label>'+
         '<div class="row2">'+f('waAd','Marcou a partir de',c.avisar_desde||'','type="datetime-local"')+'</div>'+
-        '<div class="hint">Quem já estava na agenda antes desse dia e hora não recebe nenhuma mensagem do horário (confirmação, lembretes, mudou, desmarcado). Em branco: vale a partir do momento em que o envio for ligado.</div>'+
+        '<div class="hint">Quem já estava na agenda antes desse dia e hora não recebe nenhuma mensagem do horário (confirmação, lembretes, mudou, desmarcado). Em branco: vale a partir do momento em que o envio for ligado para os clientes.'+(waAuto(c)&&c.avisar_auto?' Hoje vale desde '+esc(waDH(c.avisar_auto))+'.':'')+'</div>'+
         '<label class="chk"><input type="checkbox" id="waPa"'+(c.pular_agenda_servico?' checked':'')+'> Horário que veio do Agenda Serviço não recebe</label>'+
         '<div class="hint" id="waQrH">O Agenda Serviço já manda as mensagens dele para esses horários. Vale também para o que for trazido de lá depois.'+esc(waForaTxt(WA.r.alcance))+'</div></div><div class="walem"></div>':'')+
       '<label class="chk"><input type="checkbox" id="waCf"'+(c.confirmacao?' checked':'')+'> Confirmação logo depois de marcar</label>'+
@@ -5340,7 +5347,8 @@ function waAjustes(){
       confirmacao:E('#waCf').checked,lembrete_vespera:E('#waLv').checked,vespera_hora:v('waVh'),lembrete_min:+v('waLm'),lembrete_extra_min:+v('waLx'),
       avisar_remarcado:E('#waRm').checked,avisar_cancelado:E('#waCc').checked,
       respostas:E('#waRs').checked,cancelar_resposta:E('#waRc').checked,
-      ...(q51?{so_novos:E('#waSn').checked,avisar_desde:v('waAd'),pular_agenda_servico:E('#waPa').checked}:{})});
+      // a data só vai quando o campo mudou: uma tela aberta há dias não desfaz a data que está valendo
+      ...(q51?{so_novos:E('#waSn').checked,pular_agenda_servico:E('#waPa').checked,...(v('waAd')!==(c.avisar_desde||'')?{avisar_desde:v('waAd')}:{})}:{})});
     ocupado(btn,false);
     if(x.ok){ toast('Ajustes do WhatsApp salvos.','ok'); waCarregar(); } else er.textContent=msg(x);
   };
