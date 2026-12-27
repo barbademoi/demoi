@@ -1015,6 +1015,19 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
 - **Testes:** `testes/teste_partes_relatorio.sql` (19 conferências) e um passo no teste do painel.
 - **No banco real (26/12/2026):** instalada; o banco ficou idêntico ao ensaio e o site continua podendo chamar as mesmas 46 funções. A escolha nasceu em "Igual ao relatório de lá". Conferência sem deixar nada gravado: em setembro, outubro e novembro a parte de cada profissional ficou igual à coluna Assinaturas do relatório e a soma fecha com o valor do clube; valor, horas, valor-hora e faturamento iguais a antes; em "Pelas horas do painel" o Relatório dá exatamente o de antes da 050; dezembro igual nas duas escolhas; nenhuma mensagem saiu. Painel publicado com a opção nova.
 
+## `051_quem_recebe_avisos.sql`: quem já estava na agenda não recebe as mensagens do horário
+
+- **Por quê:** o WhatsApp do painel vai ser ligado com a agenda já cheia. Os horários que vieram do Agenda Serviço já são avisados por lá, e os marcados à mão no painel antes da troca também não devem receber. Sem isso, ligar o envio programava lembrete para todos os horários futuros.
+- **Duas escolhas em `ag_wa_config`, as duas nascem ligadas:**
+  - `so_novos` + `avisar_desde`: só recebe quem marcou a partir dessa data e hora. Em branco, a data é gravada no momento em que o envio é ligado (e não muda se desligar e ligar de novo). Dá para escolher outra data ou apagar.
+  - `pular_agenda_servico`: horário com `origem = 'agenda_servico'` não recebe, inclusive o que for trazido de lá depois.
+- **O que o horário de fora deixa de receber:** confirmação, lembretes (véspera, "X antes" e extra), "seu horário mudou" e "seu horário foi desmarcado".
+- **O que não muda:** respostas do cliente, mensagens do clube, cobrança da comanda, mensagem de teste e os avisos do app do cliente.
+- **Ao salvar no painel:** o que estava esperando na fila para um horário que passou a ficar de fora é cancelado (motivo "horário não recebe avisos") e os lembretes são reprogramados; quem voltou a receber ganha os lembretes de novo.
+- **No painel:** WhatsApp › Ajustes › Avisar clientes ("Só avisar quem marcar a partir de uma data", "Marcou a partir de", "Horário que veio do Agenda Serviço não recebe"). O Início e a pergunta ao ligar dizem quantos horários recebem e quantos ficam de fora (`alcance.horarios`, `alcance.sem_aviso`, `alcance.sem_aviso_as`).
+- **Função nova (fechada para o site):** `ag_wa_pular(config, agendamento)`. Novas versões de `ag_wa_agendar_msgs`, `ag_wa_tg_upd`, `ag_x_wa` e `ag_x_wa_salvar`.
+- **Testes:** `testes/teste_quem_recebe.sql` (26 conferências) e um passo no teste do painel.
+
 ## Tabelas (`ag_`)
 - `ag_config` — regras configuráveis pelo dono (fechamento, passo da grade,
   limite do clube e janela, antecedências de marcar/cancelar/remarcar, fila

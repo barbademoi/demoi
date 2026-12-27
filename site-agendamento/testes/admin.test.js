@@ -1451,7 +1451,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('#waQuem [data-q="todos"]'); await page.waitForSelector('.ov [data-i="1"]');
         const t = await page.textContent('.ov:last-of-type');
         if (!/Agenda Serviço/.test(t)) throw new Error('não lembrou de desligar o Agenda Serviço');
-        if (!/Daqui para frente há \d+ horários? marcados?/.test(t) || !/Omni/.test(t)) throw new Error('não disse quantos recebem nem por onde sai: ' + t);
+        // 051: o envio foi ligado agora há pouco, então quem já estava na agenda fica de fora e o painel diz quantos
+        if (!(/Daqui para frente há \d+ horários? marcados?/.test(t) || /\d+ horários? que já est(á|ão) na agenda não recebem?/.test(t)) || !/Omni/.test(t)) throw new Error('não disse quantos recebem nem por onde sai: ' + t);
         await confirma(1); await semModal();
         if (!(await waCfg()).modo_teste) throw new Error('liberou sem confirmar'); if (!(await page.$('#waQuem [data-q="teste"].on'))) throw new Error('a escolha mudou');
         await page.click('#waQuem [data-q="todos"]'); await page.waitForSelector('.ov [data-i="0"]'); await confirma(0);
@@ -1601,6 +1602,61 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('#waLig'); if (await page.$('.ov [data-i="0"]')) await confirma(0);
         await toast(/Envio automático desligado/);
         if ((await waCfg()).ligado) throw new Error('não desligou');
+      });
+      await passo('whatsapp: "Só avisar quem marcar a partir de" e "Horário do Agenda Serviço não recebe" nascem ligados; o Início diz quantos ficam de fora; a data muda, apaga e as escolhas desligam', async () => {
+        const qr = async () => (await q('select so_novos, pular_agenda_servico, avisar_desde, ligado, modo_teste from ag_wa_config'))[0];
+        const fora = async () => (await q("select count(*)::int n from ag_agendamentos a, ag_wa_config w where a.barbearia_id = w.barbearia_id and a.status = 'confirmado' and a.data >= ag_hoje() and ag_wa_inicio(a) > now() and (coalesce(w.pular_agenda_servico and a.origem = 'agenda_servico', false) or (w.so_novos and a.criado_em < coalesce(w.avisar_desde, now())))"))[0].n;
+        const antes = await qr();
+        try {
+          if (!antes.so_novos || !antes.pular_agenda_servico) throw new Error('as escolhas deveriam nascer ligadas: ' + JSON.stringify(antes));
+          if (antes.avisar_desde === null) throw new Error('ligar o envio (passos anteriores) deveria ter gravado a data');
+          await page.goto(HOST + '#whatsapp'); await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waQr #waSn');
+          if (!(await page.isChecked('#waSn')) || !(await page.isChecked('#waPa'))) throw new Error('as caixas deveriam vir marcadas');
+          if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(await page.inputValue('#waAd'))) throw new Error('a data não apareceu: ' + await page.inputValue('#waAd'));
+          // salvar sem mexer não muda a data guardada
+          await page.click('#waAOk'); await toast(/Ajustes do WhatsApp salvos/);
+          if (String((await qr()).avisar_desde) !== String(antes.avisar_desde)) throw new Error('salvar sem mexer mudou a data');
+          await espera(700);   // a tela de Ajustes é redesenhada depois de salvar
+          // data de amanhã: todo mundo que já está na agenda fica de fora
+          await page.waitForSelector('#waQr #waAd');
+          const am = (await q("select to_char((now() + interval '1 day') at time zone 'America/Sao_Paulo', 'YYYY-MM-DD\"T\"HH24:MI') d"))[0].d;
+          await page.fill('#waAd', am); await page.click('#waAOk'); await toast(/Ajustes do WhatsApp salvos/);
+          const c1 = await qr(); if (!(new Date(c1.avisar_desde) > new Date())) throw new Error('a data de amanhã não foi gravada: ' + c1.avisar_desde);
+          const n1 = await fora(); if (n1 < 1) throw new Error('o banco de teste deveria ter horários marcados daqui pra frente');
+          await page.click('#waTabs [data-k="inicio"]'); await page.waitForSelector('.waqr .hint');
+          let t = await page.textContent('.waqr .hint');
+          if (!new RegExp(n1 + ' horários? que já est(á|ão) na agenda não recebem?').test(t) || !/Ajustes › Avisar clientes/.test(t)) throw new Error('o Início não disse quantos ficam de fora (' + n1 + '): ' + t);
+          await espera(150); await page.screenshot({ path: OUT + 'admin-wa-quem-recebe-inicio.png', fullPage: true });
+          // ao ligar para os clientes de verdade, a pergunta avisa quem recebe (e dá para voltar)
+          await q('update ag_wa_config set modo_teste = false, avisar_desde = null');
+          await page.goto(HOST + '#config'); await page.goto(HOST + '#whatsapp'); await page.waitForSelector('#waLig');
+          await page.click('#waLig'); await page.waitForSelector('.ov #waLigTxt');
+          t = await page.textContent('#waLigTxt');
+          if (!/Só recebe quem marcar a partir de agora/.test(t) || !/já est(á|ão) na agenda não recebem?/.test(t)) throw new Error('a pergunta de ligar não avisou quem recebe: ' + t);
+          await page.screenshot({ path: OUT + 'admin-wa-quem-recebe-ligar.png' });
+          await confirma(1); await semModal();
+          if ((await qr()).ligado) throw new Error('ligou mesmo voltando');
+          await q('update ag_wa_config set modo_teste = true');
+          // desligar as duas escolhas: ninguém fica de fora
+          await page.goto(HOST + '#config'); await page.goto(HOST + '#whatsapp'); await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waQr #waSn');
+          if ((await page.inputValue('#waAd')) !== '') throw new Error('a data deveria estar em branco');
+          await espera(150); await page.screenshot({ path: OUT + 'admin-wa-quem-recebe-ajustes.png', fullPage: true });
+          await page.uncheck('#waSn'); await page.uncheck('#waPa'); await page.click('#waAOk'); await toast(/Ajustes do WhatsApp salvos/);
+          const c2 = await qr(); if (c2.so_novos || c2.pular_agenda_servico) throw new Error('não desligou as escolhas: ' + JSON.stringify(c2));
+          await espera(700);
+          await page.click('#waTabs [data-k="inicio"]'); await page.waitForSelector('.waqr .hint');
+          t = await page.textContent('.waqr .hint');
+          if (/não recebem?\b/.test(t.replace('Os clientes não recebem nada.', '')) || !/Daqui para frente: \d+ horários? marcados?/.test(t)) throw new Error('com as escolhas desligadas ninguém deveria ficar de fora: ' + t);
+          // data inválida pelo banco é recusada com mensagem clara
+          const r = (await q("select ag_x_wa_salvar(barbearia_id, '{\"avisar_desde\":\"31/12 cedo\"}') j from ag_wa_config"))[0].j;
+          if (r.motivo !== 'avisar_desde') throw new Error('aceitou data inválida: ' + JSON.stringify(r));
+          // ligar de novo as duas e deixar a data em branco: fica em branco até o envio ser ligado
+          await page.click('#waTabs [data-k="ajustes"]'); await page.waitForSelector('#waQr #waSn');
+          await page.check('#waSn'); await page.check('#waPa'); await page.fill('#waAd', ''); await page.click('#waAOk'); await toast(/Ajustes do WhatsApp salvos/);
+          const c3 = await qr(); if (!c3.so_novos || !c3.pular_agenda_servico || c3.avisar_desde !== null || c3.ligado) throw new Error('as escolhas não voltaram: ' + JSON.stringify(c3));
+        } finally {
+          await q('update ag_wa_config set so_novos = $1, pular_agenda_servico = $2, avisar_desde = $3, modo_teste = $4', [antes.so_novos, antes.pular_agenda_servico, antes.avisar_desde, antes.modo_teste]);
+        }
       });
       await passo('avisos: desligar "Fila de espera" neste aparelho e testar o aviso', async () => {
         await page.goto(HOST + '#config'); await page.waitForSelector('#cardAvisos [data-nt="fila"]');
@@ -2173,6 +2229,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
               try {
                 await passo('ler tudo: clube só pelas cobranças (sem a lista de contratos) monta o assinante pela cobrança e mostra os totais do mês de lá', async () => {
                   await semEscolhas(); await page.setInputFiles('#trzF', { name: 'agenda-servico-completo-so-cobrancas.json', mimeType: 'application/json', buffer: soCobrancas() });
+                  // o #trzClube do arquivo anterior ainda pode estar na tela: espera o arquivo novo e a prévia dele
+                  await page.waitForFunction(() => TRZ.arq && TRZ.arq.tudo && TRZ.arq.tudo.soCob && TRZ.prev && TRZ.prev.tudo && !TRZ.rod, null, { timeout: 8000 });
                   await page.waitForSelector('#trzClube');
                   const t = await page.evaluate(() => ({ n: TRZ.arq.tudo.pessoas.length, so: TRZ.arq.tudo.soCob, exc: TRZ.arq.tudo.clubeExcPagas, meses: TRZ.arq.tudo.clubeMeses,
                     at: TRZ.arq.tudo.pessoas.map(p => [p.nome, p.ativo, p.plano !== '', p.cobrancas.length]), c: TRZ.prev.tudo.clube }));

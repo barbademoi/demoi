@@ -1214,6 +1214,7 @@ const MOT={
   webhook_base:'Endereço do aviso inválido. Atualize a página e tente de novo.',
   aguarde:'O pedido anterior à Omni ainda está em andamento. Espere um minuto e tente de novo.',
   janela:'O horário em que os envios param tem que ser depois do horário em que começam.',
+  avisar_desde:'Data inválida em "Marcou a partir de". Escolha o dia e a hora, ou deixe em branco.',
   texto_longo:'Texto muito longo (máximo de 1000 letras).',
   nao_teste:'Esse número não está na lista de números de teste.',
   telefone:'Telefone inválido.',
@@ -4928,6 +4929,19 @@ function waMinOpts(atual,zero){
     l.map(m=>'<option value="'+m+'"'+(atual===m?' selected':'')+'>'+waMinTxt(m)+' antes</option>').join('');
 }
 const waN=(n,um,varios)=>(n||0)+' '+((n||0)===1?um:varios);
+// 051: quem fica de fora dos avisos do horário (já estava na agenda ou veio do Agenda Serviço)
+function waForaTxt(a,onde){
+  const f=a&&a.sem_aviso||0; if(!f) return '';
+  const as=Math.min(a.sem_aviso_as||0,f);
+  return ' '+waN(f,'horário que já está na agenda não recebe','horários que já estão na agenda não recebem')+
+    (as?' ('+(as===f?(f===1?'veio':'todos vieram'):as+(as===1?' veio':' vieram'))+' do Agenda Serviço)':'')+'.'+(onde?' Mude em Ajustes › Avisar clientes.':'');
+}
+function waLigarTxt(c,a){
+  const dobro='Antes, desligue os lembretes do WhatsApp no Agenda Serviço, para ninguém receber em dobro.';
+  if(!('so_novos' in c)) return dobro;
+  if(c.so_novos&&!c.avisar_desde) return 'Só recebe quem marcar a partir de agora.'+waForaTxt(a,true);
+  return (a&&a.horarios?waN(a.horarios,'horário marcado recebe','horários marcados recebem')+' os lembretes.':'')+waForaTxt(a,true)+' '+dobro;
+}
 function waQ(s){ if(!s) return ''; const d=String(s).slice(0,10), h=String(s).slice(11,16), hj=hojeSP();
   return (d===hj?'hoje':d===addD(hj,-1)?'ontem':d===addD(hj,1)?'amanhã':ddmm(d))+' '+h; }
 const waTag=(m,k)=>{ const x=m[k]||[k||'—','cin']; return '<span class="tag '+x[1]+'">'+esc(x[0])+'</span>'; };
@@ -5034,7 +5048,7 @@ function waInicio(){
   $('#waLig').onchange=async e=>{
     const on=e.target.checked; e.target.checked=!on;
     if(on&&!temCon){ toast(MOT.sem_conexao,'er'); return; }
-    if(on&&!c.modo_teste&&!(await confirmar('Ligar o envio para os <b>clientes de verdade</b>?<br><span class="muted">Antes, desligue os lembretes do WhatsApp no Agenda Serviço, para ninguém receber em dobro.</span>',[{v:true,t:'Ligar'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    if(on&&!c.modo_teste&&!(await confirmar('Ligar o envio para os <b>clientes de verdade</b>?<br><span class="muted" id="waLigTxt">'+esc(waLigarTxt(c,r.alcance).trim())+'</span>',[{v:true,t:'Ligar'},{v:false,t:'Voltar',c:'sec'}]))) return;
     if(!on&&r.pendentes&&!(await confirmar('Desligar? As '+r.pendentes+' mensagens que estão na fila não vão mais sair.',[{v:true,t:'Desligar'},{v:false,t:'Voltar',c:'sec'}]))) return;
     waSalvar({ligado:on},on?'Envio automático ligado.':'Envio automático desligado.');
   };
@@ -5044,8 +5058,9 @@ function waInicio(){
     if(todos){
       const a=r.alcance;
       if(!(await confirmar('Liberar as mensagens para <b>todos os clientes</b>?'+
-        (a?'<br><span class="muted">Daqui para frente há '+waN(a.horarios,'horário marcado','horários marcados')+', de '+waN(a.clientes,'cliente','clientes')+
+        (a&&(a.horarios||!a.sem_aviso)?'<br><span class="muted">Daqui para frente há '+waN(a.horarios,'horário marcado','horários marcados')+', de '+waN(a.clientes,'cliente','clientes')+
           (a.fora_teste?' ('+waN(a.fora_teste,'fora dos números de teste','fora dos números de teste')+')':'')+'. Eles recebem os lembretes; quem marcar a partir de agora recebe também a confirmação.</span>':'')+
+        (a&&a.sem_aviso?'<br><span class="muted">'+esc(waForaTxt(a,true).trim())+'</span>':'')+
         '<br><span class="muted">As mensagens saem pelo celular conectado na '+pv+'. Antes, desligue os lembretes do WhatsApp no Agenda Serviço, para ninguém receber em dobro.</span>',
         [{v:true,t:'Liberar para todos'},{v:false,t:'Voltar',c:'sec'}]))) return;
     }
@@ -5062,10 +5077,12 @@ function waInicio(){
 }
 // quem recebe: só os números de teste (modo de teste) ou todos os clientes
 function waQuemHTML(c,r,tels){
-  const a=r.alcance, n=tels.length;
+  const a=r.alcance, n=tels.length, fora=a&&a.sem_aviso||0;
   const agora=c.modo_teste?(n?(n===1?'Só o número de teste recebe.':'Só os '+n+' números de teste recebem.')+' Os clientes não recebem nada.':
-      'Nenhum número de teste cadastrado: ninguém recebe.'):'Todos os clientes com horário marcado recebem.';
-  const alc=a?' Daqui para frente: '+waN(a.horarios,'horário marcado','horários marcados')+', de '+waN(a.clientes,'cliente','clientes')+'.':'';
+      'Nenhum número de teste cadastrado: ninguém recebe.'):
+    c.so_novos&&!c.avisar_desde?'Só recebe quem marcar depois que o envio for ligado.':
+    fora?'Recebe quem tem horário marcado e não está de fora.':'Todos os clientes com horário marcado recebem.';
+  const alc=a?(a.horarios||!fora?' Daqui para frente: '+waN(a.horarios,'horário marcado','horários marcados')+', de '+waN(a.clientes,'cliente','clientes')+'.':'')+waForaTxt(a,true):'';
   return '<div class="waqr"><div class="lbl">Quem recebe</div><div class="seg" id="waQuem">'+
     [['teste','Só números de teste'],['todos','Todos os clientes']].map(([k,t])=>'<button type="button" data-q="'+k+'"'+((c.modo_teste?'teste':'todos')===k?' class="on"':'')+'>'+t+'</button>').join('')+
     '</div><div class="hint">'+esc(agora+alc)+'</div></div>';
@@ -5267,7 +5284,7 @@ function waLemHTML(id,titulo,expl,atual,zero){
     '<div class="wabub" id="'+id+'P"></div></div>';
 }
 function waAjustes(){
-  const c=WA.r.config, f=waF, lm=c.lembrete_min??((+c.lembrete_horas||0)*60);
+  const c=WA.r.config, f=waF, lm=c.lembrete_min??((+c.lembrete_horas||0)*60), q51='so_novos' in c;
   $('#waBody').innerHTML='<div id="waConBox">'+waConexaoHTML(c,c.provedor||'zapi')+'</div>'+
     '<div class="card"><h3>Números de teste</h3><label class="lbl" for="waNT">Um por linha (até 10)</label><textarea class="inp" id="waNT" placeholder="(35) 99999-9999">'+esc((c.teste_telefones||[]).map(mask).join('\n'))+'</textarea>'+
       '<div class="hint">Com "Quem recebe" em <b>Só números de teste</b> (no Início), só esses números recebem as mensagens e só as respostas deles são lidas. Use um celular diferente do que está conectado na '+waPv(c)+'.</div></div>'+
@@ -5275,6 +5292,11 @@ function waAjustes(){
       f('waIv','Intervalo entre mensagens (seg)',c.intervalo_seg,'type="number" min="15" max="600"')+f('waLd','Máximo por dia',c.limite_dia,'type="number" min="1" max="2000"')+'</div>'+
       '<div class="hint">Fora desse horário, as mensagens esperam (as respostas aos clientes saem na hora). Um intervalo de 40 segundos ou mais, como um atendente faria, diminui o risco de bloqueio do número.</div></div>'+
     '<div class="card"><h3>Avisar clientes</h3>'+
+      (q51?'<div id="waQr"><label class="chk"><input type="checkbox" id="waSn"'+(c.so_novos?' checked':'')+'> Só avisar quem marcar a partir de uma data</label>'+
+        '<div class="row2">'+f('waAd','Marcou a partir de',c.avisar_desde||'','type="datetime-local"')+'</div>'+
+        '<div class="hint">Quem já estava na agenda antes desse dia e hora não recebe nenhuma mensagem do horário (confirmação, lembretes, mudou, desmarcado). Em branco: vale a partir do momento em que o envio for ligado.</div>'+
+        '<label class="chk"><input type="checkbox" id="waPa"'+(c.pular_agenda_servico?' checked':'')+'> Horário que veio do Agenda Serviço não recebe</label>'+
+        '<div class="hint" id="waQrH">O Agenda Serviço já manda as mensagens dele para esses horários. Vale também para o que for trazido de lá depois.'+esc(waForaTxt(WA.r.alcance))+'</div></div><div class="walem"></div>':'')+
       '<label class="chk"><input type="checkbox" id="waCf"'+(c.confirmacao?' checked':'')+'> Confirmação logo depois de marcar</label>'+
       waLemHTML('waLm','Lembrete','Quanto tempo antes do horário o cliente recebe o lembrete.',lm,'Não enviar')+
       waLemHTML('waLx','Lembrete extra','Um segundo lembrete, com texto próprio. Por exemplo: 3 horas antes, pedindo para o cliente confirmar.',c.lembrete_extra_min||0,'Desligado')+
@@ -5317,7 +5339,8 @@ function waAjustes(){
     const x=await adm('wa_salvar',{teste_telefones:tels,site_url:site,janela_ini:v('waJi'),janela_fim:v('waJf'),intervalo_seg:v('waIv'),limite_dia:v('waLd'),
       confirmacao:E('#waCf').checked,lembrete_vespera:E('#waLv').checked,vespera_hora:v('waVh'),lembrete_min:+v('waLm'),lembrete_extra_min:+v('waLx'),
       avisar_remarcado:E('#waRm').checked,avisar_cancelado:E('#waCc').checked,
-      respostas:E('#waRs').checked,cancelar_resposta:E('#waRc').checked});
+      respostas:E('#waRs').checked,cancelar_resposta:E('#waRc').checked,
+      ...(q51?{so_novos:E('#waSn').checked,avisar_desde:v('waAd'),pular_agenda_servico:E('#waPa').checked}:{})});
     ocupado(btn,false);
     if(x.ok){ toast('Ajustes do WhatsApp salvos.','ok'); waCarregar(); } else er.textContent=msg(x);
   };
