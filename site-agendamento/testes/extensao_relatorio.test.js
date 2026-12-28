@@ -29,14 +29,14 @@ function poe(html) { const a = document.getElementById('area'); a.innerHTML = '<
 const abas = {
   T: () => rot('infoTableTotal infoServico', ['Serviços']) + '<div class="contentTable"><table class="table">' + th + '<tbody>' + din('servicoTotalTable', d.serv) + din('produtoTotalTable', d.prod)
     + din('assinaturaTotalTable', d.assTotal || d.ass) + din('rendimentoBTotalTable', d.serv.map((v, i) => v + d.prod[i] + d.ass[i])) + din('totalCTotalTable', d.com) + din('rendimentoLTotalTable', [1, 1, 1]) + '</tbody></table></div>',
-  P: () => '<div class="infoTableProduto TitleInfoProduto p-1">Produto</div>' + rot('infoTableProduto infoProduto', ['Pomada Modeladora', 'Óleo de Barba']) + rot('infoTableProduto infoTotalV', ['Total vendidos'])
+  P: () => '<div class="infoTableProduto TitleInfoProduto p-1">Produto</div>' + rot('infoTableProduto infoProduto', ['Pomada Modeladora (R$ 30,00)', 'Óleo de Barba (R$ 36,00)']) + rot('infoTableProduto infoTotalV', ['Total vendidos'])
     + '<div class="contentTable"><table class="table">' + th + '<tbody>'
     + '<tr class="produtoNameProduto"><td>2 (R$ 57,00)</td><td>0 (R$ 0,00)</td><td>1 (R$ 45,00)</td><td>3 (R$ 102,00)</td></tr>'
     + '<tr class="produtoNameProduto"><td>0 (R$ 0,00)</td><td>0 (R$ 0,00)</td><td>1 (R$ 36,00)</td><td>1 (R$ 36,00)</td></tr>'
     + '<tr id="produtoTotalV"><td>2</td><td>0</td><td>2</td><td>4</td></tr>' + din('produtoFaturamentoB', d.prod) + din('produtoTotalC', d.prod.map((v) => v / 5)) + din('produtoRendimentoT', d.prod) + '</tbody></table></div>',
   A: () => '<div class="infoTableAssinatura infoAssinatura toggleButton" data-id="4"><div></div>Plano Duplo</div><div class="4PAC max-h-0"><div class="infoTableAssinatura infoAssinatura">CABELO CLUBE</div></div>'
     + '<div class="infoTableAssinatura infoAssinatura toggleButton" data-id="15">Plano Especial</div>' + '<div class="contentTable"><table class="table" id="minhaTabela">' + th + '<tbody>'
-    + '<tr class="assinaturaNameAssinatura" id="4"><td>12 (7h15min)</td><td>0 (0h00min)</td><td>0 (0h00min)</td><td>12 (7h15min)</td></tr>'
+    + '<tr class="assinaturaNameAssinatura" id="4"><td>12 (7h15min)</td><td>' + (d.horas || '0 (0h00min)') + '</td><td>0 (0h00min)</td><td>12 (7h15min)</td></tr>'
     + '<tr class="4PAC assinaturaNameAssinatura d-none" style="display:none"><td>12 (7h15min)</td><td>0 (0h00min)</td><td>0 (0h00min)</td><td>12 (7h15min)</td></tr>'
     + '<tr class="assinaturaNameAssinatura" id="15"><td>0 (0h00min)</td><td>2 (1h30min)</td><td>0 (0h00min)</td><td>2 (1h30min)</td></tr>'
     + din('assinaturaFaturamentoB', d.ass, d.casa) + din('assinaturaTotalC', [400.20, 0, 0]) + din('assinaturaRendimentoT', d.ass) + '</tbody></table></div>',
@@ -79,10 +79,10 @@ poe(abas.T());
     await p.evaluate(() => document.getElementById('demoi-ler-relatorio').shadowRoot.getElementById('b').click());
     const arq = await baixa; const j = JSON.parse(fs.readFileSync(await arq.path(), 'utf8'));
     chk('arquivo: formato, período e os valores certos', arq.suggestedFilename() === 'relatorio-agenda-servico-2030-03-01-a-2030-03-27.json' && j.formato === 'demoi-relatorio-agenda-servico' && j.versao === 1
-      && j.de === '2030-03-01' && j.ate === '2030-03-27' && JSON.stringify(j.total[0]) === JSON.stringify({ nome: 'Beto', servicos: '1000.00', produtos: '57.00', clube: '800.40', comissoes: '911.60' })
-      && JSON.stringify(j.partes) === JSON.stringify([{ nome: 'Beto', valor: '800.40', comissao: '400.20' }, { nome: 'Nando', valor: '50.10', comissao: '0.00' }, { nome: 'Tico', valor: '0.00', comissao: '0.00' }]), j);
+      && j.de === '2030-03-01' && j.ate === '2030-03-27' && j.casa.clube === '850.50' && JSON.stringify(j.total[0]) === JSON.stringify({ nome: 'Beto', servicos: '1000.00', produtos: '57.00', clube: '800.40', comissoes: '911.60' })
+      && JSON.stringify(j.partes) === JSON.stringify([{ nome: 'Beto', valor: '800.40', comissao: '400.20', minutos: 435 }, { nome: 'Nando', valor: '50.10', comissao: '0.00', minutos: 90 }, { nome: 'Tico', valor: '0.00', comissao: '0.00', minutos: 0 }]), j);
     chk('arquivo: planos com as horas e só os produtos vendidos', JSON.stringify(j.planos) === JSON.stringify([{ nome: 'Plano Duplo', qtd: 12, minutos: 435 }, { nome: 'Plano Especial', qtd: 2, minutos: 90 }])
-      && JSON.stringify(j.produtos) === JSON.stringify([{ nome: 'Beto', produto: 'Pomada Modeladora', qtd: 2, valor: '57.00' }, { nome: 'Tico', produto: 'Pomada Modeladora', qtd: 1, valor: '45.00' }, { nome: 'Tico', produto: 'Óleo de Barba', qtd: 1, valor: '36.00' }]), { pl: j.planos, pr: j.produtos });
+      && JSON.stringify(j.produtos) === JSON.stringify([{ nome: 'Beto', produto: 'Pomada Modeladora (R$ 30,00)', qtd: 2, valor: '57.00' }, { nome: 'Tico', produto: 'Pomada Modeladora (R$ 30,00)', qtd: 1, valor: '45.00' }, { nome: 'Tico', produto: 'Óleo de Barba (R$ 36,00)', qtd: 1, valor: '36.00' }]), { pl: j.planos, pr: j.produtos });
     await tela.waitForFunction(() => /Pronto/.test(document.getElementById('msg').textContent) && !document.getElementById('baixar').hidden, null, { timeout: 15000 });
     const b2 = tela.waitForEvent('download', { timeout: 15000 }); await tela.click('#baixar');
     chk('a tela da extensão também baixa o mesmo arquivo', igual(JSON.parse(fs.readFileSync(await (await b2).path(), 'utf8'))) === igual(j), 0);
@@ -92,6 +92,12 @@ poe(abas.T());
     const a4 = await espera(/não concordam/);
     chk('Total e Assinaturas diferentes: não deixa baixar e diz quem', /Total e Assinaturas não concordam \(Beto\)/.test(a4.m) && !a4.b, a4);
     await p.evaluate(() => { window.__d.assTotal = null; }); await p.click('#tT'); await espera(/Pronto/);
+    // horas que não somam a Casa: a leitura continua valendo, só sem as horas de cada um
+    await p.evaluate(() => { window.__d.horas = '1 (0h45min)'; }); await p.click('#tA'); await p.waitForTimeout(1500); await espera(/Pronto/);
+    const b3 = p.waitForEvent('download', { timeout: 15000 }); await p.evaluate(() => document.getElementById('demoi-ler-relatorio').shadowRoot.getElementById('b').click());
+    const j3 = JSON.parse(fs.readFileSync(await (await b3).path(), 'utf8'));
+    chk('horas de um plano que não somam a Casa: o arquivo sai sem as horas de cada profissional', j3.partes.every((x) => !('minutos' in x)) && j3.partes[0].valor === '800.40' && j3.planos[0].minutos === 435, j3.partes);
+    await p.evaluate(() => { window.__d.horas = null; }); await p.click('#tA'); await p.waitForTimeout(1500); await espera(/Pronto/);
     // outro período em só uma das abas
     await p.evaluate(() => { document.getElementById('data_fim').value = '2030-03-20'; }); await p.click('#tP');
     const a5 = await espera(/períodos diferentes/);

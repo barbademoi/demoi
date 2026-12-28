@@ -3883,17 +3883,18 @@ VIEWS.relatorio=async function(){
     '<div class="kpi"><div class="k">Serviços avulsos</div><div class="v">'+brl(r.servicos)+'</div></div><div class="kpi"><div class="k">Produtos</div><div class="v">'+brl(r.produtos)+'</div></div>'+
     '<div class="kpi"><div class="k">Clube</div><div class="v">'+brl(c.usado)+'</div><div class="s">'+(cv!=null?'valor digitado':Number(c.agenda_servico)>0?'inclui '+brl(c.agenda_servico)+' do Agenda Serviço':Number(c.coberto)>0?'sem os '+brl(c.coberto)+' já contados no Agenda Serviço':r.clube_valor_por==='vencimento'?'mensalidades com vencimento no período':'lançado em Clube › Recebimentos')+'</div></div>'+
     '<div class="kpi"><div class="k">Comissões</div><div class="v">'+brl(r.comissoes)+'</div></div><div class="kpi"><div class="k">Taxas</div><div class="v">'+brl(r.taxas)+'</div>'+(Number(r.taxas_clube)>0?'<div class="s">comandas '+brl(r.taxas_comandas)+' · clube '+brl(r.taxas_clube)+'</div>':'')+'</div>'+
-    '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div></div></div>';
-  x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(c.horas)+' h</span></div>'+
-    '<div class="kv"><span>Valor da hora do clube'+(rPl(c).length?' (média)':'')+'</span><span>'+brl(c.valor_hora)+'</span></div>'+rDivisao(c,cv)+'<div class="hint" id="rHoras">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar). '+
+    '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div>'+(Number(r.taxas)>0?'<div class="s" id="rAntes">antes das taxas: '+brl(Number(r.bruto)-Number(r.comissoes))+(souDono()&&(+c.leituras>0||Number(c.agenda_servico)>0)?' (é o que o Agenda Serviço mostra)':'')+'</div>':'')+'</div></div><div id="rCf"></div>';
+  x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(rHt(c))+' h</span></div>'+
+    '<div class="kv"><span>Valor da hora do clube'+(rPl(c).length?' (média)':'')+'</span><span>'+brl(rHv(c))+'</span></div>'+rDivisao(c,cv)+'<div class="hint" id="rHoras">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar). '+
     (r.clube_horas_por==='barbeiro'?'Cada atendimento do clube conta o tempo que ocupou na agenda do profissional (mude em Configurações › Clube).':'Cada serviço do clube conta o tempo padrão do serviço, igual para todos os profissionais, como no Agenda Serviço (mude em Configurações › Clube).')+
     (Number(c.partes_relatorio)>0?' <b id="rPartes">Neste período há '+(Number(c.partes_relatorio)===1?'1 mês fechado que veio':c.partes_relatorio+' meses fechados que vieram')+' do relatório do Agenda Serviço.</b> Nesses meses a fatia de cada profissional é a que está no relatório de lá (coluna Assinaturas), e não horas × valor-hora (mude em Configurações › Clube).':'')+
     (cv==null&&(Number(c.agenda_servico)>0||Number(c.coberto)>0)?' Nos dias que vieram do Agenda Serviço, entra o valor do clube do relatório de lá (página 1), na proporção das horas de clube do período'+(Number(c.coberto)>0?'; o que foi lançado em Clube › Recebimentos nesses mesmos dias ('+brl(c.coberto)+') já está nesse valor e não soma de novo':'')+'. Se você digitar o valor do clube, vale o digitado.':'')+'</div></div>';
   x+='<div class="card"><h3>Comissões por profissional</h3><div class="tbw"><table class="tb"><tr><th>Profissional</th><th class="n">Atend.</th><th class="n">Serviços</th><th class="n">Com. serv.</th><th class="n">Produtos</th><th class="n">Com. prod.</th><th class="n">Horas clube</th><th class="n">Fatia clube</th><th class="n">Com. clube</th><th class="n">Total a pagar</th></tr>'+
-    r.barbeiros.map(b=>'<tr><td>'+esc(b.nome)+'</td><td class="n">'+b.atendimentos+'</td><td class="n">'+brl(b.servicos)+'</td><td class="n">'+brl(b.comissao_servicos)+'</td><td class="n">'+brl(b.produtos)+'</td><td class="n">'+brl(b.comissao_produtos)+'</td><td class="n">'+vbr(b.horas_clube)+'</td><td class="n">'+brl(b.fatia_clube)+'</td><td class="n">'+brl(b.comissao_clube)+' <small class="muted">('+vbr(b.pct_clube)+'%)</small></td><td class="n"><b>'+brl(b.total_comissao)+'</b></td></tr>').join('')+
-    '<tr class="tot"><td>Total</td><td class="n">'+r.barbeiros.reduce((t,b)=>t+b.atendimentos,0)+'</td><td class="n">'+brl(r.servicos)+'</td><td></td><td class="n">'+brl(r.produtos)+'</td><td></td><td class="n">'+vbr(c.horas)+'</td><td class="n">'+brl(c.usado)+'</td><td></td><td class="n">'+brl(r.comissoes)+'</td></tr></table></div>'+
+    r.barbeiros.map(b=>'<tr><td>'+esc(b.nome)+'</td><td class="n">'+b.atendimentos+'</td><td class="n">'+brl(b.servicos)+'</td><td class="n">'+brl(b.comissao_servicos)+'</td><td class="n">'+brl(b.produtos)+'</td><td class="n">'+brl(b.comissao_produtos)+'</td><td class="n">'+vbr(rHb(b))+'</td><td class="n">'+brl(b.fatia_clube)+'</td><td class="n">'+brl(b.comissao_clube)+' <small class="muted">('+vbr(b.pct_clube)+'%)</small></td><td class="n"><b>'+brl(b.total_comissao)+'</b>'+(Math.abs(+b.acerto_la||0)>=0.05?'<br><small class="muted">acerto '+brl(b.acerto_la)+'</small>':'')+'</td></tr>').join('')+
+    '<tr class="tot"><td>Total</td><td class="n">'+r.barbeiros.reduce((t,b)=>t+b.atendimentos,0)+'</td><td class="n">'+brl(r.servicos)+'</td><td></td><td class="n">'+brl(r.produtos)+'</td><td></td><td class="n">'+vbr(r.barbeiros.some(b=>b.horas_la!=null)?rHt(c):c.horas)+'</td><td class="n">'+brl(c.usado)+'</td><td></td><td class="n">'+brl(r.comissoes)+'</td></tr></table></div>'+
     '<div class="hint">'+(r.desconta_taxa?'A taxa do cartão está sendo descontada antes da comissão.':'A taxa do cartão não é descontada da comissão (mude em Configurações).')+' A comissão fica registrada no momento em que o atendimento é finalizado.'+
-    (k.do_agenda_servico>0?' Nas comandas do Agenda Serviço, vale a comissão do cadastro de cada profissional no dia em que o mês foi levado para a agenda.':'')+'</div></div>';
+    (k.do_agenda_servico>0?' Nas comandas do Agenda Serviço, vale a comissão do cadastro de cada profissional no dia em que o mês foi levado para a agenda.':'')+
+    (r.barbeiros.some(b=>Math.abs(+b.acerto_la||0)>=0.05)?' <span id="rAcerto">Com o relatório do Agenda Serviço (meses fechados e período lido), o total de cada profissional é o de lá: o “acerto” é o que lá não paga comissão (como o plano PAC) ou paga diferente.</span>':'')+'</div></div>';
   x+='<div class="card"><h3>Formas de pagamento</h3>'+(r.formas.length?'<div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+'</table></div>':'<div class="hint">Nenhum pagamento no período.</div>')+'</div>';
   if((r.formas_clube||[]).length) x+='<div class="card" id="rFC"><h3>Clube · mensalidades por forma de pagamento</h3><div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas_clube.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+
     '<tr class="tot"><td>Total</td><td class="n">'+r.formas_clube.reduce((s,f)=>s+f.qtd,0)+'</td><td class="n">'+brl(r.formas_clube.reduce((s,f)=>s+Number(f.valor),0))+'</td><td class="n">'+brl(r.taxas_clube)+'</td><td class="n">'+brl(r.formas_clube.reduce((s,f)=>s+Number(f.liquido),0))+'</td></tr></table></div>'+
@@ -3903,8 +3904,22 @@ VIEWS.relatorio=async function(){
   x+='<div class="acts"><button class="btn sec" id="rCp">'+ico('copy')+'Copiar resumo</button><button class="btn sec" id="rCsv">'+ico('down')+'Baixar planilha (CSV)</button></div>';
   $('#rC').innerHTML=x;
   $('#rCp').onclick=()=>copiar(resumoTexto(r));
+  if(cv==null&&souDono()) relConferir(r.de,r.ate);
   $('#rCsv').onclick=()=>baixar('relatorio-demoi-'+r.de+'-a-'+r.ate+'.csv',csvRel(r));
 };
+// Relatório lido no Agenda Serviço para este mesmo período: aqui × lá, profissional por profissional
+async function relConferir(de,ate){
+  const x=await adm('rel_as_conferir',{de,ate}), el=$('#rCf');
+  if(rotaAtual!=='relatorio'||!el||RL.de!==de||RL.ate!==ate||!x.ok) return;   // banco sem a 054: nada a mostrar
+  if(!x.tem){ if(!x.perto) return;   // sem leitura deste período: oferece o período que tem
+    el.innerHTML='<div class="card" id="rPerto"><h3>Conferência com o Agenda Serviço</h3><div class="hint">O Relatório de lá foi lido de '+ddmm(x.perto.de)+' a '+ddmm(x.perto.ate)+'. Para comparar, use os mesmos dias aqui e lá: em dias que não foram lidos, os valores são diferentes.</div><div class="acts"><button class="btn sec" id="rPertoB">Ver de '+ddmm(x.perto.de)+' a '+ddmm(x.perto.ate)+'</button></div></div>';
+    $('#rPertoB').onclick=()=>{ RL.de=x.perto.de; RL.ate=x.perto.ate; RL.clube=''; VIEWS.relatorio(); };
+    return; }
+  const ls=x.linhas||[], ks=['servicos','produtos','clube','comissao'], dif=ls.filter(l=>ks.some(k=>l[k+'_la']!=null&&Math.abs(l[k+'_la']-l[k])>=0.02)), sob=x.produtos||[], tot=ls.some(l=>l.servicos_la!=null);
+  el.innerHTML='<div class="card" id="rConf"><h3>Conferência com o Agenda Serviço '+(dif.length?'<span class="tag amar">'+trzN(dif.length,'diferença','diferenças')+'</span>':'<span class="tag grn">Tudo igual</span>')+'</h3>'+
+    '<div class="hint">Em cima, o valor daqui. Embaixo, se é igual ao Relatório lido lá'+(relQ(x.lido_em)?' em '+relQ(x.lido_em):'')+'. O que foi finalizado depois da leitura aparece como diferença.'+(tot?'':' Esta leitura só guardou o clube: leia o Relatório de novo para conferir serviços, produtos e comissões.')+'</div>'+
+    relAviso(x)+relTabela(ls)+(sob.length?relSobra(sob,'rConfP'):'')+'</div>';
+}
 // relatório de quem é da equipe e não vê os números da casa: só o dele
 function relProprio(r){
   const b=(r.barbeiros||[])[0];
@@ -3912,15 +3927,17 @@ function relProprio(r){
   const kp=(k,v,s,cls)=>'<div class="kpi'+(cls?' '+cls:'')+'"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';
   return '<div class="kpis">'+kp('Total a receber',brl(b.total_comissao),'de '+ddmmyy(r.de)+' a '+ddmmyy(r.ate),'dest')+kp('Atendimentos',b.atendimentos)+
     kp('Serviços avulsos',brl(b.servicos),'sua comissão '+brl(b.comissao_servicos))+kp('Produtos',brl(b.produtos),'sua comissão '+brl(b.comissao_produtos))+
-    kp('Horas de clube',vbr(b.horas_clube)+' h','sua comissão '+brl(b.comissao_clube))+'</div>'+
+    kp('Horas de clube',vbr(rHb(b))+' h','sua comissão '+brl(b.comissao_clube))+(Math.abs(+b.acerto_la||0)>=0.05?kp('Acerto',brl(b.acerto_la),'para dar o total do relatório do mês'):'')+'</div>'+
     '<div class="hint">A parte do clube depende do valor do clube no período, que o dono lança. Pode mudar até o fechamento do mês.</div>';
 }
 // como o valor do clube foi dividido entre os profissionais: pelo Relatório lido no Agenda Serviço, por plano ou num bolo só
+// com o Relatório lido em uso, as horas também são as de lá (o painel conta as mesmas comandas; muda pouca coisa)
+const rHt=c=>c.horas_la!=null?c.horas_la:c.horas, rHv=c=>c.horas_la!=null&&c.valor_hora_la!=null?c.valor_hora_la:c.valor_hora, rHb=b=>b.horas_la!=null?b.horas_la:b.horas_clube;
 const rPl=c=>(c.planos||[]).some(p=>Number(p.valor)>0)?c.planos:[];   // nenhum plano com dinheiro no período: a conta por plano não diz nada
 function rDivisao(c,cv){
   const pl=rPl(c); let h='';
   if(+c.leituras>0) h+='<div class="hint ok" id="rLido"><b>'+(c.leitura_inteira?'A fatia e a comissão do clube de cada profissional são as do Relatório lido no Agenda Serviço':'Parte do período usa a divisão do Relatório lido no Agenda Serviço ('+brl(c.leitura_valor)+')')+
-    (relQ(c.leitura_em)?' em '+relQ(c.leitura_em):'')+'.</b></div>';
+    (relQ(c.leitura_em)?' em '+relQ(c.leitura_em):'')+'.</b>'+(Number(c.leitura_falta)>0.004?' <span id="rFalta">O valor do clube também é o de lá: '+brl(c.leitura_falta)+' ainda não foram lançados aqui em Clube › Recebimentos (traga o arquivo de Ler tudo).</span>':'')+'</div>';
   if(c.leitura_velha) h+='<div class="hint warn" id="rVelho">O Relatório lido no Agenda Serviço para este período não está sendo usado: o valor do clube daqui já não é o mesmo de lá. Leia de novo com a extensão e traga em Trazer do Agenda Serviço.</div>';
   if(pl.length) h+='<div class="tbw" id="rPlanos"><table class="tb"><tr><th>Plano</th><th class="n">Valor</th><th class="n">Horas</th><th class="n">Valor-hora</th></tr>'+
     pl.map(p=>'<tr><td>'+esc(p.nome)+(p.paga_comissao===false?' <span class="tag cin">Sem comissão</span>':'')+'</td><td class="n">'+brl(p.valor)+'</td><td class="n">'+vbr(p.horas)+' h</td><td class="n">'+brl(p.valor_hora)+'</td></tr>').join('')+'</table></div>'+
@@ -3931,15 +3948,15 @@ function rDivisao(c,cv){
 }
 function resumoTexto(r){
   const c=r.clube||{};
-  let t='*Relatório Demôi* '+ddmmyy(r.de)+' a '+ddmmyy(r.ate)+'\n\nBruto: '+brl(r.bruto)+'\nServiços: '+brl(r.servicos)+'\nProdutos: '+brl(r.produtos)+'\nClube: '+brl(c.usado)+' ('+vbr(c.horas)+' h · '+brl(c.valor_hora)+'/h)\nComissões: '+brl(r.comissoes)+'\nTaxas: '+brl(r.taxas)+(Number(r.taxas_clube)>0?' (comandas '+brl(r.taxas_comandas)+' · clube '+brl(r.taxas_clube)+')':'')+'\nFica pra casa: '+brl(r.casa)+'\n\n*Comissões*\n';
+  let t='*Relatório Demôi* '+ddmmyy(r.de)+' a '+ddmmyy(r.ate)+'\n\nBruto: '+brl(r.bruto)+'\nServiços: '+brl(r.servicos)+'\nProdutos: '+brl(r.produtos)+'\nClube: '+brl(c.usado)+' ('+vbr(rHt(c))+' h · '+brl(rHv(c))+'/h)\nComissões: '+brl(r.comissoes)+'\nTaxas: '+brl(r.taxas)+(Number(r.taxas_clube)>0?' (comandas '+brl(r.taxas_comandas)+' · clube '+brl(r.taxas_clube)+')':'')+'\nFica pra casa: '+brl(r.casa)+'\n\n*Comissões*\n';
   r.barbeiros.filter(b=>b.total_comissao>0||b.atendimentos>0).forEach(b=>{ t+=b.nome+': '+brl(b.total_comissao)+' (serv. '+brl(b.comissao_servicos)+' · prod. '+brl(b.comissao_produtos)+' · clube '+brl(b.comissao_clube)+')\n'; });
   return t;
 }
 function csvRel(r){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"'; const n=v=>String(r2(v)).replace('.',',');
-  const L=[['Profissional','Atendimentos','Servicos','Comissao servicos','Produtos','Comissao produtos','Horas clube','Fatia clube','% clube','Comissao clube','Total a pagar'].map(q).join(';')];
-  r.barbeiros.forEach(b=>L.push([q(b.nome),b.atendimentos,n(b.servicos),n(b.comissao_servicos),n(b.produtos),n(b.comissao_produtos),n(b.horas_clube),n(b.fatia_clube),n(b.pct_clube),n(b.comissao_clube),n(b.total_comissao)].join(';')));
-  L.push(''); [['Bruto',r.bruto],['Comissoes',r.comissoes],['Taxas',r.taxas],['Taxas das comandas',r.taxas_comandas],['Taxas do clube',r.taxas_clube],['Casa',r.casa],['Valor hora clube',(r.clube||{}).valor_hora]].forEach(([a,b])=>L.push([q(a),n(b)].join(';')));
+  const L=[['Profissional','Atendimentos','Servicos','Comissao servicos','Produtos','Comissao produtos','Horas clube','Fatia clube','% clube','Comissao clube','Acerto com o relatorio de la','Total a pagar'].map(q).join(';')];
+  r.barbeiros.forEach(b=>L.push([q(b.nome),b.atendimentos,n(b.servicos),n(b.comissao_servicos),n(b.produtos),n(b.comissao_produtos),n(rHb(b)),n(b.fatia_clube),n(b.pct_clube),n(b.comissao_clube),n(b.acerto_la||0),n(b.total_comissao)].join(';')));
+  L.push(''); [['Bruto',r.bruto],['Comissoes',r.comissoes],['Taxas',r.taxas],['Taxas das comandas',r.taxas_comandas],['Taxas do clube',r.taxas_clube],['Casa',r.casa],['Valor hora clube',rHv(r.clube||{})]].forEach(([a,b])=>L.push([q(a),n(b)].join(';')));
   return '﻿'+L.join('\n');
 }
 
@@ -6237,7 +6254,8 @@ function relAbrir(j,f){
   const obj=x=>x&&typeof x==='object'&&!Array.isArray(x), arr=x=>Array.isArray(x)?x.filter(obj).slice(0,3000):[], tx=v=>String(v==null?'':v).slice(0,120), nm=v=>{ const n=Number(v); return isFinite(n)?n.toFixed(2):'0'; };
   const d={de:j.de,ate:j.ate,lido_em:j.lido_em||null,arquivo:String(f.name||'arquivo').slice(0,120),tem:obj(j.tem)?{produtos:!!j.tem.produtos}:{},
     total:arr(j.total).map(x=>({nome:tx(x.nome),servicos:nm(x.servicos),produtos:nm(x.produtos),clube:nm(x.clube),comissoes:nm(x.comissoes)})),
-    partes:arr(j.partes).map(x=>({nome:tx(x.nome),valor:nm(x.valor),comissao:nm(x.comissao)})),
+    partes:arr(j.partes).map(x=>Object.assign({nome:tx(x.nome),valor:nm(x.valor),comissao:nm(x.comissao)},x.minutos==null?{}:{minutos:Math.round(+x.minutos||0)})),
+    casa:obj(j.casa)?{clube:nm(j.casa.clube)}:{},
     planos:arr(j.planos).map(x=>({nome:tx(x.nome),qtd:Math.round(+x.qtd||0),minutos:Math.round(+x.minutos||0)})),
     produtos:arr(j.produtos).map(x=>({nome:tx(x.nome),produto:tx(x.produto),qtd:Math.round(+x.qtd||0),valor:nm(x.valor)}))};
   if(!d.partes.length&&!d.total.length&&!d.produtos.length) return falha(REL_MOT.arquivo);
@@ -6274,27 +6292,33 @@ function relHTML(){
   }
   if(R.carrega&&!P) return h+spin;
   if(!P) return h;
-  const pr=P.antes.produtos||[], fal=pr.filter(p=>p.falta), sob=pr.filter(p=>!p.falta), S=new Set(R.sel||[]);
+  const pr=P.antes.produtos||[], fal=pr.filter(p=>p.ok), sob=pr.filter(p=>!p.ok), S=new Set(R.sel||[]);
   h+='<div class="card" id="relConf"><h3>Como fica</h3><div class="hint">Em cima, o valor aqui no painel depois de usar esta leitura. Embaixo, se é igual ao de lá.</div>'+relAviso(P.depois)+relTabela(P.depois.linhas||[])+'</div>';
   if(pr.length) h+='<div class="card" id="relProd"><h3>Vendas de produto</h3>'+
     (fal.length?'<div class="hint">Estas vendas estão no Relatório de lá e não estão aqui (vendas feitas fora de comanda). As marcadas são lançadas no painel, sem mexer no estoque.</div><div class="picklist">'+
       fal.map((p,i)=>'<label class="pk"><input type="checkbox" data-rp="'+i+'"'+(S.has(p.chave)?' checked':'')+'><div class="nm">'+esc(p.barbeiro)+' · '+esc(p.produto)+'<div class="muted small">'+
-        trzN(p.qtd_la-p.qtd,'unidade','unidades')+' · '+brl(p.valor_la-p.valor)+(p.ok?'':' · confira: este profissional tem outra venda diferente aqui')+'</div></div></label>').join('')+'</div>'+
+        trzN(p.qtd_la-p.qtd,'unidade','unidades')+' · '+brl(p.valor_la-p.valor)+'</div></div></label>').join('')+'</div>'+
       '<label class="lbl">Lançar no dia</label><input class="inp" type="date" id="relDia" min="'+d.de+'" max="'+(d.ate<hojeSP()?d.ate:hojeSP())+'" value="'+R.dia+'"><div class="hint">O Relatório de lá não diz o dia de cada venda. Para o total do período, qualquer dia dele serve.</div>':'')+
-    (sob.length?'<div class="hint warn" id="relSob">Diferentes daqui, sem mudança automática:<br>'+sob.map(p=>esc(p.barbeiro)+' · '+esc(p.produto)+': lá '+p.qtd_la+' ('+brl(p.valor_la)+'), aqui '+p.qtd+' ('+brl(p.valor)+')').join('<br>')+'</div>':'')+'</div>';
+    (sob.length?relSobra(sob,''):'')+'</div>';
   h+='<div class="card" id="relAcao"><div class="hint" style="font-size:13.5px;color:var(--txt2)">'+(P.ja?'Já existe uma leitura deste período'+(relQ(P.ja.lido_em)?', de '+relQ(P.ja.lido_em):'')+': esta fica no lugar dela, e as vendas já lançadas continuam. ':'')+
     'Nada é enviado aos clientes. Para voltar atrás, use Tirar em Relatórios lidos.</div><div class="acts"><button class="btn grn" id="relOk"'+(R.carrega?' disabled':'')+'>'+ico('down')+'Usar no Relatório</button></div></div>';
   return h;
 }
+// vendas diferentes que o painel não acerta sozinho
+const relSobra=(ls,id)=>'<div class="hint warn" id="'+(id||'relSob')+'">Vendas diferentes daqui, para você acertar em Produtos › Histórico de vendas:<br>'+
+  ls.map(p=>esc(p.barbeiro)+' · '+esc(p.produto)+': lá '+p.qtd_la+' ('+brl(p.valor_la)+'), aqui '+p.qtd+' ('+brl(p.valor)+')').join('<br>')+'</div>';
 function relAviso(c){
   let h='';
-  if(c.clube&&c.clube.la!=null&&!c.clube.bate) h+='<div class="hint warn" id="relNao"><b>O valor do clube é diferente:</b> lá '+brl(c.clube.la)+', aqui '+brl(c.clube.aqui)+'. Enquanto for diferente, a divisão de lá não é usada. Traga antes o arquivo de Ler tudo com os mesmos dias, ou leia o Relatório de novo.</div>';
+  const fc=c.clube?Number(c.clube.falta)||0:0;
+  if(c.usada&&fc>0.05) h+='<div class="hint warn" id="relMais"><b>Lá já entrou '+brl(fc)+' a mais do clube</b> do que o lançado aqui. O Relatório deste período usa o valor de lá. Para essas mensalidades aparecerem também em Clube, traga o arquivo de Ler tudo com os mesmos dias.</div>';
+  else if(c.clube&&c.clube.la!=null&&!c.clube.bate) h+='<div class="hint warn" id="relNao"><b>O valor do clube é diferente:</b> lá '+brl(c.clube.la)+', aqui '+brl(c.clube.aqui)+'. Enquanto for diferente, a divisão de lá não é usada. '+
+    (c.clube.aqui>c.clube.la?'Aqui há mais do que na hora da leitura: leia o Relatório de novo na extensão.':'Traga antes o arquivo de Ler tudo com os mesmos dias, ou leia o Relatório de novo.')+'</div>';
   else if(c.clube&&c.clube.la!=null&&!c.usada) h+='<div class="hint warn">A divisão de lá não está sendo usada. Veja em Configurações › Clube a opção "Parte de cada profissional".</div>';
   if((c.sem_cadastro||[]).length) h+='<div class="hint warn">Sem cadastro aqui: '+c.sem_cadastro.map(esc).join(', ')+'. O valor deles não entra.</div>';
   return h;
 }
 function relLigar(body){
-  const E=x=>$(x,body), R=TRZ.rel, fal=R.prev?(R.prev.antes.produtos||[]).filter(p=>p.falta):[];
+  const E=x=>$(x,body), R=TRZ.rel, fal=R.prev?(R.prev.antes.produtos||[]).filter(p=>p.ok):[];
   $$('[data-rp]',body).forEach(c=>c.onchange=()=>{ R.sel=$$('[data-rp]:checked',body).map(x=>fal[+x.dataset.rp].chave); relPrevia(); });
   if(E('#relDia')) E('#relDia').onchange=()=>{ const v=E('#relDia').value; if(trzDiaOk(v)&&v>=R.d.de&&v<=R.d.ate){ R.dia=v; } else E('#relDia').value=R.dia; };
   if(E('#relVer')) E('#relVer').onclick=()=>{ RL.de=R.d.de; RL.ate=R.d.ate; RL.clube=''; location.hash='#relatorio'; };

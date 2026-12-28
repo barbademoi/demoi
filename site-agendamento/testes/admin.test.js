@@ -2031,7 +2031,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
               avisos: [{ dia: TZ1, hora: '11:00', profissional: 'Davi', texto: 'linha que não reconheci: Fulano de Tal' }],
               agendamentos: [base.agendamentos[0], Object.assign({}, base.agendamentos[1], { id: 'TZ-5', profissional: 'Davi', hora: '09:00', ate: '09:45', cliente: 'Trazido Cinco' }), null],
               bloqueios: [] }) });
-            await page.waitForSelector('#trzK');
+            await page.waitForFunction(() => TRZ.prev && document.querySelector('#trzK') && document.querySelector('#trzFora'));   // a prévia deste arquivo, não a do passo anterior
             const p = await page.evaluate(() => ({ ag: TRZ.prev.ag, fora: TRZ.prev.fora }));
             if (p.ag.total !== 2 || p.ag.entram !== 1 || p.ag.ocupado !== 1 || p.fora.length !== 1) throw new Error('prévia: ' + JSON.stringify(p));
             const f = await page.textContent('#trzFora');

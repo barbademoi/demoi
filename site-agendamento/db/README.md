@@ -1842,6 +1842,28 @@ novembro) não mudaram.
   `rel_as_tirar`.
 - **Testes:** `teste_clube_por_plano.sql` (banco), `admin_relatorio.test.js` (painel) e `extensao_relatorio.test.js`.
 
+## `054_relatorio_lido_confere.sql`: o Relatório lido confere produto, clube e comissão
+
+**Ainda não instalada no banco real.**
+
+- **Produto com o preço no nome:** na tela Relatório de lá o produto vem como "Pomada (R$ 30,00)". A 053 comparava o nome
+  inteiro, não reconhecia o que já estava no painel e oferecia tudo de novo: as vendas entraram em dobro. Agora a comparação
+  é sem o preço, sem acento e sem pontuação (`ag_rel_as_limpo`, `ag_rel_as_chave`), o produto entra com o nome do cadastro,
+  e o que é lançado de um profissional nunca passa da diferença entre o total de produtos dele lá e aqui, nem que se peça.
+  Profissional com o mesmo total nos dois lados não aparece na lista (o resto é rateio de desconto).
+- **Comissão da venda lançada:** a que o profissional tem no Relatório de lá (`ag_rel_as_pct_prod`, só se der um percentual
+  inteiro); senão, a do produto ou a do cadastro.
+- **Lá entrou mais dinheiro do clube:** no período exato da leitura, com o valor do clube pelo dia do pagamento, vale o
+  valor de lá (coluna Casa, `ag_rel_as.casa`), e o Relatório diz quanto ainda não foi lançado aqui. Num período maior, ou se
+  aqui houver mais, continua valendo o que está lançado aqui.
+- **Total de comissão igual ao de lá:** nos meses fechados do relatório (`ag_imp_acerto`) e no período da leitura, quando os
+  serviços e os produtos do profissional são iguais aos de lá. A diferença aparece como "acerto" (`acerto_la`): lá, o plano
+  PAC e alguns serviços não pagam comissão. Com um serviço ou produto diferente, a comissão não é forçada.
+- **Conferência** (`rel_as_conferir`, só o dono): a leitura guarda as abas Total e Produtos, e o Relatório do mesmo período
+  mostra aqui × lá por profissional. Noutro período, oferece o que foi lido.
+- **Horas:** com a leitura em uso, as horas do clube são as de lá (as de cada profissional, da extensão 1.15.1 em diante).
+- **Testes:** `teste_relatorio_confere.sql`, com o nome de produto no formato de verdade, e `admin_relatorio.test.js`.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está

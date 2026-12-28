@@ -366,7 +366,7 @@ não bate com o de lá, mesmo com a tela de Relatório de lá fora do ar.
 A tela **Levar só os agendamentos futuros** passou a avisar que o arquivo dela não leva comandas finalizadas nem
 pagamentos: para o Relatório e o clube, o certo é o **Ler tudo**.
 
-## Ler o Relatório (1.15.0)
+## Ler o Relatório (1.15.0; a 1.15.1 lê também as horas de clube de cada profissional)
 
 Tela **Ler o Relatório (divisão do clube e produtos)**. Serve para o painel novo ficar com a mesma divisão do clube
 do Relatório de lá e para achar as vendas de produto feitas fora de comanda, que o **Ler tudo** não alcança.

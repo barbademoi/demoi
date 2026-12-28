@@ -36,10 +36,10 @@ const texto = (sel) => page.$eval(sel, (e) => e.textContent.replace(/\s+/g, ' ')
       select a, s.id, s.nome, s.duracao_min, 0, 'principal', true, 0 from ag_servicos s where s.nome = r.s and s.barbearia_id = '${B}';
     end loop; end $$`);
   const arquivo = (extra = {}) => ({ name: 'relatorio-agenda-servico-2016-05-01-a-2016-05-31.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
-    formato: 'demoi-relatorio-agenda-servico', versao: 1, extensao: '1.15.0', lido_em: '2026-12-27T13:05:00Z', de: '2016-05-01', ate: '2016-05-31', tem: { total: true, produtos: true, assinaturas: true },
+    formato: 'demoi-relatorio-agenda-servico', versao: 1, extensao: '1.15.1', lido_em: '2026-12-27T13:05:00Z', de: '2016-05-01', ate: '2016-05-31', tem: { total: true, produtos: true, assinaturas: true },
     total: [{ nome: 'Davi', servicos: '0.00', produtos: '57.00', clube: '200.00', comissoes: '111.40' }, { nome: 'Caíque', servicos: '0.00', produtos: '0.00', clube: '100.00', comissoes: '40.00' }],
-    partes: [{ nome: 'Davi', valor: '200.00', comissao: '100.00' }, { nome: 'Caíque', valor: '100.00', comissao: '40.00' }],
-    planos: [{ nome: 'Cabelo (ILIMITADO)', qtd: 2, minutos: 90 }], produtos: [{ nome: 'Davi', produto: 'Pomada Rel', qtd: 2, valor: '57.00' }], ...extra })) });
+    partes: [{ nome: 'Davi', valor: '200.00', comissao: '100.00', minutos: 90 }, { nome: 'Caíque', valor: '100.00', comissao: '40.00', minutos: 30 }], casa: { clube: '300.00' },
+    planos: [{ nome: 'Cabelo (ILIMITADO)', qtd: 2, minutos: 120 }], produtos: [{ nome: 'Davi', produto: 'Pomada Rel (R$ 30,00)', qtd: 2, valor: '57.00' }], ...extra })) });
 
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: +(process.env.DPR || 1) });
@@ -92,6 +92,33 @@ const texto = (sel) => page.$eval(sel, (e) => e.textContent.replace(/\s+/g, ' ')
     if (!/200,00/.test(d[0]) || !/100,00/.test(d[1]) || !/111,40/.test(d[2]) || !/100,00/.test(c[0]) || !/40,00/.test(c[1])) throw new Error(JSON.stringify({ d, c }));
     if (!/são as do Relatório lido no Agenda Serviço em 27\/12 às 10:05/.test(await texto('#rLido'))) throw new Error(await texto('#rLido'));
     await page.locator('#rLido').scrollIntoViewIfNeeded(); await page.screenshot({ path: OUT + 'rel-lido.png' });
+  });
+  await passo('Relatório: conferência com o de lá ("Tudo igual"), horas de lá e a casa antes das taxas', async () => {
+    await page.waitForSelector('#rConf'); const t = await texto('#rConf');
+    if (!/Conferência com o Agenda Serviço Tudo igual/.test(t) || /lá R\$/.test(t) || !/lido lá em 27\/12 às 10:05/.test(t) || !/DaviR\$ 0,00igualR\$ 57,00igualR\$ 200,00igualR\$ 111,40igual/.test(t)) throw new Error(t);
+    const h = await page.evaluate(() => [...document.querySelectorAll('#rC .kv')].slice(0, 2).map((x) => x.textContent.replace(/\s+/g, ' ')).join('|') + '|' + [...document.querySelectorAll('#rC table.tb tr')].filter((r) => r.cells.length >= 10).map((r) => r.cells[6].textContent.trim()).join(','));
+    if (!/atendidas2 h\|.*R\$ 150,00\|/.test(h) || !/,0,5,/.test(h) || !/,1,5,/.test(h)) throw new Error(h);
+    if (await page.$('#rAntes')) throw new Error('sem taxa no período não devia mostrar o valor antes das taxas');
+    await q("update ag_clube_receb set taxa_valor = 3, taxa_pct = 1 where descricao = 'rel' and valor = 210"); await relatorio();
+    if (!/antes das taxas: R\$ 205,60 \(é o que o Agenda Serviço mostra\)/.test(await texto('#rAntes'))) throw new Error(await texto('#rAntes'));
+    await q("update ag_clube_receb set taxa_valor = 0, taxa_pct = 0 where descricao = 'rel'");
+    await page.waitForSelector('#rConf'); await page.screenshot({ path: OUT + 'rel-conferencia.png', fullPage: true });
+  });
+  await passo('Relatório: atendimento finalizado depois da leitura aparece como diferença; período sem leitura não mostra o quadro', async () => {
+    await q(`insert into ag_vendas_produtos(barbearia_id, venda_ref, barbeiro_id, data, nome, qtd, preco_unit, total, valor_final, comissao_pct, comissao_valor) values ($1, gen_random_uuid(), $2, '2016-05-21', 'Cera Rel', 1, 25, 25, 25, 20, 5)`, [B, CAIQUE]);
+    await relatorio(); await page.waitForSelector('#rConf'); const t = await texto('#rConf');
+    if (!/1 diferença/.test(t) || !/CaiqueR\$ 0,00igualR\$ 25,00lá R\$ 0,00/.test(t) || !/Caique · Cera Rel: lá 0 \(R\$ 0,00\), aqui 1 \(R\$ 25,00\)/.test(await texto('#rConfP'))) throw new Error(t);
+    await q("delete from ag_vendas_produtos where nome = 'Cera Rel'");
+    await page.fill('#rAte', '2016-05-30'); await page.click('#rGo'); await page.waitForSelector('#rC #rHoras'); await page.waitForSelector('#rPerto');
+    if (await page.$('#rConf') || !/foi lido de 01\/05 a 31\/05/.test(await texto('#rPerto'))) throw new Error(await texto('#rPerto'));
+    await page.click('#rPertoB'); await page.waitForSelector('#rConf'); if ((await page.inputValue('#rAte')) !== '2016-05-31') throw new Error('não foi para o período lido');
+  });
+  await passo('Lá entrou mais dinheiro do clube: o Relatório usa o valor de lá e diz quanto falta lançar', async () => {
+    await q("update ag_config set clube_valor_por = 'pagamento'"); await q("update ag_clube_receb set valor = 150 where descricao = 'rel' and valor = 210"); await relatorio();
+    if (!/ainda não foram lançados aqui em Clube/.test(await texto('#rFalta')) || !/R\$ 60,00/.test(await texto('#rFalta'))) throw new Error(await texto('#rLido'));
+    const d = await linha('Davi'); if (!/200,00/.test(d[0]) || !/100,00/.test(d[1])) throw new Error(JSON.stringify(d));
+    await page.waitForSelector('#rConf #relMais'); if (!/Lá já entrou R\$ 60,00 a mais do clube/.test(await texto('#relMais')) || !/Tudo igual/.test(await texto('#rConf'))) throw new Error(await texto('#rConf'));
+    await q("update ag_clube_receb set valor = 210 where descricao = 'rel' and valor = 150");
   });
   await passo('Leitura velha: entrou mais uma mensalidade, o Relatório e a lista avisam; o arquivo antigo avisa que o valor é diferente', async () => {
     await q("insert into ag_clube_receb(barbearia_id, data, valor, forma_nome, descricao) values ($1, '2016-05-25', 60, 'Pix', 'rel2')", [B]);
