@@ -359,6 +359,13 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .agcli .btn{flex:0 0 auto}
 .agbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .agbt .btn{flex:1 1 auto}
+.vpo .grow{flex:1;min-width:0}
+.vpo .vpv{flex:0 0 auto;text-align:right;font-size:16px;font-weight:900;white-space:nowrap}
+.vpo .vpv small{display:block;font-size:11px;font-weight:600;color:var(--txt3)}
+.vpseg{display:flex;flex-wrap:nowrap}
+.vpseg button{flex:1;padding:11px 8px}
+.vpuso{margin-top:14px;padding:6px 14px 12px;border:1px solid var(--linha2);border-radius:16px;background:var(--surf3)}
+.vpuso>.chk:first-child{color:var(--txt);font-weight:800}
 .pgon{display:flex;align-items:center;gap:11px;margin:12px 0 4px;padding:12px 13px;border-radius:14px;background:#0E6B37;border:1px solid #2FBF6E;color:#fff}
 .pgon svg.i{flex:0 0 auto;width:22px;height:22px}
 .pgon .ct{flex:1;min-width:0}
@@ -1209,6 +1216,9 @@ const MOT={
   recorrencia:'Recorrência inválida.',
   forma_cobranca:'Forma de cobrança inválida.',
   valor_contrato:'Valor inválido. Use só números, como 79,90.',
+  venda_plano:'Escolha um plano ativo.',
+  venda_valor:'O valor precisa ser maior que zero. Plano de cortesia é em Clube › Novo assinante.',
+  venda_paga:'Este atendimento já foi pago e não pode passar para o plano. Desmarque "Usar o plano já neste atendimento".',
   qtd_cobrancas:'Quantidade de cobranças inválida (de 1 a 120).',
   dia_vencimento:'Dia de vencimento inválido (de 1 a 31).',
   desde:'Data da primeira cobrança inválida (no máximo 1 ano para frente).',
@@ -2245,7 +2255,9 @@ function abrirAg(a){
   }
   const bts=(aberta?'<button class="btn sec" data-a="srv">'+ico('plus')+'Adicionar ou trocar serviço</button>':'')+
     (ob||a.imp?'':'<button class="btn ghost" data-a="obs">'+ico('nota')+'Adicionar observação</button>')+
-    (aberta?'<button class="btn sec" data-a="link" hidden>'+ico('link')+'Link de pagamento</button>':'');
+    (aberta?'<button class="btn sec" data-a="link" hidden>'+ico('link')+'Link de pagamento</button>':'')+
+    // 058: vender o plano aqui mesmo (aparece quando o cliente não tem plano)
+    (!a.imp&&(aberta||a.status==='concluido')?'<button class="btn sec" data-a="vpl"'+(dig(a.cliente_telefone)?' hidden':'')+'>'+ico('star')+'Vender assinatura</button>':'');
   if(bts) h+='<div class="agbt">'+bts+'</div>';
   if(!a.imp&&dig(a.cliente_telefone)){   // cliente sem telefone: sem botões de WhatsApp
     h+='<h4>WhatsApp</h4>'+waBotoes(a.cliente_telefone,varsAg(a),['confirmacao','lembrete','falta','pos'].concat(a.is_clube?['clube']:[]));
@@ -2259,7 +2271,8 @@ function abrirAg(a){
   else h+='<button class="btn sec w" data-a="reat">Voltar para agendado</button>';
   h+='</div>';
   const m=modal('Agendamento',h);
-  if(a.cliente_chave&&!a.imp&&dig(a.cliente_telefone)) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok){ el.innerHTML=tagsCli(r.contagem); planoAg(a,m,r.plano); } }).catch(()=>{});
+  if(a.cliente_chave&&!a.imp&&dig(a.cliente_telefone)) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok){ el.innerHTML=tagsCli(r.contagem); planoAg(a,m,r.plano); }
+    const v=$('[data-a="vpl"]',m.el); if(v&&r&&(r.ok?!r.plano:r.motivo==='nao_encontrado')&&!cobPend(a)) v.hidden=false; }).catch(()=>{});
   const waCarregar=()=>adm('wa_ag',{id:a.id}).then(r=>{ const el=$('#agWa',m.el); if(!el||!r||!r.ok) return;
     const podeX=pode('agendar')||pode('remarcar')||pode('finalizar')||pode('config');
     el.innerHTML=waAgHTML(r,podeX);
@@ -2274,7 +2287,7 @@ function abrirAg(a){
   if(!a.imp) waCarregar();
   // equipe: some o botão do que o acesso não permite (o servidor também confere)
   const ed=pode('agendar')||pode('finalizar');
-  const PA={cli:ed,srv:ed,tempo:ed,obs:ed,link:ed,baixa:pode('clube'),cob:pode('clube'),fin:pode('finalizar'),desf:pode('finalizar'),
+  const PA={cli:ed,srv:ed,tempo:ed,obs:ed,link:ed,baixa:pode('clube'),cob:pode('clube'),vpl:podeVenderPlano(),fin:pode('finalizar'),desf:pode('finalizar'),
     rem:pode('remarcar'),falta:pode('remarcar'),canc:pode('remarcar'),reat:pode('remarcar'),
     rcob:pode('finalizar')||pode('caixa'),rbx:pode('finalizar')||pode('caixa'),canccred:pode('remarcar')&&pode('finalizar')};
   Object.keys(PA).forEach(k=>{ if(!PA[k]) $$('[data-a="'+k+'"]',m.el).forEach(el=>el.remove()); });
@@ -2284,6 +2297,7 @@ function abrirAg(a){
   act('srv',()=>editarServAg(a,m));
   act('tempo',()=>editarTempoAg(a,m));
   act('obs',()=>editarObsAg(a,m));
+  act('vpl',()=>venderPlanoAg(a,m));
   const bLk=$('[data-a="link"]',m.el);
   if(bLk&&r2(valorServ(a)-pagOnline(a))>=1) pagStatus().then(s=>{ if(s&&s.ativo&&bLk.isConnected) bLk.hidden=false; });
   act('link',()=>abrirLinkPag({tipo:'agendamento',agendamento_id:a.id},{nome:a.cliente_nome,telefone:a.cliente_telefone}));
@@ -2517,6 +2531,97 @@ async function receberMensAg(a,mAg,btn,p){
     {chave:s.chave||ch,nome:s.nome,telefone:s.telefone,plano:s.plano,assinante_status:s.status,tipo:'mensalidade',competencia:x.competencia,
      vencimento:x.vencimento,valor:x.valor,status:x.status,cobranca:s.cobranca,dia:s.dia_vencimento,recorrencia:s.recorrencia};
   abrirCobranca(c,()=>reabrirAg(a.id,mAg));
+}
+/* 058: vender assinatura pela comanda (contrato, primeira mensalidade, quem vendeu e o atendimento já no plano, tudo de uma vez) */
+const podeVenderPlano=()=>pode('clube')||pode('vender_plano');
+function venderPlanoAg(a,mAg){
+  const planos=D.planos.filter(p=>p.ativo&&Number(p.preco)>0);
+  if(!planos.length){ toast(pode('clube')?'Cadastre um plano antes, em Clube › Planos.':'Nenhum plano cadastrado. Fale com o dono.','er'); return; }
+  const b=barb(a.barbeiro_id), gere=pode('clube'), formas=D.formas.filter(f=>f.ativo), aberta=a.status==='confirmado';
+  // o que cada serviço cobre, pelo nome: serve só para já vir marcado (a pessoa confere e muda)
+  const cobre=n=>{ const t=String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), s=[];
+    if(/cabelo|corte|careca/.test(t)) s.push('c'); if(/barba/.test(t)) s.push('b'); if(/sobrancelha/.test(t)) s.push('s'); if(/ozonio/.test(t)) s.push('o'); return s; };
+  const cabe=(x,y)=>x.length>0&&x.every(k=>y.includes(k));
+  const doPlano=p=>D.servicos.filter(s=>s.is_clube&&s.ativo&&(!(p.servicos||[]).length||p.servicos.includes(s.id))&&sFaz(b,s));
+  const avulsos=(a.servicos||[]).map((s,i)=>Object.assign({i},s)).filter(s=>!s.is_clube&&s.servico_id&&!(serv(s.servico_id)||{}).is_adicional);
+  const quer=[...new Set(avulsos.flatMap(s=>cobre(s.nome)))].filter(k=>k==='c'||k==='b');
+  const igual=p=>doPlano(p).find(s=>{ const c=cobre(s.nome); return quer.length&&c.length===quer.length&&cabe(quer,c); });
+  // atendimento finalizado, já no clube ou com pagamento online/crédito: só vende, não troca os serviços
+  const jaPago=pagOnline(a)>0||Number(a.credito_usado)>0, podeUsar=aberta&&!jaPago&&!(a.servicos||[]).some(s=>s.is_clube);
+  const meu=D.eu&&D.eu.barbeiro_id, todos=gere||pode('agenda_todos');
+  const W={pl:null,nome:a.cliente_nome||'',tel:mask(a.cliente_telefone||''),valor:null,vend:todos?a.barbeiro_id:(meu||''),rec:'agora',
+    forma:(formas.find(f=>/pix/i.test(f.nome)&&!/infinitepay/i.test(f.nome))||formas[0]||{}).id||'',cob:localStorage.getItem('demoi_vp_cob')||'',dia:pd(hojeSP()).getDate(),usa:podeUsar,cs:null,sai:new Set(),link:false};
+  const escolher=p=>{ W.pl=p; W.valor=null; const op=doPlano(p), s=igual(p)||op.find(x=>avulsos.some(v=>cabe(cobre(v.nome),cobre(x.nome))))||op[0]; W.cs=s?s.id:null; sair(); };
+  const sair=()=>{ const s=serv(W.cs), c=s?cobre(s.nome):[]; W.sai=new Set(avulsos.filter(v=>cabe(cobre(v.nome),c)).map(v=>v.i)); };
+  escolher(planos.filter(igual).sort((x,y)=>doPlano(x).length-doPlano(y).length)[0]||planos[0]);
+  const m=modal('Vender assinatura','<p class="muted" style="margin:2px 0 10px">'+esc(a.cliente_nome)+' · '+DOWS[dowOf(a.data)]+' '+ddmm(a.data)+' às '+a.inicio+' · '+esc(bnome(b))+'</p><div id="vpB"></div>');
+  const E=s=>$(s,m.el), valor=()=>W.valor!=null?W.valor:Number(W.pl.preco);
+  const seg=(id,ops,v)=>'<div class="seg vpseg" id="'+id+'">'+ops.map(([k,t])=>'<button data-v="'+k+'"'+(k===v?' class="on"':'')+'>'+t+'</button>').join('')+'</div>';
+  // o que fica na comanda e quanto custa agora que ele é membro
+  const ficam=()=>(a.servicos||[]).filter((s,i)=>!W.sai.has(i)&&s.servico_id);
+  const totDepois=()=>r2(ficam().reduce((t,s)=>{ const x=serv(s.servico_id), p=Number(s.preco||0); return t+(s.is_clube?0:x?Math.min(p,sPrecoP(b,x,true,a.data,a.inicio)):p); },0));
+  function pinta(){
+    const op=doPlano(W.pl), usa=podeUsar&&op.length>0, vAg=r2((a.servicos||[]).reduce((t,s)=>t+(s.is_clube?0:Number(s.preco||0)),0));
+    E('#vpB').innerHTML='<div id="vpPl">'+planos.map((p,i)=>'<button class="opc vpo'+(p===W.pl?' on':'')+'" data-p="'+i+'" aria-pressed="'+(p===W.pl)+'"><span class="tic k-red">'+ico(p===W.pl?'check':'star')+'</span><div class="grow"><div class="t1">'+esc(p.nome)+'</div><div class="t2">'+
+        ((p.servicos||[]).length?(p.servicos||[]).map(id=>(serv(id)||{}).nome||'').filter(Boolean).map(esc).join(' · '):'Todos os serviços do clube')+'</div></div><b class="vpv">'+brl(p.preco)+'<small>por mês</small></b></button>').join('')+'</div>'+
+      '<div class="row2"><div><label class="lbl" for="vpN">Nome e sobrenome</label><input class="inp" id="vpN" maxlength="120" autocomplete="off" value="'+esc(W.nome)+'"></div>'+
+        '<div><label class="lbl" for="vpT">WhatsApp</label><input class="inp" id="vpT" type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999" value="'+esc(W.tel)+'"></div></div>'+
+      '<div class="row2">'+(gere?'<div><label class="lbl" for="vpV">Valor por mês (R$)</label><input class="inp" id="vpV" inputmode="decimal" value="'+vbr(r2(valor()).toFixed(2))+'"></div>':'')+
+        '<div><label class="lbl" for="vpQ">Quem vendeu</label><select class="inp" id="vpQ">'+(todos?vdOpc(W.vend):'<option value="">Ninguém (ou não sei)</option>'+(meu?'<option value="'+meu+'"'+(W.vend===meu?' selected':'')+'>'+esc(bnome(barb(meu)))+'</option>':''))+'</select></div></div>'+
+      '<label class="lbl">Primeira mensalidade</label>'+seg('vpR',[['agora','Recebi agora'],['depois','Paga depois']].concat(W.link?[['link','Mandar link']]:[]),W.rec)+
+      (W.rec==='agora'?'<select class="inp" id="vpF" style="margin-top:8px" aria-label="Forma de pagamento">'+formas.map(f=>'<option value="'+f.id+'"'+(f.id===W.forma?' selected':'')+'>'+esc(f.nome)+(Number(f.taxa_pct)>0?' ('+vbr(f.taxa_pct)+'%)':'')+'</option>').join('')+'</select><div class="hint" id="vpTx" hidden></div>'
+        :'<div class="hint">'+(W.rec==='link'?'Depois de vender, o painel gera o link (Pix ou cartão). Quando cair, a baixa é automática.':'Fica em aberto, com vencimento hoje, até você receber.')+'</div>')+
+      '<label class="lbl">Próximos meses</label>'+seg('vpC',[['agenda_servico','Pelo Agenda Serviço'],['manual','Recebo aqui']],W.cob)+
+      '<div class="hint">'+(W.cob==='agenda_servico'?'Cadastre o plano lá também: é o Agenda Serviço que vai cobrar.':W.cob==='manual'?'O painel avisa quando vencer, e você dá baixa.':'Escolha quem cobra as próximas mensalidades.')+'</div>'+
+      '<label class="lbl" for="vpD">Vence todo dia</label><input class="inp" id="vpD" type="number" inputmode="numeric" min="1" max="31" value="'+(W.dia||'')+'" style="max-width:120px">'+
+      (usa?'<div class="vpuso"><label class="chk"><input type="checkbox" id="vpU"'+(W.usa?' checked':'')+'> Usar o plano já neste atendimento</label>'+
+          (W.usa?'<label class="lbl" for="vpS">Entra pelo plano</label><select class="inp" id="vpS">'+op.map(s=>'<option value="'+s.id+'"'+(s.id===W.cs?' selected':'')+'>'+esc(s.nome)+'</option>').join('')+'</select>'+
+            (avulsos.length?'<label class="lbl">Sai da comanda</label>'+avulsos.map(s=>'<label class="chk"><input type="checkbox" data-sai="'+s.i+'"'+(W.sai.has(s.i)?' checked':'')+'> '+esc(s.nome)+' · '+brl(s.preco)+'</label>').join(''):'')+
+            '<div class="kv"><span>Total da comanda</span><span id="vpTo"></span></div><div class="hint warn" id="vpAv" hidden>Nada sai da comanda: confira se o serviço não ficou em dobro.</div>'+
+            (a.origem==='agenda_servico'?'<div class="hint">Este horário veio do Agenda Serviço: troque o serviço lá também, porque a próxima importação copia o que estiver lá.</div>':''):'')+'</div>'
+        :'<div class="hint" style="margin-top:12px">'+(!aberta?'Este atendimento já foi finalizado e não muda. O plano vale do próximo horário em diante.':jaPago?'Este atendimento já foi pago e não muda. O plano vale do próximo horário em diante.':(a.servicos||[]).some(s=>s.is_clube)?'Este horário já está com serviço do clube.':'Este profissional não faz os serviços deste plano.')+'</div>')+
+      '<div class="err" id="vpE"></div><div class="acts"><button class="btn grn w" id="vpOk"></button></div>';
+    const conta=()=>{ const v=valor(), f=formas.find(x=>x.id===W.forma), tx=f?Number(f.taxa_pct)||0:0, el=E('#vpTx');
+      E('#vpOk').innerHTML=ico('check')+(W.rec==='agora'?'Vender e receber ':'Vender por ')+brl(v);
+      if(el){ el.hidden=!(tx>0&&v>0); el.textContent='Taxa dessa forma: '+vbr(tx)+'% = '+brl(r2(v*tx/100))+'.'; }
+      if(E('#vpTo')){ const d=totDepois(); E('#vpTo').textContent=d===vAg?brl(d):brl(vAg)+' → '+brl(d); E('#vpAv').hidden=!avulsos.length||W.sai.size>0; } };
+    $$('[data-p]',m.el).forEach(x=>x.onclick=()=>{ escolher(planos[+x.dataset.p]); pinta(); });
+    E('#vpN').oninput=e=>{ W.nome=e.target.value; }; E('#vpT').oninput=e=>{ e.target.value=mask(e.target.value); W.tel=e.target.value; };
+    if(E('#vpV')) E('#vpV').oninput=e=>{ const v=numIn(e.target.value); W.valor=v==null?0:v; conta(); };
+    E('#vpQ').onchange=e=>{ W.vend=e.target.value; }; E('#vpD').oninput=e=>{ W.dia=+e.target.value||null; };
+    $$('#vpR [data-v]',m.el).forEach(x=>x.onclick=()=>{ W.rec=x.dataset.v; if(W.rec==='link') W.cob='manual'; pinta(); });   // o link é do painel: quem cobra é a barbearia
+    $$('#vpC [data-v]',m.el).forEach(x=>x.onclick=()=>{ W.cob=x.dataset.v; if(W.cob!=='manual'&&W.rec==='link') W.rec='depois'; pinta(); });
+    if(E('#vpF')) E('#vpF').onchange=e=>{ W.forma=e.target.value; conta(); };
+    if(E('#vpU')) E('#vpU').onchange=e=>{ W.usa=e.target.checked; pinta(); };
+    if(E('#vpS')) E('#vpS').onchange=e=>{ W.cs=e.target.value; sair(); pinta(); };
+    $$('[data-sai]',m.el).forEach(x=>x.onchange=()=>{ const i=+x.dataset.sai; x.checked?W.sai.add(i):W.sai.delete(i); conta(); });
+    E('#vpOk').onclick=()=>vender(usa&&W.usa); conta();
+  }
+  const vender=async(usar,extra)=>{
+    const er=t=>{ E('#vpE').textContent=t; E('#vpE').scrollIntoView({block:'nearest'}); }; er('');
+    const nome=W.nome.replace(/\s+/g,' ').trim(), d=dig(W.tel).replace(/^55(?=\d{10,11}$)/,'');
+    if(nome.length<2){ er(MOT.nome); return; }
+    if(d.length<10||d.length>11){ er(MOT.telefone_invalido); return; }
+    if(!(valor()>0)){ er(MOT.venda_valor); return; }
+    if(!W.cob){ er('Escolha quem cobra os próximos meses.'); return; }
+    if(!W.dia||W.dia<1||W.dia>31||W.dia%1){ er(MOT.dia_vencimento); return; }
+    const dados=Object.assign({id:a.id,plano_id:W.pl.id,nome,telefone:W.tel,valor:r2(valor()).toFixed(2),vendedor_id:W.vend||null,cobranca:W.cob,dia_vencimento:W.dia,
+      recebeu:W.rec==='agora',forma_id:W.rec==='agora'?W.forma:null},usar?{servicos:ficam().map(s=>s.servico_id).concat([W.cs])}:{},extra||{});
+    const bt=E('#vpOk'); ocupado(bt,true,'Vendendo…'); const r=await adm('comanda_vender_plano',dados); ocupado(bt,false);
+    if(r.ok){
+      try{ localStorage.setItem('demoi_vp_cob',W.cob); }catch(_){}
+      toast('Assinatura vendida: '+r.plano+(r.recebido!=null?', '+brl(r.recebido)+' recebido ('+r.forma+').':', '+brl(r.valor)+' em aberto.')+(r.encaixe&&!a.encaixe?' O horário ficou como encaixe.':''),'ok');
+      m.fechar(); await reabrirAg(a.id,mAg);
+      if(W.rec==='link') abrirLinkPag({tipo:'cobranca',competencia:r.competencia,chave:r.chave},{nome,telefone:W.tel});
+      return;
+    }
+    const lib=await mesmoAssim(r,dados);
+    if(lib) return vender(usar,Object.assign({},extra,lib));
+    if(lib===null) er(r.motivo==='telefone_existe'?'Esse telefone já tem um contrato no clube.':msg(r));
+  };
+  pinta();
+  if(gere&&planos.some(p=>Number(p.preco)>=1)) pagStatus().then(s=>{ if(!s||!s.ativo||!m.el.isConnected) return; W.link=true;
+    const f=document.activeElement; if(!(f&&f.tagName==='INPUT'&&m.el.contains(f))) pinta(); });   // digitando: aparece na próxima troca, sem perder o foco
 }
 // "Dar baixa" no aviso vermelho da comanda: abre a cobrança em aberto (a mais antiga até o dia do horário)
 async function darBaixaAg(a,mAg,btn){
@@ -6859,6 +6964,7 @@ const PERMS=[
   ['faturamento','Ver o próprio faturamento e a comissão',''],
   ['clientes','Clientes (lista, telefone e histórico)',''],
   ['fila','Fila de espera',''],
+  ['vender_plano','Vender assinatura pela comanda','Só nas comandas dele, pelo preço do plano. Quem tem o Clube já pode vender.'],
   ['clube','Clube (assinantes e cobranças)',''],
   ['caixa','Caixa e vendas',''],
   ['relatorios','Relatório da barbearia (todos os números)',''],

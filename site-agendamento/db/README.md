@@ -1931,6 +1931,16 @@ minuto e só trabalha a cada 10 minutos ou quando o dono toca em "Atualizar agor
 - Só com "Horas do clube" no tempo padrão, "Parte de cada profissional" pelo relatório e divisão por plano (Configurações › Clube).
 - Testes: `teste_horas_iguais.sql`, `extensao_relatorio.test.js` e `admin_relatorio.test.js`.
 
+## 058: vender assinatura pela comanda (`058_vender_assinatura_na_comanda.sql`)
+- **Ação `comanda_vender_plano`** (uma transação só): cria o contrato (começa hoje), registra a primeira mensalidade se já foi recebida (com a taxa da
+  forma, como em 046), anota quem vendeu (`ag_plano_vendas`, vira ponto no BarberMeta) e, se pedido, troca os serviços da comanda pelos do plano
+  (pelas regras de `ag_x_comanda_salvar`). Se qualquer parte é recusada, nada fica.
+- O número do contrato vai para a comanda aberta. O que continua cobrado nela ganha o desconto de membro (nunca sobe o preço).
+- Comanda finalizada: vende sem mexer nela. Comanda com pagamento online ou crédito separado: vende, mas não troca os serviços.
+- Contrato encerrado que ainda estava na lista sai dela, e a venda é um contrato novo. Contrato ativo, pausado ou telefone de outro plano: recusa.
+- **Acesso `vender_plano`** (nasce desligado): vende só nas comandas que a pessoa vê, pelo preço do plano e em nome dela. Quem tem o Clube pode mudar o valor.
+- Testes: `teste_vender_na_comanda.sql` e `admin_vender.test.js`.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está
