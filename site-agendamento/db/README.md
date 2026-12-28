@@ -1871,7 +1871,10 @@ comissão de cada profissional ficaram iguais aos do Relatório de lá, e a comi
 
 ## `055_igual_ao_agenda_servico.sql`: "Deixar igual ao Agenda Serviço"
 
-**Pronta e testada; ainda não instalada no banco real** (28/12/2026): espera a aprovação do dono.
+**Instalada no banco real em 28/12/2026**, com a aprovação do dono, e painel publicado no mesmo dia
+(`dpl_2K9NrHFXSJeiJRJRB4V1CwJfWttA`, 10/10 arquivos iguais). O banco ficou idêntico ao ensaio e o site continua podendo
+chamar as mesmas 46 funções. No mesmo dia, também com aprovação, um acerto "tudo ou nada" tirou os horários que só
+existiam no painel e colocou o que faltava, por uma importação pequena que volta com "Desfazer".
 
 Enquanto os dois sistemas andam juntos, o que vale é o que está lá. Na tela Trazer do Agenda Serviço, o arquivo
 completo ganha a caixa **O que está lá vale, mesmo se aqui foi marcado, alterado ou finalizado à mão** (vem ligada; a
