@@ -69,8 +69,13 @@ Este é o ponto central e o mais importante pro sistema novo.
   `.produtoNameProduto` ("2 (R$ 30,00)"), `#produtoFaturamentoB` e `#produtoTotalC`; Assinaturas tem
   `.assinaturaNameAssinatura#<plano>` ("12 (7h15min)"), `#assinaturaFaturamentoB` e `#assinaturaTotalC`. Os rótulos
   das linhas ficam fora da tabela, na mesma ordem. O período está em `#data_inicio` e `#data_fim`.
-- O sistema novo (até a migração 052) divide tudo num bolo só, então o total bate, mas a parte de cada
-  barbeiro não. Nos meses fechados que vieram do relatório, a 050 usa a parte pronta do relatório.
+- **Produto no Relatório de lá vem com o preço no nome** ("Pomada (R$ 30,00)"). Comparar sem o preço (054): a 053 comparava
+  o nome inteiro e lançou de novo o que já existia.
+- **Serviço sem nome** (apagado do cadastro de lá) entra no faturamento, mas não paga comissão. A comissão de produto é
+  20% para todos, inclusive o dono. Por isso o total de comissão dos meses fechados vem do relatório (054).
+- **"Casa" de lá não desconta as taxas de cartão**; o painel novo desconta e mostra também o valor antes das taxas.
+- O sistema novo dividia tudo num bolo só até a migração 052: o total batia, mas a parte de cada
+  barbeiro não. A 053 divide por plano. Nos meses fechados que vieram do relatório, a 050 usa a parte pronta do relatório.
 - Na conta de um bolo só, ele seria convertido num **valor por hora**:
   `valor_hora = total recebido do clube ÷ horas de clube atendidas`.
   (No período que observamos deu ~R$ 57/hora — mas o número muda a cada período.)

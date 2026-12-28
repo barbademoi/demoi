@@ -1844,7 +1844,11 @@ novembro) não mudaram.
 
 ## `054_relatorio_lido_confere.sql`: o Relatório lido confere produto, clube e comissão
 
-**Ainda não instalada no banco real.**
+**Instalada no banco real em 28/12/2026**, com a aprovação do dono, e painel publicado no mesmo dia
+(`dpl_7c2xdCgFkpf4MyqzczozdYDGYtP7`, 10/10 arquivos iguais). O banco ficou idêntico ao ensaio e o site continua podendo
+chamar as mesmas 46 funções. No mesmo dia, também com aprovação, um acerto de dados "tudo ou nada" tirou as vendas em
+dobro, lançou as que faltavam, acertou três comandas e deixou o plano PAC sem comissão: serviços, produtos, clube e
+comissão de cada profissional ficaram iguais aos do Relatório de lá, e a comissão dos meses fechados também.
 
 - **Produto com o preço no nome:** na tela Relatório de lá o produto vem como "Pomada (R$ 30,00)". A 053 comparava o nome
   inteiro, não reconhecia o que já estava no painel e oferecia tudo de novo: as vendas entraram em dobro. Agora a comparação
