@@ -1816,7 +1816,10 @@ Site (`dpl_2ehXRLTDvBbxfYbxxwaYoFBYupKh`, 22/22 arquivos iguais) e painel
 
 ## `053_clube_por_plano_e_relatorio_lido.sql`: clube por plano e Relatório lido no Agenda Serviço
 
-**Ainda não instalada no banco real** (espera a aprovação do dono).
+**Instalada no banco real em 27/12/2026** (28/12 em UTC), com a aprovação do dono, e painel publicado no mesmo dia
+(`dpl_C39EtE24rJ9ba89yrqmHBBB8cKU5`, 10/10 arquivos iguais). O banco ficou idêntico ao ensaio, o site continua podendo
+chamar as mesmas 46 funções, a opção "um valor-hora só" dá o número de antes e os meses do relatório (setembro a
+novembro) não mudaram.
 
 - **Divisão por plano** (`ag_config.clube_divisao`: `plano`, o padrão, ou `unico`): cada plano divide o próprio
   dinheiro pelas próprias horas (`ag_clube_divisao`). O plano da mensalidade fica em `ag_clube_receb.plano_id`
