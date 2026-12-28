@@ -8,5 +8,10 @@
       "path": "/api/cron/atribuir-brinde-minimo",
       "schedule": "0 9 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "claude/sharp-archimedes-t9mman": false
+    }
+  }
 }

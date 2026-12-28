@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "claude/sharp-archimedes-t9mman": false
+    }
+  }
+}
