@@ -1930,7 +1930,8 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const mais = n => { const d = new Date(DIA + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
         const TZ1 = mais(28), TZ2 = mais(29), TZFONES = ['35999990509', '35999990510', '35999990511', '35999990512'];
         // as escolhas de profissional e serviço ficam guardadas no aparelho: cada passo começa sem elas (há um passo só para isso)
-        const semEscolhas = () => page.evaluate(() => localStorage.removeItem('demoi_trz_mapas'));
+        // "Deixar igual ao Agenda Serviço" (055) tem teste próprio (admin_igual.test.js): aqui fica desligado
+        const semEscolhas = () => page.evaluate(() => { localStorage.removeItem('demoi_trz_mapas'); localStorage.setItem('demoi_trz_igual', '0'); });
         const arquivo = (extra = {}) => Buffer.from(JSON.stringify(Object.assign({
           formato: 'demoi-agendamentos-futuros', versao: 1, gerado_em: new Date().toISOString(), de: TZ1, ate: TZ2, completo: true,
           resumo: { dias: 2, dias_com_agenda: 2, dias_fechados: 0, dias_nao_lidos: [], agendamentos: 4, bloqueios: 1, servicos_nao_lidos: 0, profissionais: ['Davi', 'Caique', 'Barbeiro De Lá'] },

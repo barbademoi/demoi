@@ -1868,6 +1868,36 @@ comissão de cada profissional ficaram iguais aos do Relatório de lá, e a comi
 - **Horas:** com a leitura em uso, as horas do clube são as de lá (as de cada profissional, da extensão 1.15.1 em diante).
 - **Testes:** `teste_relatorio_confere.sql`, com o nome de produto no formato de verdade, e `admin_relatorio.test.js`.
 
+
+## `055_igual_ao_agenda_servico.sql`: "Deixar igual ao Agenda Serviço"
+
+**Pronta e testada; ainda não instalada no banco real** (28/12/2026): espera a aprovação do dono.
+
+Enquanto os dois sistemas andam juntos, o que vale é o que está lá. Na tela Trazer do Agenda Serviço, o arquivo
+completo ganha a caixa **O que está lá vale, mesmo se aqui foi marcado, alterado ou finalizado à mão** (vem ligada; a
+escolha fica guardada no aparelho). O painel manda `espelho: true`, `gerado_em` e, em "sumidos", `horarios` (dia, hora,
+profissional e cliente de tudo o que está no arquivo).
+
+| No painel | Lá | O que acontece |
+|---|---|---|
+| marcado à mão, mesma hora e cliente, mesmos serviços | marcado | fica o daqui, ligado ao número de lá (`as_id`) |
+| marcado à mão, mesma hora, outros serviços ou outro cliente | marcado | dá lugar ao de lá |
+| marcado à mão | nada nessa hora com o profissional | sai da agenda |
+| veio de lá e foi alterado aqui | outro dia, hora ou serviço | fica como lá |
+| em aberto, desmarcado ou finalizado diferente | finalizado | fica a comanda de lá |
+| (não está) | de hoje, já passou, em aberto | entra em aberto |
+
+- **Nunca muda sozinho, só aparece na lista** (`ag_as_livre`): mexido aqui depois da leitura do arquivo, marcado pelo
+  site, com pagamento online, crédito, brinde ou valor a receber. Também só aparecem: a comanda finalizada que só
+  existe aqui (tem valor no Caixa) e o horário de lá que foi desmarcado aqui.
+- **Volta com "Desfazer":** o que sai é guardado inteiro em `ag_as_tirados` (fechada, RLS sem política) e volta com
+  os serviços, produtos e pagamentos, se o lugar continuar livre.
+- A prévia recebe `vao_sair` (o que a parte "sumidos" vai tirar) para já contar o lugar como livre.
+- Sem a opção, sem a hora da leitura ou no arquivo só de horários futuros, tudo funciona como antes.
+- Nenhuma mensagem sai na importação. No "Desfazer", o lembrete que estava na fila volta junto com o horário.
+
+Testes: `teste_igual_la.sql` (banco) e `admin_igual.test.js` (painel).
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está

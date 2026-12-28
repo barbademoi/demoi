@@ -216,3 +216,9 @@ Regras que valem pro sistema novo, confirmadas pelo Carlos:
   guardados no histórico do Git, caso um dia queira retomar.
 - É protótipo de interface, não de integração. A ligação real com a agenda e o
   BarberMeta (Supabase) vem depois, em módulo separado.
+
+## Serviços de um horário em aberto
+
+A linha da agenda só diz "2 serviços". Ao abrir um horário em aberto, a tela pede `getComanda.ajax.php` (POST
+`id_agendamento` e `data`) e recebe `data[0]` com `nome_cliente`, `telefone`, `horario_inicio`, `horario_fim` e
+`comanda[]` (`nome`, `valor`, `tipo`). A extensão (1.16.0) usa a mesma leitura, sem abrir nada na tela.

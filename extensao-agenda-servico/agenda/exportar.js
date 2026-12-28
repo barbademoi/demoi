@@ -110,9 +110,9 @@
             if (completo) comandas.push({ ...base(), lida: false })
             return
           }
-          if (passou) { if (completo) naoFinalizados.push(base()); return }
           const texto = semHifen(h.servico)
           const varios = !texto || RX_VARIOS.test(texto)
+          if (passou) { if (completo) naoFinalizados.push({ ...base(), servicos: varios ? [] : [texto] }); return }
           agendamentos.push({
             id: h.idAgendamento ? String(h.idAgendamento) : null,
             dia: leitura.dia, hora: h.hora, ate: prox ? prox.hora : null,
@@ -558,7 +558,7 @@
       }
 
       // 2ª passada: os serviços de quem tem mais de um
-      const pendentes = agendamentos.filter((a) => !a.servicos.length)
+      const pendentes = agendamentos.concat(naoFinalizados.filter((a) => a.dia === agora.dia)).filter((a) => !a.servicos.length)
       if (pendentes.length && (!opts || opts.lerServicos !== false)) {
         const nomes = [...catalogo]
         let feitos = 0

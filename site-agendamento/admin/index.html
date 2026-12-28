@@ -5945,7 +5945,7 @@ function receberBaixa(it,depois){
    A prévia é a importação de verdade, desfeita no banco: o que ela mostra é o que entra.
    Trazer não manda confirmação nem aviso para ninguém, e dá para desfazer.
    ===================================================================== */
-const TRZ={arq:null,prev:null,erro:'',mp:{},ms:{},bl:true,sum:true,enc:false,atu:false,sujo:false,lotes:null,seq:0,rod:null,fim:null,pend:null,_p:[],_s:[]};
+const TRZ={arq:null,prev:null,erro:'',mp:{},ms:{},bl:true,sum:true,esp:true,enc:false,atu:false,sujo:false,lotes:null,seq:0,rod:null,fim:null,pend:null,_p:[],_s:[]};
 const TRZ_MAX=100;   // itens por parte, em dias inteiros: cada chamada fica bem abaixo do limite de tempo do servidor
 const trzAg=x=>({id:x.id==null?null:String(x.id),dia:x.dia,hora:x.hora,ate:x.ate||null,profissional:x.profissional,cliente:x.cliente,telefone:x.telefone||'',
   servicos:Array.isArray(x.servicos)?x.servicos:[],servico_texto:x.servico_texto||''});
@@ -5955,7 +5955,11 @@ const trzQuando=x=>{ try{ const d=new Date(x); if(isNaN(d)) return ''; return d.
   d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}); }catch(e){ return ''; } };
 const trzVelho=x=>{ const t=Date.parse(x); return !isNaN(t)&&Date.now()-t>26*3600*1000; };
 const trzDiaOk=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''));
-const trzZero=()=>({ag:{},bl:{},por_dia:{},profissionais:{},servicos:{},problemas:[],fora:[]});
+const trzZero=()=>({ag:{},bl:{},por_dia:{},profissionais:{},servicos:{},problemas:[],fora:[],trocas:[]});
+// 055: "Deixar igual ao Agenda Serviço" (só no arquivo completo, que diz a hora em que foi lido)
+// a escolha do dono fica guardada neste aparelho; sem escolha, vem ligada
+function trzEspLer(){ try{ return localStorage.getItem('demoi_trz_igual')!=='0'; }catch(e){ return true; } }
+const trzEsp=()=>!!(TRZ.esp&&TRZ.arq&&TRZ.arq.tudo&&TRZ.arq.gerado);
 const TRZ_DIA=150;   // um dia inteiro vai numa chamada só até este tamanho (150 itens levam bem menos de 1 segundo no banco)
 // divide o arquivo em partes de dias inteiros (o banco confere um dia de uma vez só)
 function trzPartes(a){
@@ -5984,10 +5988,11 @@ function trzJunta(t,r){
     t[k][n]=a?Object.assign({},a,{n:(+a.n||0)+(+b.n||0)}):Object.assign({},b); }));
   t.problemas=t.problemas.concat(r.problemas||[]).slice(0,200);
   t.fora=t.fora.concat(r.fora||[]).slice(0,3000);   // quem NÃO entrou: a lista inteira
+  t.trocas=t.trocas.concat(r.trocas||[]).slice(0,1000);
   if(r.wa_ligado!=null) t.wa_ligado=!!r.wa_ligado;
   return t;
 }
-const trzDados=p=>({arquivo:TRZ.arq.nome,de:TRZ.arq.de,ate:TRZ.arq.ate,com_bloqueios:TRZ.bl,mapa_prof:TRZ.mp,mapa_serv:TRZ.ms,agendamentos:p.ag,bloqueios:p.bl});
+const trzDados=p=>Object.assign({arquivo:TRZ.arq.nome,de:TRZ.arq.de,ate:TRZ.arq.ate,com_bloqueios:TRZ.bl,mapa_prof:TRZ.mp,mapa_serv:TRZ.ms,agendamentos:p.ag,bloqueios:p.bl},trzEsp()?{espelho:true,gerado_em:TRZ.arq.gerado}:{});
 VIEWS.trazer=function(){
   topBtn(ico('ref'),()=>{ trzLotes(); relListar(); });
   $('#main').innerHTML='<div id="trzBody"></div><div id="relLista"></div><div id="trzLotes">'+spin+'</div>';
@@ -5995,7 +6000,7 @@ VIEWS.trazer=function(){
 };
 async function trzAbrir(f){
   if(!f) return;
-  TRZ.seq++; TRZ.erro=''; TRZ.prev=null; TRZ.fim=null; TRZ.pend=null; TRZ.arq=null; TRZ.rel=null; trzMapLer(); TRZ.sujo=false; TRZ.rod=null; TRZ.sum=true; TRZ.enc=false; TRZ.atu=false;
+  TRZ.seq++; TRZ.erro=''; TRZ.prev=null; TRZ.fim=null; TRZ.pend=null; TRZ.arq=null; TRZ.rel=null; trzMapLer(); TRZ.sujo=false; TRZ.rod=null; TRZ.sum=true; TRZ.esp=trzEspLer(); TRZ.enc=false; TRZ.atu=false;
   const falha=t=>{ TRZ.erro=t; trzDesenhar(); };
   if(f.size>40*1024*1024) return falha('Arquivo grande demais. Escolha o arquivo que a extensão baixou (agenda-servico-completo-….json).');
   let j=null; try{ j=JSON.parse(await f.text()); }catch(e){}
@@ -6079,7 +6084,7 @@ async function trzDesfazer(l,btn){
   if(r.resta){ toast('Tirei '+trzN(+r.tirados||0,'horário','horários')+', mas ainda resta. Toque em Desfazer de novo.','er'); trzLotes(); return; }
   toast('Tirei '+trzN(+r.tirados||0,+l.comandas?'horário ou comanda':'horário',+l.comandas?'horários e comandas':'horários')+(r.bloqueios?' e '+trzN(+r.bloqueios,'bloqueio','bloqueios'):'')+'.'+
     (+r.clube?' Clube: '+trzN(+r.clube,'mensalidade','mensalidades')+'.':'')+(+r.contratos?' '+trzN(+r.contratos,'contrato novo','contratos novos')+'.':'')+
-    (+r.produtos?' '+trzN(+r.produtos,'produto','produtos')+'.':'')+(r.ficaram?' Ficaram '+r.ficaram+' que já tinham sido mexidos.':''),'ok');
+    (+r.produtos?' '+trzN(+r.produtos,'produto','produtos')+'.':'')+(+r.voltaram?' Voltaram '+trzN(+r.voltaram,'horário que tinha saído','horários que tinham saído')+'.':'')+(+r.nao_voltaram?' '+trzN(+r.nao_voltaram,'não voltou','não voltaram')+' porque o lugar já está ocupado.':'')+(r.ficaram?' Ficaram '+r.ficaram+' que já tinham sido mexidos.':''),'ok');
   trzLotes();
 }
 // quem NÃO entrou na agenda: a lista inteira, com o motivo
@@ -6216,6 +6221,7 @@ function trzDesenhar(){
   if(E('#trzDeNovo')) E('#trzDeNovo').onclick=()=>trzPrevia();
   $$('[data-mp]',body).forEach(s=>s.onchange=()=>{ const nm=TRZ._p[+s.dataset.mp]; if(s.value) TRZ.mp[nm]=s.value; else delete TRZ.mp[nm]; trzMapSalvar(); s.closest('.trzm').classList.toggle('falta',!s.value); trzSujar(); });
   $$('[data-ms]',body).forEach(s=>s.onchange=()=>{ const nm=TRZ._s[+s.dataset.ms]; if(s.value) TRZ.ms[nm]=s.value; else delete TRZ.ms[nm]; trzMapSalvar(); s.closest('.trzm').classList.toggle('falta',!s.value); trzSujar(); });
+  if(E('#trzEsp')) E('#trzEsp').onchange=()=>{ TRZ.esp=E('#trzEsp').checked; try{ localStorage.setItem('demoi_trz_igual',TRZ.esp?'1':'0'); }catch(e){} trzSujar(); };
   if(E('#trzBl')) E('#trzBl').onchange=()=>{ TRZ.bl=E('#trzBl').checked; trzSujar(); };
   if(E('#trzAt')) E('#trzAt').onclick=()=>trzPrevia();
   if(E('#trzOk')) E('#trzOk').onclick=()=>trzTrazer(false);
@@ -6394,12 +6400,15 @@ function trzTudo(j){
   pessoas.forEach(p=>{ delete p._c; });
   const produtos=arr(j.produtos).map(p=>({nome:tx(p.nome,120),preco:num(p.preco),custo:num(p.custo),controla_estoque:!!p.controla_estoque,estoque:num(p.estoque),comissao:num(p.comissao),ativo:p.ativo!==false,ordem:num(p.ordem)}));
   // o que existe lá agora: serve para tirar daqui o que foi desmarcado ou mudou de lugar lá
-  const presentes={}, profs=new Set();
+  const presentes={}, profs=new Set(), horarios=[];
   // um horário que ocupa várias linhas lá vem mais de uma vez com o mesmo número: vale a primeira linha (a hora de início)
   const quando=a=>String(a[0]||'')+' '+String(a[1]||'').padStart(5,'0');
   [arr(j.agendamentos),comandas,naoFin].forEach(l=>l.forEach(x=>{
     if(x.id!=null&&x.id!==''){ const k=String(x.id), n=[x.dia,x.hora,tx(x.profissional,80)], a=presentes[k]; if(!a||quando(n)<quando(a)) presentes[k]=n; }
-    if(x.profissional) profs.add(tx(x.profissional,80)); }));
+    if(x.profissional){ profs.add(tx(x.profissional,80)); horarios.push([x.dia,x.hora,tx(x.profissional,80),tx(x.cliente,120)]); } }));
+  // de hoje, já passou e ninguém finalizou lá: continua marcado lá, então fica marcado aqui também
+  const hojeAberto=naoFin.filter(x=>x.dia===j.hoje).map(x=>{ const t=String(x.servico_texto||'').trim(), s=Array.isArray(x.servicos)&&x.servicos.length?x.servicos:(t&&!/^\d+\s+servi[cç]os?$/i.test(t)?[t]:[]);
+    return trzAg(Object.assign({},x,{servicos:s})); });
   (Array.isArray(j.profissionais_lidos)?j.profissionais_lidos:[]).forEach(n=>{ if(n&&typeof n==='string') profs.add(tx(n,80)); });
   arr(j.bloqueios).forEach(x=>{ if(x.profissional) profs.add(tx(x.profissional,80)); });
   // só vale tirar quando TODOS os dias do período foram lidos
@@ -6409,22 +6418,22 @@ function trzTudo(j){
   // linha que a extensão não reconheceu pode ser um horário: sem certeza, nada sai da agenda
   const semLer=arr(j.avisos).some(a=>/n[aã]o reconheci/i.test(String(a.texto||'')));
   if(semLer) sumOk=false;
-  return {semLer,comandas,pessoas,produtos,presentes,profs:[...profs],dias,sumOk,naoFin:naoFin.length,cmdNaoLidas:comandas.filter(c=>!c.lida).length,
+  return {semLer,comandas,pessoas,produtos,presentes,horarios,hojeAberto,profs:[...profs],dias,sumOk,naoFin:naoFin.length,cmdNaoLidas:comandas.filter(c=>!c.lida).length,
     clubeErro:cl.lido===false,clubeSemDia:+cl.sem_dia_do_pagamento||0,
     soCob:cl.so_cobrancas===true,clubeExcPagas:excPagas,clubeMeses:Object.keys(cMes).sort().slice(-12).map(k=>cMes[k])};
 }
 // os passos, na ordem em que entram: o que sumiu de lá sai primeiro, depois horários, produtos (a venda da comanda
 // precisa achar o produto e a comissão dele), comandas e clube
 function trzPassos(A,valer){
-  const T=A.tudo, out=[], base=()=>({arquivo:A.nome,de:A.de,ate:A.ate,mapa_prof:TRZ.mp,mapa_serv:TRZ.ms});
-  if(T.sumOk&&(!valer||TRZ.sum)) out.push({k:'sumidos',d:()=>({parte:'sumidos',dias:T.dias,profissionais:T.profs,presentes:T.presentes,mapa_prof:TRZ.mp})});
-  trzPartes(A).forEach(p=>out.push({k:'fut',d:()=>trzDados(p)}));
+  const T=A.tudo, out=[], E=trzEsp(), esp=E?{espelho:true,gerado_em:A.gerado}:{}, base=()=>Object.assign({arquivo:A.nome,de:A.de,ate:A.ate,mapa_prof:TRZ.mp,mapa_serv:TRZ.ms},esp);
+  if(T.sumOk&&(!valer||TRZ.sum||E)) out.push({k:'sumidos',d:()=>Object.assign({parte:'sumidos',dias:T.dias,profissionais:T.profs,presentes:T.presentes,mapa_prof:TRZ.mp},E?{horarios:T.horarios}:{},esp)});
+  trzPartes(E&&T.hojeAberto.length?Object.assign({},A,{agendamentos:A.agendamentos.concat(T.hojeAberto)}):A).forEach(p=>out.push({k:'fut',d:()=>trzDados(p)}));
   for(let i=0;i<T.produtos.length;i+=TRZ_PRD){ const f=T.produtos.slice(i,i+TRZ_PRD); out.push({k:'produtos',d:()=>({parte:'produtos',arquivo:A.nome,atualizar:!!(valer&&TRZ.atu),produtos:f})}); }
   for(let i=0;i<T.comandas.length;i+=TRZ_CMD){ const f=T.comandas.slice(i,i+TRZ_CMD); out.push({k:'comandas',d:()=>Object.assign({parte:'comandas',comandas:f},base())}); }
   for(let i=0;i<T.pessoas.length;i+=TRZ_PES){ const f=T.pessoas.slice(i,i+TRZ_PES); out.push({k:'clube',d:()=>({parte:'clube',arquivo:A.nome,encerrar:!!(valer&&TRZ.enc),pessoas:f})}); }
   return out;
 }
-const trzTudoZero=()=>({cmd:{},cmdDia:{},cmdFora:[],cmdMud:[],cmdConf:[],clube:{},clubeFora:[],prod:{},prodDif:[],sum:{sumiram:0,mudaram:0,mexidos:0,tirados:0},sumLista:[]});
+const trzTudoZero=()=>({cmd:{},cmdDia:{},cmdFora:[],cmdMud:[],cmdConf:[],clube:{},clubeFora:[],prod:{},prodDif:[],sum:{sumiram:0,mudaram:0,mexidos:0,tirados:0,mao:0},sumLista:[],saem:[],soAqui:[],ids:[]});
 function trzTudoJunta(tot,X,k,r,valer){
   if(k==='fut') return trzJunta(tot,r);
   if(k==='comandas'){
@@ -6437,6 +6446,8 @@ function trzTudoJunta(tot,X,k,r,valer){
   else if(k==='sumidos'){
     if(valer) X.sum.tirados+=(+r.tirados||0); else{ X.sum.sumiram=+r.sumiram||0; X.sum.mudaram=+r.mudaram||0; }
     X.sum.mexidos=+r.mexidos||0; X.sumLista=(r.lista||[]).slice(0,80);
+    if(!valer){ X.sum.mao=+r.so_painel||0; X.saem=r.saem||[]; X.ids=r.ids||[]; }
+    X.soAqui=r.so_aqui||[];
   }
 }
 async function trzPreviaTudo(){
@@ -6448,7 +6459,8 @@ async function trzPreviaTudo(){
     if(!r0.ok){ TRZ.rod=null; TRZ.prev=null; TRZ.erro=trzErro(r0); return trzDesenhar(); }
   }
   for(let i=0;i<ps.length;i++){
-    const r=await adm(ps[i].k==='fut'?'fut_previa':'as_previa',ps[i].d());
+    const d=ps[i].d(); if(X.ids.length&&(ps[i].k==='fut'||ps[i].k==='comandas')) d.vao_sair=X.ids;   // o que sai já não ocupa o lugar
+    const r=await adm(ps[i].k==='fut'?'fut_previa':'as_previa',d);
     if(seq!==TRZ.seq) return;
     if(!r.ok){ TRZ.rod=null; TRZ.prev=null; TRZ.erro=trzErro(r); return trzDesenhar(); }
     trzTudoJunta(tot,X,ps[i].k,r,false); TRZ.rod.i=i+1; trzBarra();
@@ -6458,9 +6470,11 @@ async function trzPreviaTudo(){
 // o que vai acontecer, em uma frase por parte (para a confirmação e para o botão)
 function trzTudoResumo(P){
   const X=P.tudo, T=TRZ.arq.tudo, o=[], c=k=>+X.cmd[k]||0, q=k=>+X.clube[k]||0, pr=k=>+X.prod[k]||0;
-  const ns=TRZ.sum&&T.sumOk?X.sum.sumiram+X.sum.mudaram:0, na=(+P.ag.entram||0)+(TRZ.sum&&T.sumOk?X.sum.mudaram:0), nb=TRZ.bl?(+P.bl.entram||0):0;
+  const E=trzEsp(), ns=(TRZ.sum||E)&&T.sumOk?X.sum.sumiram+X.sum.mudaram:0, na=(+P.ag.entram||0)+(TRZ.sum&&!E&&T.sumOk?X.sum.mudaram:0), nt=E?(+P.ag.trocados||0):0, nb=TRZ.bl?(+P.bl.entram||0):0;
   const ne=TRZ.enc?X.clubeFora.filter(x=>x.t==='saiu'&&x.pode).length:0, nd=TRZ.atu?pr('diferentes'):0;
   if(ns) o.push('<b>'+trzN(ns,'horário','horários')+'</b> '+(ns===1?'sai':'saem')+' da agenda (desmarcado ou mudou lá)');
+  if(E&&X.sum.mao) o.push('<b>'+trzN(X.sum.mao,'horário marcado à mão','horários marcados à mão')+'</b> que '+(X.sum.mao===1?'não está lá sai':'não estão lá saem')+' da agenda');
+  if(nt) o.push('<b>'+trzN(nt,'horário','horários')+'</b> '+(nt===1?'fica':'ficam')+' com o serviço que está lá');
   if(na||nb) o.push('<b>'+trzN(na,'horário marcado','horários marcados')+'</b>'+(nb?' e <b>'+trzN(nb,'bloqueio','bloqueios')+'</b>':'')+' '+(na+nb===1?'entra':'entram')+' na agenda');
   if(c('entram')) o.push('<b>'+trzN(c('entram'),'comanda finalizada','comandas finalizadas')+'</b> ('+brl(c('valor_centavos')/100)+') '+(c('entram')===1?'entra':'entram')+' na agenda, no Caixa e no Relatório');
   if(c('atualizadas')) o.push('<b>'+trzN(c('atualizadas'),'comanda que já veio','comandas que já vieram')+'</b> '+(c('atualizadas')===1?'fica igual':'ficam iguais')+' ao que está lá agora');
@@ -6504,7 +6518,7 @@ async function trzTrazerTudo(continuar){
     if(s.k==='sumidos'&&r.resta&&++P.v<60) continue;   // ainda tem o que tirar: chama de novo
     P.i++; TRZ.rod.i=P.i; trzBarra();
   }
-  TRZ.rod=null; TRZ.fim={ag:P.tot.ag,bl:P.tot.bl,por_dia:P.tot.por_dia,fora:P.tot.fora,tudo:P.X};
+  TRZ.rod=null; TRZ.fim={ag:P.tot.ag,bl:P.tot.bl,por_dia:P.tot.por_dia,fora:P.tot.fora,tudo:P.X,esp:trzEsp()};
   TRZ.pend=null; TRZ.arq=null; TRZ.prev=null; trzMapLer();
   toast('Pronto: está tudo no painel.','ok'); trzDesenhar(); trzLotes();
 }
@@ -6523,17 +6537,31 @@ const trzCmdLinha=x=>[x.cliente||'Sem nome',(trzDiaOk(x.dia)?ddmm(x.dia):String(
 const trzQd=x=>(trzDiaOk(x.dia)?ddmm(x.dia):String(x.dia||''))+' '+(x.hora||'')+' · '+(x.prof||'');
 const trzMudLinha=x=>[x.cliente||'Sem nome',trzQd(x)+' · '+(Math.abs((+x.antes||0)-(+x.agora||0))<0.005?brl(x.agora)+' (muda o serviço ou a forma de pagamento)':'de '+brl(x.antes)+' para '+brl(x.agora))];
 const trzConfLinha=x=>[x.cliente||'Sem nome',trzQd(x)+' · lá '+brl(x.la)+' · aqui '+brl(x.aqui)+(x.hora_aqui&&x.hora_aqui!==x.hora?' às '+x.hora_aqui:'')];
+const TRZ_SF={site:'o cliente marcou pelo site',novo:'marcado ou alterado aqui depois da leitura do arquivo',dinheiro:'tem pagamento, venda, crédito ou brinde'};
+const trzSaiLinha=x=>[x.cliente||'Sem nome',trzQd(x)+(TRZ_SF[x.t]?' · '+TRZ_SF[x.t]:'')];
+const trzTrocaLinha=x=>[x.cliente||'Sem nome',trzQd(x)+' · '+(x.t==='cliente'?'no lugar de '+(x.aqui||'outro cliente')+' · '+(x.la||''):'de '+(x.aqui||'—')+' para '+(x.la||'—'))];
 const trzClubeLinha=x=>[x.nome||'Sem nome',(x.plano?x.plano+' · ':'')+(x.mes?x.mes+' · ':'')+(TRZ_KF[x.t]||x.t||'')+(x.t==='saiu'&&!x.pode?' (contrato feito aqui no painel: não encerro)':'')];
 // a prévia das partes que só o arquivo completo tem
 function trzTudoHTML(P){
-  const T=TRZ.arq.tudo, X=P.tudo, c=k=>+X.cmd[k]||0, q=k=>+X.clube[k]||0, pr=k=>+X.prod[k]||0; let h='';
+  const T=TRZ.arq.tudo, X=P.tudo, c=k=>+X.cmd[k]||0, q=k=>+X.clube[k]||0, pr=k=>+X.prod[k]||0, E=trzEsp(); let h='';
+  if(TRZ.arq.gerado&&(T.comandas.length||TRZ.arq.agendamentos.length)) h+='<div class="card" id="trzIgual"><h3>Deixar igual ao Agenda Serviço</h3>'+
+    '<label class="chk"><input type="checkbox" id="trzEsp"'+(TRZ.esp?' checked':'')+'> O que está lá vale, mesmo se aqui foi marcado, alterado ou finalizado à mão</label>'+
+    '<div class="hint">Não muda sozinho, só aparece na lista: o que foi mexido aqui depois da leitura do arquivo, o que o cliente marcou pelo site e o que tem pagamento online, crédito, brinde ou valor a receber. O que sair da agenda volta se você usar "Desfazer".</div></div>';
+  if(E){
+    const tr=P.trocas||[], sai=X.saem.filter(x=>x.t==='sai'), fica=X.saem.filter(x=>x.t!=='sai');
+    h+=trzListaHTML('trzSai','Só existem no painel: saem da agenda','Marcados à mão aqui, sem nada lá nessa hora com esse profissional. Se algum estiver certo, marque lá também e leia de novo.',sai,trzSaiLinha,'amar')+
+      trzListaHTML('trzTroca','Ficam como estão lá','',tr.filter(x=>x.t!=='desmarcado_aqui'),trzTrocaLinha,'cin')+
+      trzListaHTML('trzDesm','Desmarcados aqui e ainda marcados lá','Continuam desmarcados aqui. Desmarque lá também, ou marque de novo aqui.',tr.filter(x=>x.t==='desmarcado_aqui'),x=>[x.cliente||'Sem nome',trzQd(x)],'amar')+
+      trzListaHTML('trzFica','Só existem no painel e ficam','Confira se precisam ser marcados lá.',fica,trzSaiLinha,'cin')+
+      trzListaHTML('trzSoAqui','Comandas finalizadas que só existem aqui','Não saem sozinhas, porque têm valor no Caixa. Se não for para ter, cancele a comanda na agenda; se for, lance lá também.',X.soAqui,x=>[x.cliente||'Sem nome',trzQd(x)+' · '+brl(x.valor)],'amar');
+  }
   if(T.sumOk){
     const s=X.sum, L=[];
     trzLn(L,s.sumiram,'amar','horário que veio de lá não existe mais lá (foi desmarcado): sai da agenda daqui.','horários que vieram de lá não existem mais lá (foram desmarcados): saem da agenda daqui.');
     trzLn(L,s.mudaram,'amar','horário mudou de dia, hora ou profissional lá: sai do lugar antigo e entra no novo.','horários mudaram de dia, hora ou profissional lá: saem do lugar antigo e entram no novo.');
     trzLn(L,s.mexidos,'cin','horário mudou lá, mas foi alterado aqui no painel: fica como está. Confira à mão.','horários mudaram lá, mas foram alterados aqui no painel: ficam como estão. Confira à mão.');
     h+='<div class="card" id="trzSum"><h3>O que mudou lá</h3>'+(L.length?L.join(''):'<div class="hint">Nada mudou: os horários que já vieram de lá continuam iguais.</div>')+
-      (s.sumiram+s.mudaram?'<label class="chk"><input type="checkbox" id="trzSumCk"'+(TRZ.sum?' checked':'')+'> Tirar da agenda o que foi desmarcado ou mudou lá</label>'+
+      (E?(s.sumiram+s.mudaram?'<div class="hint">Nenhum cliente é avisado.</div>':''):s.sumiram+s.mudaram?'<label class="chk"><input type="checkbox" id="trzSumCk"'+(TRZ.sum?' checked':'')+'> Tirar da agenda o que foi desmarcado ou mudou lá</label>'+
         '<div class="hint">Só sai horário que veio do Agenda Serviço e em que ninguém mexeu aqui. Nenhum cliente é avisado. '+
         (s.mudaram?'Na conta de cima, os que mudaram aparecem como "já vieram": ao trazer, eles entram no lugar novo.':'')+'</div>':'')+
       (s.mexidos?'<div class="hint">'+X.sumLista.slice(0,20).map(x=>esc((trzDiaOk(x.dia)?ddmm(x.dia)+' ':'')+(x.hora||'')+' · '+(x.cliente||''))).join('<br>')+'</div>':'')+'</div>';
@@ -6614,7 +6642,8 @@ function trzTudoHTML(P){
 // depois de trazer: o que entrou de cada parte
 function trzTudoFimHTML(f){
   const X=f.tudo, c=k=>+X.cmd[k]||0, q=k=>+X.clube[k]||0, pr=k=>+X.prod[k]||0, o=[];
-  if(X.sum.tirados) o.push(trzN(X.sum.tirados,'horário saiu','horários saíram')+' da agenda (desmarcado ou mudou lá)');
+  if(X.sum.tirados) o.push(trzN(X.sum.tirados,'horário saiu','horários saíram')+' da agenda ('+(f.esp?'não está mais lá ou mudou lá':'desmarcado ou mudou lá')+')');
+  if(+f.ag.trocados) o.push(trzN(+f.ag.trocados,'horário ficou','horários ficaram')+' com o serviço que está lá');
   if(c('entram')) o.push(trzN(c('entram'),'comanda finalizada entrou','comandas finalizadas entraram')+' ('+brl(c('valor_centavos')/100)+')');
   if(c('atualizadas')) o.push(trzN(c('atualizadas'),'comanda que já tinha vindo ficou igual','comandas que já tinham vindo ficaram iguais')+' ao que está lá agora');
   if(q('baixas')) o.push(trzN(q('baixas'),'mensalidade paga entrou','mensalidades pagas entraram')+' no Clube ('+brl(q('valor_centavos')/100)+')');
