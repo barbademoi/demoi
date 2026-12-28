@@ -635,6 +635,11 @@ ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;l
 .walem{margin-top:12px;padding-top:12px;border-top:1px solid var(--linha2)}
 .walem .hint{margin:2px 0 8px}
 /* Clube › Mensagens e aviso de cartão recusado */
+.bmtb td small{display:block;font-size:11px;font-weight:700;margin-top:2px}
+.bmtb small.tamar{color:var(--amar)}
+@media (max-width:560px){.bmtb .tb{font-size:12.5px}.bmtb .tb th,.bmtb .tb td{padding-left:4px;padding-right:4px}.bmtb .tb th{font-size:9.5px;letter-spacing:.2px}.bmtb td small{font-size:10px}}
+.bmtb small.tgrn{color:#6FD69A}
+html.claro .bmtb small.tgrn{color:#137A41}
 .cmdias{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 2px}
 .cmdias .chk{margin:0}
 .cmdias .inp{width:84px;flex:0 0 auto}
@@ -1129,6 +1134,10 @@ async function pagStatus(forcar){   // ligado? (guarda por 1 minuto)
 const pagOnline=a=>r2((a.pagamentos||[]).filter(p=>p.online).reduce((t,p)=>t+Number(p.valor||0),0));
 const valorServ=a=>r2((a.servicos||[]).reduce((t,s)=>t+(s.is_clube?0:Number(s.preco||0)),0));
 const MOT={
+  bm_rodando:'A atualização do BarberMeta está rodando agora. Tente de novo em instantes.',
+  bm_fechamento:'No BarberMeta, o mês desta barbearia não começa no dia 1. A ligação só funciona com o mês do calendário.',
+  bm_sem_barbearia:'Não achei esta barbearia no BarberMeta.',
+  bm_desligado:'A ligação com o BarberMeta está desligada.',
   rede:'Sem conexão com o servidor. Confira a internet e tente de novo.',
   foto_invalida:'Não consegui ler essa foto. Tente outra (JPG, PNG ou WebP).',
   foto_grande:'Foto grande demais. Tente outra.',
@@ -1371,6 +1380,7 @@ function rotaOk(id){
   if(id==='receber') return pode('finalizar')||pode('caixa');
   if(id==='pagonline') return pode('caixa')||pode('relatorios')||pode('clube');
   if(id==='trazer') return souDono()&&FUT;   // trazer os horários do Agenda Serviço: só o dono, e só quando o banco já tem essa parte
+  if(id==='barbermeta') return souDono();   // a ligação com o BarberMeta é só do dono
   const p=ROTA_PERM[id]; return !p||pode(p);
 }
 const bsOv=(b,sid)=>((b&&b.servicos)||[]).find(x=>x.servico_id===sid);
@@ -1480,6 +1490,7 @@ const ROTAS=[
   {id:'whatsapp',t:'WhatsApp automático',i:'wa'},
   {id:'appcli',t:'App do cliente',i:'cel'},
   {id:'trazer',t:'Trazer do Agenda Serviço',i:'down'},
+  {id:'barbermeta',t:'BarberMeta',i:'link'},
   {id:'config',t:'Configurações',i:'cfg'},
   {g:'Conta'},
   {id:'conta',t:'Minha conta',i:'user'},
@@ -3440,6 +3451,7 @@ function editarContrato(a){
       '<input class="inp" id="eQ" type="number" min="1" max="120" value="'+(a.qtd_cobrancas||12)+'"'+(a.qtd_cobrancas?'':' disabled')+'></div>'+
     '<label class="lbl">Situação</label><select class="inp" id="eS">'+Object.entries(STC).map(([k,v])=>'<option value="'+k+'"'+(k===a.status?' selected':'')+'>'+v[0]+'</option>').join('')+'</select>'+
     '<div class="hint">Só "Ativo" consegue marcar serviços do clube.'+(encSai()&&a.status!=='cancelado'?' "Encerrado" tira o contrato da lista.':'')+'</div>'+
+    '<div id="eVdB" hidden><label class="lbl" for="eVd">Quem vendeu o plano</label><select class="inp" id="eVd"></select><div class="hint">Vale o ponto de assinatura vendida no BarberMeta, no dia da primeira transação.</div></div>'+
     '<label class="lbl">Observações</label><input class="inp" id="eO" value="'+esc(a.obs||'')+'"><div class="err" id="eE"></div>'+
     '<div class="acts"><button class="btn w" id="eOk">Salvar</button></div>'+
     '<div class="acts">'+(a.status==='pausado'?'<button class="btn sec" data-st="ativo">'+ico('ref')+'Retomar cobranças</button>':a.status!=='cancelado'?'<button class="btn sec" data-st="pausado">'+ico('clock')+'Pausar cobranças</button>':'')+
@@ -3454,8 +3466,13 @@ function editarContrato(a){
   const dados=s=>({chave:a.chave,nome:$('#eN',m.el).value,telefone:$('#eT',m.el).value,plano_id:$('#eP',m.el).value||null,valor:eCt.checked?0:numIn(eV.value),
     recorrencia:$('#eR',m.el).value,dia_vencimento:$('#eD',m.el).value||null,desde:$('#eDe',m.el).value||null,cobranca:$('#eC',m.el).value,
     forma_pagamento:$('#eF',m.el).value||null,qtd_cobrancas:$('#eI',m.el).checked?null:($('#eQ',m.el).value||null),status:s||$('#eS',m.el).value,obs:$('#eO',m.el).value});
-  const salvar=async(s,b,txt)=>{ ocupado(b,true,'Salvando…'); const r=await adm('assinante_salvar',dados(s)); ocupado(b,false);
-    if(!r.ok){ $('#eE',m.el).textContent=msg(r); return; }
+  let vdAnt=null;   // null = ainda não sei quem vendeu (o campo fica escondido)
+  adm('assinante_vendedor',{chave:a.chave}).then(r=>{ const s=$('#eVd',m.el); if(!r.ok||!s) return; vdAnt=r.barbeiro_id||''; s.innerHTML=vdOpc(vdAnt); $('#eVdB',m.el).hidden=false; });
+  const salvar=async(s,b,txt)=>{ ocupado(b,true,'Salvando…'); const r=await adm('assinante_salvar',dados(s));
+    if(!r.ok){ ocupado(b,false); $('#eE',m.el).textContent=msg(r); return; }
+    const vd=$('#eVd',m.el).value;
+    if(!r.saiu&&vdAnt!=null&&(vd!==vdAnt||(vd&&$('#eDe',m.el).value!==(a.desde||'')))){ const v=await adm('assinante_vendedor',{chave:r.chave,barbeiro_id:vd||null}); if(!v.ok) toast('O contrato foi salvo, mas não anotei quem vendeu: '+msg(v),'er'); }
+    ocupado(b,false);
     // 044: encerrado sai da lista: fecha a ficha e volta para o Clube
     if(r.saiu){ toast('Contrato encerrado. Saiu da lista.','ok'); m.fechar(); CB.ver=null; if(rotaAtual==='clube') VIEWS.clube(); return; }
     toast(txt||'Contrato salvo.','ok'); m.fechar(); if(CB.ver===a.chave) CB.ver=r.chave; atualizarClube(); };
@@ -3477,11 +3494,12 @@ function editarContrato(a){
 function novoAssinante(){
   const planos=D.planos.filter(p=>p.ativo);
   if(!planos.length){ toast('Cadastre um plano antes (aba Planos).','er'); return; }
-  const W={passo:0,nome:'',telefone:'',pl:0,valor:null,cortesia:false,cobranca:'agenda_servico',forma:'',desde:hojeSP(),dia:null,diaMexido:false,rec:'mensal',ind:true,qtd:12};
+  const W={passo:0,nome:'',telefone:'',pl:0,valor:null,cortesia:false,cobranca:'agenda_servico',forma:'',desde:hojeSP(),dia:null,diaMexido:false,rec:'mensal',ind:true,qtd:12,vend:''};
   // cortesia não passa pela forma de cobrança: nasce hoje, sem cobrança
   const concluir=async(b,e)=>{ const ct=W.cortesia; ocupado(b,true,'Salvando…');
     const r=await adm('assinante_salvar',{novo:true,nome:W.nome.trim(),telefone:W.telefone,plano_id:planos[W.pl].id,valor:ct?0:W.valor,cobranca:ct?'manual':W.cobranca,forma_pagamento:ct?null:(W.forma||null),
       desde:ct?hojeSP():W.desde,dia_vencimento:ct?pd(hojeSP()).getDate():W.dia,recorrencia:ct?'mensal':W.rec,qtd_cobrancas:ct||W.ind?null:W.qtd,status:'ativo'});
+    if(r.ok&&W.vend){ const v=await adm('assinante_vendedor',{chave:r.chave,barbeiro_id:W.vend}); if(!v.ok) toast('O assinante foi cadastrado, mas não anotei quem vendeu: '+msg(v),'er'); }
     ocupado(b,false);
     if(!r.ok){ e.textContent=msg(r); return; }
     m.fechar(); toast(ct?'Assinante cadastrado como cortesia: sem cobrança.':'Assinante cadastrado.','ok'); CB.ftab='cob';
@@ -3499,12 +3517,13 @@ function novoAssinante(){
     C.innerHTML='<div class="wt">Informações iniciais</div><label class="lbl">Nome e sobrenome</label><input class="inp" id="wNo" value="'+esc(W.nome)+'" autocomplete="off">'+
       '<label class="lbl">Telefone (WhatsApp)</label><input class="inp" id="wTe" type="tel" value="'+esc(mask(W.telefone))+'" placeholder="(00) 00000-0000" autocomplete="off"><div id="wSu"></div>'+
       '<label class="lbl">Plano</label><div class="plsel"><button class="icobtn" id="wPa" aria-label="Plano anterior">'+ico('l')+'</button><div class="pc"><b>'+esc(p.nome)+'</b><span>'+brl(p.preco)+' · '+(W.pl+1)+' de '+planos.length+'</span></div><button class="icobtn" id="wPp" aria-label="Próximo plano">'+ico('r')+'</button></div>'+
+      '<label class="lbl" for="wVd">Quem vendeu o plano</label><select class="inp" id="wVd">'+vdOpc(W.vend)+'</select>'+
       '<label class="lbl">Valor da cobrança (R$)</label><input class="inp" id="wVa" inputmode="decimal" value="'+(W.cortesia?'0,00':vbr(W.valor??p.preco))+'"'+(W.cortesia?' disabled':'')+'>'+(W.cortesia?'':'<div class="hint">Já vem com o preço do plano. Mude só se esse assinante paga diferente.</div>')+
       '<label class="chk" style="margin:10px 2px 0"><input type="checkbox" id="wCt"'+(W.cortesia?' checked':'')+'> Cortesia (não cobra mensalidade)</label>'+
       '<div class="hint">Para colaborador ou convidado: usa o clube normalmente, sem cobrança e sem ficar inadimplente.</div>'+
       '<div class="err" id="wE"></div><div class="acts"><button class="btn sec" id="wV">Voltar</button><button class="btn'+(W.cortesia?' grn':'')+'" id="wN">'+(W.cortesia?ico('check')+'Concluir':'Continuar')+'</button></div>';
     // com a cortesia marcada o campo do valor fica travado em zero: o valor digitado antes fica guardado para se desmarcar
-    const guarda=()=>{ W.nome=$('#wNo',C).value; W.telefone=$('#wTe',C).value; const era=W.cortesia; W.cortesia=$('#wCt',C).checked;
+    const guarda=()=>{ W.nome=$('#wNo',C).value; W.telefone=$('#wTe',C).value; W.vend=$('#wVd',C).value; const era=W.cortesia; W.cortesia=$('#wCt',C).checked;
       if(!era&&!$('#wVa',C).disabled){ const v=numIn($('#wVa',C).value); W.valor=(v!=null&&v!==Number(planos[W.pl].preco))?v:null; } };
     $('#wCt',C).onchange=()=>{ guarda(); p1(); };
     let tm=null, sq=0;
@@ -7065,6 +7084,117 @@ function abrirPagOnline(k){
 }
 
 /* =====================================================================
+   BARBERMETA: os números do painel vão sozinhos para o BarberMeta (056).
+   Só o dono vê. Nasce desligado; antes de ligar, a tela mostra o que muda.
+   ===================================================================== */
+const BM={info:null,num:null,resto:null,rasc:null,tmr:null,seq:0,seqC:0,hist:15};
+const BM_PARTES=[
+  ['numeros','Números da equipe','Faturamento, comissão e atendimentos de cada profissional, o total da casa e o gráfico do dia. É o que move as metas e o ranking.'],
+  ['detalhe','De onde veio o faturamento','Quanto cada um fez de avulso, extras, produtos e clube.'],
+  ['clientes','Visitas dos clientes','Nome, dia, profissional, serviços e valor de cada atendimento finalizado, para o BarberMeta mostrar quem sumiu. O telefone não vai.'],
+  ['clube','Assinantes do clube','Nome, plano e preço do plano de quem está ativo. Quem sai do clube aqui sai de lá também. O telefone não vai.'],
+  ['pontos','Pontos da campanha','Extras, produtos e planos vendidos viram pontos sozinhos. O que o profissional já marcou não conta duas vezes. "Cliente Novo" e "Marketing" continuam à mão.'],
+  ['avisos','Aviso de meta no celular','Quando alguém chega no Bronze, Prata ou Ouro, o painel avisa o profissional e você. Uma vez por faixa, em quem ativou as notificações do painel.']];
+const BM_MES=['','janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const bmN=(n,a,b)=>(+n||0)+' '+((+n||0)===1?a:b);
+const bmQ=t=>{ if(!t) return ''; const d=String(t).slice(0,10), h=String(t).slice(11,16); return d===hojeSP()?'hoje às '+h:ddmm(d)+' às '+h; };
+const bmDif=(a,b)=>Math.abs(Number(a||0)-Number(b||0))>0.004;
+VIEWS.barbermeta=function(){
+  topBtn(ico('ref'),()=>VIEWS.barbermeta()); clearTimeout(BM.tmr); BM.num=BM.resto=null; BM.rasc=null; BM.hist=15;
+  $('#main').innerHTML='<div id="bmC">'+spin+'</div>'; bmCarregar(true);
+};
+const bmAqui=()=>rotaAtual==='barbermeta'&&!!$('#bmC');
+async function bmCarregar(comparar){
+  const seq=++BM.seq, r=await adm('bm_info',{limite:BM.hist});
+  if(seq!==BM.seq||!bmAqui()) return;
+  if(!r.ok){ $('#bmC').innerHTML=vazio(r.motivo==='acao'?'A ligação com o BarberMeta ainda não foi instalada no banco.':esc(msg(r))); return; }
+  BM.info=r; bmDesenhar(); if(comparar) bmComparar();
+  // atualização pedida: acompanha até terminar
+  clearTimeout(BM.tmr); if(r.config.pedido&&r.config.ligado) BM.tmr=setTimeout(()=>{ if(bmAqui()&&!MODAIS.length) bmCarregar(false).then(()=>{ if(BM.info&&!BM.info.config.pedido) bmComparar(); }); },6000);
+}
+async function bmComparar(){
+  const seq=++BM.seqC; BM.num=BM.resto=null; bmComp();
+  const a=await adm('bm_previa',{}); if(seq!==BM.seqC||!bmAqui()) return; BM.num=a; bmComp();
+  const b=await adm('bm_previa',{parte:'resto'}); if(seq!==BM.seqC||!bmAqui()) return; BM.resto=b; bmComp();
+}
+function bmEscolhas(){ const c=BM.info.config, o={}; BM_PARTES.forEach(([k])=>{ const i=$('#bm_'+k); o[k]=i?i.checked:!!c[k]; }); return o; }
+function bmDesenhar(){
+  const r=BM.info, c=r.config, sem=(r.ligados||[]).filter(l=>!l.la).map(l=>l.nome);
+  const st=!c.ligado?['Desligado','cin','O BarberMeta continua como hoje: só muda com o que for lançado lá.','']
+    :c.pedido?['Atualizando…','blue','Leva até 1 minuto. Pode sair desta tela.',' tst']
+    :c.ultimo_ok===false?['Não consegui atualizar','red',esc(msg({motivo:c.ultimo_motivo}))+' Tento de novo sozinho em 10 minutos.',' tst']
+    :['Ligado','grn','Confere a cada 10 minutos'+(c.ultimo?' · última vez '+bmQ(c.ultimo):'')+(c.mudou?' · última mudança '+bmQ(c.mudou):''),' on'];
+  let h='<div class="card"><h3>Situação</h3><div class="wast'+st[3]+'" id="bmSt"><div class="tic k-'+st[1]+'">'+ico('chart')+'</div><div><b>'+st[0]+'</b><span>'+st[2]+'</span></div></div>'+
+    '<div class="hint">Vale sempre o número do painel: o que for lançado à mão no BarberMeta dá lugar ao daqui, mesmo se for maior. Metas, prêmios e meses fechados não mudam.</div>'+
+    (r.fechado?'<div class="hint warn">Este mês está fechado no BarberMeta: os números dele não mudam até você reabrir lá.</div>':'')+
+    (!r.tem_meta?'<div class="hint warn">O BarberMeta ainda não tem as metas deste mês. O total da casa e os avisos de meta começam quando você criar.</div>':'')+
+    (!r.tem_campanha?'<div class="hint warn">O BarberMeta ainda não tem campanha ativa neste mês. Os pontos entram quando você criar.</div>':!r.tem_turbo?'<div class="hint warn">O Turbo de Vendas está desligado no BarberMeta: só o plano vendido vira ponto.</div>':'')+
+    '<div class="acts">'+(c.ligado?'<button class="btn" id="bmAg"'+(c.pedido?' disabled':'')+'>'+ico('ref')+'Atualizar agora</button><button class="btn red-o" id="bmOff">Desligar</button>'
+      :'<button class="btn grn" id="bmOn">'+ico('zap')+'Ligar ao BarberMeta</button>')+'</div></div>';
+  h+='<div class="card"><h3>O que vai para o BarberMeta</h3>'+BM_PARTES.map(([k,t,d])=>'<label class="chk"><input type="checkbox" id="bm_'+k+'"'+((BM.rasc?BM.rasc[k]:c[k])?' checked':'')+'> '+t+'</label><div class="hint">'+d+'</div>').join('')+'</div>';
+  h+='<div id="bmCp"></div>';
+  h+='<div class="card"><h3>Quem é quem</h3>'+(r.ligados||[]).map(l=>'<div class="kv"><span>'+esc(l.nome)+'</span><span>'+(l.la?esc(l.la):'<span class="tag cin">Só no total da casa</span>')+'</span></div>').join('')+
+    (sem.length?'<div class="hint">'+esc(sem.join(', '))+(sem.length===1?' não tem':' não têm')+' cadastro no BarberMeta: o que '+(sem.length===1?'atende':'atendem')+' entra só no total da casa.</div>':'')+'</div>';
+  const hs=r.historico||[];
+  h+='<div class="card"><h3>Histórico</h3>'+(hs.length?hs.map(bmHist).join('')+(hs.length>=BM.hist&&BM.hist<60?'<div class="acts"><button class="btn sec" id="bmMais">Ver mais</button></div>':''):'<div class="hint">Nenhuma atualização ainda.</div>')+'</div>';
+  $('#bmC').innerHTML=h; bmComp();
+  BM_PARTES.forEach(([k])=>{ $('#bm_'+k).onchange=async()=>{ const o=bmEscolhas();
+    if(!c.ligado){ BM.rasc=o; bmComp(); return; }
+    const x=await adm('bm_salvar',Object.assign({ligado:true},o)); if(x.ok){ toast('Escolha salva.','ok'); bmCarregar(false); } else { toast(msg(x),'er'); bmCarregar(false); } }; });
+  const on=$('#bmOn'); if(on) on.onclick=async()=>{
+    if(!(await confirmar('Ligar o painel ao BarberMeta? A partir de agora, os números de lá passam a ser os do painel, sozinhos. Dá para desligar quando quiser.',[{v:true,t:'Ligar',c:'grn'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    ocupado(on,true,'Ligando…'); const x=await adm('bm_salvar',Object.assign({ligado:true},bmEscolhas())); ocupado(on,false);
+    if(x.ok){ BM.rasc=null; toast('Ligado. A primeira atualização sai em até 1 minuto.','ok'); bmCarregar(false); } else toast(msg(x),'er'); };
+  const off=$('#bmOff'); if(off) off.onclick=async()=>{
+    if(!(await confirmar('Desligar? O BarberMeta fica com os números que tem agora e só muda com o que for lançado lá.',[{v:true,t:'Desligar',c:'red-o'},{v:false,t:'Voltar',c:'sec'}]))) return;
+    const x=await adm('bm_salvar',{ligado:false}); if(x.ok){ toast('Desligado.','ok'); bmCarregar(false); } else toast(msg(x),'er'); };
+  const ag=$('#bmAg'); if(ag) ag.onclick=async()=>{ ocupado(ag,true,'Pedindo…'); const x=await adm('bm_agora',{}); ocupado(ag,false);
+    if(x.ok) bmCarregar(false); else toast(msg(x),'er'); };
+  const ms=$('#bmMais'); if(ms) ms.onclick=()=>{ BM.hist=60; bmCarregar(false); };
+}
+// painel × BarberMeta, agora
+function bmComp(){
+  const el=$('#bmCp'); if(!el||!BM.info) return;
+  const o=bmEscolhas(), lig=BM.info.config.ligado, a=BM.num, b=BM.resto;
+  if(!a){ el.innerHTML='<div class="card"><h3>Painel × BarberMeta</h3>'+spin+'</div>'; return; }
+  if(!a.ok){ el.innerHTML='<div class="card"><h3>Painel × BarberMeta</h3><div class="hint warn">'+esc(msg(a))+'</div><div class="acts"><button class="btn sec" id="bmDn">Tentar de novo</button></div></div>'; $('#bmDn').onclick=bmComparar; return; }
+  const cel=(aq,la,f,muda)=>'<td class="n">'+f(aq)+(la==null?'<small class="tamar">lá: vazio</small>':bmDif(aq,la)&&muda?'<small class="tamar">lá: '+f(la)+'</small>':'<small class="tgrn">igual</small>')+'</td>', num=v=>String(v||0);
+  let h='', tot=0;
+  (a.meses||[]).filter(m=>m.numeros).forEach(m=>{ const n=m.numeros, ls=n.lista.filter(l=>l.aqui[0]>0||l.aqui[2]>0||l.la); tot+=n.mudou;
+    h+='<div class="lbl">'+BM_MES[m.mes]+' de '+m.ano+'</div><div class="tbw bmtb"><table class="tb"><tr><th>Profissional</th><th class="n">Faturamento</th><th class="n">Comissão</th><th class="n">Atend.</th></tr>'+
+      ls.map(l=>'<tr><td>'+esc(l.nome)+'</td>'+(l.ligado?cel(l.aqui[0],l.la&&l.la[0],brl,l.muda)+cel(l.aqui[1],l.la&&l.la[1],brl,l.muda)+cel(l.aqui[2],l.la&&l.la[2],num,l.muda)
+        :'<td class="n">'+brl(l.aqui[0])+'<small class="muted">só na casa</small></td><td class="n">'+brl(l.aqui[1])+'</td><td class="n">'+num(l.aqui[2])+'</td>')+'</tr>').join('')+
+      (n.casa.la?'<tr class="tot"><td>Casa</td>'+cel(n.casa.aqui[0],n.casa.la[0],brl,n.casa.muda)+'<td class="n">—</td>'+cel(n.casa.aqui[1],n.casa.la[1],num,n.casa.muda)+'</tr>':'')+'</table></div>'; });
+  if(!h) h='<div class="hint">'+((a.meses||[]).some(m=>m.fechado)?'O mês está fechado no BarberMeta.':'Nada para comparar neste mês.')+'</div>';
+  else h='<div class="hint">Em cima, o valor do painel. Embaixo, se o BarberMeta já está igual ou o que ele tem agora.</div>'+h;
+  if(!b) h+='<div class="hint">Conferindo clientes, clube e pontos…</div>';
+  else if(b.ok){ const li=[], cl=b.clientes||{}, cb=b.clube||{}, pt=b.pontos||[], lst=(x,s,p)=>[[x.entram,'entra','entram'],[x.mudam,'muda','mudam'],[x.saem,'sai','saem']].filter(y=>y[0]).map(y=>y[0]+' '+(y[0]===1?y[1]:y[2])).join(' · ')||'tudo igual';
+    li.push(['Visitas de clientes'+(cl.de?' (desde '+ddmm(cl.de)+')':''),o.clientes?lst(cl):'não vai']); li.push(['Assinantes do clube',o.clube?lst(cb):'não vai']);
+    li.push(['Pontos da campanha (desde '+(BM.info.config.desde?ddmm(BM.info.config.desde):'hoje')+')',o.pontos?(pt.length?bmN(pt.length,'mudança','mudanças'):'tudo igual'):'não vai']);
+    h+='<div class="lbl">Além dos números</div>'+li.map(x=>'<div class="kv"><span>'+x[0]+'</span><span>'+x[1]+'</span></div>').join('')+
+      (o.pontos&&pt.length?'<details class="wadet"><summary>Ver os pontos</summary>'+pt.map(bmPt).join('')+'</details>':''); }
+  else h+='<div class="hint warn">'+esc(msg(b))+'</div>';
+  el.innerHTML='<div class="card" id="bmCmp"><h3>Painel × BarberMeta '+(tot?'<span class="tag amar">'+(o.numeros?(lig?bmN(tot,'diferença','diferenças'):bmN(tot,'número muda ao ligar','números mudam ao ligar')):'Números não vão')+'</span>':h.indexOf('<table')>0?'<span class="tag grn">Números iguais</span>':'')+'</h3>'+h+
+    '<div class="acts"><button class="btn sec" id="bmDn">'+ico('ref')+'Comparar de novo</button></div></div>';
+  $('#bmDn').onclick=bmComparar;
+}
+const bmPt=p=>'<div class="kv"><span>'+esc(p.nome)+' · '+esc(p.servico)+' <span class="muted small">'+ddmm(p.data)+'</span></span><span>'+p.antes+' → '+p.depois+'</span></div>';
+function bmHist(h){
+  const r=h.resumo||{}, ls=[]; let d='';
+  (r.meses||[]).forEach(m=>{ (m.lista||[]).forEach(l=>{ const la=l.la||[0,0,0];
+      d+='<div class="kv"><span>'+esc(l.nome)+' <span class="muted small">'+BM_MES[m.mes]+'</span></span><span>'+(bmDif(la[1],l.aqui[1])?'comissão '+brl(la[1])+' → '+brl(l.aqui[1]):bmDif(la[0],l.aqui[0])?'faturamento '+brl(la[0])+' → '+brl(l.aqui[0]):la[2]+' → '+l.aqui[2]+' atendimentos')+'</span></div>'; });
+    if((m.lista||[]).length) ls.push(bmN(m.lista.length,'profissional','profissionais'));
+    if(m.casa&&m.casa.la) d+='<div class="kv"><span>Casa <span class="muted small">'+BM_MES[m.mes]+'</span></span><span>'+brl(m.casa.la[0])+' → '+brl(m.casa.aqui[0])+'</span></div>'; });
+  const cl=r.clientes||{}, cb=r.clube||{}, pt=r.pontos||[];
+  if(cl.mudou) ls.push(bmN(cl.mudou,'visita','visitas')); if(cb.mudou) ls.push(bmN(cb.mudou,'assinante','assinantes')); if(pt.length) ls.push(bmN(pt.length,'ponto','pontos'));
+  d+=pt.map(bmPt).join(''); (r.metas||[]).forEach(x=>{ ls.push('meta batida'); d+='<div class="kv"><span>'+esc(x.nome)+'</span><span>chegou no '+({bronze:'Bronze',prata:'Prata',ouro:'Ouro'}[x.faixa]||x.faixa)+'</span></div>'; });
+  const t='<b>'+bmQ(h.em)+'</b> · '+(ls.length?ls.join(' · '):r.mudou?'detalhe atualizado':'nada mudou')+(h.modo==='pedido'?' <span class="tag cin">pedido</span>':'');
+  return d?'<details class="wadet"><summary>'+t+'</summary>'+d+'</details>':'<div class="wadet small">'+t+'</div>';
+}
+/* quem vendeu o plano: vira o ponto "Assinatura vendida" no BarberMeta */
+const vdOpc=id=>'<option value="">Ninguém (ou não sei)</option>'+D.barbeiros.filter(b=>b.ativo||b.id===id).map(b=>'<option value="'+b.id+'"'+(b.id===id?' selected':'')+'>'+esc(b.apelido||b.nome)+'</option>').join('');
+
+/* =====================================================================
    AVISOS (notificações): agendamento novo, cancelamento, remarcação, fila, bloqueio
    ===================================================================== */
 const NT_TIPOS={
@@ -7076,6 +7206,7 @@ const NT_TIPOS={
   desbloqueio:{t:'Horário liberado',i:'unlock',k:'teal'},
   whatsapp:{t:'WhatsApp',i:'wa',k:'grn'},
   pagamento:{t:'Pagamento online',i:'card',k:'grn'},
+  meta:{t:'Meta batida',i:'star',k:'amar'},
 };
 const NT={itens:[],ultimo:null,tmr:null,buscando:false};
 const NT_SEG=20;
@@ -7147,6 +7278,7 @@ function ntAbrir(n){
   MODAIS.slice().forEach(m=>m.fechar());
   if(n.tipo==='fila'){ if(rotaAtual==='fila') refazer('fila'); else location.hash='#fila'; return; }
   if(n.tipo==='pagamento'&&!n.data){ if(rotaOk('pagonline')){ if(rotaAtual==='pagonline') refazer('pagonline'); else location.hash='#pagonline'; } return; }
+  if(n.tipo==='meta'){ const p=rotaOk('relatorio')?'relatorio':'agenda'; if(rotaAtual!==p) location.hash='#'+p; return; }
   if(!n.data) return;
   AG.data=n.data; if(n.barbeiro_id&&window.innerWidth<980) AG.barb=n.barbeiro_id;
   if(rotaAtual==='agenda') carregarDia(); else location.hash='#agenda';
@@ -7198,7 +7330,7 @@ function ligarCardAvisos(){
    O aparelho se inscreve aqui; quem manda as notificações é a função ag-push.
    ===================================================================== */
 const PUSH_TIPOS={novo:'Agendamentos novos',cancelado:'Cancelamentos',remarcado:'Remarcações',fila:'Fila de espera',
-  bloqueio:'Bloqueios de horário',pagamento:'Pagamentos online',whatsapp:'Respostas do WhatsApp',resumo:'Resumo do dia'};
+  bloqueio:'Bloqueios de horário',pagamento:'Pagamentos online',whatsapp:'Respostas do WhatsApp',resumo:'Resumo do dia',meta:'Metas batidas (Bronze, Prata e Ouro)'};
 const PUSH_MOT={
   permissao_push:'O navegador não liberou as notificações. Se você tocou em "Bloquear", libere nas configurações do navegador (Notificações › Permitir).',
   sem_sw:'Não consegui preparar as notificações neste navegador. Atualize a página e tente de novo.',

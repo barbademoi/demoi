@@ -3900,14 +3900,14 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       if (st.on !== '1') throw new Error('não lembrou que está ligado');
       const r = await insc();
       if (r.length !== 1 || r[0].usuario_id !== null || !r[0].ativo || r[0].p256dh !== P256 || r[0].auth !== AUTH || !/^https:\/\/fcm\.googleapis\.com\//.test(r[0].endpoint)) throw new Error('banco: ' + JSON.stringify(r));
-      if (r[0].tipos.join(',') !== 'novo,cancelado,remarcado,fila,bloqueio,pagamento,whatsapp,resumo') throw new Error('tipos: ' + r[0].tipos);
+      if (r[0].tipos.join(',') !== 'novo,cancelado,remarcado,fila,bloqueio,pagamento,whatsapp,resumo,meta') throw new Error('tipos: ' + r[0].tipos);
       if (!/Chrome/.test(r[0].aparelho) || !r[0].disp) throw new Error('aparelho: ' + r[0].aparelho + ' / ' + r[0].disp);
       const t = await page.textContent('#cardPush'); if (!/Ativo neste aparelho/.test(t) || !/Este/.test(t) || !/Dono/.test(t)) throw new Error('cartão: ' + t.slice(0, 200));
     });
     await passo('notificações: desmarcar "Pagamentos online" e "Fila de espera" vale só para este aparelho', async () => {
       await page.uncheck('#cardPush [data-pt="pagamento"]'); await page.uncheck('#cardPush [data-pt="fila"]'); await toast(/Preferências salvas/);
       let t = ''; for (let i = 0; i < 20; i++){ t = (await insc())[0].tipos.join(','); if (!/fila/.test(t)) break; await espera(150); }
-      if (t !== 'novo,cancelado,remarcado,bloqueio,whatsapp,resumo') throw new Error('tipos: ' + t);
+      if (t !== 'novo,cancelado,remarcado,bloqueio,whatsapp,resumo,meta') throw new Error('tipos: ' + t);
     });
     await passo('notificações: agendamento pelo site vai para a fila de envio deste aparelho (fila de espera não)', async () => {
       const antes = (await q('select count(*)::int n from net.pedidos'))[0].n;
@@ -3958,7 +3958,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       if (!(await page.$('#cardAvisos'))) throw new Error('os avisos do painel não aparecem em Minha conta');
       await page.click('#puOn'); await toast(/Notificações ligadas/); await page.waitForSelector('#cardPush [data-pt="novo"]');
       const tipos = await page.$$eval('#cardPush [data-pt]', els => els.map(e => e.dataset.pt).join(','));
-      if (tipos !== 'novo,cancelado,remarcado,bloqueio,pagamento,whatsapp,resumo') throw new Error('o Davi pode escolher: ' + tipos);
+      if (tipos !== 'novo,cancelado,remarcado,bloqueio,pagamento,whatsapp,resumo,meta') throw new Error('o Davi pode escolher: ' + tipos);
       if (await page.$('#puRh')) throw new Error('o Davi vê o horário do resumo da casa');
       const b = await insc();
       if (b.length !== 1 || b[0].nome !== 'Davi' || b[0].tipos.join(',') !== tipos) throw new Error('banco: ' + JSON.stringify(b));

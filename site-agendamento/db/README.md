@@ -1901,6 +1901,24 @@ profissional e cliente de tudo o que está no arquivo).
 
 Testes: `teste_igual_la.sql` (banco) e `admin_igual.test.js` (painel).
 
+## `056_ligacao_barbermeta.sql`: o painel atualiza o BarberMeta sozinho
+
+Só a mesma barbearia, nasce desligado, só o dono liga (tela BarberMeta). A tarefa `ag-bm-tick` roda de minuto em
+minuto e só trabalha a cada 10 minutos ou quando o dono toca em "Atualizar agora".
+
+- O que vai: `lancamentos` (faturamento, comissão, atendimentos), `metas` (só o total realizado), `lancamentos_diarios` (foto do dia),
+  `bm2_faturamento_partes`, `bm2_visitas` e `bm2_clube` (sem telefone), `controle_diario` (pontos) e o aviso `meta` nas notificações do painel.
+- **Vale sempre o número do painel**, mesmo menor (decisão do dono). O valor anterior fica em `ag_bm_log`. Profissional zerado aqui não zera lá.
+- Nunca muda: metas, prêmios, campanha, meses fechados no BarberMeta, outra barbearia, e nenhuma tabela/função/tarefa de lá.
+- Meses: do mês de `desde` (dia em que ligou) até hoje, no máximo os 2 anteriores. Pontos e fotos de dias: só de `desde` para cá. Visitas: do dia
+  seguinte à última que o BarberMeta já tinha.
+- Só troca ou retira o que ele mesmo levou (`ag_bm_visitas`, `ag_bm_clube`, `ag_bm_pontos`). Pontos: o maior entre o que já está lá e o que foi
+  vendido aqui (mesma regra do Turbo de Vendas, `lib/bm2/turbo.ts`); venda cancelada aqui volta ao que era antes.
+- "Assinatura vendida" vem de `ag_plano_vendas` ("Quem vendeu o plano", no contrato). "Cliente Novo" e "Marketing" continuam à mão.
+- A prévia (`bm_previa`) faz a conta de verdade e desfaz tudo antes de responder.
+- Para parar: desligar na tela, ou `select cron.unschedule('ag-bm-tick')`.
+- Testes: `teste_barbermeta.sql` e `admin_barbermeta.test.js`, com as tabelas do BarberMeta de mentira de `stub_barbermeta.sql`.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está
