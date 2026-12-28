@@ -52,7 +52,17 @@ Este é o ponto central e o mais importante pro sistema novo.
 
 - O dinheiro do clube **não fica com quem vendeu a mensalidade**. Todo o valor
   recebido do clube no período vira um bolo.
-- Esse bolo é convertido num **valor por hora**:
+- **Cada plano tem o seu próprio bolo e o seu próprio valor-hora** (descoberto em 27/12/2026; antes
+  estas notas diziam que era um bolo só). Na aba "Assinaturas" do Relatório de lá, cada plano tem uma
+  linha com os atendimentos e as horas de cada barbeiro:
+  `parte do barbeiro = soma, em cada plano, de (recebido do plano ÷ horas do plano) × horas dele no plano`.
+  As horas são as do tempo padrão (cabelo 30, barba 30, cabelo + barba 45 min). O atendimento conta no
+  plano do **contrato do cliente**, não no serviço feito (assinante de cabelo + barba que faz só a barba
+  conta no bolo do cabelo + barba). Conferido com a captura da aba de 14/12/2026: diferença máxima de
+  menos de 1 centavo por barbeiro, e o bolo de cada plano é a soma das mensalidades daquele plano pagas no período.
+- O sistema novo (até a migração 052) divide tudo num bolo só, então o total bate, mas a parte de cada
+  barbeiro não. Nos meses fechados que vieram do relatório, a 050 usa a parte pronta do relatório.
+- Na conta de um bolo só, ele seria convertido num **valor por hora**:
   `valor_hora = total recebido do clube ÷ horas de clube atendidas`.
   (No período que observamos deu ~R$ 57/hora — mas o número muda a cada período.)
 - O Agenda Serviço tem **duas contas** para o dinheiro do clube, e elas não dão o
