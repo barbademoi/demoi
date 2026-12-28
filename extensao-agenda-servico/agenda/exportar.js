@@ -28,6 +28,11 @@
  *   agExpStatus     { texto, classe, quando, rodando, feito, total, fim? }
  *   agExpResultado  o arquivo pronto (para "Baixar de novo")
  *   agExpParar      timestamp (botão "Parar")
+ *
+ * SERVIÇOS DE QUEM TEM MAIS DE UM (1.16.0): a linha da agenda só diz "2 serviços". A
+ * extensão pergunta ao painel pelo número do agendamento (getComanda, a mesma leitura
+ * que a tela faz ao abrir um horário), sem abrir nada. Se não responder, abre o
+ * agendamento só para ler e fecha, como antes.
  * ==========================================================================*/
 ;(function () {
   const R = globalThis.RegrasAgenda
@@ -140,6 +145,7 @@
   // ── LER TUDO: pedidos de leitura, só para estes endereços ────────────────
   const ENDERECOS = {
     comanda:   { m: 'POST', p: '/painel-adm/public/pages/agenda/ajax/getComandaFinalizada.ajax.php' },          // id
+    aberta:    { m: 'POST', p: '/painel-adm/public/pages/ajax/agenda/getComanda.ajax.php' },                     // id_agendamento, data
     contratos: { m: 'GET',  p: '/painel-adm/public/pages/ajax/assinatura_pacote/contratos.ajax.php' },
     cobrancas: { m: 'POST', p: '/painel-adm/public/pages/ajax/assinatura_pacote/vendas.ajax.php' },             // data_inicial, data_final
     detalhe:   { m: 'POST', p: '/painel-adm/public/pages/ajax/assinatura_pacote/dadosAssinatura.ajax.php' },    // + id_venda_assinatura_pacote, tipo
@@ -183,6 +189,16 @@
       assinaturas: lista(j.assinaturas).length,
       obs: limpo(j.descricao).slice(0, 200),
     }
+  }
+
+  /** A resposta de um agendamento em aberto (a mesma que a tela pede ao abrir) → cliente, telefone, hora e serviços. */
+  function abertaDe(j) {
+    const x = j && typeof j === 'object' && Array.isArray(j.data) ? j.data[0] : null
+    if (!x || typeof x !== 'object' || !Array.isArray(x.comanda)) return null
+    const hora = String(x.horario_inicio || '').trim().slice(0, 5)
+    return { cliente: limpo(x.nome_cliente), telefone: limpo(x.telefone), hora: /^\d{2}:\d{2}$/.test(hora) ? hora : '',
+      servicos: [...new Set(x.comanda.filter((s) => s && typeof s === 'object' && String(s.tipo || 'servico') === 'servico')
+        .map((s) => semHifen(s.nome)).filter(Boolean))].slice(0, 6) }
   }
 
   const ultimoDiaDoMes = (mes) => { const [a, m] = mes.split('-').map(Number); return paraDia(new Date(Date.UTC(a, m, 0))) }
@@ -551,6 +567,20 @@
           checar()
           await status(`Lendo os serviços de quem tem mais de um (${feitos + 1} de ${pendentes.length})…`, 'muted',
             { rodando: true, feito: feitos, total: pendentes.length })
+          // primeiro pergunta ao painel pelo número do agendamento (só leitura, sem abrir nada na tela)
+          if (a.id) {
+            try {
+              const d = abertaDe(await pedir('aberta', { id_agendamento: a.id, data: a.dia }))
+              const outro = d && ((d.hora && d.hora !== a.hora)
+                || (a.telefone && d.cliente && a.cliente && primeiraPalavra(a.cliente) !== primeiraPalavra(d.cliente)))
+              if (d && !outro && d.servicos.length) {
+                a.servicos = d.servicos
+                // telefone fora do padrão: a linha da agenda vem com tudo junto no nome
+                if (!a.telefone && d.cliente) { a.cliente = d.cliente; a.telefone = d.telefone }
+              }
+            } catch (e) { /* não respondeu: tenta pela tela */ }
+            if (a.servicos.length) { feitos++; await esperar(120); continue }
+          }
           try {
             if (diaLido !== a.dia) { await F.lerAgenda(a.dia); diaLido = a.dia }
             // com o número do agendamento: se o horário mudou de dono no meio, não abre o de outro cliente
@@ -734,7 +764,7 @@
   }
 
   const api = { exportar, rodando: () => !!globalThis.__bmExpRodando, extrairDoDia, servicosDoTexto, montarArquivo, listaDeDias,
-    comandaDe, clubeDe, clubeResumoDe, produtosDe, mesesEntre, nomeDoArquivo, ENDERECOS, semCobranca, semCobrancaDe }
+    comandaDe, abertaDe, clubeDe, clubeResumoDe, produtosDe, mesesEntre, nomeDoArquivo, ENDERECOS, semCobranca, semCobrancaDe }
   globalThis.BMExportaAgenda = api
   if (typeof module !== 'undefined') module.exports = api
 })()

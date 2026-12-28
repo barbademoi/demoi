@@ -49,13 +49,24 @@ const DADOS = {
     { id: '20', nome: 'Saulo', linhas: [
       { hora: '08:30', acao: 'agendar' },
       { hora: '09:00', acao: 'agendado', reg: '7101', cliente: 'Novo Teste', tel: '(11)90000-0933', serv: '-CORTE DE CABELO', valor: 'R$ 40,00' },
-      { hora: '09:45', acao: 'agendado', reg: '7102', cliente: 'Dois Teste', tel: '(11)90000-0934', serv: '2 serviços', valor: 'R$ 55,00', chips: ['-CORTE DE CABELO', 'SOBRANCELHA'] },
+      { hora: '09:45', acao: 'agendado', reg: '7102', cliente: 'Dois Teste', tel: '(11)90000-0934', serv: '2 serviços', valor: 'R$ 55,00', chips: [] },
+      // telefone fora do padrão: a linha vem com tudo junto no nome, sem serviço
+      { hora: '10:30', acao: 'agendado', reg: '7103', cliente: 'Fora Teste', tel: '(11)20213-0595', serv: '2 serviços', valor: 'R$ 48,00', chips: [] },
+      // o painel responde com outro cliente: não usa, lê pela tela
+      { hora: '11:15', acao: 'agendado', reg: '7104', cliente: 'Quatro Teste', tel: '(11)90000-0935', serv: '2 serviços', valor: 'R$ 55,00', chips: ['-BARBA', 'SOBRANCELHA'] },
       { hora: '12:00', acao: 'desbloqueio', reg: '502', ini: '12:00', fim: '13:00', nome: 'REUNIAO' },
     ] },
   ],
   [F2]: 'fechado',
 };
 
+// o que o painel de mentira responde para cada agendamento em aberto (a resposta de quando a tela abre um)
+const ABERTAS = {
+  7102: { nome_cliente: 'Dois Teste', telefone: '(11)90000-0934', horario_inicio: '09:45', horario_fim: '10:30',
+    comanda: [{ id: '95', nome: '-CORTE DE CABELO', valor: 4000, tipo: 'servico' }, { id: '31', nome: 'Pomada', valor: 3000, tipo: 'produto' }, { id: '99', nome: 'SOBRANCELHA', valor: 1500, tipo: 'servico' }] },
+  7103: { nome_cliente: 'Fora Teste', telefone: '(11)20213-0595', horario_inicio: '10:30', comanda: [{ id: '96', nome: '-BARBA', valor: 3800, tipo: 'servico' }, { id: '99', nome: 'SOBRANCELHA', valor: 1000, tipo: 'servico' }] },
+  7104: { nome_cliente: 'Outra Pessoa', telefone: '(11)90000-0939', horario_inicio: '11:15', comanda: [{ id: '81', nome: 'CABELO CLUBE', valor: 0, tipo: 'servico' }] },
+};
 // o que o painel de mentira responde para cada comanda finalizada
 const COMANDAS = {
   7001: { intro: 'x', cliente: 'José Teste', telefone: '(11)90000-0932', servicos: [{ nome: '-CORTE DE CABELO', valor_realizado: 40, desconto: 0 }],
@@ -177,6 +188,7 @@ window.chrome = { storage: {
 
 const LISTA = {
   'POST /painel-adm/public/pages/agenda/ajax/getComandaFinalizada.ajax.php': 'comanda',
+  'POST /painel-adm/public/pages/ajax/agenda/getComanda.ajax.php': 'aberta',
   'GET /painel-adm/public/pages/ajax/assinatura_pacote/contratos.ajax.php': 'contratos',
   'POST /painel-adm/public/pages/ajax/assinatura_pacote/vendas.ajax.php': 'cobrancas',
   'POST /painel-adm/public/pages/ajax/assinatura_pacote/dadosAssinatura.ajax.php': 'detalhe',
@@ -210,6 +222,7 @@ async function novaPagina(browser, guardado, modo = {}) {
       if (c === 'erro500') return rota.fulfill({ status: 500, body: 'erro' });
       return json(c || { error: true });
     }
+    if (tipo === 'aberta') return json(ABERTAS[campos.id_agendamento] ? { error: 'false', data: [ABERTAS[campos.id_agendamento]], text: 'ok' } : { error: true });
     if (tipo === 'contratos') return json({ error: false, data: modo.contratos || CONTRATOS, text: 'ok' });
     if (tipo === 'cobrancas' && modo.cobrancasDe) return json({ error: false, data: modo.cobrancasDe(campos.data_inicial.slice(0, 7)), text: 'ok' });
     if (tipo === 'cobrancas') return json({ error: false, data: campos.data_inicial === MES_HOJE + '-01' ? COBRANCAS : [], text: 'ok' });
@@ -270,9 +283,17 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
       && [...arq.agendamentos, ...arq.comandas].every((a) => arq.profissionais_lidos.includes(a.profissional)), arq.profissionais_lidos);
     chk('horário que já passou e continua em aberto lá: vai para a lista à parte, não para os horários futuros', arq.nao_finalizados.length === 1
       && arq.nao_finalizados[0].id === '7004' && arq.nao_finalizados[0].cliente === 'Faltou Teste' && !arq.agendamentos.some((a) => a.id === '7004'), arq.nao_finalizados);
-    chk('horários futuros e bloqueios continuam vindo; bloqueio de dia passado fica de fora', arq.agendamentos.length === 2 && arq.bloqueios.length === 1
-      && arq.bloqueios[0].id === '502' && arq.agendamentos.find((a) => a.id === '7102')
-      && JSON.stringify(arq.agendamentos.find((a) => a.id === '7102').servicos) === '["CORTE DE CABELO","SOBRANCELHA"]', { ag: arq.agendamentos, bl: arq.bloqueios });
+    chk('horários futuros e bloqueios continuam vindo; bloqueio de dia passado fica de fora', arq.agendamentos.length === 4 && arq.bloqueios.length === 1
+      && arq.bloqueios[0].id === '502' && arq.agendamentos.find((a) => a.id === '7102'), { ag: arq.agendamentos, bl: arq.bloqueios });
+    const ab = (id) => arq.agendamentos.find((a) => a.id === id) || {};
+    chk('mais de um serviço: pergunta ao painel pelo número do agendamento e traz só os serviços, sem o hífen e sem o produto',
+      JSON.stringify(ab('7102').servicos) === '["CORTE DE CABELO","SOBRANCELHA"]' && ab('7102').servico_texto === '2 serviços' && arq.resumo.servicos_nao_lidos === 0, ab('7102'));
+    chk('telefone fora do padrão (a linha vem toda no nome): nome, telefone e serviços vêm da resposta', ab('7103').cliente === 'Fora Teste'
+      && ab('7103').telefone === '(11)20213-0595' && JSON.stringify(ab('7103').servicos) === '["BARBA","SOBRANCELHA"]', ab('7103'));
+    chk('o painel respondeu com outro cliente: não usa a resposta e lê pela tela', ab('7104').cliente === 'Quatro Teste'
+      && JSON.stringify(ab('7104').servicos) === '["BARBA","SOBRANCELHA"]', ab('7104'));
+    chk('o pedido leva só o número e o dia do agendamento', JSON.stringify(pedidos.filter((p) => p.tipo === 'aberta').map((p) => p.campos))
+      === JSON.stringify(['7102', '7103', '7104'].map((x) => ({ id_agendamento: x, data: F1 }))), pedidos.filter((p) => p.tipo === 'aberta'));
     const cb = (id) => arq.clube.cobrancas.find((c) => c.id === id);
     chk('clube: 4 contratos, com ativo, plano, início e cartão', arq.clube.lido === true && arq.clube.contratos.length === 4
       && JSON.stringify(arq.clube.contratos[0]) === JSON.stringify({ id: '1601', nome: 'Pedro Teste', telefone: '(11)90000-0933', ativo: true, desde: '2030-01-10', plano: 'Cabelo (ILIMITADO)', cartao: true })
@@ -288,9 +309,9 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
       && arq.produtos[1].ativo === false && arq.produtos[1].comissao === 0 && arq.produtos[1].preco === 45.9, arq.produtos);
     const tipos = pedidos.map((p) => p.tipo);
     const conta = (t) => tipos.filter((x) => x === t).length;
-    chk('só pediu os endereços da lista: 7 comandas, contratos, cobranças por mês, 3 fichas e produtos', !tipos.includes('FORA') && conta('comanda') === 7
-      && conta('contratos') === 1 && conta('cobrancas') === MESES.length && conta('detalhe') === 3 && conta('produtos') === 1
-      && pedidos.length === 7 + 1 + MESES.length + 3 + 1, tipos);
+    chk('só pediu os endereços da lista: 7 comandas, 3 em aberto, contratos, cobranças por mês, 3 fichas e produtos', !tipos.includes('FORA') && conta('comanda') === 7
+      && conta('aberta') === 3 && conta('contratos') === 1 && conta('cobrancas') === MESES.length && conta('detalhe') === 3 && conta('produtos') === 1
+      && pedidos.length === 7 + 3 + 1 + MESES.length + 3 + 1, tipos);
     chk('um pedido de cada vez, todos como o painel faz (X-Requested-With)', juntos() === 1 && pedidos.every((p) => p.xrw === 'XMLHttpRequest'), { juntos: juntos() });
     const pc = pedidos.filter((p) => p.tipo === 'cobrancas').map((p) => p.campos);
     const pd = pedidos.filter((p) => p.tipo === 'detalhe').map((p) => p.campos);
@@ -298,7 +319,7 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
       && pc.every((c, i) => c.data_inicial === MESES[i] + '-01' && c.data_final === ultimoDia(MESES[i]))
       && JSON.stringify(pd.map((c) => c.id_venda_assinatura_pacote)) === '["1601","1602","1604"]' && pd.every((c) => c.tipo === '1' && c.data_inicial === MESES[0] + '-01'), { pc, pd });
     chk('não clicou em comanda finalizada, horário livre, bloqueio, Editar, Excluir nem Encaixe', g.perigo.length === 0 && !g.modal
-      && g.cliques.length === 1 && g.cliques[0].reg === '7102' && g.cliques[0].acao === 'agendado', { cliques: g.cliques, perigo: g.perigo });
+      && g.cliques.length === 1 && g.cliques[0].reg === '7104' && g.cliques[0].acao === 'agendado', { cliques: g.cliques, perigo: g.perigo });
     chk('no fim: aba liberada, agenda de volta no dia em que estava e aviso do que faltou', !g.rodando && g.dia === hoje && g.st && g.st.pronto && g.st.classe === 'err'
       && /7 comanda\(s\) finalizada\(s\), R\$ 118,50/.test(g.st.texto) && /2 comanda\(s\) finalizada\(s\) ficaram sem os valores/.test(g.st.texto)
       && /Clube: 4 contrato\(s\) lido\(s\), com ou sem cobrança/.test(g.st.texto) && !/Clube lido só pelas cobranças/.test(g.st.texto) && /Produtos: 2/.test(g.st.texto)
@@ -309,7 +330,7 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
       && arq.clube.so_cobrancas === false && arq.resumo.clube_so_cobrancas === false && g.st.texto.includes(LINHA_MES)
       && g.st.texto.includes('Dessas, 1 de contrato excluído lá (1 recebida(s), R$ 79,90).'), { meses: arq.resumo.clube_meses, texto: g.st.texto });
     chk('resumo por dia traz as finalizadas', JSON.stringify(g.st.dias.map((d) => [d.dia, d.comandas || 0, d.agendamentos, !!d.fechado]))
-      === JSON.stringify([[P2, 6, 0, false], [P1, 1, 0, false], [hoje, 0, 0, true], [F1, 0, 2, false], [F2, 0, 0, true]]), g.st.dias);
+      === JSON.stringify([[P2, 6, 0, false], [P1, 1, 0, false], [hoje, 0, 0, true], [F1, 0, 4, false], [F2, 0, 0, true]]), g.st.dias);
     chk('nenhum erro na página', erros.length === 0, erros);
     await ctx.close();
 
@@ -352,8 +373,8 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
     const r3 = await page.evaluate((o) => globalThis.BMExportaAgenda.exportar(o), { de: P2, ate: F2 });
     const r3b = await page.evaluate((o) => globalThis.BMExportaAgenda.exportar(o), { de: F1, ate: F2, baixar: false });
     const a3 = await page.evaluate(() => window.__guardado.agExpResultado);
-    chk('modo antigo: dia passado continua recusado e o arquivo dos futuros não muda de formato nem faz pedido ao painel', !r3.ok && /antes de hoje/.test(r3.motivo)
-      && r3b.ok && a3.formato === 'demoi-agendamentos-futuros' && !('comandas' in a3) && !('clube' in a3) && a3.agendamentos.length === 2 && pedidos.length === 0, { r3, a3: a3 && a3.resumo });
+    chk('modo antigo: dia passado continua recusado e o arquivo dos futuros não muda de formato; ao painel só pergunta os serviços de quem tem mais de um', !r3.ok && /antes de hoje/.test(r3.motivo)
+      && r3b.ok && a3.formato === 'demoi-agendamentos-futuros' && !('comandas' in a3) && !('clube' in a3) && a3.agendamentos.length === 4 && pedidos.length === 3 && pedidos.every((p) => p.tipo === 'aberta'), { r3, a3: a3 && a3.resumo });
     await ctx.close();
 
     // ---------------------------------------------------------------- 4. a sessão do painel caiu no meio
@@ -419,7 +440,7 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
       && JSON.stringify(puro.resumoVazio) === '[[],[]]', puro.resumo);
     chk('resposta de comanda fora do formato é recusada; campos soltos são limpos', puro.ruim.every((x) => x === null) && puro.solta.cliente === 'A B'
       && JSON.stringify(puro.solta.servicos) === '[{"nome":"BARBA","valor":38.5,"desconto":0}]' && puro.solta.pagamentos.length === 0 && puro.solta.total === 0, puro);
-    chk('a lista de endereços é só a de leitura (5), nenhum de gravar', puro.enderecos.length === 5 && JSON.stringify(puro.enderecos.slice().sort()) === JSON.stringify(Object.keys(LISTA).sort())
+    chk('a lista de endereços é só a de leitura (6), nenhum de gravar', puro.enderecos.length === 6 && JSON.stringify(puro.enderecos.slice().sort()) === JSON.stringify(Object.keys(LISTA).sort())
       && !puro.enderecos.some((e) => /concluir|cancelar|salvar|save|excluir|delete|editar|update|bloque|encerrar|insert/i.test(e)), puro.enderecos);
     await ctx.close();
 
@@ -514,7 +535,7 @@ const estado = (page) => page.evaluate(() => ({ st: window.__guardado.agExpStatu
     chk('conferência: leva dia, hora, profissional, serviços, produtos, valores e formas de pagamento de cada comanda finalizada', c10.formato === 'demoi-conferencia' && c10.de === P2 && c10.ate === F2
       && c10.comandas.length === arq.comandas.length && c1.dia === P2 && c1.hora === '08:30' && c1.prof === 'Saulo' && c1.lida && JSON.stringify(c1.serv) === '[["CORTE DE CABELO",40,0]]'
       && JSON.stringify(c1.pag) === '[["Pix",40]]' && c3.serv.length === 2 && c3.pag.length === 2 && JSON.stringify(c5.prod) === '[["Pomada Teste",1,27,3]]' && c6.lida === false
-      && c10.nao_finalizados.length === 1 && c10.nao_finalizados[0].id === '7004' && c10.marcados[F1].Saulo === 2, c10);
+      && c10.nao_finalizados.length === 1 && c10.nao_finalizados[0].id === '7004' && c10.marcados[F1].Saulo === 4, c10);
     chk('conferência: leva as cobranças do clube com vencimento, pagamento, valor e situação, sem o contrato', c10.clube.lido && c10.clube.cobrancas.length === arq.clube.cobrancas.length
       && c10.clube.cobrancas.every((x, i) => x.id === arq.clube.cobrancas[i].id && x.valor === arq.clube.cobrancas[i].valor && x.pago === arq.clube.cobrancas[i].pago
         && x.pago_em === arq.clube.cobrancas[i].pago_em && x.venc === arq.clube.cobrancas[i].vencimento && !('contrato' in x)), c10.clube);

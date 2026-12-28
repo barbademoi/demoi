@@ -12,7 +12,7 @@
  * ==========================================================================*/
 ;(function () {
   if (globalThis.BMRelatorio) return
-  const VERSAO = '1.15.1'
+  const VERSAO = '1.16.0'
   const ABAS = ['total', 'produtos', 'assinaturas']
   const ROTULO = { total: 'Total', produtos: 'Produtos', assinaturas: 'Assinaturas' }
   const limpo = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim()

@@ -300,7 +300,7 @@ mensagem nem guarde em pasta compartilhada.
 
 Como funciona: a agenda de cada dia é lida na tela, como antes. As comandas, o clube e os produtos
 são lidos pelas mesmas informações que o próprio painel do Agenda Serviço carrega, com a sessão que
-já está aberta: sem senha, sem chave e sem servidor no meio. São só 5 endereços de leitura, numa
+já está aberta: sem senha, sem chave e sem servidor no meio. São só 6 endereços de leitura, numa
 lista fixa em `agenda/exportar.js` (`ENDERECOS`), um pedido por vez. A extensão não finaliza, não
 cancela, não edita e não exclui nada. Como o resto da extensão, é uma leitura não oficial: se o
 Agenda Serviço mudar essas telas, a leitura para de funcionar até ser ajustada.
@@ -381,3 +381,13 @@ do Relatório de lá e para achar as vendas de produto feitas fora de comanda, q
 - **Confere antes de liberar o arquivo:** a soma dos profissionais tem de dar a coluna "Casa", as três abas têm de ser
   do mesmo período e concordar entre si. Se algo foi finalizado no meio da leitura, pede para abrir as abas de novo.
 - Se aparecer "Existem conexões diferentes abertas", para na hora.
+
+## Serviços de quem marcou mais de um (1.16.0)
+
+Na agenda de lá, quem marcou mais de um serviço aparece só como "2 serviços". Até a 1.15 a extensão
+tentava abrir o agendamento na tela para ler, e no painel de verdade isso não trazia os nomes.
+
+Agora ela pergunta ao painel pelo número do agendamento (`getComanda`, a mesma leitura que a tela faz
+quando alguém abre um horário), só leitura e sem abrir nada. Vêm os nomes dos serviços e, quando o
+telefone está fora do padrão, também o nome e o telefone certos. Se a resposta for de outro cliente ou
+de outra hora, não é usada. Vale para "Ler tudo" e para "Levar só os agendamentos futuros".
