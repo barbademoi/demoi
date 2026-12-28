@@ -2,7 +2,7 @@
 // RPC: POST /rest/v1/rpc/<fn>  -> select fn(arg := $n ...)  como role anon
 // GET  /rest/v1/<tabela>?...  -> select como anon (filtros eq./select/order simples)
 const { Pool } = require('pg');
-const pool = new Pool({ host: process.env.PGHOST || '/var/lib/postgresql/agtest/sock', port: +(process.env.PGPORT || 54329), user: 'postgres', database: 't', max: 4 });
+const pool = new Pool({ host: process.env.PGHOST || '/var/lib/postgresql/agtest/sock', port: +(process.env.PGPORT || 54329), user: 'postgres', database: process.env.PGDATABASE || 't', max: 4 });
 const retset = {};
 async function ehSet(fn){
   if(fn in retset) return retset[fn];

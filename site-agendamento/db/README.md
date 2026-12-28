@@ -1814,6 +1814,31 @@ Site (`dpl_2ehXRLTDvBbxfYbxxwaYoFBYupKh`, 22/22 arquivos iguais) e painel
 - **Comandas manuais dele:** a pedido dele, as comandas de dezembro que ele tinha lançado à mão no próprio nome (duplicavam o que veio de lá) foram tiradas com `ag_as_tirar`, depois de conferidas uma a uma por dia, situação e valor.
 - **Para lembrar:** quando um profissional novo entra no cadastro, os meses que vieram do relatório precisam ser levados de novo para a agenda (Histórico › mês › Levar para a agenda) para as comandas dele entrarem.
 
+## `053_clube_por_plano_e_relatorio_lido.sql`: clube por plano e Relatório lido no Agenda Serviço
+
+**Ainda não instalada no banco real** (espera a aprovação do dono).
+
+- **Divisão por plano** (`ag_config.clube_divisao`: `plano`, o padrão, ou `unico`): cada plano divide o próprio
+  dinheiro pelas próprias horas (`ag_clube_divisao`). O plano da mensalidade fica em `ag_clube_receb.plano_id`
+  (gatilho `ag_clube_receb_plano`, pelo contrato do telefone; com mais de um, o de valor mais perto). O plano de
+  cada atendimento sai de `ag_clube_usos`: contrato do cliente pelo telefone, depois pelo nome; sem contrato, o plano
+  mais simples que tem o serviço. Serviço fora do plano do cliente não entra na divisão do plano. O que não tem plano
+  (valor digitado, mês do relatório antigo, plano sem atendimento) é dividido por todas as horas. O valor do clube, as
+  horas e o valor-hora médio não mudam. `unico` dá exatamente a conta de antes da 053.
+- **Plano sem comissão** (`ag_planos.paga_comissao`, ligado por padrão): a fatia aparece, a comissão não.
+- **Relatório lido** (`ag_rel_as`, fechada para o site; uma leitura por período): a extensão lê as abas Total,
+  Produtos e Assinaturas da tela de lá, sem nenhum cliente. No Relatório do mesmo período, ou de um maior com o mês
+  inteiro dentro, a parte **e a comissão** do clube são as de lá. Só vale enquanto o valor do clube daqui for o mesmo
+  (até R$ 0,05): se entrar outra mensalidade, a leitura fica "Fora de uso", o Relatório avisa e a divisão volta a ser
+  por plano. `clube_partes_por = horas` desliga as leituras também.
+- **Vendas de produto que só existem lá** (fora de comanda): a conferência compara profissional × produto e lança as
+  que o dono marcar, com `ag_vendas_produtos.rel_as`, pagamento "Agenda Serviço (sem a forma)", taxa zero e sem mexer
+  no estoque. Quando o mesmo profissional tem outro produto a mais aqui (nome trocado, por exemplo), a venda vem
+  desmarcada. Tirar a leitura tira essas vendas.
+- **Ações do painel** (só o dono): `rel_as_previa` (a gravação de verdade, desfeita), `rel_as_usar`, `rel_as_lista`,
+  `rel_as_tirar`.
+- **Testes:** `teste_clube_por_plano.sql` (banco), `admin_relatorio.test.js` (painel) e `extensao_relatorio.test.js`.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está

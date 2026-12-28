@@ -300,3 +300,4 @@ select chk('limpeza: nada do teste ficou e o WhatsApp voltou a como estava',
   jsonb_build_object('wa', (select to_jsonb(w) - 'token' - 'instancia' - 'client_token' - 'webhook_chave' - 'teste_telefones' from ag_wa_config w where w.barbearia_id = qb())));
 
 select case when ok then 'PASS' else 'FAIL' end || ' ' || label || coalesce(case when not ok then '  => '||info end,'') from res order by n;
+select count(*) filter (where ok) || ' ok / ' || count(*) filter (where not ok) || ' falhas' from res;

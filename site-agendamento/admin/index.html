@@ -646,6 +646,7 @@ ol.wasteps{margin:0 0 8px;padding-left:20px;color:var(--txt2);font-size:13.5px;l
 .cmsg .acts .btn{flex:0 0 auto}
 .cmav{padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.4;margin:0 0 8px;border:1px solid}
 .cmav.red{background:#40111A;color:#FFB3B8;border-color:#7E2229}
+.relig{color:var(--ok-hi);font-weight:600}.reldf{color:var(--amar);font-weight:700}
 .cmav.amar{background:#3E2D07;color:#FFD88A;border-color:#7A581A}
 .cmav.cin{background:#262122;color:#D1CACC;border-color:#3B3435}
 .walrow{display:flex;gap:8px;align-items:center}
@@ -3598,7 +3599,7 @@ function importarAssinantes(){
 function clubePlanos(){
   const svc=id=>(serv(id)||{}).nome||'?';
   $('#cbC').innerHTML='<div class="bar"><span class="muted small grow">O assinante só marca os serviços do clube incluídos no plano dele.</span><button class="btn sm" id="plNovo">'+ico('plus')+'Plano</button></div>'+
-    (D.planos.length?'<div class="list">'+D.planos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><span class="tic k-red">'+ico('star')+'</span><div class="mn"><div class="t1">'+esc(p.nome)+(p.visivel==='link'?' <span class="tag cin">Só com link</span>':'')+(p.link_pagamento?' <span class="tag cin">Link de pagamento</span>':'')+(p.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
+    (D.planos.length?'<div class="list">'+D.planos.map(p=>'<div class="it'+(p.ativo?'':' off')+'" data-p="'+p.id+'"><span class="tic k-red">'+ico('star')+'</span><div class="mn"><div class="t1">'+esc(p.nome)+(p.visivel==='link'?' <span class="tag cin">Só com link</span>':'')+(p.link_pagamento?' <span class="tag cin">Link de pagamento</span>':'')+(p.paga_comissao===false?' <span class="tag cin">Sem comissão</span>':'')+(p.ativo?'':' <span class="tag cin">Inativo</span>')+'</div>'+
       '<div class="t2">'+((p.servicos||[]).length?(p.servicos||[]).map(svc).map(esc).join(' · '):'Todos os serviços do clube')+'</div></div><div class="rt">'+brl(p.preco)+'<div class="muted small" style="font-weight:600">por mês</div></div></div>').join('')+'</div>':vazio('Nenhum plano.'));
   $('#plNovo').onclick=()=>editarPlano(null);
   $$('#cbC [data-p]').forEach(el=>el.onclick=()=>editarPlano(D.planos.find(p=>p.id===el.dataset.p)));
@@ -3614,6 +3615,8 @@ function editarPlano(p){
     '<label class="lbl">Descrição</label><input class="inp" id="pD" value="'+esc(p.descricao||'')+'">'+
     '<label class="lbl">Link de pagamento deste plano</label><input class="inp" id="pL" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://... (opcional)" value="'+esc(p.link_pagamento||'')+'">'+
     '<div class="hint">Aparece no "Pagar agora" do site para quem está com a mensalidade em atraso. Vazio = usa o link geral de Configurações.</div>'+
+    '<label class="chk"><input type="checkbox" id="pC"'+(p.paga_comissao===false?'':' checked')+'> O profissional recebe comissão neste plano</label>'+
+    '<div class="hint">Desmarque se este plano não paga comissão (no Agenda Serviço, o PAC não paga). O valor continua aparecendo na fatia do profissional no Relatório, mas não entra na comissão dele.</div>'+
     '<label class="chk"><input type="checkbox" id="pA"'+(p.ativo?' checked':'')+'> Plano ativo</label><div class="err" id="pE"></div><div class="acts"><button class="btn w" id="pOk">Salvar</button></div>'+
     (p.id?'<div class="acts" id="pVdW" hidden><button class="btn sec w" id="pVd">'+ico('link')+'Vender por link (cliente paga o 1º mês)</button></div>':''));
   const vdW=$('#pVdW',m.el);
@@ -3622,7 +3625,7 @@ function editarPlano(p){
   $('#pOk',m.el).onclick=async()=>{ const lk=$('#pL',m.el).value.trim(); $('#pE',m.el).textContent='';
     if(lk&&!/^https:\/\/\S+$/i.test(lk)){ $('#pE',m.el).textContent=MOT.link; return; }
     const r=await adm('plano_salvar',{id:p.id||null,nome:$('#pN',m.el).value,preco:numIn($('#pP',m.el).value),visivel:$('#pV',m.el).value,
-      servicos:$$('[data-s]:checked',m.el).map(c=>c.dataset.s),descricao:$('#pD',m.el).value,ativo:$('#pA',m.el).checked,link_pagamento:lk});
+      servicos:$$('[data-s]:checked',m.el).map(c=>c.dataset.s),descricao:$('#pD',m.el).value,ativo:$('#pA',m.el).checked,paga_comissao:$('#pC',m.el).checked,link_pagamento:lk});
     if(r.ok){ toast('Plano salvo.','ok'); m.fechar(); await carregarDados(); refazer('clube'); } else $('#pE',m.el).textContent=msg(r); };
 }
 
@@ -3882,7 +3885,7 @@ VIEWS.relatorio=async function(){
     '<div class="kpi"><div class="k">Comissões</div><div class="v">'+brl(r.comissoes)+'</div></div><div class="kpi"><div class="k">Taxas</div><div class="v">'+brl(r.taxas)+'</div>'+(Number(r.taxas_clube)>0?'<div class="s">comandas '+brl(r.taxas_comandas)+' · clube '+brl(r.taxas_clube)+'</div>':'')+'</div>'+
     '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div></div></div>';
   x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(c.horas)+' h</span></div>'+
-    '<div class="kv"><span>Valor da hora do clube</span><span>'+brl(c.valor_hora)+'</span></div><div class="hint" id="rHoras">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar). '+
+    '<div class="kv"><span>Valor da hora do clube'+(rPl(c).length?' (média)':'')+'</span><span>'+brl(c.valor_hora)+'</span></div>'+rDivisao(c,cv)+'<div class="hint" id="rHoras">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar). '+
     (r.clube_horas_por==='barbeiro'?'Cada atendimento do clube conta o tempo que ocupou na agenda do profissional (mude em Configurações › Clube).':'Cada serviço do clube conta o tempo padrão do serviço, igual para todos os profissionais, como no Agenda Serviço (mude em Configurações › Clube).')+
     (Number(c.partes_relatorio)>0?' <b id="rPartes">Neste período há '+(Number(c.partes_relatorio)===1?'1 mês fechado que veio':c.partes_relatorio+' meses fechados que vieram')+' do relatório do Agenda Serviço.</b> Nesses meses a fatia de cada profissional é a que está no relatório de lá (coluna Assinaturas), e não horas × valor-hora (mude em Configurações › Clube).':'')+
     (cv==null&&(Number(c.agenda_servico)>0||Number(c.coberto)>0)?' Nos dias que vieram do Agenda Serviço, entra o valor do clube do relatório de lá (página 1), na proporção das horas de clube do período'+(Number(c.coberto)>0?'; o que foi lançado em Clube › Recebimentos nesses mesmos dias ('+brl(c.coberto)+') já está nesse valor e não soma de novo':'')+'. Se você digitar o valor do clube, vale o digitado.':'')+'</div></div>';
@@ -3911,6 +3914,20 @@ function relProprio(r){
     kp('Serviços avulsos',brl(b.servicos),'sua comissão '+brl(b.comissao_servicos))+kp('Produtos',brl(b.produtos),'sua comissão '+brl(b.comissao_produtos))+
     kp('Horas de clube',vbr(b.horas_clube)+' h','sua comissão '+brl(b.comissao_clube))+'</div>'+
     '<div class="hint">A parte do clube depende do valor do clube no período, que o dono lança. Pode mudar até o fechamento do mês.</div>';
+}
+// como o valor do clube foi dividido entre os profissionais: pelo Relatório lido no Agenda Serviço, por plano ou num bolo só
+const rPl=c=>(c.planos||[]).some(p=>Number(p.valor)>0)?c.planos:[];   // nenhum plano com dinheiro no período: a conta por plano não diz nada
+function rDivisao(c,cv){
+  const pl=rPl(c); let h='';
+  if(+c.leituras>0) h+='<div class="hint ok" id="rLido"><b>'+(c.leitura_inteira?'A fatia e a comissão do clube de cada profissional são as do Relatório lido no Agenda Serviço':'Parte do período usa a divisão do Relatório lido no Agenda Serviço ('+brl(c.leitura_valor)+')')+
+    (relQ(c.leitura_em)?' em '+relQ(c.leitura_em):'')+'.</b></div>';
+  if(c.leitura_velha) h+='<div class="hint warn" id="rVelho">O Relatório lido no Agenda Serviço para este período não está sendo usado: o valor do clube daqui já não é o mesmo de lá. Leia de novo com a extensão e traga em Trazer do Agenda Serviço.</div>';
+  if(pl.length) h+='<div class="tbw" id="rPlanos"><table class="tb"><tr><th>Plano</th><th class="n">Valor</th><th class="n">Horas</th><th class="n">Valor-hora</th></tr>'+
+    pl.map(p=>'<tr><td>'+esc(p.nome)+(p.paga_comissao===false?' <span class="tag cin">Sem comissão</span>':'')+'</td><td class="n">'+brl(p.valor)+'</td><td class="n">'+vbr(p.horas)+' h</td><td class="n">'+brl(p.valor_hora)+'</td></tr>').join('')+'</table></div>'+
+    '<div class="hint">Cada plano divide o próprio dinheiro pelas próprias horas: o atendimento conta no plano do cliente, como no Agenda Serviço (mude em Configurações › Clube).'+
+    (Number(c.sem_plano)>0.004?' '+brl(c.sem_plano)+' sem plano definido são divididos por todas as horas.':'')+
+    (+c.fora_do_plano>0?' '+trzN(+c.fora_do_plano,'serviço não faz parte do plano do cliente e não entrou na divisão do plano.','serviços não fazem parte do plano do cliente e não entraram na divisão do plano.'):'')+'</div>';
+  return h;
 }
 function resumoTexto(r){
   const c=r.clube||{};
@@ -5955,16 +5972,17 @@ function trzJunta(t,r){
 }
 const trzDados=p=>({arquivo:TRZ.arq.nome,de:TRZ.arq.de,ate:TRZ.arq.ate,com_bloqueios:TRZ.bl,mapa_prof:TRZ.mp,mapa_serv:TRZ.ms,agendamentos:p.ag,bloqueios:p.bl});
 VIEWS.trazer=function(){
-  topBtn(ico('ref'),()=>trzLotes());
-  $('#main').innerHTML='<div id="trzBody"></div><div id="trzLotes">'+spin+'</div>';
-  trzDesenhar(); trzLotes();
+  topBtn(ico('ref'),()=>{ trzLotes(); relListar(); });
+  $('#main').innerHTML='<div id="trzBody"></div><div id="relLista"></div><div id="trzLotes">'+spin+'</div>';
+  trzDesenhar(); trzLotes(); relListar();
 };
 async function trzAbrir(f){
   if(!f) return;
-  TRZ.seq++; TRZ.erro=''; TRZ.prev=null; TRZ.fim=null; TRZ.pend=null; TRZ.arq=null; trzMapLer(); TRZ.sujo=false; TRZ.rod=null; TRZ.sum=true; TRZ.enc=false; TRZ.atu=false;
+  TRZ.seq++; TRZ.erro=''; TRZ.prev=null; TRZ.fim=null; TRZ.pend=null; TRZ.arq=null; TRZ.rel=null; trzMapLer(); TRZ.sujo=false; TRZ.rod=null; TRZ.sum=true; TRZ.enc=false; TRZ.atu=false;
   const falha=t=>{ TRZ.erro=t; trzDesenhar(); };
   if(f.size>40*1024*1024) return falha('Arquivo grande demais. Escolha o arquivo que a extensão baixou (agenda-servico-completo-….json).');
   let j=null; try{ j=JSON.parse(await f.text()); }catch(e){}
+  if(j&&j.formato==='demoi-relatorio-agenda-servico') return relAbrir(j,f);
   const comp=!!j&&j.formato==='demoi-agenda-servico-completo';
   if(!j||(!comp&&j.formato!=='demoi-agendamentos-futuros')||!Array.isArray(j.agendamentos)||!Array.isArray(j.bloqueios))
     return falha('Esse não é o arquivo da extensão. Escolha o arquivo "agenda-servico-completo-….json" que ela baixou.');
@@ -6064,7 +6082,7 @@ function trzDesenhar(){
     '<div class="hint" style="font-size:13.5px;color:var(--txt2)">Entram aqui os horários marcados, as comandas finalizadas, as mensalidades pagas do clube e os produtos. Nenhum cliente é avisado.</div>'+
     '<ol class="trzol"><li>No Chrome, com a agenda do Agenda Serviço aberta, clique na extensão e em <b>Ler tudo do Agenda Serviço</b>. Escolha os dias e clique em <b>Ler tudo</b>.</li>'+
     '<li>Escolha aqui o arquivo que ela baixou.</li><li>Confira a prévia e toque em <b>Trazer tudo</b>.</li></ol>'+
-    '<div class="hint">O arquivo antigo, só com os horários marcados, continua valendo.</div>'+
+    '<div class="hint">Para a divisão do clube e os produtos ficarem iguais aos do Relatório de lá: na extensão, use também <b>Ler o Relatório</b> e escolha aqui o arquivo dele.</div>'+
     (TRZ.rod||TRZ.pend?'':'<div class="acts"><button class="btn'+(A?' sec':'')+'" id="trzBt">'+(A?'Escolher outro arquivo':'Escolher o arquivo')+'</button>'+
       '<input type="file" id="trzF" accept=".json,application/json" hidden></div>')+
     '<div class="err" id="trzE"'+(TRZ.erro?'':' hidden')+'>'+esc(TRZ.erro)+'</div></div>';
@@ -6078,6 +6096,7 @@ function trzDesenhar(){
       (d0?'<div class="acts"><button class="btn" id="trzVer" data-d="'+esc(d0)+'">'+ico('cal')+'Ver na agenda ('+ddmm(d0)+')</button></div>':'')+'</div>'+
       trzForaHTML(f.fora,true);
   }
+  if(TRZ.rel) h+=relHTML();
   if(TRZ.rod) h+='<div class="card" id="trzRod"><h3>'+esc(TRZ.rod.t)+'</h3><div class="prog" id="trzPg"><i style="width:'+Math.round(100*TRZ.rod.i/Math.max(1,TRZ.rod.n))+'%"></i></div>'+
     '<div class="hint" id="trzPt">Parte '+Math.min(TRZ.rod.i+1,TRZ.rod.n)+' de '+TRZ.rod.n+'</div></div>';
   if(TRZ.pend&&!TRZ.rod) h+='<div class="card" id="trzPend"><h3>Importação parada no meio</h3><div class="hint warn">'+TRZ.pend.i+' de '+TRZ.pend.ps.length+' partes entraram na agenda.</div>'+
@@ -6169,6 +6188,7 @@ function trzDesenhar(){
   body.innerHTML=h;
   const E=x=>$(x,body);
   if(E('#trzBt')){ E('#trzBt').onclick=()=>E('#trzF').click(); E('#trzF').onchange=e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; trzAbrir(f); }; }
+  if(TRZ.rel) relLigar(body);
   if(E('#trzVer')) E('#trzVer').onclick=()=>{ AG.data=E('#trzVer').dataset.d; location.hash='#agenda'; };
   if(E('#trzCont')) E('#trzCont').onclick=()=>trzTrazer(true);
   if(E('#trzNovo')) E('#trzNovo').onclick=async()=>{
@@ -6204,6 +6224,105 @@ function trzDesenharLotes(){
     '<div class="hint" id="trzTot">Marcados daqui para frente na agenda: '+(+R.futuros||0)+', sendo '+(+R.futuros_as||0)+' vindos do Agenda Serviço.</div>'+
     '<div class="hint">Para atualizar: leia tudo de novo na extensão e traga o arquivo novo. O que já veio não repete, e o que foi desmarcado ou mudou de horário lá sai daqui.</div></div>';
   $$('[data-lz]',el).forEach(b=>b.onclick=()=>trzDesfazer(ls[+b.dataset.lz],b));
+}
+/* ---- arquivo do Relatório (extensão: "Ler o Relatório"): divisão do clube e vendas de produto que faltam ----
+   Só tem profissionais, planos, produtos e valores. A prévia é a gravação de verdade, desfeita no banco. */
+const REL_MOT={periodo:'O período deste arquivo não vale. Leia o Relatório de novo na extensão.',arquivo:'Este arquivo veio incompleto. Leia o Relatório de novo na extensão.',acao:'Essa função ainda não foi instalada no banco.'};
+const relQ=x=>x?trzQuando(x):'';
+const relErro=r=>REL_MOT[r.motivo]||msg(r);
+function relAbrir(j,f){
+  const falha=t=>{ TRZ.erro=t; trzDesenhar(); };
+  if(+j.versao!==1) return falha('Esse arquivo é de uma versão mais nova da extensão. Feche e abra o painel de novo e tente outra vez.');
+  if(!trzDiaOk(j.de)||!trzDiaOk(j.ate)) return falha(REL_MOT.periodo);
+  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x), arr=x=>Array.isArray(x)?x.filter(obj).slice(0,3000):[], tx=v=>String(v==null?'':v).slice(0,120), nm=v=>{ const n=Number(v); return isFinite(n)?n.toFixed(2):'0'; };
+  const d={de:j.de,ate:j.ate,lido_em:j.lido_em||null,arquivo:String(f.name||'arquivo').slice(0,120),tem:obj(j.tem)?{produtos:!!j.tem.produtos}:{},
+    total:arr(j.total).map(x=>({nome:tx(x.nome),servicos:nm(x.servicos),produtos:nm(x.produtos),clube:nm(x.clube),comissoes:nm(x.comissoes)})),
+    partes:arr(j.partes).map(x=>({nome:tx(x.nome),valor:nm(x.valor),comissao:nm(x.comissao)})),
+    planos:arr(j.planos).map(x=>({nome:tx(x.nome),qtd:Math.round(+x.qtd||0),minutos:Math.round(+x.minutos||0)})),
+    produtos:arr(j.produtos).map(x=>({nome:tx(x.nome),produto:tx(x.produto),qtd:Math.round(+x.qtd||0),valor:nm(x.valor)}))};
+  if(!d.partes.length&&!d.total.length&&!d.produtos.length) return falha(REL_MOT.arquivo);
+  TRZ.rel={d,sel:null,dia:j.ate<hojeSP()?j.ate:hojeSP(),prev:null,fim:null,carrega:true}; relPrevia();
+}
+async function relPrevia(){
+  const R=TRZ.rel; if(!R) return;
+  const seq=++TRZ.seq; R.carrega=true; TRZ.erro=''; trzDesenhar();
+  const r=await adm('rel_as_previa',Object.assign({},R.d,{dia:R.dia},R.sel?{lancar:R.sel}:{}));
+  if(seq!==TRZ.seq||TRZ.rel!==R) return;
+  R.carrega=false;
+  if(!r.ok){ R.prev=null; TRZ.erro=relErro(r); return trzDesenhar(); }
+  R.prev=r; if(!R.sel) R.sel=(r.antes.produtos||[]).filter(p=>p.ok).map(p=>p.chave);
+  trzDesenhar();
+}
+// tabela lá × aqui, por profissional
+function relTabela(ls){
+  const c=(la,aq)=>{ if(la==null) return '<td class="n">'+brl(aq)+'</td>'; const ig=Math.abs(la-aq)<0.02;
+    return '<td class="n">'+brl(aq)+'<br><small class="'+(ig?'relig':'reldf')+'">'+(ig?'igual':'lá '+brl(la))+'</small></td>'; };
+  const s=k=>ls.some(l=>l[k]!=null)?ls.reduce((t,l)=>t+(+l[k]||0),0):null, tot=[['servicos_la','servicos'],['produtos_la','produtos'],['clube_la','clube'],['comissao_la','comissao']];
+  return '<div class="tbw"><table class="tb" id="relT"><tr><th>Profissional</th><th class="n">Serviços</th><th class="n">Produtos</th><th class="n">Clube</th><th class="n">Comissão</th></tr>'+
+    ls.map(l=>'<tr><td>'+esc(l.nome)+'</td>'+tot.map(k=>c(l[k[0]],+l[k[1]]||0)).join('')+'</tr>').join('')+
+    '<tr class="tot"><td>Total</td>'+tot.map(k=>c(s(k[0]),s(k[1])||0)).join('')+'</tr></table></div>';
+}
+function relHTML(){
+  const R=TRZ.rel, d=R.d, P=R.prev;
+  let h='<div class="card" id="relArq"><h3>Relatório lido no Agenda Serviço</h3><div class="trzarq">'+esc(d.arquivo)+'</div><div class="hint">De '+ddmmyy(d.de)+' a '+ddmmyy(d.ate)+(relQ(d.lido_em)?' · lido em '+relQ(d.lido_em):'')+'. Este arquivo não tem nenhum cliente.</div></div>';
+  if(R.fim){
+    const f=R.fim;
+    return h+'<div class="card" id="relFim"><h3>Pronto <span class="tag grn">No painel</span></h3><div class="hint" style="font-size:14px;color:var(--txt)">'+
+      (f.depois.usada?'O Relatório de '+ddmm(d.de)+' a '+ddmm(d.ate)+' já usa a divisão do clube de lá.':'O Relatório lido ficou guardado, mas a divisão do clube de lá ainda não está sendo usada.')+
+      (f.vendas?' '+trzN(f.vendas,'venda de produto lançada','vendas de produto lançadas')+' em '+ddmm(f.dia)+' ('+brl(f.vendas_valor)+').':'')+'</div>'+relAviso(f.depois)+relTabela(f.depois.linhas||[])+
+      '<div class="acts"><button class="btn" id="relVer">'+ico('cal')+'Ver o Relatório deste período</button></div></div>';
+  }
+  if(R.carrega&&!P) return h+spin;
+  if(!P) return h;
+  const pr=P.antes.produtos||[], fal=pr.filter(p=>p.falta), sob=pr.filter(p=>!p.falta), S=new Set(R.sel||[]);
+  h+='<div class="card" id="relConf"><h3>Como fica</h3><div class="hint">Em cima, o valor aqui no painel depois de usar esta leitura. Embaixo, se é igual ao de lá.</div>'+relAviso(P.depois)+relTabela(P.depois.linhas||[])+'</div>';
+  if(pr.length) h+='<div class="card" id="relProd"><h3>Vendas de produto</h3>'+
+    (fal.length?'<div class="hint">Estas vendas estão no Relatório de lá e não estão aqui (vendas feitas fora de comanda). As marcadas são lançadas no painel, sem mexer no estoque.</div><div class="picklist">'+
+      fal.map((p,i)=>'<label class="pk"><input type="checkbox" data-rp="'+i+'"'+(S.has(p.chave)?' checked':'')+'><div class="nm">'+esc(p.barbeiro)+' · '+esc(p.produto)+'<div class="muted small">'+
+        trzN(p.qtd_la-p.qtd,'unidade','unidades')+' · '+brl(p.valor_la-p.valor)+(p.ok?'':' · confira: este profissional tem outra venda diferente aqui')+'</div></div></label>').join('')+'</div>'+
+      '<label class="lbl">Lançar no dia</label><input class="inp" type="date" id="relDia" min="'+d.de+'" max="'+(d.ate<hojeSP()?d.ate:hojeSP())+'" value="'+R.dia+'"><div class="hint">O Relatório de lá não diz o dia de cada venda. Para o total do período, qualquer dia dele serve.</div>':'')+
+    (sob.length?'<div class="hint warn" id="relSob">Diferentes daqui, sem mudança automática:<br>'+sob.map(p=>esc(p.barbeiro)+' · '+esc(p.produto)+': lá '+p.qtd_la+' ('+brl(p.valor_la)+'), aqui '+p.qtd+' ('+brl(p.valor)+')').join('<br>')+'</div>':'')+'</div>';
+  h+='<div class="card" id="relAcao"><div class="hint" style="font-size:13.5px;color:var(--txt2)">'+(P.ja?'Já existe uma leitura deste período'+(relQ(P.ja.lido_em)?', de '+relQ(P.ja.lido_em):'')+': esta fica no lugar dela, e as vendas já lançadas continuam. ':'')+
+    'Nada é enviado aos clientes. Para voltar atrás, use Tirar em Relatórios lidos.</div><div class="acts"><button class="btn grn" id="relOk"'+(R.carrega?' disabled':'')+'>'+ico('down')+'Usar no Relatório</button></div></div>';
+  return h;
+}
+function relAviso(c){
+  let h='';
+  if(c.clube&&c.clube.la!=null&&!c.clube.bate) h+='<div class="hint warn" id="relNao"><b>O valor do clube é diferente:</b> lá '+brl(c.clube.la)+', aqui '+brl(c.clube.aqui)+'. Enquanto for diferente, a divisão de lá não é usada. Traga antes o arquivo de Ler tudo com os mesmos dias, ou leia o Relatório de novo.</div>';
+  else if(c.clube&&c.clube.la!=null&&!c.usada) h+='<div class="hint warn">A divisão de lá não está sendo usada. Veja em Configurações › Clube a opção "Parte de cada profissional".</div>';
+  if((c.sem_cadastro||[]).length) h+='<div class="hint warn">Sem cadastro aqui: '+c.sem_cadastro.map(esc).join(', ')+'. O valor deles não entra.</div>';
+  return h;
+}
+function relLigar(body){
+  const E=x=>$(x,body), R=TRZ.rel, fal=R.prev?(R.prev.antes.produtos||[]).filter(p=>p.falta):[];
+  $$('[data-rp]',body).forEach(c=>c.onchange=()=>{ R.sel=$$('[data-rp]:checked',body).map(x=>fal[+x.dataset.rp].chave); relPrevia(); });
+  if(E('#relDia')) E('#relDia').onchange=()=>{ const v=E('#relDia').value; if(trzDiaOk(v)&&v>=R.d.de&&v<=R.d.ate){ R.dia=v; } else E('#relDia').value=R.dia; };
+  if(E('#relVer')) E('#relVer').onclick=()=>{ RL.de=R.d.de; RL.ate=R.d.ate; RL.clube=''; location.hash='#relatorio'; };
+  if(E('#relOk')) E('#relOk').onclick=async()=>{
+    const n=(R.sel||[]).length;
+    if(!(await confirmar('Usar a divisão do clube do Relatório de lá de '+ddmm(R.d.de)+' a '+ddmm(R.d.ate)+(n?' e lançar <b>'+trzN(n,'venda de produto','vendas de produto')+'</b> no dia '+ddmm(R.dia):'')+'?',
+      [{v:true,t:'Usar no Relatório'},{v:false,t:'Voltar',c:'sec'}],'Relatório do Agenda Serviço'))) return;
+    const b=E('#relOk'); ocupado(b,true,'Gravando…');
+    const r=await adm('rel_as_usar',Object.assign({},R.d,{dia:R.dia,lancar:R.sel||[]})); ocupado(b,false);
+    if(!r.ok){ TRZ.erro=relErro(r); return trzDesenhar(); }
+    R.fim=r; toast('Pronto: o Relatório está atualizado.','ok'); trzDesenhar(); relListar();
+  };
+}
+async function relListar(){
+  const r=await adm('rel_as_lista',{}), el=$('#relLista'); if(rotaAtual!=='trazer'||!el) return;
+  const ls=r.ok?r.itens||[]:[];
+  if(!ls.length){ el.innerHTML=''; return; }
+  el.innerHTML='<div class="card"><h3>Relatórios lidos</h3><div class="list">'+ls.map((l,i)=>'<div class="it"><div class="mn"><div class="t1">'+ddmmyy(l.de)+' a '+ddmmyy(l.ate)+' '+
+      (l.usada?'<span class="tag grn">Em uso</span>':l.tem_partes?'<span class="tag amar">Fora de uso</span>':'')+'</div><div class="t2">'+(relQ(l.lido_em)?'Lido em '+relQ(l.lido_em):'')+
+      (+l.vendas?' · '+trzN(+l.vendas,'venda de produto lançada','vendas de produto lançadas')+' ('+brl(l.vendas_valor)+')':'')+(l.usada||!l.tem_partes?'':' · o valor do clube daqui já não é o mesmo de lá: leia o Relatório de novo')+'</div></div>'+
+      '<button class="btn sec sm" data-rl="'+i+'">Tirar</button></div>').join('')+'</div></div>';
+  $$('[data-rl]',el).forEach(b=>b.onclick=async()=>{ const l=ls[+b.dataset.rl];
+    if(!(await confirmar('Tirar o Relatório lido de '+ddmm(l.de)+' a '+ddmm(l.ate)+'?<br><br>A divisão do clube volta a ser a do painel'+(+l.vendas?', e '+trzN(+l.vendas,'a venda de produto que ele lançou sai','as vendas de produto que ele lançou saem').replace(/^\d+ /,'')+' do painel':'')+'.',
+      [{v:true,t:'Tirar',c:'red'},{v:false,t:'Voltar',c:'sec'}],'Tirar o Relatório lido'))) return;
+    ocupado(b,true,'Tirando…'); const x=await adm('rel_as_tirar',{id:l.id}); ocupado(b,false);
+    if(!x.ok&&x.motivo!=='nao_encontrado'){ toast(relErro(x),'er'); return; }
+    if(TRZ.rel&&TRZ.rel.fim) TRZ.rel=null;
+    toast('Tirei o Relatório lido.','ok'); trzDesenhar(); relListar(); });
 }
 /* ---- arquivo completo (extensão: "Ler tudo do Agenda Serviço"): horários, comandas finalizadas, clube e produtos ----
    O arquivo vai do computador direto para o banco, em partes pequenas. A prévia de cada parte é a
@@ -6574,8 +6693,10 @@ VIEWS.config=function(){
       '<div class="hint">Pelo dia do pagamento: a mensalidade conta no mês em que o dinheiro entrou, igual ao Relatório do Agenda Serviço. Uma mensalidade de novembro paga em dezembro conta em dezembro. Pelo vencimento: conta no mês em que vence, depois de recebida, igual à tela Assinatura do Agenda Serviço. Vale para o valor-hora do clube, o Relatório e a taxa das mensalidades. Clube › Recebimentos mostra sempre pelo dia do pagamento.</div>'+
       '<label class="lbl">Horas do clube</label><div class="seg" id="gHp"><button type="button" data-v="padrao" class="'+(c.clube_horas_por!=='barbeiro'?'on':'')+'">Pelo tempo padrão do serviço</button><button type="button" data-v="barbeiro" class="'+(c.clube_horas_por==='barbeiro'?'on':'')+'">Pelo tempo de cada barbeiro</button></div>'+
       '<div class="hint">Pelo tempo padrão: cada serviço do clube conta o tempo do cadastro do serviço, igual para todos, como no Agenda Serviço. Pelo tempo de cada barbeiro: conta o tempo que o atendimento ocupou na agenda de cada um, e quem leva mais tempo fica com uma parte maior do valor do clube. Vale para as horas, o valor-hora e a parte de cada profissional no Relatório.</div>'+
+      '<label class="lbl">Divisão do valor do clube</label><div class="seg" id="gDv"><button type="button" data-v="plano" class="'+(c.clube_divisao!=='unico'?'on':'')+'">Por plano</button><button type="button" data-v="unico" class="'+(c.clube_divisao==='unico'?'on':'')+'">Um valor-hora só</button></div>'+
+      '<div class="hint">Por plano: o dinheiro de cada plano é dividido pelas horas dos clientes daquele plano, como no Agenda Serviço. Um valor-hora só: todo o valor do clube é dividido por todas as horas. O valor do clube do mês não muda, só a parte de cada profissional.</div>'+
       '<label class="lbl">Parte de cada profissional nos meses do relatório do Agenda Serviço</label><div class="seg" id="gPp"><button type="button" data-v="relatorio" class="'+(c.clube_partes_por!=='horas'?'on':'')+'">Igual ao relatório de lá</button><button type="button" data-v="horas" class="'+(c.clube_partes_por==='horas'?'on':'')+'">Pelas horas do painel</button></div>'+
-      '<div class="hint">Vale para os meses fechados que vieram do relatório do Agenda Serviço, quando o período do Relatório pega o mês inteiro. Igual ao relatório de lá: a parte do clube de cada profissional é a da coluna Assinaturas do relatório. Pelas horas do painel: o valor do clube do mês é dividido pelas horas de clube contadas aqui. O valor do clube do mês é o mesmo nos dois casos.</div>'+
+      '<div class="hint">Vale para os meses fechados que vieram do relatório do Agenda Serviço, quando o período do Relatório pega o mês inteiro. Igual ao relatório de lá: a parte do clube de cada profissional é a da coluna Assinaturas do relatório. Vale também para o Relatório que a extensão leu na tela de lá. Pelas horas do painel: o valor do clube do mês é dividido pelas horas de clube contadas aqui. O valor do clube do mês é o mesmo nos dois casos.</div>'+
       '<div class="cfgsub">Desconto de membro</div>'+
       '<label class="chk"><input type="checkbox" id="gDa"'+(c.desconto_clube_atraso?' checked':'')+'> Dar o desconto também a quem está com a mensalidade em atraso</label>'+
       '<div class="row2">'+f('gDp','Desconto dos membros nos produtos (%)',vbr(c.clube_desc_produtos??10),'inputmode="decimal"')+'</div>'+
@@ -6612,7 +6733,7 @@ VIEWS.config=function(){
   $$('#gLp button').forEach(b=>b.onclick=()=>$$('#gLp button').forEach(x=>x.classList.toggle('on',x===b)));
   $$('#gVp button').forEach(b=>b.onclick=()=>$$('#gVp button').forEach(x=>x.classList.toggle('on',x===b)));
   $$('#gHp button').forEach(b=>b.onclick=()=>$$('#gHp button').forEach(x=>x.classList.toggle('on',x===b)));
-  $$('#gPp button').forEach(b=>b.onclick=()=>$$('#gPp button').forEach(x=>x.classList.toggle('on',x===b)));
+  ['#gPp','#gDv'].forEach(s=>$$(s+' button').forEach(b=>b.onclick=()=>$$(s+' button').forEach(x=>x.classList.toggle('on',x===b))));
   ligarCardReceber();
   $('#gFp').innerHTML=D.formas.map(x=>'<div class="it" data-f="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.nome)+(x.ativo?'':' <span class="tag cin">Inativa</span>')+'</div><div class="t2">Taxa '+vbr(x.taxa_pct)+'%</div></div></div>').join('');
   $$('#gFp [data-f]').forEach(el=>el.onclick=()=>editarForma(D.formas.find(x=>x.id===el.dataset.f)));
@@ -6634,7 +6755,8 @@ VIEWS.config=function(){
       agendar_sem_telefone:$('#gSt').checked,clube_desc_produtos:v('gDp').trim(),clube_encerrar_exclui:$('#gEx').checked,
       clube_valor_por:($('#gVp .on')||{dataset:{v:'vencimento'}}).dataset.v,
       clube_horas_por:($('#gHp .on')||{dataset:{v:'padrao'}}).dataset.v,
-      clube_partes_por:($('#gPp .on')||{dataset:{v:'relatorio'}}).dataset.v});
+      clube_partes_por:($('#gPp .on')||{dataset:{v:'relatorio'}}).dataset.v,
+      clube_divisao:($('#gDv .on')||{dataset:{v:'plano'}}).dataset.v});
     if(!r.ok){ $('#gE').textContent=msg(r); return; }
     const r2=await adm('cli_config_salvar',{cliente_area:$('#gCa').checked,cliente_cancelar:$('#gCc').checked,cliente_remarcar:$('#gCr').checked,cliente_remarcar_max:v('gCm')});
     if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }

@@ -178,3 +178,4 @@ select chk('limpeza: nada de mentira ficou, a escolha voltou ao que era e a cont
   and ag_clube_pool(vpb(), ag_hoje(), ag_hoje()) = (select hoje from vp0));
 
 select case when ok then 'PASS' else 'FAIL' end || ' ' || label || coalesce(case when not ok then '  => '||info end,'') from res order by n;
+select count(*) filter (where ok) || ' ok / ' || count(*) filter (where not ok) || ' falhas' from res;

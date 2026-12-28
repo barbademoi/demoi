@@ -60,6 +60,15 @@ Este é o ponto central e o mais importante pro sistema novo.
   plano do **contrato do cliente**, não no serviço feito (assinante de cabelo + barba que faz só a barba
   conta no bolo do cabelo + barba). Conferido com a captura da aba de 14/12/2026: diferença máxima de
   menos de 1 centavo por barbeiro, e o bolo de cada plano é a soma das mensalidades daquele plano pagas no período.
+  O atendimento conta no plano do **contrato do cliente**; serviço que não faz parte do plano dele não entra na
+  divisão. O plano PAC aparece na parte do profissional, mas **não paga comissão** (só ele).
+- **Aba Total × aba Assinaturas:** usam a mesma conta. Quando diferem, é porque algo foi finalizado entre a abertura
+  de uma e da outra.
+- **Estrutura da tela Relatório** (uma tabela por aba, última coluna = "Casa", que é a soma): Total tem as linhas
+  `#servicoTotalTable`, `#produtoTotalTable`, `#assinaturaTotalTable`, `#totalCTotalTable`; Produtos tem
+  `.produtoNameProduto` ("2 (R$ 30,00)"), `#produtoFaturamentoB` e `#produtoTotalC`; Assinaturas tem
+  `.assinaturaNameAssinatura#<plano>` ("12 (7h15min)"), `#assinaturaFaturamentoB` e `#assinaturaTotalC`. Os rótulos
+  das linhas ficam fora da tabela, na mesma ordem. O período está em `#data_inicio` e `#data_fim`.
 - O sistema novo (até a migração 052) divide tudo num bolo só, então o total bate, mas a parte de cada
   barbeiro não. Nos meses fechados que vieram do relatório, a 050 usa a parte pronta do relatório.
 - Na conta de um bolo só, ele seria convertido num **valor por hora**:

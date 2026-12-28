@@ -365,3 +365,19 @@ não bate com o de lá, mesmo com a tela de Relatório de lá fora do ar.
 
 A tela **Levar só os agendamentos futuros** passou a avisar que o arquivo dela não leva comandas finalizadas nem
 pagamentos: para o Relatório e o clube, o certo é o **Ler tudo**.
+
+## Ler o Relatório (1.15.0)
+
+Tela **Ler o Relatório (divisão do clube e produtos)**. Serve para o painel novo ficar com a mesma divisão do clube
+do Relatório de lá e para achar as vendas de produto feitas fora de comanda, que o **Ler tudo** não alcança.
+
+1. Na aba do Agenda Serviço, abra **Relatório**, escolha o período e deixe todos os profissionais marcados.
+2. Na extensão, **Ler o Relatório** › **Começar a ler**. Aparece um aviso no canto da página.
+3. Clique nas abas **Produtos**, **Assinaturas** e **Total**, esperando o ✅ de cada uma.
+4. No aviso, **Baixar o arquivo** (`relatorio-agenda-servico-….json`) e abra no painel novo, em **Trazer do Agenda Serviço**.
+
+- **Só lê o que está na tela:** não clica, não muda a data e não chama nenhum endereço (`agenda/relatorio.js`).
+- **Não leva cliente:** só profissionais, planos, produtos e valores.
+- **Confere antes de liberar o arquivo:** a soma dos profissionais tem de dar a coluna "Casa", as três abas têm de ser
+  do mesmo período e concordar entre si. Se algo foi finalizado no meio da leitura, pede para abrir as abas de novo.
+- Se aparecer "Existem conexões diferentes abertas", para na hora.
