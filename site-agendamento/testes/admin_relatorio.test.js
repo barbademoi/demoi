@@ -136,6 +136,29 @@ const texto = (sel) => page.$eval(sel, (e) => e.textContent.replace(/\s+/g, ' ')
     if ((await q("select count(*)::int n from ag_vendas_produtos where nome = 'Pomada Rel'"))[0].n) throw new Error('a venda ficou');
     await relatorio(); const d = await linha('Davi'); if (!/255,00/.test(d[0])) throw new Error(JSON.stringify(d));
   });
+  await passo('Leitura com as horas por plano (extensão 1.17): vale de base num período maior e quando entra outra mensalidade', async () => {
+    // lida de 01 a 30/05: Davi 30 min no Cabelo e 60 no Cabelo + Barba; Caique 60 no Cabelo. Em 05/06, Caique atende mais um do Cabelo (45 min)
+    await q(`do $$ declare a uuid; begin
+      insert into ag_agendamentos(barbearia_id, barbeiro_id, cliente_nome, cliente_telefone, cliente_chave, data, inicio, fim, duracao_min, is_clube, status, origem)
+      values ('${B}', '${CAIQUE}', 'Rel Um', '35999990950', ag_chave('35999990950'), '2016-06-05', '09:00', '09:45', 45, true, 'concluido', 'painel') returning id into a;
+      insert into ag_agendamento_servicos(agendamento_id, servico_id, nome, duracao_min, preco, tipo, is_clube, valor_final)
+      select a, s.id, s.nome, s.duracao_min, 0, 'principal', true, 0 from ag_servicos s where s.nome = 'Cabelo Clube' and s.barbearia_id = '${B}'; end $$`);
+    await trazer(arquivo({ ate: '2016-05-30', total: [], produtos: [], detalhe: [{ nome: 'Davi', plano: 'CABELO (ILIMITADO)', qtd: 1, minutos: 30 }, { nome: 'Davi', plano: 'Cabelo+Barba (ILIMITADO)', qtd: 1, minutos: 60 }, { nome: 'Caíque', plano: 'Cabelo (ILIMITADO)', qtd: 2, minutos: 60 }] }));
+    await page.waitForSelector('#relOk'); await page.click('#relOk'); await page.click('.ov:last-of-type [data-i="0"]'); await toast(/o Relatório está atualizado/);
+    // Cabelo 90 ÷ 135 min: Davi 20 + 210 = 230, Caique 70
+    await relatorio(); await page.fill('#rAte', '2016-06-10'); await page.click('#rGo'); await page.waitForSelector('#rC #rBase');
+    if (!/Até 30\/05, as horas de cada profissional são as do Relatório lido no Agenda Serviço em 27\/12 às 10:05/.test(await texto('#rBase'))) throw new Error(await texto('#rBase'));
+    const d = await linha('Davi'), c = await linha('Caique'); if (!/230,00/.test(d[0]) || !/70,00/.test(c[0])) throw new Error(JSON.stringify({ d, c }));
+    if (!/Cabelo \(ilimitado\)R\$ 90,002,25 h/.test(await texto('#rPlanos'))) throw new Error(await texto('#rPlanos'));
+    await page.locator('#rBase').scrollIntoViewIfNeeded(); await page.screenshot({ path: OUT + 'rel-base.png' });
+    // no período da leitura, mais R$ 60 sem plano: divididos por todas as horas (150 min) → Davi 30 + 210 + 36, Caique 60 + 24
+    await q("insert into ag_clube_receb(barbearia_id, data, valor, forma_nome, descricao) values ($1, '2016-05-25', 60, 'Pix', 'rel2')", [B]);
+    await relatorio(); await page.fill('#rAte', '2016-05-30'); await page.click('#rGo'); await page.waitForSelector('#rC #rBase'); if (await page.$('#rVelho') || await page.$('#rLido')) throw new Error('avisou leitura velha');
+    const d2 = await linha('Davi'), c2 = await linha('Caique'); if (!/276,00/.test(d2[0]) || !/84,00/.test(c2[0])) throw new Error(JSON.stringify({ d2, c2 }));
+    await page.waitForSelector('#rConf #relBase'); if (!/As horas de lá valem, com o valor do clube daqui \(R\$ 360,00; na hora da leitura, lá era R\$ 300,00\)/.test(await texto('#relBase'))) throw new Error(await texto('#relBase'));
+    await page.goto(HOST + '#trazer'); await page.waitForSelector('#relLista .it'); const l = await texto('#relLista'); if (!/Em uso/.test(l) || !/as horas dele valem também nos períodos maiores/.test(l) || /Fora de uso/.test(l)) throw new Error(l);
+    await q("delete from ag_clube_receb where descricao = 'rel2'"); await q("delete from ag_rel_as where barbearia_id = $1", [B]); await q("delete from ag_agendamentos where barbearia_id = $1 and data = '2016-06-05' and cliente_nome = 'Rel Um'", [B]);
+  });
   await passo('Arquivos errados: versão nova, vazio e profissional sem cadastro', async () => {
     await trazer({ ...arquivo({ versao: 2 }) }); await ate(() => /versão mais nova/.test(document.querySelector('#trzE').textContent), null, 'versão');
     await trazer(arquivo({ total: [], partes: [], produtos: [] })); await ate(() => /veio incompleto/.test(document.querySelector('#trzE').textContent), null, 'vazio');

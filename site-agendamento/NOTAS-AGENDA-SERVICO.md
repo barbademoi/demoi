@@ -76,6 +76,8 @@ Este é o ponto central e o mais importante pro sistema novo.
 - **"Casa" de lá não desconta as taxas de cartão**; o painel novo desconta e mostra também o valor antes das taxas.
 - O sistema novo dividia tudo num bolo só até a migração 052: o total batia, mas a parte de cada
   barbeiro não. A 053 divide por plano. Nos meses fechados que vieram do relatório, a 050 usa a parte pronta do relatório.
+- **Qual plano conta (conferido em 3 leituras):** o do contrato do próprio telefone do cliente lá. Telefone sem contrato não conta, mesmo que
+  o serviço seja do clube; serviço fora do plano dele também não. No PAC só conta o serviço de valor zero. A 057 segue essa regra.
 - Na conta de um bolo só, ele seria convertido num **valor por hora**:
   `valor_hora = total recebido do clube ÷ horas de clube atendidas`.
   (No período que observamos deu ~R$ 57/hora — mas o número muda a cada período.)

@@ -376,6 +376,8 @@ do Relatório de lá e para achar as vendas de produto feitas fora de comanda, q
 3. Clique nas abas **Produtos**, **Assinaturas** e **Total**, esperando o ✅ de cada uma.
 4. No aviso, **Baixar o arquivo** (`relatorio-agenda-servico-….json`) e abra no painel novo, em **Trazer do Agenda Serviço**.
 
+- **Horas por plano (1.17.0):** o arquivo leva também os minutos de cada profissional em cada plano (`detalhe`). O painel usa essas
+  horas como base nos dias seguintes, sem precisar ler de novo a cada mensalidade. Se as horas não fecharem com o total do plano, vai vazio.
 - **Só lê o que está na tela:** não clica, não muda a data e não chama nenhum endereço (`agenda/relatorio.js`).
 - **Não leva cliente:** só profissionais, planos, produtos e valores.
 - **Confere antes de liberar o arquivo:** a soma dos profissionais tem de dar a coluna "Casa", as três abas têm de ser

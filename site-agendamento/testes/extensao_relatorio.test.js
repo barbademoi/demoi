@@ -83,6 +83,7 @@ poe(abas.T());
       && JSON.stringify(j.partes) === JSON.stringify([{ nome: 'Beto', valor: '800.40', comissao: '400.20', minutos: 435 }, { nome: 'Nando', valor: '50.10', comissao: '0.00', minutos: 90 }, { nome: 'Tico', valor: '0.00', comissao: '0.00', minutos: 0 }]), j);
     chk('arquivo: planos com as horas e só os produtos vendidos', JSON.stringify(j.planos) === JSON.stringify([{ nome: 'Plano Duplo', qtd: 12, minutos: 435 }, { nome: 'Plano Especial', qtd: 2, minutos: 90 }])
       && JSON.stringify(j.produtos) === JSON.stringify([{ nome: 'Beto', produto: 'Pomada Modeladora (R$ 30,00)', qtd: 2, valor: '57.00' }, { nome: 'Tico', produto: 'Pomada Modeladora (R$ 30,00)', qtd: 1, valor: '45.00' }, { nome: 'Tico', produto: 'Óleo de Barba (R$ 36,00)', qtd: 1, valor: '36.00' }]), { pl: j.planos, pr: j.produtos });
+    chk('arquivo: as horas de cada profissional em cada plano (a base dos dias seguintes), só onde houve atendimento', JSON.stringify(j.detalhe) === JSON.stringify([{ nome: 'Beto', plano: 'Plano Duplo', qtd: 12, minutos: 435 }, { nome: 'Nando', plano: 'Plano Especial', qtd: 2, minutos: 90 }]), j.detalhe);
     await tela.waitForFunction(() => /Pronto/.test(document.getElementById('msg').textContent) && !document.getElementById('baixar').hidden, null, { timeout: 15000 });
     const b2 = tela.waitForEvent('download', { timeout: 15000 }); await tela.click('#baixar');
     chk('a tela da extensão também baixa o mesmo arquivo', igual(JSON.parse(fs.readFileSync(await (await b2).path(), 'utf8'))) === igual(j), 0);
@@ -96,7 +97,7 @@ poe(abas.T());
     await p.evaluate(() => { window.__d.horas = '1 (0h45min)'; }); await p.click('#tA'); await p.waitForTimeout(1500); await espera(/Pronto/);
     const b3 = p.waitForEvent('download', { timeout: 15000 }); await p.evaluate(() => document.getElementById('demoi-ler-relatorio').shadowRoot.getElementById('b').click());
     const j3 = JSON.parse(fs.readFileSync(await (await b3).path(), 'utf8'));
-    chk('horas de um plano que não somam a Casa: o arquivo sai sem as horas de cada profissional', j3.partes.every((x) => !('minutos' in x)) && j3.partes[0].valor === '800.40' && j3.planos[0].minutos === 435, j3.partes);
+    chk('horas de um plano que não somam a Casa: o arquivo sai sem as horas de cada profissional', j3.partes.every((x) => !('minutos' in x)) && j3.partes[0].valor === '800.40' && j3.planos[0].minutos === 435 && j3.detalhe.length === 0, j3.partes);
     await p.evaluate(() => { window.__d.horas = null; }); await p.click('#tA'); await p.waitForTimeout(1500); await espera(/Pronto/);
     // outro período em só uma das abas
     await p.evaluate(() => { document.getElementById('data_fim').value = '2030-03-20'; }); await p.click('#tP');

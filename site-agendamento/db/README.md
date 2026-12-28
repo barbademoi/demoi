@@ -1919,6 +1919,18 @@ minuto e só trabalha a cada 10 minutos ou quando o dono toca em "Atualizar agor
 - Para parar: desligar na tela, ou `select cron.unschedule('ag-bm-tick')`.
 - Testes: `teste_barbermeta.sql` e `admin_barbermeta.test.js`, com as tabelas do BarberMeta de mentira de `stub_barbermeta.sql`.
 
+## 057: horas do clube iguais às de lá (`057_horas_do_clube_iguais_as_de_la.sql`)
+- **Plano de lá:** ao trazer o arquivo com o clube, `ag_plano_la` guarda o plano que cada telefone tem no Agenda Serviço. Até o dia da última
+  importação, `ag_clube_usos` conta o atendimento nesse plano; telefone sem contrato e serviço fora do plano **não contam**. Depois desse dia
+  (e depois da troca de sistema), valem os contratos do painel, como antes.
+- Serviço avulso com valor zero, em comanda que veio de lá, conta no plano do cliente (tempo padrão do serviço).
+- A mensalidade entra no plano de lá (`ag_clube_receb.plano_id`), inclusive a que já estava aqui em outro plano. O contrato daqui não muda.
+- **Leitura como base:** a extensão 1.17.0 manda `detalhe` (minutos de cada profissional em cada plano), gravado em `ag_rel_as.detalhe`. Dentro de um
+  período maior, `ag_rel_as_bases` usa essas horas e só os dias seguintes são contados pelas comandas. Também vale no próprio período quando
+  entra outra mensalidade depois da leitura. Só serve de base se foi lida depois do último horário do último dia e com todos os profissionais e planos conhecidos.
+- Só com "Horas do clube" no tempo padrão, "Parte de cada profissional" pelo relatório e divisão por plano (Configurações › Clube).
+- Testes: `teste_horas_iguais.sql`, `extensao_relatorio.test.js` e `admin_relatorio.test.js`.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está

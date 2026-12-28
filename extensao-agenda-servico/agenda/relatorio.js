@@ -12,7 +12,7 @@
  * ==========================================================================*/
 ;(function () {
   if (globalThis.BMRelatorio) return
-  const VERSAO = '1.16.0'
+  const VERSAO = '1.17.0'
   const ABAS = ['total', 'produtos', 'assinaturas']
   const ROTULO = { total: 'Total', produtos: 'Produtos', assinaturas: 'Assinaturas' }
   const limpo = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim()
@@ -99,6 +99,7 @@
     const c = linhaDinheiro(tabela, 'tr#assinaturaTotalC', n, 'Comissão das assinaturas')
     const caixa = caixaDosRotulos(tabela, '.infoAssinatura.toggleButton')
     let min = profs.map(() => 0)   // minutos de clube de cada profissional, somando os planos (null = não deu para ler; o resto vale)
+    const detalhe = []             // minutos de cada profissional em cada plano: o painel usa como base nos dias seguintes
     const planos = [...tabela.querySelectorAll('tr.assinaturaNameAssinatura[id]')].map((tr) => {
       const r = caixa && [...caixa.querySelectorAll('.infoAssinatura.toggleButton')].find((x) => x.getAttribute('data-id') === tr.id)
       const cs = celulas(tr)
@@ -106,10 +107,11 @@
       const cada = cs.slice(0, -1).map(usos)
       if (cs.length !== n || !u) erro('não reconheci a linha de um plano')
       if (cada.some((x) => !x) || cada.reduce((s, x) => s + x.minutos, 0) !== u.minutos) min = null
-      if (min) cada.forEach((x, i) => { min[i] += x.minutos })
-      return { nome: limpo(r ? r.textContent : '') || 'Plano ' + tr.id, qtd: u.qtd, minutos: u.minutos }
+      const nome = limpo(r ? r.textContent : '') || 'Plano ' + tr.id
+      if (min) cada.forEach((x, i) => { min[i] += x.minutos; if (x.minutos > 0) detalhe.push({ nome: profs[i], plano: nome, qtd: x.qtd, minutos: x.minutos }) })
+      return { nome, qtd: u.qtd, minutos: u.minutos }
     })
-    return { tipo, profs, casa: v.casa, partes: profs.map((nome, i) => ({ nome, valor: v[i], comissao: c[i], ...(min ? { minutos: min[i] } : {}) })), planos }
+    return { tipo, profs, casa: v.casa, partes: profs.map((nome, i) => ({ nome, valor: v[i], comissao: c[i], ...(min ? { minutos: min[i] } : {}) })), planos, detalhe: min ? detalhe : [] }
   }
 
   const visivel = (el) => !!(el && el.getClientRects().length)
@@ -149,7 +151,7 @@
       total: t.total.map((x) => ({ nome: x.nome, servicos: reais(x.servicos), produtos: reais(x.produtos), clube: reais(x.clube), comissoes: reais(x.comissoes) })),
       partes: a.partes.map((x) => ({ nome: x.nome, valor: reais(x.valor), comissao: reais(x.comissao), ...(x.minutos == null ? {} : { minutos: x.minutos }) })),
       casa: { clube: reais(a.casa) },   // a coluna Casa: a soma dos profissionais pode ter 1 centavo de arredondamento
-      planos: a.planos,
+      planos: a.planos, detalhe: a.detalhe,
       produtos: l.produtos.d.produtos.map((x) => ({ nome: x.nome, produto: x.produto, qtd: x.qtd, valor: reais(x.valor) })),
     }
   }
