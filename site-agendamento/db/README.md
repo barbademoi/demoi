@@ -1205,7 +1205,8 @@ O Agenda Serviço exporta a lista de clientes num arquivo `.csv`. Esta migraçã
   a notificação do celular ligada, o painel não repete o mesmo aviso do sistema.
 
 ## Testes
-`../testes/rodar.sh` cria um Postgres **local** do zero, aplica 001 a 037 e roda:
+Máquina nova: `../ferramentas/preparar.sh`. `../testes/rodar.sh` monta um Postgres **local** com todas as migrações e roda, em paralelo
+(`rodar.sh lista` mostra os nomes; `rodar.sh banco vender` roda só esses):
 1925 verificações das funções (painel, site, avisos, clube, histórico do cliente,
 comanda do clube, mensalidade em atraso, encaixe, WhatsApp pela Z-API e pela
 Omni, lembretes com tempo escolhido e lembrete extra, edição da comanda em
@@ -1940,6 +1941,17 @@ minuto e só trabalha a cada 10 minutos ou quando o dono toca em "Atualizar agor
 - Contrato encerrado que ainda estava na lista sai dela, e a venda é um contrato novo. Contrato ativo, pausado ou telefone de outro plano: recusa.
 - **Acesso `vender_plano`** (nasce desligado): vende só nas comandas que a pessoa vê, pelo preço do plano e em nome dela. Quem tem o Clube pode mudar o valor.
 - Testes: `teste_vender_na_comanda.sql` e `admin_vender.test.js`.
+
+## 059: ações e configurações novas em lista (`059_acoes_em_lista.sql`)
+Cada ação nova do painel fazia reescrever `ag_adm_exec_extra` e `ag_adm_permite_extra`; cada opção nova, a `ag_x_config_salvar`.
+Agora é uma linha na migração: `ag_acao_nova(...)` grava em `ag_acoes` e `ag_opcao_nova(...)` em `ag_opcoes`. As funções
+antigas consultam as listas só no fim, então **o que já existia continua igual** (comparado ação por ação e acesso por acesso).
+- `ag_acoes`: quem pode (`todos`, `dono` ou `acesso` + lista) e o alcance (`tudo`, `comanda`, `profissional`: quem não vê a agenda de
+  todos só mexe no que é dele). Ao cadastrar, confere se a função `ag_x_<acao>(uuid, jsonb)` existe, se o acesso existe e se a ação não
+  é uma das antigas; e fecha a função para o site.
+- `ag_opcoes`: `sim_nao`, `numero` (mínimo e máximo), `escolha` (lista) e `texto` (tamanho). Valor inválido é recusado com o nome do
+  campo e nada é gravado, nem as outras opções do mesmo pedido.
+- Fora da lista, a ação continua respondendo `acao` (não existe). As duas tabelas são fechadas: só as funções do painel leem.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
