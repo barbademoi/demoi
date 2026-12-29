@@ -1977,7 +1977,8 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 - **Continuam sem sair:** mexido aqui depois da leitura, pagamento online, crédito, brinde e "a receber". A lista diz o motivo.
 - **Desmarcado aqui e ainda marcado lá:** continua só avisando, como na 055.
 - A extensão não mudou. Testes: `teste_igual_futuros.sql` e os passos "061" de `admin_igual.test.js`.
-- Ainda não instalada no banco real.
+- Instalada em 29/12/2026: impressão digital igual à do ensaio, nenhum agendamento alterado. No banco real, com dados inventados
+  e desfeitos: um do site e um à mão deram lugar aos de lá, "Desfazer" devolveu os dois e nenhum aviso foi criado.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
