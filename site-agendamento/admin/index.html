@@ -686,16 +686,12 @@ html.claro .bmtb small.tgrn{color:#137A41}
 .cols.um .colh .cn{flex:1 1 auto}
 .cols.um .colh .cnt{margin-left:0}
 .cols.um .colh .vgadd{margin-left:0}
-.vgh{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin:2px 0 7px;padding:8px 11px;border-radius:12px;border:1px solid #1D6B61;background:#0C2B27;color:#BFF7EE;font-size:12.5px;cursor:pointer;font-family:inherit}
-.vgh svg.i{width:14px;height:14px;flex:0 0 auto;color:var(--teal)}
-.vgh b{font-weight:900;text-transform:uppercase;letter-spacing:.05em;font-size:11px;color:#7FF0DE;white-space:nowrap}
-.vgh span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vgh:hover{border-color:var(--teal)}
-.vgh.av{border-color:#3D41AD;background:#16184A;color:#DCDDFF}
-.vgh.av svg.i,.vgh.av b{color:#B7B9FF}
-.vgh.av:hover{border-color:var(--azul-hi)}
-.slot.vaga{border-color:#1D6B61;color:#7FF0DE;background:#0A201D}
+.slot.vaga{border-style:solid;border-color:#1D6B61;color:#7FF0DE;background:#0C2B27}
 .slot.vaga b{color:#BFF7EE}
+.slot.vaga.pnl{border-style:dashed;background:#0A1B19}
+.vgcab{display:flex;align-items:center;gap:12px;margin:2px 0 8px}
+.vgcab b{display:block;font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+.vgcab span{display:block;font-size:13px;color:var(--txt2);margin-top:1px}
 @media (hover:hover){.slot.vaga:hover{border-style:solid;border-color:var(--teal);background:#0F332E;color:#fff}}
 /* vagas a mais: escolher os horários tocando na agenda */
 .vgbar{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--surf3);border-top:1px solid #1D6B61;box-shadow:0 -18px 34px -20px rgba(0,0,0,.95)}
@@ -710,11 +706,8 @@ html.claro .bmtb small.tgrn{color:#137A41}
 .vgmode .colb.vgno{opacity:.3;pointer-events:none}
 .vgmode .slot.pass,.vgmode .slot.vaga{pointer-events:none;opacity:.45}
 .slot.fora{border-style:dotted}
-.slot .vck{margin-left:auto;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--linha2);display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:#06231F}
-.slot .vck svg.i{width:14px;height:14px}
-.slot.vsel{border-style:solid;border-color:var(--teal);background:#0F3B35;color:#D6FFF8}
+.slot.vsel{border-style:solid;border-color:var(--teal);background:#14796B;color:#fff}
 .slot.vsel b{color:#fff}
-.slot.vsel .vck{background:var(--teal);border-color:var(--teal)}
 .vgres{margin:10px 0 6px;display:grid;gap:8px}
 .vgr{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:13px;background:#0C2B27;border:1px solid #1D6B61;color:#E6FFFA}
 .vgr .vgt{flex:1;min-width:0}
@@ -732,6 +725,88 @@ html.claro .bmtb small.tgrn{color:#137A41}
 /* horário livre: o agendamento abre direto; a faixa de cima leva ao bloqueio */
 .fslot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:8px 8px 8px 13px;border-radius:14px;background:var(--surf2);border:1px solid var(--linha2);font-size:13px;color:var(--txt2)}
 .fslot .btn{flex:0 0 auto}
+.tag.vgc{background:#0C3532;color:#82F0DF;border-color:#1D6B63}
+.ev .tag.vgc{background:#7FF0DE;color:#06231F;border-color:#7FF0DE}
+html.claro .tag.vgc{background:#DDF6F2;color:#0B4F46;border-color:#8EDCCF}
+/* ===== comanda numa tela só ===== */
+.cmd .sheet{padding-bottom:0}
+.cmhd{text-align:center;margin:-2px 0 8px}
+.cmh{display:flex;align-items:center;justify-content:center;gap:12px;font-size:21px;font-weight:900;font-variant-numeric:tabular-nums}
+.cmh i{position:relative;width:64px;height:2px;border-radius:2px;background:var(--linha2)}
+.cmh i::before,.cmh i::after{content:"";position:absolute;top:-2.5px;width:7px;height:7px;border-radius:50%;background:var(--txt2)}
+.cmh i::before{left:-1px}.cmh i::after{right:-1px}
+.cms{font-size:13px;color:var(--txt2);margin-top:4px}
+.cmpen{border:0;background:none;color:var(--txt2);padding:8px;margin:-8px -8px -8px -2px;cursor:pointer;vertical-align:middle}
+.cmpen svg.i{width:14px;height:14px;display:block}
+.cmtg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-bottom:10px}
+.cmd .agcli{margin:0 0 10px}
+.cmd .agcli .nmx{font-size:19px;line-height:1.2}
+.cmd .obsbx{margin:0 0 10px;padding:9px 11px;align-items:center}
+.cmd .obsbx p{margin:0;font-size:13.5px}
+.cmd .cobav.emdia{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 10px;padding:11px 12px;background:var(--surf2);border:1px solid #735416;color:var(--txt);box-shadow:none}
+.cmd .cobav.emdia .cbt{flex:1 1 190px;gap:10px}
+.cmd .cobav.emdia .cbt>svg.i{color:var(--ouro);width:20px;height:20px}
+.cmd .cobav.emdia small{color:var(--ouro)}.cmd .cobav.emdia span{color:var(--txt2);margin-top:1px}
+.cmd .cobav.emdia .cobbt{margin:0;flex:1 1 auto}
+.cmd .cobav.emdia .cobbt .btn{background:var(--surf4);color:var(--txt);border:1px solid var(--linha2)}
+.cmd .cobav.emdia .cobbt .btn.cbx{background:#0E7A3C;color:#fff;border-color:#0E7A3C}
+.cmls{display:grid;gap:6px}
+.cmls:empty{display:none}.cmls+.cmls{margin-top:6px}
+.cml{--c:var(--azul-hi);position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:52px;padding:7px 8px 7px 16px;border-radius:13px;background:var(--surf3);border:1px solid var(--linha2);overflow:hidden}
+.cml::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.cml.clb{--c:var(--ouro)}.cml.prd{--c:#B58CFF}
+.cml .nm{flex:1 1 110px;min-width:0;font-size:14.5px;font-weight:750;line-height:1.25;overflow-wrap:anywhere}
+.cml .nm small{display:block;font-size:11.5px;font-weight:600;color:var(--txt3);margin-top:1px}
+.cml>b{font-size:14.5px;font-weight:850;padding-right:4px;white-space:nowrap}
+.cml .inp{width:92px;text-align:right;font-weight:800}
+.cml .inp.q{width:60px;text-align:center}
+.cmvd{flex:1 0 100%;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--txt3)}
+.cmvd span{white-space:nowrap}.cmvd .inp{flex:1;width:auto;min-width:0;text-align:left;font-weight:600;font-size:13px;padding:7px 30px 7px 10px}
+.cmx{flex:0 0 auto;width:36px;height:36px;border:0;border-radius:10px;background:none;color:var(--txt3);cursor:pointer;display:grid;place-items:center}
+.cmx:hover{color:var(--txt);background:var(--surf4)}
+.cmad{display:flex;gap:8px;margin:8px 0 12px}
+.cmad .btn{flex:1;min-height:42px}
+.cmad .btn:first-child svg.i{color:var(--azul-hi)}.cmad #cAddPr svg.i{color:#B58CFF}
+.cmav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:8px 8px 8px 13px;border-radius:13px;background:#3E2D07;border:1px solid #7A581A;color:#FFE1A3;font-size:13px;font-weight:700}
+.cmav[hidden]{display:none}
+.cmbx{padding:6px 13px 10px;border-radius:16px;background:var(--surf2);border:1px solid var(--linha2)}
+.cmls+.cmbx{margin-top:10px}
+.cmr{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;font-size:13.5px;color:var(--txt2)}
+.cmr[hidden]{display:none}
+.cmr>span:last-child{color:var(--txt);font-weight:750}
+.cmr small{display:block;font-size:11.5px;color:var(--txt3)}
+.cmr .inp{width:92px;text-align:right}
+.cmr.pgon2>span:last-child,.cmr.credbx2>span:last-child{color:var(--ok-hi)}
+.cmbx .tot{font-size:20px;padding:8px 0;border-top:1px solid var(--linha2);margin-top:4px}
+.cmbx .tot:first-child{border-top:0;margin-top:0}
+.cmfp{display:flex;align-items:center;gap:8px;margin-top:6px}
+.cmfp select.inp{flex:1;min-width:0}.cmfp input.inp{width:98px;text-align:right;font-weight:800}
+.cmpg{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px}
+.cmpg[hidden]{display:none}
+.cmpg .chk{margin:4px 0;font-size:13px}
+.cmac{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 2px;margin:14px 0 6px}
+.cmac .cma{flex:0 0 calc((100% - 10px)/6);min-width:0}
+@media(min-width:560px){.cmac .cma{flex-basis:calc((100% - 12px)/7)}}
+.cma{border:0;background:none;color:var(--txt2);font:inherit;font-size:10.5px;font-weight:700;line-height:1.2;padding:4px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border-radius:12px}
+.cma[hidden]{display:none}
+.cma i{position:relative;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--surf4);border:1px solid var(--linha2);color:var(--txt)}
+.cma i svg.i{width:19px;height:19px}
+.cma:hover i{filter:brightness(1.15)}
+.cma.wa i{background:#12863F;border-color:#12863F;color:#fff}
+.cma.our i{color:var(--ouro)}.cma.ama i{color:var(--amar)}.cma.ver i{color:#FF9097}
+.cma.ped i::after{content:"";position:absolute;right:-1px;top:-1px;width:13px;height:13px;border-radius:50%;background:var(--vermelho);border:2px solid var(--surf)}
+.cmfim{position:sticky;bottom:0;z-index:2;margin:6px 0 0;padding:10px 0 calc(14px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,#151112 22%)}
+html.claro .cmfim{background:linear-gradient(180deg,rgba(255,255,255,0),#fff 22%)}
+.cmfim .btn{min-height:52px;font-size:16px}
+.cmpk{max-height:56dvh}
+.cmpk .pk{padding:0 8px 0 0;gap:6px;cursor:default}
+.cmpk .pkb{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:11px 6px 11px 13px;border:0;background:none;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.cmpk .pk.on{background:rgba(128,132,255,.16)}.cmpk .pk.on.clb{background:rgba(244,188,76,.15)}
+.cmpk .pkn{min-width:26px;height:26px;border-radius:50%;background:var(--azul);color:#fff;font-weight:900;font-size:13px;display:grid;place-items:center}
+.cmpk .pk.clb .pkn{background:var(--ouro);color:#2B1D00}
+html.claro .cmav{background:#FFF0CF;color:#7A4D00;border-color:#EDC97C}
+html.claro .cma.ver i{color:#B8121A}html.claro .cma.our i{color:#8A5E00}html.claro .cma.ama i{color:#9A6100}
+html.claro .cmd .cobav.emdia small,html.claro .cmd .cobav.emdia .cbt>svg.i{color:#8A5E00}
 /* serviços: mudar a ordem com setas */
 .svbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:9px 9px 9px 14px;border-radius:16px;background:var(--surf2);border:1px solid var(--linha2);font-size:13px;color:var(--txt2);line-height:1.4}
 .svbar .btn{flex:0 0 auto}
@@ -938,17 +1013,13 @@ html.claro .pgef.av{background:#FFF3D6;border-color:#EDC97C;color:#6B4500}
 /* vagas a mais, a receber e crédito */
 html.claro .colh .vgadd{background:#DDF6F2;border-color:#8EDCCF;color:#0B6B5E}
 html.claro .colh .vgadd:hover{background:#C6EFE8;color:#053B33}
-html.claro .vgh{background:#E4F8F4;border-color:#8EDCCF;color:#0B4F46}
-html.claro .vgh b{color:#0B6B5E}
-html.claro .vgh.av{background:#E7E8FF;border-color:#B6B8F3;color:#262A7A}
-html.claro .vgh.av svg.i,html.claro .vgh.av b{color:#3438C9}
-html.claro .slot.vaga{background:#F0FBF9;border-color:#8EDCCF;color:#0B6B5E}
+html.claro .slot.vaga{background:#DDF6F2;border-color:#8EDCCF;color:#0B6B5E}
 html.claro .slot.vaga b{color:#0B4F46}
 @media (hover:hover){html.claro .slot.vaga:hover{background:#DDF6F2;color:#053B33}}
 html.claro .vgbar{background:#fff;border-top-color:#8EDCCF;box-shadow:0 -16px 30px -20px rgba(40,20,25,.45)}
-html.claro .slot.vsel{background:#D5F5EF;border-color:#0F9E8A;color:#0B4F46}
-html.claro .slot.vsel b{color:#053B33}
-html.claro .slot.vsel .vck{color:#fff}
+html.claro .slot.vsel,html.claro .slot.vsel b{color:#fff}
+html.claro .slot.vsel{background:#0F8574;border-color:#0B6B5E}
+html.claro .slot.vaga.pnl{background:#F3FAF9}
 html.claro .vgr{background:#E4F8F4;border-color:#8EDCCF;color:#0B4F46}
 html.claro .vgr span{color:#0B6B5E}
 html.claro .vginfo{background:#E4F8F4;border-color:#8EDCCF;color:#0B3B35}
@@ -1332,12 +1403,13 @@ function modal(titulo,html,opt){
   $('.sb',ov).innerHTML=html;
   const api={el:ov,body:$('.sb',ov)};
   api.fechar=()=>{ ov.remove(); const i=MODAIS.indexOf(api); if(i>=0) MODAIS.splice(i,1); if(opt.onClose) opt.onClose(); };
-  $('[data-x]',ov).onclick=api.fechar;
-  ov.addEventListener('mousedown',e=>{ if(e.target===ov) api.fechar(); });
+  api.sair=()=>{ if(opt.antes&&opt.antes()) return; api.fechar(); };   // X, toque fora e Esc: a tela pode perguntar antes de sair
+  $('[data-x]',ov).onclick=api.sair;
+  ov.addEventListener('mousedown',e=>{ if(e.target===ov) api.sair(); });
   document.body.appendChild(ov); MODAIS.push(api);
   return api;
 }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&MODAIS.length) MODAIS[MODAIS.length-1].fechar(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&MODAIS.length) MODAIS[MODAIS.length-1].sair(); });
 // Título da data (agenda e caixa): no computador, clicar no campo invisível não abria o calendário; o showPicker() abre.
 // No celular o toque já abre o calendário sozinho, então só entra com mouse ou caneta.
 document.addEventListener('click',e=>{
@@ -1639,8 +1711,8 @@ function desenharAgenda(){
   $$('#agCols [data-ag]').forEach(el=>el.onclick=()=>{ if(DR.sup) return; abrirAg(r.agendamentos.find(a=>a.id===el.dataset.ag)); });
   ligarArrasto();
   $$('#agCols [data-bq]').forEach(el=>el.onclick=()=>abrirBloqueio(r.bloqueios.find(x=>x.id===el.dataset.bq)));
-  $$('#agCols [data-livre]').forEach(el=>el.onclick=()=>acaoLivre(el.dataset.b,el.dataset.livre,(r.vagas||[]).find(v=>v.id===el.dataset.vga)));
-  $$('#agCols [data-vg]').forEach(el=>el.onclick=()=>abrirVaga((r.vagas||[]).find(v=>v.id===el.dataset.vg)));
+  $$('#agCols [data-livre]').forEach(el=>el.onclick=()=>{ const vg=(r.vagas||[]).find(v=>v.id===el.dataset.vga);
+    if(vg&&podeVaga(barb(el.dataset.b))) abrirVaga(vg,el.dataset.livre); else acaoLivre(el.dataset.b,el.dataset.livre,vg); });
   $$('#agCols [data-vgb]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); vgEntrar(el.dataset.vgb); });
 }
 function colunaHTML(b,r){
@@ -1655,7 +1727,6 @@ function colunaHTML(b,r){
   const itens=[];
   ags.forEach(a=>itens.push({m:t2m(a.inicio),o:1,h:evHTML(a)}));
   bqs.forEach(x=>itens.push({m:t2m(x.inicio),o:0,h:'<div class="ev bloq" data-bq="'+x.id+'"><div class="hr">'+(x.inicio==='00:00'&&x.fim>='23:55'?'Dia<small>inteiro</small>':x.inicio+'<small>'+x.fim+'</small>')+'</div><div class="mn"><div class="nm">'+esc(x.motivo||'Bloqueado')+'</div><div class="sv">'+(x.barbeiro_id?'Horário bloqueado':'Bloqueio de todos')+(x.recorrente?' · ↺ repete':'')+'</div></div></div>'}));
-  vgs.forEach(x=>itens.push({m:x.a,o:-1,h:'<button type="button" class="vgh'+(x.v.visivel==='avulso'?' av':'')+'" data-vg="'+x.v.id+'">'+ico('plus')+'<b>Vaga a mais</b><span>'+x.v.inicio+' – '+x.v.fim+' · '+(x.v.visivel==='avulso'?'site: só avulsos':'só no painel')+(x.v.recorrente?' · ↺':'')+'</span></button>'}));
   const hoje=r.data===hojeSP(), agora=agoraSPmin();
   const vagaEm=t=>vgs.find(x=>x.a<=t&&t<x.z);
   // escolhendo vagas (mk): o horário livre vira caixa de marcar; quem já é vaga ou já passou não entra
@@ -1663,15 +1734,16 @@ function colunaHTML(b,r){
   const slot=(t,vg,fora)=>{
     const pass=(hoje&&t<agora)||(mk&&r.data<hojeSP()), cx=mk&&!vg&&!pass, on=cx&&!!marc[t];
     if(cx) okSel[t]=1;
-    itens.push({m:t,o:2,h:'<div class="slot'+(vg?' vaga':'')+(fora?' fora':'')+(pass?' pass':'')+(on?' vsel':'')+'" data-livre="'+m2t(t)+'" data-b="'+b.id+'"'+(vg?' data-vga="'+vg.v.id+'"':'')+
-      (cx?' data-vs="1" role="checkbox" tabindex="0" aria-checked="'+on+'"':'')+'><b>'+m2t(t)+'</b><span class="lv">'+
-      (vg?(VG.on?'Já é vaga a mais':vg.v.visivel==='avulso'?'Vaga a mais · site avulsos':'Vaga a mais'):on?'Vira vaga a mais':fora?'Fora do horário':'Livre')+'</span>'+(cx?'<i class="vck">'+(on?ico('check'):'')+'</i>':'')+'</div>'});
+    itens.push({m:t,o:2,h:'<div class="slot'+(vg?' vaga'+(vg.v.visivel==='avulso'?'':' pnl'):'')+(fora?' fora':'')+(pass?' pass':'')+(on?' vsel':'')+'" data-livre="'+m2t(t)+'" data-b="'+b.id+'"'+(vg?' data-vga="'+vg.v.id+'"':'')+
+      (cx?' data-vs="1" role="checkbox" tabindex="0" aria-checked="'+on+'"':'')+(vg?' title="Vaga a mais" aria-label="'+m2t(t)+', vaga a mais"':'')+'><b>'+m2t(t)+'</b><span class="lv">'+(fora?'Fora do horário':'Livre')+'</span></div>'});
   };
   const dentroTrab=t=>ints.some(([a,z])=>a<=t&&t<z);
   // grade do horário de trabalho (a vaga dentro dele só marca o horário como "vaga a mais")
   ints.forEach(([ini,fim])=>{ for(let t=ini;t+passo<=fim;t+=passo){ if(!ocup.some(([a,z])=>a<=t&&t<z)) slot(t,vagaEm(t)); } });
   // grade da vaga fora do horário de trabalho (começa na hora da vaga)
   vgs.forEach(x=>{ for(let t=x.a;t+passo<=x.z;t+=passo){ if(!dentroTrab(t)&&!ocup.some(([a,z])=>a<=t&&t<z)&&!itens.some(i=>i.o===2&&i.m===t)) slot(t,x); } });
+  // vaga menor que o passo da agenda e ainda vazia: aparece com a hora dela, para dar para abrir
+  vgs.forEach(x=>{ if(!itens.some(i=>i.o===2&&x.a<=i.m&&i.m<x.z)&&!ocup.some(([a,z])=>a<x.z&&z>x.a)) slot(x.a,x); });
   // intervalo: só onde não tem trabalho nem vaga
   const jan=[]; [...ints,...vgs.map(x=>[x.a,x.z])].sort((x,y)=>x[0]-y[0]).forEach(([a,z])=>{ const u=jan[jan.length-1]; if(u&&a<=u[1]) u[1]=Math.max(u[1],z); else jan.push([a,z]); });
   jan.forEach(([ini,fim],k)=>{ if(k<jan.length-1&&jan[k+1][0]>fim) itens.push({m:fim,o:mk?1.5:3,h:'<div class="gap">Intervalo '+m2t(fim)+' – '+m2t(jan[k+1][0])+'</div>'}); });
@@ -1740,9 +1812,10 @@ const appDe=a=>(a&&!a.imp&&a.cliente_chave&&AG.app&&AG.app.chaves[a.cliente_chav
 const brindeDe=a=>{ const m=appDe(a); return m&&m.brinde&&a.status==='confirmado'?m.brinde:null; };
 const brindeUsado=a=>(a&&AG.app&&AG.app.usados[a.id])||null;
 function tagApp(a){ const m=appDe(a); return m&&('app' in m)?(m.app?'<span class="tag grn">'+ico('cel')+'Tem o app</span>':'<span class="tag cin">Sem app</span>'):''; }
+const tagVaga=a=>a.clube_vaga&&a.is_clube?'<span class="tag vgc">Clube na vaga</span>':'';   // 060: clube em vaga a mais
 function evHTML(a){
   const cls={confirmado:'conf',concluido:'concl',nao_compareceu:'falta',cancelado:'canc'}[a.status]||'conf';
-  const tags=(a.is_clube?'<span class="tag clube">'+ico('star')+'Clube</span>':'')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+
+  const tags=(a.is_clube?'<span class="tag clube">'+ico('star')+'Clube</span>':'')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+tagVaga(a)+
     (a.imp||a.origem==='agenda_servico'?'<span class="tag cin">Agenda Serviço</span>':'')+(a.origem==='site'?'<span class="tag site">Site</span>':'')+(a.status==='nao_compareceu'?'<span class="tag amar">Faltou</span>':'')+(a.status==='cancelado'?'<span class="tag red">Cancelado</span>':'')+
     tagCob(a)+tagWa(a)+(a.status==='confirmado'&&pagOnline(a)>0?'<span class="tag grn">'+ico('card')+'Pago online</span>':'')+
     (brindeDe(a)?'<span class="tag pres">'+ico('gift')+'Brinde</span>':'');
@@ -1757,7 +1830,7 @@ function acaoLivre(bid,hora,vg){
   else if(pode('bloquear')) acaoBloquear(bid,hora,vg);
 }
 function vgInfoHTML(vg){
-  return '<div class="vginfo">'+ico('plus')+'<div><b>Vaga a mais '+vg.inicio+' – '+vg.fim+'</b><span>'+(vg.visivel==='avulso'?'Aparece no site só para clientes avulsos e novos.':'Só aparece aqui no painel.')+(vg.obs?' '+esc(vg.obs):'')+'</span></div><button type="button" class="btn sec xs" id="aVg">Ver vaga</button></div>';
+  return '<div class="vginfo">'+ico('plus')+'<div><b>Vaga a mais '+vg.inicio+' – '+vg.fim+'</b><span>'+(vg.visivel==='avulso'?'No site, só para avulsos.':'Vaga antiga: só no painel.')+(vg.obs?' '+esc(vg.obs):'')+'</span></div><button type="button" class="btn sec xs" id="aVg">Ver vaga</button></div>';
 }
 // topo do agendamento aberto por um horário livre: a vaga (se for) e o caminho para bloquear
 function slotTopo(sl){
@@ -1825,7 +1898,8 @@ function abrirBloqueio(x){
 
 /* ---------- vagas a mais ---------- */
 // Horário extra do profissional (antes de abrir, no almoço, depois do fechamento ou reservado no meio do dia).
-// "Só no painel": só a barbearia vê e marca. "Site só avulsos": aparece no site para clientes avulsos e novos.
+// Aparece no site só para clientes avulsos e novos. (Vagas antigas "só no painel" continuam assim até alguém editar.)
+const VG_SITE='Aparece no site só para clientes avulsos e novos. Assinantes do clube não veem esse horário.';
 function repetirHTML(pre,data){
   const dw=dowOf(data);
   return '<label class="lbl" for="'+pre+'Rep">Repetir</label><select class="inp" id="'+pre+'Rep"><option value="0">Não repetir (só '+ddmm(data)+')</option>'+
@@ -1850,16 +1924,11 @@ function formVaga(p){
       '<div id="vHs"><div class="vgrow"><div><label class="lbl" for="vI">Das</label><input class="inp" type="time" step="300" id="vI" value="'+String(p.inicio||fech).slice(0,5)+'"></div><div><label class="lbl" for="vF">Até</label><input class="inp" type="time" step="300" id="vF" value="'+String(p.fim||m2t(t2m(fech)+60)).slice(0,5)+'"></div><span></span></div></div>'+
       '<button type="button" class="btn ghost xs" id="vMais" style="margin-top:8px">'+ico('plus')+'Outro horário</button>'+
       '<p class="hint" style="margin-top:6px">Para criar vagas em horários diferentes do mesmo dia (ex.: 07:30, 12:00 e 19:00).</p>')+
-    '<label class="lbl">Onde aparece</label><div class="seg" id="vVis"><button type="button" data-v="painel">Só no painel</button><button type="button" data-v="avulso">No site, só avulsos</button></div>'+
-    '<p class="hint" id="vVisH" style="margin-top:6px"></p>'+
+    '<p class="hint" id="vVisH" style="margin-top:12px">'+VG_SITE+(edit&&p.visivel!=='avulso'?' Esta vaga era só do painel: ao salvar, ela passa a aparecer no site.':'')+'</p>'+
     '<label class="lbl" for="vO">Observação (opcional)</label><input class="inp" id="vO" maxlength="200" placeholder="Ex.: oferecer no WhatsApp para clientes novos" value="'+esc(p.obs||'')+'">'+
     (edit?'':'<div id="vRepBox">'+repetirHTML('v',dia)+'</div>')+
     '<div class="err" id="vErr"></div><div class="acts"><button class="btn w" id="vOk">'+ico('plus')+(edit?'Salvar':'Criar vaga')+'</button></div>');
   const E=s=>$(s,m.el);
-  let vis=p.visivel==='avulso'?'avulso':'painel';
-  const pintar=()=>{ $$('#vVis button',m.el).forEach(x=>x.classList.toggle('on',x.dataset.v===vis));
-    E('#vVisH').textContent=vis==='avulso'?'Aparece no site de agendamento só para clientes avulsos e novos. Assinantes do clube não veem esse horário.':'Não aparece no site. Só você e a equipe veem e marcam pelo painel.'; };
-  $$('#vVis button',m.el).forEach(x=>x.onclick=()=>{ vis=x.dataset.v; pintar(); }); pintar();
   if(!edit){
     const rep=()=>{ E('#vRepW').hidden=E('#vRep').value==='0'; };
     E('#vRep').onchange=rep; rep();
@@ -1879,7 +1948,7 @@ function formVaga(p){
   }
   E('#vOk').onclick=async()=>{
     E('#vErr').textContent='';
-    const d={inicio:E('#vI').value,fim:E('#vF').value,visivel:vis,obs:E('#vO').value.trim()};
+    const d={inicio:E('#vI').value,fim:E('#vF').value,visivel:'avulso',obs:E('#vO').value.trim()};
     let ls=null;
     if(edit) d.id=p.id;
     else {
@@ -1903,26 +1972,33 @@ function formVaga(p){
     m.fechar(); if(p.depois) p.depois(); if(rotaAtual==='agenda') carregarDia();
   };
 }
-function abrirVaga(v){
+function abrirVaga(v,hora){
   if(!v) return;
   const data=v.data||AG.data, b=barb(v.barbeiro_id), mexe=podeVaga(b);
-  const m=modal('Vaga a mais','<div class="kv"><span>Profissional</span><span>'+esc(bnome(b))+'</span></div>'+
-    '<div class="kv"><span>Quando</span><span>'+DOWS[dowOf(data)]+' '+ddmmyy(data)+' · '+v.inicio+' – '+v.fim+'</span></div>'+
-    '<div class="kv"><span>Onde aparece</span><span>'+(v.visivel==='avulso'?'No site, só para avulsos e novos':'Só no painel')+'</span></div>'+
-    (v.obs?'<div class="kv"><span>Observação</span><span>'+esc(v.obs)+'</span></div>':'')+
-    (v.recorrente?'<div class="kv"><span>Repete</span><span>↺ Sim'+(v.serie_fim?' (até '+ddmmyy(v.serie_fim)+')':'')+'</span></div>':'')+
-    (mexe?'<div class="acts"><button class="btn sec" id="vgEd">'+ico('pen')+'Editar</button>'+
-      (v.recorrente?'<button class="btn red-o" id="vgDel">'+ico('trash')+'Só este dia</button><button class="btn red-o" id="vgDelP">'+ico('trash')+'Este e os próximos</button>':'<button class="btn red-o" id="vgDel">'+ico('trash')+'Apagar vaga</button>')+'</div>':''));
+  const m=modal('Vaga a mais','<div class="vgcab">'+avatar(b,40)+'<div><b>'+v.inicio+' – '+v.fim+'</b><span>'+esc(bnome(b))+' · '+DOWS[dowOf(data)]+' '+ddmmyy(data)+(v.recorrente?' · ↺ repete'+(v.serie_fim?' até '+ddmmyy(v.serie_fim):''):'')+'</span></div></div>'+
+    '<p class="hint" id="vgOnde">'+(v.visivel==='avulso'?VG_SITE:'Vaga antiga, só no painel. Toque em Editar e salve para ela aparecer no site para avulsos.')+(v.obs?'<br><b>Observação:</b> '+esc(v.obs):'')+'</p>'+
+    (hora&&pode('agendar')?'<button class="btn w" id="vgAg" style="margin-top:12px">'+ico('plus')+'Agendar às '+hora+'</button>':'')+
+    (mexe?'<div class="acts" style="margin-top:8px"><button class="btn sec" id="vgEd">'+ico('pen')+'Editar vaga</button>'+
+      (v.recorrente?'<button class="btn red-o" id="vgDel">'+ico('trash')+'Excluir só este dia</button><button class="btn red-o" id="vgDelP">'+ico('trash')+'Excluir este e os próximos</button>':'<button class="btn red-o" id="vgDel">'+ico('trash')+'Excluir vaga</button>')+'</div>':''));
+  const ba=$('#vgAg',m.el); if(ba) ba.onclick=()=>{ m.fechar(); acaoLivre(v.barbeiro_id,hora,v); };
   if(!mexe) return;
   const depois=()=>{ if(rotaAtual==='agenda') carregarDia(); else refazer('bloqueios'); };
   $('#vgEd',m.el).onclick=()=>{ m.fechar(); formVaga(Object.assign({},v,{data,depois:rotaAtual==='agenda'?null:()=>refazer('bloqueios')})); };
   const apagar=async serie=>{
-    if(!(await confirmar(serie?'Apagar esta vaga e todas as próximas dessa repetição? Os horários já marcados nelas continuam marcados.':'Apagar esta vaga? Os horários já marcados nela continuam marcados.'))) return;
+    if(!(await confirmar(serie?'Excluir esta vaga e todas as próximas dessa repetição? Os horários já marcados nelas continuam marcados.':'Excluir a vaga das '+v.inicio+' às '+v.fim+'? Os horários já marcados nela continuam marcados.',[{v:true,t:'Excluir'},{v:false,t:'Voltar',c:'sec'}]))) return;
     const r=await adm('vaga_apagar',{id:v.id,serie:serie?'proximos':''});
-    if(r.ok){ toast(r.apagadas>1?r.apagadas+' vagas apagadas.':'Vaga apagada.','ok'); m.fechar(); depois(); } else toast(msg(r),'er');
+    if(r.ok){ toast(r.apagadas>1?r.apagadas+' vagas excluídas.':'Vaga excluída.','ok'); m.fechar(); depois(); } else toast(msg(r),'er');
   };
   $('#vgDel',m.el).onclick=()=>apagar(false);
   if(v.recorrente) $('#vgDelP',m.el).onclick=()=>apagar(true);
+}
+// 060: serviço do clube numa vaga a mais (que é para avulsos): pergunta antes. Devolve true para seguir.
+async function clubeNaVaga(d){
+  if(D.config&&D.config.clube_vaga_perguntar===false) return true;
+  const r=await adm('clube_vaga_ver',d); if(!r.ok||!r.perguntar) return true;
+  const vs=r.vagas||[], v=vs[0]||{};
+  return confirmar('Esta é uma <b>vaga a mais</b>, aberta para clientes avulsos ('+ddmm(v.data)+', '+v.inicio+' – '+v.fim+(vs.length>1?', e mais '+(vs.length-1)+' da repetição':'')+').<br><br>Marcar um atendimento do <b>clube</b> nela mesmo assim? A comanda fica sinalizada.',
+    [{v:true,t:'Marcar clube na vaga'},{v:false,t:'Voltar',c:'sec'}],'Clube na vaga a mais');
 }
 
 /* ---------- vagas a mais: escolher os horários tocando na agenda ---------- */
@@ -1935,11 +2011,10 @@ function vgEntrar(bid){
 }
 function vgSair(){ VG.on=false; VG.sel={}; if(rotaAtual==='agenda'){ agFabs(); desenharAgenda(); } }
 function vgTopoHTML(){
-  return '<div class="vginfo" id="vgTopo">'+ico('plus')+'<div><b>Escolha os horários das vagas a mais</b><span>Toque em cada horário que vira vaga. Toque de novo para tirar.</span></div><button type="button" class="btn sec xs" id="vgDig">Digitar horário</button></div>';
+  return '<div class="vginfo" id="vgTopo">'+ico('plus')+'<div><b>Escolha as vagas a mais</b><span>Toque nos horários: os escolhidos mudam de cor.</span></div><button type="button" class="btn sec xs" id="vgDig">Digitar horário</button></div>';
 }
 function vgLigar(){
   $$('#agCols [data-vs]').forEach(el=>{ el.onclick=()=>vgToque(el); el.onkeydown=e=>{ if(e.key===' '||e.key==='Enter'){ e.preventDefault(); vgToque(el); } }; });
-  $$('#agCols [data-vg]').forEach(el=>el.onclick=()=>abrirVaga(((AG.dia&&AG.dia.vagas)||[]).find(v=>v.id===el.dataset.vg)));
   const d=$('#vgDig'); if(d) d.onclick=()=>{ const bid=VG.foco||(AG.barb!=='todos'?AG.barb:null); vgSair(); formVaga({barbeiro_id:bid,data:AG.data}); };
   vgBarra();
 }
@@ -1949,7 +2024,6 @@ function vgToque(el){
   if(!Object.keys(s).length) delete VG.sel[bid];
   VG.foco=bid;
   el.classList.toggle('vsel',on); el.setAttribute('aria-checked',on);
-  $('.vck',el).innerHTML=on?ico('check'):''; $('.lv',el).textContent=on?'Vira vaga a mais':el.classList.contains('fora')?'Fora do horário':'Livre';
   vgBarra();
 }
 // o que foi escolhido, por profissional: os horários seguidos viram uma faixa só
@@ -1988,8 +2062,7 @@ function vgForm(){
   const m=modal('Vagas a mais',
     '<div class="kv"><span>Dia</span><span>'+DOWS[dw]+' '+ddmmyy(dia)+'</span></div>'+
     '<div class="vgres" id="vsRes">'+gs.map(g=>'<div class="vgr">'+avatar(g.b,30)+'<div class="vgt"><b>'+esc(bnome(g.b))+'</b><span>'+g.faixas.map(x=>x.inicio+' – '+x.fim).join(' · ')+'</span></div></div>').join('')+'</div>'+
-    '<label class="lbl">Onde aparece</label><div class="seg" id="vVis"><button type="button" data-v="painel">Só no painel</button><button type="button" data-v="avulso">No site, só avulsos</button></div>'+
-    '<p class="hint" id="vVisH" style="margin-top:6px"></p>'+
+    '<p class="hint" id="vVisH" style="margin-top:12px">'+VG_SITE+'</p>'+
     '<label class="chk" style="margin-top:14px"><input type="checkbox" id="vsRep"> Repetir nas próximas semanas</label>'+
     '<div id="vsRepW" hidden><label class="lbl">Em quais dias</label><div class="seg" id="vsDw">'+
       [1,2,3,4,5,6,0].map(k=>'<button type="button" data-k="'+k+'"'+(k===dw?' class="on" data-fixo="1" title="O dia escolhido sempre entra"':'')+'>'+DOWS[k]+'</button>').join('')+'</div>'+
@@ -1999,10 +2072,6 @@ function vgForm(){
     '<label class="lbl" for="vO">Observação (opcional)</label><input class="inp" id="vO" maxlength="200" placeholder="Ex.: oferecer no WhatsApp para clientes novos">'+
     '<div class="err" id="vErr"></div><div class="acts"><button class="btn w" id="vOk">'+rotulo(nF)+'</button></div>');
   const E=s=>$(s,m.el);
-  let vis='painel';
-  const pintar=()=>{ $$('#vVis button',m.el).forEach(x=>x.classList.toggle('on',x.dataset.v===vis));
-    E('#vVisH').textContent=vis==='avulso'?'Aparece no site de agendamento só para clientes avulsos e novos. Assinantes do clube não veem esse horário.':'Não aparece no site. Só você e a equipe veem e marcam pelo painel.'; };
-  $$('#vVis button',m.el).forEach(x=>x.onclick=()=>{ vis=x.dataset.v; pintar(); }); pintar();
   const dias=()=>$$('#vsDw button.on',m.el).map(x=>+x.dataset.k);
   const rep=()=>{
     const on=E('#vsRep').checked; E('#vsRepW').hidden=!on;
@@ -2014,7 +2083,7 @@ function vgForm(){
   $$('#vsDw button',m.el).forEach(x=>x.onclick=()=>{ if(!x.dataset.fixo) x.classList.toggle('on'); rep(); });
   E('#vOk').onclick=async()=>{
     E('#vErr').textContent='';
-    const base={data:dia,visivel:vis,obs:E('#vO').value.trim()};
+    const base={data:dia,visivel:'avulso',obs:E('#vO').value.trim()};
     if(E('#vsRep').checked){
       const ate=E('#vsAte').value;
       if(!ate||ate<=dia){ E('#vErr').textContent='Escolha até quando repetir (depois do primeiro dia).'; return; }
@@ -2171,7 +2240,13 @@ function formAgendar(p){
     } else if(dig(dados.cliente_telefone).length<10){ E('#fErr').textContent=MOT.telefone_invalido; return; }
     if(!dados.data||!dados.inicio){ E('#fErr').textContent='Escolha a data e o horário.'; return; }
     if(!dados.servicos.length){ E('#fErr').textContent=MOT.servico; return; }
-    const b=E('#fOk'); ocupado(b,true,'Agendando…');
+    const b=E('#fOk'); if(b.disabled) return;
+    const kv=JSON.stringify([dados.barbeiro_id,dados.data,dados.inicio,dados.servicos,dados.repetir_semanas,dados.repetir_vezes]);
+    if(st.vagaOk!==kv&&dados.servicos.some(id=>(serv(id)||{}).is_clube)){   // clube numa vaga a mais: pergunta uma vez só
+      ocupado(b,true,'Conferindo…'); const seguir=await clubeNaVaga({barbeiro_id:dados.barbeiro_id,data:dados.data,inicio:dados.inicio,servicos:dados.servicos,repetir_semanas:dados.repetir_semanas,repetir_vezes:dados.repetir_vezes}); ocupado(b,false);
+      if(!seguir) return; st.vagaOk=kv;
+    }
+    ocupado(b,true,'Agendando…');
     const r=await adm('agendar',dados); ocupado(b,false);
     if(r.ok){
       const f=r.falhas||[];
@@ -2214,93 +2289,81 @@ async function desfazerCancel(ids){
   else toast(ok>1?ok+' horários voltaram para agendado.':'Voltou para agendado.','ok');
   if(rotaAtual==='agenda') carregarDia();
 }
-function abrirAg(a){
+// Comanda numa tela só (jeito do Agenda Serviço): hora, cliente, plano, serviços e produtos, total, pagamento, ações e
+// "Finalizar comanda". ras = o que estava sendo lançado (produtos, desconto, preços) quando ela reabre depois de salvar algo.
+function abrirAg(a,ras){
   if(!a) return;
-  const svs=a.servicos||[], aberta=a.status==='confirmado', ob=String(a.obs||'').trim();
-  let h='<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px">'+STL[a.status]+(a.is_clube?'<span class="tag clube">Clube</span>':'')+(a.imp||a.origem==='agenda_servico'?'<span class="tag cin">Agenda Serviço</span>':a.origem==='site'?'<span class="tag site">Pelo site</span>':'<span class="tag cin">Pelo painel</span>')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+tagApp(a)+'</div>'+
-    // mensalidade do clube em aberto (plano vencido fica grande) logo no topo da comanda
-    (cobPend(a)? avisoCob(a) : a.is_clube&&!a.assinante&&a.status==='confirmado'? '<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>' : '')+'<div id="agPl"></div>'+
-    (brindeDe(a)?'<div class="brdbx" id="agBrd">'+ico('gift')+'<div class="ct"><b>Brinde do app: '+esc(brindeDe(a).texto)+'</b><span>Vale até '+ddmm(brindeDe(a).expira_em)+'. Entra na comanda ao finalizar o atendimento.</span></div></div>':'')+
+  const svs=a.servicos||[], aberta=a.status==='confirmado', ob=String(a.obs||'').trim(), fone=!a.imp&&!!dig(a.cliente_telefone);
+  const caixa=aberta&&!a.imp&&pode('finalizar');   // quem finaliza lança e recebe aqui mesmo
+  const w=(AG.wa&&AG.wa[a.id])||{};
+  let h='<div class="cmhd"><div class="cmh"><b>'+a.inicio+'</b><i></i><b>'+a.fim+'</b></div><div class="cms">'+DOWS[dowOf(a.data)]+' '+ddmmyy(a.data)+' · '+esc(bnome(barb(a.barbeiro_id)))+
+      (aberta&&!a.imp?' · <span id="agTp">'+(+a.duracao_min||0)+' min'+(a.tempo_manual?' <span class="tag amar">Ajustado</span>':'')+
+        '<button type="button" class="cmpen" data-a="tempo" title="Mudar quanto tempo este horário ocupa na agenda" aria-label="Alterar o tempo na agenda">'+ico('pen')+'</button></span>':'')+'</div></div>'+
+    '<div class="cmtg">'+STL[a.status]+(a.is_clube?'<span class="tag clube">Clube</span>':'')+tagVaga(a)+(a.imp||a.origem==='agenda_servico'?'<span class="tag cin">Agenda Serviço</span>':a.origem==='site'?'<span class="tag site">Pelo site</span>':'<span class="tag cin">Pelo painel</span>')+(a.recorrente?'<span class="tag cin">↺ Recorrente</span>':'')+(a.encaixe?'<span class="tag amar">Encaixe</span>':'')+tagApp(a)+tagWa(a)+(caixa&&a.desc_membro&&!a.is_clube?'<span class="tag clube">Membro</span>':'')+'</div>'+
+    // mensalidade do clube em aberto (plano vencido fica grande): no topo da comanda, antes do nome
+    (cobPend(a)? avisoCob(a) : a.is_clube&&!a.assinante&&a.status==='confirmado'? '<div class="err">Atenção: esse telefone não tem plano ativo no clube agora.</div>' : '')+
     '<div class="agcli"><div class="mn"><div class="nmx">'+esc(a.cliente_nome)+'</div><div class="muted">'+(a.imp?'Sem telefone (veio do Agenda Serviço)':dig(a.cliente_telefone)?esc(mask(a.cliente_telefone)):'Sem telefone')+'</div></div>'+
-      (aberta?'<button class="btn sm sec" data-a="cli" title="Alterar nome e WhatsApp">'+ico('pen')+'Editar</button>':'')+'</div>'+
+      (aberta?'<button class="icobtn" data-a="cli" title="Alterar nome e WhatsApp" aria-label="Editar cliente">'+ico('pen')+'</button>':'')+'</div>'+
     '<div class="ctags" id="agHist"></div>'+
-    (ob?'<div class="obsbx" id="agObs">'+ico('nota')+'<div class="ct"><b>Observação</b><p>'+esc(ob)+'</p></div><button class="btn sm" data-a="obs">'+ico('pen')+'Editar</button></div>':'')+
-    '<div class="kv"><span>Quando</span><span>'+a.inicio+' – '+a.fim+' · '+DOWS[dowOf(a.data)]+' '+ddmmyy(a.data)+'</span></div>'+
-    (aberta&&!a.imp?'<div class="kv" id="agTp"><span>Tempo na agenda</span><span>'+(+a.duracao_min||0)+' min'+(a.tempo_manual?' <span class="tag amar">Ajustado</span>':'')+
-      ' <button class="btn ghost xs" data-a="tempo" title="Mudar quanto tempo este horário ocupa na agenda">'+ico('pen')+'Alterar</button></span></div>':'')+
-    '<div class="kv"><span>Profissional</span><span>'+esc(bnome(barb(a.barbeiro_id)))+'</span></div>';
+    '<div id="agPl"></div>'+
+    (ob?'<div class="obsbx" id="agObs">'+ico('nota')+'<div class="ct"><p>'+esc(ob)+'</p></div><button class="btn sm" data-a="obs" aria-label="Editar observação">'+ico('pen')+'</button></div>':'');
   // 032: comanda que veio do relatório do Agenda Serviço: só para consulta
   if(a.imp) h+='<div class="impbx">'+ico('lock')+'<div class="ct"><b>Veio do Agenda Serviço</b><span>Só para consulta: não dá para editar, desfazer nem mandar mensagem por aqui.'+
     (souDono()?' Para tirar da agenda, use Relatório › Histórico do Agenda Serviço.':'')+'</span></div></div>';
+  const linha=(cls,nome,sub,v)=>'<div class="cml '+cls+'"><div class="nm">'+nome+(sub?'<small>'+sub+'</small>':'')+'</div><b>'+v+'</b></div>';
   if(a.status==='concluido'){
-    h+='<h4>Serviço realizado</h4>'+svs.map((s,i)=>'<div class="kv"><span>'+(i+1)+' - '+esc(s.nome)+'</span><span>'+brl(s.valor_final!=null?s.valor_final:s.preco)+'</span></div>').join('')+
-      (a.produtos||[]).map(p=>'<div class="kv"><span>'+p.qtd+'x '+esc(p.nome)+(p.barbearia?' <small class="muted">· venda da barbearia</small>':(p.barbeiro_id&&p.barbeiro_id!==a.barbeiro_id?' <small class="muted">· ofereceu: '+esc(bnome(barb(p.barbeiro_id)))+'</small>':''))+'</span><span>'+brl(p.total)+'</span></div>').join('')+
-      (Number(a.desconto)>0?'<div class="kv"><span>Desconto</span><span>− '+brl(a.desconto)+'</span></div>':'')+
-      (brindeUsado(a)?'<div class="kv" id="agBrdU"><span>Brinde do app</span><span>'+esc(brindeUsado(a).texto)+'</span></div>':'')+
-      '<h4>Pagamento</h4>'+((a.pagamentos||[]).map(p=>'<div class="kv"><span>'+esc(p.forma_nome)+(p.online?' <span class="tag grn">online</span>':'')+'</span><span>'+brl(p.valor)+'</span></div>').join('')+
-        (Number(a.credito_usado)>0?'<div class="kv"><span>Crédito do cliente</span><span>'+brl(a.credito_usado)+'</span></div>':'')||
-        (Number(a.a_receber)>0?'':'<div class="hint">Sem cobrança.</div>'))+
+    h+='<div class="cmls">'+svs.map(s=>linha(s.is_clube?'clb':'',esc(s.nome),s.is_clube?'Clube':'',brl(s.valor_final!=null?s.valor_final:s.preco))).join('')+
+      (a.produtos||[]).map(p=>linha('prd',p.qtd+'x '+esc(p.nome),p.barbearia?'venda da barbearia':(p.barbeiro_id&&p.barbeiro_id!==a.barbeiro_id?'ofereceu: '+esc(bnome(barb(p.barbeiro_id))):''),brl(p.total))).join('')+'</div>'+
+      '<div class="cmbx">'+(Number(a.desconto)>0?'<div class="cmr"><span>Desconto</span><span>− '+brl(a.desconto)+'</span></div>':'')+
+      (brindeUsado(a)?'<div class="cmr" id="agBrdU"><span>Brinde do app</span><span>'+esc(brindeUsado(a).texto)+'</span></div>':'')+
       '<div class="tot"><span>Total</span><span>'+brl(a.total)+'</span></div>'+
+      ((a.pagamentos||[]).map(p=>'<div class="cmr"><span>'+esc(p.forma_nome)+(p.online?' <span class="tag grn">online</span>':'')+'</span><span>'+brl(p.valor)+'</span></div>').join('')+
+        (Number(a.credito_usado)>0?'<div class="cmr"><span>Crédito do cliente</span><span>'+brl(a.credito_usado)+'</span></div>':'')||
+        (Number(a.a_receber)>0?'':'<div class="hint">Sem cobrança.</div>'))+'</div>'+
       (Number(a.a_receber)>0?'<div class="arec" id="agRec">'+ico('clock')+'<div class="ct"><b>A receber: '+brl(a.a_receber)+'</b><span>O cliente vai pagar depois.</span></div>'+
         '<div class="cobbt"><button class="btn sm" data-a="rcob">'+ico('wa')+'Cobrar</button><button class="btn sm cbx" data-a="rbx">'+ico('check')+'Recebi</button></div></div>':'');
-  } else {
-    h+='<h4>Serviços</h4>'+svs.map((s,i)=>'<div class="kv"><span>'+(i+1)+' - '+esc(s.nome)+' <small class="muted">'+(s.duracao_min||0)+' min</small></span><span>'+(s.is_clube?'Clube':brl(s.preco))+'</span></div>').join('')+
-      '<div class="tot"><span>Total</span><span>'+brl(precoAg(a))+'</span></div>';
-    if(Number(a.credito_usado)>0||Number(a.credito_disp)>0) h+='<div class="credbx">'+ico('cash')+'<div class="ct"><b>Crédito do cliente</b><span>'+
-      (Number(a.credito_usado)>0?'Já separado para este horário: '+brl(a.credito_usado)+'. ':'')+(Number(a.credito_disp)>0?'Tem '+brl(a.credito_disp)+' para usar. ':'')+'Entra sozinho no pagamento ao finalizar.</span></div></div>';
+  } else if(caixa) h+=caixaHTML(a);
+  else {
+    h+='<div class="cmls">'+svs.map(s=>linha(s.is_clube?'clb':'',esc(s.nome),(s.duracao_min||0)+' min',s.is_clube?'Clube':brl(s.preco))).join('')+'</div>'+
+      (aberta?'<div class="cmad"><button type="button" class="btn sm sec" data-a="srv">'+ico('plus')+'Serviço</button></div>':'')+
+      '<div class="cmbx"><div class="tot"><span>Total</span><span>'+brl(precoAg(a))+'</span></div></div>';
     const vOn=pagOnline(a);
-    if(vOn>0){ const resta=r2(valorServ(a)-vOn);
-      h+='<div class="pgon">'+ico('card')+'<div class="ct"><b>Pago online: '+brl(vOn)+'</b><span>'+esc((a.pagamentos||[]).filter(p=>p.online).map(p=>p.forma_nome).join(' + '))+
-        (resta>0.009?' · falta receber '+brl(resta):resta<-0.009?' · pagou '+brl(-resta)+' a mais que o total':' · comanda paga')+'</span></div></div>'; }
+    if(vOn>0) h+='<div class="pgon">'+ico('card')+'<div class="ct"><b>Pago online: '+brl(vOn)+'</b><span>'+esc((a.pagamentos||[]).filter(p=>p.online).map(p=>p.forma_nome).join(' + '))+'</span></div></div>';
   }
-  const bts=(aberta?'<button class="btn sec" data-a="srv">'+ico('plus')+'Adicionar ou trocar serviço</button>':'')+
-    (ob||a.imp?'':'<button class="btn ghost" data-a="obs">'+ico('nota')+'Adicionar observação</button>')+
-    (aberta?'<button class="btn sec" data-a="link" hidden>'+ico('link')+'Link de pagamento</button>':'')+
+  const ac=(k,i,t,cls,at)=>'<button type="button" class="cma'+(cls?' '+cls:'')+'" data-a="'+k+'"'+(at||'')+'><i>'+ico(i)+'</i><span>'+t+'</span></button>';
+  h+='<div class="cmac">'+(fone?ac('wa','msg','WhatsApp','wa'+(w.pedido?' ped':'')):'')+
+    (ob||a.imp?'':ac('obs','nota','Observação'))+
+    (aberta?ac('rem','cal','Remarcar')+ac('link','link','Link de pagar','',' hidden'):'')+
     // 058: vender o plano aqui mesmo (aparece quando o cliente não tem plano)
-    (!a.imp&&(aberta||a.status==='concluido')?'<button class="btn sec" data-a="vpl"'+(dig(a.cliente_telefone)?' hidden':'')+'>'+ico('star')+'Vender assinatura</button>':'');
-  if(bts) h+='<div class="agbt">'+bts+'</div>';
-  if(!a.imp&&dig(a.cliente_telefone)){   // cliente sem telefone: sem botões de WhatsApp
-    h+='<h4>WhatsApp</h4>'+waBotoes(a.cliente_telefone,varsAg(a),['confirmacao','lembrete','falta','pos'].concat(a.is_clube?['clube']:[]));
-    h+='<div id="agWa"></div>';
-  }
-  h+='<div class="acts">';
-  if(a.status==='confirmado') h+='<button class="btn grn w" data-a="fin">'+ico('check')+'Finalizar atendimento</button><button class="btn sec" data-a="rem">Remarcar</button><button class="btn sec" data-a="falta">Faltou</button><button class="btn red-o" data-a="canc">Cancelar</button>';
-  else if(a.status==='concluido'&&a.imp) h+='<button class="btn sec w" data-a="print">'+ico('print')+'Imprimir</button>';
-  else if(a.status==='concluido') h+='<button class="btn sec" data-a="print">'+ico('print')+'Imprimir</button><button class="btn red-o" data-a="desf">Desfazer registro</button>'+
-    (credOn()&&pagoAg(a)>0?'<button class="btn red-o" data-a="canccred">'+ico('cash')+'Cancelar e virar crédito</button>':'');
-  else h+='<button class="btn sec w" data-a="reat">Voltar para agendado</button>';
-  h+='</div>';
-  const m=modal('Agendamento',h);
+    (!a.imp&&(aberta||a.status==='concluido')?ac('vpl','star','Vender plano','our',dig(a.cliente_telefone)?' hidden':''):'')+
+    (a.status==='concluido'?ac('print','print','Imprimir'):'')+
+    (aberta?ac('falta','user','Faltou','ama')+ac('canc','trash','Cancelar','ver'):'')+'</div>';
+  if(caixa) h+='<div class="err" id="cErr"></div><div class="cmfim"><button class="btn grn w" id="cOk"></button></div>';
+  else if(a.status==='concluido'&&!a.imp) h+='<div class="acts"><button class="btn red-o" data-a="desf">Desfazer registro</button>'+
+    (credOn()&&pagoAg(a)>0?'<button class="btn red-o" data-a="canccred">'+ico('cash')+'Cancelar e virar crédito</button>':'')+'</div>';
+  else if(!aberta&&a.status!=='concluido') h+='<div class="acts"><button class="btn sec w" data-a="reat">Voltar para agendado</button></div>';
+  let cx=null;   // o que está sendo lançado nesta comanda (serviços, produtos, pagamento)
+  const m=modal('Comanda',h,{antes:()=>!!cx&&cx.sair()});
+  m.el.classList.add('cmd');
+  if(caixa) cx=ligarCaixa(a,m,ras);
   if(a.cliente_chave&&!a.imp&&dig(a.cliente_telefone)) adm('cliente',{chave:a.cliente_chave}).then(r=>{ const el=$('#agHist',m.el); if(el&&r&&r.ok){ el.innerHTML=tagsCli(r.contagem); planoAg(a,m,r.plano); }
     const v=$('[data-a="vpl"]',m.el); if(v&&r&&(r.ok?!r.plano:r.motivo==='nao_encontrado')&&!cobPend(a)) v.hidden=false; }).catch(()=>{});
-  const waCarregar=()=>adm('wa_ag',{id:a.id}).then(r=>{ const el=$('#agWa',m.el); if(!el||!r||!r.ok) return;
-    const podeX=pode('agendar')||pode('remarcar')||pode('finalizar')||pode('config');
-    el.innerHTML=waAgHTML(r,podeX);
-    const b=$('#agWaVisto',el); if(b) b.onclick=async()=>{ const x=await adm('wa_resposta_vista',{agendamento_id:a.id}); if(x.ok){ b.remove(); toast('Pedido marcado como resolvido.','ok'); if(rotaAtual==='agenda') carregarDia(); } else toast(msg(x),'er'); };
-    $$('[data-wax]',el).forEach(x=>x.onclick=async()=>{
-      const s=(r.saida||[]).find(y=>String(y.id)===x.dataset.wax)||{};
-      if(!(await confirmar('Cancelar o envio de <b>'+esc(s.nome_tipo||'mensagem')+'</b>?<br><span class="muted">Essa mensagem não vai mais sair para o cliente.</span>',[{v:true,t:'Cancelar envio'},{v:false,t:'Voltar',c:'sec'}]))) return;
-      const y=await adm('wa_ag_cancelar',{id:x.dataset.wax,agendamento_id:a.id});
-      if(y.ok) toast('Envio cancelado.','ok'); else toast(msg(y),'er');
-      waCarregar(); });
-  }).catch(()=>{});
-  if(!a.imp) waCarregar();
   // equipe: some o botão do que o acesso não permite (o servidor também confere)
   const ed=pode('agendar')||pode('finalizar');
-  const PA={cli:ed,srv:ed,tempo:ed,obs:ed,link:ed,baixa:pode('clube'),cob:pode('clube'),vpl:podeVenderPlano(),fin:pode('finalizar'),desf:pode('finalizar'),
-    rem:pode('remarcar'),falta:pode('remarcar'),canc:pode('remarcar'),reat:pode('remarcar'),
+  const PA={cli:ed,srv:ed,tempo:ed,obs:ed,link:ed,baixa:pode('clube'),cob:pode('clube'),vpl:podeVenderPlano(),desf:pode('finalizar'),
+    wa:true,rem:pode('remarcar'),falta:pode('remarcar'),canc:pode('remarcar'),reat:pode('remarcar'),
     rcob:pode('finalizar')||pode('caixa'),rbx:pode('finalizar')||pode('caixa'),canccred:pode('remarcar')&&pode('finalizar')};
   Object.keys(PA).forEach(k=>{ if(!PA[k]) $$('[data-a="'+k+'"]',m.el).forEach(el=>el.remove()); });
   const act=(k,fn)=>{ const el=$('[data-a="'+k+'"]',m.el); if(el) el.onclick=fn; };
   const recarregar=()=>{ m.fechar(); if(rotaAtual==='agenda') carregarDia(); };
   act('cli',()=>editarCliAg(a,m));
-  act('srv',()=>editarServAg(a,m));
+  if(!caixa) act('srv',()=>editarServAg(a,m));   // no caixa, ligarCaixa cuida dos serviços
   act('tempo',()=>editarTempoAg(a,m));
   act('obs',()=>editarObsAg(a,m));
-  act('vpl',()=>venderPlanoAg(a,m));
+  act('vpl',()=>{ if(cx&&cx.pendente()) return; venderPlanoAg(a,m); });
   const bLk=$('[data-a="link"]',m.el);
   if(bLk&&r2(valorServ(a)-pagOnline(a))>=1) pagStatus().then(s=>{ if(s&&s.ativo&&bLk.isConnected) bLk.hidden=false; });
-  act('link',()=>abrirLinkPag({tipo:'agendamento',agendamento_id:a.id},{nome:a.cliente_nome,telefone:a.cliente_telefone}));
+  act('link',()=>{ if(cx&&cx.pendente()) return; abrirLinkPag({tipo:'agendamento',agendamento_id:a.id},{nome:a.cliente_nome,telefone:a.cliente_telefone}); });
   const avOn=pagOnline(a)>0?'<br><b>Atenção:</b> o cliente já pagou '+brl(pagOnline(a))+' online. Se for devolver, faça pelo app da InfinitePay.':'';
   const avCred=(pagOnline(a)>0?'<br><b>Atenção:</b> o cliente já pagou '+brl(pagOnline(a))+' online. '+(credOn()?'Esse valor vira crédito dele por '+credDias()+' dias, para remarcar ou pedir o dinheiro de volta (em A receber › Créditos).':'Se for devolver, faça pelo app da InfinitePay.'):'')+
     (Number(a.credito_usado)>0?'<br>O crédito que ele usou neste horário ('+brl(a.credito_usado)+') volta para ele.':'');
@@ -2315,8 +2378,8 @@ function abrirAg(a){
     if(r.ok){ toast('Atendimento cancelado.'+credTxt(r),'ok'); if((a.produtos||[]).length) carregarDados(); recarregar(); } else toast(msg(r),'er');
   });
   act('baixa',e=>darBaixaAg(a,m,e.currentTarget));
-  act('fin',()=>{ m.fechar(); checkout(a); });
-  act('rem',()=>{ m.fechar(); remarcar(a); });
+  act('wa',()=>abrirWaAg(a,m));
+  act('rem',()=>{ if(cx&&cx.pendente()) return; m.fechar(); remarcar(a); });
   act('cob',()=>{ m.fechar(); CB.ftab='cob'; if(rotaAtual==='clube'){ CB.ver=a.cliente_chave; VIEWS.clube(); } else { CB.abrir=a.cliente_chave; location.hash='#clube'; } });
   act('falta',async()=>{ if(!(await confirmar('Marcar que <b>'+esc(a.cliente_nome)+'</b> faltou?<br><span class="muted">Sai da agenda e fica guardado na ficha do cliente.</span>'+avOn))) return;
     const r=await adm('status',{id:a.id,status:'nao_compareceu'});
@@ -2337,14 +2400,32 @@ function abrirAg(a){
     const r=await adm('desfazer',{id:a.id}); if(r.ok){ toast('Registro desfeito.','ok'); recarregar(); } else toast(msg(r),'er'); });
   act('print',()=>imprimir(a));
 }
+// WhatsApp da comanda: mensagens prontas e as automáticas deste horário
+function abrirWaAg(a,mAg){
+  const m=modal('WhatsApp','<p class="muted" style="margin:0 2px 8px">'+esc(a.cliente_nome)+' · '+esc(mask(a.cliente_telefone))+'</p>'+
+    waBotoes(a.cliente_telefone,varsAg(a),['confirmacao','lembrete','falta','pos'].concat(a.is_clube?['clube']:[]))+'<div id="agWa"></div>');
+  const carregar=()=>adm('wa_ag',{id:a.id}).then(r=>{ const el=$('#agWa',m.el); if(!el||!r||!r.ok) return;
+    const podeX=pode('agendar')||pode('remarcar')||pode('finalizar')||pode('config');
+    el.innerHTML=waAgHTML(r,podeX);
+    const b=$('#agWaVisto',el); if(b) b.onclick=async()=>{ const x=await adm('wa_resposta_vista',{agendamento_id:a.id}); if(x.ok){ b.remove(); if(AG.wa) delete AG.wa[a.id]; const p=$('.cma.ped',mAg.el); if(p) p.classList.remove('ped'); toast('Pedido marcado como resolvido.','ok'); if(rotaAtual==='agenda') carregarDia(); } else toast(msg(x),'er'); };
+    $$('[data-wax]',el).forEach(x=>x.onclick=async()=>{
+      const s=(r.saida||[]).find(y=>String(y.id)===x.dataset.wax)||{};
+      if(!(await confirmar('Cancelar o envio de <b>'+esc(s.nome_tipo||'mensagem')+'</b>?<br><span class="muted">Essa mensagem não vai mais sair para o cliente.</span>',[{v:true,t:'Cancelar envio'},{v:false,t:'Voltar',c:'sec'}]))) return;
+      const y=await adm('wa_ag_cancelar',{id:x.dataset.wax,agendamento_id:a.id});
+      if(y.ok) toast('Envio cancelado.','ok'); else toast(msg(y),'er');
+      carregar(); });
+  }).catch(()=>{});
+  carregar();
+}
 /* ---------- comanda aberta: editar cliente, serviços e observação; dar baixa na mensalidade ---------- */
 // depois de salvar: fecha a comanda antiga, recarrega o dia e abre a comanda de novo, já com os dados novos
 async function reabrirAg(id,mAg){
+  const ras=mAg&&mAg.rascunho?mAg.rascunho():null;
   if(mAg) mAg.fechar();
   if(rotaAtual!=='agenda') return;
   await carregarDia();
   const a=AG.dia&&(AG.dia.agendamentos||[]).find(x=>x.id===id);
-  if(a&&naAgenda(a)&&!MODAIS.length) abrirAg(a);
+  if(a&&naAgenda(a)&&!MODAIS.length) abrirAg(a,ras);
 }
 // pergunta "salvar mesmo assim?" quando o painel recusou por algo que dá para liberar
 async function mesmoAssim(r,dados){
@@ -2438,7 +2519,9 @@ function editarServAg(a,mAg){
     if(!ids.length){ E('#esE').textContent=MOT.servico; return; }
     if(ids.length===orig.size&&ids.every(id=>orig.has(id))){ m.fechar(); toast('Nada mudou.'); return; }
     const dados=Object.assign({id:a.id,servicos:ids},extra||{});
-    const bt=E('#esOk'); ocupado(bt,true,'Salvando…'); const r=await adm('comanda_salvar',dados); ocupado(bt,false);
+    const bt=E('#esOk');
+    if(!extra&&ids.some(eCl)){ ocupado(bt,true,'Conferindo…'); const seguir=await clubeNaVaga({id:a.id,servicos:ids}); ocupado(bt,false); if(!seguir) return; }
+    ocupado(bt,true,'Salvando…'); const r=await adm('comanda_salvar',dados); ocupado(bt,false);
     if(r.ok){
       toast('Serviços atualizados.'+(r.fim&&r.fim!==a.fim?' Agora termina às '+r.fim+'.':'')+(r.encaixe&&!a.encaixe?' Ficou como encaixe.':''),'ok');
       m.fechar(); reabrirAg(a.id,mAg); return;
@@ -2607,7 +2690,9 @@ function venderPlanoAg(a,mAg){
     if(!W.dia||W.dia<1||W.dia>31||W.dia%1){ er(MOT.dia_vencimento); return; }
     const dados=Object.assign({id:a.id,plano_id:W.pl.id,nome,telefone:W.tel,valor:r2(valor()).toFixed(2),vendedor_id:W.vend||null,cobranca:W.cob,dia_vencimento:W.dia,
       recebeu:W.rec==='agora',forma_id:W.rec==='agora'?W.forma:null},usar?{servicos:ficam().map(s=>s.servico_id).concat([W.cs])}:{},extra||{});
-    const bt=E('#vpOk'); ocupado(bt,true,'Vendendo…'); const r=await adm('comanda_vender_plano',dados); ocupado(bt,false);
+    const bt=E('#vpOk');
+    if(usar&&!extra){ ocupado(bt,true,'Conferindo…'); const seguir=await clubeNaVaga({id:a.id,servicos:dados.servicos}); ocupado(bt,false); if(!seguir) return; }
+    ocupado(bt,true,'Vendendo…'); const r=await adm('comanda_vender_plano',dados); ocupado(bt,false);
     if(r.ok){
       try{ localStorage.setItem('demoi_vp_cob',W.cob); }catch(_){}
       toast('Assinatura vendida: '+r.plano+(r.recebido!=null?', '+brl(r.recebido)+' recebido ('+r.forma+').':', '+brl(r.valor)+' em aberto.')+(r.encaixe&&!a.encaixe?' O horário ficou como encaixe.':''),'ok');
@@ -2649,7 +2734,45 @@ function imprimir(a){
 }
 
 /* ---------- finalizar atendimento ---------- */
-function checkout(a){
+// a parte da comanda em que se lança e recebe (serviços, produtos, desconto, pagamento)
+function caixaHTML(a){
+  const bd=brindeDe(a), onl=(a.pagamentos||[]).filter(p=>p.online), vOn=pagOnline(a), crU=Number(a.credito_usado)||0, crD=Number(a.credito_disp)||0;
+  return '<div class="cmls" id="cSv"></div><div class="cmls" id="cPr"></div>'+
+    '<div class="cmad"><button type="button" class="btn sm sec" data-a="srv">'+ico('plus')+'Serviço</button><button type="button" class="btn sm sec" id="cAddPr">'+ico('plus')+'Produto</button></div>'+
+    '<div class="cmav" id="cSrvAv" hidden><span>Serviços alterados.</span><button type="button" class="btn sm" id="cSrvOk">Salvar sem finalizar</button></div>'+
+    '<div class="cmbx">'+
+      '<div class="cmr" id="cSubL" hidden><span>Subtotal</span><span id="cSub"></span></div>'+
+      '<label class="cmr"><span>Desconto (R$)</span><input class="inp sm" id="cDesc" inputmode="decimal" placeholder="0,00"></label>'+
+      (bd?'<label class="chk brd" id="agBrd"><input type="checkbox" id="cBrd" checked> Brinde do app: '+esc(bd.texto)+'</label><div class="hint" id="cBrdH"></div>':'')+
+      '<div class="tot"><span>Total</span><span id="cTot"></span></div>'+
+      (vOn>0?onl.map(p=>'<div class="cmr pgon2"><span>Pago online · '+esc(p.forma_nome)+'</span><span>'+brl(p.valor)+'</span></div>').join(''):'')+
+      (crU>0||crD>0?'<div class="cmr credbx2"><span>Crédito do cliente<small id="cCrS"></small></span><span id="cCrV"></span></div>'+(crD>0?'<label class="chk"><input type="checkbox" id="cCr" checked> Usar o crédito que ele tem ('+brl(crD)+')</label>':''):'')+
+      '<div id="cPg"></div>'+
+      '<div class="hint" id="cFalta"></div>'+
+      '<div class="cmpg" id="cPgO"><button type="button" class="btn ghost xs" id="cAddPg"></button><label class="chk rec"><input type="checkbox" id="cRec"> Vai pagar depois</label></div>'+
+    '</div>';
+}
+// escolher serviços ou produtos: cada toque soma um; o "−" tira. grupos=[{t, its:[{id,nome,sub,v,max,clube}]}]
+function escolherItens(o){
+  const n=new Map(o.tem);
+  const m=modal(o.titulo,'<input class="inp" id="esB" placeholder="Buscar" aria-label="Buscar"><div class="picklist cmpk" id="esL"></div><div class="cmfim"><button class="btn w" id="esOk"></button></div>');
+  const E=s=>$(s,m.el), todos=o.grupos.flatMap(g=>g.its);
+  const pinta=()=>{
+    const q=E('#esB').value.trim().toLowerCase();
+    E('#esL').innerHTML=o.grupos.map(g=>{ const its=g.its.filter(x=>!q||x.nome.toLowerCase().includes(q));
+      return its.length?'<div class="pkh">'+g.t+'</div>'+its.map(x=>{ const k=n.get(x.id)||0;
+        return '<div class="pk'+(k?' on':'')+(x.clube?' clb':'')+'"><button type="button" class="pkb" data-s="'+x.id+'" aria-pressed="'+(k>0)+'"><span class="nm">'+esc(x.nome)+'<small>'+x.sub+'</small></span><b>'+x.v+'</b></button>'+
+          (k?'<span class="pkn">'+k+'</span><button type="button" class="icobtn sm" data-t="'+x.id+'" aria-label="Tirar '+esc(x.nome)+'">'+ico('minus')+'</button>':'')+'</div>'; }).join(''):''; }).join('')||'<div class="empty" style="padding:14px">Nada encontrado.</div>';
+    $$('[data-s]',m.el).forEach(b=>b.onclick=()=>{ const x=todos.find(y=>y.id===b.dataset.s), k=n.get(x.id)||0;
+      if(x.clube&&umClube()) todos.forEach(y=>{ if(y.clube&&y.id!==x.id) n.delete(y.id); });
+      n.set(x.id,x.clube?1:k+1); pinta(); });
+    $$('[data-t]',m.el).forEach(b=>b.onclick=()=>{ const k=(n.get(b.dataset.t)||0)-1; if(k>0) n.set(b.dataset.t,k); else n.delete(b.dataset.t); pinta(); });
+    const t=[...n.values()].reduce((x,y)=>x+y,0); E('#esOk').innerHTML=ico('check')+(t?'Pronto · '+t+(t===1?' item':' itens'):'Pronto');
+  };
+  E('#esB').oninput=pinta; pinta();
+  E('#esOk').onclick=()=>{ m.fechar(); o.ok(n); };
+}
+function ligarCaixa(a,m,ras){
   const b=barb(a.barbeiro_id), membro=!!a.desc_membro;   // assinante com desconto: serviço e produto novos já saem com o desconto
   const formas=D.formas.filter(f=>f.ativo);
   const st={sv:(a.servicos||[]).map(s=>({servico_id:s.servico_id,nome:s.nome,preco:Number(s.preco||0),clube:!!s.is_clube})),pr:[],desc:0,pg:[]};
@@ -2657,23 +2780,15 @@ function checkout(a){
   const crU=Number(a.credito_usado)||0, crD=Number(a.credito_disp)||0;   // crédito do cliente: já separado no horário + o que ainda tem aberto
   const bd=brindeDe(a);   // 035: brinde do app guardado para este cliente (entra marcado; o servidor confere de novo)
   st.cred=true; st.rec=false; st.brd=!!bd;
+  if(ras){   // reabriu depois de salvar outra coisa: volta o que já estava lançado (preço mudado à mão só no mesmo serviço)
+    ras.sv.filter(x=>x.ed).forEach(x=>{ const y=st.sv.find(k=>k.servico_id===x.servico_id&&!k.clube&&!k.ed); if(y){ y.preco=x.preco; y.ed=true; } });
+    st.pr=ras.pr; st.desc=ras.desc; st.cred=ras.cred; st.rec=ras.rec; if(bd) st.brd=ras.brd;
+    st.pg=ras.pg.filter(p=>formas.some(f=>f.id===p.forma_id));
+  }
+  const semTroca=st.sv.map(s=>s.servico_id).filter(Boolean).sort().join();   // os serviços que estão salvos na agenda
+  const mudouSv=()=>st.sv.map(s=>s.servico_id).filter(Boolean).sort().join()!==semTroca;
   const vendOpts=v=>barbAtivos().concat(D.barbeiros.filter(x=>x.id===a.barbeiro_id&&!x.ativo)).map(x=>'<option value="b:'+x.id+'"'+(v==='b:'+x.id?' selected':'')+'>'+esc(bnome(x))+(x.id===a.barbeiro_id?' (atendeu)':'')+'</option>').join('')+
     '<option value="casa"'+(v==='casa'?' selected':'')+'>Barbearia (sem comissão)</option>';
-  const m=modal('Finalizar atendimento',
-    '<div class="muted" style="margin-bottom:6px">'+esc(a.cliente_nome)+' · '+a.inicio+' · '+esc(bnome(b))+(membro?' · <span class="tag clube">Membro</span>':'')+'</div>'+
-    '<label class="lbl">Serviços</label><div id="cSv"></div><select class="inp sm" id="cAddSv" style="margin-top:8px"><option value="">+ adicionar serviço</option>'+
-      D.servicos.filter(s=>s.ativo).map(s=>'<option value="'+s.id+'">'+esc(s.nome)+' · '+(s.is_clube?'Clube':brl(sPrecoP(b,s,membro,a.data,a.inicio)))+'</option>').join('')+'</select>'+
-    '<label class="lbl">Produtos</label><div id="cPr"></div><select class="inp sm" id="cAddPr" style="margin-top:8px"><option value="">'+(D.produtos.some(p=>p.ativo)?'+ adicionar produto':'(nenhum produto cadastrado)')+'</option>'+
-      D.produtos.filter(p=>p.ativo).map(p=>'<option value="'+p.id+'">'+esc(p.nome)+' · '+brl(pPrecoM(p,membro))+(p.estoque!=null?' · estoque '+p.estoque:'')+'</option>').join('')+'</select>'+
-    '<div class="row2"><div><label class="lbl">Desconto (R$)</label><input class="inp" id="cDesc" inputmode="decimal" placeholder="0,00"></div><div><label class="lbl">Subtotal</label><div class="inp" id="cSub" style="color:var(--txt2)">—</div></div></div>'+
-    (bd?'<label class="chk brd"><input type="checkbox" id="cBrd" checked> Usar o brinde do app: '+esc(bd.texto)+'</label><div class="hint" id="cBrdH"></div>':'')+
-    '<div class="tot"><span>Total</span><span id="cTot"></span></div>'+
-    '<label class="lbl">Pagamento</label>'+(vOn>0?onl.map(p=>'<div class="svl"><div class="nm">'+esc(p.forma_nome)+'<small>Pago online · já recebido</small></div><b>'+brl(p.valor)+'</b></div>').join(''):'')+
-      (crU>0||crD>0?'<div class="svl"><div class="nm">Crédito do cliente<small id="cCrS"></small></div><b id="cCrV"></b></div>'+(crD>0?'<label class="chk" style="margin-top:4px"><input type="checkbox" id="cCr" checked> Usar o crédito que ele tem ('+brl(crD)+')</label>':''):'')+
-      '<div id="cPg"></div><button class="btn ghost sm" id="cAddPg" style="margin-top:8px">'+ico('plus')+'Dividir em outra forma</button>'+
-      '<label class="chk rec" style="margin-top:10px"><input type="checkbox" id="cRec"> Cliente vai pagar depois (fica a receber)</label><div class="hint" id="cFalta"></div>'+
-    '<label class="lbl">Observação</label><input class="inp" id="cObs" placeholder="opcional" value="'+esc(a.obs||'')+'">'+
-    '<div class="err" id="cErr"></div><div class="acts"><button class="btn grn w" id="cOk">'+ico('check')+'Confirmar</button></div>');
   const E=s=>$(s,m.el);
   // brinde: desconto em reais, ou o preço do adicional se ele já está na comanda (se não está, entra de graça ao salvar)
   const brdSv=()=>bd&&bd.tipo==='servico'?st.sv.find(x=>x.servico_id===bd.servico_id&&!x.clube&&num(x.preco)>0):null;
@@ -2687,27 +2802,28 @@ function checkout(a){
       bon<=0?'Não há o que descontar nesta comanda: o brinde continua guardado.':
       'Desconto de '+brl(bon)+' nesta comanda.'+(bon<num(bd.valor)-0.009?' O brinde de '+brl(bd.valor)+' é usado inteiro: o que sobrar não fica guardado.':''); };
   function desenhar(){
-    E('#cSv').innerHTML=st.sv.length?st.sv.map((s,i)=>'<div class="svl"><div class="nm">'+esc(s.nome)+(s.clube?'<small>Clube · sem cobrança</small>':'')+(s.dm?'<small>Membro −'+vbr(s.dm)+'%</small>':'')+'</div>'+
-      (s.clube?'<b>R$ 0,00</b>':'<input class="inp sm" data-sp="'+i+'" inputmode="decimal" value="'+vbr(r2(s.preco).toFixed(2))+'">')+
-      '<button class="icobtn sm" data-sx="'+i+'" aria-label="Remover">'+ico('x')+'</button></div>').join(''):'<div class="hint">Nenhum serviço.</div>';
-    E('#cPr').innerHTML=st.pr.map((p,i)=>'<div class="prl"><div class="svl"><div class="nm">'+esc(p.nome)+'<small>'+brl(p.preco)+' cada'+(p.dm?' · membro −'+vbr(p.dm)+'%':'')+'</small></div><input class="inp sm q" type="number" min="1" data-pq="'+i+'" value="'+p.qtd+'">'+
-      '<button class="icobtn sm" data-px="'+i+'" aria-label="Remover">'+ico('x')+'</button></div>'+
-      '<div class="vend"><span>Quem ofereceu</span><select class="inp sm" data-pv2="'+i+'">'+vendOpts(p.vend)+'</select></div></div>').join('');
+    const x=(k,i)=>'<button type="button" class="cmx" '+k+'="'+i+'" aria-label="Remover">'+ico('x')+'</button>';
+    E('#cSv').innerHTML=st.sv.length?st.sv.map((s,i)=>'<div class="cml'+(s.clube?' clb':'')+'"><div class="nm">'+esc(s.nome)+(s.clube?'<small>Clube · sem cobrança</small>':s.dm?'<small>Membro −'+vbr(s.dm)+'%</small>':'')+'</div>'+
+      (s.clube?'<b>R$ 0,00</b>':'<input class="inp sm" data-sp="'+i+'" inputmode="decimal" aria-label="Valor de '+esc(s.nome)+'" value="'+vbr(r2(s.preco).toFixed(2))+'">')+x('data-sx',i)+'</div>').join(''):'<div class="hint">Nenhum serviço.</div>';
+    E('#cPr').innerHTML=st.pr.map((p,i)=>'<div class="cml prd"><div class="nm">'+esc(p.nome)+'<small>'+brl(p.preco)+' cada'+(p.dm?' · membro −'+vbr(p.dm)+'%':'')+'</small></div><input class="inp sm q" type="number" min="1" data-pq="'+i+'" aria-label="Quantidade" value="'+p.qtd+'">'+x('data-px',i)+
+      '<label class="cmvd"><span>Quem ofereceu</span><select class="inp sm" data-pv2="'+i+'">'+vendOpts(p.vend)+'</select></label></div>').join('');
+    E('#cSrvAv').hidden=!mudouSv();
     $$('[data-pv2]',m.el).forEach(el=>el.onchange=()=>{ st.pr[+el.dataset.pv2].vend=el.value; });
-    $$('[data-sp]',m.el).forEach(el=>el.oninput=()=>{ st.sv[+el.dataset.sp].preco=num(el.value); calc(); });
+    $$('[data-sp]',m.el).forEach(el=>el.oninput=()=>{ const s=st.sv[+el.dataset.sp]; s.preco=num(el.value); s.ed=true; calc(); });
     $$('[data-sx]',m.el).forEach(el=>el.onclick=()=>{ st.sv.splice(+el.dataset.sx,1); desenhar(); });
     $$('[data-pq]',m.el).forEach(el=>el.oninput=()=>{ st.pr[+el.dataset.pq].qtd=Math.max(1,parseInt(el.value)||1); calc(); });
     $$('[data-px]',m.el).forEach(el=>el.onclick=()=>{ st.pr.splice(+el.dataset.px,1); desenhar(); });
     calc();
   }
   function pgHTML(){
-    E('#cPg').innerHTML=st.pg.length?st.pg.map((p,i)=>'<div class="svl"><select class="inp sm" data-pf="'+i+'" style="flex:1">'+formas.map(f=>'<option value="'+f.id+'"'+(f.id===p.forma_id?' selected':'')+'>'+esc(f.nome)+(Number(f.taxa_pct)>0?' ('+vbr(f.taxa_pct)+'%)':'')+'</option>').join('')+'</select>'+
-      '<input class="inp sm" data-pv="'+i+'" inputmode="decimal" value="'+vbr(r2(p.valor).toFixed(2))+'">'+(st.pg.length>1?'<button class="icobtn sm" data-pxx="'+i+'" aria-label="Remover">'+ico('x')+'</button>':'')+'</div>').join(''):'';
+    E('#cPg').innerHTML=st.pg.length?st.pg.map((p,i)=>'<div class="cmfp"><select class="inp sm" data-pf="'+i+'" aria-label="Forma de pagamento">'+formas.map(f=>'<option value="'+f.id+'"'+(f.id===p.forma_id?' selected':'')+'>'+esc(f.nome)+(Number(f.taxa_pct)>0?' ('+vbr(f.taxa_pct)+'%)':'')+'</option>').join('')+'</select>'+
+      '<input class="inp sm" data-pv="'+i+'" inputmode="decimal" aria-label="Valor recebido" value="'+vbr(r2(p.valor).toFixed(2))+'">'+(st.pg.length>1?'<button type="button" class="cmx" data-pxx="'+i+'" aria-label="Remover">'+ico('x')+'</button>':'')+'</div>').join(''):'';
     $$('[data-pf]',m.el).forEach(el=>el.onchange=()=>{ st.pg[+el.dataset.pf].forma_id=el.value; });
     $$('[data-pv]',m.el).forEach(el=>el.oninput=()=>{ st.pg[+el.dataset.pv].valor=num(el.value); falta(); });
     $$('[data-pxx]',m.el).forEach(el=>el.onclick=()=>{ st.pg.splice(+el.dataset.pxx,1); pgHTML(); falta(); });
     E('#cAddPg').hidden=!st.pg.length&&!st.rec;
-    E('#cAddPg').innerHTML=ico('plus')+(st.rec?'Recebeu uma parte agora':'Dividir em outra forma');
+    E('#cAddPg').innerHTML=ico('plus')+(st.rec?'Recebeu uma parte agora':'Dividir pagamento');
+    E('#cPgO').hidden=total().tot<=0&&!st.rec;
   }
   // crédito que entra: o já separado no horário e, se marcado, o que ele ainda tem (até o que falta)
   const credApl=()=>{ const {tot}=total(); return r2(Math.min(crU+(st.cred?crD:0),Math.max(0,tot-vOn))); };
@@ -2716,7 +2832,8 @@ function checkout(a){
     E('#cFalta').innerHTML=tot===0&&vOn===0?(total().bon>0?'Sem cobrança (brinde do app).':'Sem cobrança (clube).'):vOn>tot+0.009?'<span style="color:var(--vermelho-hi)">O cliente pagou online '+brl(vOn-tot)+' a mais que o total.'+(total().bon>0?' Desmarque o brinde do app: ele continua guardado.':'')+'</span>':
       (Math.abs(d)<0.01?'<span style="color:var(--ok-hi)">Pagamento confere.</span>':(d>0?(st.rec?'<b class="recv">Fica a receber: '+brl(d)+'</b>':'Falta '+brl(d)):'Sobrando '+brl(-d))); }
   function calc(){
-    const {sub,tot}=total(); E('#cSub').textContent=brl(sub); E('#cTot').textContent=brl(tot); brdHint();
+    const {sub,tot}=total(); E('#cSub').textContent=brl(sub); E('#cSubL').hidden=Math.abs(sub-tot)<0.01; E('#cTot').textContent=brl(tot); brdHint();
+    E('#cOk').innerHTML=ico('check')+'Finalizar comanda'+(tot>0?' · '+brl(tot):'');
     const resto=r2(Math.max(0,tot-vOn-credApl()));
     if(!st.rec){
       if(resto>0&&!st.pg.length) st.pg=[{forma_id:(formas.find(f=>/pix/i.test(f.nome)&&!/infinitepay/i.test(f.nome))||formas[0]||{}).id,valor:resto}];
@@ -2725,14 +2842,40 @@ function checkout(a){
     }
     pgHTML(); falta();
   }
-  E('#cAddSv').onchange=e=>{ const s=serv(e.target.value); if(s){ st.sv.push({servico_id:s.id,nome:s.nome,preco:sPrecoP(b,s,membro,a.data,a.inicio),clube:!!s.is_clube,dm:membro&&!s.is_clube?pctM(s):0}); desenhar(); } e.target.value=''; };
-  E('#cAddPr').onchange=e=>{ const p=D.produtos.find(x=>x.id===e.target.value); if(p){ const ex=st.pr.find(x=>x.produto_id===p.id); if(ex) ex.qtd++; else st.pr.push({produto_id:p.id,nome:p.nome,preco:pPrecoM(p,membro),qtd:1,dm:membro?pctP(p):0,vend:'b:'+a.barbeiro_id}); desenhar(); } e.target.value=''; };
+  const conta=(l,k)=>{ const x=new Map(); l.forEach(i=>{ if(i[k]) x.set(i[k],(x.get(i[k])||0)+(i.qtd||1)); }); return x; };
+  $('[data-a="srv"]',m.el).onclick=()=>{
+    const tem=conta(st.sv,'servico_id'), its=f=>D.servicos.filter(s=>(s.ativo||tem.has(s.id))&&f(s)).map(s=>({id:s.id,nome:s.nome,clube:!!s.is_clube,sub:sDur(b,s)+' min'+(sFaz(b,s)?'':' · não faz'),v:s.is_clube?'Clube':brl(sPrecoP(b,s,membro,a.data,a.inicio))}));
+    escolherItens({titulo:'Serviços',tem,grupos:[{t:'Clube'+(umClube()?' · escolha 1':''),its:its(s=>s.is_clube)},{t:'Serviços',its:its(s=>!s.is_clube&&!s.is_adicional)},{t:'Adicionais',its:its(s=>s.is_adicional)}],
+      ok:n=>{ const falta=new Map(n);   // os que ficam continuam com o preço que já tinham
+        st.sv=st.sv.filter(s=>{ if(!s.servico_id) return true; const k=falta.get(s.servico_id)||0; if(k<=0) return false; falta.set(s.servico_id,k-1); return true; });
+        falta.forEach((k,id)=>{ const s=serv(id); for(;s&&k>0;k--) st.sv.push({servico_id:s.id,nome:s.nome,preco:sPrecoP(b,s,membro,a.data,a.inicio),clube:!!s.is_clube,dm:membro&&!s.is_clube?pctM(s):0}); });
+        desenhar(); }});
+  };
+  E('#cAddPr').onclick=()=>{
+    const ps=D.produtos.filter(p=>p.ativo); if(!ps.length){ toast('Nenhum produto cadastrado.','er'); return; }
+    escolherItens({titulo:'Produtos',tem:conta(st.pr,'produto_id'),grupos:[{t:'Produtos',its:ps.map(p=>({id:p.id,nome:p.nome,sub:p.estoque!=null?(p.estoque>0?'estoque '+p.estoque:'sem estoque'):'produto',v:brl(pPrecoM(p,membro))}))}],
+      ok:n=>{ st.pr=st.pr.filter(x=>n.has(x.produto_id)); n.forEach((k,id)=>{ const ex=st.pr.find(x=>x.produto_id===id), p=ps.find(x=>x.id===id); if(ex) ex.qtd=k; else if(p) st.pr.push({produto_id:p.id,nome:p.nome,preco:pPrecoM(p,membro),qtd:k,dm:membro?pctP(p):0,vend:'b:'+a.barbeiro_id}); }); desenhar(); }});
+  };
+  // salvar só os serviços na agenda, sem finalizar (muda o tempo do horário; o painel confere se cabe)
+  const salvarSv=async(bt,extra)=>{
+    E('#cErr').textContent='';
+    const ids=st.sv.map(s=>s.servico_id).filter(Boolean); if(!ids.length){ E('#cErr').textContent=MOT.servico; return; }
+    ocupado(bt,true,'Salvando…');
+    if(!extra&&st.sv.some(s=>s.clube)&&!(await clubeNaVaga({id:a.id,servicos:ids}))){ ocupado(bt,false); return; }
+    const dados=Object.assign({id:a.id,servicos:ids},extra||{}), r=await adm('comanda_salvar',dados); ocupado(bt,false);
+    if(r.ok){ toast('Serviços atualizados.'+(r.fim&&r.fim!==a.fim?' Agora termina às '+r.fim+'.':'')+(r.encaixe&&!a.encaixe?' Ficou como encaixe.':''),'ok'); reabrirAg(a.id,m); return; }
+    const lib=await mesmoAssim(r,dados);
+    if(lib) return salvarSv(bt,Object.assign({},extra,lib));
+    if(lib===null){ E('#cErr').textContent=msg(r); E('#cErr').scrollIntoView({block:'nearest'}); }
+  };
+  E('#cSrvOk').onclick=e=>salvarSv(e.currentTarget);
   if(E('#cCr')) E('#cCr').onchange=e=>{ st.cred=e.target.checked; calc(); };
   if(E('#cBrd')) E('#cBrd').onchange=e=>{ st.brd=e.target.checked; calc(); };
   E('#cRec').onchange=e=>{ st.rec=e.target.checked; if(st.rec) st.pg=[]; calc(); };
   E('#cDesc').oninput=e=>{ st.desc=Math.max(0,num(e.target.value)); calc(); };
   E('#cAddPg').onclick=()=>{ const {tot}=total(); const pago=st.pg.reduce((t,p)=>t+num(p.valor),0); const outra=formas.find(f=>!st.pg.some(p=>p.forma_id===f.id))||formas[0];
     if(outra){ st.pg.push({forma_id:outra.id,valor:st.rec?0:Math.max(0,r2(tot-vOn-credApl()-pago))}); pgHTML(); falta(); } };
+  if(ras){ if(st.desc) E('#cDesc').value=vbr(r2(st.desc).toFixed(2)); E('#cRec').checked=st.rec; if(E('#cCr')) E('#cCr').checked=st.cred; if(E('#cBrd')) E('#cBrd').checked=st.brd; }
   desenhar();
   // 035: já pago online por mais do que o total com o brinde: o brinde entra desmarcado (continua guardado)
   if(bd&&st.brd&&vOn>total().tot+0.009){ st.brd=false; E('#cBrd').checked=false; calc(); }
@@ -2742,15 +2885,25 @@ function checkout(a){
     if(!st.sv.length&&!st.pr.length){ E('#cErr').textContent='Adicione pelo menos um serviço ou produto.'; return; }
     if(vOn>tot+0.009){ E('#cErr').textContent=total().bon>0?MOT.brinde_pago_online:MOT.pago_online_maior; return; }
     const cr=credApl(), pend=r2(tot-vOn-cr-pago);
-    if(pend<-0.009||(pend>0.009&&!st.rec)){ E('#cErr').textContent=MOT.pagamento_diferente+' Total '+brl(tot)+', pagamentos '+brl(r2(pago+vOn+cr))+'.'+(pend>0.009?' Se ele vai pagar depois, marque "Cliente vai pagar depois".':''); return; }
+    if(pend<-0.009||(pend>0.009&&!st.rec)){ E('#cErr').textContent=MOT.pagamento_diferente+' Total '+brl(tot)+', pagamentos '+brl(r2(pago+vOn+cr))+'.'+(pend>0.009?' Se ele vai pagar depois, marque "Vai pagar depois".':''); return; }
     if(st.pg.some(p=>num(p.valor)<=0)){ E('#cErr').textContent='Tire a forma de pagamento com valor zero (ou coloque o valor).'; return; }
+    // horário de outro dia: um toque sem querer não fecha a comanda de amanhã
+    if(a.data>hojeSP()&&!(await confirmar('Este horário é de <b>'+DOWS[dowOf(a.data)]+' '+ddmm(a.data)+' às '+a.inicio+'</b>, ainda não chegou. Finalizar a comanda agora?',[{v:true,t:'Finalizar agora'},{v:false,t:'Voltar',c:'sec'}],'Finalizar antes do dia'))) return;
     const btn=E('#cOk'); ocupado(btn,true,'Salvando…');
     const r=await adm(bd&&st.brd?'finalizar_brinde':'finalizar',{id:a.id,servicos:st.sv.map(s=>({servico_id:s.servico_id,nome:s.nome,preco:s.clube?0:r2(s.preco)})),
       produtos:st.pr.map(p=>({produto_id:p.produto_id,qtd:p.qtd,preco_unit:p.preco,vendedor:p.vend==='casa'?'barbearia':'profissional',vendedor_id:p.vend&&p.vend!=='casa'?p.vend.slice(2):null})),
-      desconto:r2(st.desc),pagamentos:st.pg.map(p=>({forma_id:p.forma_id,valor:r2(p.valor)})),obs:E('#cObs').value.trim(),usar_credito:st.cred,a_receber:st.rec});
+      desconto:r2(st.desc),pagamentos:st.pg.map(p=>({forma_id:p.forma_id,valor:r2(p.valor)})),obs:String(a.obs||'').trim(),usar_credito:st.cred,a_receber:st.rec});
     ocupado(btn,false);
     if(r.ok){ toast('Atendimento finalizado: '+brl(r.total)+(Number(r.credito)>0?' · crédito usado '+brl(r.credito):'')+(Number(r.a_receber)>0?' · a receber '+brl(r.a_receber):'')+(r.brinde?' · brinde do app usado':'')+'.','ok'); m.fechar(); if(st.pr.length) carregarDados(); if(rotaAtual==='agenda') carregarDia(); }
     else E('#cErr').textContent=msg(r);
+  };
+  m.rascunho=()=>({sv:st.sv,pr:st.pr,desc:st.desc,cred:st.cred,rec:st.rec,brd:st.brd,pg:st.pg});
+  return {
+    pendente:()=>{ if(!mudouSv()) return false; toast('Salve os serviços alterados antes.','er'); E('#cSrvAv').scrollIntoView({block:'center'}); return true; },
+    // fechar com serviço trocado e não salvo: pergunta
+    sair:()=>{ if(!mudouSv()) return false;
+      confirmar('Você mudou os serviços deste horário. Salvar na agenda?',[{v:'s',t:'Salvar'},{v:'n',t:'Sair sem salvar',c:'sec'},{v:false,t:'Voltar',c:'ghost'}],'Serviços alterados').then(v=>{ if(v==='s') salvarSv(E('#cSrvOk')); else if(v==='n') m.fechar(); });
+      return true; }
   };
 }
 
@@ -2763,6 +2916,7 @@ function remarcar(a){
   $('#rOk',m.el).onclick=async()=>{
     const b=$('#rOk',m.el); ocupado(b,true);
     const nova=$('#rD',m.el).value;
+    if(a.is_clube&&!(await clubeNaVaga({id:a.id,barbeiro_id:$('#rB',m.el).value,data:nova,inicio:$('#rH',m.el).value}))){ ocupado(b,false); return; }
     const r=await adm('remarcar',{id:a.id,barbeiro_id:$('#rB',m.el).value,data:nova,inicio:$('#rH',m.el).value,encaixe:$('#rE',m.el).checked});
     ocupado(b,false);
     if(r.ok){ toast('Remarcado.'+precoMudou(r),'ok'); m.fechar(); if(rotaAtual==='agenda'){ AG.data=nova; carregarDia(); } }
@@ -2912,6 +3066,7 @@ async function moverAg(a,bid,hora){
   const txt='Mover <b>'+esc(a.cliente_nome)+'</b> '+(mesmo?'para as <b>'+hora+'</b>':'para <b>'+esc(bnome(b))+'</b> às <b>'+hora+'</b>')+'?'+
     '<br><span class="muted small">Agora: '+esc(bnome(barb(a.barbeiro_id)))+' às '+a.inicio+' · '+esc(svResumo(a))+'</span>';
   if(!(await confirmar(txt,[{v:true,t:'Mover'},{v:false,t:'Voltar',c:'sec'}]))) return;
+  if(a.is_clube&&!(await clubeNaVaga({id:a.id,barbeiro_id:bid,data:AG.data,inicio:hora}))) return;
   const extra={}; let r=null;
   for(let i=0;i<3;i++){
     r=await adm('remarcar',Object.assign({id:a.id,barbeiro_id:bid,data:AG.data,inicio:hora},extra));
@@ -5946,7 +6101,7 @@ function cardReceber(){
     '<div class="row2"><div><label class="lbl" for="rgCd">Prazo do crédito (dias)</label><input class="inp" id="rgCd" type="number" min="1" max="365" value="'+esc(c.credito_dias??7)+'"></div></div>'+
     '<div class="hint">O crédito entra sozinho quando o cliente marca de novo (pelo site ou pelo painel). Dentro do prazo ele também pode pedir o dinheiro de volta: em A receber › Créditos.</div>'+
     '<div class="cfgsub">Comandas a receber</div>'+
-    '<div class="hint" style="margin-top:0">Quando o cliente vai pagar depois (Pix em casa, filho que veio sem os pais), finalize marcando "Cliente vai pagar depois". A cobrança sai por A receber › Cobrar.</div>'+
+    '<div class="hint" style="margin-top:0">Quando o cliente vai pagar depois (Pix em casa, filho que veio sem os pais), finalize marcando "Vai pagar depois". A cobrança sai por A receber › Cobrar.</div>'+
     '<label class="lbl">O que vai na mensagem de cobrança</label><div class="seg" id="rgM"><button type="button" data-v="link">Link (baixa automática)</button><button type="button" data-v="pix">Pix copia e cola</button><button type="button" data-v="os_dois">Os dois</button></div>'+
     '<div class="hint">Link: o cliente paga no Pix ou no cartão pela InfinitePay e a comanda dá baixa sozinha (precisa dos pagamentos online ligados). Pix copia e cola: vai o código com o valor certinho para a sua chave Pix; você confere no extrato e toca em Recebi.</div>'+
     '<div class="row2"><div><label class="lbl" for="rgPt">Tipo da chave Pix</label><select class="inp" id="rgPt"><option value="">— sem chave —</option>'+Object.keys(PIX_TIPOS).map(k=>'<option value="'+k+'"'+(c.receber_pix_tipo===k?' selected':'')+'>'+PIX_TIPOS[k]+'</option>').join('')+'</select></div>'+
@@ -6800,7 +6955,7 @@ VIEWS.receber=async function(){
   if(!r.ok){ $('#rcL').innerHTML=vazio(esc(msg(r))); return; }
   if(cr) return creditosHTML(r);
   const its=r.itens||[];
-  if(!its.length){ $('#rcL').innerHTML=vazio('Nenhuma comanda a receber.<br><br><span class="small">Para deixar uma comanda a receber, ao finalizar o atendimento marque "Cliente vai pagar depois".</span>'); return; }
+  if(!its.length){ $('#rcL').innerHTML=vazio('Nenhuma comanda a receber.<br><br><span class="small">Para deixar uma comanda a receber, ao finalizar a comanda marque "Vai pagar depois".</span>'); return; }
   $('#rcL').innerHTML='<div class="rcsum">'+ico('clock')+'<div><b>'+brl(r.valor)+'</b><span>'+r.qtd+' comanda'+(r.qtd==1?'':'s')+' a receber</span></div></div>'+
     '<div class="list">'+its.map(x=>{ const cb=x.cobranca||{};
       return '<div class="it rcit" data-r="'+x.id+'"><div class="mn"><div class="t1">'+esc(x.cliente_nome)+' <b class="rcv">'+brl(x.a_receber)+'</b>'+(x.dias>=7?' <span class="tag red">'+x.dias+' dias</span>':'')+'</div>'+
@@ -6869,6 +7024,8 @@ VIEWS.config=function(){
       '<div class="hint">Por pessoa: cada telefone do plano tem o próprio limite. Somando o plano: o limite vale para todos os telefones juntos.</div>'+
       '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gUm"'+(c.clube_um_servico!==false?' checked':'')+'> Assinante marca só um serviço do clube por horário</label>'+
       '<div class="hint">No plano Cabelo + Barba, ele escolhe Cabelo, Barba ou Cabelo + Barba, nunca dois juntos, para não tomar tempo a mais na agenda. Os adicionais podem ir junto. No site é sempre assim; esta opção vale para o painel.</div>'+
+      '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gCv"'+(c.clube_vaga_perguntar!==false?' checked':'')+'> Perguntar antes de marcar clube em vaga a mais</label>'+
+      '<div class="hint">A vaga a mais é para clientes avulsos. Ligado, o painel pergunta antes de colocar um atendimento do clube nela. A comanda fica sinalizada nos dois casos.</div>'+
       '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gEx"'+(c.clube_encerrar_exclui!==false?' checked':'')+'> Ao encerrar um plano, tirar o contrato da lista</label>'+
       '<div class="hint">O contrato encerrado sai de Contratos e, se o cliente voltar, você cadastra um contrato novo. O que ele já pagou continua nos recebimentos e nos relatórios. Desligado, o contrato fica na lista como Encerrado e dá para reativar.</div>'+
       '<label class="lbl">Valor do clube de cada mês</label><div class="seg" id="gVp"><button type="button" data-v="vencimento" class="'+(c.clube_valor_por!=='pagamento'?'on':'')+'">Pelo vencimento</button><button type="button" data-v="pagamento" class="'+(c.clube_valor_por==='pagamento'?'on':'')+'">Pelo dia do pagamento</button></div>'+
@@ -6931,7 +7088,7 @@ VIEWS.config=function(){
     const lk=v('gLk').trim(); $('#gE').textContent='';
     if(lk&&!/^https:\/\/\S+$/i.test(lk)){ $('#gE').textContent=MOT.link; return; }
     const r=await adm('config_salvar',{barbearia_nome:v('gN'),fechamento:v('gF'),passo_min:v('gP'),dias_a_frente:v('gD'),antecedencia_min:v('gA'),clube_limite:v('gL'),clube_janela_dias:v('gJ'),
-      clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,clube_um_servico:$('#gUm').checked,
+      clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,clube_um_servico:$('#gUm').checked,clube_vaga_perguntar:$('#gCv').checked,
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
       clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gAcar'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked,
       agendar_sem_telefone:$('#gSt').checked,clube_desc_produtos:v('gDp').trim(),clube_encerrar_exclui:$('#gEx').checked,

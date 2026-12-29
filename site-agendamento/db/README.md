@@ -1954,6 +1954,15 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 - Fora da lista, a ação continua respondendo `acao` (não existe). As duas tabelas são fechadas: só as funções do painel leem.
 - No banco real desde 28/12/2026: impressão digital igual à do ensaio; configurações, acessos da equipe e agendamentos iguais antes e depois.
 
+## 060: clube em vaga a mais e comanda numa tela só
+- `ag_agendamentos.clube_vaga`: marcada pelo gatilho `ag_clube_vaga` quando um serviço do clube cai numa vaga a mais, por qualquer
+  caminho (agendar, remarcar, arrastar, trocar serviço, vender plano). Mudou de lugar ou deixou de ser clube: a marca sai. Apagar a
+  vaga depois não tira a marca. Comanda importada não muda.
+- `ag_x_clube_vaga_ver`: só leitura; o painel consulta antes e pergunta. Opção `clube_vaga_perguntar` em Configurações › Clube.
+- Painel: vaga a mais só muda de cor; tocar nela dá agendar, editar ou excluir; toda vaga criada ou salva vai "no site, só avulsos"
+  (as antigas `painel` ficam como estão até alguém salvar). A comanda lança, recebe e finaliza na mesma tela (`ligarCaixa`).
+- Site: assinante não vê os planos à venda; avisos ligados viram uma linha; fotos em carrossel.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está

@@ -73,7 +73,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     const v = await page.$eval('#heroVid', v => ({ muted: v.muted, loop: v.loop, inline: v.playsInline }));
     if (!v.muted || !v.loop || !v.inline) throw new Error('vídeo sem muted/loop/playsinline ' + JSON.stringify(v));
     if (!(await page.$eval('.marca img', i => i.complete && i.naturalWidth))) throw new Error('logo não carregou');
-    const fotos = await page.$$eval('#galeria img', imgs => Promise.all(imgs.map(i => new Promise(r => { const x = new Image(); x.onload = () => r(x.naturalWidth); x.onerror = () => r(0); x.src = i.currentSrc || i.src; }))));
+    const fotos = await page.$$eval('#galeria figure:not([aria-hidden]) img', imgs => Promise.all(imgs.map(i => new Promise(r => { const x = new Image(); x.onload = () => r(x.naturalWidth); x.onerror = () => r(0); x.src = i.currentSrc || i.src; }))));
     if (fotos.length !== 4 || fotos.some(w => !w)) throw new Error('fotos: ' + JSON.stringify(fotos));
     await page.waitForFunction(() => !document.querySelector('#lkInsta').hidden, null, { timeout: 8000 });
     const ig = await page.$$eval('[data-rede="ig"]', a => a.map(x => x.getAttribute('href')));
@@ -508,6 +508,30 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
   const devido = async tel => (await q("select coalesce(sum((e->>'valor')::numeric),0)::numeric(10,2)::text v from jsonb_array_elements(ag_pag_itens($1, ag_chave($2))) e", [B, tel]))[0].v;
   const reais = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
   const RC = await adm('pag_config_salvar', { infinitetag: '$demoi_teste', ativo: true, ao_marcar: true, atraso_online: true, venda_site: true, site_url: HOST });
+
+  await passo('clube: quem já é assinante não vê os planos à venda; em "outro número" eles voltam', async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage(); await m.rotear(p); await m.servir(p, HOST, ARQ);
+    const abreCom = async tel => { await p.goto(HOST); await p.evaluate(t => localStorage.setItem('demoi_eu', JSON.stringify({ v: 1, tel: t, nome: 'Teste Site', t: Date.now() })), tel); await p.goto(HOST); await p.waitForFunction(() => VENDE && !conferindoClube, null, { timeout: 8000 }); };
+    const ass = (await q("select telefone t from ag_assinantes where status='ativo' and not excluido and telefone is not null limit 1"))[0].t.replace(/\D/g, '');
+    await abreCom(ass); if (await p.isVisible('#clubeVenda')) throw new Error('o assinante viu os planos');
+    if (JSON.parse(await p.evaluate(() => localStorage.getItem('demoi_eu'))).clube !== 1) throw new Error('não guardou que é do clube');
+    await p.click('#euTroca'); if (!(await p.isVisible('#clubeVenda'))) throw new Error('outro número deveria ver os planos');
+    await p.click('#euVolta'); if (await p.isVisible('#clubeVenda')) throw new Error('voltou ao número e mostrou');
+    await abreCom('35999990499'); if (!(await p.isVisible('#clubeVenda .plano'))) throw new Error('quem não é do clube deveria ver');
+    await c.close();
+  });
+  await passo('fotos: o carrossel rola sozinho, para no arrasto e respeita quem pediu menos movimento', async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage(); await m.rotear(p); await m.servir(p, HOST, ARQ); await p.goto(HOST);
+    await p.$eval('#galeria', e => e.scrollIntoView({ block: 'center' })); const x = () => p.$eval('#galeria', e => e.scrollLeft);
+    await p.waitForFunction(() => document.querySelector('#galeria').scrollLeft > 20, null, { timeout: 8000 });
+    await p.$eval('#galeria', e => e.dispatchEvent(new Event('touchstart'))); await p.waitForTimeout(100); const a = await x(); await p.waitForTimeout(500); if (Math.abs(await x() - a) > 1.5) throw new Error('não parou no toque');
+    await p.$eval('#galeria', e => { const g = e.children[4].offsetLeft - e.children[0].offsetLeft; e.dispatchEvent(new Event('touchend')); e.scrollLeft = g + 60; });
+    await p.waitForFunction(() => { const e = document.querySelector('#galeria'); return e.scrollLeft < 150; }, null, { timeout: 4000 });
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('a página passou da largura');
+    await p.screenshot({ path: OUT + 'site-carrossel.png' }); await c.close();
+    const c2 = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' }), p2 = await c2.newPage(); await m.rotear(p2); await m.servir(p2, HOST, ARQ); await p2.goto(HOST);
+    if (await p2.$$eval('#galeria figure', e => e.length) !== 4) throw new Error('rolando com menos movimento'); await c2.close();
+  });
 
   await abrir(ctx3);
   await passo('pagamento: Clube à venda no início; assinar e pagar o 1º mês pelo site', async () => {
@@ -1383,12 +1407,13 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         await espera(300); await page.screenshot({ path: OUT + 'site-app-avisos-ligados.png', fullPage: true });
       });
       await passo('app: tirar "Promoções" salva no banco e continua ligado depois de recarregar', async () => {
-        await page.click('#cardAvisos [data-av="promo"]');
+        await page.click('#cardAvisos [data-av="abrir"]'); await page.click('#cardAvisos [data-av="promo"]');
         await temTexto('#cardAvisos .av-ok', /Salvo/);
         const r = await q('select promo, promo_em from ag_app_inscricoes where chave = ag_chave($1)', [T5]);
         if (r.length !== 1 || r[0].promo !== false || r[0].promo_em !== null) throw new Error(JSON.stringify(r));
         await page.reload(); await page.click('#cliEntrada'); await naTela('scrCli');
         await temTexto('#cardAvisos', /Avisos ligados/);
+        await page.click('#cardAvisos [data-av="abrir"]');
         if (await page.isChecked('#cardAvisos [data-av="promo"]')) throw new Error('promoções voltou marcado');
         if (!(await page.isChecked('#cardAvisos [data-av="avisos"]'))) throw new Error('avisos dos horários desmarcado');
       });
@@ -1471,7 +1496,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
         await page.click('#cliEntrada'); await naTela('scrCli'); await temTexto('#cardAvisos', /Avisos ligados/);
         const ep = await page.evaluate(() => window.__push.sub && window.__push.sub.endpoint);
         const u0 = await page.evaluate(() => window.__push.unsubs);
-        await page.click('#cardAvisos [data-av="desligar"]');
+        await page.click('#cardAvisos [data-av="abrir"]'); await page.click('#cardAvisos [data-av="desligar"]');
         await temTexto('#cardAvisos .av-ok', /Avisos desligados neste celular/);
         const n = (await q('select count(*)::int n from ag_app_inscricoes where endpoint = $1 and ativo', [ep]))[0].n; if (n !== 0) throw new Error('continuou na lista');
         if (await page.evaluate(() => window.__push.unsubs) !== u0 + 1) throw new Error('não cancelou no navegador');

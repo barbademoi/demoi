@@ -143,8 +143,10 @@
   .secao-tit{display:flex;align-items:center;gap:12px;margin:34px 2px 14px;font-size:11.5px;font-weight:900;letter-spacing:.22em;text-transform:uppercase;color:var(--txt2)}
   .secao-tit::before{content:"";width:18px;height:5px;background:var(--listra);flex:0 0 auto}
   .secao-tit::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--linha2),transparent)}
-  .galeria{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 8px;scrollbar-width:none}
+  .galeria{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;margin:0 -20px;padding:0 20px 8px;scrollbar-width:none}
   .galeria::-webkit-scrollbar{display:none}
+  .galeria.roda{scroll-snap-type:none;cursor:grab}   /* rolando sozinha: sem encaixe, para andar liso */
+  .galeria.roda img{-webkit-user-drag:none;user-select:none}
   .galeria figure{position:relative;flex:0 0 68%;margin:0;aspect-ratio:4/5;border-radius:20px;overflow:hidden;scroll-snap-align:center;
     background:var(--surf);border:1px solid var(--linha);box-shadow:var(--shadow)}
   .galeria img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .8s ease}
@@ -388,8 +390,8 @@
     body.inicio main{padding-top:12vh}
     .cartao{margin-top:0}
     .foot{left:52vw}
-    .galeria{display:grid;grid-template-columns:1fr 1fr;overflow:visible;margin:0;padding:0}
-    .galeria figure{flex:none}
+    .galeria{margin:0 auto;padding:0 0 8px;border-radius:20px}
+    .galeria figure{flex:0 0 58%}
     h1{font-size:30px}
   }
 
@@ -594,6 +596,12 @@
   .avisos .av-ic svg{width:21px;height:21px}
   .avisos .av-top b{display:block;font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:.02em;line-height:1.2}
   .avisos .av-top span{display:block;font-size:12.5px;color:var(--txt2);margin-top:2px;line-height:1.35}
+  .avisos .av-top .av-ic{display:grid;margin:0}
+  .avisos.mini{margin:12px 0 0;padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none}
+  .avisos.mini .av-top{gap:8px}
+  .avisos.mini .av-ck{flex:0 0 auto;width:15px;height:15px;color:#5BD38B}
+  .avisos.mini .av-top b,.avisos.mini .av-top span{display:inline;margin:0;font-size:12.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--txt2)}
+  .avisos.mini .av-aj{font-size:12.5px}
   .avisos p{margin:12px 0 0;font-size:13.5px;line-height:1.5;color:var(--txt2)}
   .avisos p b{color:var(--txt)}
   .avisos .btn{margin-top:14px}
@@ -1105,7 +1113,8 @@ $('#tel').addEventListener('keydown',e=>{ if(e.key==='Enter' && tela==='scrTel' 
    O número (e o nome que o cliente digitou) ficam só neste aparelho, para não pedir o WhatsApp toda vez.
    O banco confere o número de novo a cada agendamento, igual a quando o cliente digita. */
 const EU_KEY='demoi_eu', EU_OFF='demoi_lembrar', EU_DIAS=180;
-const EU={on:false,tel:'',nome:''};
+const EU={on:false,tel:'',nome:'',clube:false};
+const CLUBE={};   // número já conferido nesta visita: é do clube? (quem já é do clube não vê os planos à venda)
 // "Marcar com outro número" (o filho, um amigo): vale só nesta visita. O número lembrado, Meus horários e os
 // avisos deste celular continuam como estão. Para trocar de vez: "Não é você? Sair deste celular".
 let OUTRO=false;
@@ -1117,10 +1126,10 @@ function euLer(){
     if(!x||typeof x!=='object'||x.v!==1) return null;
     const tel=soDigitos(String(x.tel||''));
     if(tel.length<10||tel.length>11||!(Date.now()-(+x.t||0)<EU_DIAS*864e5)){ localStorage.removeItem(EU_KEY); return null; }
-    return {tel,nome:nomeLimpo(x.nome)};
+    return {tel,nome:nomeLimpo(x.nome),clube:x.clube===1};
   }catch(e){ return null; }
 }
-function euCarregar(){ const x=lembrarLigado()? euLer() : null; EU.on=!!x; EU.tel=x? x.tel : ''; EU.nome=x? x.nome : ''; }
+function euCarregar(){ const x=lembrarLigado()? euLer() : null; EU.on=!!x; EU.tel=x? x.tel : ''; EU.nome=x? x.nome : ''; EU.clube=!!(x&&x.clube); }
 function lembrarEu(tel,nome){
   if(!lembrarLigado()) return;
   tel=soDigitos(tel); if(tel.length<10||tel.length>11) return;
@@ -1129,17 +1138,19 @@ function lembrarEu(tel,nome){
   const ant=euLer();
   // o banco devolve só o primeiro nome do assinante: o nome completo que já estava guardado continua
   if(ant&&ant.tel===tel&&ant.nome&&(!nome||(nome.indexOf(' ')<0&&ant.nome.split(' ')[0].toLowerCase()===nome.toLowerCase()))) nome=ant.nome;
-  try{ localStorage.setItem(EU_KEY,JSON.stringify({v:1,tel,nome,t:Date.now()})); }catch(e){ return; }
-  EU.on=true; EU.tel=tel; EU.nome=nome;
+  const clube=(tel in CLUBE)? CLUBE[tel] : !!(ant&&ant.tel===tel&&ant.clube);
+  try{ localStorage.setItem(EU_KEY,JSON.stringify(Object.assign({v:1,tel,nome,t:Date.now()},clube? {clube:1} : {}))); }catch(e){ return; }
+  EU.on=true; EU.tel=tel; EU.nome=nome; EU.clube=clube;
   if(soDigitos(S.tel)===tel) OUTRO=false;   // digitou o próprio número de novo: volta ao "Olá"
   try{ if(!appTok()&&APP.estado&&APP.estado.direto&&APP.tel!==tel) appEstado(); }catch(x){}   // avisos sem login: são deste número
 }
-function esquecerEu(){ try{ localStorage.removeItem(EU_KEY); }catch(e){} EU.on=false; EU.tel=''; EU.nome=''; }
+function esquecerEu(){ try{ localStorage.removeItem(EU_KEY); }catch(e){} EU.on=false; EU.tel=''; EU.nome=''; EU.clube=false; }
 // o número lembrado é o da tela: no lugar do campo, aparece "Olá, Fulano!"
 function modoEu(){ return !OUTRO&&EU.on&&EU.tel===soDigitos(S.tel); }
 function nomeLembrado(){ return modoEu()? EU.nome : ''; }
 function telOculto(d){ d=soDigitos(d); return d.length<10? '' : '('+d.slice(0,2)+') '+(d.length===11?'•••••':'••••')+'-'+d.slice(-4); }
 function montarEu(){
+  mostrarVenda();
   const on=modoEu();
   $('#euBox').hidden=!on; $('#telBox').hidden=on;
   const outro=OUTRO&&EU.on, v=$('#euVolta');
@@ -1236,7 +1247,7 @@ async function reconhecer(destino){
     if(!carregou) throw new Error('rede');
     const r=await rpc('ag_reconhecer',{p_barbearia:BARBEARIA,p_telefone:S.tel});
     if(destino==='agendar'&&tela!=='scrMensal') return false;   // o cliente saiu da tela da mensalidade enquanto conferia
-    S.assinante=!!(r&&r.assinante);
+    S.assinante=!!(r&&r.assinante); CLUBE[soDigitos(S.tel)]=S.assinante;
     S.nome=(r&&r.nome)||'';
     S.plano=(r&&r.plano)||'';
     S.planoServ=(r&&Array.isArray(r.servicos)&&r.servicos.length)? r.servicos : null;
@@ -1563,6 +1574,41 @@ function mostrarCarrossel(){
   let rz=null;
   window.addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ if(CAR.visivel){ montarCarrossel(); carAltura(); carRodar(); } },200); });
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ CAR.ult=0; carRodar(); } });
+})();
+/* ---------- fotos da barbearia: carrossel que rola sozinho e dá a volta ----------
+   Para no toque, no arrasto e com o mouse em cima; volta a andar depois. Quem pediu menos movimento no aparelho passa com o dedo. */
+(function(){
+  const g=$('#galeria'), VEL=26, ESPERA=2500, un=[...g.children], n=un.length;
+  if(n<2||poucoMovimento()) return;
+  un.forEach(f=>{ const c=f.cloneNode(true); c.setAttribute('aria-hidden','true'); c.querySelector('img').alt=''; g.appendChild(c); });
+  g.classList.add('roda'); g.querySelectorAll('img').forEach(i=>{ i.draggable=false; });
+  let pos=0, meu=0, ult=0, raf=0, toque=0, dedo=false, dentro=false, naTela=!('IntersectionObserver' in window), arr=null;
+  const volta=()=>g.children[n].offsetLeft-g.children[0].offsetLeft;   // largura de uma lista (0 com a tela escondida)
+  const ir=x=>{ g.scrollLeft=x; pos=x; meu=g.scrollLeft; };
+  const quadro=t=>{
+    raf=0; if(!naTela||document.hidden){ ult=0; return; }
+    const dt=ult? Math.min(50,t-ult) : 0, w=volta(); ult=t;
+    if(w>0&&!dedo&&!dentro&&Date.now()-toque>ESPERA){
+      if(Math.abs(g.scrollLeft-meu)>1.5) pos=g.scrollLeft;   // o cliente mexeu: continua dali
+      pos+=VEL*dt/1000; ir(pos>=w? pos-w : pos);
+    }
+    raf=requestAnimationFrame(quadro);
+  };
+  const rodar=()=>{ if(!raf){ ult=0; raf=requestAnimationFrame(quadro); } };
+  const mexeu=()=>{ toque=Date.now(); };
+  if('IntersectionObserver' in window) new IntersectionObserver(x=>{ naTela=x[x.length-1].isIntersecting; if(naTela) rodar(); }).observe(g); else rodar();
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) rodar(); });
+  g.addEventListener('touchstart',()=>{ dedo=true; mexeu(); },{passive:true});
+  ['touchend','touchcancel'].forEach(ev=>g.addEventListener(ev,e=>{ if(!(e.touches&&e.touches.length)){ dedo=false; mexeu(); } },{passive:true}));
+  g.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') dentro=true; });
+  g.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') dentro=false; });
+  g.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'&&e.button===0) arr={x:e.clientX,s:g.scrollLeft}; });
+  window.addEventListener('pointermove',e=>{ if(!arr) return; const w=volta(); let x=arr.s-(e.clientX-arr.x); if(w>0){ if(x<0){ x+=w; arr.s+=w; } else if(x>=w){ x-=w; arr.s-=w; } } g.scrollLeft=x; mexeu(); });
+  ['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,()=>{ arr=null; }));
+  // passou o dedo além da primeira lista: volta uma lista (a tela fica igual). Só depois que a rolagem do dedo para
+  let fim=0;
+  g.addEventListener('scroll',()=>{ if(Math.abs(g.scrollLeft-meu)<=1.5) return; mexeu(); clearTimeout(fim);
+    fim=setTimeout(()=>{ const w=volta(); if(!dedo&&!arr&&w>0&&g.scrollLeft>=w) ir(g.scrollLeft-w); },160); },{passive:true});
 })();
 // foto que não abriu (sem internet, função fora do ar): volta para o ícone
 document.addEventListener('error',e=>{
@@ -2478,10 +2524,27 @@ $('#mnAgendar').addEventListener('click',async e=>{
   if(!ok&&tela==='scrMensal') $('#mnErr').textContent='Não consegui conectar agora. Confira a internet e tente de novo.';
 });
 
-/* clube à venda no início */
+/* clube à venda no início: some para quem já é assinante. Com o número lembrado, confere sem esperar o toque em Agendar
+   e só mostra os planos depois da resposta (para não aparecer e sumir). */
+let VENDE=false, conferindoClube='';
+function mostrarVenda(){
+  const t=soDigitos(S.tel), eu=modoEu();
+  let clube=(t in CLUBE)? CLUBE[t] : false;
+  if(VENDE&&eu&&!(t in CLUBE)){
+    clube=true;   // até conferir, os planos ficam escondidos
+    if(conferindoClube!==t){
+      conferindoClube=t;
+      rpc('ag_reconhecer',{p_barbearia:BARBEARIA,p_telefone:t}).then(r=>{
+        if(!(t in CLUBE)) CLUBE[t]=!!(r&&r.assinante);
+        if(EU.on&&EU.tel===t&&EU.clube!==CLUBE[t]) lembrarEu(t,EU.nome);
+      }).catch(()=>{ if(!(t in CLUBE)) CLUBE[t]=EU.tel===t&&EU.clube; }).then(()=>{ conferindoClube=''; mostrarVenda(); });
+    }
+  }
+  $('#clubeVenda').hidden=!VENDE||clube;
+}
 function montarPlanos(){
   const pl=(PAGS&&PAGS.venda_site&&Array.isArray(PAGS.planos))? PAGS.planos.filter(p=>p&&p.id&&Number(p.preco)>=1) : [];
-  $('#clubeVenda').hidden=!pl.length;
+  VENDE=pl.length>0; mostrarVenda();
   $('#planos').innerHTML=pl.map((p,i)=>'<button type="button" class="plano" data-i="'+i+'"><span class="pn">'+esc(p.nome)+'</span><span class="pp">'+money(p.preco)+'<small>/mês</small></span>'+
     (Array.isArray(p.servicos)&&p.servicos.length? '<span class="ps">'+p.servicos.map(esc).join(' · ')+'</span>' : '')+
     (p.descricao? '<span class="pd">'+esc(p.descricao)+'</span>' : '')+'<span class="pc">Quero assinar <svg><use href="#i-seta"/></svg></span></button>').join('');
@@ -2524,7 +2587,8 @@ async function conferirPagamento(){
   PG.tentativas++;
   if(PG.r&&PG.r.resumo&&PG.r.resumo.tipo) PG.tipo=PG.r.resumo.tipo;
   montarPago(); render();
-  if(PG.estado==='pago'){ try{ history.replaceState(null,'',location.pathname); }catch(e){} }
+  if(PG.estado==='pago'){ if(PG.tipo==='assinatura'&&PG.tel){ const t=soDigitos(PG.tel); CLUBE[t]=true; if(EU.on&&EU.tel===t) lembrarEu(t,EU.nome); mostrarVenda(); }   // acabou de assinar
+    try{ history.replaceState(null,'',location.pathname); }catch(e){} }
   else if(PG.estado==='pendente'&&PG.tentativas<3) setTimeout(()=>{ if(tela==='scrPago'&&PG.estado==='pendente') conferirPagamento(); },3000);
 }
 function montarPago(){
@@ -2964,7 +3028,7 @@ function avisosCartao(lugar){
   // sem login: de qual número são os avisos deste celular (só o final)
   const de=(!appTok()&&e.final)? ', para o número final '+esc(e.final) : '';
   const topo=(ok,t,s)=>'<div class="av-top"><span class="av-ic"><svg><use href="#i-'+(ok?'check':'sino')+'"/></svg></span><div><b>'+t+'</b><span>'+s+'</span></div></div>'+of;
-  let h, on=false;
+  let h, on=false, mini=false;
   if(ehIOS()&&!ehApp()){
     h=topo(false,'Avisos no celular',txt)
       +'<p>No iPhone, os avisos chegam pelo <b>app da Demôi</b> na Tela de Início. Instale e entre de novo em Meus horários por lá.</p>'
@@ -2973,9 +3037,9 @@ function avisosCartao(lugar){
     h=topo(false,'Avisos no celular',txt)
       +'<p>'+(ehEmbutido()? 'Abra este site no navegador (Chrome ou Safari) para receber os avisos.' : 'Este navegador não recebe avisos. No Android, use o Chrome. No iPhone, use o Safari com o app na Tela de Início.')+'</p>'
       +(APP.copiado? '<p class="av-ok">Link copiado ✓ Cole no navegador.</p>' : '<button type="button" class="btn sec" data-av="copiar">Copiar link</button>');
-  }else if(e.inscrito&&naTel&&!APP.abrir){
-    on=true;
-    h='<div class="av-top"><span class="av-ic"><svg><use href="#i-check"/></svg></span><div><b>Avisos ligados</b><span>Neste celular'+de+'</span></div>'
+  }else if(e.inscrito&&!APP.abrir&&(naTel||!of)){
+    on=mini=true;   // já ligado: uma linha discreta; os ajustes abrem em "Ajustar"
+    h='<div class="av-top"><svg class="av-ck" aria-hidden="true"><use href="#i-check"/></svg><div><b>Avisos ligados</b><span>'+(de||' neste celular')+'</span></div>'
       +'<button type="button" class="link av-aj" data-av="abrir"'+oc+'>Ajustar</button></div>'+of;
   }else if(e.inscrito){
     on=true;
@@ -2984,7 +3048,7 @@ function avisosCartao(lugar){
       +'<label class="lembrar"><input type="checkbox" data-av="promo"'+(e.promo?' checked':'')+oc+' /><span>Promoções e novidades da Demôi</span></label>'
       +((of&&!ehApp()&&APP.brinde&&APP.brinde.falta==='instalar'&&!APP.instalado)? '<button type="button" class="btn sec" data-av="instalar"'+oc+'>'+(APP.prompt? 'Instalar o app' : 'Como instalar')+'</button>' : '')
       +'<button type="button" class="link" data-av="desligar"'+oc+'>Desligar neste celular</button>'
-      +(naTel? '<button type="button" class="link" data-av="fechar"'+oc+'>Fechar</button>' : '');
+      +(APP.abrir? '<button type="button" class="link" data-av="fechar"'+oc+'>Fechar</button>' : '');
   }else if(Notification.permission==='denied'){
     h=topo(false,'Avisos bloqueados','O navegador está bloqueando os avisos')
       +'<p>Libere as notificações deste site nas configurações do navegador (<b>Notificações › Permitir</b>) e toque abaixo.</p>'
@@ -3001,7 +3065,7 @@ function avisosCartao(lugar){
       +'<label class="lembrar"><input type="checkbox" data-av="querpromo"'+(APP.promoQuer?' checked':'')+oc+' /><span>Quero receber também promoções e novidades</span></label>'
       +'<button type="button" class="btn" data-av="ativar"'+oc+'>'+(APP.ocupado? 'Ativando…' : 'Ativar avisos')+'</button>';
   }
-  return '<div class="avisos'+(on?' on':'')+'" id="'+(naTel? 'cardAvisosTel' : 'cardAvisos')+'">'+h
+  return '<div class="avisos'+(on?' on':'')+(mini?' mini':'')+'" id="'+(naTel? 'cardAvisosTel' : 'cardAvisos')+'">'+h
     +'<p class="av-err" role="alert">'+(m&&!m.ok? esc(m.t) : '')+'</p><p class="av-ok" role="status">'+(m&&m.ok? esc(m.t) : '')+'</p></div>';
 }
 ['#cliApp','#telApp'].forEach(q=>{
