@@ -1952,6 +1952,7 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 - `ag_opcoes`: `sim_nao`, `numero` (mínimo e máximo), `escolha` (lista) e `texto` (tamanho). Valor inválido é recusado com o nome do
   campo e nada é gravado, nem as outras opções do mesmo pedido.
 - Fora da lista, a ação continua respondendo `acao` (não existe). As duas tabelas são fechadas: só as funções do painel leem.
+- No banco real desde 28/12/2026: impressão digital igual à do ensaio; configurações, acessos da equipe e agendamentos iguais antes e depois.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
