@@ -107,7 +107,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const tot = await page.textContent('#fTot'); if (!/50,00/.test(tot)) throw new Error('total=' + tot);
         await page.click('#fOk'); await toast(/Agendado/); await semModal();
         await page.waitForSelector('.ev.conf', { timeout: 5000 });
-        const bg = await page.$eval('#agCols .ev.conf', e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(52, 56, 201)') throw new Error('agendado deveria ser azul sólido: ' + bg);
+        const bg = await page.$eval('#agCols .ev.conf', e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(0, 87, 255)') throw new Error('agendado deveria ser azul sólido: ' + bg);
       });
       await passo('choque de horário bloqueia segundo agendamento', async () => {
         await page.click('#fabAg');
@@ -124,7 +124,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const f = await page.textContent('#cFalta'); if (!/confere/.test(f)) throw new Error('falta=' + f);
         await finaliza(); await toast(/finalizado/); await semModal();
         await page.waitForSelector('.ev.concl');
-        const bg = await page.$eval('#agCols .ev.concl', e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(14, 122, 60)') throw new Error('finalizado deveria ser verde sólido: ' + bg);
+        const bg = await page.$eval('#agCols .ev.concl', e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(0, 132, 58)') throw new Error('finalizado deveria ser verde sólido: ' + bg);
         await page.click('.ev.concl');
         const txt = await page.textContent('.ov .sheet'); if (!/Concluído/.test(txt) || !/Corte de cabelo/.test(txt) || !/Pix/.test(txt)) throw new Error('detalhe sem o serviço e o pix');
       });
@@ -850,7 +850,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('#fOk'); await pergunta(); await confirma(0); await toast(/Agendado/); await semModal();
         if (await nAg() !== antes + 1) throw new Error('não marcou depois de confirmar');
         const ev = await page.waitForSelector('#agCols .ev.conf.venc:has-text("Assinante Novo")');
-        const bg = await ev.evaluate(e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(200, 22, 30)') throw new Error('deveria ser vermelho sólido: ' + bg);
+        const bg = await ev.evaluate(e => getComputedStyle(e).backgroundColor); if (bg !== 'rgb(220, 15, 27)') throw new Error('deveria ser vermelho sólido: ' + bg);
         const tg = await ev.textContent(); if (!/Plano vencido/i.test(tg)) throw new Error('etiqueta: ' + tg);
         if (!(await ev.$('.tag.red.forte'))) throw new Error('a etiqueta de plano vencido deveria ser a forte');
         await ev.scrollIntoViewIfNeeded(); await espera(150); await ev.screenshot({ path: OUT + 'admin-card-vencido.png' });
@@ -3552,7 +3552,25 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('#fFo'); await page.waitForSelector('.ov #foL [data-x="0"]'); await page.click('.ov #foL [data-x="0"]'); await page.click('.ov #foOk'); await toast(/só com o titular/); await semModal();
         if ((await q('select count(*)::int n from ag_assinante_fones'))[0].n !== 0) throw new Error('o telefone ficou');
       });
-      await passo('tema: "Tema claro" no menu deixa o painel claro, continua depois de recarregar e volta ao escuro', async () => {
+      await passo('menu: 3 telas à vista, o resto em "Mais"; cada tela aparece uma vez só', async () => {
+        await irDia(DIA2);
+        const v = await page.evaluate(() => { document.querySelector('#menu').classList.remove('tudo');
+          const vis = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).map(e => e.dataset.r);
+          const antes = vis('#nav a[data-r]'); document.querySelector('#navMais').click(); const dep = vis('#nav a[data-r]'); return { antes, dep, todos: ROTAS.filter(r => r.id && rotaOk(r.id)).length }; });
+        if (v.antes.join() !== 'agenda,caixa,clube') throw new Error('à vista: ' + v.antes);
+        if (v.dep.length !== v.todos || new Set(v.dep).size !== v.dep.length) throw new Error('em Mais: ' + v.dep);
+      });
+      await passo('agenda: resumo do dia (agenda cheia, próximo e recebido) e tocar na situação destaca só ela', async () => {
+        await irDia(DIA2); await page.waitForSelector('#dia3 .dcard');
+        const t = (await page.textContent('#dia3')).replace(/\s+/g, ' '); if (!/\d+%agenda cheia\d+ de \d+finalizadas/.test(t) || !/Próximo cliente/.test(t) || !/Entrou no dia/.test(t)) throw new Error(t);
+        // conta de novo, por fora: 2 horas de trabalho, 30 min bloqueados e 45 marcados = 50%
+        const pc = await page.evaluate(() => { const b = barbAtivos()[0], g = D.barbeiros; const so = [{ ...b, horarios: [{ dow: 3, inicio: '09:00', fim: '11:00' }] }]; D.barbeiros = so;
+          try { return cheioDoDia({ dow: 3, vagas: [], bloqueios: [{ barbeiro_id: b.id, inicio: '10:30', fim: '11:00' }], agendamentos: [{ barbeiro_id: b.id, status: 'confirmado', inicio: '09:00', fim: '09:45' }] }); } finally { D.barbeiros = g; } });
+        if (pc !== 50) throw new Error('agenda cheia: ' + pc);
+        await page.click('#resumo [data-fil="b"]'); if (await page.$eval('#resumo [data-fil="b"]', e => e.getAttribute('aria-pressed')) !== 'true' || !(await page.$('#agCols.fil-b'))) throw new Error('não destacou');
+        await page.click('#resumo [data-fil="b"]'); if (await page.$('#agCols.fil-b')) throw new Error('não voltou ao normal');
+      });
+      await passo('tema: "Tema claro" no topo deixa o painel claro, continua depois de recarregar e volta ao escuro', async () => {
         await irDia(DIA2);
         if (!/Tema claro/.test(await page.textContent('#lnkTema'))) throw new Error('botão: ' + await page.textContent('#lnkTema'));
         await page.click('#lnkTema'); await page.waitForFunction(() => document.documentElement.classList.contains('claro'));
@@ -3560,7 +3578,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const lum = s => { const v = (s.match(/[\d.]+/g) || []).map(Number); return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]; };
         const col = await page.$eval('#agCols .colb', e => getComputedStyle(e).backgroundColor); if (!(lum(col) > 200)) throw new Error('coluna não ficou clara: ' + col);
         const txt = await page.$eval('#agCols .colh .cn', e => getComputedStyle(e).color); if (!(lum(txt) < 80)) throw new Error('texto não ficou escuro: ' + txt);
-        const mn = await page.$eval('#menu', e => getComputedStyle(e).getPropertyValue('--bg').trim().toUpperCase()); if (mn === '#F2EEEF') throw new Error('o menu também ficou claro');
+        await page.waitForFunction(() => { const v = getComputedStyle(document.querySelector('#menu #nav a:not(.on)')).color.match(/[\d.]+/g).map(Number); return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2] < 110; }, null, { timeout: 3000 }).catch(() => { throw new Error('o menu não acompanhou o tema claro'); });
         await espera(300); await page.screenshot({ path: OUT + 'admin-agenda-claro.png' });
         await page.reload(); await page.waitForSelector('#agCols .colb');
         if (!(await page.evaluate(() => document.documentElement.classList.contains('claro')))) throw new Error('voltou ao escuro depois de recarregar');
@@ -3573,11 +3591,11 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       await page.screenshot({ path: OUT+'admin-agenda-desktop.png' });
     } else {
       await passo('celular: menu abre e navega', async () => {
-        await page.click('#btnMenu'); await page.waitForSelector('#menu.on'); await page.click('#nav a[data-r="clientes"]');
+        await page.click('#tabs [data-t="mais"]'); await page.waitForSelector('#menu.on'); await page.click('#nav a[data-r="clientes"]');
         await page.waitForSelector('#cL'); if (await page.$('#menu.on')) throw new Error('menu não fechou');
       });
       await passo('celular: agenda com um profissional por vez', async () => {
-        await page.click('#btnMenu'); await page.click('#nav a[data-r="agenda"]'); await page.waitForSelector('#chips .chipb.on');
+        await page.click('#tabs [data-t="agenda"]'); await page.waitForSelector('#chips .chipb.on');
         await setData('#dPick', DIA); await page.waitForSelector('#agCols .colb');
         const n = await page.$$eval('#agCols .colb', e => e.length); if (n !== 1) throw new Error('colunas=' + n);
         await page.click(`#chips [data-b="${DAVI}"]`); await page.waitForSelector('.ev'); await espera(300);
@@ -3660,7 +3678,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       });
       await passo('celular: clube com quadros deslizando e ficha', async () => {
         await semModal(); await page.evaluate(() => window.scrollTo(0, 0));
-        await page.click('#btnMenu'); await page.click('#nav a[data-r="clube"]'); await page.waitForSelector('#cbRes .cbl');
+        await page.click('#tabs [data-t="clube"]'); await page.waitForSelector('#cbRes .cbl');
         const w = await page.evaluate(() => { const c = document.querySelector('#cbCar'); return [c.scrollWidth, c.clientWidth, document.documentElement.scrollWidth, innerWidth]; });
         if (!(w[0] > w[1])) throw new Error('os quadros não deslizam: ' + w);
         if (w[2] > w[3]) throw new Error('a página ficou mais larga que a tela: ' + w);

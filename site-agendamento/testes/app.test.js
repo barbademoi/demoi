@@ -58,6 +58,14 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
   }
 
   await abrir();
+  await passo('visual: abre em grafite; o cliente troca para prata e o aparelho lembra', async () => {
+    const claro = () => page.evaluate(() => document.documentElement.classList.contains('claro'));
+    if (await claro()) throw new Error('abriu em prata');
+    await page.click('.media-top .tm'); if (!(await claro()) || await page.getAttribute('.media-top .tm', 'aria-label') !== 'Usar tema escuro') throw new Error('não trocou');
+    await page.reload(); if (!(await claro())) throw new Error('esqueceu a escolha');
+    await page.click('.media-top .tm'); if (await claro() || await page.evaluate(() => localStorage.getItem('demoi_tema')) !== 'escuro') throw new Error('não voltou para o grafite');
+    await page.reload();
+  });
   await passo('site: vídeo em looping, logo, fotos e Instagram no início', async () => {
     const fs = require('fs'), path = require('path');
     // todo arquivo de midia/ citado na página existe (no ar não pode dar 404)
@@ -119,6 +127,9 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
     await page.click(`#dias .dia[data-d="${D2}"]`); await page.waitForSelector('#horarios .hr');
   });
   await passo('avulso: confirma e agenda (R$ 55, 55 min)', async () => {
+    { const g = await page.$$eval('#horarios > *', els => { let p = ''; const e = []; els.forEach(x => { if (x.className === 'per') p = x.textContent; else { const h = x.dataset.h, c = h < '12:00' ? 'Manhã' : h < '18:00' ? 'Tarde' : 'Noite'; if (c !== p) e.push(h + ' em ' + p); } }); return e; });
+      if (g.length) throw new Error('período errado: ' + g);
+      if (!/R\$/.test(await page.textContent('#fSum b')) || !(await page.isVisible('#fSum'))) throw new Error('o total não está à vista'); }
     await page.click('#horarios .hr'); await continuar(); await naTela('scrConfirmar');
     const tot = await page.textContent('#totalVal'); if (!/55,00/.test(tot)) throw new Error('total ' + tot);
     const res = await page.textContent('#resumo'); if (!/55 min/.test(res)) throw new Error('duração ' + res);
