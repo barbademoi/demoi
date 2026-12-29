@@ -1962,6 +1962,7 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 - Painel: vaga a mais só muda de cor; tocar nela dá agendar, editar ou excluir; toda vaga criada ou salva vai "no site, só avulsos"
   (as antigas `painel` ficam como estão até alguém salvar). A comanda lança, recebe e finaliza na mesma tela (`ligarCaixa`).
 - Site: assinante não vê os planos à venda; avisos ligados viram uma linha; fotos em carrossel.
+- No banco real desde 28/12/2026 (horário de Brasília): impressão digital igual à do ensaio; agendamentos iguais antes e depois, fora a marca.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
