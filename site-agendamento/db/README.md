@@ -1964,6 +1964,21 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 - Site: assinante não vê os planos à venda; avisos ligados viram uma linha; fotos em carrossel.
 - No banco real desde 28/12/2026 (horário de Brasília): impressão digital igual à do ensaio; agendamentos iguais antes e depois, fora a marca.
 
+## `061_igual_nos_horarios_futuros.sql`: "Deixar igual" também no arquivo de horários futuros
+
+- **O problema:** a 055 só valia para o arquivo completo. No de horários futuros, o horário já ocupado no painel ficava e
+  o de lá não entrava; o que mudava ou era desmarcado lá também não era conferido.
+- **Agora:** a mesma caixa "O que está lá vale" (vem ligada) aparece nesse arquivo e segue as regras da 055. Desligada,
+  a importação é a de antes.
+- **Marcado pelo site:** se lá a hora é de outro cliente, dá lugar também (vale nos dois arquivos). A prévia e o fim
+  listam essas pessoas, porque o painel não avisa ninguém. O do site sem nada lá nessa hora continua ficando.
+- **Hoje:** o arquivo não traz o que já passou nem o que foi finalizado, então só é conferido o que começa mais de 1 hora
+  depois da leitura (`so_futuros`).
+- **Continuam sem sair:** mexido aqui depois da leitura, pagamento online, crédito, brinde e "a receber". A lista diz o motivo.
+- **Desmarcado aqui e ainda marcado lá:** continua só avisando, como na 055.
+- A extensão não mudou. Testes: `teste_igual_futuros.sql` e os passos "061" de `admin_igual.test.js`.
+- Ainda não instalada no banco real.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está

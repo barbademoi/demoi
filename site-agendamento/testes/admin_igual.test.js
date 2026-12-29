@@ -87,9 +87,9 @@ const ONTEM = dia(-1), HOJE = dia(0), AMANHA = dia(1);
   await passo('"Trazer tudo" confirma, deixa igual ao de lá e não avisa ninguém', async () => {
     const w0 = (await q("select (select count(*) from ag_wa_saida)::int w, (select count(*) from ag_notificacoes)::int n, (select count(*) from ag_app_fila)::int a"))[0];
     await page.click('#trzOk'); await page.waitForSelector('.ov'); const c = await texto('.ov:last-of-type');
-    if (!/1 horário marcado à mão que não está lá sai da agenda/.test(c) || !/1 horário fica com o serviço que está lá/.test(c) || !/2 horários marcados entram/.test(c) || !/1 comanda que já veio fica igual/.test(c)) throw new Error(c);
+    if (!/1 horário marcado à mão que não está lá sai da agenda/.test(c) || !/1 horário fica igual ao que está lá/.test(c) || !/2 horários marcados entram/.test(c) || !/1 comanda que já veio fica igual/.test(c)) throw new Error(c);
     await page.click('.ov:last-of-type [data-i="0"]'); await toast(/está tudo no painel/); await page.waitForSelector('#trzFim');
-    const f = await texto('#trzFim'); if (!/2 horários entraram/.test(f) || !/1 horário saiu da agenda \(não está mais lá ou mudou lá\)/.test(f) || !/1 horário ficou com o serviço que está lá/.test(f)) throw new Error(f);
+    const f = await texto('#trzFim'); if (!/2 horários entraram/.test(f) || !/1 horário saiu da agenda \(não está mais lá ou mudou lá\)/.test(f) || !/1 horário ficou igual ao que está lá/.test(f)) throw new Error(f);
     const d = await foto();
     const certo = 'Igual Feita@09:00/concluido/38 · Igual Sobra@15:00/concluido/38 · Igual Hoje@00:05/confirmado/0 · Igual Um@09:00/confirmado/0 · Igual De Lá@10:00/confirmado/0 · Igual Do Site@12:00/confirmado/0';
     if (d !== certo) throw new Error(d);
@@ -112,6 +112,43 @@ const ONTEM = dia(-1), HOJE = dia(0), AMANHA = dia(1);
   await passo('celular: a prévia cabe na tela', async () => {
     await page.setViewportSize({ width: 390, height: 844 }); await abre(); const s = await page.evaluate(() => document.documentElement.scrollWidth); if (s > 392) throw new Error('largura ' + s);
     await page.screenshot({ path: OUT + 'igual-celular.png', fullPage: true });
+  });
+
+  // ---------------- 061: o arquivo de horários futuros também deixa igual
+  const AG0 = [ag('IF1', AMANHA, '09:00', 'Davi', 'Igual Um', '(35) 99999-0980', ['Barba', 'Sobrancelha']), ag('IF2', AMANHA, '10:00', 'Davi', 'Igual De Lá', '(35) 99999-0982', ['Barba']),
+    ag('IF3', AMANHA, '12:00', 'Davi', 'Igual Lá Também', '(35) 99999-0988', ['Barba'])];
+  const futuro = (extra = {}) => ({ name: 'agendamentos-futuros-igual.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ formato: 'demoi-agendamentos-futuros', versao: 1,
+    gerado_em: new Date(Date.now() - 60000).toISOString(), de: HOJE, ate: AMANHA, completo: true, resumo: { dias_nao_lidos: [] }, dias: [{ dia: HOJE }, { dia: AMANHA }], avisos: [], bloqueios: [], agendamentos: AG0, ...extra })) });
+  const abreF = async (a) => { await page.goto(HOST + '#agenda'); await page.waitForSelector('#agCols'); await page.goto(HOST + '#trazer'); await page.waitForSelector('#trzBt'); await page.setInputFiles('#trzF', a || futuro());
+    await page.waitForFunction(() => TRZ.prev && !TRZ.rod && document.querySelector('#trzIgual')); };
+  await passo('061 horários futuros: outro cliente na mesma hora dá lugar ao de lá, e a prévia diz quem marcou pelo site', async () => {
+    await page.setViewportSize({ width: 1280, height: 900 }); await abreF();
+    if (!(await page.isChecked('#trzEsp'))) throw new Error('devia vir ligada');
+    const p = await page.evaluate(() => ({ ag: TRZ.prev.ag, s: TRZ.prev.tudo.sum }));
+    if (p.ag.entram !== 2 || p.ag.trocados !== 1 || p.ag.ocupado || p.s.mao !== 1) throw new Error(JSON.stringify(p));
+    if (!/Igual Do Site.*lá está Igual Lá Também/.test(await texto('#trzSiteSai')) || !/Igual De Lá.*no lugar de Igual Daqui/.test(await texto('#trzTroca')) || !/Igual Só Aqui/.test(await texto('#trzSai'))) throw new Error('listas');
+    if (await page.$('#trzSoAqui') || await page.$('#trzCmd') || await page.$('#trzClube') || await page.$('#trzProd') || !/Trazer para a agenda/.test(await texto('#trzOk')) || /comanda/.test(await texto('#trzArq'))) throw new Error('partes do arquivo completo');
+    if (await foto() !== antes) throw new Error('a prévia gravou');
+    await page.screenshot({ path: OUT + 'igual-futuros.png', fullPage: true });
+  });
+  await passo('061 horários futuros: desligada, volta ao jeito de antes (o ocupado fica de fora) e a opção continua na tela', async () => {
+    await page.uncheck('#trzEsp'); await page.click('#trzAt'); await page.waitForFunction(() => TRZ.prev && !TRZ.rod && !TRZ.prev.tudo && document.querySelector('#trzIgual'));
+    const a = await page.evaluate(() => TRZ.prev.ag); if (a.ocupado !== 2 || a.ja_existe !== 1 || a.entram) throw new Error(JSON.stringify(a));
+    if (await page.isChecked('#trzEsp')) throw new Error('caixa'); await page.check('#trzEsp'); await page.click('#trzAt'); await page.waitForFunction(() => TRZ.prev && !TRZ.rod && TRZ.prev.tudo && document.querySelector('#trzSiteSai'));
+  });
+  await passo('061 horários futuros: traz, a agenda de amanhã fica como lá, ontem não muda, ninguém é avisado e o desfazer devolve tudo', async () => {
+    const w = async () => JSON.stringify(await q("select (select count(*) from ag_wa_saida)::int w, (select count(*) from ag_notificacoes)::int n, (select count(*) from ag_app_fila)::int a")), w0 = await w();
+    await page.click('#trzOk'); await page.waitForSelector('.ov'); await page.click('.ov:last-of-type [data-i="0"]'); await toast(/a agenda está como lá/); await page.waitForSelector('#trzFim');
+    if (!/Igual Do Site/.test(await texto('#trzFimSite'))) throw new Error('quem avisar');
+    const d = await foto(), certo = 'Igual Feita@09:00/concluido/40 · Igual Sobra@15:00/concluido/38 · Igual Um@09:00/confirmado/0 · Igual De Lá@10:00/confirmado/0 · Igual Lá Também@12:00/confirmado/0';
+    if (d !== certo) throw new Error(d); if (await w() !== w0) throw new Error('avisou alguém');
+    await abreF(); if (!(await page.isDisabled('#trzOk'))) throw new Error('de novo devia não ter nada'); 
+    await page.waitForSelector('#trzLotes [data-lz]'); await page.click('#trzLotes [data-lz]'); await page.waitForSelector('.ov'); await page.click('.ov:last-of-type [data-i="0"]');
+    await toast(/Voltaram 4 horários que tinham saído/); if (await foto() !== antes) throw new Error(await foto());
+  });
+  await passo('061 horários futuros: marcado aqui depois da leitura fica, e a lista diz por quê', async () => {
+    await abreF(futuro({ gerado_em: new Date(Date.now() - 5 * 3600000).toISOString() }));
+    const f = await texto('#trzFora'); if (!/Igual De Lá.*aqui está Igual Daqui, marcado ou alterado depois da leitura/.test(f)) throw new Error(f);
   });
   await ctx.close(); await browser.close();
   const rpcErros = m.LOG.filter((x) => x.erro || x.motivo === 'erro');

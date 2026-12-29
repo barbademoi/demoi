@@ -74,6 +74,7 @@ BANCO="
   ../db/058_vender_assinatura_na_comanda.sql teste_vender_na_comanda.sql
   ../db/059_acoes_em_lista.sql teste_lista_acoes.sql
   ../db/060_clube_em_vaga_a_mais.sql teste_clube_vaga.sql
+  ../db/061_igual_nos_horarios_futuros.sql teste_igual_futuros.sql
 "
 # nome | título | comando (roda com um banco só dele em PGDATABASE)
 BATERIAS="
@@ -125,7 +126,7 @@ uma(){ # $1 = nome, $2 = título, $3 = comando
 [ -f "$AG_LIBFT" ] && [ -d "$AG_NODE/node_modules/pg" ] || { echo "Falta preparar a máquina: ../ferramentas/preparar.sh"; exit 1; }
 exec 9>"$AG_LOGS/trava"; flock -n 9 || { echo "já tem uma rodada de testes em andamento"; exit 1; }
 QUAIS=" $* "; rm -f "$AG_LOGS"/*.resumo; INICIO=$SECONDS
-ag_liga || { echo "não consegui ligar o Postgres local"; exit 1; }
+ag_liga 9>&- || { echo "não consegui ligar o Postgres local"; exit 1; }
 [ "$QUAIS" = " banco " ] || ag_monta "$PG" t_modelo || { echo "FALHA ao montar o banco modelo"; exit 1; }
 while IFS='|' read -r nome titulo cmd; do
   [ -z "$nome" ] && continue
