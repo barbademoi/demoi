@@ -7559,8 +7559,9 @@ VIEWS.config=function(){
     cardReceber()+
     '<div class="card" id="cardPag"><h3>Pagamentos online (InfinitePay)</h3><div id="pgB">'+spin+'</div></div>'+
     cardAvisos()+cardPush()+
-    (souDono()?'<div class="card"><h3>Senha do painel</h3><div class="row2">'+f('sA','Senha atual','','type="password" autocomplete="current-password"')+f('sN','Nova senha (mín. 8)','','type="password" autocomplete="new-password"')+'</div>'+
-      '<div class="err" id="sE"></div><div class="acts"><button class="btn sec w" id="sOk">Trocar senha</button></div></div>':'')+
+    (souDono()?'<div class="card"><h3>Senha do dono</h3><div class="hint">É a senha para entrar como Dono em outros aparelhos. Não lembra da atual? Crie outra aqui, sem precisar dela. Os outros aparelhos do dono saem e entram de novo com a senha nova.</div><div class="row2">'+f('sN','Senha nova (mín. 8)','','type="password" autocomplete="new-password"')+f('sA','Repita a senha nova','','type="password" autocomplete="new-password"')+'</div>'+
+      '<label class="chk"><input type="checkbox" id="sV"> Mostrar a senha</label>'+
+      '<div class="err" id="sE"></div><div class="acts"><button class="btn sec w" id="sOk">Salvar senha nova</button></div></div>':'')+
     '<div class="card"><h3>Links</h3><div class="kv"><span>Site de agendamento</span><span><a href="'+SITE_URL+'" target="_blank" rel="noopener">'+SITE_URL.replace('https://','')+'</a></span></div>'+
       '<div class="kv"><span>Painel (você e a equipe)</span><span><a href="'+PAINEL_URL+'" target="_blank" rel="noopener">'+PAINEL_URL.replace('https://','')+'</a></span></div>'+
       '<div class="acts"><button class="btn sec" id="gCp">'+ico('copy')+'Copiar link do site</button><button class="btn red-o" id="gSair">'+ico('out')+'Sair deste aparelho</button></div></div>';
@@ -7597,14 +7598,16 @@ VIEWS.config=function(){
     if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }
     toast('Configurações salvas.','ok'); await carregarDados(); refazer('config');
   };
+  if($('#sV')) $('#sV').onchange=()=>['#sN','#sA'].forEach(x=>{ $(x).type=$('#sV').checked?'text':'password'; });
   if($('#sOk')) $('#sOk').onclick=async()=>{
-    const atual=$('#sA').value, nova=$('#sN').value.trim(); $('#sE').textContent='';
+    const repete=$('#sA').value.trim(), nova=$('#sN').value.trim(); $('#sE').textContent='';
     if(nova.length<8){ $('#sE').textContent=MOT.curta; return; }
-    const r=await rpc('ag_adm_trocar_senha',{p_barbearia:BARBEARIA,p_pin:atual,p_nova:nova});
+    if(nova!==repete){ $('#sE').textContent='As duas senhas estão diferentes. Digite de novo.'; return; }
+    ocupado($('#sOk'),true,'Salvando…'); const r=await rpc('ag_adm_trocar_senha',{p_barbearia:BARBEARIA,p_pin:PIN,p_nova:nova}); ocupado($('#sOk'),false);
     if(r&&r.ok){ const e=await rpc('ag_dono_entrar',{p_barbearia:BARBEARIA,p_senha:nova,p_disp:DISP});
       if(!e||!e.ok) return sair('Senha trocada. Entre com a senha nova.');
-      PIN=e.token; if(localStorage.getItem('demoi_adm_pin')) localStorage.setItem('demoi_adm_pin',PIN); else sessionStorage.setItem('demoi_adm_pin',PIN); $('#sA').value=''; $('#sN').value=''; toast('Senha trocada. Nos outros aparelhos, entre com a nova senha.','ok'); }
-    else $('#sE').textContent=r&&r.motivo==='senha'?'A senha atual não confere.':msg(r);
+      PIN=e.token; if(localStorage.getItem('demoi_adm_pin')) localStorage.setItem('demoi_adm_pin',PIN); else sessionStorage.setItem('demoi_adm_pin',PIN); $('#sA').value=''; $('#sN').value=''; toast('Senha nova salva. Nos outros aparelhos, entre como Dono com ela.','ok'); }
+    else $('#sE').textContent=r&&r.motivo==='senha'?'O acesso deste aparelho venceu. Saia e entre de novo.':msg(r);
   };
 };
 /* =====================================================================

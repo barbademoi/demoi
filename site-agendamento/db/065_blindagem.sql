@@ -122,11 +122,12 @@ begin
   return json_build_object('ok', true);
 end; $$;
 
--- trocar a senha pede a senha atual de verdade e tira todos os aparelhos do dono
+-- o dono cria outra senha com a atual ou de um aparelho em que já está dentro (para quem não lembra dela);
+-- todos os aparelhos do dono saem. A sessão da equipe nunca troca.
 create or replace function ag_adm_trocar_senha(p_barbearia uuid, p_pin text, p_nova text)
 returns json language plpgsql security definer set search_path = public as $$
 begin
-  if left(coalesce(p_pin, ''), 3) in ('S1.', 'D1.') then return json_build_object('ok',false,'motivo','permissao'); end if;
+  if left(coalesce(p_pin, ''), 3) = 'S1.' then return json_build_object('ok',false,'motivo','permissao'); end if;
   if not ag_adm_ok(p_barbearia, p_pin) then return json_build_object('ok',false,'motivo','senha'); end if;
   if p_nova is null or length(btrim(p_nova)) < 8 then return json_build_object('ok',false,'motivo','curta'); end if;
   if left(btrim(p_nova), 3) in ('S1.', 'D1.') then return json_build_object('ok',false,'motivo','curta'); end if;

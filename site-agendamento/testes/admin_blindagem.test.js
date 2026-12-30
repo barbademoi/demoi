@@ -56,6 +56,16 @@ const exige = (c, t) => { if (!c) throw new Error(t); };
     const r = await page.evaluate(() => adm('fut_importar', { agendamentos: [] })); exige(r.motivo === 'painel_principal', JSON.stringify(r));
     await q('update ag_config set painel_principal = false, site_max_por_telefone = 5');
   });
+  await passo('dono cria senha nova sem a antiga e entra com ela em outro aparelho', async () => {
+    const abre = async () => { await page.evaluate(() => { location.hash = '#agenda'; }); await page.waitForSelector('#agCols'); await page.evaluate(() => { location.hash = '#config'; }); await page.waitForSelector('#sN'); };
+    await abre(); await page.fill('#sN', 'nova-senha-22'); await page.fill('#sA', 'nova-senha-23'); await page.click('#sOk');
+    await page.waitForFunction(() => /diferentes/.test(document.querySelector('#sE').textContent));
+    await page.fill('#sA', 'nova-senha-22'); await page.screenshot({ path: OUT + 'bl-senha.png' }); await page.click('#sOk'); await page.waitForSelector('.toast:has-text("Senha nova salva")');
+    const c2 = await browser.newContext(), p2 = await c2.newPage(); await m.rotear(p2); await m.servir(p2, HOST, ARQ); await p2.goto(HOST);
+    await p2.fill('#pin', 'nova-senha-22'); await p2.click('#btnEntrar'); await p2.waitForSelector('#app:not([hidden]) #agCols'); await c2.close();
+    exige((await page.evaluate(() => adm('dados'))).ok, 'este aparelho caiu');
+    await abre(); await page.fill('#sN', PIN); await page.fill('#sA', PIN); await page.click('#sOk'); await page.waitForFunction(() => document.querySelector('#sN').value === '');
+  });
   await passo('sair apaga a sessão no servidor', async () => {
     const t = await guardado(); await page.evaluate(() => sair()); await page.waitForSelector('#login:not([hidden])');
     for (let i = 0; i < 30; i++) { if (!(await q('select ag_eu($1,$2) u', [B, t]))[0].u) return; await page.waitForTimeout(100); } throw new Error('continuou valendo');

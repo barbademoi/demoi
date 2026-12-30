@@ -1327,7 +1327,7 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.goto(HOST + '#config'); await page.waitForSelector('#sA');
       });
       await passo('config: senha curta é recusada', async () => {
-        await page.fill('#sA', PIN); await page.fill('#sN', '123'); await page.click('#sOk');
+        await page.fill('#sA', '123'); await page.fill('#sN', '123'); await page.click('#sOk');
         const t = await page.textContent('#sE'); if (!/8 caracteres/.test(t)) throw new Error(t);
       });
       // ---------------- WhatsApp automático (o banco de teste não fala com a Z-API: as respostas dela são escritas à mão)

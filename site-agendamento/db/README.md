@@ -2007,8 +2007,8 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 ## 065: blindagem para virar o sistema principal
 Sessão do dono (`D1.`, tabela `ag_dono_sessoes`), equipe não cai ao recarregar, senha errada conta por aparelho, limites do
 site (`site_protecao`, `site_max_por_telefone`), `painel_principal` trava a importação de horários de lá, funções do primeiro
-painel fechadas. Painel: aviso sem internet, espera máxima de 45 s, aviso de versão nova e `admin/vercel.json` (cabeçalhos).
-Impressão digital esperada depois: `1935|019c9473d0d1254c33d1ace3b18cb131|38|c2ab1011639da26ec3324e20912861ad`.
+painel fechadas. O dono cria senha nova de um aparelho em que já está dentro, sem a antiga. Painel: aviso sem internet, espera máxima de 45 s, aviso de versão nova e `admin/vercel.json` (cabeçalhos).
+Impressão digital esperada depois: `1935|97ee8a49b28bbd661362508759587ece|38|c2ab1011639da26ec3324e20912861ad`.
 **Ainda não instalada no banco real nem publicada.**
 
 ## Próximos passos

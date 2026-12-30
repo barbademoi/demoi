@@ -21,8 +21,9 @@ insert into blr select 'dd', ag_adm(blb(), bl('d')->>'token', 'dados', '{}');
 select chk('065 dono: entra com sessão, sem guardar a senha nem o código em aberto', (bl('dd')->>'ok')::boolean and bl('d')->>'token' like 'D1.%'
   and not exists(select 1 from ag_dono_sessoes where token_hash = bl('d')->>'token') and ag_eu(blb(), bl('d')->>'token')->>'papel' = 'dono');
 select chk('065 dono: sessão de outra barbearia ou inventada não vale', ag_eu(gen_random_uuid(), bl('d')->>'token') is null and ag_eu(blb(), 'D1.x') is null);
-select chk('065 dono: sessão não serve de senha para abrir outra nem para trocar a senha',
-  ag_dono_entrar(blb(), bl('d')->>'token')->>'motivo' = 'senha' and ag_adm_trocar_senha(blb(), bl('d')->>'token', 'novasenha99')->>'motivo' = 'permissao');
+select chk('065 dono: a sessão não serve de senha para abrir outra', ag_dono_entrar(blb(), bl('d')->>'token')->>'motivo' = 'senha');
+select chk('065 senha nova: sessão inventada ou da equipe não cria', ag_adm_trocar_senha(blb(), 'D1.inventado', 'novasenha99')->>'motivo' = 'senha'
+  and ag_adm_trocar_senha(blb(), bl('eq')->>'token', 'novasenha99')->>'motivo' = 'permissao');
 
 -- outra pessoa errando a senha
 select blip('203.0.113.7');
@@ -42,8 +43,10 @@ insert into blr select 'sai', ag_dono_sair(blb(), bl('outro')->>'token')::jsonb;
 select chk('065 sair: aquela sessão para de valer e as outras não', ag_eu(blb(), bl('outro')->>'token') is null and ag_eu(blb(), bl('d')->>'token') is not null);
 insert into blr select 'troca', ag_adm_trocar_senha(blb(), 'TROQUE-ESTA-SENHA', 'outra-senha-1')::jsonb;
 select chk('065 trocar a senha tira todos os aparelhos do dono', (bl('troca')->>'ok')::boolean and ag_eu(blb(), bl('d')->>'token') is null);
-insert into blr select 'volta', ag_adm_trocar_senha(blb(), 'outra-senha-1', 'TROQUE-ESTA-SENHA')::jsonb;
-select chk('065 a senha volta', (bl('volta')->>'ok')::boolean);
+insert into blr select 'd2', ag_dono_entrar(blb(), 'outra-senha-1')::jsonb;
+insert into blr select 'volta', ag_adm_trocar_senha(blb(), bl('d2')->>'token', 'TROQUE-ESTA-SENHA')::jsonb;
+select chk('065 dono que já está dentro cria senha nova sem a antiga, e entra com ela', (bl('volta')->>'ok')::boolean
+  and ag_eu(blb(), bl('d2')->>'token') is null and (ag_dono_entrar(blb(), 'TROQUE-ESTA-SENHA')->>'ok')::boolean and ag_dono_entrar(blb(), 'outra-senha-1')->>'motivo' = 'senha');
 
 -- site
 create temp table blx as select b.id barb, s.id serv, ag_hoje() + 40 dia from ag_barbeiros b, ag_servicos s
