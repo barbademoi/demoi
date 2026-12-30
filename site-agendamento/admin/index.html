@@ -1403,13 +1403,16 @@ const DISP=(()=>{ let v=localStorage.getItem('demoi_disp'); if(!v){ v='ap'+Math.
 
 /* ================= servidor ================= */
 let PIN=localStorage.getItem('demoi_adm_pin')||sessionStorage.getItem('demoi_adm_pin')||'';
+const RPC_MAX=45000;   // sem resposta em 45 s: para de esperar e avisa, em vez de deixar a tela presa
 async function rpc(fn,body){
+  const ct=new AbortController(); let est=false; const tm=setTimeout(()=>{ est=true; ct.abort(); },RPC_MAX);
   try{
-    const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:HDR,body:JSON.stringify(body)});
+    const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:HDR,body:JSON.stringify(body),signal:ct.signal});
     const t=await r.text(); let j=null; try{ j=t?JSON.parse(t):null; }catch(e){}
     if(!r.ok) return {ok:false,motivo:'erro',detalhe:(j&&(j.message||j.hint))||('HTTP '+r.status)};
     return j;
-  }catch(e){ return {ok:false,motivo:'rede'}; }
+  }catch(e){ return {ok:false,motivo:est?'demorou':'rede'}; }
+  finally{ clearTimeout(tm); }
 }
 async function adm(acao,dados){
   const r=await rpc('ag_adm',{p_barbearia:BARBEARIA,p_pin:PIN,p_acao:acao,p_dados:Object.assign({},dados||{},{_disp:DISP})});
@@ -1446,6 +1449,8 @@ const MOT={
   foto_invalida:'Não consegui ler essa foto. Tente outra (JPG, PNG ou WebP).',
   foto_grande:'Foto grande demais. Tente outra.',
   foto_tipo:'Use uma foto JPG, PNG ou WebP.',
+  demorou:'O servidor demorou para responder. Confira se já foi salvo antes de repetir.',
+  painel_principal:'Este painel está marcado como o principal: os horários do Agenda Serviço não entram mais, para não trocar os daqui. Para trazer mesmo assim, desligue em Configurações › Agenda e site.',
   erro:'Erro no servidor.',
   senha:'Senha incorreta.',
   ocupado:'Esse horário choca com outro agendamento.',
@@ -1753,20 +1758,22 @@ async function entrar(){
   ocupado(b,true,'Entrando…');
   let r, cred=pin;
   if(LQ==='equipe'){ r=await rpc('ag_painel_entrar',{p_barbearia:BARBEARIA,p_login:usu,p_senha:pin,p_disp:DISP}); if(r&&r.ok) cred=r.token; }
-  else r=await rpc('ag_adm_login',{p_barbearia:BARBEARIA,p_pin:pin});
+  else { r=await rpc('ag_dono_entrar',{p_barbearia:BARBEARIA,p_senha:pin,p_disp:DISP}); if(r&&r.ok) cred=r.token; }
   ocupado(b,false);
   if(r&&r.ok&&cred){ PIN=cred;
     if($('#lembrar').checked){ localStorage.setItem('demoi_adm_pin',cred); sessionStorage.removeItem('demoi_adm_pin'); }
     else { localStorage.removeItem('demoi_adm_pin'); sessionStorage.setItem('demoi_adm_pin',cred); }
     $('#pin').value=''; iniciar(); }
   else if(r&&r.motivo==='bloqueado') $('#loginErr').textContent='Muitas tentativas erradas. Espere 15 minutos e tente de novo.';
-  else if(r&&r.motivo==='rede') $('#loginErr').textContent=MOT.rede;
+  else if(r&&(r.motivo==='rede'||r.motivo==='demorou')) $('#loginErr').textContent=MOT.rede;
   else if(r&&r.motivo==='erro') $('#loginErr').textContent=msg(r);
   else $('#loginErr').textContent=LQ==='equipe'?'WhatsApp ou senha incorretos.':'Senha incorreta.';
 }
 function sair(aviso,antesDeSair){ const antes=PIN;
   // equipe: o código da sessão para de valer no servidor também (depois de tirar o aparelho das notificações)
   if(/^S1\./.test(antes)) Promise.resolve(antesDeSair).catch(()=>{}).then(()=>rpc('ag_adm',{p_barbearia:BARBEARIA,p_pin:antes,p_acao:'sair',p_dados:{}})).catch(()=>{});
+  else if(/^D1\./.test(antes)) Promise.resolve(antesDeSair).catch(()=>{}).then(()=>rpc('ag_dono_sair',{p_barbearia:BARBEARIA,p_token:antes})).catch(()=>{});
+  AG.guarda={};
   localStorage.removeItem('demoi_adm_pin'); sessionStorage.removeItem('demoi_adm_pin'); PIN=''; D=null; ntParar();
   try{ RL.imp=null; RL.impM=null; RL.impQ=''; }catch(_){}   // histórico do Agenda Serviço: quem entrar depois busca de novo
   MODAIS.slice().forEach(m=>m.fechar()); const f=$('#fabs'); if(f) f.remove();
@@ -1922,12 +1929,22 @@ async function carregarDia(){
   // wa_dia: quem confirmou ou pediu algo pelo WhatsApp; app_marcas: quem tem o app e quem tem brinde guardado
   const [r,w,ap]=await Promise.all([adm('dia',{data}),adm('wa_dia',{data}),adm('app_marcas',{data})]);
   if(data!==AG.data||rotaAtual!=='agenda') return;
-  if(!r.ok){ $('#agCols').innerHTML=vazio(esc(msg(r))); return; }
+  if(!r.ok){
+    // sem internet: mostra a última agenda que este aparelho viu, com a hora (fica só na memória, some ao fechar)
+    const g=(r.motivo==='rede'||r.motivo==='demorou')&&(AG.guarda||{})[data];
+    if(!g){ $('#agCols').innerHTML=vazio(esc(msg(r))+'<br><br><button class="btn sm" id="agTenta">Tentar de novo</button>'); $('#agTenta').onclick=()=>carregarDia(); return; }
+    AG.dia=g.r; desenharAgenda(); agSemNet(g.h); return;
+  }
+  agSemNet('');
   AG.wa=(w&&w.ok&&w.itens)||{};
   AG.app={chaves:(ap&&ap.ok&&ap.chaves)||{},usados:(ap&&ap.ok&&ap.usados)||{}};
   (r.agendamentos||[]).forEach(a=>{ if(!a.data) a.data=r.data||data; });
-  AG.dia=r; desenharAgenda();
+  AG.dia=r; AG.guarda=Object.assign({},AG.guarda,{[data]:{r,h:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}}); desenharAgenda();
 }
+function agSemNet(h){ let e=$('#agNet'); if(!h){ if(e) e.remove(); return; }
+  if(!e){ e=document.createElement('div'); e.id='agNet'; e.className='hint warn'; $('#agCols').before(e); }
+  e.innerHTML='<b>Sem internet.</b> Esta é a agenda das '+esc(h)+'. O que você mudar agora não será salvo. <button type="button" class="btn sec xs" id="agNetB">Tentar de novo</button>'; $('#agNetB').onclick=()=>carregarDia(); }
+window.addEventListener('online',()=>{ if($('#agNet')&&rotaAtual==='agenda') carregarDia(); });
 function desenharChips(){
   $('#chips').innerHTML=(podeTodos()?'<button class="chipb'+(AG.barb==='todos'?' on':'')+'" data-b="todos"><div class="av" style="width:50px;height:50px">'+ico('users')+'</div><span>Todos</span></button>':'')+
     barbAtivos().map(b=>'<button class="chipb'+(AG.barb===b.id?' on':'')+'" data-b="'+b.id+'">'+avatar(b,50)+'<span>'+esc(bnome(b))+'</span></button>').join('');
@@ -7483,7 +7500,13 @@ VIEWS.config=function(){
       f('gA','Antecedência mínima (min)',c.antecedencia_min,'type="number" min="0"')+'</div>'+
       '<div class="hint">Antecedência: quanto tempo antes o cliente ainda consegue marcar pelo site (0 = até o horário).</div>'+
       '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gSt"'+(c.agendar_sem_telefone!==false?' checked':'')+'> Deixar agendar sem telefone pelo painel</label>'+
-      '<div class="hint">Para o cliente que não tem telefone: o horário é marcado só com o nome. Ele não recebe mensagens, não entra em Clientes e não marca serviço do clube. No site, o WhatsApp continua obrigatório.</div></div>'+
+      '<div class="hint">Para o cliente que não tem telefone: o horário é marcado só com o nome. Ele não recebe mensagens, não entra em Clientes e não marca serviço do clube. No site, o WhatsApp continua obrigatório.</div>'+
+      (c.painel_principal!=null?'<label class="chk" style="margin-top:12px"><input type="checkbox" id="gPp1"'+(c.painel_principal?' checked':'')+'> Este painel é o principal</label>'+
+      '<div class="hint">Ligue quando parar de marcar no Agenda Serviço. Os horários de lá deixam de entrar por aqui, para uma leitura antiga não trocar nem apagar o que foi marcado neste painel. Os relatórios de lá continuam entrando.</div>'+
+      '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gSp"'+(c.site_protecao!==false?' checked':'')+'> Proteger o site contra abuso</label>'+
+      '<div class="hint">Um mesmo aparelho pode marcar até 30 horários e consultar até 120 números por hora. Cliente de verdade não chega nisso.</div>'+
+      f('gMt','Horários futuros por telefone, no site (0 = sem limite)',c.site_max_por_telefone,'type="number" min="0" max="50"')+
+      '<div class="hint">Evita que uma pessoa só encha a agenda. Pelo painel não tem limite.</div>':'')+'</div>'+
     '<div class="card"><h3>Instagram e WhatsApp no site</h3><div class="row2">'+
       f('gIg','Instagram da barbearia',c.instagram?'@'+c.instagram:'','autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@demoibarbearia"')+
       f('gWa','WhatsApp da barbearia',c.whatsapp?mask(c.whatsapp):'','type="tel" inputmode="tel" autocomplete="off" placeholder="(35) 99999-9999"')+'</div>'+
@@ -7563,6 +7586,7 @@ VIEWS.config=function(){
       clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,clube_um_servico:$('#gUm').checked,clube_vaga_perguntar:$('#gCv').checked,
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
       clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gAcar'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked,
+      ...($('#gPp1')?{painel_principal:$('#gPp1').checked,site_protecao:$('#gSp').checked,site_max_por_telefone:String(v('gMt')).trim()||'0'}:{}),
       agendar_sem_telefone:$('#gSt').checked,clube_desc_produtos:v('gDp').trim(),clube_encerrar_exclui:$('#gEx').checked,
       clube_valor_por:($('#gVp .on')||{dataset:{v:'vencimento'}}).dataset.v,
       clube_horas_por:($('#gHp .on')||{dataset:{v:'padrao'}}).dataset.v,
@@ -7577,7 +7601,9 @@ VIEWS.config=function(){
     const atual=$('#sA').value, nova=$('#sN').value.trim(); $('#sE').textContent='';
     if(nova.length<8){ $('#sE').textContent=MOT.curta; return; }
     const r=await rpc('ag_adm_trocar_senha',{p_barbearia:BARBEARIA,p_pin:atual,p_nova:nova});
-    if(r&&r.ok){ PIN=nova; if(localStorage.getItem('demoi_adm_pin')) localStorage.setItem('demoi_adm_pin',nova); else sessionStorage.setItem('demoi_adm_pin',nova); $('#sA').value=''; $('#sN').value=''; toast('Senha trocada. Nos outros aparelhos, entre com a nova senha.','ok'); }
+    if(r&&r.ok){ const e=await rpc('ag_dono_entrar',{p_barbearia:BARBEARIA,p_senha:nova,p_disp:DISP});
+      if(!e||!e.ok) return sair('Senha trocada. Entre com a senha nova.');
+      PIN=e.token; if(localStorage.getItem('demoi_adm_pin')) localStorage.setItem('demoi_adm_pin',PIN); else sessionStorage.setItem('demoi_adm_pin',PIN); $('#sA').value=''; $('#sN').value=''; toast('Senha trocada. Nos outros aparelhos, entre com a nova senha.','ok'); }
     else $('#sE').textContent=r&&r.motivo==='senha'?'A senha atual não confere.':msg(r);
   };
 };
@@ -8250,11 +8276,30 @@ async function ligarCardPush(){
     if(q&&q.ok) toast('Resumo do dia salvo.','ok'); else E(pushMsg(q)); };
 }
 
+/* ================= versão nova ================= */
+// painel que fica aberto dias: de meia em meia hora vê se foi publicada outra versão e oferece atualizar
+const VER={tag:null,em:Date.now(),MIN:30*60000};
+const verTag=()=>fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok?r.headers.get('etag'):null).catch(()=>null);
+async function verConferir(){
+  if(document.visibilityState!=='visible'||Date.now()-VER.em<VER.MIN||$('#verNova')) return; VER.em=Date.now();
+  const t=await verTag(); if(!t) return; if(!VER.tag){ VER.tag=t; return; } if(t===VER.tag) return;
+  const el=document.createElement('div'); el.id='verNova'; el.className='toast ok tdesf';
+  el.innerHTML='<div class="tx">O painel tem uma versão nova.</div><button type="button" class="btn ghost xs">Atualizar</button>';
+  $('button',el).onclick=()=>location.reload(); $('#toasts').appendChild(el); }
+verTag().then(t=>{ VER.tag=t; });
+document.addEventListener('visibilitychange',verConferir); setInterval(verConferir,60000);
+
 /* ================= início ================= */
 if(PIN){
   rpc('ag_adm_login',{p_barbearia:BARBEARIA,p_pin:PIN}).then(r=>{
-    if(r&&r.ok) iniciar();
-    else if(r&&r.motivo==='rede') $('#loginErr').textContent=MOT.rede;
+    if(r&&r.ok){
+      // aparelho que ainda guardava a senha do dono: troca por uma sessão (a senha sai do aparelho)
+      if(!/^[SD]1\./.test(PIN)){ const antiga=PIN; rpc('ag_dono_entrar',{p_barbearia:BARBEARIA,p_senha:antiga,p_disp:DISP}).then(s=>{
+        if(!s||!s.ok||PIN!==antiga) return; PIN=s.token;
+        [localStorage,sessionStorage].forEach(g=>{ if(g.getItem('demoi_adm_pin')===antiga) g.setItem('demoi_adm_pin',s.token); }); }); }
+      iniciar(); }
+    // sem internet, servidor fora ou muitas tentativas erradas de outra pessoa: não joga fora o acesso guardado
+    else if(r&&r.motivo){ $('#loginErr').innerHTML=esc(r.motivo==='bloqueado'?'Muitas tentativas erradas. Espere 15 minutos e tente de novo.':r.motivo==='erro'?msg(r):MOT.rede)+' <button type="button" class="btn sec xs" id="lDeNovo">Tentar de novo</button>'; $('#lDeNovo').onclick=()=>location.reload(); }
     else sair();
   });
 }

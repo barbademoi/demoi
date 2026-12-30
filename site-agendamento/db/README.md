@@ -2004,6 +2004,13 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 - Instalada em 29/12/2026, horário de Brasília (`ag_064_faturamento_total_por_dia`): impressão digital igual à do ensaio; a soma dos dias fechou com o faturamento bruto em outubro,
   novembro e dezembro. Painel publicado (`dpl_5PA1cpxCwDZiokJXiPRPoHKFx2ex`).
 
+## 065: blindagem para virar o sistema principal
+Sessão do dono (`D1.`, tabela `ag_dono_sessoes`), equipe não cai ao recarregar, senha errada conta por aparelho, limites do
+site (`site_protecao`, `site_max_por_telefone`), `painel_principal` trava a importação de horários de lá, funções do primeiro
+painel fechadas. Painel: aviso sem internet, espera máxima de 45 s, aviso de versão nova e `admin/vercel.json` (cabeçalhos).
+Impressão digital esperada depois: `1935|019c9473d0d1254c33d1ace3b18cb131|38|c2ab1011639da26ec3324e20912861ad`.
+**Ainda não instalada no banco real nem publicada.**
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está
