@@ -1980,6 +1980,19 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 - Instalada em 29/12/2026: impressão digital igual à do ensaio, nenhum agendamento alterado. No banco real, com dados inventados
   e desfeitos: um do site e um à mão deram lugar aos de lá, "Desfazer" devolveu os dois e nenhum aviso foi criado.
 
+## 063: relatório completo (análise do período)
+`ag_x_relatorio_mais` (acesso Relatórios) e `ag_x_relatorio_clientes` (acesso Clientes, porque traz nome e telefone). Só leitura.
+- **Pessoa:** comanda importada só traz o nome. Ele vira o telefone do cadastro quando só um cliente serve (nome único, ou único com
+  visita no Agenda Serviço até aquela data). Quem fica só com o primeiro nome não entra em novos, retorno, melhores nem sumidos.
+- **Ticket:** avulsos = serviços e produtos das comandas finalizadas sem clube. Com o clube = faturamento do relatório ÷ todos.
+- **Ocupação:** minutos com cliente ÷ minutos abertos (horário + vagas a mais − bloqueios + encaixes fora do horário). Dia sem
+  atendimento do profissional não conta. O horário de trabalho usado é o de hoje: não há histórico de horários.
+- **Retorno:** quem veio até N dias antes (`rel_retorno_dias`, 45) já teve o prazo para voltar; conta a primeira visita da janela.
+- **Faltas:** meses importados ficam fora (só trazem o que foi feito); o que a barbearia tirou não conta; vaga reaproveitada não é perda.
+- **Comparação:** mesmos dias do mês passado, mês inteiro com mês inteiro, ou os dias logo antes. Sem dados antes, fica em branco.
+- **Previsão:** finalizado + marcado + média do mesmo dia da semana (4 semanas) + clube (o maior entre este mês e o passado).
+- Testes: `teste_relatorio_completo.sql` (contas à mão) e `admin_relatorio_completo.test.js`.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está

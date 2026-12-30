@@ -1208,6 +1208,23 @@ html.claro .ov{background:rgba(24,27,33,.45)}
 .qb{border-color:transparent}.picklist,.sug{background:var(--surf2)}
 @media(prefers-reduced-motion:reduce){#menu,#navMais .seta{transition:none}}
   #cbTip .r{color:#c8cbd0}
+
+/* 063: análise do período no Relatório */
+#rmC{overflow:hidden}#rmA{margin:4px 0 8px;display:flex;flex-wrap:nowrap}#rmA button{flex:1;padding-left:4px;padding-right:4px;min-width:0}@media(min-width:700px){#rmA{max-width:460px}}
+#rmCA :is(th,td){padding-left:5px;padding-right:5px}.rmt table.tb th{white-space:normal;min-width:84px;vertical-align:bottom;line-height:1.25}.rmt table.tb th:first-child{min-width:0}.rmp .cfgsub{margin:18px 0 8px}
+.rmv{display:block;font-size:12px;font-weight:600;color:var(--txt2);margin-top:3px;white-space:nowrap}
+.rmv.bom{color:#4ade80}.rmv.ruim{color:#ff8a80}html.claro .rmv.bom{color:#00662d}html.claro .rmv.ruim{color:#a80d17}
+.rmbar{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;margin:4px 0 8px}
+.rmbar .cl,.rmq.cl{background:var(--ag2)}.rmbar .av2,.rmq.av2{background:#8d939c}html.claro :is(.rmbar .cl,.rmq.cl){background:var(--ag)}html.claro :is(.rmbar .av2,.rmq.av2){background:#6b7078}
+.rmq{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.rmt td:first-child,.rmt th:first-child{position:sticky;left:0;z-index:1;background:#303237;box-shadow:1px 0 0 var(--linha2)}html.claro :is(.rmt td:first-child,.rmt th:first-child){background:#dadde1}
+.rmt th button{all:unset;cursor:pointer;padding:8px 2px;font-weight:600;color:var(--txt2)}.rmt th button.on{color:var(--txt);font-weight:700}.rmt th button:focus-visible{outline:3px solid var(--ag2)}
+.rmm{border-collapse:separate;border-spacing:2px;width:100%;max-width:560px;font-variant-numeric:tabular-nums}
+.rmm th{font-size:12px;font-weight:600;color:var(--txt2);padding:4px 2px;text-align:center}
+.rmm td{height:34px;min-width:36px;text-align:center;font-size:12.5px;font-weight:600;border-radius:6px;cursor:pointer;color:var(--txt);background:color-mix(in srgb,#0a5fe0 var(--f),#3a3d43)}
+.rmm td.fo{color:#fff}.rmm td.vz{background:none;cursor:default}html.claro .rmm td{background:color-mix(in srgb,#0a55d6 var(--f),#eef0f3)}html.claro .rmm td.fo{color:var(--txt)}html.claro .rmm td.fo2{color:#fff}
+.rml{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--txt2);margin:8px 0}.rml i{width:110px;height:9px;border-radius:5px;background:linear-gradient(90deg,#3a3d43,#0a5fe0)}html.claro .rml i{background:linear-gradient(90deg,#eef0f3,#0a55d6)}
+.rmli{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--linha)}.rmli>div{min-width:0}.rmli b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rmli small{color:var(--txt2);font-size:12.5px}.rmli .btn,.rmli>span{flex:none}.rmn{font-weight:700}
 </style>
 </head>
 <body>
@@ -4385,7 +4402,7 @@ VIEWS.relatorio=async function(){
     '<div class="kpi"><div class="k">Serviços avulsos</div><div class="v">'+brl(r.servicos)+'</div></div><div class="kpi"><div class="k">Produtos</div><div class="v">'+brl(r.produtos)+'</div></div>'+
     '<div class="kpi"><div class="k">Clube</div><div class="v">'+brl(c.usado)+'</div><div class="s">'+(cv!=null?'valor digitado':Number(c.agenda_servico)>0?'inclui '+brl(c.agenda_servico)+' do Agenda Serviço':Number(c.coberto)>0?'sem os '+brl(c.coberto)+' já contados no Agenda Serviço':r.clube_valor_por==='vencimento'?'mensalidades com vencimento no período':'lançado em Clube › Recebimentos')+'</div></div>'+
     '<div class="kpi"><div class="k">Comissões</div><div class="v">'+brl(r.comissoes)+'</div></div><div class="kpi"><div class="k">Taxas</div><div class="v">'+brl(r.taxas)+'</div>'+(Number(r.taxas_clube)>0?'<div class="s">comandas '+brl(r.taxas_comandas)+' · clube '+brl(r.taxas_clube)+'</div>':'')+'</div>'+
-    '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div>'+(Number(r.taxas)>0?'<div class="s" id="rAntes">antes das taxas: '+brl(Number(r.bruto)-Number(r.comissoes))+(souDono()&&(+c.leituras>0||Number(c.agenda_servico)>0)?' (é o que o Agenda Serviço mostra)':'')+'</div>':'')+'</div></div><div id="rCf"></div>';
+    '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div>'+(Number(r.taxas)>0?'<div class="s" id="rAntes">antes das taxas: '+brl(Number(r.bruto)-Number(r.comissoes))+(souDono()&&(+c.leituras>0||Number(c.agenda_servico)>0)?' (é o que o Agenda Serviço mostra)':'')+'</div>':'')+'</div></div><div id="rMais"></div><div id="rCf"></div>';
   x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(rHt(c))+' h</span></div>'+
     '<div class="kv"><span>Valor da hora do clube'+(rPl(c).length?' (média)':'')+'</span><span>'+brl(rHv(c))+'</span></div>'+rDivisao(c,cv)+'<div class="hint" id="rHoras">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar). '+
     (r.clube_horas_por==='barbeiro'?'Cada atendimento do clube conta o tempo que ocupou na agenda do profissional (mude em Configurações › Clube).':'Cada serviço do clube conta o tempo padrão do serviço, igual para todos os profissionais, como no Agenda Serviço (mude em Configurações › Clube).')+
@@ -4407,8 +4424,115 @@ VIEWS.relatorio=async function(){
   $('#rC').innerHTML=x;
   $('#rCp').onclick=()=>copiar(resumoTexto(r));
   if(cv==null&&souDono()) relConferir(r.de,r.ate);
+  relMais(dados,r);
   $('#rCsv').onclick=()=>baixar('relatorio-demoi-'+r.de+'-a-'+r.ate+'.csv',csvRel(r));
 };
+/* 063: análise do período (ticket, ocupação, ganho por hora, clientes, faltas, mapa, previsão). Só leitura. */
+const RM={aba:'resumo',ordem:'bruto',mel:'rg'};
+const rmH=v=>vbr(Math.round(+v||0))+' h', rmP=v=>v==null?'—':vbr(r2(v))+'%', rmB=v=>v==null?'—':brl(v);
+// variação contra o período anterior; tipo 'pp' = pontos (números que já são %); inv = subir é ruim
+function rmVar(a,b,tipo,inv){
+  if(a==null||b==null||(tipo!=='pp'&&!+b)) return '';
+  const d=tipo==='pp'?+a-+b:(+a-+b)/Math.abs(+b)*100, z=Math.abs(d)<(tipo==='pp'?0.05:0.5), t=vbr(tipo==='pp'?Math.abs(d).toFixed(1):Math.round(Math.abs(d)));
+  return '<span class="rmv '+(z?'':(d>0)!==!!inv?'bom':'ruim')+'">'+(z?'= igual':(d>0?'▲ ':'▼ ')+t+(tipo==='pp'?(t==='1,0'?' ponto':' pontos'):'%'))+'</span>';
+}
+async function relMais(dados,r){
+  const el=$('#rMais'); if(!el) return;
+  el.innerHTML='<div class="card"><h3>Análise do período</h3>'+spin+'</div>';
+  const m=await adm('relatorio_mais',dados);
+  if(rotaAtual!=='relatorio'||$('#rMais')!==el) return;
+  if(!m.ok){ el.innerHTML=m.motivo==='acao'?'':'<div class="card"><h3>Análise do período</h3><div class="hint warn">Não consegui calcular a análise: '+esc(msg(m))+'</div></div>'; return; }
+  r.mais=m;
+  const g=m.geral, a=(m.anterior||{}).geral||{}, bs=m.barbeiros||[];
+  const kp=(k,v,s,x)=>'<div class="kpi"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(x||'')+(s?'<div class="s">'+s+'</div>':'')+'</div>';
+  const abas=[['resumo','Resumo'],['barbeiros','Barbeiros'],['clientes','Clientes'],['agenda','Agenda']];
+  el.innerHTML='<div class="card" id="rmC"><h3>Análise do período</h3><div class="seg" id="rmA">'+abas.map(x=>'<button type="button" data-a="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>'+
+    (m.anterior?'<div class="hint">As setas comparam com '+ddmm(m.anterior.de)+' a '+ddmm(m.anterior.ate)+'.</div>':'<div class="hint">Sem comparação: não há dados suficientes antes deste período.</div>')+
+    abas.map(x=>'<div class="rmp" data-p="'+x[0]+'" hidden></div>').join('')+'</div>';
+  const P=n=>$('[data-p="'+n+'"]',el);
+  // --- resumo
+  let x='<div class="cfgsub">Ticket médio</div><div class="kpis largo">'+
+    kp('Por cliente · avulsos',rmB(g.av_ticket_cliente),trzN(g.av_clientes,'cliente','clientes'),rmVar(g.av_ticket_cliente,a.av_ticket_cliente))+
+    kp('Por atendimento · avulsos',rmB(g.av_ticket_atend),trzN(g.av_atend,'atendimento','atendimentos'),rmVar(g.av_ticket_atend,a.av_ticket_atend))+
+    kp('Por cliente · com o clube',rmB(g.ticket_cliente),trzN(g.clientes,'cliente','clientes'),rmVar(g.ticket_cliente,a.ticket_cliente))+
+    kp('Por atendimento · com o clube',rmB(g.ticket_atend),trzN(g.atendimentos,'atendimento','atendimentos'),rmVar(g.ticket_atend,a.ticket_atend))+'</div>'+
+    '<div class="hint">Avulsos: serviços e produtos de quem pagou na hora. Com o clube: soma também as mensalidades e divide por todos.</div>'+
+    '<div class="cfgsub">Rendimento</div><div class="kpis largo">'+
+    kp('Taxa de ocupação',rmP(g.ocup_pct),rmH(g.ocup_min/60)+' ocupadas de '+rmH(g.aberto_min/60)+' abertas',rmVar(g.ocup_pct,a.ocup_pct,'pp'))+
+    kp('Ganho por hora atendida',rmB(g.por_hora),rmH(g.horas)+' de atendimento',rmVar(g.por_hora,a.por_hora))+
+    kp('Venda de extras',rmP(g.extras_pct),g.com_produto+' com produto · '+g.com_adicional+' com adicional',rmVar(g.extras_pct,a.extras_pct,'pp'))+
+    kp('Atendimentos',g.atendimentos,'feitos no período',rmVar(g.atendimentos,a.atendimentos))+'</div>';
+  const pv=m.previsao;
+  if(pv) x+='<div class="cfgsub">Previsão para fechar '+MESES[pd(pv.mes).getMonth()]+'</div><div class="kpis" id="rmPrev"><div class="kpi dest"><div class="k">Faturamento previsto</div><div class="v">'+brl(pv.total)+'</div></div></div>'+
+    '<div class="kv"><span>Já finalizado (serviços e produtos)</span><span>'+brl(pv.feito)+'</span></div><div class="kv"><span>Marcado e ainda não finalizado</span><span>'+brl(pv.marcado)+'</span></div>'+
+    '<div class="kv"><span>Estimativa do que ainda entra</span><span>'+brl(Math.max(0,pv.avulso-pv.feito-pv.marcado))+'</span></div><div class="kv"><span>Clube'+(pv.clube_do_mes_passado?' (igual ao mês passado)':'')+'</span><span>'+brl(pv.clube)+'</span></div>'+
+    '<div class="hint">É uma estimativa: usa a média do mesmo dia da semana nas últimas 4 semanas.</div>';
+  const ca=(n,q,h,p,v,c)=>'<tr><td><i class="rmq '+c+'"></i>'+n+'</td><td class="n">'+q+'</td><td class="n">'+rmH(h)+'</td><td class="n">'+rmP(p)+'</td><td class="n">'+rmB(v)+'</td></tr>', pc=+g.clube_pct||0;
+  x+='<div class="cfgsub">Clube x avulso</div><div class="rmbar" role="img" aria-label="Clube '+rmP(pc)+' do tempo, avulso '+rmP(r2(100-pc))+'"><i class="cl" style="flex:'+pc+'"></i><i class="av2" style="flex:'+(100-pc)+'"></i></div>'+
+    '<div class="tbw"><table class="tb" id="rmCA"><tr><th></th><th class="n">Atend.</th><th class="n">Horas</th><th class="n">Tempo</th><th class="n">R$ por hora</th></tr>'+
+    ca('Clube',g.clube_visitas,g.horas_clube,pc,g.hora_clube,'cl')+ca('Avulso',g.atendimentos-g.clube_visitas,g.horas-g.horas_clube,g.horas>0?r2(100-pc):null,g.hora_avulso,'av2')+'</table></div>'+
+    (g.clube_por_mes!=null?'<div class="hint">Cada assinante que veio fez, em média, <b>'+vbr(g.clube_por_mes)+' visitas por mês</b>.</div>':'');
+  P('resumo').innerHTML=x;
+  // --- barbeiros: tabela que ordena ao tocar no título
+  const an={}; ((m.anterior||{}).barbeiros||[]).forEach(b=>an[b.barbeiro_id]=b);
+  const cols=[['bruto','Faturou',rmB],['av_ticket_cliente','Ticket cliente (avulso)',rmB],['av_ticket_atend','Ticket atend. (avulso)',rmB],['ticket_cliente','Ticket cliente (com clube)',rmB],['ticket_atend','Ticket atend. (com clube)',rmB],
+    ['ocup_pct','Ocupação',rmP,'pp'],['por_hora','Ganho por hora',rmB],['retorno_pct','Retorno',rmP,'pp'],['retorno_ele_pct','Voltou com ele',rmP,'pp'],['novos','Novos',v=>v==null?'—':v],['extras_pct','Extras',rmP,'pp'],['faltas_pct','Faltas',rmP,'pp',1],['desmarcados_pct','Desmarcaram',rmP,'pp',1],['perda','Perdido',rmB,'',1]];
+  const tab=()=>{
+    const c=cols.find(c=>c[0]===RM.ordem)||cols[0], L=bs.slice().sort((p,q)=>(q[c[0]]==null?-1:+q[c[0]])-(p[c[0]]==null?-1:+p[c[0]]));
+    P('barbeiros').innerHTML='<div class="hint">Toque no título de uma coluna para ordenar. Deslize para o lado para ver tudo.</div><div class="tbw rmt"><table class="tb" id="rmB"><tr><th>Profissional</th>'+
+      cols.map(k=>'<th class="n" aria-sort="'+(k===c?'descending':'none')+'"><button type="button" data-o="'+k[0]+'" class="'+(k===c?'on':'')+'">'+k[1]+(k===c?' ▾':'')+'</button></th>').join('')+'</tr>'+
+      L.map((b,i)=>'<tr><td><b class="muted">'+(i+1)+'º</b> '+esc(b.nome)+'</td>'+cols.map(k=>'<td class="n">'+k[2](b[k[0]])+rmVar(b[k[0]],(an[b.barbeiro_id]||{})[k[0]],k[3],k[4])+'</td>').join('')+'</tr>').join('')+
+      '<tr class="tot"><td>Barbearia</td>'+cols.map(k=>'<td class="n">'+(k[0]==='retorno_ele_pct'?'':k[2](g[k[0]]))+'</td>').join('')+'</tr></table></div>'+
+      '<div class="hint">Retorno: de quem veio com ele, quantos voltaram à barbearia em até '+m.retorno_dias+' dias. Voltou com ele: quantos voltaram com o mesmo profissional.</div>';
+    $$('[data-o]',P('barbeiros')).forEach(b=>b.onclick=()=>{ RM.ordem=b.dataset.o; const sc=$('.rmt',el).scrollLeft; tab(); $('.rmt',el).scrollLeft=sc; });
+  };
+  tab();
+  // --- clientes
+  const jan=[addD(m.de,-m.retorno_dias),addD(m.ate<hojeSP()?m.ate:hojeSP(),-m.retorno_dias)];
+  P('clientes').innerHTML='<div class="kpis largo">'+kp('Clientes atendidos',g.clientes,'',rmVar(g.clientes,a.clientes))+
+    kp('Novos',g.novos==null?'—':g.novos,g.novos==null?'falta histórico':'primeira vez desde '+ddmmyy(m.desde),rmVar(g.novos,a.novos))+kp('Já eram clientes',g.voltaram==null?'—':g.voltaram,'',rmVar(g.voltaram,a.voltaram))+
+    kp('Taxa de retorno',rmP(g.retorno_pct),g.retorno_pct==null?'falta histórico':g.retorno_ok+' de '+g.retorno_base+' voltaram em até '+m.retorno_dias+' dias',rmVar(g.retorno_pct,a.retorno_pct,'pp'))+'</div>'+
+    (g.retorno_pct!=null?'<div class="hint">O retorno olha quem veio de '+ddmm(jan[0])+' a '+ddmm(jan[1])+', que já teve os '+m.retorno_dias+' dias para voltar. Mude os dias em Configurações › Clube.</div>':'')+
+    (g.sem_nome>0?'<div class="hint">'+trzN(g.sem_nome,'atendimento veio','atendimentos vieram')+' só com o primeiro nome. Eles ficam fora de Novos, Já eram clientes e Retorno, para não misturar pessoas.</div>':'')+'<div id="rmCli"></div>';
+  // --- agenda
+  const D7=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], mp={}; (m.mapa||[]).forEach(z=>mp[z.dow+'-'+z.hora]=z);
+  const ds=[1,2,3,4,5,6,0].filter(d=>(m.mapa||[]).some(z=>z.dow===d)), hs=(m.mapa||[]).map(z=>z.hora), h0=Math.min(...hs), h1=Math.max(...hs);
+  x='<div class="kpis largo">'+kp('Taxa de ocupação',rmP(g.ocup_pct),'',rmVar(g.ocup_pct,a.ocup_pct,'pp'))+
+    kp('Faltas',rmP(g.faltas_pct),g.faltas+' de '+trzN(g.marcados,'marcado','marcados'),rmVar(g.faltas_pct,a.faltas_pct,'pp',1))+kp('Clientes que desmarcaram',rmP(g.desmarcados_pct),g.desmarcados+' de '+trzN(g.marcados,'marcado','marcados'),rmVar(g.desmarcados_pct,a.desmarcados_pct,'pp',1))+
+    kp('Dinheiro perdido',brl(g.perda),'avulsos que não vieram e a vaga ficou vazia')+'</div>'+
+    (m.importado?'<div class="hint">Os meses importados do Agenda Serviço só trazem o que foi feito. Faltas e desmarcados contam apenas os horários que estão neste sistema.</div>':'')+
+    '<div class="cfgsub">Horários cheios e vazios</div>';
+  if(ds.length){
+    x+='<div class="tbw"><table class="rmm" id="rmM"><tr><th></th>'+ds.map(d=>'<th>'+D7[d]+'</th>').join('')+'</tr>';
+    for(let h=h0;h<=h1;h++) x+='<tr><th>'+h+'h</th>'+ds.map(d=>{ const z=mp[d+'-'+h]; return z?'<td tabindex="0" data-z="'+D7[d]+', '+h+'h às '+(h+1)+'h: '+z.pct+'% ocupado, '+vbr(z.livres)+' h livre'+(+z.livres===1?'':'s')+' por dia, somando os profissionais" style="--f:'+z.pct+'%"'+(z.pct>=50?' class="fo'+(z.pct>=70?' fo2':'')+'"':'')+'>'+z.pct+'</td>':'<td class="vz"></td>'; }).join('')+'</tr>';
+    x+='</table></div><div class="rml"><span>vazio</span><i></i><span>cheio</span></div><div class="hint" id="rmZ" aria-live="polite">Cada quadro é a % ocupada daquela hora. Toque num quadro para ver quantas horas ficaram livres.</div>';
+  } else x+='<div class="hint">Nada no período.</div>';
+  x+='<div class="hint">Ocupação = tempo com cliente ÷ tempo aberto (horário de trabalho e vagas a mais, sem os bloqueios). Dia em que o profissional não atendeu ninguém conta como folga.</div>';
+  P('agenda').innerHTML=x;
+  $$('#rmM td[data-z]',el).forEach(t=>t.onclick=t.onfocus=t.onmouseenter=()=>{ $('#rmZ').textContent=t.dataset.z+'.'; });
+  let cli=false;
+  const abre=()=>{ $$('#rmA button',el).forEach(b=>b.classList.toggle('on',b.dataset.a===RM.aba)); $$('.rmp',el).forEach(p=>p.hidden=p.dataset.p!==RM.aba); if(RM.aba==='clientes'&&!cli){ cli=true; relCli(dados); } };
+  $$('#rmA button',el).forEach(b=>b.onclick=()=>{ RM.aba=b.dataset.a; abre(); }); abre();
+}
+// melhores clientes e sumidos: nome e telefone, então só para quem tem o acesso Clientes
+async function relCli(dados){
+  const el=$('#rmCli'); if(!el||!pode('clientes')) return;
+  el.innerHTML=spin; const c=await adm('relatorio_clientes',{de:dados.de,ate:dados.ate});
+  if($('#rmCli')!==el) return;
+  if(!c.ok){ el.innerHTML='<div class="hint warn">'+esc(msg(c))+'</div>'; return; }
+  const lin=(l,s,v)=>'<div class="rmli"><div><b>'+esc(l.nome)+'</b><small>'+s+'</small></div>'+v+'</div>';
+  const mel=()=>{ const L=c.melhores.filter(l=>l[RM.mel]<=20&&(RM.mel==='rv'?l.visitas>0:+l.gasto>0)).sort((p,q)=>p[RM.mel]-q[RM.mel]);
+    $('#rmMel').innerHTML=L.length?L.map((l,i)=>lin({nome:(i+1)+'º '+l.nome},(+l.mensalidades>0?'inclui '+brl(l.mensalidades)+' de mensalidade · ':'')+trzN(l.visitas,'visita','visitas'),'<span class="rmn">'+(RM.mel==='rv'?l.visitas+'x':brl(l.gasto))+'</span>')).join(''):'<div class="hint">Nada no período.</div>';
+    $$('#rmS button').forEach(b=>b.classList.toggle('on',b.dataset.m===RM.mel)); };
+  const S=c.sumidos||[];
+  el.innerHTML='<div class="cfgsub">Clientes sumidos'+(c.sumidos_total?' · '+c.sumidos_total:'')+'</div><div class="hint">Vieram 3 vezes ou mais, estão há mais de '+c.retorno_dias+' dias sem vir (e mais que o normal deles) e não têm horário marcado. É a situação de hoje, não do período.</div><div id="rmSum"></div>'+
+    '<div class="cfgsub">Melhores clientes do período</div><div class="seg" id="rmS"><button type="button" data-m="rg">Mais gastaram</button><button type="button" data-m="rv">Mais vieram</button></div><div id="rmMel"></div>';
+  const sum=n=>{ $('#rmSum').innerHTML=(S.length?S.slice(0,n).map(l=>lin(l,'há '+l.dias+' dias'+(l.media!=null?' · vinha a cada '+l.media:'')+' · '+l.visitas+' visitas'+(l.assinante?' · do clube':''),
+      l.telefone?'<a class="btn wa xs" target="_blank" rel="noopener" href="'+esc(waUrl(l.telefone,'Oi, '+String(l.nome||'').trim().split(/\s+/)[0]+'! Aqui é da Barbearia Demôi. Faz um tempo que você não aparece por aqui. Quer marcar um horário?'))+'">Chamar</a>':'<span class="muted">sem telefone</span>')).join(''):'<div class="hint">Ninguém sumido. Muito bom!</div>')+
+      (S.length>n?'<div class="acts"><button type="button" class="btn sec sm" id="rmTd">Ver '+(S.length-n)+' a mais</button></div>':c.sumidos_total>S.length?'<div class="hint">Mostrando os '+S.length+' que mais vinham.</div>':'');
+    const t=$('#rmTd'); if(t) t.onclick=()=>sum(999); };
+  sum(8); mel(); $$('#rmS button').forEach(b=>b.onclick=()=>{ RM.mel=b.dataset.m; mel(); });
+}
 // Relatório lido no Agenda Serviço para este mesmo período: aqui × lá, profissional por profissional
 async function relConferir(de,ate){
   const x=await adm('rel_as_conferir',{de,ate}), el=$('#rCf');
@@ -4453,6 +4577,8 @@ function resumoTexto(r){
   const c=r.clube||{};
   let t='*Relatório Demôi* '+ddmmyy(r.de)+' a '+ddmmyy(r.ate)+'\n\nBruto: '+brl(r.bruto)+'\nServiços: '+brl(r.servicos)+'\nProdutos: '+brl(r.produtos)+'\nClube: '+brl(c.usado)+' ('+vbr(rHt(c))+' h · '+brl(rHv(c))+'/h)\nComissões: '+brl(r.comissoes)+'\nTaxas: '+brl(r.taxas)+(Number(r.taxas_clube)>0?' (comandas '+brl(r.taxas_comandas)+' · clube '+brl(r.taxas_clube)+')':'')+'\nFica pra casa: '+brl(r.casa)+'\n\n*Comissões*\n';
   r.barbeiros.filter(b=>b.total_comissao>0||b.atendimentos>0).forEach(b=>{ t+=b.nome+': '+brl(b.total_comissao)+' (serv. '+brl(b.comissao_servicos)+' · prod. '+brl(b.comissao_produtos)+' · clube '+brl(b.comissao_clube)+')\n'; });
+  if(r.mais){ const l=g=>'ticket por cliente '+rmB(g.av_ticket_cliente)+' · por atendimento '+rmB(g.av_ticket_atend)+' · ocupação '+rmP(g.ocup_pct);
+    t+='\n*Ticket médio (avulsos) e ocupação*\nBarbearia: '+l(r.mais.geral)+'\n'+r.mais.barbeiros.map(b=>b.nome+': '+l(b)+'\n').join(''); }
   return t;
 }
 function csvRel(r){
@@ -4460,6 +4586,8 @@ function csvRel(r){
   const L=[['Profissional','Atendimentos','Servicos','Comissao servicos','Produtos','Comissao produtos','Horas clube','Fatia clube','% clube','Comissao clube','Acerto com o relatorio de la','Total a pagar'].map(q).join(';')];
   r.barbeiros.forEach(b=>L.push([q(b.nome),b.atendimentos,n(b.servicos),n(b.comissao_servicos),n(b.produtos),n(b.comissao_produtos),n(rHb(b)),n(b.fatia_clube),n(b.pct_clube),n(b.comissao_clube),n(b.acerto_la||0),n(b.total_comissao)].join(';')));
   L.push(''); [['Bruto',r.bruto],['Comissoes',r.comissoes],['Taxas',r.taxas],['Taxas das comandas',r.taxas_comandas],['Taxas do clube',r.taxas_clube],['Casa',r.casa],['Valor hora clube',rHv(r.clube||{})]].forEach(([a,b])=>L.push([q(a),n(b)].join(';')));
+  if(r.mais){ const K=[['bruto','Faturou'],['atendimentos','Atendimentos'],['clientes','Clientes'],['av_ticket_cliente','Ticket por cliente (avulsos)'],['av_ticket_atend','Ticket por atendimento (avulsos)'],['ticket_cliente','Ticket por cliente (com clube)'],['ticket_atend','Ticket por atendimento (com clube)'],['ocup_pct','Ocupacao %'],['por_hora','Ganho por hora'],['novos','Novos'],['voltaram','Ja eram clientes'],['retorno_pct','Retorno %'],['extras_pct','Extras %'],['faltas_pct','Faltas %'],['desmarcados_pct','Desmarcaram %'],['perda','Perdido']];
+    L.push('',[q('Analise')].concat(K.map(k=>q(k[1]))).join(';')); [...r.mais.barbeiros,{...r.mais.geral,nome:'Barbearia'}].forEach(b=>L.push([q(b.nome)].concat(K.map(k=>b[k[0]]==null?'':n(b[k[0]]))).join(';'))); }
   return '﻿'+L.join('\n');
 }
 
@@ -7267,6 +7395,8 @@ VIEWS.config=function(){
       '<div class="hint">Por plano: o dinheiro de cada plano é dividido pelas horas dos clientes daquele plano, como no Agenda Serviço. Um valor-hora só: todo o valor do clube é dividido por todas as horas. O valor do clube do mês não muda, só a parte de cada profissional.</div>'+
       '<label class="lbl">Parte de cada profissional nos meses do relatório do Agenda Serviço</label><div class="seg" id="gPp"><button type="button" data-v="relatorio" class="'+(c.clube_partes_por!=='horas'?'on':'')+'">Igual ao relatório de lá</button><button type="button" data-v="horas" class="'+(c.clube_partes_por==='horas'?'on':'')+'">Pelas horas do painel</button></div>'+
       '<div class="hint">Vale para os meses fechados que vieram do relatório do Agenda Serviço, quando o período do Relatório pega o mês inteiro. Igual ao relatório de lá: a parte do clube de cada profissional é a da coluna Assinaturas do relatório. Vale também para o Relatório que a extensão leu na tela de lá. Pelas horas do painel: o valor do clube do mês é dividido pelas horas de clube contadas aqui. O valor do clube do mês é o mesmo nos dois casos.</div>'+
+      '<div class="cfgsub">Retorno dos clientes no Relatório</div><div class="row2">'+f('gRr','Dias para contar que o cliente voltou',c.rel_retorno_dias??45,'type="number" min="15" max="180"')+'</div>'+
+      '<div class="hint">Usado na taxa de retorno e na lista de clientes sumidos.</div>'+
       '<div class="cfgsub">Desconto de membro</div>'+
       '<label class="chk"><input type="checkbox" id="gDa"'+(c.desconto_clube_atraso?' checked':'')+'> Dar o desconto também a quem está com a mensalidade em atraso</label>'+
       '<div class="row2">'+f('gDp','Desconto dos membros nos produtos (%)',vbr(c.clube_desc_produtos??10),'inputmode="decimal"')+'</div>'+
@@ -7326,7 +7456,7 @@ VIEWS.config=function(){
       clube_valor_por:($('#gVp .on')||{dataset:{v:'vencimento'}}).dataset.v,
       clube_horas_por:($('#gHp .on')||{dataset:{v:'padrao'}}).dataset.v,
       clube_partes_por:($('#gPp .on')||{dataset:{v:'relatorio'}}).dataset.v,
-      clube_divisao:($('#gDv .on')||{dataset:{v:'plano'}}).dataset.v});
+      clube_divisao:($('#gDv .on')||{dataset:{v:'plano'}}).dataset.v,...(c.rel_retorno_dias!=null?{rel_retorno_dias:v('gRr')}:{})});
     if(!r.ok){ $('#gE').textContent=msg(r); return; }
     const r2=await adm('cli_config_salvar',{cliente_area:$('#gCa').checked,cliente_cancelar:$('#gCc').checked,cliente_remarcar:$('#gCr').checked,cliente_remarcar_max:v('gCm')});
     if(!r2.ok){ $('#gE').textContent=msg(r2); await carregarDados(); return; }

@@ -75,6 +75,7 @@ BANCO="
   ../db/059_acoes_em_lista.sql teste_lista_acoes.sql
   ../db/060_clube_em_vaga_a_mais.sql teste_clube_vaga.sql
   ../db/061_igual_nos_horarios_futuros.sql teste_igual_futuros.sql
+  ../db/063_relatorio_completo.sql teste_relatorio_completo.sql
 "
 # nome | título | comando (roda com um banco só dele em PGDATABASE)
 BATERIAS="
@@ -86,6 +87,7 @@ igual|painel no navegador: deixar igual ao Agenda Serviço|node admin_igual.test
 barbermeta|painel no navegador: ligação com o BarberMeta|node admin_barbermeta.test.js
 vender|painel no navegador: vender assinatura pela comanda|node admin_vender.test.js
 comanda|painel no navegador: comanda numa tela só e clube em vaga a mais|node admin_comanda.test.js
+completo_rel|painel no navegador: análise do período no Relatório|node admin_relatorio_completo.test.js
 pagamento|função ag-pagamento (InfinitePay de mentira)|node teste_ag_pagamento.mjs
 push|função ag-push (serviço de push de mentira)|node teste_ag_push.mjs
 sair|sair e desligar os avisos ao mesmo tempo (app do cliente)|node teste_concorrencia_app.mjs
