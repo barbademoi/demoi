@@ -2001,6 +2001,8 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 - `ag_rel_dias` ganhou o valor do clube no período e devolve `v` (clube do dia). Serviços + produtos + clube de todos os dias = faturamento bruto, sem sobrar centavo.
 - O clube entra no dia do vencimento ou do pagamento, como no relatório. Mês fechado do Agenda Serviço só traz o total: é repartido pelas horas de clube de cada dia.
 - Painel: gráficos por dia com o clube e o total escrito em cima; ticket médio geral (todos os clientes) na frente do de avulsos.
+- Instalada em 29/12/2026, horário de Brasília (`ag_064_faturamento_total_por_dia`): impressão digital igual à do ensaio; a soma dos dias fechou com o faturamento bruto em outubro,
+  novembro e dezembro. Painel publicado (`dpl_5PA1cpxCwDZiokJXiPRPoHKFx2ex`).
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
