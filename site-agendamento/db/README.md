@@ -2009,7 +2009,7 @@ Sessão do dono (`D1.`, tabela `ag_dono_sessoes`), equipe não cai ao recarregar
 site (`site_protecao`, `site_max_por_telefone`), `painel_principal` trava a importação de horários de lá, funções do primeiro
 painel fechadas. O dono cria senha nova de um aparelho em que já está dentro, sem a antiga. Painel: aviso sem internet, espera máxima de 45 s, aviso de versão nova e `admin/vercel.json` (cabeçalhos).
 Impressão digital esperada depois: `1935|97ee8a49b28bbd661362508759587ece|38|c2ab1011639da26ec3324e20912861ad`.
-**Ainda não instalada no banco real nem publicada.**
+Instalada no banco real em 30/12/2026 (impressão conferida, nenhum agendamento mudou, teste desfeito) e painel e site publicados no mesmo dia.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
