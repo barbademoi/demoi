@@ -2011,6 +2011,11 @@ painel fechadas. O dono cria senha nova de um aparelho em que já está dentro, 
 Impressão digital esperada depois: `1935|97ee8a49b28bbd661362508759587ece|38|c2ab1011639da26ec3324e20912861ad`.
 Instalada no banco real em 30/12/2026 (impressão conferida, nenhum agendamento mudou, teste desfeito) e painel e site publicados no mesmo dia.
 
+## Painel, sem mudança no banco (30/12/2026)
+- Vaga a mais em turquesa com "Encaixar: avulso ou membro ausente" (`VG_QUEM`).
+- Topo da agenda da equipe: quem atende e tem a permissão "faturamento" vê a própria comissão do dia (`vePropriaCom`, `carregarCom`), e não o valor das
+  comandas. Serviços e produtos pela comissão gravada; clube = comissão do clube no mês × horas de clube do dia ÷ horas do mês (estimativa até o mês fechar).
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está

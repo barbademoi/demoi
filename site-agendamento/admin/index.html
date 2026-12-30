@@ -1937,7 +1937,7 @@ async function carregarDia(){
   AG.wa=(w&&w.ok&&w.itens)||{};
   AG.app={chaves:(ap&&ap.ok&&ap.chaves)||{},usados:(ap&&ap.ok&&ap.usados)||{}};
   (r.agendamentos||[]).forEach(a=>{ if(!a.data) a.data=r.data||data; });
-  AG.dia=r; AG.guarda=Object.assign({},AG.guarda,{[data]:{r,h:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}}); desenharAgenda();
+  AG.dia=r; AG.guarda=Object.assign({},AG.guarda,{[data]:{r,h:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}}); desenharAgenda(); carregarCom(data);
 }
 function agSemNet(h){ let e=$('#agNet'); if(!h){ if(e) e.remove(); return; }
   if(!e){ e=document.createElement('div'); e.id='agNet'; e.className='hint warn'; $('#agCols').before(e); }
@@ -1968,7 +1968,36 @@ function dia3HTML(r){
   return '<div class="dcard an"><svg viewBox="0 0 100 100" aria-hidden="true"><defs>'+cor('gAg','#0050ff','#1a86ff','#b5e0ff')+cor('gOk','#00a544','#12c95c','#c4ffd9')+'</defs>'+anel(43,cheio/100,'gAg')+anel(29,todas?feitas/todas:0,'gOk')+'</svg>'+
       '<div><b class="kb">'+cheio+'%</b><small>agenda cheia</small><b class="kg">'+feitas+' de '+todas+'</b><small>finalizadas</small></div></div>'+
     '<div class="dcard"><span class="k kb">'+ico('cal')+'Próximo cliente</span>'+(prox?'<b>'+prox.inicio+'</b><small>'+esc(prox.cliente_nome)+', com '+esc(bnome(barb(prox.barbeiro_id)))+'</small>':'<b>–</b><small>ninguém marcado</small>')+'</div>'+
-    '<div class="dcard"><span class="k kg">'+ico('cash')+(hoje?'Entrou hoje':'Entrou no dia')+'</span><b>'+brl(rs.faturado)+'</b><small>'+feitas+(feitas===1?' comanda':' comandas')+'</small></div>';
+    (vePropriaCom()?'<div class="dcard" id="dCom">'+comHTML(r.data)+'</div>':
+    '<div class="dcard"><span class="k kg">'+ico('cash')+(hoje?'Entrou hoje':'Entrou no dia')+'</span><b>'+brl(rs.faturado)+'</b><small>'+feitas+(feitas===1?' comanda':' comandas')+'</small></div>');
+}
+// quem é da equipe e atende vê a própria comissão do dia no topo, e não o valor das comandas.
+// Serviços e produtos: a comissão já gravada em cada um. Clube: a comissão do mês dele repartida pelas horas de clube de cada dia
+// (o dinheiro do clube entra pelo vencimento das mensalidades: olhar só um dia daria um valor sem sentido). A soma dos dias dá a do mês.
+function vePropriaCom(){ const eu=(D&&D.eu)||{}; return eu.papel==='equipe'&&!!eu.barbeiro_id&&!!(eu.perms&&eu.perms.faturamento); }
+function comHTML(data){
+  const c=(AG.com||{})[data], top='<span class="k kg">'+ico('cash')+(data===hojeSP()?'Comissão hoje':'Comissão do dia')+'</span>';
+  if(!c) return top+'<b>…</b><small>calculando</small>';
+  if(c.erro) return top+'<b>–</b><small>não deu para calcular agora</small>';
+  return top+'<b>'+brl(c.sp+c.clube)+'</b><small>'+(c.clube>0?'avulso '+brl(c.sp)+'</small><small title="Estimativa: muda até o mês fechar">clube ≈ '+brl(c.clube):'serviços e produtos')+'</small>';
+}
+async function carregarCom(data){
+  if(!vePropriaCom()) return;
+  const eu=D.eu.barbeiro_id, meu=r=>(r.barbeiros||[]).find(b=>b.barbeiro_id===eu)||{}, hoje=hojeSP(), de=data.slice(0,8)+'01';
+  const fimMes=data.slice(0,8)+String(new Date(+data.slice(0,4),+data.slice(5,7),0).getDate()).padStart(2,'0'), ate=fimMes<hoje?fimMes:hoje;
+  let c={sp:0,clube:0};
+  if(data<=hoje){
+    AG.comMes=AG.comMes||{}; const g=AG.comMes[de], velho=!g||Date.now()-g.em>300000;   // a conta do mês é pesada: vale por 5 minutos
+    const [d,m]=await Promise.all([adm('relatorio',{de:data,ate:data}),velho?adm('relatorio',{de,ate}):g.r]);
+    if(!d.ok||!m.ok) c={erro:1};
+    else{
+      if(velho) AG.comMes[de]={r:m,em:Date.now()};
+      const x=meu(d), y=meu(m), hd=+x.horas_clube||0, hm=Math.max(+y.horas_clube||0,hd);
+      c={sp:(+x.comissao_servicos||0)+(+x.comissao_produtos||0),clube:hm>0?Math.round((+y.comissao_clube||0)*hd/hm*100)/100:0};
+    }
+  }
+  AG.com=AG.com||{}; if(c.erro&&AG.com[data]&&!AG.com[data].erro) return;
+  AG.com[data]=c; const el=$('#dCom'); if(el&&AG.data===data) el.innerHTML=comHTML(data);
 }
 function desenharAgenda(){
   const r=AG.dia; if(!r) return;

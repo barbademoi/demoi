@@ -3809,6 +3809,23 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
       if (outros) throw new Error(outros + ' horários de outros profissionais chegaram ao painel');
       await page.screenshot({ path: OUT + 'admin-agenda-equipe.png' });
     });
+    await passo('equipe: no topo da agenda, a comissão dele do dia (avulsos na hora, clube repartido pelas horas do mês), e não o valor das comandas', async () => {
+      const cria = (dia, ini, fim, min, clube) => q(`with a as (insert into ag_agendamentos(barbearia_id, barbeiro_id, data, inicio, fim, duracao_min, cliente_nome, cliente_telefone, cliente_chave, status, origem, is_clube, total)
+          values ($1, $2, $3, $4, $5, $6, 'Comissao Teste', '35999990777', ag_chave('35999990777'), 'concluido', 'painel', $7, case when $7 then 0 else 40 end) returning id)
+        insert into ag_agendamento_servicos(agendamento_id, nome, duracao_min, preco, tipo, is_clube, valor_final, comissao_pct, comissao_valor)
+          select id, case when $7 then 'Cabelo Clube' else 'Corte' end, $6, case when $7 then 0 else 40 end, 'principal', $7, case when $7 then 0 else 40 end, 50, case when $7 then 0 else 20 end from a`, [BARBEARIA, DAVI, dia, ini, fim, min, clube]);
+      await cria('2014-03-05', '09:00', '10:00', 60, true); await cria('2014-03-05', '10:00', '10:30', 30, false); await cria('2014-03-12', '09:00', '12:00', 180, true);
+      await q("insert into ag_clube_receb(barbearia_id, data, valor, assinante_chave, forma_nome) values ($1, '2014-03-20', 200, ag_chave('35999990777'), 'Pix')", [BARBEARIA]);
+      const ver = async d => { await page.evaluate(x => { AG.data = x; carregarDia(); }, d); await page.waitForFunction(x => AG.com && AG.com[x] && AG.dia && AG.dia.data === x && !/calculando/.test(document.querySelector('#dCom').textContent), d);
+        return page.evaluate(x => ({ c: AG.com[x], t: document.querySelector('#dia3').textContent }), d); };
+      const a = await ver('2014-03-05'), b = await ver('2014-03-12'), c = await ver('2014-03-06');
+      await espera(200); await ver('2014-03-05'); await page.screenshot({ path: OUT + 'admin-comissao-equipe.png' });
+      await page.setViewportSize({ width: 390, height: 844 }); await espera(300); await page.screenshot({ path: OUT + 'admin-comissao-equipe-cel.png' }); await page.setViewportSize({ width: 1280, height: 900 });
+      // 200 do clube, só ele atendeu, 50%: 100 no mês, 1h de 4h num dia e 3h de 4h no outro
+      if (a.c.sp !== 20 || a.c.clube !== 25 || b.c.sp !== 0 || b.c.clube !== 75 || c.c.sp !== 0 || c.c.clube !== 0) throw new Error(JSON.stringify([a.c, b.c, c.c]));
+      if (!/Comissão do dia\s*R\$\s*45,00/.test(a.t.replace(/\u00a0/g, ' ')) || /Entrou/.test(a.t)) throw new Error(a.t);
+      await q("delete from ag_clube_receb where data = '2014-03-20'"); await q("delete from ag_agendamentos where cliente_nome = 'Comissao Teste'");
+    });
     await passo('equipe: Davi não abre Configurações nem Clube pelo endereço', async () => {
       for (const r of ['config', 'clube', 'equipe', 'profissionais', 'appcli']){
         await page.goto(HOST + '#' + r); await espera(250);
