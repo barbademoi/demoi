@@ -686,13 +686,9 @@ html.claro .bmtb small.tgrn{color:#137A41}
 .cols.um .colh .cn{flex:1 1 auto}
 .cols.um .colh .cnt{margin-left:0}
 .cols.um .colh .vgadd{margin-left:0}
-.slot.vaga{border-style:solid;border-color:#1D6B61;color:#7FF0DE;background:#0C2B27}
-.slot.vaga b{color:#BFF7EE}
-.slot.vaga.pnl{border-style:dashed;background:#0A1B19}
 .vgcab{display:flex;align-items:center;gap:12px;margin:2px 0 8px}
 .vgcab b{display:block;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 .vgcab span{display:block;font-size:13px;color:var(--txt2);margin-top:1px}
-@media (hover:hover){.slot.vaga:hover{border-style:solid;border-color:var(--teal);background:#0F332E;color:#fff}}
 /* vagas a mais: escolher os horários tocando na agenda */
 .vgbar{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--surf3);border-top:1px solid #1D6B61;box-shadow:0 -18px 34px -20px rgba(0,0,0,.95)}
 @media (min-width:980px){.vgbar{left:var(--menu)}}
@@ -706,8 +702,6 @@ html.claro .bmtb small.tgrn{color:#137A41}
 .vgmode .colb.vgno{opacity:.3;pointer-events:none}
 .vgmode .slot.pass,.vgmode .slot.vaga{pointer-events:none;opacity:.45}
 .slot.fora{border-style:dotted}
-.slot.vsel{border-style:solid;border-color:var(--teal);background:#14796B;color:#fff}
-.slot.vsel b{color:#fff}
 .vgres{margin:10px 0 6px;display:grid;gap:8px}
 .vgr{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:13px;background:#0C2B27;border:1px solid #1D6B61;color:#E6FFFA}
 .vgr .vgt{flex:1;min-width:0}
@@ -1007,13 +1001,7 @@ html.claro .pgef.av{background:#FFF3D6;border-color:#EDC97C;color:#6B4500}
 /* vagas a mais, a receber e crédito */
 html.claro .colh .vgadd{background:#DDF6F2;border-color:#8EDCCF;color:#0B6B5E}
 html.claro .colh .vgadd:hover{background:#C6EFE8;color:#053B33}
-html.claro .slot.vaga{background:#DDF6F2;border-color:#8EDCCF;color:#0B6B5E}
-html.claro .slot.vaga b{color:#0B4F46}
-@media (hover:hover){html.claro .slot.vaga:hover{background:#DDF6F2;color:#053B33}}
 html.claro .vgbar{background:#fff;border-top-color:#8EDCCF;box-shadow:0 -16px 30px -20px rgba(40,20,25,.45)}
-html.claro .slot.vsel,html.claro .slot.vsel b{color:#fff}
-html.claro .slot.vsel{background:#0F8574;border-color:#0B6B5E}
-html.claro .slot.vaga.pnl{background:#ebedf2}
 html.claro .vgr{background:#E4F8F4;border-color:#8EDCCF;color:#0B4F46}
 html.claro .vgr span{color:#0B6B5E}
 html.claro .vginfo{background:#E4F8F4;border-color:#8EDCCF;color:#0B3B35}
@@ -1175,6 +1163,16 @@ html.claro .cols .colb{background:#e3e6ea}
 .slot b{font-weight:600}
 html.claro .slot{border-color:#c3c7cd;background:rgba(255,255,255,.35)}
 @media(hover:hover){.slot:hover,html.claro .slot:hover{border-color:var(--ag2);background:rgba(56,160,255,.14);color:var(--txt)}}
+/* vaga a mais: cor cheia e o recado de para quem é. A escolhida (vsel) já aparece como vai ficar */
+.slot.vaga:not(.drop):not(.drop-span),.slot.vsel:not(.drop):not(.drop-span){border:2px dashed #04433F;background:linear-gradient(112deg,#3FDCD0,#5BE9DE 38%,#A9FAF3 50%,#5BE9DE 62%,#3FDCD0);color:#032B28;box-shadow:0 0 0 1px #5BE9DE,0 6px 16px -8px rgba(63,220,208,.85)}
+.slot.vaga:not(.drop):not(.drop-span) b,.slot.vsel:not(.drop):not(.drop-span) b{color:#032B28;font-weight:700}
+.slot.vaga{padding-top:5px;padding-bottom:5px}
+.slot.vaga .lv{flex:1;min-width:0;line-height:1.25;color:inherit}
+.slot.vaga .lv strong{display:block;font-size:13.5px;font-weight:700}
+.slot.vaga .lv small{display:block;font-size:11.5px;font-weight:600;color:#0A3F3B}
+.slot.vsel .lv{font-size:0;flex:1;min-width:0}
+.slot.vsel .lv::after{content:"Vaga para avulso ou membro ausente";font-size:12.5px;font-weight:600;line-height:1.25;display:block;color:#032B28}
+@media(hover:hover){.slot.vaga:not(.drop):not(.drop-span):hover,.slot.vsel:not(.drop):not(.drop-span):hover{filter:brightness(1.06)}}
 .ev{border-radius:16px;border-color:transparent}
 .ev::before,.ev.conf.site::after{display:none}
 .ev.conf,.ev.concl,.ev.conf.venc{text-shadow:0 1px 1px rgba(0,0,0,.28);
@@ -2025,7 +2023,7 @@ function colunaHTML(b,r){
     const pass=(hoje&&t<agora)||(mk&&r.data<hojeSP()), cx=mk&&!vg&&!pass, on=cx&&!!marc[t];
     if(cx) okSel[t]=1;
     itens.push({m:t,o:2,h:'<div class="slot'+(vg?' vaga'+(vg.v.visivel==='avulso'?'':' pnl'):'')+(fora?' fora':'')+(pass?' pass':'')+(on?' vsel':'')+'" data-livre="'+m2t(t)+'" data-b="'+b.id+'"'+(vg?' data-vga="'+vg.v.id+'"':'')+
-      (cx?' data-vs="1" role="checkbox" tabindex="0" aria-checked="'+on+'"':'')+(vg?' title="Vaga a mais" aria-label="'+m2t(t)+', vaga a mais"':'')+'><b>'+m2t(t)+'</b><span class="lv">'+(fora?'Fora do horário':'Livre')+'</span></div>'});
+      (cx?' data-vs="1" role="checkbox" tabindex="0" aria-checked="'+on+'"':'')+(vg?' title="Vaga a mais: '+VG_QUEM+'" aria-label="'+m2t(t)+', vaga a mais, '+VG_QUEM+'"':'')+'><b>'+m2t(t)+'</b>'+(vg?'<span class="lv"><strong>Encaixar</strong><small>'+VG_QUEM[0].toUpperCase()+VG_QUEM.slice(1)+'</small></span>':'<span class="lv">'+(fora?'Fora do horário':'Livre')+'</span>')+'</div>'});
   };
   const dentroTrab=t=>ints.some(([a,z])=>a<=t&&t<z);
   // grade do horário de trabalho (a vaga dentro dele só marca o horário como "vaga a mais")
@@ -2120,7 +2118,7 @@ function acaoLivre(bid,hora,vg){
   else if(pode('bloquear')) acaoBloquear(bid,hora,vg);
 }
 function vgInfoHTML(vg){
-  return '<div class="vginfo">'+ico('plus')+'<div><b>Vaga a mais '+vg.inicio+' – '+vg.fim+'</b><span>'+(vg.visivel==='avulso'?'No site, só para avulsos.':'Vaga antiga: só no painel.')+(vg.obs?' '+esc(vg.obs):'')+'</span></div><button type="button" class="btn sec xs" id="aVg">Ver vaga</button></div>';
+  return '<div class="vginfo">'+ico('plus')+'<div><b>Vaga a mais '+vg.inicio+' – '+vg.fim+'</b><span>'+'Para '+VG_QUEM+'. '+(vg.visivel==='avulso'?'No site, só para avulsos.':'Vaga antiga: só no painel.')+(vg.obs?' '+esc(vg.obs):'')+'</span></div><button type="button" class="btn sec xs" id="aVg">Ver vaga</button></div>';
 }
 // topo do agendamento aberto por um horário livre: a vaga (se for) e o caminho para bloquear
 function slotTopo(sl){
@@ -2189,7 +2187,8 @@ function abrirBloqueio(x){
 /* ---------- vagas a mais ---------- */
 // Horário extra do profissional (antes de abrir, no almoço, depois do fechamento ou reservado no meio do dia).
 // Aparece no site só para clientes avulsos e novos. (Vagas antigas "só no painel" continuam assim até alguém editar.)
-const VG_SITE='Aparece no site só para clientes avulsos e novos. Assinantes do clube não veem esse horário.';
+const VG_QUEM='avulso ou membro ausente';   // para quem é a vaga a mais (aparece na agenda e nas janelas)
+const VG_SITE='Para encaixar avulso ou membro ausente. No site, aparece só para clientes avulsos e novos; o membro ausente é marcado aqui pelo painel.';
 function repetirHTML(pre,data){
   const dw=dowOf(data);
   return '<label class="lbl" for="'+pre+'Rep">Repetir</label><select class="inp" id="'+pre+'Rep"><option value="0">Não repetir (só '+ddmm(data)+')</option>'+
@@ -2287,8 +2286,8 @@ async function clubeNaVaga(d){
   if(D.config&&D.config.clube_vaga_perguntar===false) return true;
   const r=await adm('clube_vaga_ver',d); if(!r.ok||!r.perguntar) return true;
   const vs=r.vagas||[], v=vs[0]||{};
-  return confirmar('Esta é uma <b>vaga a mais</b>, aberta para clientes avulsos ('+ddmm(v.data)+', '+v.inicio+' – '+v.fim+(vs.length>1?', e mais '+(vs.length-1)+' da repetição':'')+').<br><br>Marcar um atendimento do <b>clube</b> nela mesmo assim? A comanda fica sinalizada.',
-    [{v:true,t:'Marcar clube na vaga'},{v:false,t:'Voltar',c:'sec'}],'Clube na vaga a mais');
+  return confirmar('Esta é uma <b>vaga a mais</b>, para encaixar <b>avulso ou membro ausente</b> ('+ddmm(v.data)+', '+v.inicio+' – '+v.fim+(vs.length>1?', e mais '+(vs.length-1)+' da repetição':'')+').<br><br>Este cliente é do <b>clube</b>. É um membro ausente que você quer encaixar? A comanda fica sinalizada.',
+    [{v:true,t:'Sim, marcar na vaga'},{v:false,t:'Voltar',c:'sec'}],'Clube na vaga a mais');
 }
 
 /* ---------- vagas a mais: escolher os horários tocando na agenda ---------- */
@@ -2301,7 +2300,7 @@ function vgEntrar(bid){
 }
 function vgSair(){ VG.on=false; VG.sel={}; if(rotaAtual==='agenda'){ agFabs(); desenharAgenda(); } }
 function vgTopoHTML(){
-  return '<div class="vginfo" id="vgTopo">'+ico('plus')+'<div><b>Escolha as vagas a mais</b><span>Toque nos horários: os escolhidos mudam de cor.</span></div><button type="button" class="btn sec xs" id="vgDig">Digitar horário</button></div>';
+  return '<div class="vginfo" id="vgTopo">'+ico('plus')+'<div><b>Escolha as vagas a mais</b><span>Toque nos horários para encaixar avulso ou membro ausente.</span></div><button type="button" class="btn sec xs" id="vgDig">Digitar horário</button></div>';
 }
 function vgLigar(){
   $$('#agCols [data-vs]').forEach(el=>{ el.onclick=()=>vgToque(el); el.onkeydown=e=>{ if(e.key===' '||e.key==='Enter'){ e.preventDefault(); vgToque(el); } }; });
@@ -7518,7 +7517,7 @@ VIEWS.config=function(){
       '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gUm"'+(c.clube_um_servico!==false?' checked':'')+'> Assinante marca só um serviço do clube por horário</label>'+
       '<div class="hint">No plano Cabelo + Barba, ele escolhe Cabelo, Barba ou Cabelo + Barba, nunca dois juntos, para não tomar tempo a mais na agenda. Os adicionais podem ir junto. No site é sempre assim; esta opção vale para o painel.</div>'+
       '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gCv"'+(c.clube_vaga_perguntar!==false?' checked':'')+'> Perguntar antes de marcar clube em vaga a mais</label>'+
-      '<div class="hint">A vaga a mais é para clientes avulsos. Ligado, o painel pergunta antes de colocar um atendimento do clube nela. A comanda fica sinalizada nos dois casos.</div>'+
+      '<div class="hint">A vaga a mais é para avulso ou membro ausente. Ligado, o painel pergunta antes de colocar um atendimento do clube nela. A comanda fica sinalizada nos dois casos.</div>'+
       '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gEx"'+(c.clube_encerrar_exclui!==false?' checked':'')+'> Ao encerrar um plano, tirar o contrato da lista</label>'+
       '<div class="hint">O contrato encerrado sai de Contratos e, se o cliente voltar, você cadastra um contrato novo. O que ele já pagou continua nos recebimentos e nos relatórios. Desligado, o contrato fica na lista como Encerrado e dá para reativar.</div>'+
       '<label class="lbl">Valor do clube de cada mês</label><div class="seg" id="gVp"><button type="button" data-v="vencimento" class="'+(c.clube_valor_por!=='pagamento'?'on':'')+'">Pelo vencimento</button><button type="button" data-v="pagamento" class="'+(c.clube_valor_por==='pagamento'?'on':'')+'">Pelo dia do pagamento</button></div>'+

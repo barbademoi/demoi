@@ -2536,13 +2536,13 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const v = await q("select to_char(inicio,'HH24:MI') i, to_char(fim,'HH24:MI') f, visivel from ag_vagas where barbeiro_id=$1 and data=$2", [DAVI, DIA2]);
         if (v.length !== 1 || v[0].i !== '19:00' || v[0].f !== '20:00' || v[0].visivel !== 'avulso') throw new Error(JSON.stringify(v));
         await page.waitForSelector('#agCols .slot.vaga');
-        const t = await page.textContent('#agCols .slot.vaga'); if (t !== '19:00Livre') throw new Error('a vaga deveria só mudar de cor: ' + t);
+        const t = await page.textContent('#agCols .slot.vaga'); if (t !== '19:00EncaixarAvulso ou membro ausente') throw new Error('a vaga não diz para quem é: ' + t);
         if (await page.$('#agCols .vgh')) throw new Error('a faixa da vaga continuou');
         for (const h of ['19:00', '19:15', '19:30', '19:45']) if (!(await page.$(`.slot.vaga[data-b="${DAVI}"][data-livre="${h}"]`))) throw new Error('sem a vaga das ' + h);
         if (await page.$(`.slot[data-b="${DAVI}"][data-livre="20:00"]`)) throw new Error('passou do fim da vaga');
         const site = await m.rpc('ag_horarios_site', { p_barbearia: BARBEARIA, p_barbeiro: DAVI, p_data: DIA2, p_duracao: 15, p_avulso: true });
         if (!(site || []).some(h => String(h).startsWith('19:'))) throw new Error('o avulso não vê a vaga no site');
-        await espera(200); await page.screenshot({ path: OUT + 'admin-vaga.png' });
+        await page.$eval('#agCols .slot.vaga', e => e.scrollIntoView({ block: 'center' })); await espera(200); await page.screenshot({ path: OUT + 'admin-vaga.png' });
       });
       await passo('vagas a mais: tocar nela dá agendar, editar e excluir; vaga antiga do painel vai para o site ao salvar', async () => {
         await page.click(`.slot.vaga[data-b="${DAVI}"][data-livre="19:00"]`); await page.waitForSelector('.ov #vgAg');
