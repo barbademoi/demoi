@@ -1995,7 +1995,7 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
   laranja, clube violeta, casa verde, comissões rosa, taxas amarelo. As tabelas continuam embaixo, em "Tabela completa". `dias` = série por dia.
 - Testes: `teste_relatorio_completo.sql` (contas à mão) e `admin_relatorio_completo.test.js`.
 - Instalada em 30/12/2026 (`ag_063_relatorio_completo`): impressão digital igual à do ensaio, nenhum agendamento alterado; total, dias e
-  profissionais iguais ao relatório nos 3 últimos meses. Painel publicado (`dpl_Fxes8yTJzm8JzQSfZHi8ACSeYFAh`).
+  profissionais iguais ao relatório nos 3 últimos meses. Painel publicado (`dpl_78TzcvtFhXLQUTVYejh9GMQMFn7R`).
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
