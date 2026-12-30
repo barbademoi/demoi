@@ -71,8 +71,11 @@ const aba = async (n) => { await page.click(`#rmA [data-a="${n}"]`); await page.
   await passo('Gráficos: anéis, colunas por dia e linha comparando; tocar mostra o valor', async () => {
     await aba('resumo'); exige((await page.$$('#rC > .gduo .ganel')).length === 2 && (await page.$$('#rmC .gdst .gds')).length === 4, 'anéis ou destaques');
     const c = await page.$$('.rmp[data-p="resumo"] .gcl'); exige(c.length === sql.dias.length, 'colunas ' + c.length + ' x ' + sql.dias.length);
-    const i = sql.dias.findIndex((d) => +d.s > 0); await c[i].click(); exige((await page.$eval('.rmp[data-p="resumo"] .gsel', (e) => e.closest('.gx').querySelector('.gz').textContent)).replace(/\s/g, ' ').includes(brl(+sql.dias[i].s + +sql.dias[i].p)), 'valor do dia');
+    const i = sql.dias.findIndex((d) => +d.s > 0); await c[i].click(); exige((await page.$eval('.rmp[data-p="resumo"] .gsel', (e) => e.closest('.gx').querySelector('.gz').textContent)).replace(/\s/g, ' ').includes(brl(+sql.dias[i].s + +sql.dias[i].p + +sql.dias[i].v)), 'valor do dia');
     exige(await page.$('.rmp[data-p="resumo"] .gl2'), 'linha do período anterior');
+    const tt = (await page.textContent('.rmp[data-p="resumo"] .gtt')).replace(/\s/g, ' '); exige(tt.includes(brl(sql.geral.bruto)) && tt.includes(brl(sql.anterior.geral.bruto)), 'total do período: ' + tt);
+    const ult = page.locator('.rmp[data-p="resumo"] .ght').nth(sql.dias.length - 1); await ult.click({ position: { x: 1, y: 20 } });
+    exige((await page.$eval('.rmp[data-p="resumo"] .ght.gsel', (e) => e.closest('.gx').querySelector('.gz').textContent)).replace(/\s/g, ' ').includes(brl(sql.geral.bruto)), 'a linha não termina no faturamento bruto');
   });
   await passo('Planilha leva a análise', async () => {
     const [d] = await Promise.all([page.waitForEvent('download'), page.click('#rCsv')]); const c = require('fs').readFileSync(await d.path(), 'utf8');

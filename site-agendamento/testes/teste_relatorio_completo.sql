@@ -74,8 +74,11 @@ select chk('063 faltas e desmarcados: vaga reaproveitada não é perda e o que a
 select chk('063 mapa: terça às 9h cheia (60 de 60), às 14h metade, às 18h bloqueada não aparece',
   (select jsonb_agg(e->'pct' order by e->>'hora') from zr, jsonb_array_elements(r->'mapa') e where e->>'dow' = '2' and (e->>'hora')::int in (9, 14)) = '[50, 100]'
   and not exists(select 1 from zr, jsonb_array_elements(r->'mapa') e where e->>'dow' = '2' and e->>'hora' = '18'), (select r->'mapa' from zr));
-select chk('063 dia a dia: soma o mesmo que o relatório e tem os dias vazios', (select jsonb_array_length(r->'dias') = 4 and r->'dias'->1 = '{"d":"2015-04-08","s":100,"p":30,"n":2,"c":0}'
+select chk('063 dia a dia: soma o mesmo que o relatório e tem os dias vazios', (select jsonb_array_length(r->'dias') = 4 and r->'dias'->1 = '{"d":"2015-04-08","s":100,"p":30,"v":25.00,"n":2,"c":0}'
   and r->'dias'->0->>'s' = '100.00' and r->'dias'->0->>'c' = '1' and (r->'dias'->3->>'n')::int = 0 from zr), (select r->'dias' from zr));
+select chk('064 dia a dia com o clube: a soma dos dias é o faturamento bruto', (select sum((e->>'s')::numeric + (e->>'p')::numeric + (e->>'v')::numeric) = 330 from zr, jsonb_array_elements(r->'dias') e));
+select chk('064 clube no dia do recebimento, sem sobrar centavo', (select ag_rel_dias(zrb(), '2015-04-07', '2015-04-10', 100) #>> '{1,v}') = '25.00'
+  and (select sum((e->>'v')::numeric) from jsonb_array_elements(ag_rel_dias(zrb(), '2015-04-07', '2015-04-09', 100)) e) = 100);
 select chk('063 comparação: mês inteiro com mês inteiro, mês pela metade com os mesmos dias, semana com a semana antes',
   (select ag_x_relatorio_mais(zrb(), '{"de":"2015-04-01","ate":"2015-04-30"}')->'anterior'->>'ate') = '2015-03-31'
   and (select ag_x_relatorio_mais(zrb(), '{"de":"2015-04-01","ate":"2015-04-10"}')->'anterior'->>'ate') = '2015-03-10'
@@ -85,6 +88,8 @@ select chk('063 período ao contrário ou grande demais', ag_x_relatorio_mais(zr
 
 -- melhores do período e sumidos (contados a partir de hoje)
 insert into ag_clube_receb(barbearia_id, data, valor, assinante_chave, forma_nome) values (zrb(), '2015-04-08', 120, ag_chave('35999630009'), 'Pix');
+select chk('064 clube entra inteiro no dia em que foi recebido', (select jsonb_agg((e->>'v')::numeric) from jsonb_array_elements(ag_x_relatorio_mais(zrb(), '{"de":"2015-04-07","ate":"2015-04-10"}')->'dias') e) = '[0, 120.00, 0, 0]',
+  ag_x_relatorio_mais(zrb(), '{"de":"2015-04-07","ate":"2015-04-10"}')->'dias');
 create temp table zc as select ag_x_relatorio_clientes(zrb(), '{"de":"2015-04-07","ate":"2015-04-10"}') r;
 select chk('063 melhores clientes: mensalidade soma e a ordem é pelo gasto',
   (select r->'melhores'->0->>'gasto' = '120.00' and (r->'melhores'->0->>'mensalidades')::numeric = 120 and r->'melhores'->1->>'nome' = 'Ana Rel' and (r->'melhores'->1->>'gasto')::numeric = 100

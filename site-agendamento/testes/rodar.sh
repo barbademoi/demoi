@@ -75,7 +75,7 @@ BANCO="
   ../db/059_acoes_em_lista.sql teste_lista_acoes.sql
   ../db/060_clube_em_vaga_a_mais.sql teste_clube_vaga.sql
   ../db/061_igual_nos_horarios_futuros.sql teste_igual_futuros.sql
-  ../db/063_relatorio_completo.sql teste_relatorio_completo.sql
+  ../db/063_relatorio_completo.sql ../db/064_faturamento_total_por_dia.sql teste_relatorio_completo.sql
 "
 # nome | título | comando (roda com um banco só dele em PGDATABASE)
 BATERIAS="

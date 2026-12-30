@@ -1997,6 +1997,11 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 - Instalada em 30/12/2026 (`ag_063_relatorio_completo`): impressão digital igual à do ensaio, nenhum agendamento alterado; total, dias e
   profissionais iguais ao relatório nos 3 últimos meses. Painel publicado (`dpl_78TzcvtFhXLQUTVYejh9GMQMFn7R`).
 
+## 064: faturamento total por dia no relatório
+- `ag_rel_dias` ganhou o valor do clube no período e devolve `v` (clube do dia). Serviços + produtos + clube de todos os dias = faturamento bruto, sem sobrar centavo.
+- O clube entra no dia do vencimento ou do pagamento, como no relatório. Mês fechado do Agenda Serviço só traz o total: é repartido pelas horas de clube de cada dia.
+- Painel: gráficos por dia com o clube e o total escrito em cima; ticket médio geral (todos os clientes) na frente do de avulsos.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está
