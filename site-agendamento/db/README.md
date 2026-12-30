@@ -1991,7 +1991,11 @@ antigas consultam as listas só no fim, então **o que já existia continua igua
 - **Faltas:** meses importados ficam fora (só trazem o que foi feito); o que a barbearia tirou não conta; vaga reaproveitada não é perda.
 - **Comparação:** mesmos dias do mês passado, mês inteiro com mês inteiro, ou os dias logo antes. Sem dados antes, fica em branco.
 - **Previsão:** finalizado + marcado + média do mesmo dia da semana (4 semanas) + clube (o maior entre este mês e o passado).
+- **Gráficos** (painel, bloco "gráficos dos relatórios"): `gAnel`, `gBarras`, `gCols`, `gAcum`, `gAneis`, `gDiv`. Cor fixa por assunto: serviços azul, produtos
+  laranja, clube violeta, casa verde, comissões rosa, taxas amarelo. As tabelas continuam embaixo, em "Tabela completa". `dias` = série por dia.
 - Testes: `teste_relatorio_completo.sql` (contas à mão) e `admin_relatorio_completo.test.js`.
+- Instalada em 30/12/2026 (`ag_063_relatorio_completo`): impressão digital igual à do ensaio, nenhum agendamento alterado; total, dias e
+  profissionais iguais ao relatório nos 3 últimos meses. Painel publicado (`dpl_Fxes8yTJzm8JzQSfZHi8ACSeYFAh`).
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›

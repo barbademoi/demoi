@@ -89,6 +89,9 @@ const aba = async (n) => { await page.click(`#rmA [data-a="${n}"]`); await page.
       for (const a of ['resumo', 'barbeiros', 'clientes', 'agenda']) { await aba(a); if (a === 'clientes') await page.waitForSelector('#rmSum .rmli');
         const w = await page.evaluate(() => document.documentElement.scrollWidth); exige(w <= 391, a + ' largura ' + w); await page.waitForTimeout(150);
         await (await page.$('#rmC')).screenshot({ path: `${OUT}rc-${a}-${t}.png` }); } }
+    // a página inteira no celular, para olhar os gráficos juntos (sem as barras fixas por cima)
+    await page.addStyleTag({ content: 'header.top,#tabs,.toast,#toast{display:none!important}' });
+    await aba('resumo'); await (await page.$('#rC')).screenshot({ path: `${OUT}rc-tudo-claro.png` });
     await page.setViewportSize({ width: 1280, height: 900 }); for (const a of ['resumo', 'barbeiros']) { await aba(a); await (await page.$('#rmC')).screenshot({ path: `${OUT}rc-pc-${a}.png` }); }
     await (await page.$('#rC')).screenshot({ path: `${OUT}rc-pc-tudo.png` });
   });
