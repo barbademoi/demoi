@@ -54,7 +54,8 @@ const aba = async (n) => { await page.click(`#rmA [data-a="${n}"]`); await page.
     exige(t.includes(String(sql.geral.ocup_pct).replace('.', ',') + '%'), 'ocupação'); exige(/[▲▼=]/.test(t), 'sem comparação'); exige(/Clube x avulso/.test(t), 'sem clube x avulso');
   });
   await passo('Barbeiros: todos lado a lado, ordena ao tocar no título', async () => {
-    await aba('barbeiros'); await page.click('#rmB [data-o="ocup_pct"]');
+    await aba('barbeiros'); await page.click('#rmO [data-r="ticket_atend"]'); exige((await page.$$('.rmp[data-p="barbeiros"] .gb')).length === sql.barbeiros.length, 'barras do ranking');
+    await page.click('#rmTb summary'); await page.click('#rmB [data-o="ocup_pct"]');
     const L = await page.$$eval('#rmB tr:not(.tot) td:first-child', (e) => e.map((x) => x.textContent.replace(/^\d+º\s*/, '').trim()));
     const e = sql.barbeiros.slice().sort((a, b) => b.ocup_pct - a.ocup_pct);
     exige(L.length === e.length && L[0] === e[0].nome, 'ordem ' + L + ' x ' + e.map((x) => x.nome)); exige((await texto('#rmB .tot')).includes(brl(sql.geral.bruto)), 'total');
@@ -66,6 +67,12 @@ const aba = async (n) => { await page.click(`#rmA [data-a="${n}"]`); await page.
   });
   await passo('Agenda: faltas e mapa de horários', async () => {
     await aba('agenda'); exige((await page.$$('#rmM td[data-z]')).length === sql.mapa.length, 'quadros'); await page.click('#rmM td[data-z]'); exige(/% ocupado, .*livre/.test(await texto('#rmZ')), 'detalhe');
+  });
+  await passo('Gráficos: anéis, colunas por dia e linha comparando; tocar mostra o valor', async () => {
+    await aba('resumo'); exige((await page.$$('#rC > .gduo .ganel')).length === 2 && (await page.$$('#rmC .gdst .gds')).length === 4, 'anéis ou destaques');
+    const c = await page.$$('.rmp[data-p="resumo"] .gcl'); exige(c.length === sql.dias.length, 'colunas ' + c.length + ' x ' + sql.dias.length);
+    const i = sql.dias.findIndex((d) => +d.s > 0); await c[i].click(); exige((await page.$eval('.rmp[data-p="resumo"] .gsel', (e) => e.closest('.gx').querySelector('.gz').textContent)).replace(/\s/g, ' ').includes(brl(+sql.dias[i].s + +sql.dias[i].p)), 'valor do dia');
+    exige(await page.$('.rmp[data-p="resumo"] .gl2'), 'linha do período anterior');
   });
   await passo('Planilha leva a análise', async () => {
     const [d] = await Promise.all([page.waitForEvent('download'), page.click('#rCsv')]); const c = require('fs').readFileSync(await d.path(), 'utf8');
@@ -83,6 +90,7 @@ const aba = async (n) => { await page.click(`#rmA [data-a="${n}"]`); await page.
         const w = await page.evaluate(() => document.documentElement.scrollWidth); exige(w <= 391, a + ' largura ' + w); await page.waitForTimeout(150);
         await (await page.$('#rmC')).screenshot({ path: `${OUT}rc-${a}-${t}.png` }); } }
     await page.setViewportSize({ width: 1280, height: 900 }); for (const a of ['resumo', 'barbeiros']) { await aba(a); await (await page.$('#rmC')).screenshot({ path: `${OUT}rc-pc-${a}.png` }); }
+    await (await page.$('#rC')).screenshot({ path: `${OUT}rc-pc-tudo.png` });
   });
   for (const r of R) console.log((r[0] === 'ok' ? '  ok ' : 'FALHA ') + r.slice(1).join(' → '));
   if (erros.length) console.log('FALHA erros no navegador: ' + erros.slice(0, 4).join(' | '));

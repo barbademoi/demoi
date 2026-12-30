@@ -1210,12 +1210,12 @@ html.claro .ov{background:rgba(24,27,33,.45)}
   #cbTip .r{color:#c8cbd0}
 
 /* 063: análise do período no Relatório */
-#rmC{overflow:hidden}#rmA{margin:4px 0 8px;display:flex;flex-wrap:nowrap}#rmA button{flex:1;padding-left:4px;padding-right:4px;min-width:0}@media(min-width:700px){#rmA{max-width:460px}}
+#rmC{overflow:hidden}.rmp{margin-top:12px}#rmA{margin:4px 0 8px;display:flex;flex-wrap:nowrap}#rmA button{flex:1;padding-left:4px;padding-right:4px;min-width:0}@media(min-width:700px){#rmA{max-width:460px}}
 #rmCA :is(th,td){padding-left:5px;padding-right:5px}.rmt table.tb th{white-space:normal;min-width:84px;vertical-align:bottom;line-height:1.25}.rmt table.tb th:first-child{min-width:0}.rmp .cfgsub{margin:18px 0 8px}
 .rmv{display:block;font-size:12px;font-weight:600;color:var(--txt2);margin-top:3px;white-space:nowrap}
 .rmv.bom{color:#4ade80}.rmv.ruim{color:#ff8a80}html.claro .rmv.bom{color:#00662d}html.claro .rmv.ruim{color:#a80d17}
 .rmbar{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;margin:4px 0 8px}
-.rmbar .cl,.rmq.cl{background:var(--ag2)}.rmbar .av2,.rmq.av2{background:#8d939c}html.claro :is(.rmbar .cl,.rmq.cl){background:var(--ag)}html.claro :is(.rmbar .av2,.rmq.av2){background:#6b7078}
+.rmbar .cl,.rmq.cl{background:var(--gclube)}.rmbar .av2,.rmq.av2{background:var(--gserv)}
 .rmq{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
 .rmt td:first-child,.rmt th:first-child{position:sticky;left:0;z-index:1;background:#303237;box-shadow:1px 0 0 var(--linha2)}html.claro :is(.rmt td:first-child,.rmt th:first-child){background:#dadde1}
 .rmt th button{all:unset;cursor:pointer;padding:8px 2px;font-weight:600;color:var(--txt2)}.rmt th button.on{color:var(--txt);font-weight:700}.rmt th button:focus-visible{outline:3px solid var(--ag2)}
@@ -1224,7 +1224,38 @@ html.claro .ov{background:rgba(24,27,33,.45)}
 .rmm td{height:34px;min-width:36px;text-align:center;font-size:12.5px;font-weight:600;border-radius:6px;cursor:pointer;color:var(--txt);background:color-mix(in srgb,#0a5fe0 var(--f),#3a3d43)}
 .rmm td.fo{color:#fff}.rmm td.vz{background:none;cursor:default}html.claro .rmm td{background:color-mix(in srgb,#0a55d6 var(--f),#eef0f3)}html.claro .rmm td.fo{color:var(--txt)}html.claro .rmm td.fo2{color:#fff}
 .rml{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--txt2);margin:8px 0}.rml i{width:110px;height:9px;border-radius:5px;background:linear-gradient(90deg,#3a3d43,#0a5fe0)}html.claro .rml i{background:linear-gradient(90deg,#eef0f3,#0a55d6)}
-.rmli{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--linha)}.rmli>div{min-width:0}.rmli b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rmli small{color:var(--txt2);font-size:12.5px}.rmli .btn,.rmli>span{flex:none}.rmn{font-weight:700}
+.rmli{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--linha)}.rmli>div{min-width:0;flex:1}.rmli b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rmli small{color:var(--txt2);font-size:12.5px}.rmli .btn,.rmli>span{flex:none}.rmn{font-weight:700}
+
+/* 063: gráficos dos relatórios */
+:root{--gserv:#3b8eff;--gprod:#ea6a1f;--gclube:#a583ff;--gcasa:#1fbf63;--gcom:#e8518f;--gtax:#d9a014;--gcanc:#f0555a;--gant:#8d939c;--gfu:rgba(255,255,255,.1)}
+html.claro{--gserv:#1f6fe5;--gprod:#e8590c;--gclube:#7c3aed;--gcasa:#008a3a;--gcom:#cf2f73;--gtax:#b07800;--gcanc:#d3202c;--gant:#7b818a;--gfu:rgba(40,46,56,.13)}
+.g-serv{--k:var(--gserv)}.g-prod{--k:var(--gprod)}.g-clube{--k:var(--gclube)}.g-casa{--k:var(--gcasa)}.g-com{--k:var(--gcom)}.g-tax{--k:var(--gtax)}.g-canc{--k:var(--gcanc)}.g-ant{--k:var(--gant)}
+.gduo{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-bottom:12px}.gduo .card{margin:0}.gduo:empty{display:none}.kpi.dest .rmv{color:#fff}
+.ganc{display:flex;align-items:center;gap:18px}.gansv{position:relative;flex:none;width:132px}.gansv svg{display:block;width:100%}.gansv circle{fill:none;stroke-width:13;stroke:var(--k)}.gansv circle.gf{stroke:var(--gfu)}.gansv circle.rd{stroke-linecap:round}
+.gansv>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15}.gansv b{font-size:15.5px;font-weight:700;letter-spacing:-.03em}.gansv small{font-size:11.5px;color:var(--txt2)}
+.ganl{flex:1;min-width:0;display:grid;gap:9px}.ganl>div{display:grid;grid-template-columns:12px 1fr auto;column-gap:8px;align-items:center;font-size:14px}.ganl i,.gleg i,.gdl i{width:10px;height:10px;border-radius:3px;background:var(--k);display:inline-block}.ganl small{grid-column:2/4;color:var(--txt2);font-size:12.5px}
+.gleg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--txt2);margin:2px 0 10px}.gleg i{margin-right:6px}
+.gb{padding:7px 0;border-radius:8px}.gbn{display:flex;align-items:baseline;gap:8px;font-size:14px;margin-bottom:5px}.gbn span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gbn .rmv{margin:0;min-width:52px;text-align:right}.gbn>b{font-variant-numeric:tabular-nums}
+.grk{display:inline-block;min-width:22px;color:var(--txt2);font-weight:600}
+.gbt{height:14px;border-radius:5px;background:var(--gfu);display:flex;gap:2px;overflow:hidden}.gbt i,.gdiv i{display:block;background:linear-gradient(180deg,rgba(255,255,255,.34),transparent 50%),var(--k)}.gbt i:last-child{border-radius:0 5px 5px 0}.rmli .gbt{height:6px;margin-top:6px;border-radius:3px}
+.gz{min-height:20px;font-size:13px;font-weight:600;color:var(--txt);margin-top:6px}
+.gco{display:grid;grid-template-columns:auto 1fr;gap:8px;height:190px}.gey{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--txt2);text-align:right;margin:-6px 0 14px;white-space:nowrap}
+.gpl{position:relative;display:flex;gap:2px;min-width:0;padding-bottom:20px}.gpl>u{position:absolute;left:0;right:0;height:1px;background:var(--gfu)}.gpl>u:nth-child(1){top:0}.gpl>u:nth-child(2){top:calc((100% - 20px)/2)}.gpl>u:nth-child(3){bottom:20px;background:var(--linha2)}
+.gcl{flex:1;min-width:0;position:relative;cursor:pointer}.gcl>div{height:100%;max-width:24px;margin:0 auto;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}.gco.lg .gcl>div{max-width:46px}
+.gcl i{display:block;flex:none;background:linear-gradient(90deg,rgba(255,255,255,.3),transparent 60%),var(--k)}.gcl i:first-child{border-radius:4px 4px 0 0}.gcl em{position:absolute;left:50%;transform:translateX(-50%);bottom:-19px;font-style:normal;font-size:11px;color:var(--txt2);white-space:nowrap}
+.gx:has(.gsel) .gcl:not(.gsel) i{opacity:.5}
+.gln{display:block}.gln svg{position:absolute;inset:0 0 20px;width:100%;height:calc(100% - 20px);overflow:visible}.gln path{fill:none;vector-effect:non-scaling-stroke;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.gl1{stroke:var(--gserv)}.gl2{stroke:var(--gant)}.gln .gar{fill:var(--gserv);opacity:.13;stroke:none}
+.gln{--h:calc(100% - 20px)}.gln::after{content:none}.gln s{position:absolute;width:11px;height:11px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--k);box-shadow:0 0 0 2px var(--surf)}
+.ght{position:absolute;inset:0 0 20px;display:flex}.ght>div{flex:1;cursor:pointer}.ght>.gsel{background:linear-gradient(90deg,transparent calc(50% - 1px),var(--txt2) calc(50% - 1px),var(--txt2) calc(50% + 1px),transparent calc(50% + 1px))}
+.gans{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:14px 8px;margin:6px 0 4px}.gan1{text-align:center;font-size:13px;font-weight:600}.gan1 .gansv{width:76px;margin:0 auto 5px}.gan1 .gansv b{font-size:16px}
+.gdiv{display:flex;gap:2px;height:20px;border-radius:7px;overflow:hidden}.gdl{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px 16px;margin:12px 0 4px;font-size:13.5px}.gdl>div{display:flex;align-items:center;gap:7px}.gdl span{flex:1;color:var(--txt2)}
+.gdst{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 4px}.gds{display:flex;gap:11px;align-items:center;padding:12px;border-radius:18px;min-width:0;background:linear-gradient(120deg,color-mix(in srgb,var(--k) 34%,transparent),color-mix(in srgb,var(--k) 9%,transparent));box-shadow:var(--bri)}
+.gds>i{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.35),transparent 55%),var(--k)}.gds svg.i{width:20px;height:20px}.gds div{min-width:0}.gds small,.gds span{display:block;font-size:12px;color:var(--txt2);line-height:1.3}.gds b{display:block;font-size:16px;letter-spacing:-.02em;overflow-wrap:anywhere}.gds b::first-letter{text-transform:uppercase}
+@media(max-width:520px){.gdst{grid-template-columns:1fr 1fr}.gds{flex-direction:column;align-items:flex-start;gap:8px}.gansv{width:118px}.gan1 .gansv{width:76px}}
+.gmin{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px}.gmin>div>b{font-size:14px}.gmc{display:flex;gap:4px;height:70px;margin-top:6px;border-bottom:1px solid var(--linha2)}.gmc>div{flex:1;display:flex;align-items:flex-end;cursor:pointer}.gmc i{display:block;width:100%;max-width:24px;margin:0 auto;border-radius:4px 4px 0 0;background:linear-gradient(90deg,rgba(255,255,255,.3),transparent 60%),var(--k)}
+.rtb{margin-top:10px}.rtb>summary{cursor:pointer;font-size:14px;font-weight:600;padding:8px 0;color:var(--txt2)}.rtb[open]>summary{color:var(--txt)}
+.rmtot{display:flex;justify-content:space-between;font-weight:700;padding:10px 0 2px;border-top:1px solid var(--linha2);margin-top:6px}
+#rmO{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px 8px}#rmO .pill{flex:none}
 </style>
 </head>
 <body>
@@ -4402,24 +4433,28 @@ VIEWS.relatorio=async function(){
     '<div class="kpi"><div class="k">Serviços avulsos</div><div class="v">'+brl(r.servicos)+'</div></div><div class="kpi"><div class="k">Produtos</div><div class="v">'+brl(r.produtos)+'</div></div>'+
     '<div class="kpi"><div class="k">Clube</div><div class="v">'+brl(c.usado)+'</div><div class="s">'+(cv!=null?'valor digitado':Number(c.agenda_servico)>0?'inclui '+brl(c.agenda_servico)+' do Agenda Serviço':Number(c.coberto)>0?'sem os '+brl(c.coberto)+' já contados no Agenda Serviço':r.clube_valor_por==='vencimento'?'mensalidades com vencimento no período':'lançado em Clube › Recebimentos')+'</div></div>'+
     '<div class="kpi"><div class="k">Comissões</div><div class="v">'+brl(r.comissoes)+'</div></div><div class="kpi"><div class="k">Taxas</div><div class="v">'+brl(r.taxas)+'</div>'+(Number(r.taxas_clube)>0?'<div class="s">comandas '+brl(r.taxas_comandas)+' · clube '+brl(r.taxas_clube)+'</div>':'')+'</div>'+
-    '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div>'+(Number(r.taxas)>0?'<div class="s" id="rAntes">antes das taxas: '+brl(Number(r.bruto)-Number(r.comissoes))+(souDono()&&(+c.leituras>0||Number(c.agenda_servico)>0)?' (é o que o Agenda Serviço mostra)':'')+'</div>':'')+'</div></div><div id="rMais"></div><div id="rCf"></div>';
+    '<div class="kpi dest"><div class="k">Fica pra casa</div><div class="v">'+brl(r.casa)+'</div><div class="s">bruto − comissões − taxas</div>'+(Number(r.taxas)>0?'<div class="s" id="rAntes">antes das taxas: '+brl(Number(r.bruto)-Number(r.comissoes))+(souDono()&&(+c.leituras>0||Number(c.agenda_servico)>0)?' (é o que o Agenda Serviço mostra)':'')+'</div>':'')+'</div></div><div class="gduo">'+gAnel('De onde vem',[['Serviços',r.servicos,'serv'],['Produtos',r.produtos,'prod'],['Clube',c.usado,'clube']],brl,brlC(r.bruto),'faturou')+
+    gAnel('Para onde vai',[['Fica pra casa',r.casa,'casa'],['Comissões',r.comissoes,'com'],['Taxas',r.taxas,'tax']],brl,Number(r.bruto)>0?Math.round(100*r.casa/r.bruto)+'%':'—','pra casa')+'</div><div id="rMais"></div><div id="rCf"></div>';
   x+='<div class="card"><h3>Clube · distribuição por hora</h3><div class="kv"><span>Horas de clube atendidas</span><span>'+vbr(rHt(c))+' h</span></div>'+
     '<div class="kv"><span>Valor da hora do clube'+(rPl(c).length?' (média)':'')+'</span><span>'+brl(rHv(c))+'</span></div>'+rDivisao(c,cv)+'<div class="hint" id="rHoras">Valor-hora = valor do clube no período ÷ horas de clube atendidas (concluídas ou já passadas; marque "Faltou" para não contar). '+
     (r.clube_horas_por==='barbeiro'?'Cada atendimento do clube conta o tempo que ocupou na agenda do profissional (mude em Configurações › Clube).':'Cada serviço do clube conta o tempo padrão do serviço, igual para todos os profissionais, como no Agenda Serviço (mude em Configurações › Clube).')+
     (Number(c.partes_relatorio)>0?' <b id="rPartes">Neste período há '+(Number(c.partes_relatorio)===1?'1 mês fechado que veio':c.partes_relatorio+' meses fechados que vieram')+' do relatório do Agenda Serviço.</b> Nesses meses a fatia de cada profissional é a que está no relatório de lá (coluna Assinaturas), e não horas × valor-hora (mude em Configurações › Clube).':'')+
     (cv==null&&(Number(c.agenda_servico)>0||Number(c.coberto)>0)?' Nos dias que vieram do Agenda Serviço, entra o valor do clube do relatório de lá (página 1), na proporção das horas de clube do período'+(Number(c.coberto)>0?'; o que foi lançado em Clube › Recebimentos nesses mesmos dias ('+brl(c.coberto)+') já está nesse valor e não soma de novo':'')+'. Se você digitar o valor do clube, vale o digitado.':'')+'</div></div>';
-  x+='<div class="card"><h3>Comissões por profissional</h3><div class="tbw"><table class="tb"><tr><th>Profissional</th><th class="n">Atend.</th><th class="n">Serviços</th><th class="n">Com. serv.</th><th class="n">Produtos</th><th class="n">Com. prod.</th><th class="n">Horas clube</th><th class="n">Fatia clube</th><th class="n">Com. clube</th><th class="n">Total a pagar</th></tr>'+
+  x+='<div class="card"><h3>Comissões por profissional</h3>'+gLeg([['Serviços','serv'],['Produtos','prod'],['Clube','clube']])+
+    gBarras(r.barbeiros.filter(b=>+b.total_comissao>0).sort((p,q)=>q.total_comissao-p.total_comissao).map(b=>({n:esc(b.nome),t:b.nome,v:brl(b.total_comissao),seg:[[b.comissao_servicos,'serv','Serviços'],[b.comissao_produtos,'prod','Produtos'],[b.comissao_clube,'clube','Clube']]})))+
+    '<details class="rtb" open><summary>Tabela completa</summary><div class="tbw"><table class="tb"><tr><th>Profissional</th><th class="n">Atend.</th><th class="n">Serviços</th><th class="n">Com. serv.</th><th class="n">Produtos</th><th class="n">Com. prod.</th><th class="n">Horas clube</th><th class="n">Fatia clube</th><th class="n">Com. clube</th><th class="n">Total a pagar</th></tr>'+
     r.barbeiros.map(b=>'<tr><td>'+esc(b.nome)+'</td><td class="n">'+b.atendimentos+'</td><td class="n">'+brl(b.servicos)+'</td><td class="n">'+brl(b.comissao_servicos)+'</td><td class="n">'+brl(b.produtos)+'</td><td class="n">'+brl(b.comissao_produtos)+'</td><td class="n">'+vbr(rHb(b))+'</td><td class="n">'+brl(b.fatia_clube)+'</td><td class="n">'+brl(b.comissao_clube)+' <small class="muted">('+vbr(b.pct_clube)+'%)</small></td><td class="n"><b>'+brl(b.total_comissao)+'</b>'+(Math.abs(+b.acerto_la||0)>=0.05?'<br><small class="muted">acerto '+brl(b.acerto_la)+'</small>':'')+'</td></tr>').join('')+
-    '<tr class="tot"><td>Total</td><td class="n">'+r.barbeiros.reduce((t,b)=>t+b.atendimentos,0)+'</td><td class="n">'+brl(r.servicos)+'</td><td></td><td class="n">'+brl(r.produtos)+'</td><td></td><td class="n">'+vbr(r.barbeiros.some(b=>b.horas_la!=null)?rHt(c):c.horas)+'</td><td class="n">'+brl(c.usado)+'</td><td></td><td class="n">'+brl(r.comissoes)+'</td></tr></table></div>'+
+    '<tr class="tot"><td>Total</td><td class="n">'+r.barbeiros.reduce((t,b)=>t+b.atendimentos,0)+'</td><td class="n">'+brl(r.servicos)+'</td><td></td><td class="n">'+brl(r.produtos)+'</td><td></td><td class="n">'+vbr(r.barbeiros.some(b=>b.horas_la!=null)?rHt(c):c.horas)+'</td><td class="n">'+brl(c.usado)+'</td><td></td><td class="n">'+brl(r.comissoes)+'</td></tr></table></div></details>'+
     '<div class="hint">'+(r.desconta_taxa?'A taxa do cartão está sendo descontada antes da comissão.':'A taxa do cartão não é descontada da comissão (mude em Configurações).')+' A comissão fica registrada no momento em que o atendimento é finalizado.'+
     (k.do_agenda_servico>0?' Nas comandas do Agenda Serviço, vale a comissão do cadastro de cada profissional no dia em que o mês foi levado para a agenda.':'')+
     (r.barbeiros.some(b=>Math.abs(+b.acerto_la||0)>=0.05)?' <span id="rAcerto">Com o relatório do Agenda Serviço (meses fechados e período lido), o total de cada profissional é o de lá: o “acerto” é o que lá não paga comissão (como o plano PAC) ou paga diferente.</span>':'')+'</div></div>';
-  x+='<div class="card"><h3>Formas de pagamento</h3>'+(r.formas.length?'<div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+'</table></div>':'<div class="hint">Nenhum pagamento no período.</div>')+'</div>';
-  if((r.formas_clube||[]).length) x+='<div class="card" id="rFC"><h3>Clube · mensalidades por forma de pagamento</h3><div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas_clube.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+
-    '<tr class="tot"><td>Total</td><td class="n">'+r.formas_clube.reduce((s,f)=>s+f.qtd,0)+'</td><td class="n">'+brl(r.formas_clube.reduce((s,f)=>s+Number(f.valor),0))+'</td><td class="n">'+brl(r.taxas_clube)+'</td><td class="n">'+brl(r.formas_clube.reduce((s,f)=>s+Number(f.liquido),0))+'</td></tr></table></div>'+
+  x+='<div class="card"><h3>Formas de pagamento</h3>'+(r.formas.length?gBarras(r.formas.map(f=>({n:esc(f.forma),t:f.forma,v:brl(f.valor),seg:[[f.valor,'serv','']]})),0,{z:false})+gTab('<div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+'</table></div>'):'<div class="hint">Nenhum pagamento no período.</div>')+'</div>';
+  if((r.formas_clube||[]).length) x+='<div class="card" id="rFC"><h3>Clube · mensalidades por forma de pagamento</h3>'+gBarras(r.formas_clube.map(f=>({n:esc(f.forma),t:f.forma,v:brl(f.valor),seg:[[f.valor,'clube','']]})),0,{z:false})+'<details class="rtb" open><summary>Tabela completa</summary><div class="tbw"><table class="tb"><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Valor</th><th class="n">Taxa</th><th class="n">Líquido</th></tr>'+r.formas_clube.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+f.qtd+'</td><td class="n">'+brl(f.valor)+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+
+    '<tr class="tot"><td>Total</td><td class="n">'+r.formas_clube.reduce((s,f)=>s+f.qtd,0)+'</td><td class="n">'+brl(r.formas_clube.reduce((s,f)=>s+Number(f.valor),0))+'</td><td class="n">'+brl(r.taxas_clube)+'</td><td class="n">'+brl(r.formas_clube.reduce((s,f)=>s+Number(f.liquido),0))+'</td></tr></table></div></details>'+
     '<div class="hint">'+(r.clube_valor_por==='vencimento'?'Mensalidades com vencimento no período que já foram recebidas (igual à tela Assinatura do Agenda Serviço), mais o que foi lançado em Clube › Recebimentos sem cobrança.':'Tudo que foi pago no período, de qualquer vencimento (igual ao Relatório do Agenda Serviço). É o que está em Clube › Recebimentos.')+' A taxa é a da forma de pagamento (Configurações › Formas de pagamento e taxas), pelo mesmo critério da comanda, e vale para o que for recebido daqui para a frente. Ela entra em Taxas e sai do "Fica pra casa"; o valor do clube dos profissionais não muda.</div></div>';
-  x+='<div class="card"><h3>Serviços mais feitos</h3>'+(r.top_servicos.length?r.top_servicos.map(s=>'<div class="kv"><span>'+esc(s.nome)+(s.clube?' <span class="tag clube">Clube</span>':'')+'</span><span>'+s.qtd+'x · '+brl(s.valor)+'</span></div>').join(''):'<div class="hint">Nada no período.</div>')+'</div>';
-  x+='<div class="card"><h3>Agendamentos</h3><div class="kpis" style="margin:0">'+[['Total',k.total],['Concluídos',k.concluidos],['Agendados',k.confirmados],['Cancelados',k.cancelados],['Faltas',k.faltas],['Pelo site',k.pelo_site],['Pelo painel',k.pelo_painel],...(k.do_agenda_servico>0?[['Do Agenda Serviço',k.do_agenda_servico]]:[]),['Clube',k.clube],['Avulsos',Math.max(0,(k.concluidos||0)+(k.confirmados||0)-(k.clube||0))],['Fila de espera',k.fila],['Clientes novos',k.novos_clientes]].map(([a,b])=>'<div class="kpi"><div class="k">'+a+'</div><div class="v">'+(b||0)+'</div></div>').join('')+'</div></div>';
+  x+='<div class="card"><h3>Serviços mais feitos</h3>'+(r.top_servicos.length?gServ(r.top_servicos,esc)+gTab(r.top_servicos.map(s=>'<div class="kv"><span>'+esc(s.nome)+(s.clube?' <span class="tag clube">Clube</span>':'')+'</span><span>'+s.qtd+'x · '+brl(s.valor)+'</span></div>').join(''),'Ver valores'):'<div class="hint">Nada no período.</div>')+'</div>';
+  x+='<div class="card"><h3>Agendamentos</h3><div class="cfgsub">Situação</div>'+gDiv([['Concluídos',k.concluidos||0,'casa'],['Agendados',k.confirmados||0,'serv'],['Faltas',k.faltas||0,'tax'],['Cancelados',k.cancelados||0,'canc']])+
+    '<div class="cfgsub">Por onde marcaram</div>'+gDiv([['Pelo site',k.pelo_site||0,'clube'],['Pelo painel',k.pelo_painel||0,'serv'],...(k.do_agenda_servico>0?[['Agenda Serviço',k.do_agenda_servico,'ant']]:[])])+'<details class="rtb"><summary>Ver todos os números</summary><div class="kpis" style="margin:0">'+[['Total',k.total],['Concluídos',k.concluidos],['Agendados',k.confirmados],['Cancelados',k.cancelados],['Faltas',k.faltas],['Pelo site',k.pelo_site],['Pelo painel',k.pelo_painel],...(k.do_agenda_servico>0?[['Do Agenda Serviço',k.do_agenda_servico]]:[]),['Clube',k.clube],['Avulsos',Math.max(0,(k.concluidos||0)+(k.confirmados||0)-(k.clube||0))],['Fila de espera',k.fila],['Clientes novos',k.novos_clientes]].map(([a,b])=>'<div class="kpi"><div class="k">'+a+'</div><div class="v">'+(b||0)+'</div></div>').join('')+'</div></details></div>';
   x+='<div class="acts"><button class="btn sec" id="rCp">'+ico('copy')+'Copiar resumo</button><button class="btn sec" id="rCsv">'+ico('down')+'Baixar planilha (CSV)</button></div>';
   $('#rC').innerHTML=x;
   $('#rCp').onclick=()=>copiar(resumoTexto(r));
@@ -4427,6 +4462,50 @@ VIEWS.relatorio=async function(){
   relMais(dados,r);
   $('#rCsv').onclick=()=>baixar('relatorio-demoi-'+r.de+'-a-'+r.ate+'.csv',csvRel(r));
 };
+/* 063: gráficos dos relatórios. Cor fixa por assunto: serviços azul, produtos laranja, clube violeta; casa verde, comissões rosa, taxas amarelo.
+   Todo pedaço com data-z mostra o valor na linha .gz do próprio gráfico ao tocar, passar o mouse ou focar. */
+const gNum=v=>Math.max(0,+v||0), brlC=v=>{ v=+v||0; return Math.abs(v)>=10000?'R$ '+(v/1000).toFixed(1).replace('.',',')+' mil':'R$ '+Math.round(v).toLocaleString('pt-BR'); };
+const gZ=t=>' data-z="'+esc(t)+'"', gLinha='<div class="gz" aria-live="polite"></div>';
+document.addEventListener('pointerover',gToque); document.addEventListener('click',gToque); document.addEventListener('focusin',gToque);
+function gToque(e){ const m=e.target.closest&&e.target.closest('.gx [data-z]'); if(!m) return; const g=m.closest('.gx'), z=$('.gz',g); if(z) z.textContent=m.dataset.z; $$('.gsel',g).forEach(x=>x.classList.remove('gsel')); m.classList.add('gsel'); }
+const gTab=(h,t)=>'<details class="rtb"><summary>'+(t||'Ver tabela')+'</summary>'+h+'</details>';
+const gLeg=L=>'<div class="gleg">'+L.map(i=>'<span><i class="g-'+i[1]+'"></i>'+i[0]+'</span>').join('')+'</div>';
+// anel com as partes de um total; L = [nome, valor, cor]
+function gAnel(tit,L,fmt,meio,sub){
+  fmt=fmt||brl; const V=L.filter(i=>gNum(i[1])>0), T=V.reduce((s,i)=>s+gNum(i[1]),0), C=2*Math.PI*40; let a=0;
+  const arc=V.map(i=>{ const f=gNum(i[1])/T, n=Math.max(1.2,f*C-(V.length>1?2.4:0)), h='<circle class="g-'+i[2]+'" cx="50" cy="50" r="40" stroke-dasharray="'+n.toFixed(2)+' '+(C-n).toFixed(2)+'" stroke-dashoffset="'+(-a*C).toFixed(2)+'" transform="rotate(-90 50 50)"/>'; a+=f; return h; }).join('');
+  return '<div class="card ganel"><h3>'+tit+'</h3><div class="ganc"><div class="gansv"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="gf" cx="50" cy="50" r="40"/>'+arc+'</svg><div><b>'+(meio!=null?meio:brlC(T))+'</b><small>'+(sub||'total')+'</small></div></div>'+
+    '<div class="ganl">'+L.map(i=>'<div><i class="g-'+i[2]+'"></i><span>'+i[0]+'</span><b>'+(T?Math.round(100*gNum(i[1])/T):0)+'%</b><small>'+fmt(i[1])+'</small></div>').join('')+'</div></div></div>';
+}
+// barras deitadas; linhas = {n, seg:[[valor,cor,nome]], v:texto do fim, x:extra}
+function gBarras(R,mx,op){
+  op=op||{}; if(!R.length) return '<div class="hint">Nada no período.</div>';
+  const T=l=>l.seg.reduce((s,i)=>s+gNum(i[0]),0); mx=mx||Math.max(...R.map(T),0)||1;
+  return '<div class="gx gbs">'+R.map(l=>'<div class="gb" tabindex="0"'+gZ(String(l.t||l.n)+': '+(l.seg.length>1?l.seg.filter(i=>gNum(i[0])>0).map(i=>i[2]+' '+(op.fmt||brl)(i[0])).join(' · '):l.v))+'><div class="gbn"><span>'+l.n+'</span><b>'+l.v+'</b>'+(l.x||'')+'</div>'+
+    '<div class="gbt">'+l.seg.filter(i=>gNum(i[0])>0).map(i=>'<i class="g-'+i[1]+'" style="width:'+(100*Math.min(1,gNum(i[0])/mx)).toFixed(2)+'%"></i>').join('')+'</div></div>').join('')+(op.z===false?'':gLinha)+'</div>';
+}
+const gTeto=m=>{ if(m<=0) return 1; const e=Math.pow(10,Math.floor(Math.log10(m))), k=m/e; return (k<=1?1:k<=1.5?1.5:k<=2?2:k<=3?3:k<=4?4:k<=5?5:k<=6?6:k<=8?8:10)*e; };
+// colunas em pé; C = {r:rótulo, seg, z, a:ativo}
+function gCols(C,fmt,larga){
+  const mx=gTeto(Math.max(...C.map(c=>c.seg.reduce((s,i)=>s+gNum(i[0]),0)),0)), passo=Math.max(1,Math.ceil(C.length/8));
+  return '<div class="gx"><div class="gco'+(larga?' lg':'')+'"><div class="gey"><span>'+fmt(mx)+'</span><span>'+fmt(mx/2)+'</span><span>0</span></div><div class="gpl"><u></u><u></u><u></u>'+
+    C.map((c,i)=>'<div class="gcl" tabindex="0"'+gZ(c.z)+'><div>'+c.seg.slice().reverse().filter(s=>gNum(s[0])>0).map(s=>'<i class="g-'+s[1]+'" style="height:'+(100*gNum(s[0])/mx).toFixed(2)+'%"></i>').join('')+'</div><em>'+(i%passo===0||C.length<=12?c.r:'')+'</em></div>').join('')+'</div></div>'+gLinha+'</div>';
+}
+// duas linhas somando dia a dia: este período x o anterior
+function gAcum(A,B,na,nb){
+  const soma=L=>{ let t=0; return L.map(d=>t+=(+d.s||0)+(+d.p||0)); }, a=soma(A), b=soma(B), n=Math.max(a.length,b.length), mx=gTeto(Math.max(...a,...b,0));
+  const X=i=>n>1?100*i/(n-1):50, Y=v=>100-100*v/mx, P=L=>L.map((v,i)=>(i?'L':'M')+X(i).toFixed(2)+' '+Y(v).toFixed(2)).join('');
+  const pt=(L,c)=>L.length?'<s class="g-'+c+'" style="left:'+X(L.length-1).toFixed(2)+'%;top:'+Y(L[L.length-1]).toFixed(2)+'%"></s>':'';
+  return '<div class="gx">'+gLeg([[na,'serv'],[nb,'ant']])+'<div class="gco"><div class="gey"><span>'+brlC(mx)+'</span><span>'+brlC(mx/2)+'</span><span>0</span></div><div class="gpl gln"><u></u><u></u><u></u><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+
+    (a.length>1?'<path class="gar" d="'+P(a)+'L'+X(a.length-1).toFixed(2)+' 100L0 100Z"/>':'')+'<path class="gl2" d="'+P(b)+'"/><path class="gl1" d="'+P(a)+'"/></svg>'+pt(b,'ant')+pt(a,'serv')+
+    '<div class="ght">'+Array.from({length:n},(_,i)=>'<div tabindex="'+(i===a.length-1?0:-1)+'"'+gZ('Até o '+(i+1)+'º dia: '+(a[i]!=null?brl(a[i]):'ainda não chegou')+(b[i]!=null?' · antes, '+brl(b[i]):''))+'></div>').join('')+'</div></div></div>'+gLinha+'</div>';
+}
+// um anel por pessoa, com a % no meio
+const gAneis=L=>'<div class="gans">'+L.map(l=>{ const C=2*Math.PI*40, f=Math.min(1,gNum(l.p)/100); return '<div class="gan1"><div class="gansv"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="gf" cx="50" cy="50" r="40"/>'+(f>0?'<circle class="g-'+(l.c||'serv')+' rd" cx="50" cy="50" r="40" stroke-dasharray="'+(f*C).toFixed(2)+' '+C.toFixed(2)+'" transform="rotate(-90 50 50)"/>':'')+'</svg><div><b>'+(l.p==null?'—':Math.round(l.p)+'%')+'</b></div></div><span>'+esc(l.n)+'</span>'+(l.x||'')+'</div>'; }).join('')+'</div>';
+// uma barra só, dividida em partes, com legenda e valores
+const gDiv=(L,fmt)=>{ const V=L.filter(i=>gNum(i[1])>0); return V.length?'<div class="gdiv" aria-hidden="true">'+V.map(i=>'<i class="g-'+i[2]+'" style="flex:'+gNum(i[1])+'"></i>').join('')+'</div><div class="gdl">'+L.map(i=>'<div><i class="g-'+i[2]+'"></i><span>'+i[0]+'</span><b>'+(fmt||impNum)(i[1])+'</b></div>').join('')+'</div>':'<div class="hint">Nada no período.</div>'; };
+// serviços mais feitos: barras com a cor do clube ou do avulso
+const gServ=(L,nm)=>gLeg([['Clube','clube'],['Avulso','serv']])+gBarras(L.slice(0,8).map(s=>({n:nm(s.nome),t:s.nome||'Sem nome',v:impNum(s.qtd)+'x',seg:[[s.qtd,s.clube?'clube':'serv','']]})),0,{z:false});
 /* 063: análise do período (ticket, ocupação, ganho por hora, clientes, faltas, mapa, previsão). Só leitura. */
 const RM={aba:'resumo',ordem:'bruto',mel:'rg'};
 const rmH=v=>vbr(Math.round(+v||0))+' h', rmP=v=>v==null?'—':vbr(r2(v))+'%', rmB=v=>v==null?'—':brl(v);
@@ -4451,7 +4530,21 @@ async function relMais(dados,r){
     abas.map(x=>'<div class="rmp" data-p="'+x[0]+'" hidden></div>').join('')+'</div>';
   const P=n=>$('[data-p="'+n+'"]',el);
   // --- resumo
-  let x='<div class="cfgsub">Ticket médio</div><div class="kpis largo">'+
+  const mel=(k)=>bs.filter(b=>b[k]!=null&&b.atendimentos>=5).sort((p,q)=>q[k]-p[k])[0], D7=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], D7L=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+  // destaques: o que mais chama atenção no período
+  const md={}; (m.dias||[]).forEach(d=>{ if(d.n>0){ const w=dowOf(d.d); (md[w]=md[w]||[]).push(+d.n); } });
+  const wd=Object.keys(md).map(w=>[+w,md[w].reduce((s,v)=>s+v,0)/md[w].length]).sort((p,q)=>q[1]-p[1]), vz=(m.mapa||[]).filter(z=>z.hora>=9&&z.hora<=18&&+z.livres>=1).sort((p,q)=>p.pct-q.pct)[0];
+  const dst=(i,c,t,v,s)=>'<div class="gds g-'+c+'"><i>'+ico(i)+'</i><div><small>'+t+'</small><b>'+v+'</b><span>'+s+'</span></div></div>', mt=mel('av_ticket_atend'), mo=mel('ocup_pct');
+  let x='<div class="gdst">'+(mt?dst('star','prod','Maior ticket',esc(mt.nome),brl(mt.av_ticket_atend)+' por atendimento'):'')+(mo?dst('clock','serv','Agenda mais cheia',esc(mo.nome),rmP(mo.ocup_pct)+' ocupada'):'')+
+    (wd.length?dst('cal','clube','Dia mais forte',D7L[wd[0][0]],'média de '+Math.round(wd[0][1])+' atendimentos'):'')+(vz?dst('zap','com','Horário mais vazio',D7L[vz.dow]+', '+vz.hora+'h','só '+vz.pct+'% ocupado'):'')+'</div>';
+  if((m.dias||[]).length>1){
+    // período longo: junta por semana, para as colunas não ficarem finas demais
+    let gd=m.dias.map(d=>({...d})); const sem=gd.length>45; if(sem){ const o=[]; gd.forEach((d,i)=>{ const j=Math.floor(i/7); if(!o[j]) o[j]={d:d.d,s:0,p:0,n:0}; o[j].s+=+d.s; o[j].p+=+d.p; o[j].n+=+d.n; o[j].f=d.d; }); gd=o; }
+    if(m.anterior&&(m.anterior.dias||[]).length>1) x+='<div class="cfgsub">Faturamento somando dia a dia</div>'+gAcum(m.dias,m.anterior.dias,'Este período','De '+ddmm(m.anterior.de)+' a '+ddmm(m.anterior.ate));
+    x+='<div class="cfgsub">Faturamento por '+(sem?'semana':'dia')+'</div>'+gLeg([['Serviços','serv'],['Produtos','prod']])+gCols(gd.map(d=>({r:sem?ddmm(d.d):String(pd(d.d).getDate()),seg:[[d.s,'serv'],[d.p,'prod']],
+      z:(sem?ddmm(d.d)+' a '+ddmm(d.f):D7[dowOf(d.d)]+', '+ddmm(d.d))+': '+brl(+d.s+ +d.p)+' · '+trzN(+d.n,'atendimento','atendimentos')})),brlC)+'<div class="hint">Serviços e produtos finalizados. As mensalidades do clube não entram aqui, porque não são de um dia só.</div>';
+  }
+  x+='<div class="cfgsub">Ticket médio</div><div class="kpis largo">'+
     kp('Por cliente · avulsos',rmB(g.av_ticket_cliente),trzN(g.av_clientes,'cliente','clientes'),rmVar(g.av_ticket_cliente,a.av_ticket_cliente))+
     kp('Por atendimento · avulsos',rmB(g.av_ticket_atend),trzN(g.av_atend,'atendimento','atendimentos'),rmVar(g.av_ticket_atend,a.av_ticket_atend))+
     kp('Por cliente · com o clube',rmB(g.ticket_cliente),trzN(g.clientes,'cliente','clientes'),rmVar(g.ticket_cliente,a.ticket_cliente))+
@@ -4463,9 +4556,7 @@ async function relMais(dados,r){
     kp('Venda de extras',rmP(g.extras_pct),g.com_produto+' com produto · '+g.com_adicional+' com adicional',rmVar(g.extras_pct,a.extras_pct,'pp'))+
     kp('Atendimentos',g.atendimentos,'feitos no período',rmVar(g.atendimentos,a.atendimentos))+'</div>';
   const pv=m.previsao;
-  if(pv) x+='<div class="cfgsub">Previsão para fechar '+MESES[pd(pv.mes).getMonth()]+'</div><div class="kpis" id="rmPrev"><div class="kpi dest"><div class="k">Faturamento previsto</div><div class="v">'+brl(pv.total)+'</div></div></div>'+
-    '<div class="kv"><span>Já finalizado (serviços e produtos)</span><span>'+brl(pv.feito)+'</span></div><div class="kv"><span>Marcado e ainda não finalizado</span><span>'+brl(pv.marcado)+'</span></div>'+
-    '<div class="kv"><span>Estimativa do que ainda entra</span><span>'+brl(Math.max(0,pv.avulso-pv.feito-pv.marcado))+'</span></div><div class="kv"><span>Clube'+(pv.clube_do_mes_passado?' (igual ao mês passado)':'')+'</span><span>'+brl(pv.clube)+'</span></div>'+
+  if(pv) x+='<div class="cfgsub">Previsão para fechar '+MESES[pd(pv.mes).getMonth()]+'</div><div class="kpis" id="rmPrev"><div class="kpi dest"><div class="k">Faturamento previsto</div><div class="v">'+brl(pv.total)+'</div></div></div>'+gDiv([['Já finalizado',pv.feito,'casa'],['Já marcado',pv.marcado,'serv'],['Estimativa',Math.max(0,pv.avulso-pv.feito-pv.marcado),'ant'],['Clube'+(pv.clube_do_mes_passado?' (igual ao mês passado)':''),pv.clube,'clube']],brl)+
     '<div class="hint">É uma estimativa: usa a média do mesmo dia da semana nas últimas 4 semanas.</div>';
   const ca=(n,q,h,p,v,c)=>'<tr><td><i class="rmq '+c+'"></i>'+n+'</td><td class="n">'+q+'</td><td class="n">'+rmH(h)+'</td><td class="n">'+rmP(p)+'</td><td class="n">'+rmB(v)+'</td></tr>', pc=+g.clube_pct||0;
   x+='<div class="cfgsub">Clube x avulso</div><div class="rmbar" role="img" aria-label="Clube '+rmP(pc)+' do tempo, avulso '+rmP(r2(100-pc))+'"><i class="cl" style="flex:'+pc+'"></i><i class="av2" style="flex:'+(100-pc)+'"></i></div>'+
@@ -4473,34 +4564,43 @@ async function relMais(dados,r){
     ca('Clube',g.clube_visitas,g.horas_clube,pc,g.hora_clube,'cl')+ca('Avulso',g.atendimentos-g.clube_visitas,g.horas-g.horas_clube,g.horas>0?r2(100-pc):null,g.hora_avulso,'av2')+'</table></div>'+
     (g.clube_por_mes!=null?'<div class="hint">Cada assinante que veio fez, em média, <b>'+vbr(g.clube_por_mes)+' visitas por mês</b>.</div>':'');
   P('resumo').innerHTML=x;
-  // --- barbeiros: tabela que ordena ao tocar no título
+  // --- barbeiros: ranking em barras pelo número escolhido; a tabela completa ordena ao tocar no título
   const an={}; ((m.anterior||{}).barbeiros||[]).forEach(b=>an[b.barbeiro_id]=b);
   const cols=[['bruto','Faturou',rmB],['av_ticket_cliente','Ticket cliente (avulso)',rmB],['av_ticket_atend','Ticket atend. (avulso)',rmB],['ticket_cliente','Ticket cliente (com clube)',rmB],['ticket_atend','Ticket atend. (com clube)',rmB],
     ['ocup_pct','Ocupação',rmP,'pp'],['por_hora','Ganho por hora',rmB],['retorno_pct','Retorno',rmP,'pp'],['retorno_ele_pct','Voltou com ele',rmP,'pp'],['novos','Novos',v=>v==null?'—':v],['extras_pct','Extras',rmP,'pp'],['faltas_pct','Faltas',rmP,'pp',1],['desmarcados_pct','Desmarcaram',rmP,'pp',1],['perda','Perdido',rmB,'',1]];
   const tab=()=>{
     const c=cols.find(c=>c[0]===RM.ordem)||cols[0], L=bs.slice().sort((p,q)=>(q[c[0]]==null?-1:+q[c[0]])-(p[c[0]]==null?-1:+p[c[0]]));
-    P('barbeiros').innerHTML='<div class="hint">Toque no título de uma coluna para ordenar. Deslize para o lado para ver tudo.</div><div class="tbw rmt"><table class="tb" id="rmB"><tr><th>Profissional</th>'+
+    const ab=!!$('#rmTb[open]',el), cor=/clube/.test(c[0])?'clube':/falt|desm|perda/.test(c[0])?'tax':/extras/.test(c[0])?'prod':/retorno|novos/.test(c[0])?'casa':'serv', pq=c[2]===rmP;
+    P('barbeiros').innerHTML='<div class="cfgsub">Taxa de ocupação de cada um</div>'+gAneis(bs.filter(b=>b.ocup_pct!=null).sort((p,q)=>q.ocup_pct-p.ocup_pct).map(b=>({n:b.nome,p:b.ocup_pct,x:rmVar(b.ocup_pct,(an[b.barbeiro_id]||{}).ocup_pct,'pp')})))+
+      '<div class="cfgsub">Ranking</div><div class="chips" id="rmO">'+cols.map(k=>'<button type="button" class="pill'+(k===c?' on':'')+'" data-r="'+k[0]+'">'+k[1]+'</button>').join('')+'</div>'+
+      gBarras(L.filter(b=>b[c[0]]!=null).map((b,i)=>({n:'<b class="grk">'+(i+1)+'</b>'+esc(b.nome),t:b.nome,v:c[2](b[c[0]]),x:rmVar(b[c[0]],(an[b.barbeiro_id]||{})[c[0]],c[3],c[4]),seg:[[b[c[0]],cor,'']]})),pq&&Math.max(...L.map(b=>+b[c[0]]||0))>40?100:0,{z:false})+
+      '<div class="rmtot"><span>Barbearia</span><span>'+(c[0]==='retorno_ele_pct'?'—':c[2](g[c[0]]))+'</span></div>'+
+      '<details class="rtb" id="rmTb"'+(ab?' open':'')+'><summary>Tabela completa</summary><div class="hint">Toque no título de uma coluna para ordenar. Deslize para o lado para ver tudo.</div><div class="tbw rmt"><table class="tb" id="rmB"><tr><th>Profissional</th>'+
       cols.map(k=>'<th class="n" aria-sort="'+(k===c?'descending':'none')+'"><button type="button" data-o="'+k[0]+'" class="'+(k===c?'on':'')+'">'+k[1]+(k===c?' ▾':'')+'</button></th>').join('')+'</tr>'+
       L.map((b,i)=>'<tr><td><b class="muted">'+(i+1)+'º</b> '+esc(b.nome)+'</td>'+cols.map(k=>'<td class="n">'+k[2](b[k[0]])+rmVar(b[k[0]],(an[b.barbeiro_id]||{})[k[0]],k[3],k[4])+'</td>').join('')+'</tr>').join('')+
-      '<tr class="tot"><td>Barbearia</td>'+cols.map(k=>'<td class="n">'+(k[0]==='retorno_ele_pct'?'':k[2](g[k[0]]))+'</td>').join('')+'</tr></table></div>'+
+      '<tr class="tot"><td>Barbearia</td>'+cols.map(k=>'<td class="n">'+(k[0]==='retorno_ele_pct'?'':k[2](g[k[0]]))+'</td>').join('')+'</tr></table></div></details>'+
       '<div class="hint">Retorno: de quem veio com ele, quantos voltaram à barbearia em até '+m.retorno_dias+' dias. Voltou com ele: quantos voltaram com o mesmo profissional.</div>';
+    $$('[data-r]',P('barbeiros')).forEach(b=>b.onclick=()=>{ RM.ordem=b.dataset.r; const sc=$('#rmO',el).scrollLeft; tab(); $('#rmO',el).scrollLeft=sc; });
     $$('[data-o]',P('barbeiros')).forEach(b=>b.onclick=()=>{ RM.ordem=b.dataset.o; const sc=$('.rmt',el).scrollLeft; tab(); $('.rmt',el).scrollLeft=sc; });
   };
   tab();
   // --- clientes
   const jan=[addD(m.de,-m.retorno_dias),addD(m.ate<hojeSP()?m.ate:hojeSP(),-m.retorno_dias)];
-  P('clientes').innerHTML='<div class="kpis largo">'+kp('Clientes atendidos',g.clientes,'',rmVar(g.clientes,a.clientes))+
+  P('clientes').innerHTML='<div class="gduo in">'+(g.novos!=null?gAnel('Novos e antigos',[['Já eram clientes',g.voltaram,'serv'],['Novos',g.novos,'casa']],impNum,impNum(g.novos),'novos'):'')+
+    (g.retorno_pct!=null?gAnel('Quem voltou em '+m.retorno_dias+' dias',[['Voltaram',g.retorno_ok,'casa'],['Ainda não',g.retorno_base-g.retorno_ok,'ant']],impNum,Math.round(g.retorno_pct)+'%','voltaram'):'')+'</div><div class="kpis largo">'+kp('Clientes atendidos',g.clientes,'',rmVar(g.clientes,a.clientes))+
     kp('Novos',g.novos==null?'—':g.novos,g.novos==null?'falta histórico':'primeira vez desde '+ddmmyy(m.desde),rmVar(g.novos,a.novos))+kp('Já eram clientes',g.voltaram==null?'—':g.voltaram,'',rmVar(g.voltaram,a.voltaram))+
     kp('Taxa de retorno',rmP(g.retorno_pct),g.retorno_pct==null?'falta histórico':g.retorno_ok+' de '+g.retorno_base+' voltaram em até '+m.retorno_dias+' dias',rmVar(g.retorno_pct,a.retorno_pct,'pp'))+'</div>'+
     (g.retorno_pct!=null?'<div class="hint">O retorno olha quem veio de '+ddmm(jan[0])+' a '+ddmm(jan[1])+', que já teve os '+m.retorno_dias+' dias para voltar. Mude os dias em Configurações › Clube.</div>':'')+
     (g.sem_nome>0?'<div class="hint">'+trzN(g.sem_nome,'atendimento veio','atendimentos vieram')+' só com o primeiro nome. Eles ficam fora de Novos, Já eram clientes e Retorno, para não misturar pessoas.</div>':'')+'<div id="rmCli"></div>';
   // --- agenda
-  const D7=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], mp={}; (m.mapa||[]).forEach(z=>mp[z.dow+'-'+z.hora]=z);
+  const mp={}; (m.mapa||[]).forEach(z=>mp[z.dow+'-'+z.hora]=z);
   const ds=[1,2,3,4,5,6,0].filter(d=>(m.mapa||[]).some(z=>z.dow===d)), hs=(m.mapa||[]).map(z=>z.hora), h0=Math.min(...hs), h1=Math.max(...hs);
   x='<div class="kpis largo">'+kp('Taxa de ocupação',rmP(g.ocup_pct),'',rmVar(g.ocup_pct,a.ocup_pct,'pp'))+
     kp('Faltas',rmP(g.faltas_pct),g.faltas+' de '+trzN(g.marcados,'marcado','marcados'),rmVar(g.faltas_pct,a.faltas_pct,'pp',1))+kp('Clientes que desmarcaram',rmP(g.desmarcados_pct),g.desmarcados+' de '+trzN(g.marcados,'marcado','marcados'),rmVar(g.desmarcados_pct,a.desmarcados_pct,'pp',1))+
     kp('Dinheiro perdido',brl(g.perda),'avulsos que não vieram e a vaga ficou vazia')+'</div>'+
     (m.importado?'<div class="hint">Os meses importados do Agenda Serviço só trazem o que foi feito. Faltas e desmarcados contam apenas os horários que estão neste sistema.</div>':'')+
+    '<div class="cfgsub">O que aconteceu com os horários marcados</div>'+gDiv([['Vieram',g.marcados-g.faltas-g.desmarcados,'casa'],['Faltaram',g.faltas,'tax'],['Desmarcaram',g.desmarcados,'canc']])+
+    (wd.length?'<div class="cfgsub">Média de atendimentos por dia da semana</div>'+gCols(wd.slice().sort((p,q)=>(p[0]||7)-(q[0]||7)).map(w=>({r:D7[w[0]],seg:[[w[1],'serv']],z:D7L[w[0]]+': média de '+vbr(w[1].toFixed(1))+' atendimentos por dia, em '+trzN(md[w[0]].length,'dia','dias')})),v=>vbr(r2(v)),1):'')+
     '<div class="cfgsub">Horários cheios e vazios</div>';
   if(ds.length){
     x+='<div class="tbw"><table class="rmm" id="rmM"><tr><th></th>'+ds.map(d=>'<th>'+D7[d]+'</th>').join('')+'</tr>';
@@ -4520,9 +4620,9 @@ async function relCli(dados){
   el.innerHTML=spin; const c=await adm('relatorio_clientes',{de:dados.de,ate:dados.ate});
   if($('#rmCli')!==el) return;
   if(!c.ok){ el.innerHTML='<div class="hint warn">'+esc(msg(c))+'</div>'; return; }
-  const lin=(l,s,v)=>'<div class="rmli"><div><b>'+esc(l.nome)+'</b><small>'+s+'</small></div>'+v+'</div>';
+  const lin=(l,s,v,g)=>'<div class="rmli"><div><b>'+esc(l.nome)+'</b><small>'+s+'</small>'+(g||'')+'</div>'+v+'</div>';
   const mel=()=>{ const L=c.melhores.filter(l=>l[RM.mel]<=20&&(RM.mel==='rv'?l.visitas>0:+l.gasto>0)).sort((p,q)=>p[RM.mel]-q[RM.mel]);
-    $('#rmMel').innerHTML=L.length?L.map((l,i)=>lin({nome:(i+1)+'º '+l.nome},(+l.mensalidades>0?'inclui '+brl(l.mensalidades)+' de mensalidade · ':'')+trzN(l.visitas,'visita','visitas'),'<span class="rmn">'+(RM.mel==='rv'?l.visitas+'x':brl(l.gasto))+'</span>')).join(''):'<div class="hint">Nada no período.</div>';
+    $('#rmMel').innerHTML=L.length?L.map((l,i)=>lin({nome:(i+1)+'º '+l.nome},(+l.mensalidades>0?'inclui '+brl(l.mensalidades)+' de mensalidade · ':'')+trzN(l.visitas,'visita','visitas'),'<span class="rmn">'+(RM.mel==='rv'?l.visitas+'x':brl(l.gasto))+'</span>','<div class="gbt"><i class="g-'+(RM.mel==='rv'?'clube':'casa')+'" style="width:'+(RM.mel==='rv'?100*l.visitas/L[0].visitas:100*l.gasto/L[0].gasto).toFixed(1)+'%"></i></div>')).join(''):'<div class="hint">Nada no período.</div>';
     $$('#rmS button').forEach(b=>b.classList.toggle('on',b.dataset.m===RM.mel)); };
   const S=c.sumidos||[];
   el.innerHTML='<div class="cfgsub">Clientes sumidos'+(c.sumidos_total?' · '+c.sumidos_total:'')+'</div><div class="hint">Vieram 3 vezes ou mais, estão há mais de '+c.retorno_dias+' dias sem vir (e mais que o normal deles) e não têm horário marcado. É a situação de hoje, não do período.</div><div id="rmSum"></div>'+
@@ -4554,6 +4654,7 @@ function relProprio(r){
   return '<div class="kpis">'+kp('Total a receber',brl(b.total_comissao),'de '+ddmmyy(r.de)+' a '+ddmmyy(r.ate),'dest')+kp('Atendimentos',b.atendimentos)+
     kp('Serviços avulsos',brl(b.servicos),'sua comissão '+brl(b.comissao_servicos))+kp('Produtos',brl(b.produtos),'sua comissão '+brl(b.comissao_produtos))+
     kp('Horas de clube',vbr(rHb(b))+' h','sua comissão '+brl(b.comissao_clube))+(Math.abs(+b.acerto_la||0)>=0.05?kp('Acerto',brl(b.acerto_la),'para dar o total do relatório do mês'):'')+'</div>'+
+    (+b.total_comissao>0?gAnel('De onde vem a sua comissão',[['Serviços',b.comissao_servicos,'serv'],['Produtos',b.comissao_produtos,'prod'],['Clube',b.comissao_clube,'clube']]):'')+
     '<div class="hint">A parte do clube depende do valor do clube no período, que o dono lança. Pode mudar até o fechamento do mês.</div>';
 }
 // como o valor do clube foi dividido entre os profissionais: pelo Relatório lido no Agenda Serviço, por plano ou num bolo só
@@ -4674,19 +4775,22 @@ function impMesHtml(r){
     (na?'As comandas deste mês também estão na agenda: entram no Caixa e no relatório do sistema novo.':'Ficam só aqui: não entram no Caixa, nas comissões nem no relatório do sistema novo.')+'</div>';
   x+='<div class="kpis largo">'+kp('Faturamento bruto',brl(t.bruto),'serviços + produtos + clube','dest')+kp('Serviços avulsos',brl(t.servicos))+kp('Produtos',brl(t.produtos))+
     kp('Clube',brl(t.assinaturas),'assinaturas')+kp('Comissões',brl(t.comissoes))+kp('Taxas',brl(t.taxas),'maquininha e Pix')+
-    kp('Líquido',brl(t.liquido),'bruto − comissões')+kp('Fica pra casa',brl(t.casa),'líquido − taxas','dest')+'</div>';
-  x+='<div class="card"><h3>Por profissional</h3><div class="tbw"><table class="tb ifx"><tr><th>Profissional</th><th class="n">Atend.</th><th class="n">Clube</th><th class="n">Avulsos</th>'+
+    kp('Líquido',brl(t.liquido),'bruto − comissões')+kp('Fica pra casa',brl(t.casa),'líquido − taxas','dest')+'</div>'+
+    '<div class="gduo">'+gAnel('De onde vem',[['Serviços',t.servicos,'serv'],['Produtos',t.produtos,'prod'],['Clube',t.assinaturas,'clube']],brl,brlC(t.bruto),'faturou')+
+    gAnel('Para onde vai',[['Fica pra casa',t.casa,'casa'],['Comissões',t.comissoes,'com'],['Taxas',t.taxas,'tax']],brl,Number(t.bruto)>0?Math.round(100*t.casa/t.bruto)+'%':'—','pra casa')+'</div>';
+  x+='<div class="card"><h3>Por profissional</h3>'+gLeg([['Serviços','serv'],['Produtos','prod'],['Clube','clube']])+gBarras(P.slice().sort((a,b)=>b.bruto-a.bruto).map(p=>({n:esc(p.profissional),t:p.profissional,v:brl(p.bruto),seg:[[p.servicos,'serv','Serviços'],[p.produtos,'prod','Produtos'],[p.assinaturas,'clube','Clube']]})))+
+    '<details class="rtb"><summary>Tabela completa</summary><div class="tbw"><table class="tb ifx"><tr><th>Profissional</th><th class="n">Atend.</th><th class="n">Clube</th><th class="n">Avulsos</th>'+
     '<th class="n">Serviços</th><th class="n">Produtos</th><th class="n">Clube (R$)</th><th class="n">Bruto</th><th class="n">Comissões</th><th class="n">Líquido</th></tr>'+
     P.map(p=>'<tr><td>'+esc(p.profissional)+'</td><td class="n">'+impNum(p.atendimentos)+'</td><td class="n">'+impNum(p.clube)+'</td><td class="n">'+impNum(p.avulso)+'</td>'+
       '<td class="n">'+brl(p.servicos)+'</td><td class="n">'+brl(p.produtos)+'</td><td class="n">'+brl(p.assinaturas)+'</td><td class="n">'+brl(p.bruto)+'</td><td class="n">'+brl(p.comissoes)+'</td><td class="n"><b>'+brl(p.liquido)+'</b></td></tr>').join('')+
     '<tr class="tot"><td>Total</td><td class="n">'+impNum(k.atendimentos)+'</td><td class="n">'+impNum(k.clube)+'</td><td class="n">'+impNum(k.avulso)+'</td><td class="n">'+brl(t.servicos)+'</td><td class="n">'+brl(t.produtos)+'</td>'+
-    '<td class="n">'+brl(t.assinaturas)+'</td><td class="n">'+brl(t.bruto)+'</td><td class="n">'+brl(t.comissoes)+'</td><td class="n">'+brl(t.liquido)+'</td></tr></table></div>'+
+    '<td class="n">'+brl(t.assinaturas)+'</td><td class="n">'+brl(t.bruto)+'</td><td class="n">'+brl(t.comissoes)+'</td><td class="n">'+brl(t.liquido)+'</td></tr></table></div></details>'+
     '<div class="hint">Clube (R$) é o valor das assinaturas que o Agenda Serviço dividiu entre os profissionais pelas horas de clube.'+
     (Number(t.produtos_tabela)>Number(t.produtos)+0.005?' Produtos: os itens do relatório somam '+brl(t.produtos_tabela)+' pelo preço de tabela, e a página 1 mostra '+brl(t.produtos)+'. A diferença são descontos que o relatório não detalha item por item. Aqui vale a página 1.':'')+'</div></div>';
   const fb=F.reduce((s,f)=>s+(Number(f.bruto)||0),0), fl=F.reduce((s,f)=>s+(Number(f.liquido)||0),0);
-  x+='<div class="card"><h3>Formas de pagamento</h3>'+(F.length?'<div class="tbw"><table class="tb ifx"><tr><th>Forma</th><th class="n">Bruto</th><th class="n">Taxa</th><th class="n">Taxa (R$)</th><th class="n">Líquido</th></tr>'+
+  x+='<div class="card"><h3>Formas de pagamento</h3>'+(F.length?gBarras(F.slice().sort((a,b)=>b.bruto-a.bruto).map(f=>({n:esc(f.forma),t:f.forma,v:brl(f.bruto),seg:[[f.bruto,'serv','']]})),0,{z:false})+'<details class="rtb"><summary>Ver taxas e líquido</summary><div class="tbw"><table class="tb ifx"><tr><th>Forma</th><th class="n">Bruto</th><th class="n">Taxa</th><th class="n">Taxa (R$)</th><th class="n">Líquido</th></tr>'+
     F.map(f=>'<tr><td>'+esc(f.forma)+'</td><td class="n">'+brl(f.bruto)+'</td><td class="n">'+(f.taxa_pct==null?'—':vbr(f.taxa_pct)+'%')+'</td><td class="n">'+brl(f.taxa)+'</td><td class="n">'+brl(f.liquido)+'</td></tr>').join('')+
-    '<tr class="tot"><td>Total</td><td class="n">'+brl(fb)+'</td><td></td><td class="n">'+brl(t.taxas)+'</td><td class="n">'+brl(fl)+'</td></tr></table></div>'+
+    '<tr class="tot"><td>Total</td><td class="n">'+brl(fb)+'</td><td></td><td class="n">'+brl(t.taxas)+'</td><td class="n">'+brl(fl)+'</td></tr></table></div></details>'+
     '<div class="hint">Como veio na página 1 do relatório do Agenda Serviço.</div>':'<div class="hint">O relatório não trouxe as formas de pagamento.</div>')+'</div>';
   const dt=Number(k.dias_trabalhados)||0;
   x+='<div class="card"><h3>Atendimentos</h3><div class="kpis" style="margin:0">'+
@@ -4696,15 +4800,11 @@ function impMesHtml(r){
     '<div class="hint">Um atendimento é o mesmo cliente no mesmo dia, horário e profissional. O adicional vem numa linha à parte no relatório e conta junto.'+
     (k.sem_nome?' '+impNum(k.sem_nome)+' linhas vieram sem o nome do serviço.':'')+'</div></div>';
   const DS=['','Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'], dias=r.dias||[];
-  const mx=Math.max(1,...dias.map(d=>Number(d.atendimentos)||0));
-  x+='<div class="card"><h3>Dias da semana</h3>'+(dias.length?'<div class="ihb">'+dias.map(d=>{
-      const n=Number(d.atendimentos)||0, cl=Number(d.clube)||0, dd=Number(d.datas)||0, md=dd?Math.round(n/dd):0, pc=n?Math.round(100*cl/n):0;
-      return '<div class="ihr" title="'+DS[d.dia]+': '+n+' atendimentos em '+dd+(dd===1?' dia':' dias')+' ('+cl+' do clube, '+(n-cl)+' avulsos)">'+
-        '<span class="ihl">'+DS[d.dia].slice(0,3)+'</span><span class="iht"><i style="width:'+(100*n/mx).toFixed(1)+'%"></i></span>'+
-        '<span class="ihv">'+impNum(n)+' <small class="muted">· '+md+' por dia · '+pc+'% clube</small></span></div>'; }).join('')+'</div>'+
+  x+='<div class="card"><h3>Dias da semana</h3>'+(dias.length?gLeg([['Clube','clube'],['Avulso','serv']])+gCols(dias.map(d=>{ const n=Number(d.atendimentos)||0, cl=Number(d.clube)||0, dd=Number(d.datas)||0;
+      return {r:DS[d.dia].slice(0,3),seg:[[cl,'clube'],[n-cl,'serv']],z:DS[d.dia]+': '+impNum(n)+' atendimentos em '+dd+(dd===1?' dia':' dias')+' · '+(dd?Math.round(n/dd):0)+' por dia · '+(n?Math.round(100*cl/n):0)+'% clube'}; }),v=>impNum(Math.round(v)),1)+
     '<div class="hint">Total de atendimentos de cada dia da semana no mês, a média por dia trabalhado e quanto foi do clube.</div>':'<div class="hint">Nada no mês.</div>')+'</div>';
-  x+='<div class="card ikv"><h3>Serviços mais feitos</h3>'+((r.top_servicos||[]).length?r.top_servicos.map(s=>'<div class="kv"><span>'+impNome(s.nome)+(s.clube?' <span class="tag clube">Clube</span>':'')+'</span><span>'+impNum(s.qtd)+'x'+(Number(s.valor)>0?' · '+brl(s.valor):'')+'</span></div>').join(''):'<div class="hint">Nada no mês.</div>')+'</div>';
-  x+='<div class="card ikv"><h3>Produtos mais vendidos</h3>'+((r.top_produtos||[]).length?r.top_produtos.map(p=>'<div class="kv"><span>'+impNome(p.nome)+'</span><span>'+impNum(p.qtd)+' un · '+brl(p.valor)+'</span></div>').join('')+
+  x+='<div class="card ikv"><h3>Serviços mais feitos</h3>'+((r.top_servicos||[]).length?gServ(r.top_servicos,impNome)+gTab(r.top_servicos.map(s=>'<div class="kv"><span>'+impNome(s.nome)+(s.clube?' <span class="tag clube">Clube</span>':'')+'</span><span>'+impNum(s.qtd)+'x'+(Number(s.valor)>0?' · '+brl(s.valor):'')+'</span></div>').join(''),'Ver valores'):'<div class="hint">Nada no mês.</div>')+'</div>';
+  x+='<div class="card ikv"><h3>Produtos mais vendidos</h3>'+((r.top_produtos||[]).length?gBarras(r.top_produtos.slice(0,8).map(p=>({n:impNome(p.nome),t:p.nome||'Sem nome',v:impNum(p.qtd)+' un',seg:[[p.qtd,'prod','']]})),0,{z:false})+gTab(r.top_produtos.map(p=>'<div class="kv"><span>'+impNome(p.nome)+'</span><span>'+impNum(p.qtd)+' un · '+brl(p.valor)+'</span></div>').join(''),'Ver valores')+
     '<div class="hint">Valores pelo preço de tabela dos itens do relatório.</div>':'<div class="hint">Nenhum produto no mês.</div>')+'</div>';
   x+='<div class="card"><h3>Procurar no histórico</h3><div class="bar" style="margin:0"><input class="inp grow" id="iQ" placeholder="Cliente, serviço ou produto" value="'+esc(RL.impQ)+'" autocomplete="off">'+
     '<select class="inp" id="iQm"><option value="mes">Só '+esc(MESES[pd(r.mes).getMonth()])+'</option><option value="todos">Todos os meses</option></select><button type="button" class="btn sm" id="iQb">Procurar</button></div><div id="iQr"></div></div>';
@@ -4867,14 +4967,20 @@ function impComparar(ms){
   const cab=t=>'<tr><th>'+t+'</th>'+M.map(m=>'<th class="n">'+mesCurto(m.mes)+'</th>').join('')+'<th class="n">Variação</th></tr>';
   const lin=[['Faturamento bruto','bruto'],['Serviços avulsos','servicos'],['Produtos','produtos'],['Clube','assinaturas'],['Comissões','comissoes'],['Líquido','liquido'],['Atendimentos','atendimentos',1]];
   let x='<div class="wt">Comparar meses · Agenda Serviço</div>';
+  const pv=(a,b)=>Number(a)?rmVar(b,a):'';
+  x+='<div class="kpis largo">'+lin.filter(l=>l[1]!=='comissoes').map(([a,f,qt])=>'<div class="kpi'+(f==='bruto'?' dest':'')+'"><div class="k">'+a+' · '+mesCurto(B.mes)+'</div><div class="v">'+(qt?impNum(B[f]):brl(B[f]))+'</div>'+pv(A[f],B[f])+'</div>').join('')+'</div>';
+  x+='<div class="card"><h3>Faturamento de cada mês</h3>'+gLeg([['Serviços','serv'],['Produtos','prod'],['Clube','clube']])+gCols(M.map(m=>({r:mesCurto(m.mes),seg:[[m.servicos,'serv'],[m.produtos,'prod'],[m.assinaturas,'clube']],z:mesCurto(m.mes)+': '+brl(m.bruto)+' · serviços '+brl(m.servicos)+' · produtos '+brl(m.produtos)+' · clube '+brl(m.assinaturas)})),brlC,1)+'</div>';
   x+='<div class="card"><h3>Mês a mês</h3><div class="tbw"><table class="tb ifx">'+cab('')+
     lin.map(([a,f,qt])=>'<tr><td>'+a+'</td>'+M.map(m=>'<td class="n">'+(qt?impNum(m[f]):brl(m[f]))+'</td>').join('')+'<td class="n"><b>'+vari(A[f],B[f])+'</b></td></tr>').join('')+
     '</table></div><div class="hint">Variação: '+mesCurto(B.mes)+' em relação a '+mesCurto(A.mes)+'.</div></div>';
   const nomes=[]; M.slice().reverse().forEach(m=>(m.profissionais||[]).forEach(p=>{ if(!nomes.includes(p.profissional)) nomes.push(p.profissional); }));
   const pega=(m,nm)=>(m.profissionais||[]).find(p=>p.profissional===nm)||{};
-  const tab=(tt,f,qt)=>'<div class="card"><h3>'+tt+'</h3><div class="tbw"><table class="tb ifx">'+cab('Profissional')+
+  // um quadrinho por profissional, todos na mesma escala, para ver quem sobe e quem cai
+  const mini=(f,qt)=>{ const mx=Math.max(1,...nomes.flatMap(nm=>M.map(m=>gNum(pega(m,nm)[f])))), fm=v=>qt?impNum(v):brlC(v);
+    return '<div class="gmin">'+nomes.map(nm=>{ const u=pega(B,nm)[f]; return '<div class="gx"><b>'+esc(nm)+'</b><div class="gmc">'+M.map(m=>{ const v=pega(m,nm)[f]; return '<div tabindex="0"'+gZ(mesCurto(m.mes)+': '+(v==null?'—':qt?impNum(v):brl(v)))+'><i class="g-'+(m===B?'serv':'ant')+'" style="height:'+(100*gNum(v)/mx).toFixed(1)+'%"></i></div>'; }).join('')+'</div><div class="gz">'+(u==null?'—':fm(u)+' em '+mesCurto(B.mes))+'</div>'+(pega(A,nm)[f]!=null&&u!=null?rmVar(u,pega(A,nm)[f]):'')+'</div>'; }).join('')+'</div>'; };
+  const tab=(tt,f,qt)=>'<div class="card"><h3>'+tt+'</h3>'+mini(f,qt)+'<details class="rtb"><summary>Ver tabela</summary><div class="tbw"><table class="tb ifx">'+cab('Profissional')+
     nomes.map(nm=>'<tr><td>'+esc(nm)+'</td>'+M.map(m=>{ const v=pega(m,nm)[f]; return '<td class="n">'+(v==null?'—':(qt?impNum(v):brl(v)))+'</td>'; }).join('')+
-      '<td class="n">'+vari(pega(A,nm)[f],pega(B,nm)[f])+'</td></tr>').join('')+'</table></div></div>';
+      '<td class="n">'+vari(pega(A,nm)[f],pega(B,nm)[f])+'</td></tr>').join('')+'</table></div></details></div>';
   return x+tab('Atendimentos por profissional','atendimentos',1)+tab('Faturamento bruto por profissional','bruto');
 }
 

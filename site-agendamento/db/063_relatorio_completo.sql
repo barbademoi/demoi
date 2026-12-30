@@ -167,6 +167,18 @@ begin
     'clube', round(greatest(v_cl, v_ant), 2), 'clube_do_mes_passado', v_ant > v_cl, 'total', round(v_total + greatest(v_cl, v_ant), 2));
 end; $$;
 
+-- Dia a dia (para os gráficos): serviços e produtos finalizados e quantos atendimentos, do clube e avulsos
+create or replace function ag_rel_dias(b uuid, p_de date, p_ate date) returns jsonb
+language sql stable set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('d', x.d, 's', x.s, 'p', x.p, 'n', x.n, 'c', x.c) order by x.d), '[]'::jsonb) from (
+    select d.d::date d, coalesce(sv.s, 0) s, coalesce(pr.p, 0) p, coalesce(at.n, 0) n, coalesce(at.c, 0) c
+      from generate_series(p_de::timestamp, least(p_ate, ag_hoje())::timestamp, interval '1 day') d(d)
+      left join (select g.data, sum(i.valor_final) s from ag_agendamentos g join ag_agendamento_servicos i on i.agendamento_id = g.id
+                  where g.barbearia_id = b and g.data between p_de and p_ate and g.status = 'concluido' and not i.is_clube group by 1) sv on sv.data = d.d::date
+      left join (select v.data, sum(v.valor_final) p from ag_vendas_produtos v where v.barbearia_id = b and v.data between p_de and p_ate group by 1) pr on pr.data = d.d::date
+      left join (select g.data, count(*) n, count(*) filter (where g.is_clube) c from ag_agendamentos g where g.barbearia_id = b and g.data between p_de and p_ate
+                    and (g.status = 'concluido' or (g.status = 'confirmado' and (g.data + g.fim) <= ag_agora())) group by 1) at on at.data = d.d::date) x $$;
+
 create or replace function ag_x_relatorio_mais(b uuid, d jsonb) returns jsonb
 language plpgsql stable set search_path = public set jit = off as $$
 declare v_de date := coalesce(nullif(d->>'de', '')::date, date_trunc('month', ag_hoje())::date); v_ate date := coalesce(nullif(d->>'ate', '')::date, ag_hoje());
@@ -191,7 +203,8 @@ begin
             from ag_rel_ocup(b, v_de, v_ate) o cross join generate_series(5, 23) h(h) group by 1, 2) z where z.a > 0;
   return jsonb_build_object('ok', true, 'de', v_de, 'ate', v_ate, 'desde', v_ini, 'retorno_dias', v_dias,
     'geral', v_at->'geral', 'barbeiros', v_at->'barbeiros',
-    'anterior', case when v_an is not null then jsonb_build_object('de', v_pd, 'ate', v_pa) || v_an end,
+    'anterior', case when v_an is not null then jsonb_build_object('de', v_pd, 'ate', v_pa, 'dias', ag_rel_dias(b, v_pd, v_pa)) || v_an end,
+    'dias', ag_rel_dias(b, v_de, v_ate),
     'mapa', v_mapa, 'importado', exists(select 1 from ag_agendamentos g where g.barbearia_id = b and g.data between v_de and v_ate and g.imp_mes_id is not null),
     'previsao', case when date_trunc('month', v_de) = date_trunc('month', ag_hoje()) and v_ate >= ag_hoje() then ag_rel_previsao(b) end);
 end; $$;
@@ -235,5 +248,5 @@ end; $$;
 
 select ag_acao_nova('relatorio_mais', 'acesso', '{relatorios}', p_nota => '063 números do relatório');
 select ag_acao_nova('relatorio_clientes', 'acesso', '{clientes}', p_nota => '063 melhores clientes e sumidos');
-revoke all on function ag_rel_min(int4multirange), ag_rel_visitas(uuid, date), ag_rel_ocup(uuid, date, date),
+revoke all on function ag_rel_min(int4multirange), ag_rel_visitas(uuid, date), ag_rel_ocup(uuid, date, date), ag_rel_dias(uuid, date, date),
   ag_rel_numeros(uuid, date, date, jsonb, int), ag_rel_previsao(uuid) from public, anon, authenticated;

@@ -74,6 +74,8 @@ select chk('063 faltas e desmarcados: vaga reaproveitada não é perda e o que a
 select chk('063 mapa: terça às 9h cheia (60 de 60), às 14h metade, às 18h bloqueada não aparece',
   (select jsonb_agg(e->'pct' order by e->>'hora') from zr, jsonb_array_elements(r->'mapa') e where e->>'dow' = '2' and (e->>'hora')::int in (9, 14)) = '[50, 100]'
   and not exists(select 1 from zr, jsonb_array_elements(r->'mapa') e where e->>'dow' = '2' and e->>'hora' = '18'), (select r->'mapa' from zr));
+select chk('063 dia a dia: soma o mesmo que o relatório e tem os dias vazios', (select jsonb_array_length(r->'dias') = 4 and r->'dias'->1 = '{"d":"2015-04-08","s":100,"p":30,"n":2,"c":0}'
+  and r->'dias'->0->>'s' = '100.00' and r->'dias'->0->>'c' = '1' and (r->'dias'->3->>'n')::int = 0 from zr), (select r->'dias' from zr));
 select chk('063 comparação: mês inteiro com mês inteiro, mês pela metade com os mesmos dias, semana com a semana antes',
   (select ag_x_relatorio_mais(zrb(), '{"de":"2015-04-01","ate":"2015-04-30"}')->'anterior'->>'ate') = '2015-03-31'
   and (select ag_x_relatorio_mais(zrb(), '{"de":"2015-04-01","ate":"2015-04-10"}')->'anterior'->>'ate') = '2015-03-10'
