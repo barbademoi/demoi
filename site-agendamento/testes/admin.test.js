@@ -747,6 +747,17 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         await page.click('#coF [data-f="todas"]'); await page.waitForSelector('#coF .on[data-f="todas"]'); await page.waitForSelector('#coL .list');
         await espera(300); await page.screenshot({ path: OUT + 'admin-clube.png', fullPage: true });
       });
+      await passo('clube: "Hoje" mostra só os vencimentos do dia, anda de dia em dia e volta para o mês', async () => {
+        await page.click('#cbHoje'); await page.waitForSelector('#cbDiaR'); await page.waitForSelector('#coF .pill');
+        const h = await page.evaluate(() => hojeSP()); const conta = async d => (await q("select jsonb_array_length(ag_adm($1,$2,'cobrancas', jsonb_build_object('de',$3::text,'ate',$3::text))->'itens') n", [BARBEARIA, PIN, d]))[0].n;
+        const tela = async () => page.$$eval('#coL [data-c]', e => e.length);
+        if (await tela() !== await conta(h)) throw new Error('hoje: ' + await tela() + ' x ' + await conta(h)); if (!/Vencem hoje/.test(await page.textContent('.perpill'))) throw new Error('faixa');
+        if (+(await page.textContent('#cbDiaR .kpi .v')) !== await conta(h)) throw new Error('total do dia');
+        await espera(200); await page.screenshot({ path: OUT + 'admin-clube-hoje.png' });
+        await page.click('[data-cbd="-1"]'); await page.waitForSelector('#cbDiaR'); await page.waitForSelector('#coF .pill');
+        const ont = await page.evaluate(() => addD(hojeSP(), -1)); if (await page.evaluate(() => CB.de) !== ont || await tela() !== await conta(ont)) throw new Error('ontem');
+        await page.click('#cbHoje'); await page.waitForSelector('#cbHoje.on'); await page.click('#cbHoje'); await page.waitForSelector('#cbMeses .mchip.on.hoje'); await page.waitForSelector('#cbCar'); await page.waitForSelector('#coL .list');
+      });
       await passo('clube: importar lista pela aba Contratos', async () => {
         await page.click('#cbTabs [data-a="contratos"]'); await page.waitForSelector('#aL .list');
         await page.click('#aImp'); await page.fill('.ov #iT', 'Fulano Import; (35) 99999-0060; CABELO + BARBA CLUBE; 01/10/2026\nBeltrano; 35 99999-0061; BARBA CLUBE');
@@ -2543,6 +2554,29 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const site = await m.rpc('ag_horarios_site', { p_barbearia: BARBEARIA, p_barbeiro: DAVI, p_data: DIA2, p_duracao: 15, p_avulso: true });
         if (!(site || []).some(h => String(h).startsWith('19:'))) throw new Error('o avulso não vê a vaga no site');
         await page.$eval('#agCols .slot.vaga', e => e.scrollIntoView({ block: 'center' })); await espera(200); await page.screenshot({ path: OUT + 'admin-vaga.png' });
+      });
+      await passo('horários livres: texto por profissional, com e sem vaga a mais, dia, semana e copiar', async () => {
+        await page.click('#agLiv'); await page.waitForSelector('.ov #hlX');
+        const pronto = async () => { await page.waitForFunction(() => /horário/.test(document.querySelector('.ov #hlN').textContent) && !/Procurando/.test(document.querySelector('.ov #hlN').textContent)); return page.inputValue('.ov #hlX'); };
+        const todos = await pronto(); if (!(await page.$('.ov #hlQ [data-k="dia"].on')) || await page.inputValue('.ov #hlD') !== DIA2) throw new Error('não veio no dia da agenda');
+        if (!/Davi: /.test(todos) || (todos.match(/^\S.*: \d\d:\d\d/gm) || []).length < 3) throw new Error('todos: ' + todos);
+        await page.click(`.ov #hlB [data-b="${DAVI}"]`); const so = await pronto();
+        if (!/disponíveis com Davi/.test(so) || /19:\d\d/.test(so)) throw new Error('só os disponíveis: ' + so);
+        // igual à agenda: todo horário do texto está livre na tela, e cabem 30 minutos
+        const H = t => t.match(/\d\d:\d\d/g) || [], tela = await page.$$eval(`#agCols .slot[data-b="${DAVI}"]:not(.vaga)`, e => e.map(x => x.dataset.livre));
+        if (!H(so).length || H(so).some(h => !tela.includes(h))) throw new Error('fora da agenda: ' + JSON.stringify([H(so), tela]));
+        await page.click('.ov #hlT [data-k="15"]'); const t15 = H(await pronto()); if (JSON.stringify(t15) !== JSON.stringify(tela)) throw new Error('15 min diferente da agenda: ' + JSON.stringify([t15, tela]));
+        await page.click('.ov #hlT [data-k="30"]'); await pronto();
+        const ocup = await q("select to_char(inicio,'HH24:MI') i, to_char(fim,'HH24:MI') f from ag_agendamentos where barbeiro_id=$1 and data=$2 and status in ('confirmado','concluido')", [DAVI, DIA2]);
+        const mn = h => +h.slice(0, 2) * 60 + +h.slice(3); if (H(so).some(h => ocup.some(o => mn(o.i) < mn(h) + 30 && mn(o.f) > mn(h)))) throw new Error('ofereceu horário ocupado');
+        await page.click('.ov #hlV [data-k="1"]'); const cv = await pronto();
+        for (const h of ['19:00', '19:15', '19:30']) if (!H(cv).includes(h)) throw new Error('sem a vaga das ' + h + ': ' + cv);
+        if (H(cv).includes('19:45')) throw new Error('19:45 não cabe em 30 minutos'); if (!/vagas a mais/.test(await page.textContent('.ov #hlN'))) throw new Error('não contou as vagas');
+        await espera(200); await page.screenshot({ path: OUT + 'admin-horarios-livres.png' });
+        await page.evaluate(() => { window.__c = ''; window.copiar0 = copiar; copiar = async t => { window.__c = t; }; }); await page.click('.ov #hlC');
+        if (await page.evaluate(() => { copiar = window.copiar0; return window.__c; }) !== cv) throw new Error('não copiou a mensagem');
+        await page.click('.ov #hlQ [data-k="semana"]'); const sem = await pronto(); if ((sem.match(/^\*.+\d\d\/\d\d\*$/gm) || []).length < 3) throw new Error('semana: ' + sem);
+        await page.click('.ov [data-x]'); await semModal();
       });
       await passo('vagas a mais: tocar nela dá agendar, editar e excluir; vaga antiga do painel vai para o site ao salvar', async () => {
         await page.click(`.slot.vaga[data-b="${DAVI}"][data-livre="19:00"]`); await page.waitForSelector('.ov #vgAg');

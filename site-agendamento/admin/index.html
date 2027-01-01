@@ -580,6 +580,7 @@ body.arrastando,body.arrastando *{cursor:grabbing!important;-webkit-user-select:
 .cbtabs .seg::-webkit-scrollbar{display:none}
 .cbtabs .seg button{flex:0 0 auto;white-space:nowrap}
 .chips>.pill{flex:0 0 auto;white-space:nowrap}
+.hlbt{margin:0 0 10px}.hlbs{display:flex;flex-wrap:wrap;gap:7px}#hlX{line-height:1.5;resize:vertical}
 .mh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:14px 4px 8px;font-size:12.5px;font-weight:700;color:var(--txt3)}
 .mh b{color:#fff;font-size:13px;letter-spacing:0}
 .it .rt2,.cbh .rt2{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;white-space:nowrap}
@@ -1911,12 +1912,79 @@ VIEWS.agenda=function(){
   topBtn(ico('ref'),()=>carregarDia());
   agFabs();
   $('#main').innerHTML='<div class="dbar"><button class="icobtn" id="dPrev" aria-label="Dia anterior">'+ico('l')+'</button><div class="dlab" id="dLab"></div><button class="icobtn" id="dNext" aria-label="Próximo dia">'+ico('r')+'</button><button class="btn sec sm" id="dHoje">Hoje</button></div>'+
-    '<div id="dia3"></div><div class="chips" id="chips"></div><div class="resumo" id="resumo"></div><div id="agCols">'+spin+'</div>';
+    '<div id="dia3"></div><button type="button" class="btn sec w hlbt" id="agLiv">'+ico('copy')+'Horários livres para o cliente</button><div class="chips" id="chips"></div><div class="resumo" id="resumo"></div><div id="agCols">'+spin+'</div>';
   $('#dPrev').onclick=()=>{ AG.data=addD(AG.data,-1); carregarDia(); };
   $('#dNext').onclick=()=>{ AG.data=addD(AG.data,1); carregarDia(); };
   $('#dHoje').onclick=()=>{ AG.data=hojeSP(); carregarDia(); };
+  $('#agLiv').onclick=()=>horariosLivres();
   carregarDia();
 };
+/* ---------- horários livres em texto, para mandar no WhatsApp ---------- */
+// Os mesmos horários "Livre" da agenda, só onde cabe o tempo do atendimento (dur). Sem as vagas a mais, o horário reservado como vaga sai da lista.
+function livresDoDia(b,r,dur,vagas){
+  const passo=Math.max(5,+(D.config&&D.config.passo_min)||15), fech=t2m((D.config&&D.config.fechamento)||'19:00'), hoje=hojeSP();
+  if(r.data<hoje) return [];
+  const ints=(b.horarios||[]).filter(h=>h.dow===r.dow).map(h=>[t2m(h.inicio),Math.min(t2m(h.fim),fech)]).filter(x=>x[1]>x[0]);
+  const vgs=(r.vagas||[]).filter(v=>v.barbeiro_id===b.id).map(v=>[t2m(v.inicio),t2m(v.fim)]);
+  const min=new Uint8Array(1441), risca=(a,z,v)=>min.fill(v,Math.max(0,a),Math.min(1440,z));
+  ints.forEach(([a,z])=>risca(a,z,1)); vgs.forEach(([a,z])=>risca(a,z,vagas?1:0));
+  r.bloqueios.filter(x=>x.barbeiro_id===b.id||!x.barbeiro_id).forEach(x=>risca(t2m(x.inicio),x.fim>='23:55'?1440:t2m(x.fim),0));
+  r.agendamentos.filter(a=>a.barbeiro_id===b.id&&naAgenda(a)).forEach(a=>risca(t2m(a.inicio),t2m(a.fim),0));
+  const de=r.data===hoje?agoraSPmin():0, H={};
+  ints.concat(vagas?vgs:[]).forEach(([a,z])=>{ for(let t=a;t<z;t+=passo){ if(t<de||H[t]) continue; let m=t; while(m<t+dur&&min[m]) m++;
+    if(m>=t+dur) H[t]={h:m2t(t),vaga:vgs.some(v=>v[0]<t+dur&&v[1]>t)}; } });
+  return Object.keys(H).map(Number).sort((x,y)=>x-y).map(t=>H[t]);
+}
+function livresTexto(dias,bs,dur,vagas){
+  const um=bs.length===1; let n=0, nv=0;
+  const blocos=dias.map(r=>{
+    const ls=bs.map(b=>{ const l=livresDoDia(b,r,dur,vagas); n+=l.length; nv+=l.filter(x=>x.vaga).length; return l.length?(um?'':bnome(b)+': ')+l.map(x=>x.h).join(', '):''; }).filter(Boolean);
+    const t=DOWL[dowOf(r.data)]; return ls.length?'*'+t[0].toUpperCase()+t.slice(1)+', '+ddmm(r.data)+'*\n'+ls.join('\n'):'';
+  }).filter(Boolean);
+  return {n,nv,t:n?'Olá! Estes são os horários disponíveis'+(um?' com '+bnome(bs[0]):'')+':\n\n'+blocos.join('\n\n')+'\n\nQual fica melhor para você?':''};
+}
+function horariosLivres(){
+  const B=barbAtivos(), hoje=hojeSP(), dias={};
+  if(!B.length){ toast('Nenhum profissional ativo.','er'); return; }
+  const S={b:B.some(b=>b.id===AG.barb)?[AG.barb]:B.map(b=>b.id), q:'dia', d:AG.data>=hoje?AG.data:hoje, dur:30, v:false}; let seq=0;
+  if(S.d===hoje) S.q='hoje'; else if(S.d===addD(hoje,1)) S.q='amanha';
+  const seg=(id,L,on)=>'<div class="seg" id="'+id+'">'+L.map(([k,t])=>'<button type="button" data-k="'+k+'"'+(String(k)===String(on)?' class="on"':'')+'>'+t+'</button>').join('')+'</div>';
+  const m=modal('Horários livres',
+    (B.length>1?'<label class="lbl">Profissional</label><div class="hlbs" id="hlB"></div>':'')+
+    '<label class="lbl">Dia</label>'+seg('hlQ',[['hoje','Hoje'],['amanha','Amanhã'],['semana','Próximos 7 dias'],['dia','Outro dia']],S.q)+
+    '<input class="inp" type="date" id="hlD" aria-label="Escolher o dia" min="'+hoje+'" value="'+S.d+'" style="margin-top:8px"'+(S.q==='dia'?'':' hidden')+'>'+
+    '<label class="lbl">O que mostrar</label>'+seg('hlV',[['0','Só os disponíveis'],['1','Disponíveis + vagas a mais']],'0')+
+    '<div class="hint" id="hlVh" hidden>Vaga a mais é para '+VG_QUEM+'.</div>'+
+    '<label class="lbl">Tempo do atendimento</label>'+seg('hlT',[15,30,45,60].map(x=>[x,x+' min']),S.dur)+
+    '<label class="lbl" for="hlX">Mensagem (dá para mudar)</label><textarea class="inp" id="hlX" rows="9"></textarea><div class="hint" id="hlN" role="status"></div>'+
+    '<div class="acts"><button class="btn w" id="hlC">'+ico('copy')+'Copiar texto</button><button class="btn grn w" id="hlW">Abrir no WhatsApp</button></div>');
+  const E=s=>$(s,m.el);
+  const pinta=()=>{ const el=E('#hlB'); if(!el) return; const todos=S.b.length===B.length;
+    el.innerHTML='<button type="button" class="pill'+(todos?' on':'')+'" data-b="todos" aria-pressed="'+todos+'">Todos</button>'+B.map(b=>{ const on=!todos&&S.b.includes(b.id); return '<button type="button" class="pill'+(on?' on':'')+'" data-b="'+b.id+'" aria-pressed="'+on+'">'+esc(bnome(b))+'</button>'; }).join('');
+    // com "Todos" ligado, tocar num nome deixa só ele; depois dá para somar outros
+    $$('[data-b]',el).forEach(x=>x.onclick=()=>{ const k=x.dataset.b, tds=S.b.length===B.length;
+      if(k==='todos') S.b=B.map(b=>b.id); else if(tds) S.b=[k]; else{ S.b=S.b.includes(k)?S.b.filter(i=>i!==k):S.b.concat(k); if(!S.b.length) S.b=B.map(b=>b.id); }
+      pinta(); gera(); }); };
+  const pronto=on=>{ E('#hlC').disabled=E('#hlW').disabled=!on; };
+  async function gera(){
+    const s=++seq, ds=S.q==='semana'?[0,1,2,3,4,5,6].map(i=>addD(hoje,i)):[S.q==='hoje'?hoje:S.q==='amanha'?addD(hoje,1):S.d];
+    pronto(false); E('#hlN').textContent='Procurando os horários…';
+    const falta=ds.filter(d=>!dias[d]), rs=await Promise.all(falta.map(d=>adm('dia',{data:d})));
+    if(s!==seq||!m.el.isConnected) return;
+    const ruim=rs.find(r=>!r.ok); if(ruim){ E('#hlX').value=''; E('#hlN').textContent=msg(ruim); return; }
+    falta.forEach((d,i)=>{ dias[d]=rs[i]; });
+    const t=livresTexto(ds.map(d=>dias[d]),B.filter(b=>S.b.includes(b.id)),S.dur,S.v);
+    E('#hlX').value=t.t; pronto(t.n>0);
+    E('#hlN').textContent=t.n?(t.n===1?'1 horário':t.n+' horários')+(t.nv?', '+(t.nv===1?'1 em vaga a mais':t.nv+' em vagas a mais'):'')+'. Confira antes de mandar: a agenda pode mudar.':'Nenhum horário livre de '+S.dur+' minutos. Tente outro dia ou outro profissional.';
+  }
+  const liga=(id,fn)=>$$(id+' button',m.el).forEach(x=>x.onclick=()=>{ $$(id+' button',m.el).forEach(y=>y.classList.toggle('on',y===x)); fn(x.dataset.k); gera(); });
+  liga('#hlQ',k=>{ S.q=k; E('#hlD').hidden=k!=='dia'; }); liga('#hlV',k=>{ S.v=k==='1'; E('#hlVh').hidden=!S.v; }); liga('#hlT',k=>{ S.dur=+k; });
+  E('#hlD').onchange=e=>{ if(e.target.value>=hoje){ S.d=e.target.value; gera(); } else e.target.value=S.d; };
+  E('#hlX').oninput=e=>pronto(!!e.target.value.trim());
+  E('#hlC').onclick=()=>copiar(E('#hlX').value);
+  E('#hlW').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(E('#hlX').value),'_blank','noopener');
+  pinta(); gera();
+}
 async function carregarDia(){
   if(rotaAtual!=='agenda'||!$('#dLab')) return;
   const data=AG.data, d=pd(data);
@@ -3582,10 +3650,16 @@ function faixaMeses(){
   const base=mesIni(hojeSP()); let s='', achou=false;
   for(let i=-9;i<=2;i++){ const m=addM(base,i), d=pd(m), on=CB.de===m&&CB.ate===mesFim(m); if(on) achou=true;
     s+='<button class="mchip'+(on?' on':'')+(m===base?' hoje':'')+'" data-m="'+m+'">'+MES3[d.getMonth()]+' '+String(d.getFullYear()).slice(2)+'</button>'; }
-  return '<div class="mstrip"><div class="mrow" id="cbMeses">'+s+'</div><button class="icobtn sm" id="cbCal" aria-label="Escolher período">'+ico('cal')+'</button></div>'+
-    (achou?'':'<div class="perpill">'+ico('cal')+'<span>'+ddmmyy(CB.de)+' até '+ddmmyy(CB.ate)+'</span><button id="cbPerX" aria-label="Voltar para este mês">'+ico('x')+'</button></div>');
+  const hj=cbUmDia()&&CB.de===hojeSP();
+  return '<div class="mstrip"><button type="button" class="mchip'+(hj?' on':' hoje')+'" id="cbHoje" aria-pressed="'+hj+'">Hoje</button><div class="mrow" id="cbMeses">'+s+'</div><button class="icobtn sm" id="cbCal" aria-label="Escolher período">'+ico('cal')+'</button></div>'+
+    (achou?'':'<div class="perpill">'+(cbUmDia()?'<button data-cbd="-1" aria-label="Dia anterior">'+ico('l')+'</button><span>'+(hj?'Vencem hoje, ':'Vencimento ')+DOWS[dowOf(CB.de)].toLowerCase()+' '+ddmmyy(CB.de)+'</span><button data-cbd="1" aria-label="Próximo dia">'+ico('r')+'</button>':ico('cal')+'<span>'+ddmmyy(CB.de)+' até '+ddmmyy(CB.ate)+'</span>')+'<button id="cbPerX" aria-label="Voltar para este mês">'+ico('x')+'</button></div>');
 }
+// um dia só: a tela do clube vira a lista de vencimentos daquele dia
+const cbUmDia=()=>!!CB.de&&CB.de===CB.ate;
+function cbDia(d){ CB.de=CB.ate=d; CB.aba='cobrancas'; CB.filtro='todas'; CB.busca=''; VIEWS.clube(); }
 function ligarFaixa(depois){
+  const hj=$('#cbHoje'); if(hj) hj.onclick=()=>{ if(CB.de===hojeSP()&&cbUmDia()){ CB.de=''; VIEWS.clube(); } else cbDia(hojeSP()); };
+  $$('[data-cbd]').forEach(b=>b.onclick=()=>cbDia(addD(CB.de,+b.dataset.cbd)));
   $$('#cbMeses [data-m]').forEach(b=>b.onclick=()=>{ CB.de=b.dataset.m; CB.ate=mesFim(b.dataset.m); depois(); });
   $('#cbCal').onclick=()=>escolherPeriodo(depois);
   const x=$('#cbPerX'); if(x) x.onclick=()=>{ const h=hojeSP(); CB.de=mesIni(h); CB.ate=mesFim(h); depois(); };
@@ -3643,6 +3717,9 @@ async function resumoClube(){
     '<button class="btn xs sec" id="alVer">Ver</button><button class="icobtn sm" id="alX" aria-label="Fechar aviso">'+ico('x')+'</button></div>':'';
   if($('#alVer')){ $('#alVer').onclick=()=>{ const h=hojeSP(); CB.de=addD(h,-400); CB.ate=addD(h,-1); CB.aba='cobrancas'; CB.filtro='vencidas'; CB.busca=''; VIEWS.clube(); };
     $('#alX').onclick=()=>{ CB.alerta=false; al.innerHTML=''; }; }
+  if(cbUmDia()){ const c=r.cobrancas||{}, q=k=>num((c[k]||{}).qtd), v=k=>num((c[k]||{}).valor);
+    const kp=(t,n,x)=>'<div class="kpi"><div class="k">'+t+'</div><div class="v">'+n+'</div><div class="s">'+brl(x)+'</div></div>';
+    $('#cbRes').innerHTML='<div class="kpis" id="cbDiaR">'+kp('Vencem no dia',q('total'),v('total'))+kp('Falta dar baixa',q('a_receber')+q('vencidos')+q('externas'),v('a_receber')+v('vencidos')+v('externas'))+kp('Recebidas',q('recebidos'),v('recebidos'))+'</div>'; return; }
   const cards=[cardCobrancas(r),cardUso(r.uso||{},true),cardServicos(r.servicos||[]),'<div class="pnh"><h3>Panorama 12 meses</h3><button class="btn xs ghost" id="pnTab"></button></div><div id="pnBox"></div>'];
   $('#cbRes').innerHTML='<div class="cbcar" id="cbCar">'+cards.map((h,i)=>'<section class="card" data-i="'+i+'">'+h+'</section>').join('')+'</div>'+
     '<div class="dots" id="cbDots">'+cards.map((_,i)=>'<button data-i="'+i+'" aria-label="Quadro '+(i+1)+' de 4"></button>').join('')+'<span class="n" id="cbN"></span></div>';

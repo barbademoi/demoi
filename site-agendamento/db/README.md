@@ -2015,6 +2015,9 @@ Instalada no banco real em 30/12/2026 (impressão conferida, nenhum agendamento 
 - Vaga a mais em turquesa com "Encaixar: avulso ou membro ausente" (`VG_QUEM`).
 - Topo da agenda da equipe: quem atende e tem a permissão "faturamento" vê a própria comissão do dia (`vePropriaCom`, `carregarCom`), e não o valor das
   comandas. Serviços e produtos pela comissão gravada; clube = comissão do clube no mês × horas de clube do dia ÷ horas do mês (estimativa até o mês fechar).
+- "Horários livres para o cliente" na agenda (`horariosLivres`, `livresDoDia`, `livresTexto`): monta o texto para o WhatsApp a partir da ação `dia`, com os mesmos
+  horários "Livre" da tela em que cabe o tempo escolhido; as vagas a mais só entram se a pessoa escolher.
+- Clube › "Hoje" (`cbDia`, `cbUmDia`): um dia só no período mostra o resumo do dia no lugar dos quadros, com setas para o dia anterior e o próximo.
 
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
