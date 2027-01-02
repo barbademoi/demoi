@@ -77,6 +77,7 @@ BANCO="
   ../db/061_igual_nos_horarios_futuros.sql teste_igual_futuros.sql
   ../db/063_relatorio_completo.sql ../db/064_faturamento_total_por_dia.sql teste_relatorio_completo.sql
   ../db/065_blindagem.sql teste_blindagem.sql
+  ../db/066_avisos_whatsapp.sql teste_avisos_whatsapp.sql
 "
 # nome | título | comando (roda com um banco só dele em PGDATABASE)
 BATERIAS="
@@ -90,6 +91,7 @@ vender|painel no navegador: vender assinatura pela comanda|node admin_vender.tes
 comanda|painel no navegador: comanda numa tela só e clube em vaga a mais|node admin_comanda.test.js
 completo_rel|painel no navegador: análise do período no Relatório|node admin_relatorio_completo.test.js
 blindagem|painel no navegador: sessões, sem internet e painel principal|node admin_blindagem.test.js
+avisos|painel no navegador: avisos pelo WhatsApp, aos poucos|node admin_avisos.test.js
 pagamento|função ag-pagamento (InfinitePay de mentira)|node teste_ag_pagamento.mjs
 push|função ag-push (serviço de push de mentira)|node teste_ag_push.mjs
 sair|sair e desligar os avisos ao mesmo tempo (app do cliente)|node teste_concorrencia_app.mjs

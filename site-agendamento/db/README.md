@@ -2011,6 +2011,11 @@ painel fechadas. O dono cria senha nova de um aparelho em que já está dentro, 
 Impressão digital esperada depois: `1935|97ee8a49b28bbd661362508759587ece|38|c2ab1011639da26ec3324e20912861ad`.
 Instalada no banco real em 30/12/2026 (impressão conferida, nenhum agendamento mudou, teste desfeito) e painel e site publicados no mesmo dia.
 
+## 066: avisos pelo WhatsApp, aos poucos
+WhatsApp automático › Avisos (só o dono): recado para o clube, avulsos, todos ou só os números de teste. Tabelas `ag_wa_avisos` e `ag_wa_aviso_para`.
+`ag_wa_avisos_passo` roda dentro de `ag_wa_tick` e põe um aviso por vez em `ag_wa_saida` (tipo `aviso`), só sem outra mensagem esperando; o resto
+das travas é o do envio de sempre. Precisa do WhatsApp ligado e liberado para todos (o público "Só teste" roda também no modo de teste). Um aviso por vez; 5 falhas seguidas pausam sozinhas.
+
 ## Painel, sem mudança no banco (30/12/2026)
 - Vaga a mais em turquesa com "Encaixar: avulso ou membro ausente" (`VG_QUEM`).
 - Topo da agenda da equipe: quem atende e tem a permissão "faturamento" vê a própria comissão do dia (`vePropriaCom`, `carregarCom`), e não o valor das
