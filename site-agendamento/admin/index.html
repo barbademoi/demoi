@@ -3990,7 +3990,7 @@ function abrirCobranca(c,depois){
 
 /* ---------- aba Contratos ---------- */
 function clubeContratos(){
-  const ST=[['','Todos'],['ativo','Ativos'],['inadimplente','Inadimplentes'],['cortesia','Cortesias'],['pausado','Pausados'],['cancelado','Encerrados']];
+  const ST=[['','Todos'],['ativo','Ativos'],['inadimplente','Inadimplentes'],['cortesia','Cortesias'],['cartao_la','Cartão no AS Pay'],['pausado','Pausados'],['cancelado','Encerrados']];
   $('#cbC').innerHTML='<div class="bar"><input class="inp grow" id="aB" placeholder="Buscar nome ou telefone" value="'+esc(CB.cbusca)+'"><button class="btn sec sm" id="aImp">'+ico('down')+'Importar lista</button></div>'+
     '<div class="chips" id="aS">'+ST.map(([k,t])=>'<button class="pill'+(k===CB.status?' on':'')+'" data-s="'+k+'" data-t="'+t+'">'+t+'</button>').join('')+'</div><div id="aL">'+spin+'</div>';
   let t=null; $('#aB').oninput=e=>{ CB.cbusca=e.target.value; clearTimeout(t); t=setTimeout(listarContratos,350); };
@@ -4003,7 +4003,7 @@ async function listarContratos(){
   const r=await adm('assinantes',{busca,status:status||null});
   if(rotaAtual!=='clube'||CB.ver||CB.aba!=='contratos'||s!==CB.lseq||!$('#aL')) return;
   if(!r.ok){ $('#aL').innerHTML=vazio(esc(msg(r))); return; }
-  const z=r.resumo||{}, q={'':(z.ativos||0)+(z.inadimplentes||0)+(z.pausados||0)+(z.cancelados||0),ativo:z.ativos||0,inadimplente:z.inadimplentes||0,cortesia:z.cortesias||0,pausado:z.pausados||0,cancelado:z.cancelados||0};
+  const z=r.resumo||{}, q={'':(z.ativos||0)+(z.inadimplentes||0)+(z.pausados||0)+(z.cancelados||0),ativo:z.ativos||0,inadimplente:z.inadimplentes||0,cortesia:z.cortesias||0,cartao_la:z.cartao_la||0,pausado:z.pausados||0,cancelado:z.cancelados||0};
   $$('#aS [data-s]').forEach(b=>{ b.innerHTML=esc(b.dataset.t)+' <b>'+q[b.dataset.s]+'</b>';
     // 044: com "encerrar tira da lista" ligado, o filtro Encerrados só aparece enquanto sobrar algum de antes
     if(b.dataset.s==='cancelado') b.hidden=encSai()&&!q.cancelado&&status!=='cancelado'; });
@@ -4012,7 +4012,7 @@ async function listarContratos(){
     ' O que eles já pagaram continua nos recebimentos.</div><button class="btn sec sm" id="aTirB">'+ico('x')+'Tirar da lista</button></div>':'')+(r.itens.length?'<div class="hint" style="margin:0 2px 8px">'+brl(z.mensal)+' por mês nos contratos ativos (estimado).'+(z.cortesias?' '+z.cortesias+' de cortesia, sem cobrança.':'')+'</div><div class="list">'+r.itens.map(a=>{ const [st,cor]=stA(a);
       return '<div class="it'+(a.status==='cancelado'?' off':'')+'" data-a="'+esc(a.chave)+'"><span class="tic k-'+cor+'">'+ico(a.status==='ativo'&&!a.atrasado?'shieldok':'shield')+'</span><div class="mn"><div class="t1">'+esc(a.nome||'(sem nome)')+'</div>'+
         '<div class="t2">'+esc((a.plano||'sem plano')+(a.cortesia?' · Cortesia':a.valor_mensal!=null?' · '+valTxt(a.valor_mensal,a.recorrencia):''))+'<br>'+esc(a.cortesia?'Sem cobrança':cobTxt(a.cobranca,a.recorrencia,diaDe(a)))+(a.clube_7d?' · '+a.clube_7d+' marcado(s) em 7 dias':'')+(Number(a.fones)>0?' · +'+a.fones+' telefone'+(a.fones>1?'s':''):'')+'</div></div>'+
-        '<div class="rt2"><span class="tag '+cor+'">'+st+'</span>'+(a.cortesia&&a.status!=='cancelado'?'<span class="tag pres">Cortesia</span>':'')+(a.vencidas?'<span class="tag red">'+a.vencidas+' vencida'+(a.vencidas>1?'s':'')+'</span>':'')+'</div></div>'; }).join('')+'</div>'
+        '<div class="rt2"><span class="tag '+cor+'">'+st+'</span>'+(a.cortesia&&a.status!=='cancelado'?'<span class="tag pres">Cortesia</span>':'')+(a.cartao_la?'<span class="tag blue">Cartão no AS Pay</span>':'')+(a.vencidas?'<span class="tag red">'+a.vencidas+' vencida'+(a.vencidas>1?'s':'')+'</span>':'')+'</div></div>'; }).join('')+'</div>'
     :vazio('Nenhum assinante'+(busca||status?' com esse filtro':'')+'.<br><span class="small">Use "Importar lista" para trazer os assinantes do Agenda Serviço, ou "+ Assinante" para cadastrar um.</span>'));
   $$('#aL [data-a]').forEach(el=>el.onclick=()=>abrirFicha(el.dataset.a));
   // 044: tira da lista, de uma vez, os contratos que já estavam encerrados
@@ -4047,6 +4047,8 @@ async function fichaAssinante(){
       '<div class="kv"><span>Plano</span><span>'+esc(a.plano||'—')+(a.valor==null?' <span class="muted small">(preço do plano)</span>':'')+'</span></div>'+
       '<div class="kv"><span>Cobrança</span><span>'+(a.cortesia?'<span class="tag pres">Cortesia</span> Sem cobrança'+(a.cortesia_desde?' desde '+ddmmyy(a.cortesia_desde):'')
         :esc(cobTxt(a.cobranca,a.recorrencia,diaDe(a))+(a.forma_pagamento?' · '+(FPAG[a.forma_pagamento]||a.forma_pagamento):'')))+'</span></div>'+
+      (!a.cortesia&&a.status!=='cancelado'?'<div class="kv"><span>Cartão no AS Pay</span><span>'+(a.cartao_la?'<span class="tag blue">Cadastrado</span>':'Não marcado')+
+        (pode('clube')?'<br><button class="btn ghost xs" id="fCl">'+ico('card')+(a.cartao_la?'Tirar a marca':'Marcar que tem cartão')+'</button>':'')+'</span></div>':'')+
       '<div class="kv"><span>Primeira transação</span><span>'+(a.importado?'<span class="muted">não informada (lista importada)</span>':a.desde?ddmmyy(a.desde):'—')+'</span></div>'+
       '<div class="kv"><span>Contrato</span><span>'+(a.qtd_cobrancas?a.cobrancas_feitas+' de '+a.qtd_cobrancas+' cobranças':'Indeterminado')+'</span></div>'+
       '<div class="kv"><span>Situação</span><span><span class="tag '+cor+'">'+st+'</span>'+esc(situ)+'</span></div>'+
@@ -4067,6 +4069,10 @@ async function fichaAssinante(){
   $('#fEd').onclick=()=>editarContrato(a);
   if($('#fFo')) $('#fFo').onclick=()=>editarFones(a,r.fones||[]);
   if($('#fLi')) $('#fLi').onclick=()=>liberarHorarios(a);
+  // 068: cartão cadastrado no Agenda Serviço: não recebe aviso de vencimento
+  if($('#fCl')) $('#fCl').onclick=async()=>{ const b=$('#fCl'); ocupado(b,true); const x=await adm('assinante_cartao',{chave:a.chave,tem:!a.cartao_la}); ocupado(b,false);
+    if(!x.ok){ toast(msg(x),'er'); return; }
+    toast(x.tem?'Marcado: cartão cadastrado no AS Pay.':'Marca tirada.','ok'); fichaAssinante(); };
   if($('#fAv')) $('#fAv').onclick=()=>novaAvulsa(a);
   if($('#fRec')) $('#fRec').onclick=()=>avisoRecusa(a);
   ligarFaixa(()=>fichaAssinante());
@@ -4404,6 +4410,8 @@ async function clubeMensagens(){
       (A.agenda_servico?' Os '+A.agenda_servico+' que pagam pelo Agenda Serviço continuam recebendo de lá.':'')+
       ' O aviso de cartão recusado vale para todos: você manda pelo botão na ficha do assinante.'+(r.hoje?' Hoje saíram '+r.hoje+' mensagem(ns) do clube.':'')+'</div>'+
       (ed&&(!w.conectado||!w.ligado||w.modo_teste)?'<div class="acts"><button class="btn sec sm" id="cmWa">'+ico('wa')+'Abrir WhatsApp automático</button></div>':'')+'</div>'+
+    '<div class="card"><h3>Quem tem cartão no AS Pay</h3><label class="chk"><input type="checkbox" id="cmC"'+(c.cobranca_pula_cartao!==false?' checked':'')+dis+'> Não mandar lembrete nem cobrança de vencimento</label>'+
+      '<div class="hint"><b>'+(A.cartao_la||0)+'</b> assinante(s) com essa marca. Você marca e desmarca na ficha de cada um. Vale para o WhatsApp e para o app. Se o cartão for recusado, mande o aviso pela ficha, em <b>Cartão recusado</b>.</div></div>'+
     bloco('cobranca_antes',dias('cmA',+c.cobranca_antes||0,15,'dias antes do vencimento'))+
     bloco('cobranca_dia','<label class="chk"><input type="checkbox" id="cmD"'+(c.cobranca_no_dia?' checked':'')+dis+'> Mandar no dia do vencimento</label>')+
     bloco('cobranca_atraso',dias('cmP',+c.cobranca_depois||0,30,'dias depois do vencimento, se não pagou'))+
@@ -4430,7 +4438,7 @@ async function clubeMensagens(){
     if(Number.isNaN(p)){ er.textContent=MOT.cobranca_depois; return; }
     if(!h){ er.textContent=MOT.cobranca_hora; return; }
     const b=$('#cmOk'); ocupado(b,true,'Salvando…');
-    const x=await adm('clube_msgs_salvar',{cobranca_antes:a,cobranca_no_dia:$('#cmD').checked,cobranca_depois:p,cobranca_hora:h});
+    const x=await adm('clube_msgs_salvar',{cobranca_antes:a,cobranca_no_dia:$('#cmD').checked,cobranca_depois:p,cobranca_hora:h,cobranca_pula_cartao:$('#cmC').checked});
     ocupado(b,false);
     if(x.ok){ toast('Mensagens do clube salvas.','ok'); clubeMensagens(); }
     else er.textContent=msg(x)+(x.motivo==='cobranca_hora_janela'&&x.janela_ini?' Escolha entre '+x.janela_ini+' e '+x.janela_fim+'.':'');

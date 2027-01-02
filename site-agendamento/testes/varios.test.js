@@ -55,6 +55,18 @@ const exige = (c, t) => { if (!c) throw new Error(t); };
   await passo('ficha: volta para a regra geral', async () => {
     await page.close(); page = painel; await page.click('#fLi'); await page.click('#liP [data-n="1"]'); await page.click('#liOk'); await toast('regra geral'); exige((await q("select limite_clube l from ag_assinantes where nome = 'Jorge Exemplo'"))[0].l === null, 'não voltou');
   });
+  await passo('ficha (068): marca o cartão do AS Pay, aparece na lista e no filtro, e a regra fica em Mensagens', async () => {
+    const tem = async () => (await q("select cartao_la l from ag_assinantes where nome = 'Jorge Exemplo'"))[0].l;
+    await q("update ag_assinantes set valor = 80, cobranca = 'manual' where nome = 'Jorge Exemplo'"); await page.evaluate(() => fichaAssinante());
+    await page.waitForSelector('#fCl'); await page.click('#fCl'); await toast('Marcado: cartão cadastrado'); exige(await tem(), 'não gravou');
+    await page.waitForFunction(() => /Tirar a marca/.test(document.querySelector('#fCl').textContent)); await page.$eval('#fCl', (e) => e.scrollIntoView({ block: 'center' })); await foto('va-cartao-ficha');
+    await page.click('#fVolta'); await page.waitForSelector('#cbTabs [data-a="contratos"]'); await page.click('#cbTabs [data-a="contratos"]'); await page.waitForSelector('#aS [data-s="cartao_la"] b'); await page.click('#aS [data-s="cartao_la"]');
+    await page.waitForFunction(() => document.querySelectorAll('#aL [data-a]').length === 1 && /Jorge[^]*Cartão no AS Pay/.test(document.querySelector('#aL').textContent)); await foto('va-cartao-lista');
+    await page.click('#cbTabs [data-a="msgs"]'); await page.waitForSelector('#cmC'); exige(await page.isChecked('#cmC'), 'a regra veio desligada');
+    await page.$eval('#cmC', (e) => e.scrollIntoView({ block: 'center' })); await foto('va-cartao-msgs');
+    await page.uncheck('#cmC'); await page.fill('#cmH', '10:00'); await page.click('#cmOk'); await toast('Mensagens do clube salvas'); exige((await q('select cobranca_pula_cartao p from ag_wa_config'))[0].p === false, 'não desligou');
+    await page.evaluate(() => abrirFicha('1170680001')); await page.waitForSelector('#fCl'); await page.click('#fCl'); await toast('Marca tirada'); exige(!(await tem()), 'não tirou');
+  });
   R.forEach((r) => console.log(r[0] === 'ok' ? '  ok ' + r[1] : 'FALHA ' + r[1] + ' => ' + r[2]));
   if (erros.length) console.log('erros: ' + erros.join(' | '));
   console.log('RESULTADO: ' + R.filter((r) => r[0] === 'ok').length + ' ok / ' + (R.filter((r) => r[0] !== 'ok').length + erros.length) + ' falhas');

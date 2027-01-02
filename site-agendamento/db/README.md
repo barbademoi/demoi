@@ -2035,6 +2035,13 @@ no site, em Meus horários, no painel e na comanda. Na ficha do assinante: "Libe
 Com a liberação, o site pergunta "Para quem é este horário?" e a agenda mostra "Pedro (Jorge)"; o cadastro do cliente fica no nome do titular.
 Ordem: banco primeiro, depois painel e site.
 
+## 068: cartão cadastrado no Agenda Serviço
+
+`ag_assinantes.cartao_la` (ficha do assinante, ação `assinante_cartao`, acesso do clube): quem tem cartão no AS Pay não recebe lembrete nem
+cobrança de vencimento, no WhatsApp (`ag_wa_cobrancas`) e no app (`ag_app_tick`). A regra liga e desliga em Clube › Mensagens
+(`ag_wa_config.cobranca_pula_cartao`). O aviso de cartão recusado continua à mão, pela ficha. A migração não marca ninguém.
+Ordem: banco primeiro, depois painel.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está
