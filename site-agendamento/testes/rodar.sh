@@ -80,6 +80,8 @@ BANCO="
   ../db/066_avisos_whatsapp.sql teste_avisos_whatsapp.sql
   ../db/067_mais_horarios_por_assinante.sql teste_mais_horarios.sql
   ../db/068_cartao_no_agenda_servico.sql teste_cartao_la.sql
+  ../db/069_dia_primeiro_e_dias_avulso.sql teste_dia_primeiro.sql
+  ../db/070_luz_do_whatsapp.sql teste_luz_whatsapp.sql
 "
 # nome | título | comando (roda com um banco só dele em PGDATABASE)
 BATERIAS="

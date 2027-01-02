@@ -44,6 +44,7 @@ async function tocarExtra(id){ await page.waitForSelector('#addCar', { state: 'v
   const D2 = (await q(`select min(d)::date::text d from generate_series(ag_hoje() + 2, ag_hoje() + 9, interval '1 day') d
                         where exists (select 1 from ag_horarios h where h.barbeiro_id = $1 and h.dow = extract(dow from d)::int)`, [CAIQUE]))[0].d;
 
+  await q("update ag_config set site_ordem = 'profissional'");   // os passos antigos: primeiro o profissional. O dia primeiro (069) é testado em varios.test.js
   const browser = await chromium.launch();
   const DPR = +(process.env.DPR || 1);
   // nos testes antigos o número é digitado toda vez: o site não lembra o celular (o bloco do app testa o lembrar)

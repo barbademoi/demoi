@@ -1140,6 +1140,15 @@ header .ttl{font-size:24px;font-weight:700;letter-spacing:-.024em}
 /* resumo do dia: anéis, próximo cliente e o que entrou */
 #dia3{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px;margin-bottom:12px}
 #dia3:empty{display:none}
+/* 070: luz do WhatsApp */
+#waLuz{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;margin-bottom:12px;padding:8px 16px;border:1px solid transparent;border-radius:16px;background-color:var(--surf);color:var(--txt);font:inherit;font-size:14.5px;font-weight:600;text-align:left}
+#waLuz[hidden],#waFora[hidden]{display:none}button#waLuz{cursor:pointer}
+#waLuz svg.i{width:19px;height:19px}#waLuz small{margin-left:auto;font-size:13px;font-weight:500;color:var(--txt2)}
+#waLuz i{width:11px;height:11px;border-radius:50%;background:#8b9098;flex:none}
+#waLuz[data-e=conectado] i{background:#12c95c;box-shadow:0 0 0 4px rgba(18,201,92,.22)}#waLuz[data-e=conferindo] i{background:#e0a100}
+#waFora{display:flex;align-items:center;gap:12px;margin:12px 14px 0;padding:12px 16px;border-radius:18px;background:linear-gradient(180deg,#d3202c,#a8121d);color:#fff;box-shadow:0 10px 24px -12px rgba(200,20,30,.8)}
+#waFora svg.i{width:26px;height:26px;flex:none}#waFora div{flex:1;min-width:0}#waFora b{display:block;font-size:16px}#waFora span{font-size:13.5px;line-height:1.35}
+#waFora button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:14px;background:#fff;color:#a8121d;font:inherit;font-size:14.5px;font-weight:700;cursor:pointer}
 .dcard{border:1px solid transparent;border-radius:22px;padding:14px 18px;min-width:0;background-color:var(--surf);display:flex;flex-direction:column;justify-content:center}
 .dcard .k{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--k)}.dcard .k svg.i{width:18px;height:18px}
 .dcard b{display:block;font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.2;margin-top:3px;white-space:nowrap}
@@ -1299,6 +1308,7 @@ html.claro{--gserv:#1f6fe5;--gprod:#e8590c;--gclube:#7c3aed;--gcasa:#008a3a;--gc
       <button class="icobtn" id="lnkTema"></button>
       <button class="icobtn" id="btnNotif" aria-label="Avisos"></button>
     </header>
+    <div id="waFora" role="alert" hidden></div>
     <main id="main"></main>
   </div>
   <nav id="tabs" aria-label="Principal"></nav>
@@ -1929,13 +1939,37 @@ VIEWS.agenda=function(){
   topBtn(ico('ref'),()=>carregarDia());
   agFabs();
   $('#main').innerHTML='<div class="dbar"><button class="icobtn" id="dPrev" aria-label="Dia anterior">'+ico('l')+'</button><div class="dlab" id="dLab"></div><button class="icobtn" id="dNext" aria-label="Próximo dia">'+ico('r')+'</button><button class="btn sec sm" id="dHoje">Hoje</button></div>'+
-    '<div id="dia3"></div><button type="button" class="btn sec w hlbt" id="agLiv">'+ico('copy')+'Horários livres para o cliente</button><div class="chips" id="chips"></div><div class="resumo" id="resumo"></div><div id="agCols">'+spin+'</div>';
+    '<div id="waLuz" hidden></div><div id="dia3"></div><button type="button" class="btn sec w hlbt" id="agLiv">'+ico('copy')+'Horários livres para o cliente</button><div class="chips" id="chips"></div><div class="resumo" id="resumo"></div><div id="agCols">'+spin+'</div>';
   $('#dPrev').onclick=()=>{ AG.data=addD(AG.data,-1); carregarDia(); };
   $('#dNext').onclick=()=>{ AG.data=addD(AG.data,1); carregarDia(); };
   $('#dHoje').onclick=()=>{ AG.data=hojeSP(); carregarDia(); };
   $('#agLiv').onclick=()=>horariosLivres();
-  carregarDia();
+  waLuzPintar(); carregarDia();
 };
+/* ---------- 070: luz do WhatsApp (na Agenda) e faixa vermelha em todas as telas quando ele cai ---------- */
+const WL={r:null,tmr:null,tx:''};
+async function waLuzBuscar(){
+  if(!PIN||!D||document.visibilityState!=='visible') return;
+  let r=null; try{ r=await adm('wa_luz',{}); }catch(e){}
+  if(!PIN) return;
+  if(r&&r.ok){ WL.r=r; waLuzPintar(); }   // sem internet: fica o último estado, e a Agenda já avisa da internet
+}
+function waLuzPintar(){
+  const r=WL.r, l=$('#waLuz'), f=$('#waFora'); if(!f) return;
+  const caiu=!!r&&(r.estado==='erro'||r.estado==='desconectado')&&r.ligado, ir=rotaOk('whatsapp');
+  f.hidden=!caiu;
+  if(caiu){ const n=+r.paradas||0, ds=r.desde?(r.desde.slice(0,10)===hojeSP()?'às '+r.desde.slice(11,16):'em '+r.desde.slice(8,10)+'/'+r.desde.slice(5,7)+', às '+r.desde.slice(11,16)):'';
+    const h=ico('wa')+'<div><b>WhatsApp desconectado</b><span>'+(ds?'Caiu '+ds+'. ':'')+(n?n+(n===1?' mensagem parada. ':' mensagens paradas. '):'Confirmações e lembretes não estão saindo. ')+(ir?'':'Avise o responsável.')+'</span></div>'+(ir&&rotaAtual!=='whatsapp'?'<button type="button" id="waFb">Resolver</button>':'');
+    if(WL.tx!==h){ WL.tx=h; f.innerHTML=h; const b=$('#waFb'); if(b) b.onclick=()=>{ location.hash='#whatsapp'; }; }
+  } else { WL.tx=''; f.innerHTML=''; }
+  if(!l) return;
+  const T={conectado:'WhatsApp conectado',conferindo:'WhatsApp: conferindo a conexão',desligado:'WhatsApp automático desligado'};
+  l.hidden=!r||caiu||!T[r.estado]||(r.estado==='desligado'&&!ir); if(l.hidden) return;
+  l.dataset.e=r.estado; l.innerHTML='<i></i>'+T[r.estado]+(r.estado==='conectado'&&r.teste?'<small>Modo de teste</small>':r.conferido?'<small>Conferido às '+r.conferido.slice(11,16)+'</small>':'');
+}
+function waLuzIniciar(){ clearInterval(WL.tmr); WL.r=null; waLuzPintar(); waLuzBuscar(); WL.tmr=setInterval(waLuzBuscar,60000); }
+function waLuzParar(){ clearInterval(WL.tmr); WL.tmr=null; WL.r=null; waLuzPintar(); }
+document.addEventListener('visibilitychange',()=>{ if(WL.tmr) waLuzBuscar(); });
 /* ---------- horários livres em texto, para mandar no WhatsApp ---------- */
 // Os mesmos horários "Livre" da agenda, só onde cabe o tempo do atendimento (dur). Sem as vagas a mais, o horário reservado como vaga sai da lista.
 function livresDoDia(b,r,dur,vagas){
@@ -7799,9 +7833,12 @@ VIEWS.config=function(){
   const f=(id,l,v,extra)=>'<div><label class="lbl" for="'+id+'">'+l+'</label><input class="inp" id="'+id+'" value="'+esc(v??'')+'" '+(extra||'')+'></div>';
   $('#main').innerHTML='<div class="card"><h3>Agenda e site</h3><div class="row2">'+
       f('gN','Nome da barbearia',c.barbearia_nome)+f('gF','Fechamento (fim do dia)',String(c.fechamento||'19:00').slice(0,5),'type="time" step="300"')+
-      f('gP','Intervalo da agenda (min)',c.passo_min,'type="number" min="5" step="5"')+f('gD','Dias liberados à frente',c.dias_a_frente,'type="number" min="1" max="120"')+
+      f('gP','Intervalo da agenda (min)',c.passo_min,'type="number" min="5" step="5"')+f('gD',c.dias_avulso!=null?'Dias liberados: clube':'Dias liberados à frente',c.dias_a_frente,'type="number" min="1" max="120"')+(c.dias_avulso!=null?f('gDa','Dias liberados: avulsos (0 = igual ao clube)',c.dias_avulso,'type="number" min="0" max="120"'):'')+
       f('gA','Antecedência mínima (min)',c.antecedencia_min,'type="number" min="0"')+'</div>'+
       '<div class="hint">Antecedência: quanto tempo antes o cliente ainda consegue marcar pelo site (0 = até o horário).</div>'+
+      (c.dias_avulso!=null?'<div class="hint">Dias liberados: até quantos dias à frente o cliente marca pelo site. Quem não é do clube pode ter mais dias; menos do que o clube, não.</div>'+
+      '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gOd"'+(c.site_ordem!=='profissional'?' checked':'')+'> No site, escolher primeiro o dia</label>'+
+      '<div class="hint">O cliente escolhe o dia e vê quem tem vaga nele. Quem está cheio aparece como Esgotado, com o botão da fila de espera. Desligado: primeiro o profissional, depois o dia.</div>':'')+
       '<label class="chk" style="margin-top:12px"><input type="checkbox" id="gSt"'+(c.agendar_sem_telefone!==false?' checked':'')+'> Deixar agendar sem telefone pelo painel</label>'+
       '<div class="hint">Para o cliente que não tem telefone: o horário é marcado só com o nome. Ele não recebe mensagens, não entra em Clientes e não marca serviço do clube. No site, o WhatsApp continua obrigatório.</div>'+
       (c.painel_principal!=null?'<label class="chk" style="margin-top:12px"><input type="checkbox" id="gPp1"'+(c.painel_principal?' checked':'')+'> Este painel é o principal</label>'+
@@ -7832,6 +7869,7 @@ VIEWS.config=function(){
       '<div class="hint">Por plano: o dinheiro de cada plano é dividido pelas horas dos clientes daquele plano, como no Agenda Serviço. Um valor-hora só: todo o valor do clube é dividido por todas as horas. O valor do clube do mês não muda, só a parte de cada profissional.</div>'+
       '<label class="lbl">Parte de cada profissional nos meses do relatório do Agenda Serviço</label><div class="seg" id="gPp"><button type="button" data-v="relatorio" class="'+(c.clube_partes_por!=='horas'?'on':'')+'">Igual ao relatório de lá</button><button type="button" data-v="horas" class="'+(c.clube_partes_por==='horas'?'on':'')+'">Pelas horas do painel</button></div>'+
       '<div class="hint">Vale para os meses fechados que vieram do relatório do Agenda Serviço, quando o período do Relatório pega o mês inteiro. Igual ao relatório de lá: a parte do clube de cada profissional é a da coluna Assinaturas do relatório. Vale também para o Relatório que a extensão leu na tela de lá. Pelas horas do painel: o valor do clube do mês é dividido pelas horas de clube contadas aqui. O valor do clube do mês é o mesmo nos dois casos.</div>'+
+      (c.wa_avisar_min!=null?'<div class="cfgsub">WhatsApp desconectado</div><div class="row2">'+f('gWq','Repetir o aviso a cada (minutos)',c.wa_avisar_min,'type="number" min="0" max="1440"')+'</div><div class="hint">Enquanto o WhatsApp estiver fora do ar, das 7h às 22h. 0 = avisar só na hora em que cair.</div>':'')+
       '<div class="cfgsub">Retorno dos clientes no Relatório</div><div class="row2">'+f('gRr','Dias para contar que o cliente voltou',c.rel_retorno_dias??45,'type="number" min="15" max="180"')+'</div>'+
       '<div class="hint">Usado na taxa de retorno e na lista de clientes sumidos.</div>'+
       '<div class="cfgsub">Desconto de membro</div>'+
@@ -7890,6 +7928,8 @@ VIEWS.config=function(){
       clube_limite_por:($('#gLp .on')||{dataset:{v:'pessoa'}}).dataset.v,clube_um_servico:$('#gUm').checked,clube_vaga_perguntar:$('#gCv').checked,
       fila_ativa:$('#gFa').checked,fila_limite_dia:v('gFl'),comissao_desconta_taxa:$('#gCt').checked,cancelar_antecedencia_min:v('gC'),remarcar_antecedencia_min:v('gR'),cancel_em_cima_min:v('gEc'),
       clube_link_pagamento:lk,atraso_site:$('#gAs').checked,atraso_dias_max:v('gAd'),atraso_carencia:String(Math.max(0,Math.min(30,parseInt(v('gAcar'),10)||0))),instagram:v('gIg').trim(),whatsapp:v('gWa').trim(),desconto_clube_atraso:$('#gDa').checked,
+      ...($('#gWq')?{wa_avisar_min:String(v('gWq')).trim()||'0'}:{}),
+      ...($('#gDa')?{dias_avulso:String(v('gDa')).trim()||'0',site_ordem:$('#gOd').checked?'dia':'profissional'}:{}),
       ...($('#gPp1')?{painel_principal:$('#gPp1').checked,site_protecao:$('#gSp').checked,site_max_por_telefone:String(v('gMt')).trim()||'0'}:{}),
       agendar_sem_telefone:$('#gSt').checked,clube_desc_produtos:v('gDp').trim(),clube_encerrar_exclui:$('#gEx').checked,
       clube_valor_por:($('#gVp .on')||{dataset:{v:'vencimento'}}).dataset.v,
@@ -8291,10 +8331,10 @@ const ntConta=n=>n.disp!==DISP&&ntCfg().tipos[n.tipo]!==false;
 function ntBadge(){ const v=ntVisto(), n=NT.itens.filter(x=>x.id>v&&ntConta(x)).length, b=$('#nBadge');
   if(b){ b.hidden=!n; b.textContent=n>9?'9+':String(n); } document.title=(n?'('+n+') ':'')+'Painel Demôi'; }
 function ntIniciar(){
-  ntParar(); NT.itens=[]; NT.ultimo=null; ntBuscar();
+  ntParar(); waLuzIniciar(); NT.itens=[]; NT.ultimo=null; ntBuscar();
   NT.tmr=setInterval(()=>{ if(document.visibilityState==='visible'||ntCfg().sistema) ntBuscar(); },NT_SEG*1000);
 }
-function ntParar(){ if(NT.tmr) clearInterval(NT.tmr); NT.tmr=null; }
+function ntParar(){ if(NT.tmr) clearInterval(NT.tmr); NT.tmr=null; waLuzParar(); }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&NT.tmr) ntBuscar(); });
 async function ntBuscar(){
   if(!PIN||NT.buscando) return; NT.buscando=true;

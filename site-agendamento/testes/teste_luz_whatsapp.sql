@@ -1,0 +1,35 @@
+\set QUIET on
+-- ===== 070: luz do WhatsApp e aviso repetido da queda. Tudo inventado. Usa tt e chk. =====
+truncate res;
+create or replace function lwb() returns uuid language sql as $$ select '60cd4fbd-dc1b-45ba-97d1-052cb6c191c7'::uuid $$;
+create or replace function lwn() returns int language sql as $$ select count(*)::int from ag_notificacoes where barbearia_id = lwb() and titulo = 'WhatsApp continua desconectado' $$;
+create or replace function lwest(p text) returns boolean language sql as $$ select ag_x_wa_luz(lwb(), '{}')->>'estado' = p $$;
+create temp table lw0 as select * from ag_wa_config where barbearia_id = lwb();
+update ag_wa_config set instancia = null, token = null where barbearia_id = lwb();
+select chk('070 sem conexão cadastrada: sem', lwest('sem'));
+update ag_wa_config set instancia = 'x', token = 'segredo-teste', ligado = true, status_conexao = 'conectado', status_em = now(), caiu_em = null, caiu_avisado_em = null where barbearia_id = lwb();
+select chk('070 conectado, e a resposta não leva a chave', lwest('conectado') and tt('wa_luz', '{}')::text not like '%segredo%' and (tt('wa_luz', '{}')->>'ok')::boolean, tt('wa_luz', '{}'));
+update ag_wa_config set status_em = now() - interval '21 minutes' where barbearia_id = lwb();
+select chk('070 sem conferir há 20 minutos: conferindo', lwest('conferindo'));
+update ag_wa_config set ligado = false, status_em = now() where barbearia_id = lwb();
+select chk('070 desligado', lwest('desligado'));
+update ag_wa_config set ligado = true where barbearia_id = lwb();
+select ag_wa_conexao_mudou(lwb(), 'desconectado', 'teste');
+select chk('070 caiu: primeiro só marca a hora', not ag_wa_lembrar_queda(lwb()) and lwn() = 0);
+select chk('070 caiu: desde quando', lwest('desconectado') and ag_x_wa_luz(lwb(), '{}')->>'desde' is not null);
+select chk('070 antes de 1 hora não repete', not ag_wa_lembrar_queda(lwb()));
+update ag_wa_config set caiu_em = now() - interval '2 hours', caiu_avisado_em = now() - interval '61 minutes' where barbearia_id = lwb();
+select chk('070 depois de 1 hora repete uma vez', ag_wa_lembrar_queda(lwb()));
+select chk('070 e não repete logo em seguida', lwn() = 1 and not ag_wa_lembrar_queda(lwb()));
+update ag_config set wa_avisar_min = 0 where barbearia_id = lwb();
+update ag_wa_config set caiu_avisado_em = now() - interval '5 hours' where barbearia_id = lwb();
+select chk('070 com 0, não repete', not ag_wa_lembrar_queda(lwb()));
+update ag_config set wa_avisar_min = 60 where barbearia_id = lwb();
+select ag_wa_conexao_mudou(lwb(), 'conectado', null);
+select ag_wa_lembrar_queda(lwb());
+select chk('070 voltou: luz verde e zera a queda', lwest('conectado') and (select caiu_em is null and caiu_avisado_em is null from ag_wa_config where barbearia_id = lwb()));
+select chk('070 de fora ninguém chama', not has_function_privilege('anon', 'ag_x_wa_luz(uuid,jsonb)', 'execute') and not has_function_privilege('anon', 'ag_wa_lembrar_queda(uuid)', 'execute') and not has_function_privilege('anon', 'ag_wa_tick()', 'execute'));
+delete from ag_notificacoes where barbearia_id = lwb() and (titulo = 'WhatsApp continua desconectado' or titulo = 'WhatsApp desconectado');
+update ag_wa_config c set instancia = o.instancia, token = o.token, ligado = o.ligado, status_conexao = o.status_conexao, status_em = o.status_em, status_detalhe = o.status_detalhe, caiu_em = o.caiu_em, caiu_avisado_em = o.caiu_avisado_em from lw0 o where c.barbearia_id = lwb();
+select case when ok then 'PASS' else 'FAIL' end || ' ' || label || coalesce(case when not ok then '  => '||info end,'') from res order by n;
+select count(*) filter (where ok) || ' ok / ' || count(*) filter (where not ok) || ' falhas' from res;

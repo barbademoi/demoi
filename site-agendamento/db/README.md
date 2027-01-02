@@ -2042,6 +2042,12 @@ antes nem no dia do vencimento (só o de atraso), no WhatsApp (`ag_wa_cobrancas`
 (`ag_wa_config.cobranca_pula_cartao`). O aviso de cartão recusado continua à mão, pela ficha. A migração não marca ninguém.
 Ordem: banco primeiro, depois painel.
 
+## 068, 069 e 070 (02/01/2027, instaladas no banco real)
+- **068** Cartão no Agenda Serviço: quem tem a marca não recebe o aviso antes nem no dia do vencimento, só o de atraso. 142 assinantes marcados a pedido do dono.
+- **069** Site: primeiro o dia, depois o profissional (`ag_config.site_ordem`, 'dia' ou 'profissional') e dias à frente só para avulsos (`ag_config.dias_avulso`, 0 = igual ao clube). `ag_livres_dia` devolve `atende`: folga não é "Esgotado".
+- **070** Luz do WhatsApp na Agenda (`wa_luz`), faixa vermelha em todas as telas quando cai e aviso repetido das 7h às 22h (`ag_config.wa_avisar_min`, 0 = só na hora em que cai).
+- Impressão digital depois da 070: `1997|cdc035320674d8ac4bf9d8542959e3fb|38|7eaa5096a8857213251a25add27914ed`.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está

@@ -459,6 +459,13 @@
   .card .tt .pml i{display:inline-block;font-style:normal;padding:1px 7px;margin-right:5px;border-radius:999px;background:var(--vermelho);color:#fff;
     font-size:10.5px;font-weight:700;letter-spacing:0}
   .barber .bd.pm{color:var(--vermelho-hi)}
+  /* 069: primeiro o dia, depois quem tem vaga nele */
+  .dpt{margin:6px 0 12px}.dpt:empty{display:none}.grid>.empty{grid-column:1/-1}#dpDias button{font:inherit;color:inherit}
+  .barber.esg,.barber.fora{cursor:default}
+  .barber.esg .av,.barber.fora .av{filter:grayscale(1);opacity:.55}
+  .barber.fora{opacity:.6}
+  .barber .etq{display:inline-block;margin-top:7px;padding:3px 11px;border-radius:999px;background:#b3121a;color:#fff;font-size:12.5px;font-weight:700}
+  .barber .flb{display:block;width:100%;margin-top:10px;padding:0 6px;min-height:44px;border:0;border-radius:14px;background:rgba(128,134,145,.24);color:var(--txt);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
   .dia{position:relative}
   .dia .pmd{position:absolute;top:-8px;left:50%;transform:translateX(-50%);padding:1px 6px;border-radius:999px;background:var(--vermelho);color:#fff;
     font-size:9.5px;font-style:normal;font-weight:700;letter-spacing:0;white-space:nowrap;box-shadow:0 4px 10px -4px rgba(237,28,36,.8)}
@@ -883,14 +890,15 @@
 
     <!-- 2 · barbeiro -->
     <section class="screen" id="scrBarbeiro">
-      <h1>Profissional</h1>
-      <p class="sub">Com quem você quer cortar?</p>
+      <h1 id="barbTit">Profissional</h1>
+      <p class="sub" id="barbSub">Com quem você quer cortar?</p>
+      <div id="dpBox" hidden><div class="dias" id="dpDias"></div><div class="secao-tit dpt" id="dpTit" aria-live="polite"></div></div>
       <div class="grid" id="barbLista"></div>
     </section>
 
     <!-- 3 · horário -->
     <section class="screen" id="scrHorario">
-      <h1>Dia e horário</h1>
+      <h1 id="horTit">Dia e horário</h1>
       <p class="sub" id="horSub">Escolha quando quer ser atendido.</p>
       <div class="dias" id="dias"></div>
       <div id="horWrap"><div class="horarios" id="horarios"></div></div>
@@ -1091,7 +1099,9 @@ function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'
 const S={tel:'',assinante:false,nome:'',plano:'',planoServ:null,servico:null,adicional:null,barbeiro:null,data:null,hora:null,atraso:null,pagamento:null,cobranca:null,agId:null,
          desconto:false,limite:2,noLimite:false,diaPref:null};   // desconto de membro, limite do clube, dia preferido ao trocar de profissional
 let DIA_LIVRES=null;   // {data, por: Map(barbeiro -> {livres, primeiro})} para mostrar quem tem horário nesse dia
-let CFG={clube_limite:2,fila_ativa:true,dias_a_frente:30};
+let CFG={clube_limite:2,fila_ativa:true,dias_a_frente:30,dias_avulso:0,site_ordem:'dia'};
+function diaPrimeiro(){ return CFG.site_ordem!=='profissional'; }   // 069: o cliente escolhe o dia e vê quem tem vaga nele
+function limDias(){ const n=Math.max(1,Number(CFG.dias_a_frente)||30); return S.assinante? n : Math.max(n,Number(CFG.dias_avulso)||0); }   // 069: quem não é do clube pode ter mais dias
 let SERVICOS=[],BARBEIROS=[],passoMin=15;
 let PROMOS=[];       // promoções ligadas (029): preço especial em alguns dias, para todos os clientes
 let HOR={}, BS={};   // HOR[barbeiro]=Set(dias da semana que trabalha) · BS['barbeiro|servico']={faz,duracao_min,preco}
@@ -1181,7 +1191,8 @@ function setSteps(){
   const i=ORD.indexOf(tela), vis=(i>0 && i<ORD.length);
   document.querySelectorAll('#steps .dot').forEach((d,k)=>{ d.classList.toggle('on', i>0 && k<=i-1); d.classList.toggle('cur', i>0 && k===i-1); });
   $('#steps').style.visibility = vis?'visible':'hidden';
-  $('#passoTxt').textContent = vis? 'Passo '+i+' de '+(ORD.length-1)+' · '+NOME_PASSO[tela] : '';
+  const nome=diaPrimeiro()&&tela==='scrBarbeiro'? 'Dia e profissional' : diaPrimeiro()&&tela==='scrHorario'? 'Horário' : NOME_PASSO[tela];
+  $('#passoTxt').textContent = vis? 'Passo '+i+' de '+(ORD.length-1)+' · '+nome : '';
 }
 
 function render(){
@@ -1196,7 +1207,7 @@ function render(){
 
   if(tela==='scrTel'){ montarEu(); btn.textContent=(modoEu()&&!MODO_PAGAR)? 'Agendar horário' : 'Continuar'; btn.disabled=soDigitos(S.tel).length<10; }
   else if(tela==='scrServico'){ btn.textContent='Continuar'; btn.disabled=!S.servico; }
-  else if(tela==='scrBarbeiro'){ btn.textContent='Continuar'; btn.disabled=!S.barbeiro; }
+  else if(tela==='scrBarbeiro'){ btn.textContent='Continuar'; btn.disabled=!S.barbeiro||(diaPrimeiro()&&!S.data); }
   else if(tela==='scrHorario'){ btn.textContent='Continuar'; btn.disabled=!S.hora; }
   else if(tela==='scrConfirmar'){ btn.textContent='Agendar'; btn.disabled=enviando; }
   else if(tela==='scrMensal'){ btn.style.display='none'; }
@@ -1354,7 +1365,7 @@ async function carregarAgora(){
     const [serv,barb,cfg,prom]=await Promise.all([
       tbl('ag_servicos?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,duracao_min,preco,is_clube,is_adicional,categoria,ordem,descricao,sem_tempo,desconto_clube,foto_v&order=ordem,nome'),
       tbl('ag_barbeiros?barbearia_id=eq.'+BARBEARIA+'&ativo=eq.true&select=id,nome,apelido,foto_url,ordem&order=ordem,nome'),
-      tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=clube_limite,clube_janela_dias,fila_ativa,passo_min,dias_a_frente,antecedencia_min,fechamento'),
+      tbl('ag_config?barbearia_id=eq.'+BARBEARIA+'&select=clube_limite,clube_janela_dias,fila_ativa,passo_min,dias_a_frente,dias_avulso,site_ordem,antecedencia_min,fechamento'),
       rpc('ag_promos_site',{p_barbearia:BARBEARIA}).catch(()=>[])   // promoções: se não vier, o site segue sem
     ]);
     const hor={}, bs={}, hord={};
@@ -1761,6 +1772,10 @@ document.addEventListener('error',e=>{
 
 /* ---------- barbeiros ---------- */
 function montarBarbeiros(){
+  const dp=diaPrimeiro();
+  $('#dpBox').hidden=!dp; $('#barbTit').textContent=dp?'Dia e profissional':'Profissional';
+  $('#barbSub').textContent=dp?'Escolha o dia e veja quem tem vaga.':'Com quem você quer cortar?';
+  if(dp) return montarDiaProf();
   const lista=barbeirosDoServico();
   if(S.barbeiro&&!lista.some(b=>b.id===S.barbeiro.id)){ S.barbeiro=null; S.data=null; S.hora=null; }
   if(!S.barbeiro&&VAGA&&VAGA.prof){ const v=lista.find(b=>b.id===VAGA.prof); if(v) S.barbeiro=v; }   // aviso de horário livre: já vem com o profissional da vaga
@@ -1777,25 +1792,86 @@ function montarBarbeiros(){
   }).join('') || '<div class="empty">Nenhum profissional faz esse serviço pelo site agora.</div>';
 }
 $('#barbLista').addEventListener('click',e=>{
-  const b=e.target.closest('.barber'); if(!b) return;
+  const fl=e.target.closest('[data-fila]');
+  if(fl){ S.hora=null; prepararFila(); F.barbeiro=BARBEIROS.find(x=>x.id===fl.dataset.fila)||null; montarFilaBarbs(); go('scrFila'); return; }
+  const b=e.target.closest('.barber'); if(!b||b.classList.contains('esg')||b.classList.contains('fora')) return;
   S.barbeiro=BARBEIROS.find(x=>x.id===b.dataset.id);
-  S.data=null; S.hora=null;
+  if(!diaPrimeiro()) S.data=null;
+  S.hora=null;
   montarBarbeiros(); render();
 });
+
+/* ---------- 069: primeiro o dia, depois quem tem vaga nele ---------- */
+let dpReq=0;
+function diasDaEquipe(){
+  const p=hojeBR().split('-').map(Number), quem=barbeirosDoServico(), r=[];
+  for(let i=0;i<=limDias();i++){ const d=new Date(p[0],p[1]-1,p[2]+i); if(quem.some(b=>trabalha(b,d.getDay()))) r.push(d); }
+  return r;
+}
+function montarDiaProf(){
+  const quem=barbeirosDoServico(), dias=diasDaEquipe();
+  if(S.barbeiro&&!quem.some(b=>b.id===S.barbeiro.id)) S.barbeiro=null;
+  if(VAGA&&dias.some(d=>iso(d)===VAGA.data)){   // aviso de horário livre: já abre o dia, o profissional e o horário da vaga
+    S.data=VAGA.data; S.hora=null;
+    const v=VAGA.prof&&quem.find(b=>b.id===VAGA.prof); S.barbeiro=v||null;
+    S.horaPref=VAGA.hora? {data:VAGA.data,hora:VAGA.hora} : null;
+  }
+  VAGA=null;
+  if(S.data&&!dias.some(d=>iso(d)===S.data)){ S.data=null; S.hora=null; }
+  const w=$('#dpDias'), antes=w.scrollLeft, hoje=hojeBR();
+  w.innerHTML=dias.map(d=>{ const k=iso(d), pc=promoNoDia(k);
+    return '<button type="button" class="dia'+(S.data===k?' sel':'')+'" data-d="'+k+'" aria-pressed="'+(S.data===k)+'">'+(pc?'<i class="pmd">−'+pc+'%</i>':'')+'<span>'+(k===hoje?'Hoje':DOW[d.getDay()])+'</span><b>'+d.getDate()+'</b><span>'+MES[d.getMonth()]+'</span></button>'; }).join('')
+    ||'<div class="empty">Sem dias de atendimento liberados.</div>';
+  w.scrollLeft=antes; const sl=w.querySelector('.dia.sel'); if(sl){ const x=sl.offsetLeft-w.offsetLeft; if(x<w.scrollLeft||x+sl.offsetWidth>w.scrollLeft+w.clientWidth) w.scrollLeft=Math.max(0,x-(w.clientWidth-sl.offsetWidth)/2); }
+  if(!S.data){ dpReq++; $('#dpTit').textContent=''; $('#barbLista').innerHTML=dias.length? '<div class="empty">Toque no dia em que você quer vir.</div>' : ''; return; }
+  const k=chaveLivres();
+  if(DIA_LIVRES&&DIA_LIVRES.chave===k) pintarDiaProf(); else carregarDiaProf();
+}
+function chaveLivres(){ return [S.data,S.servico&&S.servico.id,S.adicional&&S.adicional.id].join('|'); }
+async function carregarDiaProf(){
+  const my=++dpReq, k=chaveLivres();
+  DIA_LIVRES=null; $('#dpTit').textContent=''; $('#barbLista').innerHTML='<div class="spin" style="grid-column:1/-1"></div>';
+  let r=null;
+  try{ r=await rpc('ag_livres_dia',{p_barbearia:BARBEARIA,p_data:S.data,p_servico:S.servico.id,p_adicional:S.adicional?S.adicional.id:null}); }catch(e){}
+  if(my!==dpReq||k!==chaveLivres()) return;
+  if(!Array.isArray(r)){ S.barbeiro=null; $('#barbLista').innerHTML='<div class="empty">Não consegui ver as vagas agora. Toque no dia de novo.</div>'; render(); return; }
+  DIA_LIVRES={chave:k,data:S.data,por:new Map(r.map(x=>[x.barbeiro_id,{livres:+x.livres||0,primeiro:x.primeiro,atende:x.atende!==false}]))};
+  if(S.barbeiro&&!((DIA_LIVRES.por.get(S.barbeiro.id)||{}).livres>0)){ S.barbeiro=null; S.horaPref=null; }   // não tem vaga nesse dia
+  pintarDiaProf(); if(tela==='scrBarbeiro') render();
+}
+// com vaga primeiro; depois os esgotados, com a fila; por último quem não atende no dia
+function pintarDiaProf(){
+  const de=b=>DIA_LIVRES.por.get(b.id)||{livres:0,atende:false}, peso=b=>de(b).livres>0? 0 : de(b).atende? 1 : 2;
+  const quem=barbeirosDoServico().map((b,i)=>({b,i})).sort((x,y)=>peso(x.b)-peso(y.b)||x.i-y.i).map(x=>x.b);
+  const fila=CFG.fila_ativa!==false, tem=quem.some(b=>peso(b)===0), atende=quem.some(b=>peso(b)===1), base=precoDe(null,S.servico)+precoDe(null,S.adicional);
+  $('#dpTit').textContent=tem? 'Quem tem vaga '+diaTxt(S.data) : '';
+  $('#barbLista').innerHTML=(tem? '' : '<div class="empty dplot">'+(atende?'Todos os horários '+(S.data===hojeBR()?'de hoje':'desse dia')+' já foram preenchidos.':'Ninguém atende nesse dia.')+' Escolha outro dia'+(atende&&fila?' ou entre na fila de espera.':'.')
+      +(atende&&fila?'<button type="button" class="btn" data-fila="" style="margin-top:14px">Entrar na fila desse dia</button>':'')+'</div>')
+    +quem.map(b=>{ const x=de(b), t=peso(b), sel=t===0&&S.barbeiro&&S.barbeiro.id===b.id, nome=esc(b.apelido||b.nome), p=precoDe(b,S.servico)+precoDe(b,S.adicional), tp=t===0? promoDoBarbeiro(b) : '';
+      const av=esc((b.apelido||b.nome||'?').trim().charAt(0).toUpperCase())+(/^https:\/\//i.test(b.foto_url||'')? '<img src="'+esc(b.foto_url)+'" alt="" onerror="this.remove()"/>' : '');
+      return '<div class="barber'+(sel?' sel':'')+(t===1?' esg':t===2?' fora':'')+'" data-id="'+b.id+'"><div class="av">'+av+'</div><b>'+nome+'</b>'+(t===0&&p!==base?'<span class="bp">'+money(p)+'</span>':'')+(tp?'<span class="bd pm">'+esc(tp)+'</span>':'')
+        +(t===0? '<span class="bd ok">'+(x.livres===1?'1 horário, '+esc(x.primeiro):'A partir de '+esc(x.primeiro))+'</span>'
+          : t===1? '<span class="etq">Esgotado</span>'+(fila?'<button type="button" class="flb" data-fila="'+b.id+'" aria-label="Entrar na fila de espera de '+nome+'">Fila de espera</button>':'')
+          : '<span class="bd">Não atende nesse dia</span>')+'</div>'; }).join('');
+}
+$('#dpDias').addEventListener('click',e=>{ const d=e.target.closest('.dia'); if(!d) return;
+  if(S.data!==d.dataset.d){ S.horaPref=null; S.hora=null; }
+  S.data=d.dataset.d; DIA_LIVRES=null; montarDiaProf(); render(); });
 
 /* ---------- dias e horários ---------- */
 function montarDias(){
   const p=hojeBR().split('-').map(Number); const hoje=new Date(p[0],p[1]-1,p[2]);
-  const lim=Math.max(1, Number(CFG.dias_a_frente)||30);
-  let html=''; let count=0;
-  for(let i=0;i<=lim && count<30;i++){
+  const dp=diaPrimeiro(), lim=limDias();
+  $('#dias').hidden=dp; $('#horTit').textContent=dp?'Horário':'Dia e horário';
+  $('#horSub').textContent=dp&&S.data&&S.barbeiro? dataBonita(S.data)+' com '+(S.barbeiro.apelido||S.barbeiro.nome)+'.' : 'Escolha quando quer ser atendido.';
+  let html='';
+  for(let i=0;i<=lim;i++){
     const d=new Date(hoje); d.setDate(hoje.getDate()+i);
     if(!trabalha(S.barbeiro,d.getDay())) continue;
     const key=iso(d);
     const sel=S.data===key;
     const pc=promoNoDia(key);
     html+='<div class="dia'+(sel?' sel':'')+'" data-d="'+key+'"'+(pc?' title="Promoção: −'+pc+'%"':'')+'>'+(pc?'<i class="pmd">−'+pc+'%</i>':'')+'<span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span>'+MES[d.getMonth()]+'</span></div>';
-    count++;
   }
   $('#dias').innerHTML=html||'<div class="empty">Sem dias de atendimento liberados.</div>';
   const sel=document.querySelector('#dias .dia.sel');
@@ -1830,7 +1906,7 @@ async function carregarHorarios(auto,ini){
         + (CFG.fila_ativa!==false? '<button class="btn" id="irFila" style="margin-top:6px">Entrar na fila de espera</button>':'');
       const f=$('#irFila'); if(f) f.onclick=()=>{ prepararFila(); go('scrFila'); };
       S.hora=null; render();
-      semHorario(my, auto? S.data : null);
+      if(!diaPrimeiro()) semHorario(my, auto? S.data : null); else DIA_LIVRES=null;   // 069: acabou de lotar; Voltar mostra quem ainda tem vaga
       return;
     }
     // promoção nesse dia: quanto fica e, se ela vale só em alguns horários, quais (marcados com um ponto)
@@ -2098,10 +2174,10 @@ function blocosDoDia(dow){ return BARBEIROS.flatMap(b=>(HORD[b.id]&&HORD[b.id][d
 function rotuloHorario(c){ const p=PERIODOS.find(x=>x.c===c); return p? (p.c==='qualquer'? p.t : p.t+' ('+p.s+')') : (c||'—'); }
 function montarFilaDias(){
   const p=hojeBR().split('-').map(Number); const hoje=new Date(p[0],p[1]-1,p[2]);
-  const lim=Math.max(1, Number(CFG.dias_a_frente)||30);
+  const lim=limDias();
   const quem=BARBEIROS.filter(b=>faz(b,F.servico));
   const dias=[];
-  for(let i=0;i<=lim&&dias.length<30;i++){
+  for(let i=0;i<=lim;i++){
     const d=new Date(hoje); d.setDate(hoje.getDate()+i);
     if(quem.length&&!quem.some(b=>trabalha(b,d.getDay()))) continue;
     dias.push(d);
@@ -2466,12 +2542,12 @@ function montarRemBarbs(){
 }
 function montarRemDias(){
   const p=hojeBR().split('-').map(Number), hoje=new Date(p[0],p[1]-1,p[2]);
-  const lim=Math.max(1,Number(CFG.dias_a_frente)||30); let html='', n=0;
-  for(let i=0;i<=lim&&n<30;i++){
+  const lim=Math.max(1,Number(CLI.ag&&CLI.ag.dias)||Number(CFG.dias_a_frente)||30); let html='';
+  for(let i=0;i<=lim;i++){
     const d=new Date(hoje); d.setDate(hoje.getDate()+i);
     if(!CLI.rb||!trabalha(CLI.rb,d.getDay())) continue;
     const k=iso(d);
-    html+='<div class="dia'+(CLI.rdata===k?' sel':'')+'" data-d="'+k+'"><span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span>'+MES[d.getMonth()]+'</span></div>'; n++;
+    html+='<div class="dia'+(CLI.rdata===k?' sel':'')+'" data-d="'+k+'"><span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span>'+MES[d.getMonth()]+'</span></div>';
   }
   $('#remDias').innerHTML=html||'<div class="empty">Sem dias liberados para esse profissional.</div>';
   requestAnimationFrame(()=>{ const w=$('#remDias'), sel=w.querySelector('.dia.sel'); if(sel) w.scrollLeft=Math.max(0, sel.offsetLeft-w.offsetLeft-(w.clientWidth-sel.offsetWidth)/2); });
@@ -2545,6 +2621,11 @@ $('#btn').addEventListener('click',()=>{
   if(tela==='scrTel') return reconhecer();
   if(tela==='scrServico'){ if(S.servico) go('scrBarbeiro'); return; }
   if(tela==='scrBarbeiro'){
+    if(S.barbeiro&&diaPrimeiro()){
+      if(!S.data) return;
+      montarDias(); $('#horWrap').innerHTML='<div class="horarios" id="horarios"></div>';
+      go('scrHorario'); carregarHorarios(0); return;
+    }
     if(S.barbeiro){
       montarDias();
       const vg=(VAGA&&(!VAGA.prof||VAGA.prof===S.barbeiro.id))? VAGA.data : null;   // aviso de horário livre: abre esse dia
@@ -2579,8 +2660,9 @@ $('#back').addEventListener('click',()=>{
   else if(tela==='scrMensal'&&CLI.daArea&&CLI.token){ go('scrCli'); carregarMeus(); }
   else if(tela==='scrMensal'||tela==='scrAssinar') go('scrTel');
   else if(tela==='scrBarbeiro'){ montarServicos(); go('scrServico'); }
-  else if(tela==='scrHorario'){ montarBarbeiros(); go('scrBarbeiro'); }
+  else if(tela==='scrHorario'){ if(diaPrimeiro()) DIA_LIVRES=null; else montarBarbeiros(); go('scrBarbeiro'); }
   else if(tela==='scrConfirmar'){ montarDias(); carregarHorarios(); go('scrHorario'); }
+  else if(tela==='scrFila'&&diaPrimeiro()&&!(S.barbeiro&&S.data)) go('scrBarbeiro');
   else if(tela==='scrFila'){ montarDias(); carregarHorarios(); go('scrHorario'); }
   else if(tela==='scrCliEntrar'){ clearInterval(CLI.timer); go('scrTel'); }
   else if(tela==='scrCli'){ CLI.aviso=null; CLI.confirmar=null; go('scrTel'); }
