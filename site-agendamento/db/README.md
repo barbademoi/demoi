@@ -2024,6 +2024,8 @@ Instalada no banco real em 02/01/2027 (`ag_066_avisos_whatsapp`), impressão `19
 - "Horários livres para o cliente" na agenda (`horariosLivres`, `livresDoDia`, `livresTexto`): monta o texto para o WhatsApp a partir da ação `dia`, com os mesmos
   horários "Livre" da tela em que cabe o tempo escolhido; as vagas a mais só entram se a pessoa escolher.
   Com mais de um profissional, "Sem preferência" junta os horários de todos sem repetir e sem nome.
+- Bloqueios: `formBloqueio` tem três modos (um dia, vários dias, repetir) com resumo dos dias antes de bloquear; "Bloqueio recorrente" na tela de Bloqueios
+  abre direto em repetir, com 1 ano (o máximo do servidor). Usa a ação `bloquear` de sempre (`ag_x_bloquear`, 025).
 - Clube › "Hoje" (`cbDia`, `cbUmDia`): um dia só no período mostra o resumo do dia no lugar dos quadros, com setas para o dia anterior e o próximo.
 
 ## Próximos passos

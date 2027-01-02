@@ -2269,7 +2269,8 @@ function acaoBloquear(bid,hora,vg){
   E('#aAte').onchange=rot; E('#aRep').onchange=rot; rot();
   if(vg) E('#aVg').onclick=()=>{ m.fechar(); abrirVaga(vg); };
   if(E('#aVolta')) E('#aVolta').onclick=()=>{ m.fechar(); formAgendar({barbeiro_id:bid,data:AG.data,inicio:hora,slot:{bid,hora,vg}}); };
-  E('#aMais').onclick=()=>{ const fim=E('#aAte').value, mot=E('#aMot').value.trim(); m.fechar(); formBloqueio({barbeiro_id:bid,data:AG.data,inicio:hora,fim,motivo:mot}); };
+  E('#aMais').onclick=()=>{ const fim=E('#aAte').value, mot=E('#aMot').value.trim(), rp=E('#aRep').value, ate=E('#aRepAte').value; m.fechar();   // leva junto a repetição já escolhida
+    formBloqueio(Object.assign({barbeiro_id:bid,data:AG.data,inicio:hora,fim,motivo:mot},rp==='0'?{}:rp==='t'?{modo:'rep',ate,dias:[0,1,2,3,4,5,6],trab:true}:{modo:'rep',ate,cada:rp})); };
   E('#aDia').onclick=()=>{ m.fechar(); formBloqueio({barbeiro_id:bid,data:AG.data,diaInteiro:true,motivo:'Folga'}); };
   E('#aBq').onclick=async()=>{
     const fim=E('#aAte').value, rp=E('#aRep').value, ate=E('#aRepAte').value; E('#aErr').textContent='';
@@ -3486,30 +3487,64 @@ async function moverAg(a,bid,hora){
 /* ---------- bloqueio ---------- */
 function formBloqueio(p){
   p=p||{};
+  const d0=p.data||hojeSP(), sel0=p.dias||(p.data?[dowOf(p.data)]:[]);
   const m=modal('Bloquear horário',
-    '<label class="lbl">Profissional</label><select class="inp" id="kB">'+(pode('config')?'<option value="">Todos os profissionais</option>':'')+barbAtivos().map(b=>'<option value="'+b.id+'"'+(b.id===p.barbeiro_id?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'</select>'+
-    '<div class="row2"><div><label class="lbl">De</label><input class="inp" type="date" id="kD" value="'+(p.data||hojeSP())+'"></div><div><label class="lbl">Até (opcional)</label><input class="inp" type="date" id="kA" value=""></div></div>'+
+    '<div class="seg" id="kModo">'+[['um','Um dia'],['dias','Vários dias'],['rep','Repetir']].map(x=>'<button type="button" data-m="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>'+
+    '<label class="lbl" for="kB">Profissional</label><select class="inp" id="kB">'+(pode('config')?'<option value="">Todos os profissionais</option>':'')+barbAtivos().map(b=>'<option value="'+b.id+'"'+(b.id===p.barbeiro_id?' selected':'')+'>'+esc(bnome(b))+'</option>').join('')+'</select>'+
+    '<div id="kDiasW"><label class="lbl">Em quais dias da semana</label><div class="seg" id="kDias">'+[1,2,3,4,5,6,0].map(i=>'<button type="button" data-d="'+i+'" aria-label="'+DOWL[i]+'">'+DOWS[i]+'</button>').join('')+'</div>'+
+      '<label class="lbl" for="kCada">De quanto em quanto</label><select class="inp" id="kCada"><option value="1">Toda semana</option><option value="2">A cada 2 semanas</option><option value="3">A cada 3 semanas</option><option value="4">A cada 4 semanas</option></select></div>'+
     '<label class="chk"><input type="checkbox" id="kDia"'+(p.diaInteiro?' checked':'')+'> Dia inteiro (folga)</label>'+
-    '<div class="row2" id="kHoras"'+(p.diaInteiro?' hidden':'')+'><div><label class="lbl">Início</label><input class="inp" type="time" step="300" id="kI" value="'+(p.inicio||'12:00')+'"></div><div><label class="lbl">Fim</label><input class="inp" type="time" step="300" id="kF" value="'+(p.fim||'13:00')+'"></div></div>'+
-    '<div id="kDiasW" hidden><label class="lbl">Só nesses dias da semana (opcional)</label><div style="display:flex;gap:6px;flex-wrap:wrap" id="kDias">'+DOWS.map((d,i)=>'<span class="pill" data-d="'+i+'">'+d+'</span>').join('')+'</div>'+
-      '<label class="lbl" for="kCada">Repetir</label><select class="inp" id="kCada"><option value="1">Toda semana</option><option value="2">A cada 2 semanas</option><option value="3">A cada 3 semanas</option><option value="4">A cada 4 semanas</option></select>'+
-      '<label class="chk" id="kTrabW"><input type="checkbox" id="kTrab"> Só nos dias em que o profissional trabalha</label>'+
-      '<p class="hint" style="margin-top:4px">Bloqueio recorrente. Para apagar depois, toque no bloqueio: dá para apagar só um dia ou ele e os próximos.</p></div>'+
-    '<label class="lbl">Motivo</label><input class="inp" id="kM" placeholder="Ex.: Almoço, Reunião, Folga" value="'+esc(p.motivo||'')+'">'+
+    '<div class="row2" id="kHoras"><div><label class="lbl" for="kI">Início</label><input class="inp" type="time" step="300" id="kI" value="'+(p.inicio||'12:00')+'"></div><div><label class="lbl" for="kF">Fim</label><input class="inp" type="time" step="300" id="kF" value="'+(p.fim||'13:00')+'"></div></div>'+
+    '<div class="row2"><div><label class="lbl" for="kD" id="kDl"></label><input class="inp" type="date" id="kD" value="'+d0+'"></div>'+
+      '<div id="kAW"><label class="lbl" for="kA" id="kAl"></label><input class="inp" type="date" id="kA" value=""></div></div>'+
+    '<label class="chk" id="kTrabW"><input type="checkbox" id="kTrab"'+(p.trab?' checked':'')+'> Só nos dias em que o profissional trabalha</label>'+
+    '<label class="lbl" for="kM">Motivo</label><input class="inp" id="kM" placeholder="Ex.: Almoço, Reunião, Folga" value="'+esc(p.motivo||'')+'">'+
+    '<p class="avq" id="kRes" aria-live="polite"></p>'+
     '<div class="err" id="kErr"></div><div class="acts"><button class="btn w" id="kOk">'+ico('lock')+'Bloquear</button></div>');
-  const E=s=>$(s,m.el);
-  E('#kA').onchange=()=>{ E('#kDiasW').hidden=!E('#kA').value||E('#kA').value===E('#kD').value; };
-  const trabW=()=>{ E('#kTrabW').hidden=!E('#kB').value; }; E('#kB').onchange=trabW; trabW();
-  $$('#kDias .pill',m.el).forEach(x=>x.onclick=()=>x.classList.toggle('on'));
-  E('#kDia').onchange=()=>{ E('#kHoras').hidden=E('#kDia').checked; };
+  const E=s=>$(s,m.el), dias=()=>$$('#kDias button.on',m.el).map(x=>+x.dataset.d);
+  let modo='';
+  // confere e resume: devolve o que falta preencher ('' = pode bloquear)
+  const pinta=()=>{
+    const dia=E('#kDia').checked, de=E('#kD').value, ate=E('#kA').value, ds=dias(), res=E('#kRes');
+    E('#kHoras').hidden=dia; E('#kTrabW').hidden=modo==='um'||!E('#kB').value;
+    if(de){ E('#kA').min=addD(de,1); E('#kA').max=addD(de,366); }
+    res.hidden=modo==='um'; E('#kErr').textContent='';
+    let falta='';
+    if(!de) falta='Escolha a data.';
+    else if(!dia&&(!E('#kI').value||!E('#kF').value||E('#kF').value<=E('#kI').value)) falta='O fim precisa ser depois do início.';
+    else if(modo==='rep'&&!ds.length) falta='Escolha em quais dias da semana.';
+    else if(modo!=='um'&&(!ate||ate<=de)) falta='Escolha até quando (depois de '+ddmm(de)+').';
+    else if(modo!=='um'&&ate>addD(de,366)) falta='Dá para bloquear até 1 ano à frente, no máximo.';
+    if(modo==='um') return falta;
+    if(falta){ res.textContent=falta; return falta; }
+    const tr=E('#kB').value&&E('#kTrab').checked?((barb(E('#kB').value)||{}).horarios||[]).map(h=>h.dow):null;
+    const l=vgDatas(de,ate,modo==='rep'?ds:[0,1,2,3,4,5,6],modo==='rep'?+E('#kCada').value:1).filter(d=>!tr||tr.includes(dowOf(d)));
+    if(!l.length){ falta='Nenhum dia entra com essas escolhas.'; res.textContent=falta; return falta; }
+    const no=ds.sort((a,b)=>(a||7)-(b||7)).map(i=>DOWL[i]), cada=+E('#kCada').value;
+    res.innerHTML='<b>'+esc((modo==='dias'?'Todos os dias':cada>1?'A cada '+cada+' semanas: ':ds.length===7?'Todos os dias':(ds[0]===0||ds[0]===6?'Todo ':'Toda '))+(modo==='dias'||(cada===1&&ds.length===7)?'':no.length>1?no.slice(0,-1).join(', ')+' e '+no[no.length-1]:no[0])+
+      (dia?', dia inteiro':', das '+E('#kI').value+' às '+E('#kF').value))+'</b><br>'+waN(l.length,'dia','dias')+': o primeiro é '+DOWS[dowOf(l[0])].toLowerCase()+' '+ddmmyy(l[0])+(l.length>1?' e o último, '+DOWS[dowOf(l[l.length-1])].toLowerCase()+' '+ddmmyy(l[l.length-1]):'')+'.';
+    return '';
+  };
+  const troca=x=>{
+    modo=x; $$('#kModo button',m.el).forEach(b=>{ const on=b.dataset.m===x; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+    E('#kDiasW').hidden=x!=='rep'; E('#kAW').hidden=x==='um';
+    E('#kDl').textContent=x==='um'?'Dia':x==='dias'?'De':'A partir de'; E('#kAl').textContent=x==='dias'?'Até':'Repetir até';
+    // repetir já vem com 1 ano, o máximo; vários dias: a pessoa escolhe
+    E('#kA').value=x==='rep'?(p.ate||addD(E('#kD').value||d0,365)):''; pinta();
+  };
+  $$('#kDias button',m.el).forEach(x=>{ const on=sel0.includes(+x.dataset.d); x.classList.toggle('on',on); x.setAttribute('aria-pressed',on);
+    x.onclick=()=>{ x.setAttribute('aria-pressed',x.classList.toggle('on')); pinta(); }; });
+  $$('#kModo button',m.el).forEach(b=>b.onclick=()=>{ if(b.dataset.m!==modo) troca(b.dataset.m); });
+  if(p.cada) E('#kCada').value=p.cada;
+  ['#kB','#kCada','#kDia','#kI','#kF','#kD','#kA','#kTrab'].forEach(s=>E(s).onchange=pinta);
+  troca(p.modo||'um');
   E('#kOk').onclick=async()=>{
-    const dias=$$('#kDias .pill.on',m.el).map(x=>+x.dataset.d);
-    const b=E('#kOk'); ocupado(b,true);
-    const dia=E('#kDia').checked;
-    const r=await adm('bloquear',{barbeiro_id:E('#kB').value||null,data:E('#kD').value,data_fim:E('#kA').value||null,inicio:dia?'00:00':E('#kI').value,fim:dia?'23:59':E('#kF').value,motivo:E('#kM').value.trim()||(dia?'Folga':''),dias_semana:E('#kA').value?dias:[],
-      a_cada_semanas:E('#kA').value?+E('#kCada').value:1,so_dias_trabalho:!!(E('#kA').value&&E('#kB').value&&E('#kTrab').checked)});
+    const falta=pinta(); if(falta){ E('#kErr').textContent=falta; return; }
+    const b=E('#kOk'), dia=E('#kDia').checked, varios=modo!=='um'; ocupado(b,true);
+    const r=await adm('bloquear',{barbeiro_id:E('#kB').value||null,data:E('#kD').value,data_fim:varios?E('#kA').value:null,inicio:dia?'00:00':E('#kI').value,fim:dia?'23:59':E('#kF').value,motivo:E('#kM').value.trim()||(dia?'Folga':''),dias_semana:modo==='rep'?dias():[],
+      a_cada_semanas:modo==='rep'?+E('#kCada').value:1,so_dias_trabalho:!!(varios&&E('#kB').value&&E('#kTrab').checked)});
     ocupado(b,false);
-    if(r.ok){ toast(r.criados+' bloqueio(s) criado(s).'+(r.conflitos?' Atenção: '+r.conflitos+' agendamento(s) já marcado(s) nesse horário continuam marcados.':''),r.conflitos?'er':'ok'); m.fechar(); if(p.depois) p.depois(); if(rotaAtual==='agenda') carregarDia(); }
+    if(r.ok){ toast(waN(r.criados,'bloqueio criado','bloqueios criados')+'.'+(r.conflitos?' Atenção: '+r.conflitos+' agendamento(s) já marcado(s) nesse horário continuam marcados.':''),r.conflitos?'er':'ok'); m.fechar(); if(p.depois) p.depois(); if(rotaAtual==='agenda') carregarDia(); }
     else E('#kErr').textContent=msg(r);
   };
 }
@@ -5705,7 +5740,8 @@ VIEWS.bloqueios=async function(){
   $('#topActs').innerHTML=''; topBtn(ico('plus'),()=>vg?formVaga({depois:()=>refazer('bloqueios')}):formBloqueio({depois:()=>refazer('bloqueios')}));
   $('#main').innerHTML='<div class="bar"><div class="seg" id="bqAba"><button data-a="bloq" class="'+(vg?'':'on')+'">Bloqueios</button><button data-a="vagas" class="'+(vg?'on':'')+'">Vagas a mais</button></div></div>'+
     '<p class="muted small" style="margin:0 2px 10px;line-height:1.5">'+(vg?'Próximos 90 dias. Vaga a mais é horário extra para encaixar clientes (antes de abrir, no almoço, depois do fechamento ou reservado no meio do dia). Também dá para criar pelo botão "+ Vaga" de cada profissional, na Agenda.':
-      'Para bloquear um horário específico, você também pode tocar num horário livre na Agenda. Para apagar vários de uma vez, toque em "Selecionar vários".')+'</p><div id="kL">'+spin+'</div>';
+      'Bloqueio recorrente se repete sozinho, como uma reunião toda segunda-feira às 14:00. Para um horário só, você também pode tocar num horário livre na Agenda. Para apagar vários de uma vez, toque em "Selecionar vários".')+'</p>'+(!vg&&pode('bloquear')?'<div class="acts" style="margin:0 0 12px"><button class="btn sec" id="bqUm">'+ico('lock')+'Bloquear horário</button><button class="btn" id="bqRep">'+ico('cal')+'Bloqueio recorrente</button></div>':'')+'<div id="kL">'+spin+'</div>';
+  if($('#bqUm')){ const dp=()=>refazer('bloqueios'); $('#bqUm').onclick=()=>formBloqueio({depois:dp}); $('#bqRep').onclick=()=>formBloqueio({modo:'rep',depois:dp}); }
   $$('#bqAba button').forEach(b=>b.onclick=()=>{ BQ.aba=b.dataset.a; BQ.sel=null; VIEWS.bloqueios(); });
   const longe=BQ.longe;
   const r=await adm(vg?'vagas':'bloqueios',vg?(!podeTodos()?{barbeiro_id:D.eu&&D.eu.barbeiro_id}:{}):(longe?{ate:addD(hojeSP(),365)}:{}));
