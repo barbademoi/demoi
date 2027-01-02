@@ -904,6 +904,11 @@
         <span class="lbl">Seu nome</span>
         <input id="nome" type="text" placeholder="Nome e sobrenome" autocomplete="name" />
       </div>
+      <div id="paraWrap" hidden>
+        <span class="lbl" id="paraLbl">Para quem é este horário?</span>
+        <div class="opcoes" id="paraOps" role="group" aria-labelledby="paraLbl"></div>
+        <input id="paraNome" type="text" placeholder="Nome de quem vem" aria-label="Nome de quem vem" autocomplete="off" maxlength="40" hidden />
+      </div>
       <div class="resumo" id="resumo" style="margin-top:14px"></div>
       <div class="total"><span>Total</span><b id="totalVal">R$ 0,00</b></div>
       <div class="err" id="confErr"></div>
@@ -1277,7 +1282,7 @@ function lembrarEu(tel,nome){
   if(soDigitos(S.tel)===tel) OUTRO=false;   // digitou o próprio número de novo: volta ao "Olá"
   try{ if(!appTok()&&APP.estado&&APP.estado.direto&&APP.tel!==tel) appEstado(); }catch(x){}   // avisos sem login: são deste número
 }
-function esquecerEu(){ try{ localStorage.removeItem(EU_KEY); }catch(e){} EU.on=false; EU.tel=''; EU.nome=''; EU.clube=false; }
+function esquecerEu(){ try{ localStorage.removeItem(EU_KEY); localStorage.removeItem(PES_KEY); }catch(e){} EU.on=false; EU.tel=''; EU.nome=''; EU.clube=false; }
 // o número lembrado é o da tela: no lugar do campo, aparece "Olá, Fulano!"
 function modoEu(){ return !OUTRO&&EU.on&&EU.tel===soDigitos(S.tel); }
 function nomeLembrado(){ return modoEu()? EU.nome : ''; }
@@ -1389,6 +1394,7 @@ async function reconhecer(destino){
     S.desconto=!!(S.assinante&&r&&r.desconto);
     S.limite=Math.max(1,Number(r&&r.limite)||Number(CFG.clube_limite)||2);
     S.noLimite=!!(S.assinante&&r&&r.no_limite);
+    S.varios=!!(S.assinante&&r&&r.varios); S.para=null;   // mais de uma pessoa usa este número
     S.credito=(r&&r.credito&&Number(r.credito.saldo)>=0.01)? r.credito : null;
     lembrarEu(S.tel,S.nome);   // número conferido: fica lembrado neste celular (se o cliente deixou)
     S.pagamento=null; S.diaPref=null; DIA_LIVRES=null; S.carFechado=false;
@@ -1963,7 +1969,21 @@ function dataBonita(key){
 }
 // crédito do cliente (de um horário pago que foi desmarcado): o banco usa sozinho ao marcar
 function credUso(v){ return S.credito? Math.min(Math.round((Number(S.credito.saldo)||0)*100)/100, Math.max(0,Number(v)||0)) : 0; }
+// mais de uma pessoa no mesmo número (pai e filhos): o cliente diz para quem é. S.para: null = não escolheu, '' = ele mesmo, '+' = outro nome, ou o nome
+const PES_KEY='demoi_pessoas';
+function pessoas(){ try{ const j=JSON.parse(localStorage.getItem(PES_KEY)||'{}'); return j.tel===soDigitos(S.tel)&&Array.isArray(j.l)? j.l.filter(x=>typeof x==='string').slice(0,6) : []; }catch(e){ return []; } }
+function lembrarPessoa(n){ if(!n||!modoEu()) return; const l=[n].concat(pessoas().filter(x=>x.toLowerCase()!==n.toLowerCase())).slice(0,6);
+  try{ localStorage.setItem(PES_KEY,JSON.stringify({tel:soDigitos(S.tel),l})); }catch(e){} }
+function paraQuem(){ return S.para==='+'? ($('#paraNome').value||'').replace(/\s+/g,' ').trim() : (S.para||''); }
+function montarPara(){
+  $('#paraWrap').hidden=!S.varios; if(!S.varios) return;
+  const op=(v,t,s)=>'<button type="button" class="op'+(S.para===v?' sel':'')+'" aria-pressed="'+(S.para===v)+'" data-p="'+esc(v)+'"><b>'+esc(t)+'</b><span>'+s+'</span></button>';
+  $('#paraOps').innerHTML=op('',S.nome||'Para mim','titular do plano')+pessoas().map(n=>op(n,n,'usa este número')).join('')+op('+','Outra pessoa','escrever o nome');
+  $('#paraNome').hidden=S.para!=='+';
+}
+$('#paraOps').addEventListener('click',e=>{ const b=e.target.closest('.op'); if(!b) return; S.para=b.dataset.p; $('#confErr').textContent=''; montarPara(); if(S.para==='+') $('#paraNome').focus(); });
 function montarConfirmar(){
+  montarPara();
   $('#nomeWrap').style.display = S.assinante? 'none':'block';
   const nm=S.nome||nomeLembrado();
   if(!S.assinante && !$('#nome').value && nm) $('#nome').value=nm;
@@ -2009,7 +2029,9 @@ const MOTIVO={
 };
 async function agendar(){
   if(enviando) return;
-  const nome = S.assinante? (S.nome||'Cliente Clube') : ($('#nome').value||'').trim();
+  const para = S.varios? paraQuem() : '';
+  if(S.varios&&(S.para===null||(S.para==='+'&&para.length<2))){ $('#confErr').textContent=S.para===null? 'Escolha para quem é este horário.' : 'Escreva o nome de quem vem.'; $('#paraWrap').scrollIntoView({block:'center'}); return; }
+  const nome = S.assinante? (para||S.nome||'Cliente Clube') : ($('#nome').value||'').trim();
   if(!S.assinante && nome.length<2){ $('#confErr').textContent='Digite seu nome.'; return; }
   enviando=true; render();
   try{
@@ -2023,7 +2045,7 @@ async function agendar(){
     if(r&&r.ok){
       if(!S.assinante) S.nome=nome;
       lembrarEu(S.tel, S.assinante? S.nome : nome);
-      S.agId=r.id||null;
+      S.agId=r.id||null; S.paraOk=para; lembrarPessoa(para);
       S.credUsado=Math.round((Number(r.credito_usado)||0)*100)/100;
       if(S.credito&&S.credUsado>0){ const sobra=Math.round((Number(S.credito.saldo)-S.credUsado)*100)/100; S.credito=sobra>=0.01? Object.assign({},S.credito,{saldo:sobra}) : null; }
       montarSucesso();
@@ -2044,7 +2066,7 @@ async function agendar(){
   }
 }
 function montarSucesso(){
-  $('#okMsg').textContent = (S.nome? S.nome.split(' ')[0]+', seu' : 'Seu')+' horário está confirmado.';
+  $('#okMsg').textContent = S.varios&&S.paraOk? 'O horário de '+S.paraOk+' está confirmado.' : (S.nome? S.nome.split(' ')[0]+', seu' : 'Seu')+' horário está confirmado.';
   let r='';
   r+=linhaResumo('Serviço', esc(S.servico.nome+(S.adicional?' + '+S.adicional.nome:'')));
   r+=linhaResumo('Profissional', esc(S.barbeiro.apelido||S.barbeiro.nome));
@@ -2350,7 +2372,7 @@ function cardAg(a){
   return '<div class="ag'+(CLI.destaque===a.id?' dest':'')+'" data-id="'+esc(a.id)+'">'
     +'<div class="data"><span>'+DOW[dt.getDay()]+'</span><b>'+dt.getDate()+'</b><span>'+MES[dt.getMonth()]+'</span></div>'
     +'<div class="info"><div class="hora">'+esc(a.inicio)+(a.fim?' – '+esc(a.fim):'')+'</div>'
-    +'<div class="det">'+esc(a.servicos||'')+(a.barbeiro?'<br>com <b>'+esc(a.barbeiro)+'</b>':'')+'</div>'
+    +'<div class="det">'+(a.para?'<b>'+esc(a.para)+'</b><br>':'')+esc(a.servicos||'')+(a.barbeiro?'<br>com <b>'+esc(a.barbeiro)+'</b>':'')+'</div>'
     +(tags?'<div class="tags">'+tags+'</div>':'')+bts+(obs?'<div class="obs">'+esc(obs)+'</div>':'')+'</div></div>';
 }
 function montarMeus(){
@@ -2515,7 +2537,7 @@ async function remarcar(){
 
 /* ---------- navegação ---------- */
 function reiniciar(){
-  S.servico=null;S.adicional=null;S.barbeiro=null;S.data=null;S.hora=null;S.horaPref=null;S.carFechado=false;VAGA=null;
+  S.servico=null;S.adicional=null;S.barbeiro=null;S.data=null;S.hora=null;S.horaPref=null;S.carFechado=false;VAGA=null;S.para=null;$('#paraNome').value='';
   if(!S.assinante) S.nome='';
   go('scrServico');
 }

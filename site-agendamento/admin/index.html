@@ -1541,6 +1541,7 @@ const MOT={
   janela:'O horário em que os envios param tem que ser depois do horário em que começam.',
   avisar_desde:'Data inválida em "Marcou a partir de". Escolha o dia e a hora, ou deixe em branco.',
   texto_longo:'Texto muito longo (máximo de 1000 letras).',
+  assin_limite:'Escolha de 1 a 30 horários.',
   aviso_titulo:'Dê um nome para o aviso.',
   aviso_texto:'Escreva a mensagem.',
   aviso_link:'O link do site não está preenchido. Coloque em WhatsApp automático › Ajustes, ou escreva o endereço na mensagem.',
@@ -4052,6 +4053,8 @@ async function fichaAssinante(){
       '<div class="kv"><span>Telefone</span><span>'+esc(mask(a.telefone||a.chave))+'</span></div>'+
       '<div class="kv"><span>Outros telefones</span><span>'+((r.fones||[]).length?(r.fones||[]).map(f=>esc(f.nome)+' · '+esc(mask(f.telefone||f.chave))).join('<br>'):'<span class="muted">nenhum</span>')+
         (pode('clube')&&a.status!=='cancelado'?'<br><button class="btn ghost xs" id="fFo">'+ico('pen')+((r.fones||[]).length?'Editar telefones':'Adicionar telefone')+'</button>':'')+'</span></div>'+
+      (a.status==='ativo'||a.status==='inadimplente'?'<div class="kv"><span>Horários do clube por vez</span><span>'+(a.limite_clube?'<b>Até '+a.limite_clube+'</b> <span class="tag blue">Liberado</span>':'Até '+(+D.config.clube_limite||0)+' <span class="muted small">(regra geral)</span>')+
+        (pode('clube')?'<br><button class="btn ghost xs" id="fLi">'+ico('users')+(a.limite_clube?'Mudar':'Liberar mais horários')+'</button>':'')+'</span></div>':'')+
       (a.clube_7d?'<div class="kv"><span>Clube nos próximos 7 dias</span><span>'+a.clube_7d+' marcado(s)</span></div>':'')+
       (a.obs?'<div class="kv"><span>Obs.</span><span>'+esc(a.obs)+'</span></div>':'')+
       (pode('clube')&&!a.cortesia&&(a.status==='ativo'||a.status==='inadimplente')?'<div class="acts"><button class="btn sec sm" id="fRec">'+ico('card')+'Cartão recusado</button></div>':'')+'</div>'+
@@ -4063,6 +4066,7 @@ async function fichaAssinante(){
   $('#fVolta').onclick=()=>{ CB.ver=null; VIEWS.clube(); };
   $('#fEd').onclick=()=>editarContrato(a);
   if($('#fFo')) $('#fFo').onclick=()=>editarFones(a,r.fones||[]);
+  if($('#fLi')) $('#fLi').onclick=()=>liberarHorarios(a);
   if($('#fAv')) $('#fAv').onclick=()=>novaAvulsa(a);
   if($('#fRec')) $('#fRec').onclick=()=>avisoRecusa(a);
   ligarFaixa(()=>fichaAssinante());
@@ -4077,6 +4081,23 @@ async function fichaAssinante(){
     $$('#fT [data-d]').forEach(el=>el.onclick=()=>{ AG.data=el.dataset.d; CB.ver=null; location.hash='#agenda'; }); };
   $$('#fTabs button').forEach(b=>b.onclick=()=>pinta(b.dataset.t));
   pinta(abas[CB.ftab]?CB.ftab:'cob');
+}
+// pai e filhos que usam o MESMO número: mais horários do clube só para este contrato (067)
+function liberarHorarios(a){
+  const g=Math.max(1,+D.config.clube_limite||0), jan=+D.config.clube_janela_dias||7;
+  const m=modal('Liberar mais horários','<p class="muted small" style="margin:2px 2px 8px;line-height:1.5">Para quando mais de uma pessoa usa o número de <b>'+esc(a.nome||'')+'</b>, como pai e filhos. Vale só para este assinante.</p>'+
+    '<label class="lbl">Quantas pessoas usam este número</label><div class="seg" id="liP">'+[1,2,3,4,5].map(n=>'<button type="button" data-n="'+n+'">'+n+'</button>').join('')+'</div>'+
+    '<label class="lbl" for="liN">Horários do clube marcados por vez, somando todos</label><input class="inp" id="liN" inputmode="numeric" maxlength="2" value="'+(a.limite_clube||g)+'">'+
+    '<p class="avq" id="liR" aria-live="polite"></p><div class="err" id="liE"></div><div class="acts"><button class="btn w" id="liOk">Salvar</button></div>');
+  const E=s=>$(s,m.el), pinta=()=>{ const n=+E('#liN').value||0; E('#liE').textContent='';
+    $$('#liP button',m.el).forEach(b=>{ const on=+b.dataset.n*g===n; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+    E('#liR').innerHTML=n===g?'Regra geral: até '+g+' a cada '+jan+' dias, como os outros assinantes.':'Até <b>'+n+'</b> a cada '+jan+' dias. Pelo site, '+esc(String(a.nome||'o cliente').trim().split(/\s+/)[0])+' escolhe para quem é cada horário, e o nome aparece na agenda.'; };
+  $$('#liP button',m.el).forEach(b=>b.onclick=()=>{ E('#liN').value=+b.dataset.n*g; pinta(); });
+  E('#liN').oninput=pinta; pinta();
+  E('#liOk').onclick=async()=>{ const t=E('#liN').value.trim();
+    if(!/^\d{1,2}$/.test(t)||+t<1||+t>30){ E('#liE').textContent=MOT.assin_limite; return; }
+    const b=E('#liOk'); ocupado(b,true); const r=await adm('assinante_limite',{chave:a.chave,limite:+t===g?'':t}); ocupado(b,false);
+    if(r.ok){ toast(r.limite?'Liberado: até '+r.limite+' horários por vez.':'Voltou para a regra geral.','ok'); m.fechar(); fichaAssinante(); } else E('#liE').textContent=msg(r); };
 }
 // pai e filhos no mesmo plano: cada um marca pelo próprio celular, com o próprio nome
 function editarFones(a,fones){

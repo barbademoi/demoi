@@ -2028,6 +2028,13 @@ Instalada no banco real em 02/01/2027 (`ag_066_avisos_whatsapp`), impressão `19
   abre direto em repetir, com 1 ano (o máximo do servidor). Usa a ação `bloquear` de sempre (`ag_x_bloquear`, 025).
 - Clube › "Hoje" (`cbDia`, `cbUmDia`): um dia só no período mostra o resumo do dia no lugar dos quadros, com setas para o dia anterior e o próximo.
 
+## 067 (testada, ainda NÃO instalada no banco real): mais horários para um assinante
+
+Pai e filhos que usam o mesmo número. `ag_assinantes.limite_clube` (vazio = limite geral) e `ag_clube_lim`, a conta única do limite
+no site, em Meus horários, no painel e na comanda. Na ficha do assinante: "Liberar mais horários" (ação `assinante_limite`, acesso do clube).
+Com a liberação, o site pergunta "Para quem é este horário?" e a agenda mostra "Pedro (Jorge)"; o cadastro do cliente fica no nome do titular.
+Ordem: banco primeiro, depois painel e site.
+
 ## Próximos passos
 1. **Importar a lista real de assinantes** do Agenda Serviço (Assinatura ›
    Contratos) pra `ag_assinantes`, mantendo atualizado (a do BarberMeta está
