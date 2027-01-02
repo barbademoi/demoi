@@ -40,6 +40,30 @@ select chk('068 a ficha, a lista e o filtro mostram a marca', (tt('assinante', '
   and (tt('assinantes', '{"status":"cartao_la"}')->'resumo'->>'cartao_la')::int = 1 and jsonb_array_length(tt('assinantes', '{"status":"cartao_la"}')->'itens') = 1
   and not (tt('assinantes', '{"busca":"Cl Pix"}')->'itens'->0->>'cartao_la')::boolean, tt('assinantes', '{"status":"cartao_la"}')->'resumo');
 select chk('068 a mensalidade continua na lista, com o mesmo vencimento', (select count(*) = 1 from ag_cob_ciclos(clb(), ag_hoje() + 3, ag_hoje() + 3, ag_chave('11970690001')) c where c.status = 'aberta'));
+-- vencendo hoje: só o outro; vencida há 3 dias: os dois recebem a cobrança de atraso
+create or replace function clvenc(p_dias int) returns jsonb language plpgsql as $$
+declare v jsonb; x jsonb;
+begin
+  begin
+    insert into ag_cobrancas(barbearia_id, assinante_chave, tipo, competencia, vencimento, valor, status)
+    select clb(), c, 'mensalidade', ag_mes(ag_hoje() + 3), ag_hoje() + p_dias, 80, 'aberta' from unnest(array[ag_chave('11970690001'), ag_chave('11970690002')]) c;
+    insert into ag_wa_config(barbearia_id) values (clb()) on conflict (barbearia_id) do nothing;
+    update ag_wa_config set ligado = true, modo_teste = false, cobranca_antes = 3, cobranca_no_dia = true, cobranca_depois = 3, cobranca_hora = '00:00',
+      cobranca_rodou = null, janela_ini = '08:00', janela_fim = '20:00', cobranca_pula_cartao = true where barbearia_id = clb();
+    update ag_app_config set modo = 'todos', avisar_mensalidade = true, mens_antes = 3, mens_no_dia = true, mens_depois = 3, mens_hora = '00:00', mens_rodou = null where barbearia_id = clb();
+    insert into ag_app_inscricoes(barbearia_id, chave, endpoint, p256dh, auth) select clb(), ag_chave(t), 'https://exemplo.test/' || t, 'x', 'x' from unnest(array['11970690001', '11970690002']) t;
+    perform ag_wa_cobrancas(clb()); x := ag_app_tick();
+    v := jsonb_build_object('wa', (select coalesce(jsonb_agg(tipo || ' ' || nome order by nome), '[]') from ag_wa_saida where tipo like 'cobranca%' and nome like 'Cl %'),
+      'app', (select coalesce(jsonb_agg(f.tipo || ' ' || right(f.chave, 4) order by f.chave), '[]') from ag_app_fila f where f.tipo like 'mens%' and f.chave in (ag_chave('11970690001'), ag_chave('11970690002'))));
+    raise exception 'cl_r:%', v::text;
+  exception when raise_exception then
+    if sqlerrm like 'cl\_r:%' then return substr(sqlerrm, 6)::jsonb; end if; raise;
+  end;
+end $$;
+insert into clr select 'hoje', clvenc(0);
+insert into clr select 'atr', clvenc(-3);
+select chk('068 no dia do vencimento, quem tem cartão também não recebe', cl('hoje') = '{"wa":["cobranca_dia Cl Pix"],"app":["mens_dia 0002"]}', cl('hoje'));
+select chk('068 atrasou: quem tem cartão recebe a cobrança como os outros', cl('atr') = '{"wa":["cobranca_atraso Cl Cartão","cobranca_atraso Cl Pix"],"app":["mens_atraso 0001","mens_atraso 0002"]}', cl('atr'));
 -- Clube › Mensagens
 create temp table clw as select * from ag_wa_config where barbearia_id = clb();
 insert into clr select 'c0', tt('clube_msgs', '{}');

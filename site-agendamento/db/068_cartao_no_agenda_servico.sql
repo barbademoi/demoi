@@ -1,7 +1,7 @@
--- 068: quem tem cartão cadastrado no Agenda Serviço (AS Pay) não recebe aviso de vencimento.
+-- 068: quem tem cartão cadastrado no Agenda Serviço (AS Pay) não recebe o aviso de vencimento antes nem no dia; só o de atraso.
 --  * ag_assinantes.cartao_la: marca na ficha do assinante (ação assinante_cartao, acesso do clube). Quem sai e volta começa sem a marca.
 --  * ag_wa_config.cobranca_pula_cartao: liga e desliga a regra em Clube › Mensagens (começa ligada).
---  * Vale para o lembrete e as cobranças da mensalidade, no WhatsApp e no app. O aviso de cartão recusado continua à mão, pela ficha.
+--  * Vale para o lembrete e a cobrança no dia, no WhatsApp e no app. A cobrança de atraso sai como para os outros. O aviso de cartão recusado continua à mão, pela ficha.
 -- Pode rodar de novo. Nenhum assinante é marcado aqui.
 alter table ag_assinantes add column if not exists cartao_la boolean not null default false;
 alter table ag_wa_config add column if not exists cobranca_pula_cartao boolean not null default true;
@@ -29,7 +29,6 @@ begin
   for r in select x.* from ag_cob_ciclos(p_b, v_hoje - greatest(c.cobranca_depois, 0), v_hoje + greatest(c.cobranca_antes, 0)) x
             where x.tipo = 'mensalidade' and x.cobranca = 'manual' and x.status in ('aberta','vencida')
               and x.assinante_status in ('ativo','inadimplente')
-              and not ag_cob_pula_cartao(p_b, x.chave)   -- 068
               -- 033: quem veio da lista do Agenda Serviço não recebe cobrança enquanto ele ainda cobra
               and (coalesce((select g.importados_online from ag_pag_config g where g.barbearia_id = p_b), false)
                    or not exists(select 1 from ag_assinantes s where s.barbearia_id = p_b and s.telefone_chave = x.chave
@@ -38,6 +37,7 @@ begin
                    when c.cobranca_no_dia and r.vencimento = v_hoje then 'cobranca_dia'
                    when c.cobranca_depois > 0 and r.vencimento = v_hoje - c.cobranca_depois then 'cobranca_atraso' end;
     continue when v_tipo is null;
+    continue when v_tipo <> 'cobranca_atraso' and ag_cob_pula_cartao(p_b, r.chave);   -- 068
     if ag_wa_por(p_b, v_tipo, null, r.chave || '|' || r.vencimento || '|' || coalesce(r.competencia::text, ''),
                  'cob:' || v_tipo || ':' || r.chave || ':' || r.vencimento, r.telefone, r.nome, null, now(),
                  (v_hoje + c.janela_fim) at time zone 'America/Sao_Paulo') is not null then
@@ -113,7 +113,6 @@ begin
       for r in select x.* from ag_cob_ciclos(c.barbearia_id, v_hoje - greatest(c.mens_depois, 0), v_hoje + greatest(c.mens_antes, 0)) x
                 where x.tipo = 'mensalidade' and x.cobranca = 'manual' and x.status in ('aberta', 'vencida')
                   and x.assinante_status in ('ativo', 'inadimplente')
-                  and not ag_cob_pula_cartao(c.barbearia_id, x.chave)   -- 068
                   -- quem veio da lista do Agenda Serviço não recebe cobrança enquanto ele ainda cobra (como no WhatsApp)
                   and (coalesce((select g.importados_online from ag_pag_config g where g.barbearia_id = c.barbearia_id), false)
                        or not exists(select 1 from ag_assinantes s where s.barbearia_id = c.barbearia_id
@@ -124,6 +123,7 @@ begin
                        when c.mens_no_dia and r.vencimento = v_hoje then 'mens_dia'
                        when c.mens_depois > 0 and r.vencimento = v_hoje - c.mens_depois then 'mens_atraso' end;
         continue when v_tipo is null;
+        continue when v_tipo <> 'mens_atraso' and ag_cob_pula_cartao(c.barbearia_id, r.chave);   -- 068
         v_tit := case v_tipo
                    when 'mens_antes' then case when c.mens_antes = 1 then 'Sua mensalidade vence amanhã'
                                                else 'Sua mensalidade vence em ' || c.mens_antes || ' dias' end

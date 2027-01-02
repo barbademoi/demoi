@@ -2037,8 +2037,8 @@ Ordem: banco primeiro, depois painel e site.
 
 ## 068: cartão cadastrado no Agenda Serviço
 
-`ag_assinantes.cartao_la` (ficha do assinante, ação `assinante_cartao`, acesso do clube): quem tem cartão no AS Pay não recebe lembrete nem
-cobrança de vencimento, no WhatsApp (`ag_wa_cobrancas`) e no app (`ag_app_tick`). A regra liga e desliga em Clube › Mensagens
+`ag_assinantes.cartao_la` (ficha do assinante, ação `assinante_cartao`, acesso do clube): quem tem cartão no AS Pay não recebe o aviso
+antes nem no dia do vencimento (só o de atraso), no WhatsApp (`ag_wa_cobrancas`) e no app (`ag_app_tick`). A regra liga e desliga em Clube › Mensagens
 (`ag_wa_config.cobranca_pula_cartao`). O aviso de cartão recusado continua à mão, pela ficha. A migração não marca ninguém.
 Ordem: banco primeiro, depois painel.
 

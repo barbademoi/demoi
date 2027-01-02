@@ -4410,8 +4410,8 @@ async function clubeMensagens(){
       (A.agenda_servico?' Os '+A.agenda_servico+' que pagam pelo Agenda Serviço continuam recebendo de lá.':'')+
       ' O aviso de cartão recusado vale para todos: você manda pelo botão na ficha do assinante.'+(r.hoje?' Hoje saíram '+r.hoje+' mensagem(ns) do clube.':'')+'</div>'+
       (ed&&(!w.conectado||!w.ligado||w.modo_teste)?'<div class="acts"><button class="btn sec sm" id="cmWa">'+ico('wa')+'Abrir WhatsApp automático</button></div>':'')+'</div>'+
-    '<div class="card"><h3>Quem tem cartão no AS Pay</h3><label class="chk"><input type="checkbox" id="cmC"'+(c.cobranca_pula_cartao!==false?' checked':'')+dis+'> Não mandar lembrete nem cobrança de vencimento</label>'+
-      '<div class="hint"><b>'+(A.cartao_la||0)+'</b> assinante(s) com essa marca. Você marca e desmarca na ficha de cada um. Vale para o WhatsApp e para o app. Se o cartão for recusado, mande o aviso pela ficha, em <b>Cartão recusado</b>.</div></div>'+
+    '<div class="card"><h3>Quem tem cartão no AS Pay</h3><label class="chk"><input type="checkbox" id="cmC"'+(c.cobranca_pula_cartao!==false?' checked':'')+dis+'> Não avisar antes nem no dia do vencimento</label>'+
+      '<div class="hint"><b>'+(A.cartao_la||0)+'</b> assinante(s) com essa marca. Você marca e desmarca na ficha de cada um. Vale para o WhatsApp e para o app. Se passar do vencimento sem baixa, a <b>cobrança depois do vencimento</b> sai para eles também. Para avisar antes disso que o cartão foi recusado, use <b>Cartão recusado</b> na ficha.</div></div>'+
     bloco('cobranca_antes',dias('cmA',+c.cobranca_antes||0,15,'dias antes do vencimento'))+
     bloco('cobranca_dia','<label class="chk"><input type="checkbox" id="cmD"'+(c.cobranca_no_dia?' checked':'')+dis+'> Mandar no dia do vencimento</label>')+
     bloco('cobranca_atraso',dias('cmP',+c.cobranca_depois||0,30,'dias depois do vencimento, se não pagou'))+
