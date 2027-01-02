@@ -1935,10 +1935,12 @@ function livresDoDia(b,r,dur,vagas){
     if(m>=t+dur) H[t]={h:m2t(t),vaga:vgs.some(v=>v[0]<t+dur&&v[1]>t)}; } });
   return Object.keys(H).map(Number).sort((x,y)=>x-y).map(t=>H[t]);
 }
-function livresTexto(dias,bs,dur,vagas){
+// semNome: para quem não tem preferência de profissional; cada horário aparece uma vez só, mesmo com vários livres
+function livresTexto(dias,bs,dur,vagas,semNome){
   const um=bs.length===1; let n=0, nv=0;
   const blocos=dias.map(r=>{
-    const ls=bs.map(b=>{ const l=livresDoDia(b,r,dur,vagas); n+=l.length; nv+=l.filter(x=>x.vaga).length; return l.length?(um?'':bnome(b)+': ')+l.map(x=>x.h).join(', '):''; }).filter(Boolean);
+    const junta=()=>{ const H={}; bs.forEach(b=>livresDoDia(b,r,dur,vagas).forEach(x=>{ H[x.h]={h:x.h,vaga:x.vaga&&(!H[x.h]||H[x.h].vaga)}; })); return Object.keys(H).sort().map(h=>H[h]); };
+    const ls=(semNome&&!um?[null]:bs).map(b=>{ const l=b?livresDoDia(b,r,dur,vagas):junta(); n+=l.length; nv+=l.filter(x=>x.vaga).length; return l.length?(um||!b?'':bnome(b)+': ')+l.map(x=>x.h).join(', '):''; }).filter(Boolean);
     const t=DOWL[dowOf(r.data)]; return ls.length?'*'+t[0].toUpperCase()+t.slice(1)+', '+ddmm(r.data)+'*\n'+ls.join('\n'):'';
   }).filter(Boolean);
   return {n,nv,t:n?'Olá! Estes são os horários disponíveis'+(um?' com '+bnome(bs[0]):'')+':\n\n'+blocos.join('\n\n')+'\n\nQual fica melhor para você?':''};
@@ -1946,11 +1948,12 @@ function livresTexto(dias,bs,dur,vagas){
 function horariosLivres(){
   const B=barbAtivos(), hoje=hojeSP(), dias={};
   if(!B.length){ toast('Nenhum profissional ativo.','er'); return; }
-  const S={b:B.some(b=>b.id===AG.barb)?[AG.barb]:B.map(b=>b.id), q:'dia', d:AG.data>=hoje?AG.data:hoje, dur:30, v:false}; let seq=0;
+  const S={b:B.some(b=>b.id===AG.barb)?[AG.barb]:B.map(b=>b.id), q:'dia', d:AG.data>=hoje?AG.data:hoje, dur:30, v:false, sn:false}; let seq=0;
   if(S.d===hoje) S.q='hoje'; else if(S.d===addD(hoje,1)) S.q='amanha';
   const seg=(id,L,on)=>'<div class="seg" id="'+id+'">'+L.map(([k,t])=>'<button type="button" data-k="'+k+'"'+(String(k)===String(on)?' class="on"':'')+'>'+t+'</button>').join('')+'</div>';
   const m=modal('Horários livres',
-    (B.length>1?'<label class="lbl">Profissional</label><div class="hlbs" id="hlB"></div>':'')+
+    (B.length>1?'<label class="lbl">Profissional</label><div class="hlbs" id="hlB"></div>'+
+      '<div id="hlSw"><label class="lbl">Na mensagem</label>'+seg('hlS',[['0','Dizer o barbeiro'],['1','Sem preferência']],'0')+'<div class="hint" id="hlSh" hidden>Cada horário aparece uma vez só, sem nome. Na hora de marcar, vocês escolhem o barbeiro.</div></div>':'')+
     '<label class="lbl">Dia</label>'+seg('hlQ',[['hoje','Hoje'],['amanha','Amanhã'],['semana','Próximos 7 dias'],['dia','Outro dia']],S.q)+
     '<input class="inp" type="date" id="hlD" aria-label="Escolher o dia" min="'+hoje+'" value="'+S.d+'" style="margin-top:8px"'+(S.q==='dia'?'':' hidden')+'>'+
     '<label class="lbl">O que mostrar</label>'+seg('hlV',[['0','Só os disponíveis'],['1','Disponíveis + vagas a mais']],'0')+
@@ -1959,7 +1962,7 @@ function horariosLivres(){
     '<label class="lbl" for="hlX">Mensagem (dá para mudar)</label><textarea class="inp" id="hlX" rows="9"></textarea><div class="hint" id="hlN" role="status"></div>'+
     '<div class="acts"><button class="btn w" id="hlC">'+ico('copy')+'Copiar texto</button><button class="btn grn w" id="hlW">Abrir no WhatsApp</button></div>');
   const E=s=>$(s,m.el);
-  const pinta=()=>{ const el=E('#hlB'); if(!el) return; const todos=S.b.length===B.length;
+  const pinta=()=>{ const el=E('#hlB'); if(!el) return; const todos=S.b.length===B.length; E('#hlSw').hidden=S.b.length<2;
     el.innerHTML='<button type="button" class="pill'+(todos?' on':'')+'" data-b="todos" aria-pressed="'+todos+'">Todos</button>'+B.map(b=>{ const on=!todos&&S.b.includes(b.id); return '<button type="button" class="pill'+(on?' on':'')+'" data-b="'+b.id+'" aria-pressed="'+on+'">'+esc(bnome(b))+'</button>'; }).join('');
     // com "Todos" ligado, tocar num nome deixa só ele; depois dá para somar outros
     $$('[data-b]',el).forEach(x=>x.onclick=()=>{ const k=x.dataset.b, tds=S.b.length===B.length;
@@ -1973,12 +1976,12 @@ function horariosLivres(){
     if(s!==seq||!m.el.isConnected) return;
     const ruim=rs.find(r=>!r.ok); if(ruim){ E('#hlX').value=''; E('#hlN').textContent=msg(ruim); return; }
     falta.forEach((d,i)=>{ dias[d]=rs[i]; });
-    const t=livresTexto(ds.map(d=>dias[d]),B.filter(b=>S.b.includes(b.id)),S.dur,S.v);
+    const t=livresTexto(ds.map(d=>dias[d]),B.filter(b=>S.b.includes(b.id)),S.dur,S.v,S.sn);
     E('#hlX').value=t.t; pronto(t.n>0);
     E('#hlN').textContent=t.n?(t.n===1?'1 horário':t.n+' horários')+(t.nv?', '+(t.nv===1?'1 em vaga a mais':t.nv+' em vagas a mais'):'')+'. Confira antes de mandar: a agenda pode mudar.':'Nenhum horário livre de '+S.dur+' minutos. Tente outro dia ou outro profissional.';
   }
   const liga=(id,fn)=>$$(id+' button',m.el).forEach(x=>x.onclick=()=>{ $$(id+' button',m.el).forEach(y=>y.classList.toggle('on',y===x)); fn(x.dataset.k); gera(); });
-  liga('#hlQ',k=>{ S.q=k; E('#hlD').hidden=k!=='dia'; }); liga('#hlV',k=>{ S.v=k==='1'; E('#hlVh').hidden=!S.v; }); liga('#hlT',k=>{ S.dur=+k; });
+  liga('#hlQ',k=>{ S.q=k; E('#hlD').hidden=k!=='dia'; }); liga('#hlV',k=>{ S.v=k==='1'; E('#hlVh').hidden=!S.v; }); liga('#hlT',k=>{ S.dur=+k; }); liga('#hlS',k=>{ S.sn=k==='1'; E('#hlSh').hidden=!S.sn; });
   E('#hlD').onchange=e=>{ if(e.target.value>=hoje){ S.d=e.target.value; gera(); } else e.target.value=S.d; };
   E('#hlX').oninput=e=>pronto(!!e.target.value.trim());
   E('#hlC').onclick=()=>copiar(E('#hlX').value);

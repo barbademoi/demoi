@@ -2560,7 +2560,15 @@ async function semModal(){ await page.waitForFunction(() => !document.querySelec
         const pronto = async () => { await page.waitForFunction(() => /horário/.test(document.querySelector('.ov #hlN').textContent) && !/Procurando/.test(document.querySelector('.ov #hlN').textContent)); return page.inputValue('.ov #hlX'); };
         const todos = await pronto(); if (!(await page.$('.ov #hlQ [data-k="dia"].on')) || await page.inputValue('.ov #hlD') !== DIA2) throw new Error('não veio no dia da agenda');
         if (!/Davi: /.test(todos) || (todos.match(/^\S.*: \d\d:\d\d/gm) || []).length < 3) throw new Error('todos: ' + todos);
+        // sem preferência: os mesmos horários de todos juntos, cada um uma vez, em ordem e sem nome de profissional
+        await page.click('.ov #hlS [data-k="1"]'); const sp = await pronto(), hs = t => t.match(/\d\d:\d\d/g) || [];
+        if (JSON.stringify(hs(sp)) !== JSON.stringify([...new Set(hs(todos))].sort())) throw new Error('sem preferência: ' + sp);
+        if (hs(todos).length <= hs(sp).length || (await page.evaluate(() => barbAtivos().map(b => bnome(b)))).some(n => sp.includes(n))) throw new Error('repetiu horário ou disse o nome: ' + sp);
+        if (!(await page.textContent('.ov #hlN')).startsWith(hs(sp).length + ' horários')) throw new Error('contagem: ' + await page.textContent('.ov #hlN'));
+        await espera(200); await page.screenshot({ path: OUT + 'admin-horarios-sem-preferencia.png' });
+        await page.click('.ov #hlS [data-k="0"]'); if (await pronto() !== todos) throw new Error('não voltou a dizer o barbeiro');
         await page.click(`.ov #hlB [data-b="${DAVI}"]`); const so = await pronto();
+        if (await page.isVisible('.ov #hlS')) throw new Error('a escolha continuou com um profissional só');
         if (!/disponíveis com Davi/.test(so) || /19:\d\d/.test(so)) throw new Error('só os disponíveis: ' + so);
         // igual à agenda: todo horário do texto está livre na tela, e cabem 30 minutos
         const H = t => t.match(/\d\d:\d\d/g) || [], tela = await page.$$eval(`#agCols .slot[data-b="${DAVI}"]:not(.vaga)`, e => e.map(x => x.dataset.livre));

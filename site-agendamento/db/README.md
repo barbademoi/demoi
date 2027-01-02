@@ -2017,6 +2017,7 @@ Instalada no banco real em 30/12/2026 (impressão conferida, nenhum agendamento 
   comandas. Serviços e produtos pela comissão gravada; clube = comissão do clube no mês × horas de clube do dia ÷ horas do mês (estimativa até o mês fechar).
 - "Horários livres para o cliente" na agenda (`horariosLivres`, `livresDoDia`, `livresTexto`): monta o texto para o WhatsApp a partir da ação `dia`, com os mesmos
   horários "Livre" da tela em que cabe o tempo escolhido; as vagas a mais só entram se a pessoa escolher.
+  Com mais de um profissional, "Sem preferência" junta os horários de todos sem repetir e sem nome.
 - Clube › "Hoje" (`cbDia`, `cbUmDia`): um dia só no período mostra o resumo do dia no lugar dos quadros, com setas para o dia anterior e o próximo.
 
 ## Próximos passos
