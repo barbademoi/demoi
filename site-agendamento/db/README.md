@@ -2015,6 +2015,7 @@ Instalada no banco real em 30/12/2026 (impressão conferida, nenhum agendamento 
 WhatsApp automático › Avisos (só o dono): recado para o clube, avulsos, todos ou só os números de teste. Tabelas `ag_wa_avisos` e `ag_wa_aviso_para`.
 `ag_wa_avisos_passo` roda dentro de `ag_wa_tick` e põe um aviso por vez em `ag_wa_saida` (tipo `aviso`), só sem outra mensagem esperando; o resto
 das travas é o do envio de sempre. Precisa do WhatsApp ligado e liberado para todos (o público "Só teste" roda também no modo de teste). Um aviso por vez; 5 falhas seguidas pausam sozinhas.
+Instalada no banco real em 02/01/2027 (`ag_066_avisos_whatsapp`), impressão `1981|e8c2c1cb490cbdb8f13e9d3ea101f683|38|91f7537465c6ce3908ccc8e2436104b7`, igual à do ensaio; painel publicado em seguida.
 
 ## Painel, sem mudança no banco (30/12/2026)
 - Vaga a mais em turquesa com "Encaixar: avulso ou membro ausente" (`VG_QUEM`).
